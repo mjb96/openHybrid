@@ -10,6 +10,22 @@
 
 /** @typedef {Record<string, string>} TokenMap */
 
+/**
+ * Canvas fallbacks for the body-map heat ramp (the CSS tokens in tokens.css are
+ * the source of truth; `--heat-0` is a var() reference and cannot be painted).
+ * Kept in the token layer so a component does not own raw colours.
+ */
+export const BODY_HEAT_FALLBACK = Object.freeze([
+  'rgba(255,255,255,0.10)',
+  'rgba(255,122,26,0.28)',
+  'rgba(255,122,26,0.50)',
+  'rgba(255,122,26,0.74)',
+  'rgba(255,122,26,0.96)',
+]);
+
+/** The silhouette outline on the dark workout card. */
+export const BODY_MAP_STROKE = 'rgba(11, 18, 32, 0.9)';
+
 /** @type {TokenMap} */
 export const MIDNIGHT_TOKENS = Object.freeze({
   bg: '#060606', 'surface-1': '#1B1B1B', 'surface-2': '#252525', 'surface-3': '#2D2D2D',

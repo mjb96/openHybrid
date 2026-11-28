@@ -1392,6 +1392,7 @@ Existing saved band choices keep working (`PROGRESS_CARD_ALIASES` pattern).
 | PG12 | Body map ownership | `home/session-muscles.js`, `session-recap.js`, `home/body-heatmap.js` | One muscle-credit reducer; the map appears where a session is reviewed | DONE | `buildSessionMuscles` now uses `isValidWorkingSet` (warm-ups and invalid completed rows excluded), matching tonnage/analytics. The recap no longer keeps its own credit loop: the finish recap and History detail Summary render the same body map, and Breakdown keeps the bar list as the text alternative. Tests: `session_recap` (recap credits byte-match the map; strength Summary has a map, run-only does not) and `session_summary`. The relative-intensity legend/caption and the share-image map are PG15. |
 | PG13 | Period totals + drill controls | `analytics/range-summary.js`, `views/view-progress-hub.js`, `exercises-summary.js`, `views/view-exercises.js`, `exercise-detail.js`, `views/view-strength-entity.js`, `strength/set-records.js`, `views/view-body.js` | Answer "what did this period add up to?", make a record reach its workout, and let the exercise chart switch metric | DONE | One `range-summary` roll-up drives a four-cell hub row (Sessions · Time · Volume · Sets); Volume opens the tonnage screen, an empty period renders no row, and a session with no recorded time is named rather than counted as zero. The exercise chart switches e1RM / top load / volume / reps (time/distance for holds/carries) from existing per-session fields; top load is the heaviest working set. Set records carry `activityId` and open the exact workout. The Main exercises sparkline is anchored to the lift's all-time best (never its own range) and stays decorative. The Body band opens the entered body-fat trend. Tests: `range_summary`, `exercise_metric_switch`, `exercises_view`, `exercise_detail_records`, and browser assertions for the summary row, metric switch and body-fat link. |
 | PG14 | Comparison + consistency | `analytics/endurance.js`, `views/view-endurance.js`, `analytics/muscles.js`, `views/view-muscles.js`, `views/view-weekly-review.js` | Draw the equal-length previous period, not only a sentence; give consistency a shape | DONE | Endurance draws the previous window as a muted bar per bucket; Muscles draws a dashed previous-TOTAL line behind the stack. Both align from the end, are named in the aria label, and share the current bucketing. Review → Month adds a 12-week sessions bar chart above the Consistency Log (sessions per calendar week; the exact table stays). Tests: `endurance_model`/`endurance_view`, `muscles_model`/`muscles_view`, `review_consistency_chart`, and browser assertions. |
+| PG15 | Heatmap honesty + share image | `home/body-heatmap.js`, `home/session-summary.js`, `home/week-view.js`, `views/view-pulse.js`, `views/view-muscle-load.js`, `session-recap.js`, `share/workout-share.js`, `css/tokens.css` | Make the map's relative shade explicit, accessible and themeable; use it on the shared session image | DONE | Every site passes a caption naming its reference; the legend reads Less · Some · More · Most; regions carry a `<title>`; the inner SVGs are aria-hidden so the group label is the one announcement. The heat ramp moved to `--heat-0..4` (canvas falls back via `js/theme/tokens.js`), and the workout share card draws the same front/back map with `Path2D` (omitted when unsupported). Tests: `session_summary` (caption, aria-hidden, level/class parity), `workout_share` (map travels with the summary and is drawn), and the Progress/Home browser checks. |
 
 ### 16.6 Rules and acceptance
 
@@ -1775,6 +1776,22 @@ fixture. PL4/PL5 measurements are included; PL6–PL8 fill the rest as they land
 
 
 ## 23. Session log
+- **2026-11-29 — H4 PG15: the body map tells the truth and travels with the share.**
+  - **Honesty:** the shade was relative but the legend said Light/Moderate/
+    Heavy/Primary. Every site now passes a caption naming its reference
+    (session/week/period) and the legend reads **Less · Some · More · Most**.
+  - **Accessibility:** the two inner silhouettes are `aria-hidden`; the group
+    label names the top muscles once, and each region carries a `<title>` with
+    the strongest muscle.
+  - **Theme:** the heat ramp moved to `--heat-0..4` tokens (the canvas fallback
+    lives in `js/theme/tokens.js`), removing the raw `#ff7a1a` fills.
+  - **Share image:** the workout card draws the same front/back map with the same
+    classifier (`Path2D`; omitted when unsupported). The summary carries the map,
+    so the image cannot disagree with the recap.
+  - Evidence: `npm test` 3,075 · `typecheck` · `smoke` · theme guard (literals
+    down) · Progress-hub and Home Today browser checks.
+  - Next: final docs/cleanup pass.
+
 - **2026-11-29 — H4 PG14: the previous period becomes a shape, and consistency gets one too.**
   - **Ghost comparison:** Endurance draws the equal-length previous window as a
     muted bar per bucket; Muscles draws a dashed previous-**total** reference line

@@ -664,10 +664,18 @@ server works.
   recap / History detail Summary tab renders the map while Breakdown keeps the
   bar list as the exact text alternative. Intensity is RELATIVE to the
   hardest-trained muscle in that session/week/period (not absolute effort), so
-  the copy must say which reference it uses. Sites today: Home day summary, Home
-  week recap, Progress Pulse, Muscle load detail, finish/History recap. The
-  geometry and labels live in `js/home/body-heatmap.js`; attribution is in
-  `NOTICE.md` and Settings → About → Licences, and no card carries a credit line.
+  the copy must say which reference it uses: every site passes a caption
+  (“Share of this session’s work” / “this week’s work” / the period’s credited
+  sets) and the legend reads **Less · Some · More · Most**, never
+  light/heavy. Regions carry a `<title>` naming the strongest muscle; the two
+  inner SVGs are `aria-hidden` and the group label names the top six (one
+  announcement, not three). The heat ramp is `--heat-0..4` in `css/tokens.css`
+  (canvas falls back to `BODY_HEAT_FALLBACK` in `js/theme/tokens.js`), and the
+  workout share card draws the same front/back map. Sites today: Home day
+  summary, Home week recap, Progress Pulse, Muscle load detail, finish/History
+  recap, workout share image. The geometry and labels live in
+  `js/home/body-heatmap.js`; attribution is in `NOTICE.md` and Settings → About →
+  Licences, and no card carries a credit line.
 - Train landing: `js/train/train-landing.js` + `view-train-landing.js` render a
   SESSION PREVIEW, not a second Home: week rail, today's card with the day's
   `liftTarget` prescriptions, one Start/Resume, Quick start limited to

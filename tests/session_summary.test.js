@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSessionMuscles } from '../js/home/session-muscles.js';
 import { buildSessionSummary, formatGymDuration, sessionSummaryHTML } from '../js/home/session-summary.js';
-import { bodyHeatClass, muscleHeatmapHTML } from '../js/home/body-heatmap.js';
+import { bodyHeatClass, bodyHeatLevel, muscleHeatmapHTML } from '../js/home/body-heatmap.js';
 
 function stateWith(lifts = {}, weekExtra = {}, stateExtra = {}) {
   return {
@@ -91,8 +91,12 @@ test('the summary view carries stats, an accessible map and no per-map credit', 
   assert.match(html, /1,?360 kg/);
   assert.match(html, /Sets/);
   assert.match(html, /1 e1RM PR/);
-  assert.match(html, /Front body map/);
-  assert.match(html, /Back body map/);
+  assert.match(html, /role="group" aria-label="Muscles worked:/, 'the group names the muscles');
+  // The inner silhouettes are decorative: one group label names the work, so a
+  // screen reader does not hear the same list three times.
+  assert.equal((html.match(/<svg[^>]*aria-hidden="true"/g) || []).length, 2);
+  assert.match(html, /session-map__caption/);
+  assert.match(html, /Share of this session/);
   // Attribution lives in NOTICE.md + Settings → About → Licences, not under
   // every heat map. A re-added credit line is a regression, not a nicety.
   assert.doesNotMatch(html, /session-map__credit/);
@@ -107,4 +111,15 @@ test('heat classes step from base through primary', () => {
   assert.equal(bodyHeatClass(0.7), 'bm-h3');
   assert.equal(bodyHeatClass(0.95), 'bm-h4');
   assert.doesNotMatch(muscleHeatmapHTML(buildSessionMuscles({})), /session-map/);
+});
+
+test('the heat level is exported for the canvas, and matches the class', () => {
+  assert.equal(bodyHeatLevel(0), 0);
+  assert.equal(bodyHeatLevel(0.2), 1);
+  assert.equal(bodyHeatLevel(0.5), 2);
+  assert.equal(bodyHeatLevel(0.7), 3);
+  assert.equal(bodyHeatLevel(0.95), 4);
+  for (const value of [0, 0.2, 0.5, 0.7, 0.95]) {
+    assert.equal(bodyHeatClass(value), ['bm-base', 'bm-h1', 'bm-h2', 'bm-h3', 'bm-h4'][bodyHeatLevel(value)]);
+  }
 });

@@ -115,7 +115,7 @@ test('a deliberately finished session becomes a review action', () => {
   assert.match(html, /session-summary/);
   assert.match(html, /session-map/);
   assert.match(html, /600 kg/);
-  assert.match(html, /Front body map/);
+  assert.match(html, /role="group" aria-label="Muscles worked:/);
   assert.equal((html.match(/id="homePrimaryCta"/g) || []).length, 1);
 });
 

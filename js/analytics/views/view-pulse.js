@@ -142,7 +142,7 @@ export function renderPulse(model, options = {}) {
   const body = `
     <div class="pg-pulse__top">
       ${railHTML(model.week.days, distanceUnit)}
-      ${model.muscles?.hasData ? muscleHeatmapHTML(model.muscles, { label: 'Muscles trained this week' }) : ''}
+      ${model.muscles?.hasData ? muscleHeatmapHTML(model.muscles, { label: 'Muscles trained this week', caption: "Share of this week's work" }) : ''}
     </div>
     <p class="pg-pulse__summary">${esc(summary)}</p>
     <p class="pg-pulse__delta pg-pulse__delta--${esc(model.delta.tone)}">${esc(model.delta.text)}</p>
