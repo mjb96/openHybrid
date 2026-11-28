@@ -841,6 +841,10 @@
         </button>
         <span id="analyticsRangeChip" class="an-range-chip" hidden></span>
       </div>
+      <!-- Progress control changes are announced from OUTSIDE the hub, because
+           the hub itself is re-rendered (a live region inserted with its text
+           is not reliably read). -->
+      <p id="analyticsAnnouncer" class="sr-only" role="status" aria-live="polite"></p>
 
       <!-- ── Week Navigator ──────────────────────────────────────── -->
       <div id="analyticsWeekNav" class="week-nav-bar">
@@ -854,10 +858,9 @@
         <button id="weekNavNext" class="week-nav-arrow" aria-label="Next week" disabled>&#8594;</button>
       </div>
 
-      <!-- ── Progress Hub (index of every analytics section) ────── -->
+      <!-- ── Progress Hub (the band list) ────────────────────────── -->
       <!-- Rendered by analytics/views/view-progress-hub.js from the
-           buildProgressLanding model: four live domain cards, then quieter
-           secondary destinations. Static fallback copy only. -->
+           buildProgressDashboard models; static fallback copy only. -->
       <div id="analytics-hub" class="analytics-section">
         <div class="hub-head">
           <h2 class="hub-title">Progress</h2>

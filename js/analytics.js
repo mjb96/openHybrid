@@ -46,8 +46,7 @@ import { buildMeasuresModel } from './metrics/measures.js';
 import { buildMeasurementExplorer, DEFAULT_EXPLORER_RANGE_ID } from './analytics/measurement-explorer.js';
 import { isRangeId, resolveRange } from './analytics/ranges.js';
 import { confirmModal } from './ui/confirm-modal.js';
-import { formatRunDistance } from './workout/run-units.js';
-import { displayWeightString, fromCanonicalWeight, toCanonicalWeight } from './metrics/weight-unit.js';
+import { displayWeightString, toCanonicalWeight } from './metrics/weight-unit.js';
 
 let _getState;
 let _getDays;
@@ -296,37 +295,12 @@ async function shareProgressSummary() {
     days: _getDays?.(),
   });
 
-  const rows = [];
-  for (const band of progressDashboard.bands) {
-    const model = band.model || {};
-    // A band with nothing in this range now renders an honest empty state on
-    // the hub, but it has no number to share. Sharing "undefined %" would be a
-    // fabricated statistic in an image the athlete sends to someone else.
-    if (!model.hasData) continue;
-    // Reviews is a Week | Month | Year row, not a measurement.
-    if (band.id === 'reviews') continue;
-    if (band.id === 'pulse') rows.push({ bandId: 'pulse', value: `${model.sessions || 0} sessions`, note: `${model.streakWeeks || 0}-week streak` });
-    if (band.id === 'balance') rows.push({ bandId: 'balance', value: `${model.strengthSharePct}% strength`, note: `${model.enduranceSharePct}% endurance` });
-    if (band.id === 'muscles') rows.push({ bandId: 'muscles', value: `${model.totalSets} sets`, note: `${model.muscles?.length || 0} muscles` });
-    if (band.id === 'exercises') rows.push({ bandId: 'exercises', value: `${model.rows?.length || 0} exercises`, note: model.rows?.[0]?.lift || '' });
-    if (band.id === 'endurance') rows.push({ bandId: 'endurance', value: `${formatRunDistance(model.runKm, state.settings?.distanceUnit === 'mi' ? 'mi' : 'km')} run`, note: `${model.runs} runs` });
-    if (band.id === 'body') {
-      // The band model stores kilograms; an image the athlete shares must not
-      // print 102.06 kg beside an "lb" label.
-      const display = (kg) => (kg == null ? null : (fromCanonicalWeight(kg, model.unit) ?? 0));
-      const latest = display(model.weight?.latest);
-      const change = display(model.weight?.change);
-      rows.push({
-        bandId: 'body',
-        value: latest == null ? '—' : `${latest.toFixed(1)} ${model.unit}`,
-        note: change == null ? '' : `${change > 0 ? '+' : ''}${change.toFixed(1)} ${model.unit}`,
-      });
-    }
-    if (band.id === 'fasting') rows.push({ bandId: 'fasting', value: `${model.averageHours} h average`, note: `${model.adherencePct}% met goal` });
-  }
+  // The row map lives with the share card and is covered by a guard test, so a
+  // new band cannot be silently omitted from the image.
+  const { shareProgressCard, progressShareRows } = await import('./analytics/share-card.js');
+  const rows = progressShareRows(progressDashboard, state);
   if (!rows.length) return;
 
-  const { shareProgressCard } = await import('./analytics/share-card.js');
   await shareProgressCard(rows, {
     title: 'Training progress',
     subtitle: progressDashboard.range?.spanLabel || '',
@@ -408,7 +382,7 @@ async function importProgressPhotos(file) {
  * and Delete photo — none of which carries a data-pg-* attribute.
  *
  * @param {any} el
- * @returns {'photo-view'|'delete-photo'|'export-photos'|'import-photos'|'share-progress'|'measures-mode'|'measures-delete'|'measure-range'|'grouping'|'focus'|'range'|null}
+ * @returns {'photo-view'|'delete-photo'|'export-photos'|'import-photos'|'share-progress'|'measures-mode'|'measures-delete'|'measure-range'|'expand-band'|'grouping'|'focus'|'range'|null}
  */
 export function progressControlTarget(el) {
   if (!el || typeof el.closest !== 'function') return null;
@@ -422,10 +396,19 @@ export function progressControlTarget(el) {
   if (el.closest('[data-measures-mode]')) return 'measures-mode';
   if (el.closest('[data-measure-delete]')) return 'measures-delete';
   if (el.closest('[data-ms-range]')) return 'measure-range';
+  // A collapsed band row carries data-action="expand-band" and no data-pg-*
+  // marker, so it must also be resolved here.
+  if (el.closest('[data-action="expand-band"]')) return 'expand-band';
   if (el.closest('[data-pg-grouping]')) return 'grouping';
   if (el.closest('[data-pg-focus]')) return 'focus';
   if (el.closest('[data-pg-range]')) return 'range';
   return null;
+}
+
+/** Announce a Progress control change from the persistent live region. */
+function announceProgress(text) {
+  const announcer = document.getElementById('analyticsAnnouncer');
+  if (announcer) announcer.textContent = text || '';
 }
 
 /**
@@ -482,23 +465,49 @@ function onProgressControlClick(event) {
     return;
   }
 
+  if (action === 'expand-band') {
+    if (_progressFocus === 'all') return;
+    _progressFocus = 'all';
+    renderAnalytics();
+    document.querySelector('#analytics-hub [data-pg-focus="all"]')?.focus?.();
+    announceProgress('Showing all training');
+    return;
+  }
+
   const target = el.closest('[data-pg-range], [data-pg-focus], [data-pg-grouping]');
   if (!target) return;
   const range = target.getAttribute('data-pg-range');
   const focus = target.getAttribute('data-pg-focus');
   const grouping = target.getAttribute('data-pg-grouping');
+  let nextValue = '';
+  let announce = '';
   if (grouping) {
     const next = grouping === 'month' || grouping === 'year' ? grouping : 'week';
     if (next === _progressGrouping) return;
     _progressGrouping = next;
+    nextValue = next;
+    announce = `Grouped by ${next}`;
   } else if (range) {
     if (!isRangeId(range) || range === _progressRangeId) return;
     _progressRangeId = range;
+    nextValue = range;
+    const labels = { '30d': '30 days', '3m': '3 months', '1y': '1 year', all: 'all time' };
+    announce = `Showing ${labels[/** @type {'30d'|'3m'|'1y'|'all'} */ (range)] || range}`;
   } else if (focus) {
     if (focus === _progressFocus) return;
     _progressFocus = focus === 'strength' || focus === 'endurance' ? focus : 'all';
+    nextValue = _progressFocus;
+    announce = _progressFocus === 'all' ? 'Showing all training' : `Showing ${_progressFocus} only`;
   } else return;
   renderAnalytics();
+  // The hub's innerHTML was replaced, so focus would otherwise fall to <body>.
+  // Put the keyboard user back on the control they just pressed and say what
+  // changed for screen-reader users.
+  const selector = grouping
+    ? `[data-pg-grouping="${nextValue}"]`
+    : range ? `[data-pg-range="${nextValue}"]` : `[data-pg-focus="${nextValue}"]`;
+  document.querySelector(`#analytics-hub ${selector}`)?.focus?.();
+  announceProgress(announce);
 }
 
 /**
@@ -944,7 +953,7 @@ export function renderAnalytics() {
         focusAvailable: progressDashboard.focusAvailable,
         visibleCount: progressDashboard.visibleCount,
         renderableCount: progressDashboard.renderableCount,
-        showRunning: !progressDashboard.availability?.endurance?.moduleOff,
+        hasAnyData: progressDashboard.hasAnyData,
         hidden: st.settings?.ui?.progress?.hidden || [],
         selectedMuscle: _progressMuscle,
         weightUnit: st.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg',

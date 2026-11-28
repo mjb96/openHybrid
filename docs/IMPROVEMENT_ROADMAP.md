@@ -1388,6 +1388,7 @@ Existing saved band choices keep working (`PROGRESS_CARD_ALIASES` pattern).
 | PG8 | Navigation contract | `analytics/navigation.js`, `analytics.js` | At most 2 levels to any evidence; origin-aware Back; scroll position and range preserved; range label on every drilldown; last row clear of the fixed bottom nav | DONE | Band-origin Back returns to and scrolls to the originating band; every detail shows the inherited `Progress · <range>` chip; the last band still clears the fixed nav. The browser check asserts all three. |
 | PG9 | Overview concision | `views/view-progress-hub.js`, `analytics.js` | Move secondary charts and tables out of the Overview into band detail; keep the Overview scannable in one screen of scrolling per three bands | DONE | Slice 2 completed the split: the Main exercises band keeps its stall list and ranked rows but the rep-range/effort mix moved to the Strength detail (`#strengthMixSection`); Muscles keeps one chart + legend and its ranked rows + period body map moved to the Muscle load detail (`#muscleLoadMap`, range-labelled above the weekly recovery rows); the Body band keeps the weight chart, entered body fat and a **Measurements (N) →** action while the site strip, photo library and site table stay in Measures; Endurance keeps its bars/stats and lost its duplicated 12-week day grid + table (the G4 year heatmap owns day-level history); the four duplicated `Show data` tables were removed from those bands. Measured at 390px: 2,365px total (2.80 screens, from 3,541 / 4.2), max band 409px; at 320px 2,450px (2.90 screens, max 435px Pulse). The Progress-hub browser check now ratchets total ≤ 3.15 screens and no band > 470px at 320/390/412, and asserts the moved evidence in its new home. |
 | PG10 | Readiness home | `analytics/readiness.js`, `analytics/readiness-band.js`, `views/view-readiness.js`, `progress-sections.js`, `dashboard-model.js`, `view-recovery.js` | A designated headline metric with no Progress home gets a today-scoped band; Home, Progress and Recovery read ONE score | DONE | `buildReadinessSnapshot` is the only readiness calculation (ratcheted by `readiness_single_owner`); stale sleep/HRV are excluded. The band is module-gated on Recovery, names today's real date, shows the score, confidence, limiting signal and the signals that scored, offers the check-in when it is missing, and its header opens Recovery & load. Recovery Stats no longer recomputes with stale sleep; the wellness-only chart is renamed **Check-in score trend**. Tests: `readiness_snapshot`, `readiness_band`, `readiness_single_owner`, the Progress dashboard/registry/customize fixtures, and the Progress-hub browser check (score, empty check-in, `Progress · Today` chip, module off). |
+| PG11 | Filter and control honesty | `progress-dashboard.js`, `views/view-progress-hub.js`, `analytics.js`, `index.html`, `ui/customize.js` | A control must change the surface it claims, keep keyboard focus, and state what changed | DONE | The modality filter renders the other modality as a collapsed headline row (never a vanished band) and `expand-band` returns to All. Range/focus/grouping re-renders restore focus to the pressed chip and announce the change from a persistent `#analyticsAnnouncer` live region. “Nothing is logged yet” is gated on the composer's `hasAnyData`, so a weigh-in-only athlete no longer sees it above a real Body band. Share rows moved to `progressShareRows`/`NO_SHARE_BANDS` with a coverage guard; the dead `muscleLoadDetail` switch and unused `progressSectionVisible`/`showRunning` were removed. Tests: `progress_focus_collapse`, `progress_share_rows`, `progress_dispatch`, and browser assertions for collapse/expand, focus retention and announcements. |
 
 ### 16.6 Rules and acceptance
 
@@ -1453,6 +1454,7 @@ hub entry links to it (legacy deep link only).
 | P-F4 | The hub still computes the retired four-domain dashboard and 12-week series on every render, while reading only `secondary`/`allEmpty`. | `analytics.js` hub render | P2 | H4 / PG9 |
 | P-F5 | **Fixed 25 Nov:** Back from a band detail carries `data-band-origin` and scrolls to that band after the hub renders. | `app.js`, `analytics.js`, `navigation.js` | Resolved | H4 / PG8 |
 | P-F6 | **Fixed 29 Nov:** readiness is a designated headline metric but had no Progress destination — Home's readiness row and check-in were the only entry points. It now has a today-scoped band (module-gated on Recovery), and Home/Progress/Recovery share one calculation. | `readiness.js`, `readiness-band.js`, `view-readiness.js`, `progress-sections.js` | Resolved | H4 / PG10 |
+| P-F7 | **Fixed 29 Nov:** the All / Strength / Endurance filter computed `collapsed` but the hub ignored it, so pressing it changed only `aria-pressed`. The other modality now collapses to one headline row and expands; range/focus changes keep keyboard focus and are announced. The empty lead no longer contradicts visible data. | `progress-dashboard.js`, `view-progress-hub.js`, `analytics.js`, `index.html` | Resolved | H4 / PG11 |
 
 ## 17. Workout logging (H3) and strength analytics (H4)
 
@@ -1769,6 +1771,26 @@ fixture. PL4/PL5 measurements are included; PL6–PL8 fill the rest as they land
 
 
 ## 23. Session log
+- **2026-11-29 — H4 PG11: the Progress controls stop lying, and the share card cannot drift.**
+  - **The bug:** the All / Strength / Endurance filter computed `collapsed` but the
+    hub never rendered it — pressing “Strength” changed only `aria-pressed`. A
+    keyboard user also lost focus on every range change, and a weigh-in-only
+    athlete saw “Nothing is logged yet” above a filled Body band.
+  - **Filter:** the other modality now renders as one 44px headline row
+    (`collapsedBandRow`) and `expand-band` returns to All; the row keeps the
+    number filtering would otherwise hide.
+  - **A11y:** range/focus/grouping re-renders restore focus to the pressed chip and
+    announce the change from a persistent live region outside the re-rendered hub.
+  - **Honesty/cleanup:** the empty lead is gated on the composer's `hasAnyData`;
+    share rows moved into `progressShareRows`/`NO_SHARE_BANDS` with a coverage
+    guard (Readiness is a today read, not a ranged image); the dead
+    `muscleLoadDetail` Customize switch and unused `progressSectionVisible`/
+    `showRunning` were removed.
+  - Evidence: `npm test` 3,046 · `typecheck` · `smoke` · precache/theme guards ·
+    progress-hub browser check (collapse/expand, focus retention, announcement,
+    empty lead) at 320/390/412.
+  - Next: PG12 period totals and the exercise drilldown controls.
+
 - **2026-11-29 — H4 PG10: readiness has a home, and one owner.**
   - **The bug:** clicking Check-in (or the readiness row) on Home opened the
     Recovery screen, which had no Progress path at all — it was never added as a

@@ -72,7 +72,6 @@ export const PROGRESS_SECTIONS = Object.freeze([
     routeId: 'muscle-load', detailLabel: 'Muscle load',
     children: [
       { id: 'musclesBody', label: 'Body diagram', subtitle: 'The ranked rows carry the same numbers', routeId: null, toggle: true },
-      { id: 'muscleLoadDetail', label: 'Muscle load', subtitle: 'Recovery and last-trained detail for every muscle', routeId: 'muscle-load', toggle: true },
     ],
   },
   {
@@ -170,10 +169,6 @@ export function progressSectionModuleOff(state, id) {
 }
 
 /** A section the athlete can hide. Module-off sections are not toggled at all. */
-export function progressSectionVisible(state, id) {
-  return !progressSectionModuleOff(state, id);
-}
-
 /**
  * The band header's "Details ›" destination.
  * @param {string} id

@@ -11,6 +11,8 @@
 // =============================================================================
 import { shareImageCanvas } from '../brain/pr-share.js';
 import { formatVolume, weightUnitOf } from './utils.js';
+import { formatRunDistance } from '../workout/run-units.js';
+import { fromCanonicalWeight } from '../metrics/weight-unit.js';
 
 const W = 1080;
 const H = 1350; // portrait 4:5, the shape social feeds crop least
@@ -22,6 +24,65 @@ const LABEL = {
   pulse: 'This week', balance: 'Training mix', muscles: 'Muscle volume',
   exercises: 'Main exercises', endurance: 'Endurance', body: 'Body', fasting: 'Fasting',
 };
+
+/**
+ * Bands that deliberately never appear on the range share card.
+ *
+ * `reviews` is a row of destinations, not a measurement. `readiness` is a TODAY
+ * reading: putting it in an image titled with a 30D/3M range would mix time
+ * scopes in one picture. The guard test fails if a new band is neither mapped
+ * here nor given a row, so a band cannot be silently omitted.
+ */
+export const NO_SHARE_BANDS = Object.freeze(new Set(['reviews', 'readiness']));
+
+/**
+ * Rows for the Progress share card, derived from the SAME dashboard models the
+ * hub renders. One row per measured band, no re-derivation.
+ *
+ * @param {{ bands?: Array<{ id: string, model?: any }> }} dashboard
+ * @param {any} state
+ */
+export function progressShareRows(dashboard, state) {
+  /** @type {Array<{ bandId: string, value: string, note: string }>} */
+  const rows = [];
+  const distanceUnit = state?.settings?.distanceUnit === 'mi' ? 'mi' : 'km';
+  for (const band of dashboard?.bands || []) {
+    if (!band || NO_SHARE_BANDS.has(band.id)) continue;
+    const model = band.model || {};
+    // A band with nothing in this range renders an honest empty state, but it
+    // has no number to share. "undefined %" in a shared image is fabricated.
+    if (!model.hasData) continue;
+    if (band.id === 'pulse') {
+      rows.push({ bandId: 'pulse', value: `${model.sessions || 0} sessions`, note: `${model.streakWeeks || 0}-week streak` });
+    } else if (band.id === 'balance') {
+      rows.push({ bandId: 'balance', value: `${model.strengthSharePct}% strength`, note: `${model.enduranceSharePct}% endurance` });
+    } else if (band.id === 'muscles') {
+      rows.push({ bandId: 'muscles', value: `${model.totalSets} sets`, note: `${model.muscles?.length || 0} muscles` });
+    } else if (band.id === 'exercises') {
+      rows.push({ bandId: 'exercises', value: `${model.rows?.length || 0} exercises`, note: model.rows?.[0]?.lift || '' });
+    } else if (band.id === 'endurance') {
+      rows.push({
+        bandId: 'endurance',
+        value: `${formatRunDistance(model.runKm, distanceUnit)} run`,
+        note: `${model.runs} runs`,
+      });
+    } else if (band.id === 'body') {
+      // The band model stores kilograms; an image the athlete shares must not
+      // print 102.06 kg beside an "lb" label.
+      const display = (kg) => (kg == null ? null : (fromCanonicalWeight(kg, model.unit) ?? 0));
+      const latest = display(model.weight?.latest);
+      const change = display(model.weight?.change);
+      rows.push({
+        bandId: 'body',
+        value: latest == null ? '—' : `${latest.toFixed(1)} ${model.unit}`,
+        note: change == null ? '' : `${change > 0 ? '+' : ''}${change.toFixed(1)} ${model.unit}`,
+      });
+    } else if (band.id === 'fasting') {
+      rows.push({ bandId: 'fasting', value: `${model.averageHours} h average`, note: `${model.adherencePct}% met goal` });
+    }
+  }
+  return rows;
+}
 
 /**
  * @param {{ bandId?: string, label?: string, value: string, note?: string }[]} rows
