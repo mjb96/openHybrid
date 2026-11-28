@@ -979,6 +979,18 @@ server works.
   above the Consistency Log; it counts sessions per calendar week — never “of N
   planned” against a historical week — and the exact table stays the source of
   truth. `consistencyChartHTML` is the pure builder.
+- Recovery & Load screen (PG16): `js/analytics/views/view-recovery.js` is a
+  presenter over three existing owners — `buildReadinessSnapshot`,
+  `computeRecoveryAnalytics`, `computeLoadAnalytics` — and uses the `rec-*`
+  components in `css/recovery.css` (semantic tokens, no inline colours). The
+  Overview hero is the same readiness score Home shows; Stats reuses the snapshot
+  instead of recomputing. A tone class carries BOTH the ink and the border
+  (`--success-text`/`--warning-text`/`--danger-text`), never a status hue as text
+  on its own tint. The wellness check-in's selected rating is `aria-pressed`
+  markup (the save handler reads it; the old code parsed an inline colour), the
+  sleep field is a real labelled input, and every control is 44px. The shared
+  `screenTabBar` tabs now have `min-height: var(--touch-target)` for every screen
+  that uses them.
 - Progress photos (P6b landed): metadata in `appState.progressPhotos` (schema
   **v16**), JPEG bytes in the IndexedDB `photos` store (**DB v3**) — never base64 in
   state. `js/photos/library.js` owns add/replace/delete/export/import; the id IS the

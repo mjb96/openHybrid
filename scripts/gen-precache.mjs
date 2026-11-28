@@ -41,6 +41,7 @@ const CORE = [
   './css/hybrid-score.css',
   './css/programs.css',
   './css/progress.css',
+  './css/recovery.css',
   './css/settings.css',
   './css/tokens.css',
   './css/styles.css',

@@ -1,0 +1,289 @@
+/* ==========================================================================
+   RECOVERY & LOAD — the readiness screen (css/recovery.css)
+   --------------------------------------------------------------------------
+   The screen is a detail surface, not a band list: one readiness hero, the
+   signals behind it, then the charts and the daily check-in.
+
+   Rules:
+   - semantic tokens only; no raw colours, no inline colour decisions in JS
+   - tone classes carry BOTH the ink and the border, so a status colour is never
+     used as text on its own tint
+   - every control is at least 44 px
+   ========================================================================== */
+
+.rec-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.rec-card {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border-default);
+  border-radius: 16px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+/* ------------------------------------------------------------------ TONES */
+.rec-tone--good { color: var(--success-text); }
+.rec-tone--warn { color: var(--warning-text); }
+.rec-tone--bad { color: var(--danger-text); }
+.rec-tone--neutral { color: var(--text-secondary); }
+
+.rec-stat--good { border-top: 2px solid var(--success); }
+.rec-stat--warn { border-top: 2px solid var(--warning); }
+.rec-stat--bad { border-top: 2px solid var(--danger); }
+.rec-stat--neutral { border-top: 2px solid var(--border-medium); }
+.rec-stat--good .rec-stat__value { color: var(--success-text); }
+.rec-stat--warn .rec-stat__value { color: var(--warning-text); }
+.rec-stat--bad .rec-stat__value { color: var(--danger-text); }
+
+/* ------------------------------------------------------------------- HERO */
+.rec-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.rec-hero__eyebrow {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.rec-hero__ring {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 2px;
+}
+.rec-hero__status {
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.rec-hero__meta {
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.rec-hero__advice {
+  max-width: 340px;
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+/* --------------------------------------------------------- COMPONENT BARS */
+.rec-components {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 280px;
+  margin-top: 10px;
+}
+.rec-component {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.66rem;
+  color: var(--text-secondary);
+}
+.rec-component__track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--overlay-md);
+}
+.rec-component__bar { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.rec-component__value { text-align: right; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------------ STATS */
+.rec-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.rec-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  text-align: left;
+  font: inherit;
+}
+.rec-stat--action {
+  min-height: 64px;
+  cursor: pointer;
+}
+.rec-stat--action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rec-stat__label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.rec-stat__value {
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.rec-stat__unit { margin-left: 3px; font-size: 0.72rem; font-weight: 700; color: var(--text-secondary); }
+.rec-stat__sub { font-size: 0.68rem; line-height: 1.35; color: var(--text-secondary); }
+.rec-stat__drill { margin-top: 2px; font-size: 0.62rem; font-weight: 800; color: var(--accent-text); }
+
+/* --------------------------------------------------------------- LINK ROW */
+.rec-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-default);
+  border-radius: 16px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.rec-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rec-link__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rec-link__title { font-size: 0.9rem; font-weight: 800; }
+.rec-link__sub { font-size: 0.7rem; color: var(--text-secondary); }
+.rec-link__arrow { flex: 0 0 auto; font-size: 1.2rem; color: var(--text-secondary); }
+
+/* ----------------------------------------------------------------- PANELS */
+.rec-panel {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--border-default);
+  border-radius: 16px;
+  background: var(--bg-card);
+}
+.rec-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.rec-panel__label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.rec-panel__value { font-size: 0.76rem; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+/* --------------------------------------------------------------- ALERT / NOTE */
+.rec-alert {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.rec-alert__icon { flex: 0 0 auto; font-weight: 900; color: var(--warning-text); }
+.rec-note {
+  margin: 0;
+  font-size: 0.66rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+/* ---------------------------------------------------------------- BASELINE */
+.rec-baseline { display: flex; flex-direction: column; gap: 10px; }
+.rec-baseline__pair { display: flex; justify-content: space-between; gap: 12px; }
+.rec-baseline__k { display: block; font-size: 0.62rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-secondary); }
+.rec-baseline__v { display: block; font-size: 1.6rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.rec-baseline__right { text-align: right; }
+.rec-baseline__base { display: block; font-size: 1.4rem; font-weight: 800; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.rec-baseline__unit { margin-left: 3px; font-size: 0.72rem; font-weight: 600; color: var(--text-muted); }
+.rec-baseline__strip {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--overlay-md);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+.rec-baseline__strip b { color: var(--text-primary); }
+
+/* --------------------------------------------------------------- WELLNESS */
+.rec-wellness { display: flex; flex-direction: column; gap: 14px; }
+.rec-field { display: flex; flex-direction: column; gap: 6px; }
+.rec-field__label { font-size: 0.78rem; color: var(--text-secondary); }
+.rec-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.9rem;
+}
+.rec-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rec-rating { display: flex; gap: 8px; }
+.rec-rating__btn {
+  flex: 1;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border-medium);
+  border-radius: 12px;
+  background: var(--overlay-md);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rec-rating__btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.rec-rating__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rec-save { width: 100%; }
+.rec-done { margin: 0; text-align: center; font-size: 0.7rem; font-weight: 700; color: var(--success-text); }
+
+/* ------------------------------------------------------------------ LISTS */
+.rec-rows { display: flex; flex-direction: column; gap: 10px; }
+.rec-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 0.8rem; }
+.rec-row__label { color: var(--text-secondary); }
+.rec-row__value { font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 340px) {
+  .rec-grid { grid-template-columns: 1fr; }
+  .rec-component { grid-template-columns: 62px minmax(0, 1fr) 36px; }
+}
