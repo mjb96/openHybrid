@@ -182,9 +182,14 @@ function buildCoach({ state, model, rec, days, overtrainingActive, now }) {
 // session, the mission, and — if a streak is on the line — the loss-aversion nudge.
 export function briefingToText(b) {
   const parts = [`${b.greeting}.`];
-  parts.push(b.forward ? b.forward.line : `${b.scoreLine}.`);
+  // The forward line ("train and it rises to X") is a TRAINING upside, so it is
+  // never printed on a rest day or after the session is done — the old copy did,
+  // which made a rest-day push tell the athlete to train.
+  const showForward = !!b.forward && !b.session.isRest && !b.session.done;
+  parts.push(showForward ? b.forward.line : `${b.scoreLine}.`);
   if (!b.session.isRest) {
-    parts.push(`Today: ${b.session.title || b.session.label}.`);
+    const today = b.session.title || b.session.label;
+    parts.push(b.session.done ? `Today: ${today} — done.` : `Today: ${today}.`);
   }
   parts.push(`Mission: ${b.mission.text}.`);
   if (b.memory) parts.push(b.memory);
