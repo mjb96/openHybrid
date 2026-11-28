@@ -4,11 +4,10 @@
 // Auth lives in ./state/auth.js
 // Import/Export lives in ./state/import-export.js
 // ==========================================
-import { PROGRAMS } from './constants.js';
-import { getCatalogEntry } from './programs/catalog.js';
 import { liftTarget, prescribeSetsForLift, reconcilePrescribedSets, jtRoleStampsForCtx, computeExercisePRs } from './engine.js';
 import { getWeekModifier } from './schema.js';
 import { DEFAULT_REST_TIERS } from './workout/rest-duration.js';
+import { isUsableProgram, resolveProgramForState } from './programs/resolve.js';
 export { showToast } from './toast.js';
 import { showToast } from './toast.js';
 import { secureRandomSuffix } from './util/secure-id.js';
@@ -123,42 +122,10 @@ export function emitStorageLoadedEvent() {
 // ==========================================
 // UNIVERSAL PROGRAM RESOLVER
 // ==========================================
+export { isUsableProgram, resolveProgramForState };
+
 export function getProgramById(id) {
   return resolveProgramForState(appState, id);
-}
-
-export function isUsableProgram(program) {
-  if (!program || typeof program !== 'object') return false;
-  if (!program.days || typeof program.days !== 'object' || Array.isArray(program.days)) return false;
-  const weeks = Number(program.totalWeeks ?? program.durationWeeks);
-  return Number.isInteger(weeks) && weeks > 0 && weeks <= 104;
-}
-
-export function resolveProgramForState(state, id) {
-  if (typeof id !== 'string' || !id.trim()) return null;
-  const custom = Array.isArray(state?.customPrograms)
-    ? state.customPrograms.find(p => p?.id === id)
-    : null;
-  // A matching custom record owns its ID. If it is corrupt, fail closed rather
-  // than silently rendering a catalog/system program that happens to share it.
-  if (custom) return isUsableProgram(custom) ? custom : null;
-  if (PROGRAMS[id]) return isUsableProgram(PROGRAMS[id]) ? PROGRAMS[id] : null;
-  // Catalog-only programs — normalize to workout-compatible shape
-  const catalogEntry = getCatalogEntry(id);
-  if (catalogEntry) {
-    const normalized = {
-      ...catalogEntry,
-      totalWeeks: catalogEntry.durationWeeks || 12,
-      weeklyVolModifiers: catalogEntry.weeklyVolModifiers || {},
-      dossier: catalogEntry.dossier || {
-        creator: catalogEntry.author?.name || 'openHybrid',
-        focus:   catalogEntry.tagline || '',
-        philosophy: catalogEntry.description || '',
-      },
-    };
-    return isUsableProgram(normalized) ? normalized : null;
-  }
-  return null;
 }
 
 export function getActiveProgramIssue(state = appState) {
