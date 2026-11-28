@@ -363,7 +363,7 @@ export function weekRecapHTML(view, options = {}) {
   const body = view.hasData
     ? `<div class="session-summary">
         ${prs}${stats}
-        ${muscleHeatmapHTML(view.muscles)}
+        ${muscleHeatmapHTML(view.muscles, { caption: "Share of this week's work" })}
         ${chips}
       </div>`
     : `<p class="today-card__guidance">Nothing was logged in this week. The plan is still there — rest is part of it.</p>`;

@@ -54,7 +54,7 @@ test('the recap view carries sessions, volume, a heat map and a way back', () =>
   assert.match(html, /Week recap/);
   assert.match(html, /2 sessions/);
   assert.match(html, /960 kg/);
-  assert.match(html, /Front body map/);
+  assert.match(html, /role="group" aria-label="Muscles worked:/);
   assert.match(html, /data-action="home-week-today"/);
   assert.match(html, /data-week-offset="-1"/);
 });
@@ -74,7 +74,7 @@ test('a day recap drills into one date with its own muscle map', () => {
   const html = dayRecapHTML({ date: '2026-07-27', recap }, { weightUnit: 'kg' });
   assert.match(html, /Workout recap/);
   assert.match(html, /400 kg/);
-  assert.match(html, /Front body map/);
+  assert.match(html, /role="group" aria-label="Muscles worked:/);
   assert.match(html, /data-action="home-week-recap"/);
   assert.match(html, /data-action="home-open-day-activity"/);
 });

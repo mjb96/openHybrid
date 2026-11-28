@@ -630,7 +630,7 @@ export function renderSessionRecapHTML(r, insights = [], thresholdSec = null, ta
     body = `
       ${_comparisonLine(r)}
       <div class="recap-stats">${_summaryTiles(r)}</div>
-      ${r.muscleMap?.hasData ? muscleHeatmapHTML(r.muscleMap, { label: 'Muscles worked' }) : ''}
+      ${r.muscleMap?.hasData ? muscleHeatmapHTML(r.muscleMap, { label: 'Muscles worked', caption: "Share of this session's work" }) : ''}
       ${r.run && r.run.distKm > 0
         ? (runHasRoute
           ? `<div id="recapMapContainer" class="recap-map"></div>`

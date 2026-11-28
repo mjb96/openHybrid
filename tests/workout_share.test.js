@@ -5,7 +5,7 @@
 // =============================================================================
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildWorkoutShareSummary, workoutShareCaption } from '../js/share/workout-share.js';
+import { buildWorkoutShareSummary, drawWorkoutCard, workoutShareCaption } from '../js/share/workout-share.js';
 
 const strengthRecap = {
   dateISO: '2026-11-19',
@@ -101,4 +101,48 @@ test('a bodyweight lift with no load still reports its reps', () => {
   };
   const summary = buildWorkoutShareSummary(recap, { title: 'Push' });
   assert.deepEqual(summary.highlights, [{ name: 'Push-Up', detail: '20' }]);
+});
+
+test('a strength recap carries the body map and the card draws it', () => {
+  const recap = {
+    ...strengthRecap,
+    muscleMap: { hasData: true, regions: { 'chest-upper-left': 0.9, 'triceps-long-left': 0.4 }, muscles: [], top: [] },
+  };
+  const summary = buildWorkoutShareSummary(recap, { title: 'Upper strength' });
+  assert.ok(summary.muscleMap, 'the map travels with the summary');
+
+  const calls = [];
+  const ctx = {
+    createLinearGradient: () => ({ addColorStop() {} }),
+    fillRect: (...args) => calls.push(['fillRect', ...args]),
+    fillText: (...args) => calls.push(['fillText', ...args]),
+    measureText: (text) => ({ width: String(text).length * 10 }),
+    save: () => calls.push(['save']),
+    restore: () => calls.push(['restore']),
+    translate: () => {},
+    scale: () => {},
+    fill: () => calls.push(['fill']),
+    stroke: () => calls.push(['stroke']),
+    set fillStyle(value) { calls.push(['fillStyle', value]); },
+    set font(value) { calls.push(['font', value]); },
+    set strokeStyle(value) { calls.push(['strokeStyle', value]); },
+    set lineWidth(value) { calls.push(['lineWidth', value]); },
+    set textAlign(value) { calls.push(['textAlign', value]); },
+  };
+  const previousPath = globalThis.Path2D;
+  globalThis.Path2D = class { constructor(d) { this.d = d; } };
+  try {
+    drawWorkoutCard(ctx, 1080, 1350, summary);
+  } finally {
+    if (previousPath === undefined) delete globalThis.Path2D;
+    else globalThis.Path2D = previousPath;
+  }
+  assert.ok(calls.some((call) => call[0] === 'fill'), 'the silhouettes are filled');
+  assert.ok(calls.some((call) => call[0] === 'fillText' && call[1] === 'MUSCLES'), 'the map is labelled');
+});
+
+test('a run-only session has no body map on the card', () => {
+  const recap = { dateISO: '2026-11-20', types: ['run'], weightUnit: 'kg', distanceUnit: 'km', tonnage: 0, workingSets: 0, duration: '25:00', lifts: [], run: { distKm: 5, pace: 300 }, empty: false };
+  const summary = buildWorkoutShareSummary(recap, { title: 'Easy run' });
+  assert.equal(summary.muscleMap, null);
 });

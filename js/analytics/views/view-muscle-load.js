@@ -37,7 +37,7 @@ export function renderMuscleLoad(state, options = {}) {
     let volume = null;
     try { volume = range ? buildMuscleModel(state, { range }) : null; } catch { volume = null; }
     mapHost.innerHTML = (!hidden.includes('musclesBody') && volume?.bodyMap?.hasData)
-      ? `<p class="pg-band__sub">${esc(range.spanLabel)} · shaded by credited sets</p>${muscleHeatmapHTML(volume.bodyMap, { label: 'Muscles trained in this period' })}`
+      ? `<p class="pg-band__sub">${esc(range.spanLabel)}</p>${muscleHeatmapHTML(volume.bodyMap, { label: 'Muscles trained in this period', caption: 'Shade = share of this period’s credited sets' })}`
       : '';
   }
   const summary = document.getElementById('muscleLoadSummary');

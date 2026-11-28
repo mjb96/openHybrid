@@ -12,6 +12,10 @@
 import { shareImageCanvas } from '../brain/pr-share.js';
 import { formatRunDistance, formatRunPace } from '../workout/run-units.js';
 import { fromCanonicalWeight } from '../metrics/weight-unit.js';
+import { BODY_MAP_VIEWS, bodyMapLayers } from '../home/body-heatmap.js';
+import { BODY_HEAT_FALLBACK, BODY_MAP_STROKE } from '../theme/tokens.js';
+
+const ACCENT = '#22d3ee';
 
 /** @param {number} seconds */
 function clock(seconds) {
@@ -74,6 +78,9 @@ export function buildWorkoutShareSummary(recap, { title } = {}) {
     stats,
     highlights,
     prNames,
+    // The same muscle map the recap screen renders; null for an empty/run-only
+    // session or a legacy recap without the shared model.
+    muscleMap: recap.muscleMap?.hasData ? recap.muscleMap : null,
     caption: '',
   };
   summary.caption = workoutShareCaption(summary);
@@ -117,6 +124,57 @@ function dateLabel(iso) {
   return date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
 }
 
+/**
+ * Canvas cannot inherit CSS, so the heat ramp is read from the same tokens the
+ * SVG uses. `--heat-0` is a var() reference for the untrained base, so it falls
+ * back to the dark card's own surface tint.
+ */
+/** @param {number} level */
+function heatFill(level) {
+  const safe = Math.max(0, Math.min(4, Math.round(Number(level) || 0)));
+  try {
+    const style = typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement) : null;
+    const value = style?.getPropertyValue(`--heat-${safe}`)?.trim();
+    if (value && !value.startsWith('var(')) return value;
+  } catch (_) { /* headless test or no document */ }
+  return BODY_HEAT_FALLBACK[safe];
+}
+
+/**
+ * Draw the same front/back map the recap and Home use. Best-effort: if Path2D
+ * is unavailable the card simply omits the silhouettes rather than failing.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x @param {number} y @param {number} w @param {number} h
+ * @param {any} muscles
+ */
+function drawShareBodyMap(ctx, x, y, w, h, muscles) {
+  if (typeof Path2D !== 'function') return;
+  const layers = bodyMapLayers(muscles);
+  if (!layers) return;
+  const half = w / 2;
+  const views = [
+    { layer: layers.front, box: BODY_MAP_VIEWS.front, offset: 0 },
+    { layer: layers.back, box: BODY_MAP_VIEWS.back, offset: half },
+  ];
+  for (const view of views) {
+    const [vx, vy, vw, vh] = view.box.viewBox.split(' ').map(Number);
+    if (![vw, vh].every((value) => value > 0)) continue;
+    const scale = Math.min(half / vw, h / vh);
+    ctx.save();
+    ctx.translate(x + view.offset + (half - vw * scale) / 2, y + (h - vh * scale) / 2);
+    ctx.scale(scale, scale);
+    ctx.strokeStyle = BODY_MAP_STROKE;
+    ctx.lineWidth = 0.6;
+    for (const part of view.layer) {
+      const path = new Path2D(part.d);
+      ctx.fillStyle = heatFill(part.level);
+      ctx.fill(path);
+      ctx.stroke(path);
+    }
+    ctx.restore();
+  }
+}
+
 export function drawWorkoutCard(ctx, W, H, summary) {
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, '#0b1220');
@@ -125,7 +183,7 @@ export function drawWorkoutCard(ctx, W, H, summary) {
   ctx.fillRect(0, 0, W, H);
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#22d3ee';
+  ctx.fillStyle = ACCENT;
   ctx.font = '700 38px system-ui, sans-serif';
   ctx.fillText('SESSION COMPLETE', 96, 150);
 
@@ -152,9 +210,19 @@ export function drawWorkoutCard(ctx, W, H, summary) {
     ctx.fillText(stat.label.toUpperCase(), x, y + 40);
   });
 
+  // The same body map the app renders, when the session trained mapped muscles.
+  // It sits in the empty right column beside the stats, clear of their values.
+  if (summary.muscleMap) {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = ACCENT;
+    ctx.font = '700 26px system-ui, sans-serif';
+    ctx.fillText('MUSCLES', 836, 386);
+    drawShareBodyMap(ctx, 836, 398, 180, 300, summary.muscleMap);
+  }
+
   let listY = Math.max(y + 170, 760);
   if (summary.highlights.length) {
-    ctx.fillStyle = '#22d3ee';
+    ctx.fillStyle = ACCENT;
     ctx.font = '700 30px system-ui, sans-serif';
     ctx.fillText('TOP LIFTS', 96, listY);
     listY += 52;

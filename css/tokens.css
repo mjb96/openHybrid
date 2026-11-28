@@ -56,6 +56,15 @@
   --danger-subtle: rgba(248, 113, 113, 0.14);
   --info: var(--p-blue-400);
   --info-subtle: rgba(96, 165, 250, 0.14);
+  /* Body-map heat ramp. A HEAT hue is deliberately not a status colour, and the
+     map carries no text on it; the legend is decorative and the group label
+     names the muscles. `--heat-0` is the untrained base. Canvas (the shared
+     workout image) reads these same tokens. */
+  --heat-0: var(--surface-3);
+  --heat-1: rgba(255, 122, 26, 0.28);
+  --heat-2: rgba(255, 122, 26, 0.5);
+  --heat-3: rgba(255, 122, 26, 0.74);
+  --heat-4: rgba(255, 122, 26, 0.96);
   /* Status TEXT on a surface tinted with the same hue. The base status colours
      are tuned for a bare surface; on their own 6-14% tint they land near 2:1
      (amber-on-amber measured 1.76:1 on the profile ratio tile). Dark keeps the
@@ -164,6 +173,8 @@ html[data-theme="light"] {
   --surface-1: #ffffff;
   --surface-2: #f4f7fb;
   --surface-3: #e4eaf2;
+  /* Preserve the legacy light body-map base (slightly cooler than surface-3). */
+  --heat-0: #dbe4ef;
   --divider: rgba(15, 23, 42, 0.08);
   --border-strong: rgba(15, 23, 42, 0.16);
   --text: #0f172a;

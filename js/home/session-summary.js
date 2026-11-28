@@ -154,7 +154,7 @@ export function sessionSummaryHTML(summary, options = {}) {
     ${stats.length ? `<div class="session-summary__stats">
       ${stats.map((stat) => `<div class="session-summary__stat"><b>${escapeHtml(stat.value)}</b><span>${escapeHtml(stat.label)}</span></div>`).join('')}
     </div>` : ''}
-    ${muscleHeatmapHTML(summary.muscles)}
+    ${muscleHeatmapHTML(summary.muscles, { caption: "Share of this session's work" })}
     ${chips}
     ${bodyWeight}
   </section>`;
