@@ -219,3 +219,13 @@ test('the range view states a weekly average against the typical band (A2)', () 
   assert.deepEqual(chest.landmarks, { mv: 8, mev: 10, mav: 20, mrv: 22 });
   assert.equal(chest.volumeZone, 'detraining');
 });
+
+test('the previous window totals per bucket, aligned for the ghost line', () => {
+  const model = buildMuscleModel(stateWith([
+    day('2026-11-16', { 'Barbell Bench Press': [done(100)] }),
+    day('2026-10-05', { 'Barbell Bench Press': [done(95)] }),
+  ]), { range: range30, previous: prev30 });
+  assert.equal(model.previousBuckets.length, model.buckets.length);
+  assert.ok(model.previousBuckets.some((value) => value > 0));
+  assert.ok(model.previousBuckets.every((value) => Number.isFinite(value)));
+});

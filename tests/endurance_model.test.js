@@ -96,3 +96,18 @@ test('no runs at all is no data', () => {
 test('a missing range is refused', () => {
   assert.throws(() => buildEnduranceModel({ weeks: {} }, {}), /range is required/);
 });
+
+test('the previous equal-length window is bucketed and aligned for the ghost', () => {
+  const model = buildEnduranceModel(stateWith([
+    run('2026-11-10', { dist: '10' }),
+    run('2026-10-06', { dist: '4' }),
+  ]), { range, previous });
+  assert.equal(model.previousBuckets.length, model.buckets.length, 'one ghost value per current bucket');
+  assert.ok(model.previousBuckets.some((value) => value > 0), 'the previous run appears');
+  assert.ok(model.previousBuckets.every((value) => Number.isFinite(value)));
+});
+
+test('no previous range means no ghost series', () => {
+  const model = buildEnduranceModel(stateWith([run('2026-11-10')]), { range, previous: null });
+  assert.deepEqual(model.previousBuckets, []);
+});

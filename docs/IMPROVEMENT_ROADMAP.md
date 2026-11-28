@@ -1391,6 +1391,7 @@ Existing saved band choices keep working (`PROGRESS_CARD_ALIASES` pattern).
 | PG11 | Filter and control honesty | `progress-dashboard.js`, `views/view-progress-hub.js`, `analytics.js`, `index.html`, `ui/customize.js` | A control must change the surface it claims, keep keyboard focus, and state what changed | DONE | The modality filter renders the other modality as a collapsed headline row (never a vanished band) and `expand-band` returns to All. Range/focus/grouping re-renders restore focus to the pressed chip and announce the change from a persistent `#analyticsAnnouncer` live region. “Nothing is logged yet” is gated on the composer's `hasAnyData`, so a weigh-in-only athlete no longer sees it above a real Body band. Share rows moved to `progressShareRows`/`NO_SHARE_BANDS` with a coverage guard; the dead `muscleLoadDetail` switch and unused `progressSectionVisible`/`showRunning` were removed. Tests: `progress_focus_collapse`, `progress_share_rows`, `progress_dispatch`, and browser assertions for collapse/expand, focus retention and announcements. |
 | PG12 | Body map ownership | `home/session-muscles.js`, `session-recap.js`, `home/body-heatmap.js` | One muscle-credit reducer; the map appears where a session is reviewed | DONE | `buildSessionMuscles` now uses `isValidWorkingSet` (warm-ups and invalid completed rows excluded), matching tonnage/analytics. The recap no longer keeps its own credit loop: the finish recap and History detail Summary render the same body map, and Breakdown keeps the bar list as the text alternative. Tests: `session_recap` (recap credits byte-match the map; strength Summary has a map, run-only does not) and `session_summary`. The relative-intensity legend/caption and the share-image map are PG15. |
 | PG13 | Period totals + drill controls | `analytics/range-summary.js`, `views/view-progress-hub.js`, `exercises-summary.js`, `views/view-exercises.js`, `exercise-detail.js`, `views/view-strength-entity.js`, `strength/set-records.js`, `views/view-body.js` | Answer "what did this period add up to?", make a record reach its workout, and let the exercise chart switch metric | DONE | One `range-summary` roll-up drives a four-cell hub row (Sessions · Time · Volume · Sets); Volume opens the tonnage screen, an empty period renders no row, and a session with no recorded time is named rather than counted as zero. The exercise chart switches e1RM / top load / volume / reps (time/distance for holds/carries) from existing per-session fields; top load is the heaviest working set. Set records carry `activityId` and open the exact workout. The Main exercises sparkline is anchored to the lift's all-time best (never its own range) and stays decorative. The Body band opens the entered body-fat trend. Tests: `range_summary`, `exercise_metric_switch`, `exercises_view`, `exercise_detail_records`, and browser assertions for the summary row, metric switch and body-fat link. |
+| PG14 | Comparison + consistency | `analytics/endurance.js`, `views/view-endurance.js`, `analytics/muscles.js`, `views/view-muscles.js`, `views/view-weekly-review.js` | Draw the equal-length previous period, not only a sentence; give consistency a shape | DONE | Endurance draws the previous window as a muted bar per bucket; Muscles draws a dashed previous-TOTAL line behind the stack. Both align from the end, are named in the aria label, and share the current bucketing. Review → Month adds a 12-week sessions bar chart above the Consistency Log (sessions per calendar week; the exact table stays). Tests: `endurance_model`/`endurance_view`, `muscles_model`/`muscles_view`, `review_consistency_chart`, and browser assertions. |
 
 ### 16.6 Rules and acceptance
 
@@ -1774,6 +1775,22 @@ fixture. PL4/PL5 measurements are included; PL6–PL8 fill the rest as they land
 
 
 ## 23. Session log
+- **2026-11-29 — H4 PG14: the previous period becomes a shape, and consistency gets one too.**
+  - **Ghost comparison:** Endurance draws the equal-length previous window as a
+    muted bar per bucket; Muscles draws a dashed previous-**total** reference line
+    behind the stack (a 19-muscle ghost stack would invent detail). Both
+    `previousBuckets` align by position from the end, share the bucketing, and are
+    named in the aria label; `previousRange` is the only window comparison.
+  - **Consistency:** Review → Month adds a 12-week sessions bar chart above the
+    Consistency Log. It counts sessions per calendar week and never scores a
+    historical week against today's plan; the exact table remains below it.
+  - **Tests:** endurance and muscles model/view ghost cases, the pure
+    `consistencyChartHTML`, and browser assertions for the ghost bars, the dashed
+    reference note and 12 chart bars.
+  - Evidence: `npm test` 3,072 · `typecheck` · `smoke` · precache/theme guards ·
+    Progress-hub browser check at 320/390/412 (unchanged height/overflow budgets).
+  - Next: PG15 heatmap legend/caption, per-region labels, tokens and the share image.
+
 - **2026-11-29 — H4 PG13: period totals, and the drilldown can finally answer back.**
   - **Added the row the plan specified but never shipped:** one four-cell
     summary under the range bar (Sessions · Time · Volume · Sets) from one pure
