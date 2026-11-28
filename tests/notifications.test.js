@@ -113,13 +113,40 @@ test('cancelReminders cancels the native alarm', () => {
 
 // ── Morning briefing reminder composition (pure — no DOM) ─────────────────────
 
-test('composeMorningReminder: brand-new athlete gets a calibrating briefing', () => {
+test('composeMorningReminder: no active plan sends no reminder', () => {
   const now = new Date(2026, 6, 1, 7, 30); // Wednesday 07:30
-  const { title, body } = composeMorningReminder({ currentWeek: '1', settings: {}, weeks: {} }, null, now);
+  assert.equal(composeMorningReminder({ currentWeek: '1', settings: {}, weeks: {} }, null, now), null);
+});
+
+test('composeMorningReminder: a planned rest day sends no reminder', () => {
+  const now = new Date(2026, 6, 1, 7, 30); // Wednesday 07:30
+  const program = {
+    totalWeeks: 12,
+    days: { wed: { title: 'Rest', lifts: [], runs: 'Rest' } },
+  };
+  assert.equal(composeMorningReminder({ currentWeek: '1', settings: {}, weeks: {} }, program, now), null);
+});
+
+test('composeMorningReminder: brand-new athlete with a plan gets a calibrating briefing', () => {
+  const now = new Date(2026, 6, 1, 7, 30); // Wednesday 07:30
+  const program = {
+    totalWeeks: 12,
+    days: {
+      mon: { title: 'Rest', lifts: [], runs: 'Rest' },
+      tue: { title: 'Rest', lifts: [], runs: 'Rest' },
+      wed: { title: 'Day 3: Upper', lifts: ['Back Squat'] },
+      thu: { title: 'Rest', lifts: [], runs: 'Rest' },
+      fri: { title: 'Rest', lifts: [], runs: 'Rest' },
+      sat: { title: 'Rest', lifts: [], runs: 'Rest' },
+      sun: { title: 'Rest', lifts: [], runs: 'Rest' },
+    },
+  };
+  const { title, body } = composeMorningReminder({ currentWeek: '1', settings: {}, weeks: {} }, program, now);
   assert.equal(title, 'Morning Briefing');
   assert.match(body, /^Good morning\./);
   assert.match(body, /calibrating/);
   assert.match(body, /Mission:/);
+  assert.match(body, /Today: Day 3: Upper\./);
 });
 
 test('composeMorningReminder: active athlete gets score + session + mission', () => {

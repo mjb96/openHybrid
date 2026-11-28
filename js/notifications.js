@@ -22,6 +22,7 @@ import { maybePushFastingNudge } from './fasting/fasting-nudge.js';
 import { makeBridgeCallbackId } from './util/bridge-callback-id.js';
 import { indexSlotsByDate } from './analytics/weekly-aggregate.js';
 import { localDayKey } from './dates.js';
+import { reminderDecision } from './notifications/reminder-plan.js';
 
 let _reminderTimer = null;
 let _weeklySummaryTimer = null;
@@ -192,8 +193,17 @@ function _armDailyReminder() {
 // engine. Pure (no DOM) so it is unit-testable; the score computed here uses
 // yesterday's recorded history for the delta — exactly the right semantics
 // for a pre-open morning push. Exported for testing.
+//
+// Returns null when today has nothing to prompt: a planned rest day (including
+// one whose session moved away), a session already finished or in progress, or
+// no active plan. A workout reminder must never announce training on a rest day.
 export function composeMorningReminder(state, program, now = new Date()) {
-  const selectedDay = _dayKey(now);
+  const decision = reminderDecision(state, program, now);
+  if (!decision.shouldPrompt) return null;
+
+  // The scheduled day, not the weekday: a session moved onto today is announced
+  // with its own title on its real date.
+  const selectedDay = decision.scheduledDay || decision.weekday;
   const model = computeDashboardModel(state, WEEK_DAYS, program, selectedDay);
   const score = computeHybridScore(model, state, WEEK_DAYS, program);
   const projection = projectScore(model, state, WEEK_DAYS, { program });
@@ -210,8 +220,9 @@ function _fireWorkoutReminder() {
     const state = _getState?.();
     if (state) {
       const program = (typeof window !== 'undefined' && window._hybridGetProgram?.()) || null;
-      const { title, body } = composeMorningReminder(state, program);
-      notify(title, body, 'training-reminder');
+      const reminder = composeMorningReminder(state, program);
+      if (!reminder) return; // rest / done / in progress / no plan — stay silent
+      notify(reminder.title, reminder.body, 'training-reminder');
       return;
     }
   } catch (_) {}
