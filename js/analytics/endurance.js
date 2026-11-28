@@ -109,6 +109,25 @@ export function buildEnduranceModel(state, options = /** @type {any} */ ({})) {
     })
     : [];
 
+  // The equal-length previous window, bucketed the same way and aligned by
+  // position from the END (both windows end at a comparable point). The view
+  // draws it behind the current bars — a sentence delta is not a shape.
+  let previousBuckets = [];
+  if (options.previous && buckets.length) {
+    const previousByBucket = new Map();
+    for (const record of previousRecords) {
+      const key = bucketOf(record.date, monthly);
+      const bucket = previousByBucket.get(key) || { runKm: 0 };
+      if (record.type !== 'walk') bucket.runKm += record.distanceKm;
+      previousByBucket.set(key, bucket);
+    }
+    const previousSeries = bucketKeys(options.previous.startISO, options.previous.endISO, monthly)
+      .map((key) => round1(previousByBucket.get(key)?.runKm || 0));
+    previousBuckets = buckets.map((_, index) => (
+      previousSeries[previousSeries.length - buckets.length + index] ?? 0
+    ));
+  }
+
   // Twelve weeks of run/walk days, ending on the window's last week start.
   const lastWeek = weekStartOf(range.endISO);
   const consistency = [];
@@ -136,6 +155,7 @@ export function buildEnduranceModel(state, options = /** @type {any} */ ({})) {
     walks: walks.length,
     walkKm: round1(walkKm),
     buckets,
+    previousBuckets,
     consistency,
     deltaKm: previousRunKm > 0 ? round1(runKm - previousRunKm) : null,
     // At least one run: walking alone is not "endurance training" for this band.

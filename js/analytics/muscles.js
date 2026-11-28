@@ -213,12 +213,40 @@ export function buildMuscleModel(state, options = /** @type {any} */ ({})) {
     sessionsByMuscle: bucketSessions[key] || {},
   }));
 
+  // The previous equal-length window's TOTAL credited sets per bucket, aligned
+  // from the end. The view draws it as a dashed reference line, never as a
+  // second stack (a ghost of 19 muscles would be unreadable and invented).
+  let previousBuckets = [];
+  if (options.previous && buckets.length) {
+    /** @type {Record<string, number>} */
+    const previousTotals = {};
+    for (const [dateISO, dayLifts] of byDate) {
+      if (!inRange(dateISO, options.previous)) continue;
+      const key = bucketKeyOf(dateISO, grouping);
+      for (const [liftName, sets] of Object.entries(dayLifts)) {
+        const credits = muscleCreditsForExercise(liftName);
+        if (!credits) continue;
+        const perSet = Object.values(credits)
+          .reduce((sum, credit) => sum + (Number(credit) > 0 ? Number(credit) : 0), 0);
+        if (!(perSet > 0)) continue;
+        const working = sets.filter(isValidWorkingSet);
+        previousTotals[key] = (previousTotals[key] || 0) + working.length * perSet;
+      }
+    }
+    const previousKeys = bucketKeysIn(options.previous.startISO, options.previous.endISO, grouping);
+    const previousSeries = previousKeys.map((key) => previousTotals[key] || 0);
+    previousBuckets = buckets.map((_, index) => round1(
+      previousSeries[previousSeries.length - buckets.length + index] || 0,
+    ));
+  }
+
   const map = buildSessionMuscles(liftsForMap);
 
   return {
     range,
     grouping,
     buckets,
+    previousBuckets,
     muscles,
     totalSets: displayedTotal,
     totalVolumeKg: Math.round(Object.values(volume).reduce((sum, value) => sum + value, 0)),

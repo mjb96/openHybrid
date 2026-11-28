@@ -126,3 +126,13 @@ test('loading and error are explicit', () => {
   assert.match(error, /role="alert"/);
   assert.match(error, /Try again/);
 });
+
+test('the previous period is a dashed reference line, not a second stack', () => {
+  const model = buildMuscleModel(stateWith([
+    day('2026-11-16', { 'Barbell Bench Press': [done(100)] }),
+    day('2026-10-05', { 'Barbell Bench Press': [done(95)] }),
+  ]), { range, previous });
+  const html = renderMuscles(model);
+  assert.match(html, /pg-stack__ghost/);
+  assert.match(html, /Dashed line · previous period/);
+});

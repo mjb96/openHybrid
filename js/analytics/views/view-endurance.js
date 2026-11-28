@@ -27,21 +27,26 @@ function paceText(secondsPerKm, unit) {
  */
 function stackHTML(model, distanceUnit) {
   if (!model.buckets.length) return '';
-  const max = Math.max(...model.buckets.map((bucket) => bucket.runKm), 0);
+  const previous = Array.isArray(model.previousBuckets) ? model.previousBuckets : [];
+  const max = Math.max(...model.buckets.map((bucket) => bucket.runKm), ...previous, 0);
   if (!(max > 0)) return '';
-  const columns = model.buckets.map((bucket) => {
+  const columns = model.buckets.map((bucket, index) => {
     const runHeight = (bucket.runKm / max) * 100;
     const walkHeight = bucket.walkKm > 0 ? Math.max(2, (bucket.walkKm / max) * 100) : 0;
+    const previousKm = Number(previous[index]) || 0;
+    const previousHeight = previousKm > 0 ? Math.max(2, (previousKm / max) * 100) : 0;
     return `<div class="pg-stack__bucket">
       <div class="pg-stack__pair" aria-hidden="true">
+        ${previousHeight ? `<span class="pg-stack__col pg-stack__col--prev" style="height:${previousHeight.toFixed(2)}%"></span>` : ''}
         <span class="pg-stack__col" style="height:${runHeight.toFixed(2)}%;background:${RUN_COLOR}"></span>
         ${walkHeight ? `<span class="pg-stack__col pg-stack__col--walk" style="height:${walkHeight.toFixed(2)}%"></span>` : ''}
       </div>
       <span class="pg-stack__label">${esc(bucket.label)}</span>
-      <span class="sr-only">${esc(`${bucket.label}: ${formatRunDistance(bucket.runKm, distanceUnit)} run${bucket.walkKm ? `, ${formatRunDistance(bucket.walkKm, distanceUnit)} walk` : ''}`)}</span>
+      <span class="sr-only">${esc(`${bucket.label}: ${formatRunDistance(bucket.runKm, distanceUnit)} run${bucket.walkKm ? `, ${formatRunDistance(bucket.walkKm, distanceUnit)} walk` : ''}${previousKm ? `, previous ${formatRunDistance(previousKm, distanceUnit)}` : ''}`)}</span>
     </div>`;
   }).join('');
-  return `<div class="pg-stack" role="img" aria-label="${esc(`Run distance per ${model.monthly ? 'month' : 'week'}, peak ${formatRunDistance(max, distanceUnit)}`)}">${columns}</div>`;
+  const ghostNote = previous.some((value) => value > 0) ? ' The previous equal-length period is the grey bar.' : '';
+  return `<div class="pg-stack" role="img" aria-label="${esc(`Run distance per ${model.monthly ? 'month' : 'week'}, peak ${formatRunDistance(max, distanceUnit)}.${ghostNote}`)}">${columns}</div>`;
 }
 
 /**
@@ -108,6 +113,9 @@ export function renderEndurance(model, options = {}) {
     ${legend([
       { label: 'Run', color: RUN_COLOR },
       { label: 'Walk', color: WALK_COLOR, muted: true },
+      ...(Array.isArray(model.previousBuckets) && model.previousBuckets.some((value) => value > 0)
+        ? [{ label: 'Previous', color: 'var(--text-muted)', muted: true }]
+        : []),
     ])}
     <div class="pg-statrow">${stats}</div>
     ${deltaText ? `<p class="pg-pulse__delta pg-pulse__delta--${model.deltaKm > 0 ? 'up' : model.deltaKm < 0 ? 'down' : 'flat'}">${esc(deltaText)}</p>` : ''}

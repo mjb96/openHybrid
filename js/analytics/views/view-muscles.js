@@ -133,11 +133,13 @@ function stackHTML(model, series) {
     ? [...otherKeys].reduce((sum, key) => sum + (Number(bucket.setsByMuscle[key]) || 0), 0)
     : (Number(bucket.setsByMuscle[entry.key]) || 0);
   const totals = buckets.map((bucket) => series.reduce((sum, entry) => sum + valueFor(bucket, entry), 0));
-  const max = Math.max(...totals, 0);
+  const previous = Array.isArray(model.previousBuckets) ? model.previousBuckets : [];
+  const max = Math.max(...totals, ...previous, 0);
   if (!(max > 0)) return '';
 
   const columns = buckets.map((bucket, index) => {
     const total = totals[index];
+    const ghost = Number(previous[index]) || 0;
     const segments = series.map((entry) => {
       const value = valueFor(bucket, entry);
       if (!(value > 0)) return '';
@@ -146,17 +148,19 @@ function stackHTML(model, series) {
     }).join('');
 
     return `<div class="pg-stack__bucket">
-      <div class="pg-stack__bar" aria-hidden="true">${segments}</div>
+      <div class="pg-stack__bar" aria-hidden="true">${segments}${ghost > 0 ? `<span class="pg-stack__ghost" style="bottom:${((ghost / max) * 100).toFixed(2)}%"></span>` : ''}</div>
       <span class="pg-stack__label">${esc(bucket.label)}</span>
-      <span class="sr-only">${esc(`${bucket.label}: ${round1(total)} credited sets`)}</span>
+      <span class="sr-only">${esc(`${bucket.label}: ${round1(total)} credited sets${ghost > 0 ? `, previous ${round1(ghost)}` : ''}`)}</span>
     </div>`;
   }).join('');
 
   const focused = series.length === 1 && series[0].key !== '__other' ? series[0].label : null;
+  const ghostNote = previous.some((value) => value > 0) ? ' The dashed line is the previous equal-length period.' : '';
   const ariaLabel = focused
-    ? `${focused} credited sets, ${buckets.length} ${model.grouping === 'week' ? 'weeks' : model.grouping === 'month' ? 'months' : 'years'}, peak ${round1(max)} sets`
-    : `Credited sets per muscle, ${buckets.length} ${model.grouping === 'week' ? 'weeks' : model.grouping === 'month' ? 'months' : 'years'}, peak ${round1(max)} sets`;
-  return `<div class="pg-stack" role="img" aria-label="${esc(ariaLabel)}">${columns}</div>`;
+    ? `${focused} credited sets, ${buckets.length} ${model.grouping === 'week' ? 'weeks' : model.grouping === 'month' ? 'months' : 'years'}, peak ${round1(max)} sets.${ghostNote}`
+    : `Credited sets per muscle, ${buckets.length} ${model.grouping === 'week' ? 'weeks' : model.grouping === 'month' ? 'months' : 'years'}, peak ${round1(max)} sets.${ghostNote}`;
+  return `<div class="pg-stack" role="img" aria-label="${esc(ariaLabel)}">${columns}</div>
+    ${previous.some((value) => value > 0) ? '<p class="pg-stack__ghost-note">Dashed line · previous period</p>' : ''}`;
 }
 
 /**

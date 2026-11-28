@@ -23,6 +23,34 @@ import { getSelectedWeekStart } from '../week-nav.js';
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KM_TO_MI = 0.621371;
 
+/**
+ * Twelve calendar weeks of sessions. The table below is the exact data; this is
+ * the shape. It counts SESSIONS per week (not adherence), because a historical
+ * week must never be scored against today's plan.
+ * @param {any} data
+ */
+export function consistencyChartHTML(data) {
+  const weeks = Array.isArray(data?.calendarWeeks) ? data.calendarWeeks : [];
+  if (weeks.length < 2) return '';
+  const labels = Array.isArray(data.calendarWeekLabels) ? data.calendarWeekLabels : [];
+  const counts = weeks.map((week) => Number(week.sessions) || 0);
+  const max = Math.max(...counts, 1);
+  const columns = weeks.map((week, index) => {
+    const sessions = counts[index];
+    const height = sessions > 0 ? Math.max(4, (sessions / max) * 100) : 0;
+    const label = labels[index] || '';
+    return `<div class="wrev-bars__col">
+      <div class="wrev-bars__track"><span class="wrev-bars__bar" style="height:${height.toFixed(2)}%"></span></div>
+      <span class="wrev-bars__label">${esc(label)}</span>
+      <span class="sr-only">${esc(`${label || 'week'}: ${sessions} session${sessions === 1 ? '' : 's'}`)}</span>
+    </div>`;
+  }).join('');
+  const aria = `Sessions per calendar week, last ${weeks.length} weeks: ${weeks
+    .map((week, index) => `${labels[index] || 'week'} ${counts[index]}`).join(', ')}`;
+  return `<div class="wrev-bars" role="img" aria-label="${esc(aria)}">${columns}</div>
+    <p class="wrev-bars__caption">Sessions per calendar week · last ${weeks.length} weeks</p>`;
+}
+
 // ---- V3: ONE Review surface, Week | Month | Year -------------------------
 // The hub's Reviews row already speaks Week | Month | Year; the screen used to
 // answer Overview | Stats and made the athlete translate. Each tab is also its
@@ -98,6 +126,7 @@ export function renderReview(data, getState, getDays, onTabChange) {
       <div id="monthlyReportContainer"></div>
 
       <h2 class="section-header mt-4">Consistency Log</h2>
+      ${consistencyChartHTML(data)}
       <article class="card-dark p-3 mb-4">
         <div class="table-wrapper">
           <table aria-label="Training History">

@@ -687,9 +687,41 @@ html[data-theme="light"] .pg-focus__chip.is-selected { color: #0f172a; border-bo
   flex-direction: column-reverse;
   width: 20px;
   height: 132px;
+  position: relative;
 }
 
 .pg-stack__seg { display: block; width: 100%; }
+/* The previous equal-length period's total, as a reference line behind the
+   stack. It is a total on purpose: a 19-muscle ghost stack would invent detail. */
+.pg-stack__ghost {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  border-top: 2px dashed var(--text-muted);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.pg-stack__ghost-note {
+  margin: 6px 0 0;
+  font-size: 0.58rem;
+  color: var(--text-muted);
+}
+
+/* Twelve calendar weeks of sessions in Review → Month. The table below is the
+   exact data; this is the shape, and it counts sessions (never "of N planned"
+   against a historical week). */
+.wrev-bars {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  height: 92px;
+  margin: 0 0 4px;
+}
+.wrev-bars__col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.wrev-bars__track { flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+.wrev-bars__bar { width: 100%; max-width: 18px; background: var(--data-2); border-radius: 3px 3px 0 0; }
+.wrev-bars__label { font-size: 0.5rem; text-align: center; color: var(--text-muted); white-space: nowrap; }
+.wrev-bars__caption { margin: 0 0 10px; font-size: 0.62rem; color: var(--text-secondary); }
 
 .pg-stack__label {
   font-size: 0.54rem;
@@ -742,6 +774,8 @@ html[data-theme="light"] .pg-ex__meta { color: #475569; }
 .pg-stack__pair { display: flex; align-items: flex-end; gap: 3px; height: 132px; }
 .pg-stack__col { display: block; width: 11px; border-radius: 2px 2px 0 0; }
 .pg-stack__col--walk { width: 6px; }
+/* The previous equal-length period: a muted bar behind the current pair. */
+.pg-stack__col--prev { width: 6px; background: var(--text-muted); opacity: 0.45; }
 
 .pg-statrow {
   display: grid;

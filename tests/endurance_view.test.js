@@ -69,3 +69,14 @@ test('loading and error are explicit', () => {
   assert.match(renderEndurance(null), /aria-busy="true"/);
   assert.match(renderEndurance(null, { error: 'boom' }), /role="alert"/);
 });
+
+test('the previous period is a grey series with its own legend entry', () => {
+  const withPrevious = buildEnduranceModel(stateWith([
+    run('2026-11-10', { dist: '10' }),
+    run('2026-10-06', { dist: '4' }),
+  ]), { range, previous });
+  const html = renderEndurance(withPrevious);
+  assert.match(html, /pg-stack__col--prev/);
+  assert.match(html, /Previous/);
+  assert.match(html, /previous equal-length period/);
+});

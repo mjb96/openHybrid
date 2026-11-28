@@ -83,6 +83,12 @@ function fixture(theme) {
         dates: { mon: addDays(MON, -14) },
         lifts: { mon: { 'Back Squat': [set(135, 5)] } },
       },
+      // Inside the 30-day PREVIOUS window, so the comparison ghost has a shape.
+      'arch:prev:1': {
+        dates: { mon: addDays(MON, -45) },
+        lifts: { mon: { 'Back Squat': [set(120, 5)] } },
+        runSessions: { mon: [{ sessionId: 'prev-run', dist: '4.0', time: '22:00', type: 'run', source: 'gps' }] },
+      },
     },
     wellnessLog: [
       { date: today, sleep: 7.5, mood: 4, soreness: 2 },
@@ -275,6 +281,8 @@ try {
         headerHistory: !!section.querySelector('.hub-head [data-action="open-activities"]'),
         summaryCells: section.querySelectorAll('.pg-summary .pg-summary__cell').length,
         summaryVolume: section.querySelector('.pg-summary [data-context="strength-volume"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        previousRunBars: section.querySelectorAll('[data-band="endurance"] .pg-stack__col--prev').length,
+        muscleGhostNote: !!section.querySelector('[data-band="muscles"] .pg-stack__ghost-note'),
         detailHeads: [...section.querySelectorAll('.pg-band__head--detail')].map((node) => node.getAttribute('data-context')),
         reviews: [...section.querySelectorAll('[data-band="reviews"] .pg-reviews__seg')].map((node) => node.getAttribute('data-context')),
         // The Pulse band replaced the old week hero: same contract, same
@@ -330,6 +338,9 @@ try {
     // is the one number that opens the screen owning tonnage.
     if (seen.summaryCells !== 4) failures.push(`${width}px: the period summary has ${seen.summaryCells} cells, not 4`);
     if (!seen.summaryVolume || !/Volume/.test(seen.summaryVolume)) failures.push(`${width}px: the summary Volume cell is missing (${seen.summaryVolume})`);
+    // The equal-length previous period is a shape, not only a sentence.
+    if (!seen.previousRunBars) failures.push(`${width}px: the Endurance band has no previous-period ghost`);
+    if (!seen.muscleGhostNote) failures.push(`${width}px: the Muscles band has no previous-period reference line`);
     if (!seen.detailHeads.length) failures.push(`${width}px: no band has a Details control`);
     if (seen.detailHeads.includes('hybrid-score')) failures.push(`${width}px: Hybrid Score must not be a band detail`);
     // Readiness is the fourth headline metric and now has its Progress home.
@@ -709,9 +720,13 @@ try {
     const reviewStats = await page.$eval('#analytics-weekly-review', (section) => ({
       rows: section.querySelectorAll('#analyticsTimelineTableBody tr').length,
       firstRow: section.querySelector('#analyticsTimelineTableBody tr')?.textContent?.trim() || '',
+      chartBars: section.querySelectorAll('.wrev-bars__bar').length,
+      chartCaption: section.querySelector('.wrev-bars__caption')?.textContent?.trim() || '',
     }));
     if (reviewStats.rows !== 12) failures.push(`${width}px: Review log should have 12 calendar weeks (got ${reviewStats.rows})`);
     if (!/[A-Za-z]{3}/.test(reviewStats.firstRow)) failures.push(`${width}px: Review log does not label calendar weeks`);
+    if (reviewStats.chartBars !== 12) failures.push(`${width}px: the 12-week sessions chart has ${reviewStats.chartBars} bars`);
+    if (!/last 12 weeks/.test(reviewStats.chartCaption)) failures.push(`${width}px: the sessions chart does not name its window (${reviewStats.chartCaption})`);
 
     // The training report starts on the current calendar month and switches to
     // a trailing 12-month window; it states real dates and active-day count.

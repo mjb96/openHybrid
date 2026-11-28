@@ -962,6 +962,15 @@ server works.
   carry `activityId`, so a record row opens the exact workout that set it.
   The Body band adds **Body fat trend** (Measures with `entity="bodyFat"`) when an
   entered reading exists.
+- Comparison and consistency (PG14): Endurance and Muscles draw the equal-length
+  previous period. Endurance puts a muted grey bar beside each current pair;
+  Muscles puts a dashed **total** reference line behind the stack (a 19-muscle
+  ghost stack would invent detail). Both `previousBuckets` are aligned by position
+  from the end and named in the accessible label, and the current/previous windows
+  share the same bucketing. Review → Month adds a **12-week sessions** bar chart
+  above the Consistency Log; it counts sessions per calendar week — never “of N
+  planned” against a historical week — and the exact table stays the source of
+  truth. `consistencyChartHTML` is the pure builder.
 - Progress photos (P6b landed): metadata in `appState.progressPhotos` (schema
   **v16**), JPEG bytes in the IndexedDB `photos` store (**DB v3**) — never base64 in
   state. `js/photos/library.js` owns add/replace/delete/export/import; the id IS the
