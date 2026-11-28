@@ -14,7 +14,7 @@ import {
 
 test('the two detail switches belong to their bands', () => {
   assert.deepEqual(subCardsFor('body').map((card) => card.id), ['bodyWeight', 'bodyMeasures', 'bodyPhotos']);
-  assert.deepEqual(subCardsFor('muscles').map((card) => card.id), ['musclesBody', 'muscleLoadDetail']);
+  assert.deepEqual(subCardsFor('muscles').map((card) => card.id), ['musclesBody']);
   // ...and they are not bands, so they never enter the render order.
   const ui = normalizeUi(null);
   assert.equal(ui.progress.order.includes('bodyPhotos'), false);

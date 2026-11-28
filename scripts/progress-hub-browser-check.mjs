@@ -455,8 +455,53 @@ try {
     if (enduranceTrimmed.days || enduranceTrimmed.table) failures.push(`${width}px: the Endurance band still duplicates its detail evidence`);
     const selectedRange = await page.$eval('[data-pg-range][aria-pressed="true"]', (el) => el.getAttribute('data-pg-range'));
     if (selectedRange !== '1y') failures.push(`${width}px: the range control did not mark 1y as pressed (${selectedRange})`);
+    // The render replaces the hub, so the keyboard user must be put back on the
+    // chip they pressed, and the change must be announced.
+    const rangeFocus = await page.evaluate(() => ({
+      active: document.activeElement?.getAttribute('data-pg-range') || '',
+      announced: document.getElementById('analyticsAnnouncer')?.textContent || '',
+    }));
+    if (rangeFocus.active !== '1y') failures.push(`${width}px: focus left the range chip after the render (${rangeFocus.active})`);
+    if (!/1 year/i.test(rangeFocus.announced)) failures.push(`${width}px: the range change was not announced (${rangeFocus.announced})`);
     await page.click('[data-pg-range="30d"]', { timeout: 2000 });
     await page.waitForTimeout(250);
+
+    // The modality filter must change the surface: Strength collapses Endurance
+    // to one 44px row that still states its headline, and the row expands back.
+    const focusChips = await page.evaluate(() => ({
+      strength: !!document.querySelector('#analytics-hub [data-pg-focus="strength"]'),
+      endurance: !!document.querySelector('#analytics-hub [data-pg-focus="endurance"]'),
+    }));
+    if (focusChips.strength && focusChips.endurance) {
+      await page.click('#analytics-hub [data-pg-focus="strength"]');
+      await page.waitForTimeout(250);
+      const collapsed = await page.evaluate(() => {
+        const bandEl = document.querySelector('#analytics-hub [data-band="endurance"]');
+        return {
+          collapsed: bandEl?.classList.contains('pg-band--collapsed') || false,
+          row: bandEl?.querySelector('.pg-collapsed')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+          chart: !!bandEl?.querySelector('.pg-stack'),
+          active: document.activeElement?.getAttribute('data-pg-focus') || '',
+          announced: document.getElementById('analyticsAnnouncer')?.textContent || '',
+        };
+      });
+      if (!collapsed.collapsed) failures.push(`${width}px: Strength focus did not collapse Endurance`);
+      if (collapsed.chart) failures.push(`${width}px: the collapsed band still renders its chart`);
+      if (!/km run/.test(collapsed.row)) failures.push(`${width}px: the collapsed row lost its headline (${collapsed.row})`);
+      if (collapsed.active !== 'strength') failures.push(`${width}px: focus left the focus chip (${collapsed.active})`);
+      if (!/strength only/i.test(collapsed.announced)) failures.push(`${width}px: the focus change was not announced (${collapsed.announced})`);
+
+      await page.click('#analytics-hub [data-band="endurance"] .pg-collapsed');
+      await page.waitForTimeout(250);
+      const expanded = await page.evaluate(() => ({
+        collapsed: document.querySelector('#analytics-hub [data-band="endurance"]')?.classList.contains('pg-band--collapsed') || false,
+        active: document.activeElement?.getAttribute('data-pg-focus') || '',
+        announced: document.getElementById('analyticsAnnouncer')?.textContent || '',
+      }));
+      if (expanded.collapsed) failures.push(`${width}px: View did not expand the collapsed band`);
+      if (expanded.active !== 'all') failures.push(`${width}px: expanding did not return focus to All (${expanded.active})`);
+      if (!/all training/i.test(expanded.announced)) failures.push(`${width}px: expanding was not announced (${expanded.announced})`);
+    }
 
     // PG9 scannability: the whole hub is ~3 screens at every phone width, and
     // no single band can grow into a wall. Heights are read from the real DOM.

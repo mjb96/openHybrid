@@ -24,6 +24,8 @@ test('every Progress action is reachable, including the non-control ones', () =>
   assert.equal(progressControlTarget(el('[data-action="share-progress"]')), 'share-progress');
   assert.equal(progressControlTarget(el('[data-action="export-photos"]')), 'export-photos');
   assert.equal(progressControlTarget(el('[data-photo-delete]')), 'delete-photo');
+  // A collapsed band row carries no data-pg-* marker either.
+  assert.equal(progressControlTarget(el('[data-action="expand-band"]')), 'expand-band');
   // The add tile opens the dated entry through the app router
   // (`open-ms-sheet`), not this dispatcher: one action for one tile, on both
   // screens. A resurrected `pick-photo` branch would be a second photo path.

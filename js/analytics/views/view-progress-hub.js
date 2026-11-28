@@ -22,8 +22,10 @@ import { renderEndurance } from './view-endurance.js';
 import { hydratePhotoThumbs, renderBody } from './view-body.js';
 import { renderFastingBand } from './view-fasting-band.js';
 import { renderReviews } from './view-reviews.js';
-import { focusBar, rangeBar } from './band-kit.js';
+import { collapsedBandRow, focusBar, rangeBar } from './band-kit.js';
 import { RANGE_PRESETS } from '../ranges.js';
+import { formatRunDistance } from '../../workout/run-units.js';
+import { fromCanonicalWeight } from '../../metrics/weight-unit.js';
 
 const BAND_VIEWS = Object.freeze({
   pulse: renderPulse, readiness: renderReadiness, balance: renderBalance, muscles: renderMuscles, exercises: renderExercises,
@@ -31,15 +33,95 @@ const BAND_VIEWS = Object.freeze({
 });
 
 /**
+ * The one line a collapsed band still states (§3.5): the headline it would show
+ * if expanded, so filtering never hides the number. Values come from the SAME
+ * model the band renders; nothing is re-derived here.
+ *
+ * @param {{ id: string, model?: any }} entry
+ * @param {{ weightUnit?: string, distanceUnit?: string }} extras
+ */
+function collapsedSummary(entry, extras) {
+  const model = entry.model || {};
+  const weightUnit = extras.weightUnit === 'lbs' ? 'lbs' : 'kg';
+  const distanceUnit = extras.distanceUnit === 'mi' ? 'mi' : 'km';
+  const sessions = Number(model.sessions) || 0;
+  switch (entry.id) {
+    case 'pulse':
+      return {
+        eyebrow: 'Pulse',
+        value: model.hasData ? `${sessions} session${sessions === 1 ? '' : 's'}` : 'No training',
+        delta: model.hasData ? (model.delta?.text || '') : '',
+      };
+    case 'readiness':
+      return {
+        eyebrow: 'Readiness',
+        value: model.hasData ? `${model.score}/100` : 'No signals',
+        delta: model.status || '',
+      };
+    case 'exercises': {
+      const rows = Array.isArray(model.rows) ? model.rows : [];
+      return {
+        eyebrow: 'Main exercises',
+        value: model.hasData ? `${rows.length} exercise${rows.length === 1 ? '' : 's'}` : 'No lifts',
+        delta: model.hasData ? (rows[0]?.lift || '') : '',
+      };
+    }
+    case 'muscles':
+      return {
+        eyebrow: 'Muscles',
+        value: model.hasData ? `${model.totalSets} sets` : 'No sets',
+        delta: '',
+      };
+    case 'balance':
+      return {
+        eyebrow: 'Balance',
+        value: model.hasData ? `${model.strengthSharePct}% strength` : 'No split',
+        delta: '',
+      };
+    case 'endurance':
+      return {
+        eyebrow: 'Endurance',
+        value: model.hasData ? `${formatRunDistance(model.runKm, distanceUnit)} run` : 'No runs',
+        delta: '',
+      };
+    case 'body':
+      return {
+        eyebrow: 'Body',
+        value: model.weight?.latest != null
+          ? `${(fromCanonicalWeight(model.weight.latest, weightUnit) ?? 0).toFixed(1)} ${weightUnit}`
+          : 'No entries',
+        delta: model.range?.spanLabel || '',
+      };
+    case 'fasting':
+      return {
+        eyebrow: 'Fasting',
+        value: model.hasData ? `${model.averageHours} h average` : 'No fasts',
+        delta: '',
+      };
+    default:
+      return { eyebrow: entry.id, value: '', delta: '' };
+  }
+}
+
+/**
  * Render the bands the composer produced, in its order. A band with an error
  * renders that error through its own view, so one broken model cannot blank
- * the tab.
+ * the tab. A band the modality filter collapsed becomes one honest row.
  *
- * @param {{ bands?: Array<{ id: string, model?: any, error?: string }>, hidden?: string[], selectedMuscle?: string, weightUnit?: string, distanceUnit?: string }} extras
+ * @param {{ bands?: Array<{ id: string, collapsed?: boolean, model?: any, error?: string }>, hidden?: string[], selectedMuscle?: string, weightUnit?: string, distanceUnit?: string }} extras
  */
 function bandsHTML(extras) {
   const list = Array.isArray(extras.bands) ? extras.bands : [];
   return list.map((entry) => {
+    if (entry.collapsed) {
+      const summary = collapsedSummary(entry, extras);
+      return collapsedBandRow({
+        id: entry.id,
+        eyebrow: summary.eyebrow,
+        value: summary.value,
+        delta: summary.delta,
+      });
+    }
     const view = BAND_VIEWS[entry.id];
     if (!view) return '';
     return view(entry.error ? null : entry.model, {
@@ -94,6 +176,7 @@ function headerActions(extras) {
  *   focusAvailable?: { strength: boolean, endurance: boolean },
  *   visibleCount?: number,
  *   renderableCount?: number,
+ *   hasAnyData?: boolean,
  *   hidden?: string[],
  *   weightUnit?: string,
  *   distanceUnit?: string,
@@ -107,7 +190,10 @@ export function renderProgressHub(container, model, hidden = [], extras = {}) {
     ? Number(extras.visibleCount)
     : Number(extras.bands?.length || 0);
 
-  const intro = model.allEmpty
+  // "Nothing is logged yet" is only true when NO band has any data. A weigh-in
+  // or a check-in is real data, and saying otherwise above a filled Body or
+  // Readiness band read as a bug.
+  const intro = model.allEmpty && !extras.hasAnyData
     ? `<div class="ph-empty">
         <p>Nothing is logged yet. Finish a workout or a run and this page starts explaining what changed, and why.</p>
         <button type="button" class="ph-empty__cta" data-action="switch-tab" data-target="workout">Start a workout</button>

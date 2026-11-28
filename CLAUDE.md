@@ -916,6 +916,19 @@ server works.
   offers it; with the Recovery module off the band does not exist. The
   wellness-only chart on Recovery Stats is called **Check-in score trend**, never
   “readiness”, so a second score cannot be mistaken for the headline.
+- Progress controls (PG11 landed): the All / Strength / Endurance filter is real —
+  the other modality renders through `collapsedBandRow` as one 44px row that still
+  states its headline (`collapsedSummary` in `view-progress-hub.js`), and
+  `data-action="expand-band"` returns to All (handled by the Progress delegated
+  listener, not the app router). Range/focus/grouping re-renders restore focus to
+  the chip that was pressed and announce the change from the persistent
+  `#analyticsAnnouncer` live region in `index.html` (the hub is re-rendered, so a
+  region inside it would not be read). The “Nothing is logged yet” lead is gated
+  on the composer’s `hasAnyData`, not on trained dates alone, so a weigh-in-only
+  athlete no longer sees it above a filled Body band. Band share rows live in
+  `progressShareRows`/`NO_SHARE_BANDS` (`analytics/share-card.js`) with a
+  coverage test; `muscleLoadDetail` (honoured nowhere) was removed from the
+  registry, and `progressSectionVisible`/`showRunning` are gone.
 - Progress photos (P6b landed): metadata in `appState.progressPhotos` (schema
   **v16**), JPEG bytes in the IndexedDB `photos` store (**DB v3**) — never base64 in
   state. `js/photos/library.js` owns add/replace/delete/export/import; the id IS the

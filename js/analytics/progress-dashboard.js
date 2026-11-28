@@ -223,6 +223,10 @@ export function buildProgressDashboard(state, options = {}) {
       && !progressSectionModuleOff(state, band.id)).length,
     // What the surface can actually put on screen right now.
     renderableCount,
+    // Is there anything truthful to show at all? The empty lead asks this, not
+    // "are there trained dates" — a weigh-in-only athlete used to see "Nothing
+    // is logged yet" above a Body band that showed their weight.
+    hasAnyData: anyData,
     // The filter is derived from visibility AND data: one modality means no
     // filter at all, because a one-choice control is noise.
     focusAvailable: {
