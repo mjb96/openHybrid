@@ -1,5 +1,16 @@
 // ==========================================
 // RECOVERY VIEW (analytics/views/view-recovery.js)
+//
+// The Recovery & Load screen: one readiness hero (the same score Home shows),
+// the signals behind it, then the charts and the daily check-in.
+//
+// Presentation only. Every number comes from the existing models:
+//   • buildReadinessSnapshot  — readiness, confidence, components, limiting
+//   • computeRecoveryAnalytics — sleep/mood/soreness/HRV/RHR baselines
+//   • computeLoadAnalytics     — ATL/CTL/TSB/ACWR
+// The screen never re-derives a metric. Styles are `rec-*` in css/recovery.css
+// (semantic tokens); a tone class carries both ink and border, so a status hue
+// is never used as text on its own tint.
 // ==========================================
 import { renderRpeChart } from '../charts.js';
 import { saveStateToLocalStorage } from '../../state.js';
@@ -13,17 +24,13 @@ import {
   renderSorenessTrendChart,
   renderReadinessRingLarge,
 } from '../charts/recovery-charts.js';
-import { statCard } from '../charts/chart-primitives.js';
 import { RECOVERY_METRICS, buildRecoveryMetricDetail, formatRecoveryValue } from '../recovery-detail.js';
 import { computeRecoveryAnalytics } from '../calculations/recovery-calcs.js';
 import { computeLoadAnalytics } from '../calculations/load-calcs.js';
 import { computeDashboardModel } from '../../home/dashboard-model.js';
 import { formatFormTSB } from '../../metrics/metrics-load.js';
 import { getProgramById } from '../../state.js';
-import {
-  readinessStatus,
-  readinessColor,
-} from '../scoring/readiness-scoring.js';
+import { readinessStatus, readinessColor } from '../scoring/readiness-scoring.js';
 import { buildReadinessSnapshot } from '../readiness.js';
 import {
   generateRecoveryInsights,
@@ -37,6 +44,7 @@ import { isProgramDeloadWeek } from '../../brain/day-verdict.js';
 import { screenTabBar, mountScreenTabs } from './screen-kit.js';
 import { calendarWeekRpe } from '../recovery-calendar.js';
 
+const esc = (value) => escapeHtml(value);
 function qs(id) { return document.getElementById(id); }
 
 // ---- V2: unified Recovery & Load screen (Overview | Stats) --------------
@@ -46,14 +54,59 @@ function qs(id) { return document.getElementById(id); }
 let _recoveryTab = 'overview';
 export function setRecoveryTab(tab) { _recoveryTab = tab === 'stats' ? 'stats' : 'overview'; }
 
+/** Map a status tone from any model to the three `rec-tone--*` ink classes. */
+function toneClass(tone) {
+  if (tone === 'progress' || tone === 'good' || tone === 'up') return 'good';
+  if (tone === 'caution' || tone === 'warn' || tone === 'moderate') return 'warn';
+  if (tone === 'warning' || tone === 'bad' || tone === 'down' || tone === 'rest') return 'bad';
+  return 'neutral';
+}
+
+/**
+ * One stat card. `tone` is a status word, never a colour; the CSS class carries
+ * both the ink and the top border.
+ * @param {{ label: string, value: string, sub?: string, unit?: string, tone?: string, action?: any }} input
+ */
+function recStat({ label, value, sub = '', unit = '', tone = 'neutral', action = null }) {
+  const toneKey = toneClass(tone);
+  const tag = action ? 'button' : 'article';
+  const attrs = action
+    ? ` type="button" data-action="open-analytics" data-context="${esc(action.context)}"`
+      + ` data-entity="${esc(action.entity || '')}" data-entity-name="${esc(action.entityName || '')}"`
+      + ` data-parent-context="${esc(action.parentContext || 'recovery')}"`
+      + (action.metricId ? ` data-metric-id="${esc(action.metricId)}"` : '')
+      + ` aria-label="${esc(`Open ${label} details`)}"`
+    : '';
+  return `<${tag}${attrs} class="rec-stat rec-stat--${toneKey}${action ? ' rec-stat--action' : ''}">
+    <span class="rec-stat__label">${esc(label)}</span>
+    <span class="rec-stat__value">${esc(value)}${unit ? `<span class="rec-stat__unit">${esc(unit)}</span>` : ''}</span>
+    ${sub ? `<span class="rec-stat__sub">${esc(sub)}</span>` : ''}
+    ${action ? '<span class="rec-stat__drill">Details ›</span>' : ''}
+  </${tag}>`;
+}
+
+/** A chart panel with an optional right-aligned head value. */
+function recPanel(label, body, value = '') {
+  return `<article class="rec-panel">
+    <div class="rec-panel__head"><span class="rec-panel__label">${esc(label)}</span>${value ? `<span class="rec-panel__value">${esc(value)}</span>` : ''}</div>
+    ${body}
+  </article>`;
+}
+
+/** @param {string} label @param {string} value @param {string} [tone] */
+function recRow(label, value, tone = '') {
+  const toneKey = tone ? ` rec-tone--${toneClass(tone)}` : '';
+  return `<div class="rec-row"><span class="rec-row__label">${esc(label)}</span><span class="rec-row__value${toneKey}">${esc(value)}</span></div>`;
+}
+
 export function renderRecoveryLoad(data, getState, getDays) {
   const section = qs('analytics-recovery');
   if (!section) return;
-  section.innerHTML = screenTabBar(_recoveryTab) + `<div id="recovery-tab-body"></div>`;
+  section.innerHTML = screenTabBar(_recoveryTab) + `<div id="recovery-tab-body" class="rec-page"></div>`;
   const body = qs('recovery-tab-body');
 
   if (_recoveryTab === 'stats') {
-    body.innerHTML = `<div id="recovery-stats-body"></div>`;
+    body.innerHTML = '<div id="recovery-stats-body"></div>';
     renderRecoveryScoreDetail(data, getState, getDays, 'recovery-stats-body');
   } else {
     _renderRecoveryOverview(body, data, getState, getDays);
@@ -67,155 +120,104 @@ export function renderRecoveryLoad(data, getState, getDays) {
 
 function _renderRecoveryOverview(body, data, getState, getDays) {
   const appState = getState();
-  const days     = getDays();
-  const recov    = computeRecoveryAnalytics(appState);
-  const la       = computeLoadAnalytics(appState, days, data.weekLabels.length);
+  const days = getDays();
+  const recov = computeRecoveryAnalytics(appState);
+  const la = computeLoadAnalytics(appState, days, data.weekLabels.length);
   // Readiness comes from the ONE shared model (same number Home shows), not a
   // second recompute from different inputs — otherwise Home and this screen
   // disagree on the same fact (§4.4). Readiness is day-independent, so the
   // selected day passed here doesn't affect it.
-  const model     = computeDashboardModel(appState, days, getProgramById(appState.activeProgramId), days[0] || 'mon');
+  const model = computeDashboardModel(appState, days, getProgramById(appState.activeProgramId), days[0] || 'mon');
   const readiness = model.ready;
-  const color  = readiness.color || readinessColor(readiness.score);
+  const color = readiness.color || readinessColor(readiness.score);
   const status = readiness.status || readinessStatus(readiness.score);
+  const tone = toneClass(readiness.tone);
 
   // Form/TSB is only meaningful once there's real training-load history (see
   // formatFormTSB) — with no data it must not read a confident recovery verdict.
-  const form  = formatFormTSB(la.currentCTL, la.currentATL);
-  const ratio = la.currentRatio > 0 ? la.currentRatio.toFixed(2) : '--';
-  const ratioStatus = la.currentRatio === 0 ? '' : la.loadStatus.status;
+  const form = formatFormTSB(la.currentCTL, la.currentATL);
+  const ratio = la.currentRatio > 0 ? la.currentRatio.toFixed(2) : '—';
+  const ratioStatus = la.currentRatio === 0 ? 'No load baseline yet' : la.loadStatus.status;
 
   const insights = rankInsights([
     ...generateRecoveryInsights({ recovDecline: recov.recovDecline, sleep7d: recov.sleep7d, hrvStat: recov.hrvStat, loadStatus: la.loadStatus, todayWellness: recov.todayWellness }),
     ...generateLoadInsights({ atl: la.currentATL, ctl: la.currentCTL, ratio: la.currentRatio, loadProgPct: la.loadProgPct, fatigue: la.fatigue, loadStatus: la.loadStatus }),
   ]);
+  const shown = isProgramDeloadWeek(appState, getProgramById(appState.activeProgramId)) ? [deloadInsight()] : insights.slice(0, 1);
 
   body.innerHTML = `
-    <article class="card-dark an-hero" style="border:1px solid ${color}33;">
-      <div class="an-hero__k">Readiness</div>
-      <div id="recoveryReadinessRing" style="display:flex;justify-content:center;margin:6px 0 2px;"></div>
-      <div class="an-hero__k" style="color:${color};font-size:0.95rem;letter-spacing:0;text-transform:none;">${status}</div>
-      <div class="text-xs text-muted">${readiness.confidence} confidence · ${readiness.inputCount} signal${readiness.inputCount === 1 ? '' : 's'} · ${readiness.scope}</div>
-      <div class="an-hero__empty">${readiness.recommendation || ''}</div>
+    <article class="rec-card rec-hero">
+      <span class="rec-hero__eyebrow">Readiness</span>
+      <div id="recoveryReadinessRing" class="rec-hero__ring"></div>
+      <div class="rec-hero__status rec-tone--${tone}">${esc(status)}</div>
+      <p class="rec-hero__meta">${esc(readiness.confidence)} confidence · ${esc(String(readiness.inputCount))} signal${readiness.inputCount === 1 ? '' : 's'} · ${esc(readiness.scope)}</p>
+      <p class="rec-hero__advice">${esc(readiness.recommendation || 'Log a wellness check-in and a session to generate a read.')}</p>
+      ${_readinessComponentsHTML(readiness.components)}
     </article>
-    <div class="grid-2-col gap-2 mb-2">
-      ${statCard({ label: 'Form (TSB)', value: form.value, sub: form.sub, color: '#3b82f6' })}
-      ${statCard({ label: 'Load Ratio (ACWR)', value: ratio, sub: ratioStatus, color: '#f59e0b' })}
+
+    <div class="rec-grid">
+      ${recStat({ label: 'Form (TSB)', value: form.value, sub: form.sub, tone: la.currentTSB >= 0 ? 'good' : 'warn' })}
+      ${recStat({ label: 'Load ratio (ACWR)', value: ratio, sub: ratioStatus, tone: la.currentRatio > 1.3 ? 'bad' : 'warn' })}
     </div>
-    <button type="button" class="card-dark an-hero an-hero--action mb-2" data-action="open-analytics" data-context="recovery-performance" data-parent-context="recovery" style="width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px;" aria-label="Open Recovery Trends">
-      <span><span class="an-hero__k">Recovery Trends</span><span class="text-xs text-muted">Sleep, mood & soreness over 7D · 4W · 1Y</span></span>
-      <span class="an-hero__arrow" aria-hidden="true">›</span>
+
+    <button type="button" class="rec-link" data-action="open-analytics" data-context="recovery-performance" data-parent-context="recovery" aria-label="Open Recovery Trends">
+      <span class="rec-link__body">
+        <span class="rec-link__title">Recovery trends</span>
+        <span class="rec-link__sub">Sleep, mood and soreness over 7D · 4W · 1Y</span>
+      </span>
+      <span class="rec-link__arrow" aria-hidden="true">›</span>
     </button>
-    ${(() => {
-      const shown = isProgramDeloadWeek(appState, getProgramById(appState.activeProgramId)) ? [deloadInsight()] : insights.slice(0, 1);
-      return shown[0] ? renderInsightsHTML(shown, 1) : '';
-    })()}
-    <p class="text-muted" style="font-size:0.66rem;line-height:1.4;margin:12px 2px 0;opacity:0.75;">Readiness combines your logged training load with any sleep/HRV data you provide. It may help you spot elevated stress or under-recovery, but it's an estimate — not a medical assessment.</p>
-  `;
+
+    ${shown[0] ? renderInsightsHTML(shown, 1) : ''}
+    <p class="rec-note">Readiness combines your logged training load with any sleep/HRV data you provide. It may help you spot elevated stress or under-recovery, but it is an estimate — not a medical assessment.</p>`;
+
   const ringEl = qs('recoveryReadinessRing');
   if (ringEl) renderReadinessRingLarge(ringEl, readiness.score, status, color);
 }
 
-// ---- RPE-based recovery (existing view) --------------------------------
-export function renderRecoveryAnalytics(data, getState, getDays) {
-  const appState    = getState();
-  const effort = calendarWeekRpe(appState);
-  const totalRpe = effort.total, rpeCount = effort.count;
-
-  const avgRpe = rpeCount > 0 ? (totalRpe / rpeCount) : 0;
-  let statusLabel = '--', statusColor = 'var(--text-muted)', interpretation = 'Log workouts to see recovery status.';
-  if (rpeCount > 0) {
-    if (avgRpe < 6)      { statusLabel = 'Fresh';       statusColor = '#10b981'; interpretation = 'Low fatigue this week. Good time to push intensity.'; }
-    else if (avgRpe < 8) { statusLabel = 'Accumulating'; statusColor = '#f59e0b'; interpretation = 'Moderate fatigue. Stick to planned volume and prioritise sleep.'; }
-    else                  { statusLabel = 'High Load';   statusColor = '#ef4444'; interpretation = 'High fatigue this week. Consider reducing volume or taking a rest day.'; }
-  }
-
-  const section = qs('analytics-recovery');
-  if (!section) return;
-
-  let summaryEl = section.querySelector('.recovery-summary-cards');
-  if (!summaryEl) {
-    summaryEl = document.createElement('div');
-    summaryEl.className = 'recovery-summary-cards grid-2-col gap-2 mb-3';
-    const chartArticle = section.querySelector('article');
-    if (chartArticle) section.insertBefore(summaryEl, chartArticle);
-    else section.appendChild(summaryEl);
-  }
-  summaryEl.innerHTML = `
-    <article class="card-dark flex-col flex-center p-3" style="border:1px solid rgba(16,185,129,0.3);">
-      <div class="text-xs text-muted mb-1">Avg RPE This Week</div>
-      <div class="text-lg font-heavy" style="color:${statusColor};">${rpeCount > 0 ? avgRpe.toFixed(1) : '--'}</div>
-      <div class="text-xs font-bold mt-1" style="color:${statusColor};">${statusLabel}</div>
-    </article>
-    <article class="card-dark flex-col flex-center p-3" style="border:1px solid rgba(59,130,246,0.3);">
-      <div class="text-xs text-muted mb-1">Sessions Logged</div>
-      <div class="text-lg font-heavy text-inverse">${rpeCount}</div>
-      <div class="text-xs text-muted mt-1">this week</div>
-    </article>`;
-
-  let interpEl = section.querySelector('.recovery-interpretation');
-  if (!interpEl) {
-    interpEl = document.createElement('article');
-    interpEl.className = 'recovery-interpretation card-dark p-3 mb-3';
-    const chartArticle = section.querySelector('article:not(.recovery-summary-cards article)');
-    if (chartArticle) section.insertBefore(interpEl, chartArticle);
-    else section.appendChild(interpEl);
-  }
-  interpEl.innerHTML = `<div class="text-sm text-muted" style="line-height:1.5;">${interpretation}</div>`;
-
-  renderRpeChart(qs('rpeTrendContainer'), data.weekLabels, data.rpeData);
-}
-
 // ---- Full Recovery Score Detail ----------------------------------------
 export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = 'analytics-recovery-score') {
-  const appState    = getState();
+  const appState = getState();
   const defaultDays = getDays();
-  const section     = qs(sectionId);
+  const section = qs(sectionId);
   if (!section) return;
 
-  // Compute all recovery analytics
-  const recov    = computeRecoveryAnalytics(appState);
-  const la       = computeLoadAnalytics(appState, defaultDays, data.weekLabels.length);
+  const recov = computeRecoveryAnalytics(appState);
+  const la = computeLoadAnalytics(appState, defaultDays, data.weekLabels.length);
 
-  // Compute Garmin-style readiness from the ONE shared snapshot. The old
-  // second calculation used the latest sleep/HRV without a freshness check and
-  // a freshly recomputed load, so this tab could disagree with the Overview
-  // (and Home) about the same morning.
+  // Readiness comes from the ONE shared snapshot (fresh sleep/HRV only, the same
+  // stored load Home reads), so Overview and Stats can never disagree.
   const readiness = buildReadinessSnapshot(appState, { todayISO: todayKey() }).ready;
-
   const readColor = readinessColor(readiness.score);
 
-  // Map readiness to athlete-friendly primary status. With zero signals logged,
-  // computeReadiness returns score: null — that's "no data", NOT low recovery.
-  // Show a neutral "No signal yet" so a brand-new user isn't told their recovery
-  // is Suppressed (alarm-orange) before they've logged anything.
+  // With zero signals, readiness is "no data", NOT low recovery: a brand-new
+  // user must not be told their recovery is Suppressed before logging anything.
   const noSignal = readiness.score === null;
   const primaryStatus = noSignal
     ? 'No signal yet'
     : (recov.nsStatus?.status
-       || (readiness.score >= 75 ? 'Primed' : readiness.score >= 50 ? 'Balanced' : 'Suppressed'));
-  const primaryTone   = noSignal
+      || (readiness.score >= 75 ? 'Primed' : readiness.score >= 50 ? 'Balanced' : 'Suppressed'));
+  const primaryTone = noSignal
     ? 'neutral'
     : (recov.nsStatus?.tone
-       || (readiness.score >= 75 ? 'progress' : readiness.score >= 50 ? 'neutral' : 'caution'));
-  const statusColor   = primaryTone === 'progress' ? '#10b981' : primaryTone === 'caution' ? '#f59e0b' : primaryTone === 'warning' ? '#ef4444' : '#94a3b8';
+      || (readiness.score >= 75 ? 'progress' : readiness.score >= 50 ? 'neutral' : 'caution'));
 
-  // Generate insights
   const effort = calendarWeekRpe(appState);
-  const rpeCount = effort.count, totalRpe = effort.total;
+  const rpeCount = effort.count;
+  const totalRpe = effort.total;
 
   const recovInsights = generateRecoveryInsights({
-    recovDecline:  recov.recovDecline,
-    sleep7d:       recov.sleep7d,
-    hrvStat:       recov.hrvStat,
-    loadStatus:    la.loadStatus,
+    recovDecline: recov.recovDecline,
+    sleep7d: recov.sleep7d,
+    hrvStat: recov.hrvStat,
+    loadStatus: la.loadStatus,
     todayWellness: recov.todayWellness,
   });
   const loadInsights = generateLoadInsights({
     atl: la.currentATL, ctl: la.currentCTL, ratio: la.currentRatio,
     loadProgPct: la.loadProgPct, fatigue: la.fatigue, loadStatus: la.loadStatus,
   });
-  const allInsights  = rankInsights([...recovInsights, ...loadInsights]);
+  const allInsights = rankInsights([...recovInsights, ...loadInsights]);
 
   // ---- Build full section HTML
   let insightsEl = section.querySelector('.recovery-insights-panel');
@@ -226,177 +228,160 @@ export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = '
   }
   insightsEl.innerHTML = renderInsightsHTML(allInsights, 4);
 
-  // Hero Status + Readiness Ring
+  // Hero status + readiness ring
   _ensureDiv(section, 'readinessDashboard');
-  const readDash = qs('readinessDashboard');
-  readDash.innerHTML = `
-    <h2 class="section-header mt-2">Recovery Status</h2>
-    <article class="card-dark p-4 mb-3 flex-col flex-center" style="border:1px solid ${statusColor}33;">
-      <div class="an-kpi__label" style="margin-bottom:4px;">Today's Status</div>
-      <div style="font-size:1.6rem;font-weight:900;color:${statusColor};letter-spacing:-0.02em;margin-bottom:2px;">${primaryStatus}</div>
-      <div class="text-xs text-muted mb-4">${_recoveryStatusWhy(primaryStatus, recov, la)}</div>
-      <div id="readinessRingContainer"></div>
-      <div class="text-xs text-muted mt-2">${readiness.confidence} confidence · ${readiness.inputCount} signal${readiness.inputCount === 1 ? '' : 's'} · ${readiness.scope}</div>
-      <div class="text-sm text-muted mt-3 text-center" style="max-width:280px;line-height:1.5;">${readiness.recommendation}</div>
+  qs('readinessDashboard').innerHTML = `
+    <h2 class="section-header">Recovery status</h2>
+    <article class="rec-card rec-hero">
+      <span class="rec-hero__eyebrow">Today's status</span>
+      <div class="rec-hero__status rec-tone--${toneClass(primaryTone)}">${esc(primaryStatus)}</div>
+      <p class="rec-hero__meta">${esc(_recoveryStatusWhy(primaryStatus, recov, la))}</p>
+      <div id="readinessRingContainer" class="rec-hero__ring"></div>
+      <p class="rec-hero__meta">${esc(readiness.confidence)} confidence · ${esc(String(readiness.inputCount))} signal${readiness.inputCount === 1 ? '' : 's'} · ${esc(readiness.scope)}</p>
+      <p class="rec-hero__advice">${esc(readiness.recommendation)}</p>
       ${_readinessComponentsHTML(readiness.components)}
     </article>`;
 
   const ringEl = qs('readinessRingContainer');
   if (ringEl) renderReadinessRingLarge(ringEl, readiness.score, readiness.status, readColor);
 
-  // Nervous System + Baseline Cards
+  // Recovery signal cards
   _ensureDiv(section, 'recoveryBaselineCards');
   qs('recoveryBaselineCards').innerHTML = `
-    <h2 class="section-header mt-2">Recovery Signals</h2>
-    <div class="grid-2-col gap-2 mb-3">
+    <h2 class="section-header">Recovery signals</h2>
+    <div class="rec-grid">
       ${_nsStatusCard(recov)}
       ${_recoveryMomentumCard(recov)}
       ${_sleepBaselineCard(recov)}
       ${_sleepDebtCard(recov)}
     </div>
-    ${recov.debtDays > 0 ? `<div class="an-insight an-insight--alert mb-3" style="border-radius:10px;">
-      <div class="an-insight__icon">!</div>
+    ${recov.debtDays > 0 ? `<div class="rec-alert">
+      <span class="rec-alert__icon" aria-hidden="true">!</span>
       <div>Recovery has been below optimal for <strong>${recov.debtDays} consecutive day${recov.debtDays > 1 ? 's' : ''}</strong>. Prioritise sleep, nutrition and a lighter session today.</div>
     </div>` : ''}`;
 
-  // HRV Baseline Card (if available)
+  // HRV / RHR baselines (device data only)
   if (recov.hasHC && recov.hrvStat) {
     _ensureDiv(section, 'hrvBaselineSection');
     qs('hrvBaselineSection').innerHTML = `
-      <h2 class="section-header mt-2">HRV Status</h2>
-      <article class="card-dark p-4 mb-3" style="border:1px solid rgba(16,185,129,0.25);">
-        ${_hrvBaselineHTML(recov.hrvStat)}
-      </article>`;
+      <h2 class="section-header">HRV status</h2>
+      <article class="rec-card">${_baselineHTML({
+        label: 'HRV today', current: recov.hrvStat.current, unit: 'ms',
+        baseline: recov.hrvStat.baseline, pct: recov.hrvStat.pct,
+        tone: recov.hrvStat.pct >= 5 ? 'progress' : recov.hrvStat.pct >= -5 ? 'neutral' : recov.hrvStat.pct >= -15 ? 'caution' : 'warning',
+        verdict: recov.hrvStat.status === 'elevated' ? 'Above baseline — well recovered'
+          : recov.hrvStat.status === 'baseline' ? 'Within normal range'
+            : recov.hrvStat.status === 'suppressed' ? 'Below baseline — moderate fatigue'
+              : 'Well below baseline — rest needed',
+      })}</article>`;
   }
-
-  // RHR Baseline Card (if available)
   if (recov.hasHC && recov.rhrDev) {
     _ensureDiv(section, 'rhrBaselineSection');
     qs('rhrBaselineSection').innerHTML = `
-      <h2 class="section-header mt-2">Resting HR Status</h2>
-      <article class="card-dark p-4 mb-3" style="border:1px solid rgba(239,68,68,0.2);">
-        ${_rhrBaselineHTML(recov.rhrDev)}
-      </article>`;
+      <h2 class="section-header">Resting HR status</h2>
+      <article class="rec-card">${_baselineHTML({
+        label: 'Resting HR today', current: recov.rhrDev.current, unit: 'bpm',
+        baseline: recov.rhrDev.baseline, pct: recov.rhrDev.pct,
+        tone: recov.rhrDev.pct <= -5 ? 'progress' : recov.rhrDev.pct <= 5 ? 'neutral' : recov.rhrDev.pct <= 10 ? 'caution' : 'warning',
+        verdict: recov.rhrDev.pct <= -5 ? 'Below baseline — well recovered'
+          : recov.rhrDev.pct <= 5 ? 'Within normal range'
+            : recov.rhrDev.pct <= 10 ? 'Slightly elevated — mild fatigue'
+              : 'Elevated — increased fatigue',
+      })}</article>`;
   }
 
-  // Inspectable recovery signals (roadmap 3D). Until now every recovery number
-  // was a dead end: this domain had no detail screens at all, so nothing here
-  // could be examined the way a Running or Strength metric can.
+  // Inspectable recovery signals (roadmap 3D): every number opens its own trend.
   _ensureDiv(section, 'recoverySignalCards');
   qs('recoverySignalCards').innerHTML = `
-    <h2 class="section-header mt-2">Recovery signals</h2>
-    <div class="grid-2-col gap-2 mb-3">
+    <h2 class="section-header">Inspect a signal</h2>
+    <div class="rec-grid">
       ${RECOVERY_METRICS.map((definition) => {
         const detail = buildRecoveryMetricDetail(appState, definition.id, { range: '4w' });
-        return statCard({
+        return recStat({
           label: definition.label,
           value: formatRecoveryValue(definition, detail?.value),
           sub: detail?.readingCount ? `${detail.readingCount} readings · 4 weeks` : 'No readings yet',
-          color: definition.color,
-          action: 'open-analytics', context: 'recovery-metric',
-          entity: definition.id, entityName: definition.label,
-          parentContext: 'recovery', metricId: definition.id,
+          tone: 'neutral',
+          action: {
+            context: 'recovery-metric', entity: definition.id, entityName: definition.label,
+            parentContext: 'recovery', metricId: definition.id,
+          },
         });
       }).join('')}
     </div>`;
 
-  // Summary metric cards
+  // Session load
   _ensureDiv(section, 'recoverySummaryCards');
-  const avgRpe    = rpeCount > 0 ? totalRpe / rpeCount : 0;
+  const avgRpe = rpeCount > 0 ? totalRpe / rpeCount : 0;
   const rpeFactor = rpeCount > 0 ? Math.round(Math.max(0, Math.min(100, ((10 - avgRpe) / 9) * 100))) : null;
   const form = formatFormTSB(la.currentCTL, la.currentATL);
-
   qs('recoverySummaryCards').innerHTML = `
-    <h2 class="section-header mt-2">Session Load</h2>
-    <div class="grid-2-col gap-2 mb-3">
-      ${statCard({ label: 'Avg RPE', value: rpeCount > 0 ? avgRpe.toFixed(1) : '--', sub: 'This calendar week', color: rpeFactor > 70 ? '#10b981' : rpeFactor > 40 ? '#f59e0b' : '#ef4444' })}
-      ${statCard({ label: 'Recovery Capacity', value: rpeFactor !== null ? rpeFactor + '%' : '--', sub: 'From session RPE', color: '#3b82f6' })}
-      ${statCard({ label: 'Form (TSB)', value: form.value, sub: form.sub, color: la.currentTSB >= 0 ? '#3b82f6' : '#f59e0b' })}
-      ${statCard({ label: 'Load Ratio', value: la.currentCTL > 0 ? la.currentRatio.toFixed(2) : '--', sub: la.loadStatus.status, color: la.currentRatio < 1.3 ? '#f59e0b' : '#ef4444' })}
+    <h2 class="section-header">Session load</h2>
+    <div class="rec-grid">
+      ${recStat({ label: 'Avg RPE', value: rpeCount > 0 ? avgRpe.toFixed(1) : '—', sub: 'This calendar week', tone: rpeFactor > 70 ? 'good' : rpeFactor > 40 ? 'warn' : 'bad' })}
+      ${recStat({ label: 'Recovery capacity', value: rpeFactor !== null ? `${rpeFactor}%` : '—', sub: 'From session RPE', tone: 'neutral' })}
+      ${recStat({ label: 'Form (TSB)', value: form.value, sub: form.sub, tone: la.currentTSB >= 0 ? 'good' : 'warn' })}
+      ${recStat({ label: 'Load ratio', value: la.currentCTL > 0 ? la.currentRatio.toFixed(2) : '—', sub: la.loadStatus.status, tone: la.currentRatio < 1.3 ? 'warn' : 'bad' })}
     </div>`;
 
   // Sleep trend
   _ensureDiv(section, 'sleepTrendSection');
   qs('sleepTrendSection').innerHTML = `
-    <h2 class="section-header mt-2">Sleep Trend (28 days)</h2>
-    <article class="card-dark p-3 mb-3">
-      ${recov.sleep28dBaseline ? `<div class="flex-between mb-2"><span class="text-xs text-muted">28-day avg</span><span class="font-bold" style="color:#818cf8;">${recov.sleep28dBaseline.toFixed(1)}h</span></div>` : ''}
-      <div id="sleepTrendChart"></div>
-    </article>`;
+    <h2 class="section-header">Sleep</h2>
+    ${recPanel('Sleep trend · 28 days', '<div id="sleepTrendChart"></div>',
+      recov.sleep28dBaseline ? `${recov.sleep28dBaseline.toFixed(1)} h 28-day avg` : '')}`;
   renderSleepTrendChart(qs('sleepTrendChart'), recov.sleepData, recov.sleep28dBaseline);
 
-  // HRV + RHR (if Health Connect)
+  // HRV + RHR trends
   _ensureDiv(section, 'hcTrendSection');
   if (recov.hasHC) {
     qs('hcTrendSection').innerHTML = `
-      <h2 class="section-header mt-2">HRV & Resting HR Trends (28 days)</h2>
-      <article class="card-dark p-3 mb-3">
-        <div class="flex-between mb-2">
-          <div class="text-xs text-muted">HRV — RMSSD (ms)</div>
-          ${recov.hrvStat ? `<div class="text-xs font-bold" style="color:${recov.hrvStat.pct >= 0 ? '#10b981' : '#ef4444'};">${recov.hrvStat.pct >= 0 ? '+' : ''}${recov.hrvStat.pct}% vs baseline</div>` : ''}
-        </div>
-        <div id="hrvTrendChart"></div>
-      </article>
-      <article class="card-dark p-3 mb-3">
-        <div class="flex-between mb-2">
-          <div class="text-xs text-muted">Resting Heart Rate (bpm)</div>
-          ${recov.rhrDev ? `<div class="text-xs font-bold" style="color:${recov.rhrDev.pct <= 0 ? '#10b981' : '#ef4444'};">${recov.rhrDev.pct >= 0 ? '+' : ''}${recov.rhrDev.pct}% vs baseline</div>` : ''}
-        </div>
-        <div id="rhrTrendChart"></div>
-      </article>`;
+      <h2 class="section-header">Device trends</h2>
+      ${recPanel('HRV — RMSSD (ms)', '<div id="hrvTrendChart"></div>',
+        recov.hrvStat ? `${recov.hrvStat.pct >= 0 ? '+' : ''}${recov.hrvStat.pct}% vs baseline` : '')}
+      ${recPanel('Resting heart rate (bpm)', '<div id="rhrTrendChart"></div>',
+        recov.rhrDev ? `${recov.rhrDev.pct >= 0 ? '+' : ''}${recov.rhrDev.pct}% vs baseline` : '')}`;
     renderHRVTrendChart(qs('hrvTrendChart'), recov.hrvData, recov.hrv30d);
     renderRestingHRTrendChart(qs('rhrTrendChart'), recov.rhrData, recov.rhrBase28d);
   } else {
     qs('hcTrendSection').innerHTML = `
-      <article class="card-dark p-3 mb-3" style="border:1px solid rgba(255,255,255,0.08);">
-        <div class="text-sm text-muted">Connect Health Connect (Android) to unlock HRV and Resting HR trends.</div>
-      </article>`;
+      <article class="rec-card"><p class="rec-note">Connect Health Connect (Android) to unlock HRV and resting-HR trends. Your check-ins still work without it.</p></article>`;
   }
 
-  // Recovery score trend
+  // Check-in score trend (wellness-only; not readiness)
   _ensureDiv(section, 'recoveryScoreTrendSection');
   if (recov.recovScores.length >= 3) {
     qs('recoveryScoreTrendSection').innerHTML = `
-      <h2 class="section-header mt-2">Check-in Score Trend (28 days)</h2>
-      <article class="card-dark p-3 mb-3">
-        <div id="recoveryScoreTrendChart"></div>
-      </article>`;
+      <h2 class="section-header">Check-in score</h2>
+      ${recPanel('Check-in score trend · 28 days', '<div id="recoveryScoreTrendChart"></div>')}`;
     renderRecoveryScoreTrendChart(qs('recoveryScoreTrendChart'), recov.recovScores);
   }
 
-  // Mood & Soreness trend
+  // Mood & soreness
   _ensureDiv(section, 'moodSorenessTrendSection');
   if (recov.moodData.length >= 3 || recov.sorenessData.length >= 3) {
     qs('moodSorenessTrendSection').innerHTML = `
-      <h2 class="section-header mt-2">Stress Signals (28 days)</h2>
-      <div class="grid-2-col gap-2 mb-3">
-        <article class="card-dark p-3">
-          <div class="text-xs text-muted mb-2">Mood (1–5)</div>
-          <div id="moodTrendChart"></div>
-        </article>
-        <article class="card-dark p-3">
-          <div class="text-xs text-muted mb-2">Soreness (1–5, lower better)</div>
-          <div id="sorenessTrendChart"></div>
-        </article>
+      <h2 class="section-header">Stress signals</h2>
+      <div class="rec-grid">
+        ${recPanel('Mood (1–5)', '<div id="moodTrendChart"></div>')}
+        ${recPanel('Soreness (1–5, lower better)', '<div id="sorenessTrendChart"></div>')}
       </div>`;
     renderMoodTrendChart(qs('moodTrendChart'), recov.moodData);
     renderSorenessTrendChart(qs('sorenessTrendChart'), recov.sorenessData);
   }
 
-  // RPE trend chart
+  // RPE trend
   _ensureDiv(section, 'rpeTrendDetailSection');
   qs('rpeTrendDetailSection').innerHTML = `
-    <h2 class="section-header mt-2">Program-Week RPE Trend</h2>
-    <article class="card-dark p-3 mb-3">
-      <div id="rpeTrendContainer"></div>
-    </article>`;
+    <h2 class="section-header">Program-week RPE</h2>
+    ${recPanel('Average RPE by program week', '<div id="rpeTrendContainer"></div>')}`;
   renderRpeChart(qs('rpeTrendContainer'), data.weekLabels, data.rpeData);
 
-  // Wellness form
+  // Daily check-in
   _ensureDiv(section, 'wellnessFormSection');
   _renderWellnessForm(qs('wellnessFormSection'), getState, getDays, data);
 
-  // Load balance card
+  // Load balance
   _ensureDiv(section, 'recoveryWindowCard');
   _renderLoadBalanceCard(qs('recoveryWindowCard'), la);
 
@@ -405,15 +390,9 @@ export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = '
 }
 
 function _recoveryStatusWhy(status, recov, la) {
-  if (status === 'No signal yet') {
-    return 'Log a wellness check-in or a session to generate readiness';
-  }
-  if (status === 'Primed') {
-    return recov.nsStatus ? 'HRV elevated above baseline — nervous system recovered' : 'Readiness signals are positive';
-  }
-  if (status === 'Balanced') {
-    return 'All recovery signals within normal range';
-  }
+  if (status === 'No signal yet') return 'Log a wellness check-in or a session to generate readiness';
+  if (status === 'Primed') return recov.nsStatus ? 'HRV elevated above baseline — nervous system recovered' : 'Readiness signals are positive';
+  if (status === 'Balanced') return 'All recovery signals within normal range';
   if (status === 'Suppressed') {
     const reasons = [];
     if (recov.hrvStat?.status === 'suppressed') reasons.push('HRV below baseline');
@@ -427,141 +406,112 @@ function _recoveryStatusWhy(status, recov, la) {
 function _nsStatusCard(recov) {
   const ns = recov.nsStatus;
   if (!ns) {
-    return `<article class="card-dark an-stat p-3 flex-col" style="border-top:2px solid rgba(16,185,129,0.4);">
-      <div class="an-stat__label">Nervous System</div>
-      <div class="an-stat__value" style="font-size:1rem;color:rgba(255,255,255,0.4);">No HRV Data</div>
-      <div class="an-stat__status text-muted">Connect Health Connect</div>
-    </article>`;
+    return recStat({ label: 'Nervous system', value: 'No HRV data', sub: 'Connect Health Connect', tone: 'neutral' });
   }
-  const color = ns.tone === 'progress' ? '#10b981' : ns.tone === 'caution' ? '#f59e0b' : ns.tone === 'warning' ? '#ef4444' : '#94a3b8';
-  return `<article class="card-dark an-stat p-3 flex-col" style="border-top:2px solid ${color};">
-    <div class="an-stat__label">Nervous System</div>
-    <div class="an-stat__value" style="font-size:1.15rem;color:${color};">${ns.status}</div>
-    <div class="an-stat__status" style="color:${color};">${ns.tone === 'progress' ? 'Ready to perform' : ns.tone === 'caution' ? 'Moderate recovery' : ns.tone === 'warning' ? 'Needs rest' : 'Within range'}</div>
-  </article>`;
+  const tone = ns.tone === 'progress' ? 'good' : ns.tone === 'caution' ? 'warn' : ns.tone === 'warning' ? 'bad' : 'neutral';
+  const verdict = ns.tone === 'progress' ? 'Ready to perform' : ns.tone === 'caution' ? 'Moderate recovery' : ns.tone === 'warning' ? 'Needs rest' : 'Within range';
+  return recStat({ label: 'Nervous system', value: ns.status, sub: verdict, tone });
 }
 
 function _recoveryMomentumCard(recov) {
-  const m = recov.momentum;
-  if (!m) {
-    return `<article class="card-dark an-stat p-3 flex-col" style="border-top:2px solid rgba(59,130,246,0.4);">
-      <div class="an-stat__label">Momentum</div>
-      <div class="an-stat__value" style="font-size:1rem;color:rgba(255,255,255,0.4);">—</div>
-      <div class="an-stat__status text-muted">Log 4+ days</div>
-    </article>`;
+  const momentum = recov.momentum;
+  if (!momentum) {
+    return recStat({ label: 'Momentum', value: '—', sub: 'Log 4+ days', tone: 'neutral' });
   }
-  const arrow    = m.direction === 'improving' ? '↑' : m.direction === 'declining' ? '↓' : '→';
-  const color    = m.direction === 'improving' ? '#10b981' : m.direction === 'declining' ? '#ef4444' : '#f59e0b';
-  const pctLabel = m.pct >= 0 ? `+${m.pct}%` : `${m.pct}%`;
-  return `<article class="card-dark an-stat p-3 flex-col" style="border-top:2px solid ${color};">
-    <div class="an-stat__label">Recovery Momentum</div>
-    <div class="an-stat__value" style="font-size:1.3rem;color:${color};">${arrow} ${pctLabel}</div>
-    <div class="an-stat__status" style="color:${color};">${m.direction === 'improving' ? 'Trending up' : m.direction === 'declining' ? 'Trending down' : 'Stable'}</div>
-  </article>`;
+  const arrow = momentum.direction === 'improving' ? '↑' : momentum.direction === 'declining' ? '↓' : '→';
+  const pctLabel = momentum.pct >= 0 ? `+${momentum.pct}%` : `${momentum.pct}%`;
+  return recStat({
+    label: 'Recovery momentum',
+    value: `${arrow} ${pctLabel}`,
+    sub: momentum.direction === 'improving' ? 'Trending up' : momentum.direction === 'declining' ? 'Trending down' : 'Stable',
+    tone: momentum.direction === 'improving' ? 'good' : momentum.direction === 'declining' ? 'bad' : 'warn',
+  });
 }
 
 function _sleepBaselineCard(recov) {
   const sleep7d = recov.sleep7d;
   const base28d = recov.sleep28dBaseline;
   if (!sleep7d) {
-    return `<article class="card-dark an-stat p-3 flex-col" style="border-top:2px solid rgba(129,140,248,0.4);">
-      <div class="an-stat__label">Sleep (7-day avg)</div>
-      <div class="an-stat__value" style="font-size:1rem;color:rgba(255,255,255,0.4);">—</div>
-      <div class="an-stat__status text-muted">Log sleep data</div>
-    </article>`;
+    return recStat({ label: 'Sleep · 7-day avg', value: '—', sub: 'Log sleep data', tone: 'neutral' });
   }
-  const pct   = base28d ? Math.round(((sleep7d - base28d) / base28d) * 100) : null;
-  const color = sleep7d >= 7.5 ? '#10b981' : sleep7d >= 6.5 ? '#f59e0b' : '#ef4444';
-  const delta = pct !== null ? (pct >= 0 ? `+${pct}%` : `${pct}%`) + ' vs 28d avg' : `vs 8h target`;
-  return `<article class="card-dark an-stat p-3 flex-col" style="border-top:2px solid ${color};">
-    <div class="an-stat__label">Sleep (7-day avg)</div>
-    <div class="an-stat__value" style="color:${color};">${sleep7d.toFixed(1)}<span class="an-stat__unit">h</span></div>
-    <div class="an-stat__status" style="color:${color};">${delta}</div>
-  </article>`;
+  const pct = base28d ? Math.round(((sleep7d - base28d) / base28d) * 100) : null;
+  const delta = pct !== null ? `${pct >= 0 ? '+' : ''}${pct}% vs 28-day avg` : 'vs 8 h target';
+  return recStat({
+    label: 'Sleep · 7-day avg',
+    value: sleep7d.toFixed(1),
+    unit: 'h',
+    sub: delta,
+    tone: sleep7d >= 7.5 ? 'good' : sleep7d >= 6.5 ? 'warn' : 'bad',
+  });
 }
 
 function _sleepDebtCard(recov) {
   const debt = recov.sleepDebt;
   if (debt === null) {
-    return `<article class="card-dark an-stat p-3 flex-col" style="border-top:2px solid rgba(239,68,68,0.3);">
-      <div class="an-stat__label">Sleep Debt (7d)</div>
-      <div class="an-stat__value" style="font-size:1rem;color:rgba(255,255,255,0.4);">—</div>
-      <div class="an-stat__status text-muted">Log sleep data</div>
-    </article>`;
+    return recStat({ label: 'Sleep debt · 7d', value: '—', sub: 'Log sleep data', tone: 'neutral' });
   }
-  const color = debt <= 1 ? '#10b981' : debt <= 4 ? '#f59e0b' : '#ef4444';
   const status = debt <= 1 ? 'Well rested' : debt <= 4 ? 'Mild deficit' : 'Significant deficit';
-  return `<article class="card-dark an-stat p-3 flex-col" style="border-top:2px solid ${color};">
-    <div class="an-stat__label">Sleep Debt (7d)</div>
-    <div class="an-stat__value" style="color:${color};">${debt}<span class="an-stat__unit">h</span></div>
-    <div class="an-stat__status" style="color:${color};">${status}</div>
-  </article>`;
+  return recStat({
+    label: 'Sleep debt · 7d',
+    value: String(debt),
+    unit: 'h',
+    sub: status,
+    tone: debt <= 1 ? 'good' : debt <= 4 ? 'warn' : 'bad',
+  });
 }
 
-function _hrvBaselineHTML(stat) {
-  const color   = stat.pct >= 5 ? '#10b981' : stat.pct >= -5 ? '#94a3b8' : stat.pct >= -15 ? '#f59e0b' : '#ef4444';
-  const label   = stat.status === 'elevated' ? 'Above baseline — well recovered' : stat.status === 'baseline' ? 'Within normal range' : stat.status === 'suppressed' ? 'Below baseline — moderate fatigue' : 'Well below baseline — rest needed';
-  const pctStr  = stat.pct >= 0 ? `+${stat.pct}%` : `${stat.pct}%`;
-  return `<div class="flex-between mb-2">
-    <div><div class="text-xs text-muted mb-1">HRV Today</div><div style="font-size:1.6rem;font-weight:900;color:${color};font-variant-numeric:tabular-nums;">${stat.current}<span style="font-size:0.8rem;font-weight:500;color:rgba(255,255,255,0.4);margin-left:3px;">ms</span></div></div>
-    <div style="text-align:right;"><div class="text-xs text-muted mb-1">28d Baseline</div><div style="font-size:1.6rem;font-weight:700;color:rgba(255,255,255,0.5);font-variant-numeric:tabular-nums;">${stat.baseline}<span style="font-size:0.8rem;font-weight:500;color:rgba(255,255,255,0.3);margin-left:3px;">ms</span></div></div>
-  </div>
-  <div style="background:rgba(255,255,255,0.05);border-radius:8px;padding:10px 12px;">
-    <div class="flex-between"><span style="font-size:0.8rem;font-weight:700;color:${color};">${pctStr} vs baseline</span><span style="font-size:0.75rem;color:rgba(255,255,255,0.5);">${label}</span></div>
-  </div>`;
-}
-
-function _rhrBaselineHTML(rhrDev) {
-  const color   = rhrDev.pct <= -5 ? '#10b981' : rhrDev.pct <= 5 ? '#94a3b8' : rhrDev.pct <= 10 ? '#f59e0b' : '#ef4444';
-  const label   = rhrDev.pct <= -5 ? 'Below baseline — well recovered' : rhrDev.pct <= 5 ? 'Within normal range' : rhrDev.pct <= 10 ? 'Slightly elevated — mild fatigue' : 'Elevated — increased fatigue';
-  const pctStr  = rhrDev.pct >= 0 ? `+${rhrDev.pct}%` : `${rhrDev.pct}%`;
-  return `<div class="flex-between mb-2">
-    <div><div class="text-xs text-muted mb-1">RHR Today</div><div style="font-size:1.6rem;font-weight:900;color:${color};font-variant-numeric:tabular-nums;">${rhrDev.current}<span style="font-size:0.8rem;font-weight:500;color:rgba(255,255,255,0.4);margin-left:3px;">bpm</span></div></div>
-    <div style="text-align:right;"><div class="text-xs text-muted mb-1">28d Baseline</div><div style="font-size:1.6rem;font-weight:700;color:rgba(255,255,255,0.5);font-variant-numeric:tabular-nums;">${rhrDev.baseline}<span style="font-size:0.8rem;font-weight:500;color:rgba(255,255,255,0.3);margin-left:3px;">bpm</span></div></div>
-  </div>
-  <div style="background:rgba(255,255,255,0.05);border-radius:8px;padding:10px 12px;">
-    <div class="flex-between"><span style="font-size:0.8rem;font-weight:700;color:${color};">${pctStr} vs baseline</span><span style="font-size:0.75rem;color:rgba(255,255,255,0.5);">${label}</span></div>
+/**
+ * A current-vs-baseline block for HRV / resting HR. No inline colours: the tone
+ * class carries the ink, the strip is a neutral surface.
+ * @param {{ label: string, current: number, unit: string, baseline: number, pct: number, tone: string, verdict: string }} input
+ */
+function _baselineHTML({ label, current, unit, baseline, pct, tone, verdict }) {
+  const pctStr = `${pct >= 0 ? '+' : ''}${pct}% vs baseline`;
+  return `<div class="rec-baseline">
+    <div class="rec-baseline__pair">
+      <div>
+        <span class="rec-baseline__k">${esc(label)}</span>
+        <span class="rec-baseline__v rec-tone--${toneClass(tone)}">${esc(String(current))}<span class="rec-baseline__unit">${esc(unit)}</span></span>
+      </div>
+      <div class="rec-baseline__right">
+        <span class="rec-baseline__k">28-day baseline</span>
+        <span class="rec-baseline__base">${esc(String(baseline))}<span class="rec-baseline__unit">${esc(unit)}</span></span>
+      </div>
+    </div>
+    <div class="rec-baseline__strip"><b>${esc(pctStr)}</b><span>${esc(verdict)}</span></div>
   </div>`;
 }
 
 function _readinessComponentsHTML(components) {
   if (!components || Object.keys(components).length === 0) return '';
-  const labels = { hrv: 'HRV', sleep: 'Sleep', load: 'Load Balance', wellness: 'Wellness' };
+  const labels = { hrv: 'HRV', sleep: 'Sleep', load: 'Load balance', wellness: 'Wellness', restingHr: 'Resting HR' };
   const items = Object.entries(components)
-    .map(([k, v]) => `<div class="flex-between text-xs mb-1"><span class="text-muted">${labels[k] || k}</span><span class="font-bold text-inverse">${v}%</span></div>`)
+    .map(([key, value]) => {
+      const pct = Math.max(0, Math.min(100, Number(value) || 0));
+      return `<div class="rec-component">
+        <span>${esc(labels[key] || key)}</span>
+        <span class="rec-component__track"><span class="rec-component__bar" style="width:${pct}%"></span></span>
+        <span class="rec-component__value">${Math.round(pct)}%</span>
+      </div>`;
+    })
     .join('');
-  return `<div class="mt-3 w-full" style="max-width:200px;">${items}</div>`;
+  return `<div class="rec-components" role="group" aria-label="Readiness components">${items}</div>`;
 }
 
 function _renderLoadBalanceCard(el, la) {
   if (!el) return;
   const { currentATL: atl, currentCTL: ctl, currentTSB: tsb, currentRatio: acwr, loadStatus } = la;
-  const hasLoad  = ctl > 0;
-  const loadColor = loadStatus.tone === 'warning' ? '#ef4444' : loadStatus.tone === 'caution' ? '#f59e0b' : loadStatus.tone === 'progress' ? '#10b981' : '#94a3b8';
+  const hasLoad = ctl > 0;
+  const loadTone = loadStatus.tone === 'warning' ? 'bad' : loadStatus.tone === 'caution' ? 'warn' : loadStatus.tone === 'progress' ? 'good' : 'neutral';
 
   el.innerHTML = `
-    <h2 class="section-header mt-2">Load Balance</h2>
-    <article class="card-dark p-4 mb-4">
-      <div class="flex-between mb-3">
-        <span class="text-sm text-muted">ATL (7-day load)</span>
-        <span class="font-heavy text-inverse">${hasLoad ? Math.round(atl) : '—'}</span>
-      </div>
-      <div class="flex-between mb-3">
-        <span class="text-sm text-muted">CTL (28-day baseline)</span>
-        <span class="font-heavy text-inverse">${hasLoad ? Math.round(ctl) : '—'}</span>
-      </div>
-      <div class="flex-between mb-3">
-        <span class="text-sm text-muted">Form (TSB)</span>
-        <span class="font-heavy" style="color:${tsb >= 0 ? '#10b981' : '#ef4444'};">${hasLoad ? (tsb >= 0 ? '+' : '') + Math.round(tsb) : '—'}</span>
-      </div>
-      <div class="flex-between mb-3">
-        <span class="text-sm text-muted">ACWR</span>
-        <span class="font-heavy" style="color:${loadColor};">${hasLoad ? acwr.toFixed(2) : '—'}</span>
-      </div>
-      <div class="flex-between">
-        <span class="text-sm text-muted">Status</span>
-        <span class="font-heavy" style="color:${loadColor};">${loadStatus.status}</span>
-      </div>
+    <h2 class="section-header">Load balance</h2>
+    <article class="rec-card rec-rows">
+      ${recRow('ATL (7-day load)', hasLoad ? String(Math.round(atl)) : '—')}
+      ${recRow('CTL (28-day baseline)', hasLoad ? String(Math.round(ctl)) : '—')}
+      ${recRow('Form (TSB)', hasLoad ? `${tsb >= 0 ? '+' : ''}${Math.round(tsb)}` : '—', hasLoad ? (tsb >= 0 ? 'good' : 'bad') : '')}
+      ${recRow('ACWR', hasLoad ? acwr.toFixed(2) : '—', hasLoad ? loadTone : '')}
+      ${recRow('Status', hasLoad ? loadStatus.status : 'No load baseline yet', hasLoad ? loadTone : '')}
     </article>`;
 }
 
@@ -575,7 +525,7 @@ function _syncLegacyIds(readiness, rpeFactor, avgRpe, la) {
   const sleepEl = qs('recoverySleepContrib');
   if (sleepEl) {
     sleepEl.textContent = la.currentCTL > 0
-      ? `${Math.round(la.currentRatio * 100) - 100 >= 0 ? '+' : ''}${Math.round((la.currentRatio - 1) * 100)}% load factor`
+      ? `${Math.round((la.currentRatio - 1) * 100) >= 0 ? '+' : ''}${Math.round((la.currentRatio - 1) * 100)}% load factor`
       : 'Log session duration';
   }
 }
@@ -599,56 +549,51 @@ function _renderWellnessForm(formParent, getState, getDays, data) {
   }
 
   const appState = getState();
-  const today    = todayKey();
-  const existing = (appState.wellnessLog || []).find(e => e.date === today) || {};
+  const today = todayKey();
+  const existing = (appState.wellnessLog || []).find((entry) => entry.date === today) || {};
 
-  const ratingBtns = (name, current, max) => {
-    let html = '';
-    for (let i = 1; i <= max; i++) {
-      const active = (current || 0) === i ? 'background:rgba(59,130,246,0.35);color:#fff;border-color:#3b82f6;' : '';
-      html += `<button class="btn-pad text-sm" style="min-width:44px;min-height:44px;padding:4px 8px;border:1px solid rgba(255,255,255,0.15);border-radius:6px;${active}" data-wellness="${name}" data-val="${i}">${i}</button>`;
-    }
-    return html;
-  };
+  const ratingBtns = (name, current, max) => Array.from({ length: max }, (_, index) => {
+    const value = index + 1;
+    const pressed = (current || 0) === value;
+    return `<button type="button" class="rec-rating__btn" data-wellness="${name}" data-val="${value}" aria-pressed="${pressed}">${value}</button>`;
+  }).join('');
 
   formEl.innerHTML = `
-    <h2 class="section-header mt-2">Daily Wellness Check-In</h2>
-    <article class="card-dark p-4 mb-2">
-      <div class="mb-3">
-        <div class="text-sm text-muted mb-2">Sleep last night (hours)</div>
-        <input id="wellnessSleepInput" type="number" min="0" max="12" step="0.5"
-          value="${escapeHtml(existing.sleep ?? '')}" placeholder="e.g. 7.5"
-          style="border-radius:8px;padding:8px 12px;width:100%;font-size:0.9rem;"/>
+    <h2 class="section-header">Daily wellness check-in</h2>
+    <article class="rec-card rec-wellness">
+      <label class="rec-field">
+        <span class="rec-field__label">Sleep last night (hours)</span>
+        <input id="wellnessSleepInput" class="rec-input" type="number" min="0" max="12" step="0.5"
+          value="${escapeHtml(existing.sleep ?? '')}" placeholder="e.g. 7.5" inputmode="decimal" />
+      </label>
+      <div class="rec-field">
+        <span class="rec-field__label" id="wellnessMoodLabel">Mood (1 = low, 5 = great)</span>
+        <div class="rec-rating" id="wellnessMoodBtns" role="group" aria-labelledby="wellnessMoodLabel">${ratingBtns('mood', existing.mood, 5)}</div>
       </div>
-      <div class="mb-3">
-        <div class="text-sm text-muted mb-2">Mood (1 = low, 5 = great)</div>
-        <div class="flex gap-2" id="wellnessMoodBtns">${ratingBtns('mood', existing.mood, 5)}</div>
+      <div class="rec-field">
+        <span class="rec-field__label" id="wellnessSorenessLabel">Muscle soreness (1 = none, 5 = very sore)</span>
+        <div class="rec-rating" id="wellnessSorenessBtns" role="group" aria-labelledby="wellnessSorenessLabel">${ratingBtns('soreness', existing.soreness, 5)}</div>
       </div>
-      <div class="mb-3">
-        <div class="text-sm text-muted mb-2">Muscle soreness (1 = none, 5 = very sore)</div>
-        <div class="flex gap-2" id="wellnessSorenessBtns">${ratingBtns('soreness', existing.soreness, 5)}</div>
-      </div>
-      <button id="wellnessSaveBtn" class="btn-action-block btn-blue mt-0" style="width:100%;">Save Check-In</button>
-      ${existing.sleep || existing.mood || existing.soreness ? '<div class="text-xs text-muted mt-2 text-center">✓ Check-in saved for today</div>' : ''}
+      <button id="wellnessSaveBtn" class="btn-action-block btn-blue rec-save" type="button">Save check-in</button>
+      ${existing.sleep || existing.mood || existing.soreness ? '<p class="rec-done" role="status">✓ Check-in saved for today</p>' : ''}
     </article>`;
 
-  formEl.querySelectorAll('[data-wellness]').forEach(btn => {
+  formEl.querySelectorAll('[data-wellness]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const name = btn.dataset.wellness;
-      formEl.querySelectorAll(`[data-wellness="${name}"]`).forEach(b => {
-        b.style.cssText = 'min-width:36px;padding:4px 8px;border-radius:6px;';
+      formEl.querySelectorAll(`[data-wellness="${name}"]`).forEach((other) => {
+        other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
       });
-      btn.style.cssText = 'min-width:36px;padding:4px 8px;border:1px solid #3b82f6;border-radius:6px;background:rgba(59,130,246,0.35);color:#fff;';
     });
   });
 
   qs('wellnessSaveBtn')?.addEventListener('click', () => {
-    const state    = getState();
+    const state = getState();
     const sleepVal = parseFloat(qs('wellnessSleepInput')?.value) || 0;
-    const moodVal  = parseInt(formEl.querySelector('[data-wellness="mood"][style*="#3b82f6"]')?.dataset.val || existing.mood || 0, 10);
-    const soreVal  = parseInt(formEl.querySelector('[data-wellness="soreness"][style*="#3b82f6"]')?.dataset.val || existing.soreness || 0, 10);
+    const moodVal = parseInt(formEl.querySelector('[data-wellness="mood"][aria-pressed="true"]')?.dataset.val || existing.mood || 0, 10);
+    const soreVal = parseInt(formEl.querySelector('[data-wellness="soreness"][aria-pressed="true"]')?.dataset.val || existing.soreness || 0, 10);
     if (!state.wellnessLog) state.wellnessLog = [];
-    const idx   = state.wellnessLog.findIndex(e => e.date === today);
+    const idx = state.wellnessLog.findIndex((entry) => entry.date === today);
     const entry = { date: today, sleep: sleepVal, mood: moodVal, soreness: soreVal };
     if (idx >= 0) state.wellnessLog[idx] = entry;
     else state.wellnessLog.push(entry);

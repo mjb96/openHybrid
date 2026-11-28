@@ -16,7 +16,7 @@
 // (a node --test), so a newly-added, offline-reachable module can never again
 // be silently omitted from the cache.
 // ==========================================
-const CACHE_NAME = 'openhybrid-v122-hfe93de24f027';
+const CACHE_NAME = 'openhybrid-v122-h3559e08a74c1';
 
 // GENERATED — do not hand-edit. Run: node scripts/gen-precache.mjs
 const REQUIRED_ASSETS = [
@@ -312,6 +312,7 @@ const REQUIRED_ASSETS = [
   "./css/hybrid-score.css",
   "./css/programs.css",
   "./css/progress.css",
+  "./css/recovery.css",
   "./css/settings.css",
   "./css/styles.css",
   "./css/tokens.css",

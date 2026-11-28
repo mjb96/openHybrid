@@ -800,6 +800,88 @@ try {
     await context.close();
   }
 
+  // Recovery & Load is now a token-based screen: one readiness hero, no raw
+  // inline colours, 44px controls, and a check-in whose selected rating is real
+  // markup (aria-pressed) rather than an inline colour the save code parses.
+  {
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(fixture('light'))]);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await openHub(page);
+    await page.click('#analytics-hub [data-band="readiness"] .pg-band__head--detail');
+    await page.waitForSelector('#analytics-recovery.active');
+
+    const readScreen = () => page.evaluate(() => {
+      const root = document.querySelector('#analytics-recovery');
+      const inlineColour = [...root.querySelectorAll('[style]')]
+        .filter((node) => /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(node.getAttribute('style') || '')).length;
+      const small = [...root.querySelectorAll('button')].filter((button) => {
+        const box = button.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && box.height < 43;
+      }).length;
+      return {
+        hero: !!root.querySelector('.rec-hero'),
+        status: root.querySelector('.rec-hero__status')?.textContent?.trim() || '',
+        ring: !!root.querySelector('#recoveryReadinessRing svg, #readinessRingContainer svg'),
+        inlineColour,
+        small,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    });
+
+    const overview = await readScreen();
+    if (!overview.hero) failures.push('recovery screen: no readiness hero');
+    if (!overview.ring) failures.push('recovery screen: the readiness ring did not render');
+    if (overview.inlineColour) failures.push(`recovery screen: ${overview.inlineColour} elements carry raw inline colours`);
+    if (overview.small) failures.push(`recovery screen: ${overview.small} controls below 44px`);
+    if (overview.overflow) failures.push('recovery screen: the overview overflows horizontally');
+
+    await page.click('#analytics-recovery [data-an-tab="stats"]');
+    await page.waitForSelector('#wellnessFormSection .rec-wellness');
+    const stats = await page.evaluate(() => {
+      const root = document.querySelector('#analytics-recovery');
+      const inlineColour = [...root.querySelectorAll('[style]')]
+        .filter((node) => /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(node.getAttribute('style') || '')).length;
+      return {
+        mood: root.querySelectorAll('#wellnessMoodBtns [data-wellness="mood"]').length,
+        soreness: root.querySelectorAll('#wellnessSorenessBtns [data-wellness="soreness"]').length,
+        sleep: !!root.querySelector('#wellnessSleepInput'),
+        pressed: root.querySelectorAll('#wellnessFormSection [data-wellness][aria-pressed="true"]').length,
+        inlineColour,
+      };
+    });
+    if (stats.mood !== 5 || stats.soreness !== 5) failures.push(`recovery check-in: expected 5 mood/soreness buttons (${stats.mood}/${stats.soreness})`);
+    if (!stats.sleep) failures.push('recovery check-in: no sleep input');
+    if (!stats.pressed) failures.push('recovery check-in: no rating reflects the saved check-in');
+    if (stats.inlineColour) failures.push(`recovery screen: ${stats.inlineColour} elements carry raw inline colours on Stats`);
+
+    // Selecting a rating is visible state, and Save persists that value.
+    await page.click('#wellnessMoodBtns [data-wellness="mood"][data-val="5"]');
+    const pressed = await page.$eval('#wellnessMoodBtns [data-wellness="mood"][data-val="5"]', (el) => el.getAttribute('aria-pressed'));
+    if (pressed !== 'true') failures.push('recovery check-in: selecting a mood did not press it');
+    await page.click('#wellnessSaveBtn');
+    await page.waitForTimeout(400);
+    const saved = await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key) || '{}');
+      const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date());
+      const entry = (state.wellnessLog || []).find((row) => row.date === todayKey);
+      return { done: !!document.querySelector('#wellnessFormSection .rec-done'), mood: entry?.mood };
+    }, STORAGE_KEY);
+    if (!saved.done) failures.push('recovery check-in: saving did not confirm');
+    if (saved.mood !== 5) failures.push(`recovery check-in: saved mood is ${saved.mood}, expected 5`);
+
+    await page.setViewportSize({ width: 320, height: 844 });
+    const narrow = await readScreen();
+    if (narrow.overflow) failures.push('recovery screen: horizontal overflow at 320px');
+    if (narrow.small) failures.push(`recovery screen: ${narrow.small} controls below 44px at 320px`);
+    if (narrow.inlineColour) failures.push('recovery screen: raw inline colours at 320px');
+    if (errors.length) failures.push(`recovery screen: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
   // Module off: the Recovery & Load switch owns the band, and Customize says so.
   {
     const context = await createBrowserContext(browser, { viewport: { width: 320, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });

@@ -1393,6 +1393,7 @@ Existing saved band choices keep working (`PROGRESS_CARD_ALIASES` pattern).
 | PG13 | Period totals + drill controls | `analytics/range-summary.js`, `views/view-progress-hub.js`, `exercises-summary.js`, `views/view-exercises.js`, `exercise-detail.js`, `views/view-strength-entity.js`, `strength/set-records.js`, `views/view-body.js` | Answer "what did this period add up to?", make a record reach its workout, and let the exercise chart switch metric | DONE | One `range-summary` roll-up drives a four-cell hub row (Sessions · Time · Volume · Sets); Volume opens the tonnage screen, an empty period renders no row, and a session with no recorded time is named rather than counted as zero. The exercise chart switches e1RM / top load / volume / reps (time/distance for holds/carries) from existing per-session fields; top load is the heaviest working set. Set records carry `activityId` and open the exact workout. The Main exercises sparkline is anchored to the lift's all-time best (never its own range) and stays decorative. The Body band opens the entered body-fat trend. Tests: `range_summary`, `exercise_metric_switch`, `exercises_view`, `exercise_detail_records`, and browser assertions for the summary row, metric switch and body-fat link. |
 | PG14 | Comparison + consistency | `analytics/endurance.js`, `views/view-endurance.js`, `analytics/muscles.js`, `views/view-muscles.js`, `views/view-weekly-review.js` | Draw the equal-length previous period, not only a sentence; give consistency a shape | DONE | Endurance draws the previous window as a muted bar per bucket; Muscles draws a dashed previous-TOTAL line behind the stack. Both align from the end, are named in the aria label, and share the current bucketing. Review → Month adds a 12-week sessions bar chart above the Consistency Log (sessions per calendar week; the exact table stays). Tests: `endurance_model`/`endurance_view`, `muscles_model`/`muscles_view`, `review_consistency_chart`, and browser assertions. |
 | PG15 | Heatmap honesty + share image | `home/body-heatmap.js`, `home/session-summary.js`, `home/week-view.js`, `views/view-pulse.js`, `views/view-muscle-load.js`, `session-recap.js`, `share/workout-share.js`, `css/tokens.css` | Make the map's relative shade explicit, accessible and themeable; use it on the shared session image | DONE | Every site passes a caption naming its reference; the legend reads Less · Some · More · Most; regions carry a `<title>`; the inner SVGs are aria-hidden so the group label is the one announcement. The heat ramp moved to `--heat-0..4` (canvas falls back via `js/theme/tokens.js`), and the workout share card draws the same front/back map with `Path2D` (omitted when unsupported). Tests: `session_summary` (caption, aria-hidden, level/class parity), `workout_share` (map travels with the summary and is drawn), and the Progress/Home browser checks. |
+| PG16 | Recovery & Load refresh | `views/view-recovery.js`, `css/recovery.css`, `css/analytics.css` | Replace the legacy inline-styled screen with token components; keep every number and the check-in behaviour | DONE | The screen is a presenter over the readiness snapshot + recovery/load models. `rec-*` components use semantic tokens only; tone classes carry ink and border; the check-in selection is `aria-pressed` markup (no inline colour parsing), the sleep field is labelled, and every control is 44px. `screenTabBar` tabs gained `min-height: var(--touch-target)` for all screens. The Progress-hub check asserts the hero/ring, zero raw inline colours, 44px controls and a persisted check-in at 390/320. `view-recovery.js` shrank from 662 lines of inline styles to a component-based presenter; theme literals fell again. |
 
 ### 16.6 Rules and acceptance
 
@@ -1776,6 +1777,24 @@ fixture. PL4/PL5 measurements are included; PL6–PL8 fill the rest as they land
 
 
 ## 23. Session log
+- **2026-11-29 — H4 PG16: Recovery & Load on the design system.**
+  - **The screen was legacy:** 662 lines of inline styles and raw hex per card,
+    and the check-in's selected rating was read back by parsing an inline
+    `style` colour.
+  - **Rebuilt as a presenter:** `rec-*` components in `css/recovery.css` use
+    semantic tokens only; tone classes carry ink and border
+    (`--success-text`/`--warning-text`/`--danger-text`). The Overview hero is the
+    same readiness snapshot Home shows; Stats reuses it. Every previous number,
+    chart and section ID is preserved.
+  - **Check-in:** the selected rating is `aria-pressed` markup, the sleep field
+    is a labelled input, Save reads the pressed buttons, and the whole control
+    set is 44px. The shared `screenTabBar` tabs now meet 44px for every screen.
+  - **Evidence:** `npm run verify` green; Progress-hub browser check asserts the
+    hero/ring, zero raw inline colours, 44px controls and a persisted mood value
+    at 390 and 320; both recovery sub-screen checks pass. Theme literals dropped
+    from 1,520 to 1,439.
+  - Next: the audit programme’s remaining queued work (H5 strength coaching).
+
 - **2026-11-29 — H4 close-out: docs and decisions match the product.**
   - **Corrected stale claims:** PG5 (all-lifts) and PG6 (Records) are shipped and
     P-F3 is resolved; A4's rep-range/effort mix lives in the Strength detail

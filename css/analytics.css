@@ -7,7 +7,8 @@
 /* ---- V2 analytics pattern: Overview | Stats tabs + headline hero --------- */
 .an-tabbar { display: flex; gap: 8px; margin-bottom: 16px; }
 .an-tab {
-  flex: 1; padding: 10px; border-radius: 10px;
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  min-height: var(--touch-target); padding: 10px; border-radius: 10px;
   background: var(--overlay-sm); border: 1px solid var(--border-default);
   color: var(--text-muted); font-weight: 700; font-size: 0.85rem; cursor: pointer;
   transition: background .15s ease, color .15s ease, border-color .15s ease;
