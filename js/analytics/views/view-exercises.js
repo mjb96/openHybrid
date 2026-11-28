@@ -20,6 +20,32 @@ const COLORS = Object.freeze({
 });
 
 /**
+ * A tiny weekly e1RM sparkline. Decorative only: the row already states the
+ * best mark and the change, and the drilldown carries the full series.
+ *
+ * It is anchored to the lift's ALL-TIME best (a stable reference), never to its
+ * own min/max: a self-scaled line makes +1% and +50% look identical. The floor
+ * is half the peak so the shape is readable without inventing movement.
+ * @param {Array<{ weekISO: string, e1rm: number }>} [series]
+ * @param {number} [allTimeBest] canonical e1RM
+ */
+function sparklineHTML(series, allTimeBest) {
+  const points = (Array.isArray(series) ? series : [])
+    .map((point) => Number(point?.e1rm) || 0)
+    .filter((value) => value > 0);
+  if (points.length < 2) return '';
+  const peak = Math.max(Number(allTimeBest) || 0, ...points);
+  if (!(peak > 0)) return '';
+  const floor = peak * 0.5;
+  const W = 56;
+  const H = 18;
+  const x = (index) => (index / (points.length - 1)) * W;
+  const y = (value) => H - 2 - ((Math.max(floor, value) - floor) / (peak - floor || 1)) * (H - 4);
+  const d = points.map((value, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ');
+  return `<svg class="pg-ex__spark" viewBox="0 0 ${W} ${H}" data-peak="${esc(String(peak))}" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+}
+
+/**
  * Session count, best mark and last date — with no invented weight. A
  * bodyweight lift has no e1RM, and "0 kg best" is worse than saying nothing.
  * @param {any} row @param {string} unit
@@ -100,6 +126,7 @@ export function renderExercises(model, options = {}) {
         aria-label="${esc(`${row.lift}: ${row.bestE1rm > 0 ? `best ${row.bestE1rm} ${model.unit} estimated 1RM, ` : ''}${delta.text}, ${row.sessions} sessions. Open exercise detail.`)}">
         <span class="pg-ex__head">
           <span class="pg-ex__name">${esc(row.lift)}${row.prFlag ? ' <span class="pg-ex__pr">PR</span>' : ''}</span>
+          ${sparklineHTML(row.series, row.allTimeBest)}
           <span class="pg-ex__delta" style="color:${COLORS[/** @type {'up'|'down'|'flat'} */ (delta.tone)]}">${esc(delta.text)}</span>
         </span>
         <span class="pg-ex__meta">${esc(metaFor(row, model.unit))}</span>

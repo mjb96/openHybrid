@@ -37,6 +37,7 @@ function render(focus) {
   const container = dom.window.document.getElementById('hub');
   renderProgressHub(container, buildProgressLanding(state()), [], {
     bands: dashboard.bands,
+    summary: dashboard.summary,
     rangeId: dashboard.range.id,
     focus: dashboard.focus,
     focusAvailable: dashboard.focusAvailable,
@@ -117,4 +118,33 @@ test('a truly empty profile still gets the honest empty lead', () => {
     hidden: [],
   });
   assert.match(container.textContent, /Nothing is logged yet/);
+});
+
+test('the period summary row answers "what did this add up to?" without a band', () => {
+  const { container } = render('all');
+  const summary = container.querySelector('.pg-summary');
+  assert.ok(summary, 'the summary row renders');
+  assert.equal(summary.querySelectorAll('.pg-summary__cell').length, 4);
+  const volume = summary.querySelector('[data-context="strength-volume"]');
+  assert.ok(volume, 'the volume cell opens the screen that owns tonnage');
+  assert.match(summary.getAttribute('aria-label'), /3 sessions \(2 strength, 1 run\)/);
+});
+
+test('an empty period renders no summary row instead of a row of zeros', () => {
+  const empty = { settings: {}, weeks: {} };
+  const dashboard = buildProgressDashboard(empty, { todayISO: TODAY });
+  const dom = new JSDOM('<!doctype html><body><div id="hub"></div></body>');
+  const container = dom.window.document.getElementById('hub');
+  renderProgressHub(container, buildProgressLanding(empty), [], {
+    bands: dashboard.bands,
+    summary: dashboard.summary,
+    rangeId: dashboard.range.id,
+    focus: dashboard.focus,
+    focusAvailable: dashboard.focusAvailable,
+    visibleCount: dashboard.visibleCount,
+    renderableCount: dashboard.renderableCount,
+    hasAnyData: dashboard.hasAnyData,
+    hidden: [],
+  });
+  assert.equal(container.querySelector('.pg-summary'), null);
 });

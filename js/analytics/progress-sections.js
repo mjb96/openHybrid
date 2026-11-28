@@ -64,6 +64,9 @@ export const PROGRESS_SECTIONS = Object.freeze([
     children: [
       { id: 'allLifts', label: 'All lifts', subtitle: 'Every lift, volume detail and lifetime PR', routeId: 'strength', toggle: true },
       { id: 'liftRecords', label: 'Records', subtitle: 'Lifetime PR table and progression', routeId: 'strength_pr', toggle: true },
+      // A destination inside the band (never a Customize switch): the header's
+      // range summary opens the weekly tonnage / gym-performance screen.
+      { id: 'liftVolume', label: 'Volume', subtitle: 'Weekly tonnage, progression and gym performance', routeId: 'strength-volume', toggle: false },
     ],
   },
   {

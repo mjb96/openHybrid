@@ -941,6 +941,27 @@ server works.
   `progressShareRows`/`NO_SHARE_BANDS` (`analytics/share-card.js`) with a
   coverage test; `muscleLoadDetail` (honoured nowhere) was removed from the
   registry, and `progressSectionVisible`/`showRunning` are gone.
+- Progress period totals (PG13): `js/analytics/range-summary.js` is the one
+  selected-range roll-up (sessions split strength/run/walk, working sets, canonical
+  tonnage, measured duration + how many sessions have one). The composer attaches
+  it as `summary`; the hub renders one four-cell row under the range bar (Sessions ·
+  Time · Volume · Sets). It is informational except **Volume**, which opens the
+  screen that owns tonnage (`strength-volume`); a period with no data renders no
+  row, and a session without a recorded time is named under the row instead of
+  counted as zero. `strength-volume` is now a declared (non-toggle) destination of
+  the Main exercises band so the registry guard accepts it, and the Volume
+  contexts hide the inherited range chip (they own Week | Trends).
+- Exercise drilldown (PG13): the chart has a **metric switcher** (`e1RM · Top
+  load · Volume · Reps`, or `Time`/`Weight` for holds and `Distance`/`Weight` for
+  carries) that only selects a field the model already holds — no second
+  calculation. Top load is the heaviest working set (`maxWeight`), not the
+  best-e1RM set's weight. The Main exercises row renders a decorative weekly
+  sparkline **anchored to the lift's all-time best**, never its own min/max (a
+  self-scaled line made +1% look like +50%); it carries `data-peak`, is
+  `aria-hidden`, and the row's delta/meta stay the text evidence. Set records now
+  carry `activityId`, so a record row opens the exact workout that set it.
+  The Body band adds **Body fat trend** (Measures with `entity="bodyFat"`) when an
+  entered reading exists.
 - Progress photos (P6b landed): metadata in `appState.progressPhotos` (schema
   **v16**), JPEG bytes in the IndexedDB `photos` store (**DB v3**) — never base64 in
   state. `js/photos/library.js` owns add/replace/delete/export/import; the id IS the

@@ -66,7 +66,7 @@ function topForShape(shape, sets, exerciseName, unit) {
  *
  * @param {any} state
  * @param {string} exerciseName
- * @param {{ range?: '4w'|'12w'|'6m'|'1y'|'all', now?: Date }} [opts]
+ * @param {{ range?: '4w'|'12w'|'6m'|'1y'|'all', metric?: string, now?: Date }} [opts]
  */
 export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
   const range = ['4w', '12w', '6m', '1y', 'all'].includes(String(opts.range)) ? opts.range : '12w';
@@ -82,7 +82,7 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
   // "Heaviest set at N reps" is a different question from a PR, so it has its
   // own module (§7) rather than a second rule living here.
   const setRecords = buildSetRecords(
-    history.map((row) => ({ date: row.date, workingSets: row.workingSets || [] })),
+    history.map((row) => ({ date: row.date, activityId: row.activityId, workingSets: row.workingSets || [] })),
     exerciseName,
   );
 
@@ -117,6 +117,12 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
       holdSeconds: Math.round(seconds),
       distanceM: Math.round(metres),
       top,
+      // The heaviest working set, independent of which set was "top" by e1RM:
+      // a 100 × 8 can be the best e1RM while 105 × 3 is the heaviest load.
+      maxWeight: Math.max(
+        0,
+        ...sets.map((set) => fromCanonicalWeight(parseFloat(set?.w) || 0, unit) || 0),
+      ),
       e1rm: Math.round(top.e1rm),
       isPr,
     });
@@ -165,21 +171,35 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
     }
   }
 
-  const chartKind = latestShape === SET_MODE.TIME ? 'time'
+  // The chart can plot one of several per-session fields the model already
+  // holds (T4.3). Switching metric selects a different field; it never
+  // re-derives a number or changes the evidence list.
+  const available = latestShape === SET_MODE.TIME
+    ? ['time', 'weight']
+    : latestShape === SET_MODE.DISTANCE
+      ? ['distance', 'weight']
+      : ['e1rm', 'weight', 'volume', 'reps'];
+  const defaultKind = latestShape === SET_MODE.TIME ? 'time'
     : latestShape === SET_MODE.DISTANCE ? 'distance'
       : visible.some((row) => row.e1rm > 0) ? 'e1rm'
         : visible.some((row) => row.top.weight > 0) ? 'weight' : 'reps';
+  const chartKind = available.includes(String(opts.metric)) ? String(opts.metric) : defaultKind;
+  const valueForChart = (row) => chartKind === 'time' ? row.top.sec
+    : chartKind === 'distance' ? row.top.dist
+      : chartKind === 'weight' ? row.maxWeight
+        : chartKind === 'volume' ? row.volume
+          : chartKind === 'reps' ? row.reps
+            : row.e1rm;
   const series = visible
     .slice()
     .reverse()
     .map((row) => ({
       date: row.date,
       dateLabel: row.dateLabel,
-      value: latestShape === SET_MODE.TIME ? row.top.sec
-        : latestShape === SET_MODE.DISTANCE ? row.top.dist
-        : (row.e1rm || row.top.weight || row.top.reps),
+      value: valueForChart(row),
       isPr: row.isPr,
-    }));
+    }))
+    .filter((point) => Number(point.value) > 0);
 
   // A3: rate of change for the e1RM trend. First→latest over the selected span,
   // reported per week; never fabricated for a single point or for holds/carries.
@@ -249,9 +269,11 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
       : setRecords,
     chart: {
       kind: chartKind,
-      unit: latestShape === SET_MODE.TIME ? 'seconds'
-        : latestShape === SET_MODE.DISTANCE ? 'metres'
-          : visible.some((row) => row.e1rm > 0 || row.top.weight > 0) ? unit : 'reps',
+      unit: chartKind === 'time' ? 'seconds'
+        : chartKind === 'distance' ? 'metres'
+          : chartKind === 'reps' ? 'reps'
+            : unit,
+      available,
     },
   };
 }

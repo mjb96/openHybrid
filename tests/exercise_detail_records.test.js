@@ -33,3 +33,19 @@ test('warm-up sets never enter the records', () => {
   const weights = model.setRecords.repTargets.map((row) => row.weight);
   assert.equal(weights.includes(60), false, 'the warm-up weight is absent');
 });
+
+test('a record carries the workout id so the row can open the exact session', () => {
+  const withSessions = {
+    weeks: {
+      '1': { sessionId: 'ses-1', dates: { mon: '2026-11-10' }, lifts: { mon: { 'Back Squat': [done(100, 5)] } } },
+      '2': { sessionId: 'ses-2', dates: { mon: '2026-11-17' }, lifts: { mon: { 'Back Squat': [done(110, 3)] } } },
+    },
+  };
+  const model = buildExerciseDetailModel(withSessions, 'Back Squat', { range: '12w', now: new Date('2026-11-24T12:00:00') });
+  assert.ok(model.setRecords.repTargets.length > 0);
+  for (const record of model.setRecords.repTargets) {
+    assert.ok(record.activityId, 'a record without its workout id is a dead row');
+  }
+  const three = model.setRecords.repTargets.find((row) => row.target === 3);
+  assert.ok(String(three.activityId).endsWith('ses-2'), `record points at ${three.activityId}`);
+});
