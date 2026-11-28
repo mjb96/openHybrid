@@ -6533,3 +6533,101 @@ Older entries: `docs/ROADMAP_ARCHIVE.md`.
     schedule cases; program-editor browser check asserts the restored target.
     `npm run verify` green (3,018 tests); set-row, rest-timer, weight-unit,
     move-day, edit-saved and program-editor checks pass.
+
+### Session log (moved from the live roadmap, 29 November 2026)
+
+- **2026-11-28 — Audit slice 10: the retired landing model and verified dead CSS.**
+  - `js/analytics/progress-landing.js` is down to its live contract:
+    `plannedTrainingDays`, `buildRecentWeekSeries` and `buildProgressLanding` →
+    `{ allEmpty }`. The four domain cards' duplicate models (including the old
+    sessions-vs-planned-days adherence) and the secondary-link list are deleted;
+    the hub already renders bands, and the hub no longer computes a running
+    metric for a card that does not exist.
+  - Removed 11 verified-dead CSS rules/features (`text-truncate`,
+    `badge-count-pill`, `alert-red`, `rest-decompression-banner`, the
+    `an-chart__legend` family and `an-kpi__value`), which also lowered the theme
+    literal count.
+  - Tests were reduced to the retained contract (`progress_landing`, module gate
+    now asserts the dashboard composer) rather than deleted silently.
+  - `npm run verify` green (2,990 tests); full browser suite re-run for the CSS.
+
+- **2026-11-28 — Audit slice 9: mobile time entry, corrected sets, cross-tab.
+  - Every MM:SS field (cockpit hold, saved-session time, run duration, gym
+    session, summary duration, rest tiers) uses a keyboard that can type a colon
+    instead of a numeric pad with none.
+  - Editing a COMPLETED set now re-runs the tick verdict on change/blur: 0 reps,
+    a blank hold/carry or a negative weight unticks the row and shows the same
+    inline message, so the screen cannot disagree with analytics.
+  - Cross-tab settings sync no longer resets every key a partial payload omits,
+    and theme/palette/text-size/reduced-motion changes repaint the other tab.
+  - Tests: partial-payload store case, completed-edit browser case, two-tab
+    theme-repaint browser case. `npm run verify` green.
+
+- **2026-11-28 — Audit slice 8: pinned CI, bounded cache, one radius owner.**
+  - Every external GitHub Action is pinned to a commit SHA (tag in the trailing
+    comment), ratcheted by `supply_chain_and_cache.test.js`.
+  - The service worker caps runtime cache entries at 100, never stores a
+    query-string variant, and gives network fetches a 4 s deadline so a stalled
+    connection falls back to cache.
+  - `CHECK_TIMEOUT_SECONDS` gives the two slow browser checks a 300 s ceiling;
+    the default stays 180 s, so other failures are not delayed.
+  - Removed the duplicate `--radius-sm..xl` declarations from `styles.css`
+    (`tokens.css` is the owner) and the unused `--tile-*` tokens.
+  - `npm run verify` green; offline/performance and precache checks cover the SW.
+
+- **2026-11-28 — Audit slice 7: no fabricated weight, no phantom photo.**
+  - A fresh weigh-in sheet opens **blank** with a unit-aware placeholder instead
+    of the fabricated `70`; the steppers do nothing until the athlete types a
+    number. The browser check proves the blank field and that +0.5 cannot invent
+    a starting weight.
+  - A photo export's manifest now lists only photos whose bytes are in the zip.
+    A record whose blob went missing is no longer promised to a restore.
+  - Tests: manifest-with-missing-blob and the fresh-sheet browser scenario.
+    `npm run verify` green.
+
+- **2026-11-27 — Audit slice 6: the export keeps the set, and dead code goes.**
+  - The training CSV now carries each set's shape (`SetMode`, `HoldSec`,
+    `CarryDist`), `SetType`, `RIR`, `SetNote`, `SetBasis` and `Failed`. A hold or
+    carry is no longer exported as a blank weight x reps row, and a per-set note,
+    RIR or warm-up/drop/failure type survives the spreadsheet.
+  - A photo restore whose state write fails now throws an honest error instead of
+    reporting "Restored N photos" for records a reload would lose.
+  - Deleted four modules with no importer: `analytics/charts/running-charts.js`,
+    `analytics/charts/load-charts.js`, `home/tile-renderers.js` and
+    `home/morning-briefing-card.js` (~700 lines of retired UI).
+  - Tests: CSV shape/type/effort/note columns and the photo save-failure path.
+    `npm run verify` green.
+
+- **2026-11-27 — Audit slice 5: the docs match the product.**
+  - `NOTICE.md` now attributes the 284 Free Exercise DB stills (Unlicense) and
+    no longer claims no exercise media ships; `license.test.js` asserts both.
+  - README, SECURITY, the store listing and the legal drafts stop describing a
+    crash reporter, a Supabase backend, accounts or cross-device sync. Placeholder
+    legal review remains `[You]`.
+  - AGENTS stale lines corrected: the removed plan tabs, the Home Run action, the
+    workout.js size and the catalogue arithmetic. Historical audits carry a
+    "superseded" banner so a fixed finding is not read as current.
+  - Android local builds stage `assets/**` and both launcher icons — the prebuild
+    `copyWebAssets` omitted them, so `assembleDebug` shipped a service worker
+    whose `cache.addAll` rejects. `BootReceiver` is no longer exported.
+  - Tests: Free Exercise DB attribution, outward-facing no-crash/no-backend copy,
+    Android staging and receiver export (3,023 total). `npm run verify` green.
+
+- **2026-11-27 — Audit slice 4: Settings stays put, and untrusted text is text.**
+  - Changing a control no longer re-renders the page at the top: scroll position
+    and focus return to the same row (`_showSettings` preservePosition).
+  - A deep link or search result resolves its anchor slug through
+    `settingsEntryByAnchor` to the registry key, so it scrolls to and pulses the
+    exact row instead of opening the page only.
+  - Enter now submits a prompt only from its field or the OK button; on Cancel it
+    cancels. The reset flow is covered end to end (typed DELETE + Enter on Cancel
+    leaves storage untouched).
+  - Imported session titles are escaped in the History action menu, and the
+    profile avatar renders only a safe raster data URL.
+  - The closed Settings route is `inert`; Volume Guide chips are a `role="group"`
+    of pressed buttons rather than a fake tablist; the Customize sheet focuses its
+    close button and its switches show a focus ring.
+  - `rateGoal` is canonical kilograms like the other weight settings.
+  - New `settings-interaction-browser-check` (61st check) covers scroll/focus,
+    deep links, Enter-on-Cancel, inert and 320px control overlap.
+  - `npm run verify` green (3,020 tests); full browser suite 61/61.

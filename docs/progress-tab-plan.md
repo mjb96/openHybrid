@@ -191,7 +191,7 @@ Nothing is rebuilt from scratch, and **no second dashboard is created** (the com
 | Strength Overview / Stats | Survive as the Strength deep dive; bands 3 and 4 summarise them |
 | Running Overview / Stats + 30 metrics | **Untouched.** Band 5 summarises and links into them |
 | Fasting analytics (Overview / Stats) | **Untouched.** Band 7 summarises and links into it |
-| Recovery & Load | Stays a Progress leaf + footer link; not a landing band (device-dependent, often empty) |
+| Recovery & Load | **Superseded (PG10, 29 Nov 2026):** the footer was removed in PG2, so Recovery had no Progress home at all. It is now a today-scoped **Readiness** band (module-gated; score/confidence/limiting signal/check-in) whose header opens Recovery & Load. Readiness is a designated headline metric, not a device-only extra. |
 | Projections | Stays a leaf; linked from Endurance |
 | History calendar | Stays its own destination |
 
@@ -199,7 +199,7 @@ Nothing is rebuilt from scratch, and **no second dashboard is created** (the com
 
 - One range drives bands 2–8. Band 1 is always "last 7 days" by definition — the bar does not apply to it, and its label says so rather than leaving a control that looks broken.
 - Bands are hideable via the existing Customize sheet (`PROGRESS_CARDS`). Pulse and Balance are pinned.
-- Running and Recovery are **not** relegated to a footer link. Running gets a real band; Recovery keeps its leaf and its footer link because it depends on an external device feed.
+- Running and Recovery are **not** relegated to a footer link. Running gets a real band; Recovery gets a today-scoped **Readiness** band (PG10) — its check-in path works without a device feed, and the device signals only add context. The footer link no longer exists.
 
 ### 3.5 Switching between strength and endurance
 
@@ -798,7 +798,7 @@ IndexedDB HybridTrainingDB v3         // additive upgrade, existing stores untou
 - The date entry, not a bare strip, is the record: a photo is saved together with that
   day's weight, entered body fat and tape sites on **Measures**, and the Body band's
   strip is a preview into it. Measures is reached from the Body band **and** from a
-  quiet Progress footer link, because the band only renders when it has data.
+  quiet Progress footer link, because the band only renders when it has data. **(Superseded: the footer is gone; Measures is reached from the Body band and the Customize row, and the Body band now also opens the entered body-fat trend.)**
   Measures' Trends block charts ONE site (or entered body fat) over 30D/3M/1Y/All;
   its range is leaf-local, and the Body band's four site cells deep-link to it.
 - Grid: newest first, date chips, tap → full-screen; pick a second date → side-by-side

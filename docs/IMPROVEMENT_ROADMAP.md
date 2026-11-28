@@ -1454,7 +1454,7 @@ hub entry links to it (legacy deep link only).
 | H-F5 | No explicit first-run Home state; offline is a note inside Today, not a page-level stale signal. | `today-card.js`, `home.js` | P2 | H2 / HM6 |
 | P-F1 | **Fixed 25 Nov:** the registry guard sees every rendered band and destination, so a footer leaf or an unregistered detail fails the suite instead of hiding outside the checked arrays. | `progress_registry_guard.test.js`, `progress-sections.js` | Resolved | H4 / PG2 |
 | P-F2 | **Fixed 24 Nov:** "Year in Review" now routes to `year-review`, which opens Review's Stats tab where the year section actually lives. The Progress-hub browser check asserts the active tab and visible year container. | `view-reports.js`, `analytics.js`, `progress-hub-browser-check.mjs` | Resolved | H4 / PG4 |
-| P-F3 | **Drilldown fixed 25 Nov:** every data band header opens its detail. The all-lifts index/search/stall flag (PG5) and a real Records table/feed (PG6) remain. | `band-kit.js`, `view-exercises.js`, `strength/records.js` | PARTIAL | H4 / PG3, PG5, PG6 |
+| P-F3 | **Resolved 29 Nov:** every data band header opens its detail, PG5 (all-lifts search/stall) and PG6 (Records table/feed) shipped, and the exercise drilldown now switches chart metric and records open their exact workout. | `band-kit.js`, `view-exercises.js`, `strength/records.js` | Resolved | H4 / PG3, PG5, PG6, PG13 |
 | P-F4 | The hub still computes the retired four-domain dashboard and 12-week series on every render, while reading only `secondary`/`allEmpty`. | `analytics.js` hub render | P2 | H4 / PG9 |
 | P-F5 | **Fixed 25 Nov:** Back from a band detail carries `data-band-origin` and scrolls to that band after the hub renders. | `app.js`, `analytics.js`, `navigation.js` | Resolved | H4 / PG8 |
 | P-F6 | **Fixed 29 Nov:** readiness is a designated headline metric but had no Progress destination — Home's readiness row and check-in were the only entry points. It now has a today-scoped band (module-gated on Recovery), and Home/Progress/Recovery share one calculation. | `readiness.js`, `readiness-band.js`, `view-readiness.js`, `progress-sections.js` | Resolved | H4 / PG10 |
@@ -1495,7 +1495,7 @@ families without an action. Verify what already answers each question.
 | A1 | Stall detection | `engine.js`, `templates.js`, `analytics/stall-list.js`, `views/view-exercises.js` | Per lift: flag a flat or falling estimated 1RM over N comparable sessions with the evidence and one suggested action | DONE | The cockpit already explains its PROGRESS CHECK; the Main exercises band now lists the same fact for the ACTIVE programme. `buildStallList` asks `computeDiagnosticForLift` per programmed lift (no re-derived rule), so each entry carries the engine’s evidence sentence and target; a row opens the exercise drilldown. The list is empty without a programme and is capped with an honest “+N more”. Tests: `stall_list` + the exercises view; the all-lifts browser check asserts the block. |
 | A2 | Volume vs target per muscle | `analytics/volume-guide.js`, `muscle-load.js`, `analytics/muscles.js` | Weekly sets per muscle against the volume guide with under/over status and one action | DONE | The range view states the focused muscle's **weekly average** against the typical band (`MEV–MAV`), with the shared `classifyVolume` label (detraining/maintenance/growth/optimal/overreaching) and one action: **Review volume guide**. Copy stays factual — population references are never turned into “add N sets”. The current-week Volume Guide and its target band are unchanged. Tests: `muscles_model` average/landmarks and `muscles_view` focused block; the Progress-hub browser check asserts both. |
 | A3 | Strength trend | `analytics/strength-detail.js`, `strength-calcs.js`, `exercise-detail.js`, `views/view-strength-entity.js` | e1RM trend for main lifts over 4 weeks, 12 weeks, 1 year and all-time, with rate of change | DONE | The exercise drilldown offers 4 weeks / 12 weeks / 6 months / 1 year / all time, and states the e1RM **rate of change per week** for the selected span (first→latest, never fabricated from one point or for holds/carries). ROI and block PR stay as they were; the program-week-indexed ROI is a separate metric, not this chart. `exercise-detail` tests pin the boundaries and the rate; the all-lifts browser check drives the range control. |
-| A4 | Rep-range and intensity mix | `analytics/intensity-mix.js`, `views/view-exercises.js` | Share of sets by rep range and by RIR/RPE band; shows whether training matches the goal | DONE | The Main exercises band shows stacked rep-range (1–3 / 4–6 / 7–12 / 13+) and effort (RIR 0–1 / 2–3 / 4+) shares, with the unrated-set count and a goal line that states the observed mix without prescribing. Warm-ups are excluded, holds/carries are excluded from rep ranges but keep a recorded RIR, shares add to 100 by largest remainder, and under five rep sets no mix is claimed. `tests/intensity_mix.test.js` + the exercises view; the all-lifts browser check asserts the block. |
+| A4 | Rep-range and intensity mix | `analytics/intensity-mix.js`, `views/view-exercises.js` | Share of sets by rep range and by RIR/RPE band; shows whether training matches the goal | DONE | **PG9 moved the mixed evidence to the Strength detail** (`#strengthMixSection`): the Main exercises band keeps the stall list and ranked rows, and the rep-range (1–3 / 4–6 / 7–12 / 13+) and effort (RIR 0–1 / 2–3 / 4+) shares, the unrated-set count and the goal line live one tap into the band. The mix states the observed split without prescribing. Warm-ups are excluded, holds/carries are excluded from rep ranges but keep a recorded RIR, shares add to 100 by largest remainder, and under five rep sets no mix is claimed. `tests/intensity_mix.test.js` + the exercises view; the all-lifts browser check asserts the block. |
 | A5 | Session vs last time | `session-recap.js`, `workout/session-comparison.js`, `workout/session-review.js` | After a workout, compare to the last session of the same routine: volume, best sets, PRs | DONE | The recap Summary now carries one “vs last time” block: volume (and %), set delta, best-e1RM delta and the session’s PR count. Identity is the routine when the session came from the library, otherwise the same programmed day; only completed working sets count, a future/empty session is never the baseline, and runs are not compared here. `tests/session_comparison.test.js` + the recap test; verified in the History detail. |
 | A6 | PR timeline | `strength/records.js`, `set-records.js`, `exercise-detail.js`, `year-review.js`, `strength/pr-index.js` | All-time PR table per lift plus a dated feed; baseline uses every earlier session | DONE | One shared date-strict collector (`pr-index.js`) owns e1RM PR events for the Records table/feed and Year in Review: first date is a baseline, a tie is not a record, same-date sessions merge to the best, aliases collapse, and `isE1rmPr` supplies the epsilon. Set records and per-exercise history remain in `set-records.js`. |
 | A7 | Muscle frequency | `analytics/muscles.js`, `muscle-load.js`, `views/view-muscles.js` | Sessions per muscle per week with the same period comparison as sets | DONE | A session is a training DATE: one compound day trains chest and triceps once each, not once per lift or per set. The model exposes `sessions`, `previousSessions` and `sessionsDelta` per muscle and `sessionsByMuscle` per bucket; the focused muscle states `N sessions (+/− vs previous)` and both data tables carry a Sessions column. Tests: `muscles_model` frequency/previous-window cases; the Progress-hub browser check asserts the focused meta. |
@@ -1776,6 +1776,18 @@ fixture. PL4/PL5 measurements are included; PL6–PL8 fill the rest as they land
 
 
 ## 23. Session log
+- **2026-11-29 — H4 close-out: docs and decisions match the product.**
+  - **Corrected stale claims:** PG5 (all-lifts) and PG6 (Records) are shipped and
+    P-F3 is resolved; A4's rep-range/effort mix lives in the Strength detail
+    (`#strengthMixSection`), not the Main exercises band.
+  - **Recorded superseded decisions:** the old plan's “Recovery keeps its footer
+    link” is impossible without the footer, so it is now the today-scoped
+    Readiness band (PG10); the Measures footer note is replaced by the Body band +
+    Customize routes and the body-fat trend link.
+  - **Ratchets:** the no-paywall scan now covers `analytics/range-summary.js`.
+  - Evidence: `npm run verify` green; the browser suite covers the new surfaces.
+  - Next: H4 is feature-complete for this audit; H5 strength coaching is queued.
+
 - **2026-11-29 — H4 PG15: the body map tells the truth and travels with the share.**
   - **Honesty:** the shade was relative but the legend said Light/Moderate/
     Heavy/Primary. Every site now passes a caption naming its reference
@@ -1966,98 +1978,4 @@ fixture. PL4/PL5 measurements are included; PL6–PL8 fill the rest as they land
     `tests/exercise_name_sanitize.test.js` pins the sanitiser.
   - `npm run verify` green (3,001 tests).
 
-- **2026-11-28 — Audit slice 10: the retired landing model and verified dead CSS.**
-  - `js/analytics/progress-landing.js` is down to its live contract:
-    `plannedTrainingDays`, `buildRecentWeekSeries` and `buildProgressLanding` →
-    `{ allEmpty }`. The four domain cards' duplicate models (including the old
-    sessions-vs-planned-days adherence) and the secondary-link list are deleted;
-    the hub already renders bands, and the hub no longer computes a running
-    metric for a card that does not exist.
-  - Removed 11 verified-dead CSS rules/features (`text-truncate`,
-    `badge-count-pill`, `alert-red`, `rest-decompression-banner`, the
-    `an-chart__legend` family and `an-kpi__value`), which also lowered the theme
-    literal count.
-  - Tests were reduced to the retained contract (`progress_landing`, module gate
-    now asserts the dashboard composer) rather than deleted silently.
-  - `npm run verify` green (2,990 tests); full browser suite re-run for the CSS.
-
-- **2026-11-28 — Audit slice 9: mobile time entry, corrected sets, cross-tab.
-  - Every MM:SS field (cockpit hold, saved-session time, run duration, gym
-    session, summary duration, rest tiers) uses a keyboard that can type a colon
-    instead of a numeric pad with none.
-  - Editing a COMPLETED set now re-runs the tick verdict on change/blur: 0 reps,
-    a blank hold/carry or a negative weight unticks the row and shows the same
-    inline message, so the screen cannot disagree with analytics.
-  - Cross-tab settings sync no longer resets every key a partial payload omits,
-    and theme/palette/text-size/reduced-motion changes repaint the other tab.
-  - Tests: partial-payload store case, completed-edit browser case, two-tab
-    theme-repaint browser case. `npm run verify` green.
-
-- **2026-11-28 — Audit slice 8: pinned CI, bounded cache, one radius owner.**
-  - Every external GitHub Action is pinned to a commit SHA (tag in the trailing
-    comment), ratcheted by `supply_chain_and_cache.test.js`.
-  - The service worker caps runtime cache entries at 100, never stores a
-    query-string variant, and gives network fetches a 4 s deadline so a stalled
-    connection falls back to cache.
-  - `CHECK_TIMEOUT_SECONDS` gives the two slow browser checks a 300 s ceiling;
-    the default stays 180 s, so other failures are not delayed.
-  - Removed the duplicate `--radius-sm..xl` declarations from `styles.css`
-    (`tokens.css` is the owner) and the unused `--tile-*` tokens.
-  - `npm run verify` green; offline/performance and precache checks cover the SW.
-
-- **2026-11-28 — Audit slice 7: no fabricated weight, no phantom photo.**
-  - A fresh weigh-in sheet opens **blank** with a unit-aware placeholder instead
-    of the fabricated `70`; the steppers do nothing until the athlete types a
-    number. The browser check proves the blank field and that +0.5 cannot invent
-    a starting weight.
-  - A photo export's manifest now lists only photos whose bytes are in the zip.
-    A record whose blob went missing is no longer promised to a restore.
-  - Tests: manifest-with-missing-blob and the fresh-sheet browser scenario.
-    `npm run verify` green.
-
-- **2026-11-27 — Audit slice 6: the export keeps the set, and dead code goes.**
-  - The training CSV now carries each set's shape (`SetMode`, `HoldSec`,
-    `CarryDist`), `SetType`, `RIR`, `SetNote`, `SetBasis` and `Failed`. A hold or
-    carry is no longer exported as a blank weight x reps row, and a per-set note,
-    RIR or warm-up/drop/failure type survives the spreadsheet.
-  - A photo restore whose state write fails now throws an honest error instead of
-    reporting "Restored N photos" for records a reload would lose.
-  - Deleted four modules with no importer: `analytics/charts/running-charts.js`,
-    `analytics/charts/load-charts.js`, `home/tile-renderers.js` and
-    `home/morning-briefing-card.js` (~700 lines of retired UI).
-  - Tests: CSV shape/type/effort/note columns and the photo save-failure path.
-    `npm run verify` green.
-
-- **2026-11-27 — Audit slice 5: the docs match the product.**
-  - `NOTICE.md` now attributes the 284 Free Exercise DB stills (Unlicense) and
-    no longer claims no exercise media ships; `license.test.js` asserts both.
-  - README, SECURITY, the store listing and the legal drafts stop describing a
-    crash reporter, a Supabase backend, accounts or cross-device sync. Placeholder
-    legal review remains `[You]`.
-  - AGENTS stale lines corrected: the removed plan tabs, the Home Run action, the
-    workout.js size and the catalogue arithmetic. Historical audits carry a
-    "superseded" banner so a fixed finding is not read as current.
-  - Android local builds stage `assets/**` and both launcher icons — the prebuild
-    `copyWebAssets` omitted them, so `assembleDebug` shipped a service worker
-    whose `cache.addAll` rejects. `BootReceiver` is no longer exported.
-  - Tests: Free Exercise DB attribution, outward-facing no-crash/no-backend copy,
-    Android staging and receiver export (3,023 total). `npm run verify` green.
-
-- **2026-11-27 — Audit slice 4: Settings stays put, and untrusted text is text.**
-  - Changing a control no longer re-renders the page at the top: scroll position
-    and focus return to the same row (`_showSettings` preservePosition).
-  - A deep link or search result resolves its anchor slug through
-    `settingsEntryByAnchor` to the registry key, so it scrolls to and pulses the
-    exact row instead of opening the page only.
-  - Enter now submits a prompt only from its field or the OK button; on Cancel it
-    cancels. The reset flow is covered end to end (typed DELETE + Enter on Cancel
-    leaves storage untouched).
-  - Imported session titles are escaped in the History action menu, and the
-    profile avatar renders only a safe raster data URL.
-  - The closed Settings route is `inert`; Volume Guide chips are a `role="group"`
-    of pressed buttons rather than a fake tablist; the Customize sheet focuses its
-    close button and its switches show a focus ring.
-  - `rateGoal` is canonical kilograms like the other weight settings.
-  - New `settings-interaction-browser-check` (61st check) covers scroll/focus,
-    deep links, Enter-on-Cancel, inert and 320px control overlap.
-  - `npm run verify` green (3,020 tests); full browser suite 61/61.
+- Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 29 Nov 2026).
