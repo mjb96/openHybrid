@@ -536,6 +536,7 @@ document.addEventListener('click', (e) => {
       isDateLogged: (date) => !!buildDayRecap(appState, date, undefined, getProgramById)?.hasData,
       onMoved: (result, date) => {
         saveStateToLocalStorage(true);
+        try { document.dispatchEvent(new CustomEvent('app:training-changed')); } catch (_) { /* no DOM */ }
         _homeSelectedDate = null;
         renderHome();
         const [y, m, d] = String(date).split('-').map(Number);
@@ -545,6 +546,7 @@ document.addEventListener('click', (e) => {
         showUndo(`Workout moved to ${label}`, () => {
           undoMove(appState, result.day, result.weekStart, result.previous);
           saveStateToLocalStorage(true);
+          try { document.dispatchEvent(new CustomEvent('app:training-changed')); } catch (_) { /* no DOM */ }
           renderHome();
         });
       },

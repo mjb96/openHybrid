@@ -121,7 +121,7 @@ import { dateKey, todayKey, todayProgramDay, startOfProgramWeek, localDayKey, da
 import { resolveDateToSlot, resolveSlotDate } from './analytics/logged-days.js';
 import { newRunSessionId, runDaySummary, upsertRunSession, findImportedRunSession } from './state/run-sessions.js';
 import { FASTING_ACTIONS, handleFastingClickAction } from './fasting/fasting-actions.js';
-import { initNotifications, requestNotificationPermission, checkMissedWorkout } from './notifications.js';
+import { initNotifications, requestNotificationPermission } from './notifications.js';
 import { buildProgramSessionChoices } from './workout/program-session-picker.js';
 import { buildActivityHistory } from './activities/model.js';
 import {
@@ -1843,7 +1843,11 @@ else if (action === 'export-bodyweight-csv') triggerBodyweightCSVExport();
   else if (action === 'request-notifications') {
     requestNotificationPermission().then(({ granted }) => {
       const el = document.getElementById('settingsNotifStatus');
-      if (el) el.textContent = granted ? 'Reminders active — you\'ll be notified at 07:30.' : 'Permission denied — enable notifications for openHybrid in your device settings.';
+      const rt = appState.settings?.reminderTime || { hour: 7, minute: 30 };
+      const time = `${String(rt.hour ?? 7).padStart(2, '0')}:${String(rt.minute ?? 30).padStart(2, '0')}`;
+      if (el) el.textContent = granted
+        ? `Reminders active — one nudge at ${time} on planned training days you haven't logged.`
+        : 'Permission denied — enable notifications for openHybrid in your device settings.';
     });
   }
 });
@@ -1940,7 +1944,9 @@ document.addEventListener('change', (e) => {
           if (el) el.textContent = 'Permission denied. Enable notifications for openHybrid in your device settings.';
         } else {
           setNotificationsEnabled(true);
-          if (el) el.textContent = "Reminders active — you'll be notified at 07:30 each morning.";
+          const rt = appState.settings?.reminderTime || { hour: 7, minute: 30 };
+          const time = `${String(rt.hour ?? 7).padStart(2, '0')}:${String(rt.minute ?? 30).padStart(2, '0')}`;
+          if (el) el.textContent = `Reminders active — one nudge at ${time} on planned training days you haven't logged.`;
         }
       });
     } else {
@@ -2448,7 +2454,6 @@ async function bootstrapApp() {
     applyModuleVisibility(appState);
     checkForAutomaticWeekAdvance();
     initNotifications(() => appState);
-    checkMissedWorkout();
     if (shouldShowOnboarding()) setTimeout(() => startOnboarding(), 300);
 
   } catch (fatalLifecycleError) {

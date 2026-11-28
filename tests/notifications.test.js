@@ -5,8 +5,10 @@
 // (WebView-absent) Web Notifications API. Run with `node --test`.
 // ==========================================
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { msUntilNextDaily, nextWeekEndInstant, notificationsGranted, initNotifications, cancelReminders, composeMorningReminder } from '../js/notifications.js';
+import { msUntilNextDaily, nextWeekEndInstant, notificationsGranted, initNotifications, cancelReminders, composeMorningReminder, checkMissedWorkout } from '../js/notifications.js';
+import { localDayKey } from '../js/dates.js';
 
 const HOUR = 3600 * 1000;
 const MIN  = 60 * 1000;
@@ -68,19 +70,106 @@ test('notificationsGranted: uses the native bridge when present', () => {
   if (saved === undefined) delete globalThis.window; else globalThis.window = saved;
 });
 
-test('daily reminder schedules via the native alarm when the bridge is present', () => {
+const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+function everyDayProgram() {
+  const days = {};
+  for (const day of ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']) {
+    days[day] = { title: `${day} session`, lifts: ['Back Squat'] };
+  }
+  return { totalWeeks: 12, days };
+}
+
+function restProgram() {
+  const days = {};
+  for (const day of ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']) {
+    days[day] = { title: 'Rest', lifts: [], runs: 'Rest' };
+  }
+  return { totalWeeks: 12, days };
+}
+
+function fakeStore() {
+  const map = new Map();
+  return {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => { map.set(key, String(value)); },
+    removeItem: (key) => { map.delete(key); },
+  };
+}
+
+function recordingBridge() {
+  const calls = [];
+  const notes = [];
+  return {
+    calls,
+    notes,
+    bridge: {
+      hasPermission: () => true,
+      showNotification: (title, body, tag) => calls.push({ title, body, tag }),
+      lastReminderPromptDate: () => '',
+      noteMorningPrompt: (dateISO) => notes.push(dateISO),
+      syncTrainingReminders: () => {},
+      cancelDailyReminder: () => {},
+    },
+  };
+}
+
+test('the current bridge receives one alarm date per planned day', () => {
+  const saved = globalThis.window;
+  const program = everyDayProgram();
+  let synced = null;
+  globalThis.window = {
+    _hybridGetProgram: () => program,
+    HybridNotifyBridge: {
+      hasPermission: () => true,
+      syncTrainingReminders: (json, h, m) => { synced = { dates: JSON.parse(json), h, m }; },
+      cancelDailyReminder: () => {},
+    },
+  };
+  initNotifications(() => ({ currentWeek: '1', settings: { notificationsEnabled: true }, weeks: {} }));
+  assert.ok(synced, 'the per-date scheduler is used when the bridge exposes it');
+  assert.ok(Array.isArray(synced.dates) && synced.dates.length > 0);
+  assert.ok(synced.dates.every((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)));
+  assert.equal(synced.h, 7);
+  assert.equal(synced.m, 30);
+  cancelReminders();
+  if (saved === undefined) delete globalThis.window; else globalThis.window = saved;
+});
+
+test('an empty planned-date list tells the bridge to cancel', () => {
+  const saved = globalThis.window;
+  let synced = null;
+  globalThis.window = {
+    _hybridGetProgram: () => restProgram(),
+    HybridNotifyBridge: {
+      hasPermission: () => true,
+      syncTrainingReminders: (json) => { synced = JSON.parse(json); },
+      cancelDailyReminder: () => {},
+    },
+  };
+  initNotifications(() => ({ currentWeek: '1', settings: { notificationsEnabled: true }, weeks: {} }));
+  assert.deepEqual(synced, []);
+  cancelReminders();
+  if (saved === undefined) delete globalThis.window; else globalThis.window = saved;
+});
+
+test('the legacy native bridge still schedules when a planned date exists', () => {
   const saved = globalThis.window;
   let scheduled = null;
-  globalThis.window = { HybridNotifyBridge: {
-    hasPermission: () => true,
-    scheduleDailyReminder: (h, m) => { scheduled = [h, m]; },
-  } };
+  globalThis.window = {
+    _hybridGetProgram: () => everyDayProgram(),
+    HybridNotifyBridge: {
+      hasPermission: () => true,
+      scheduleDailyReminder: (h, m) => { scheduled = [h, m]; },
+      cancelDailyReminder: () => {},
+    },
+  };
   // Default reminder time (07:30) when settings omit it.
-  initNotifications(() => ({ settings: { notificationsEnabled: true } }));
+  initNotifications(() => ({ currentWeek: '1', settings: { notificationsEnabled: true }, weeks: {} }));
   assert.deepEqual(scheduled, [7, 30]);
   // Reads the configured reminder time.
   scheduled = null;
-  initNotifications(() => ({ settings: { notificationsEnabled: true, reminderTime: { hour: 6, minute: 15 } } }));
+  initNotifications(() => ({ currentWeek: '1', settings: { notificationsEnabled: true, reminderTime: { hour: 6, minute: 15 } }, weeks: {} }));
   assert.deepEqual(scheduled, [6, 15]);
   cancelReminders();
   if (saved === undefined) delete globalThis.window; else globalThis.window = saved;
@@ -109,6 +198,99 @@ test('cancelReminders cancels the native alarm', () => {
   cancelReminders();
   assert.equal(cancelled, true);
   if (saved === undefined) delete globalThis.window; else globalThis.window = saved;
+});
+
+// ── Missed-session catch-up (shares the morning slot) ─────────────────────────
+
+function withReminderEnv(program, state, callback) {
+  const savedWindow = globalThis.window;
+  const savedLocal = globalThis.localStorage;
+  const store = fakeStore();
+  globalThis.localStorage = store;
+  const { bridge, calls, notes } = recordingBridge();
+  globalThis.window = { _hybridGetProgram: () => program, HybridNotifyBridge: bridge };
+  // Arm nothing during init, then opt into the missed check inside the test.
+  state.settings.notifMissedWorkout = false;
+  initNotifications(() => state);
+  state.settings.notifMissedWorkout = true;
+  try {
+    return callback({ calls, notes, store });
+  } finally {
+    cancelReminders();
+    if (savedWindow === undefined) delete globalThis.window; else globalThis.window = savedWindow;
+    if (savedLocal === undefined) delete globalThis.localStorage; else globalThis.localStorage = savedLocal;
+  }
+}
+
+test('a missed planned session fires once and occupies the morning slot', () => {
+  const state = { currentWeek: '1', settings: { notificationsEnabled: true }, weeks: {} };
+  withReminderEnv(everyDayProgram(), state, ({ calls, notes }) => {
+    checkMissedWorkout();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].title, 'Missed Session');
+    assert.equal(notes.length, 1, 'the OS morning alarm is told to skip');
+    checkMissedWorkout();
+    assert.equal(calls.length, 1, 'a second app open the same day is silent');
+  });
+});
+
+test('the missed alert requires the master switch, not just its sub-toggle', () => {
+  const state = { currentWeek: '1', settings: { notificationsEnabled: false }, weeks: {} };
+  withReminderEnv(everyDayProgram(), state, ({ calls }) => {
+    state.settings.notifMissedWorkout = true;
+    checkMissedWorkout();
+    assert.equal(calls.length, 0, 'Reminders off is a preference, not a permission state');
+  });
+});
+
+test('a rest day today never sends a missed-session training prompt', () => {
+  const state = { currentWeek: '1', settings: { notificationsEnabled: true }, weeks: {} };
+  withReminderEnv(restProgram(), state, ({ calls }) => {
+    checkMissedWorkout();
+    assert.equal(calls.length, 0);
+  });
+});
+
+test('a rest day yesterday is not a missed session', () => {
+  const todayKey = WEEKDAY_KEYS[new Date().getDay()];
+  const yesterdayKey = WEEKDAY_KEYS[(new Date().getDay() + 6) % 7];
+  const program = restProgram();
+  program.days[todayKey] = { title: 'Today', lifts: ['Back Squat'] };
+  assert.notEqual(todayKey, yesterdayKey);
+
+  const state = { currentWeek: '1', settings: { notificationsEnabled: true }, weeks: {} };
+  withReminderEnv(program, state, ({ calls }) => {
+    checkMissedWorkout();
+    assert.equal(calls.length, 0, `${yesterdayKey} is a planned rest day`);
+  });
+});
+
+test('work already logged yesterday is not a missed session', () => {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayKey = WEEKDAY_KEYS[yesterday.getDay()];
+  const yesterdayISO = localDayKey(yesterday);
+  const state = {
+    currentWeek: '1',
+    settings: { notificationsEnabled: true },
+    weeks: {
+      '1': {
+        lifts: { [yesterdayKey]: { 'Back Squat': [{ w: 100, r: 5, c: true }] } },
+        dates: { [yesterdayKey]: yesterdayISO },
+        sessionStatus: { [yesterdayKey]: 'finished' },
+        runs: {},
+      },
+    },
+  };
+  withReminderEnv(everyDayProgram(), state, ({ calls }) => {
+    checkMissedWorkout();
+    assert.equal(calls.length, 0);
+  });
+});
+
+test('app.js does not call checkMissedWorkout a second time at boot', () => {
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.equal(app.includes('checkMissedWorkout'), false, 'initNotifications owns the one boot check');
 });
 
 // ── Morning briefing reminder composition (pure — no DOM) ─────────────────────
