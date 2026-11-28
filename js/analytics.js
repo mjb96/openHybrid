@@ -835,19 +835,33 @@ function applyWeekNavVisibility(context) {
  * The band-detail context line. A drilldown inherits the hub's range and says
  * which range that is, so the numbers on the leaf are not mistaken for a
  * different window.
+ *
+ * Two exceptions are honest rather than inherited:
+ *   • Readiness / Recovery read TODAY (like Pulse owns the current week), so the
+ *     chip must not claim the hub's 30D window;
+ *   • the Recovery trend leaves have their own 7D/4W/1Y control.
  */
+const TODAY_SCOPED_CONTEXTS = new Set([
+  'recovery', 'recovery-score', 'training-status', 'load-focus', 'stress-balance',
+]);
+const SELF_RANGED_CONTEXTS = new Set(['recovery-performance', 'recovery-metric']);
+
 function renderRangeChip() {
   const chip = document.getElementById('analyticsRangeChip');
   if (!chip) return;
   const onHub = _analyticsContext === 'hub';
   const fromProgress = !onHub && (_analyticsParentContext === 'hub' || !!_analyticsBandOrigin || _analyticsOrigin === 'insights');
-  if (!fromProgress) {
+  if (!fromProgress || SELF_RANGED_CONTEXTS.has(_analyticsContext)) {
     chip.hidden = true;
     chip.textContent = '';
     return;
   }
-  const range = resolveRange(_progressRangeId, localDayKey(new Date()));
   chip.hidden = false;
+  if (TODAY_SCOPED_CONTEXTS.has(_analyticsContext)) {
+    chip.textContent = 'Progress · Today';
+    return;
+  }
+  const range = resolveRange(_progressRangeId, localDayKey(new Date()));
   chip.textContent = `Progress · ${range.label}${range.spanLabel ? ` · ${range.spanLabel}` : ''}`;
 }
 

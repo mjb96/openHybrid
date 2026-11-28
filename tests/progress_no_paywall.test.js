@@ -20,6 +20,8 @@ const progressSources = [
   'js/analytics/ranges.js',
   'js/analytics/progress-dashboard.js',
   'js/analytics/pulse.js',
+  'js/analytics/readiness.js',
+  'js/analytics/readiness-band.js',
   'js/analytics/balance.js',
   'js/analytics/muscles.js',
   'js/analytics/exercises-summary.js',

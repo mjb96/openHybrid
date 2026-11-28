@@ -369,6 +369,29 @@ button.pg-row__hit:focus-visible { outline: 2px solid var(--color-blue); outline
 .pg-pulse__delta--down { color: var(--color-amber); }
 .pg-pulse__delta--flat { color: var(--text-secondary); }
 
+/* ------------------------------------------------------- READINESS BAND */
+/* The band is TODAY-scoped, so it never borrows the hub's range label. */
+.pg-readiness__status {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+/* A status hue is never the text colour on its own tint — use the warning-ink
+   token so "Sleep is limiting" stays readable on the card. */
+.pg-readiness__hint { color: var(--warning-text); }
+.pg-readiness__signals {
+  margin: 5px 0 0;
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+}
+.pg-readiness__done {
+  margin: 7px 0 0;
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
 /* --------------------------------------------------- 7. COLLAPSED BAND ROW */
 .pg-band--collapsed { padding: 0; }
 

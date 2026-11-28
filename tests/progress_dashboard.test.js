@@ -30,7 +30,7 @@ const ctx = { todayISO: TODAY };
 
 test('a trained athlete gets every enabled band, and the empty ones say so', () => {
   const model = buildProgressDashboard(trainedState(), ctx);
-  assert.deepEqual(model.bands.map((band) => band.id), ['pulse', 'exercises', 'muscles', 'body', 'reviews', 'balance', 'endurance', 'fasting']);
+  assert.deepEqual(model.bands.map((band) => band.id), ['pulse', 'readiness', 'exercises', 'muscles', 'body', 'reviews', 'balance', 'endurance', 'fasting']);
   const pulse = model.bands.find((band) => band.id === 'pulse');
   assert.equal(pulse.model.sessions, 1);
   assert.equal(model.availability.pulse.hasData, true);
@@ -59,7 +59,7 @@ test('a hidden band is absent from the surface but still reported', () => {
   assert.equal(model.bands.some((band) => band.id === 'pulse'), false);
   assert.equal(model.availability.pulse.hidden, true);
   assert.equal(model.availability.pulse.hasData, true, 'availability is not visibility');
-  assert.equal(model.visibleCount, 7);
+  assert.equal(model.visibleCount, 8);
 });
 
 test('a module switch removes the band and says so', () => {
@@ -172,7 +172,7 @@ test('the saved order is honoured, with unknown ids ignored', () => {
   // Reviews band, so its saved position survives even though the strength-first
   // catalogue would put Reviews fourth.
   assert.deepEqual(model.bands.map((band) => band.id).slice(0, 2), ['reviews', 'pulse']);
-  assert.equal(model.totalCount, 8);
+  assert.equal(model.totalCount, 9);
 });
 
 test('an unknown focus falls back to All rather than hiding anything', () => {
@@ -191,7 +191,7 @@ test('an invalid reference day is refused, not guessed', () => {
 test('a hidden detail switch does not hide the last visible band', () => {
   // `hidden` carries sub-card ids too. Counting its size made the only
   // remaining band look hidden and replaced it with "all cards are hidden".
-  const hidden = ['pulse', 'balance', 'muscles', 'exercises', 'endurance', 'fasting', 'reports', 'bodyPhotos'];
+  const hidden = ['pulse', 'readiness', 'balance', 'muscles', 'exercises', 'endurance', 'fasting', 'reports', 'bodyPhotos'];
   const state = {
     settings: { ui: { progress: { hidden } } },
     weeks: { '1': { dates: { mon: '2026-11-23' }, lifts: { mon: { 'Bench Press': [done(100)] } } } },
@@ -207,7 +207,7 @@ test('a module switch cannot leave a silently empty page', () => {
   const state = {
     settings: {
       modules: { running: false },
-      ui: { progress: { hidden: ['pulse', 'balance', 'muscles', 'exercises', 'body', 'fasting', 'reports'] } },
+      ui: { progress: { hidden: ['pulse', 'readiness', 'balance', 'muscles', 'exercises', 'body', 'fasting', 'reports'] } },
     },
     weeks: {},
   };

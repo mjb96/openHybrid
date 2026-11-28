@@ -313,7 +313,7 @@ try {
     // broken. Only a fully empty profile falls back to Pulse + Reviews.
     if (seen.bands[0] !== 'pulse') failures.push(`${width}px: Progress does not open on Pulse (${seen.bands.join(',')})`);
     if (!seen.bands.includes('muscles')) failures.push(`${width}px: no Muscles band despite logged working sets`);
-    if (seen.bands.length > 8) failures.push(`${width}px: more bands than the catalogue allows`);
+    if (seen.bands.length > 9) failures.push(`${width}px: more bands than the catalogue allows`);
     if (seen.values.some((value) => !value)) failures.push(`${width}px: a band rendered without a headline value`);
     if (seen.rangeChips !== 4) failures.push(`${width}px: expected four range chips (got ${seen.rangeChips})`);
     if (seen.selectedRange !== '30d') failures.push(`${width}px: expected 30d selected (got ${seen.selectedRange})`);
@@ -326,6 +326,18 @@ try {
     if (!seen.headerHistory) failures.push(`${width}px: History is not the Progress header icon`);
     if (!seen.detailHeads.length) failures.push(`${width}px: no band has a Details control`);
     if (seen.detailHeads.includes('hybrid-score')) failures.push(`${width}px: Hybrid Score must not be a band detail`);
+    // Readiness is the fourth headline metric and now has its Progress home.
+    const readinessBand = await page.evaluate(() => {
+      const bandEl = document.querySelector('#analytics-hub [data-band="readiness"]');
+      return {
+        value: bandEl?.querySelector('.pg-band__value')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        done: /Check-in logged today/.test(bandEl?.textContent || ''),
+        detail: bandEl?.querySelector('.pg-band__head--detail')?.getAttribute('data-context') || '',
+      };
+    });
+    if (!/\/100/.test(readinessBand.value)) failures.push(`${width}px: Readiness has no score headline (${readinessBand.value})`);
+    if (!readinessBand.done) failures.push(`${width}px: Readiness does not confirm today's check-in`);
+    if (readinessBand.detail !== 'recovery') failures.push(`${width}px: Readiness header opens "${readinessBand.detail}"`);
     // Measures is the record behind the Body band, and body data is optional —
     // so it needs a route that does not depend on a band rendering.
     // Measures is a Body detail, and the Customize sheet's Body row is the
@@ -663,6 +675,77 @@ try {
     await context.close();
   }
 
+  // Readiness is a designated headline metric with a Progress home. The band's
+  // header opens Recovery & load; with no current signals the one action is the
+  // 30-second check-in, and with the module off the band does not exist.
+  {
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
+    const noWellness = fixture('light');
+    delete noWellness.wellnessLog;
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(noWellness)]);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await openHub(page);
+    await page.waitForSelector('#analytics-hub.active [data-band="readiness"]');
+
+    const empty = await page.evaluate(() => {
+      const bandEl = document.querySelector('#analytics-hub [data-band="readiness"]');
+      return {
+        value: bandEl?.querySelector('.pg-band__value')?.textContent?.trim() || '',
+        sub: bandEl?.querySelector('.pg-band__sub')?.textContent?.trim() || '',
+        checkin: !!bandEl?.querySelector('[data-action="open-wellness-checkin"]'),
+        detail: bandEl?.querySelector('.pg-band__head--detail')?.getAttribute('data-context') || '',
+      };
+    });
+    if (empty.value !== 'No signals') failures.push(`readiness empty: headline reads "${empty.value}"`);
+    if (!empty.checkin) failures.push('readiness empty: no check-in action');
+    if (empty.detail !== 'recovery') failures.push(`readiness empty: header opens "${empty.detail}"`);
+    if (!/^Today · \d{1,2} [A-Z][a-z]{2}$/.test(empty.sub)) failures.push(`readiness empty: sub is not today's date (${empty.sub})`);
+
+    await page.click('#analytics-hub [data-band="readiness"] [data-action="open-wellness-checkin"]');
+    const formOpened = await page.waitForSelector('#wellnessFormSection', { timeout: 4000 }).then(() => true).catch(() => false);
+    if (!formOpened) failures.push('readiness empty: the check-in action did not open the wellness form');
+    const chip = await page.$eval('#analyticsRangeChip', (el) => (el.hidden ? '' : el.textContent.trim())).catch(() => '');
+    if (chip !== 'Progress · Today') failures.push(`readiness detail: range chip claims "${chip}" for a today-scoped read`);
+    await page.click('#view-analytics .subview-back-btn').catch(() => {});
+    const backToBand = await page.waitForSelector('#analytics-hub.active', { timeout: 4000 }).then(() => true).catch(() => false);
+    if (!backToBand) failures.push('readiness detail: Back did not return to Progress');
+    if (errors.length) failures.push(`readiness: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // Module off: the Recovery & Load switch owns the band, and Customize says so.
+  {
+    const context = await createBrowserContext(browser, { viewport: { width: 320, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
+    const off = fixture('dark');
+    off.settings.modules = { running: true, fasting: true, health: true, recovery: false };
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(off)]);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await openHub(page);
+    await page.waitForSelector('#analytics-hub.active .pg-band');
+    const bandPresent = await page.$('#analytics-hub [data-band="readiness"]');
+    if (bandPresent) failures.push('readiness module off: the band still renders');
+    await page.click('[data-action="open-customize"][data-surface="progress"]');
+    await page.waitForSelector('#customizeSheet.active');
+    const row = await page.evaluate(() => {
+      const node = [...document.querySelectorAll('#customizeList .customize-row')]
+        .find((entry) => entry.querySelector('.customize-row__label')?.textContent.trim() === 'Readiness');
+      return {
+        disabled: !!node?.querySelector('[data-customize-card="readiness"]')?.disabled,
+        note: node?.querySelector('.customize-row__note')?.textContent.trim() || '',
+      };
+    });
+    if (!row.disabled) failures.push('readiness module off: the Customize row is still interactive');
+    if (!/module off/i.test(row.note)) failures.push(`readiness module off: row does not say "module off" (${row.note})`);
+    if (errors.length) failures.push(`readiness module off: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
   // A hidden section leaves the Overview but keeps its Customize row, its
   // Open chevron and its toggle. A module-off row is disabled and says
   // "module off" — never "no data".
@@ -978,7 +1061,10 @@ try {
     }));
     const dayNum = (key) => Number(String(key).slice(8, 10));
     // The Sunday that opens the current week once the athlete chooses Sunday.
-    const sunday = addDays(MON, -1);
+    // Derive it from TODAY, not from the Monday of the week: when this check
+    // runs on a Sunday, Monday-of-week is six days ago and the Sunday start is
+    // today (the old `MON - 1` arithmetic expected the previous week).
+    const sunday = addDays(today, -new Date(`${today}T12:00:00Z`).getUTCDay());
 
     await page.goto(BASE, { waitUntil: 'networkidle' });
     await page.waitForSelector('#homeWeekDays [data-home-date]');

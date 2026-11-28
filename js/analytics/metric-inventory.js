@@ -208,7 +208,7 @@ const RECOVERY_INVENTORY = group('recovery', 'js/analytics/views/view-recovery.j
   { id: 'recovery.hrv-current', label: 'HRV Today', unit: 'ms', surfaces: ['Recovery Stats', 'Profile Health'], currentInteractive: 'static', currentDestination: 'none' },
   { id: 'recovery.hrv-baseline', label: 'HRV 28-Day Baseline', unit: 'ms', surfaces: ['Recovery Stats'], currentInteractive: 'static', currentDestination: 'none' },
   { id: 'recovery.resting-heart-rate', label: 'Resting Heart Rate', unit: 'bpm', surfaces: ['Recovery Stats', 'Profile Health'], currentInteractive: 'static', currentDestination: 'none' },
-  { id: 'recovery.recovery-score-trend', label: 'Recovery Score Trend', unit: 'score', surfaces: ['Recovery Stats'], currentInteractive: 'static', currentDestination: 'none' },
+  { id: 'recovery.recovery-score-trend', label: 'Check-in Score Trend', unit: 'score', surfaces: ['Recovery Stats'], currentInteractive: 'static', currentDestination: 'none' },
   { id: 'recovery.mood', label: 'Mood', unit: '1-5', surfaces: ['Recovery Stats'], currentInteractive: 'static', currentDestination: 'none' },
   { id: 'recovery.soreness', label: 'Soreness', unit: '1-5', surfaces: ['Recovery Stats'], currentInteractive: 'static', currentDestination: 'none' },
   { id: 'recovery.rpe-trend', label: 'Program-Week RPE Trend', unit: 'rpe', surfaces: ['Recovery Stats'], timeScope: 'program-week', currentInteractive: 'static', currentDestination: 'none' },

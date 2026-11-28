@@ -135,17 +135,16 @@ function readinessModel(model, state) {
       .filter((item) => item && item.label)
       .map((item) => ({ key: item.key || '', label: String(item.label), score: Number(item.score) }))
     : [];
-  const weakest = evidence.length >= 2
-    ? evidence.reduce((low, item) => (Number.isFinite(item.score) && item.score < low.score ? item : low), evidence[0])
-    : null;
   const score = Number(ready.score);
   return {
     score,
     status: ready.status || '',
     confidence: ready.confidence || 'none',
     evidence,
-    limiting: weakest && Number.isFinite(weakest.score) && weakest.score < 60 ? weakest.label : null,
-    tone: score >= 70 ? 'good' : score >= 40 ? 'moderate' : 'rest',
+    // The limiting signal and the tone are owned by analytics/readiness.js, so
+    // Home and the Progress band can never describe the same score differently.
+    limiting: ready.limiting || null,
+    tone: ready.tone || (score >= 70 ? 'good' : score >= 40 ? 'moderate' : 'rest'),
     // The detail behind the read belongs to the Recovery module. With that
     // module off the row still states the day's read; it just is not a link.
     linked: moduleEnabled(state, 'recovery'),

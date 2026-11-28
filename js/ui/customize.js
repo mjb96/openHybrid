@@ -66,7 +66,10 @@ export const PROGRESS_CARD_ALIASES = Object.freeze({
   running: ['endurance'],
   bodyweight: ['body'],
   reports: ['reviews'],
-  recovery: [],
+  // The pre-band Recovery card is the Readiness band now. An athlete who hid it
+  // keeps that intent instead of silently getting a new card.
+  recovery: ['readiness'],
+  // `projections` stayed a footer leaf that was later retired with the footer.
   projections: [],
 });
 

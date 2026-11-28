@@ -1479,7 +1479,15 @@ document.addEventListener('click', (e) => {
       || target.closest('#analytics-hub [data-band]')?.getAttribute('data-band')
       || undefined,
   });
-  else if (action === 'open-wellness-checkin') openAnalyticsView('recovery-score', 'wellnessFormSection');
+  else if (action === 'open-wellness-checkin') {
+    // Inside the Progress hub this is a drilldown from the Readiness band, so
+    // Back returns to that band; from Home it stays a Home-origin screen.
+    const inHub = !!target.closest('#analytics-hub');
+    openAnalyticsView('recovery-score', 'wellnessFormSection', inHub ? {
+      parentContext: 'hub',
+      bandOrigin: target.closest('#analytics-hub [data-band]')?.getAttribute('data-band') || undefined,
+    } : {});
+  }
   else if (action === 'share-score-card') shareScoreCard();
   else if (action === 'share-year-review') shareYearReview();
   else if (action === 'tile-nav') document.dispatchEvent(new CustomEvent('app:navigate', { detail: { target: target.getAttribute('data-nav') } }));

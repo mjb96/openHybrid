@@ -21,6 +21,7 @@ import { progressSectionModuleOff, PROGRESS_SECTIONS } from './progress-sections
 import { normalizeUi } from '../ui/customize.js';
 import { previousRange, resolveRange } from './ranges.js';
 import { buildPulseModel } from './pulse.js';
+import { buildReadinessBandModel } from './readiness-band.js';
 import { buildBalanceModel } from './balance.js';
 import { buildMuscleModel } from './muscles.js';
 import { buildExerciseSummaryModel } from './exercises-summary.js';
@@ -30,7 +31,7 @@ import { buildBodyMetricsModel } from './body-metrics.js';
 import { buildFastingBandModel } from './fasting-band.js';
 
 /**
- * @typedef {'pulse'|'balance'|'muscles'|'exercises'|'endurance'|'body'|'fasting'|'reviews'} BandId
+ * @typedef {'pulse'|'readiness'|'balance'|'muscles'|'exercises'|'endurance'|'body'|'fasting'|'reviews'} BandId
  * @typedef {'all'|'strength'|'endurance'} Focus
  */
 
@@ -57,6 +58,7 @@ export const BAND_BUILDERS = Object.freeze({
     program: ctx.program,
     days: ctx.days,
   }),
+  readiness: (state, ctx) => buildReadinessBandModel(state, { todayISO: ctx.todayISO }),
   balance: (state, ctx) => buildBalanceModel(state, {
     range: ctx.range,
     previous: ctx.previous,
