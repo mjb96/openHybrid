@@ -16,7 +16,7 @@
 // =============================================================================
 import { muscleCreditsForExercise } from '../exercises/catalog.js';
 import { MUSCLE_LABELS } from '../analytics/calculations/volume-landmarks.js';
-import { isCompletedSet, isWarmupSet } from '../set-utils.js';
+import { isValidWorkingSet } from '../set-utils.js';
 
 /**
  * Anatomical muscle → the static body-map regions that represent it.
@@ -115,7 +115,9 @@ export function buildSessionMuscles(lifts) {
     const credits = muscleCreditsForExercise(liftName);
     if (!credits) continue;
     for (const set of sets) {
-      if (!isCompletedSet(set) || isWarmupSet(set)) continue;
+      // ONE predicate with tonnage/analytics: a completed but invalid row (0
+      // reps, a blank hold) is not training, and a warm-up is preparation.
+      if (!isValidWorkingSet(set)) continue;
       completedWorkingSets += 1;
       for (const [muscle, rawCredit] of Object.entries(credits)) {
         const credit = Number(rawCredit);
