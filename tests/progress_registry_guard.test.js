@@ -69,9 +69,9 @@ function renderHub(state) {
   return { dashboard, dom, container };
 }
 
-test('the registry is the eight sections in strength-first default order', () => {
+test('the registry is the nine sections in strength-first default order', () => {
   assert.deepEqual(PROGRESS_SECTION_IDS, [
-    'pulse', 'exercises', 'muscles', 'body', 'reviews', 'balance', 'endurance', 'fasting',
+    'pulse', 'readiness', 'exercises', 'muscles', 'body', 'reviews', 'balance', 'endurance', 'fasting',
   ]);
   assert.equal(new Set(PROGRESS_SECTION_IDS).size, PROGRESS_SECTION_IDS.length);
   PROGRESS_SECTIONS.forEach((section, index) => {
@@ -157,6 +157,7 @@ test('no Progress view names a destination literal outside the registry', () => 
     'js/analytics/views/view-progress-hub.js',
     'js/analytics/views/view-reviews.js',
     'js/analytics/views/view-pulse.js',
+    'js/analytics/views/view-readiness.js',
     'js/analytics/views/view-balance.js',
     'js/analytics/views/view-muscles.js',
     'js/analytics/views/view-exercises.js',

@@ -22,8 +22,8 @@ import {
 
 const IDS = PROGRESS_CARDS.map((card) => card.id);
 
-test('the catalogue is the eight bands, in default order, with no duplicates', () => {
-  assert.deepEqual(IDS, ['pulse', 'exercises', 'muscles', 'body', 'reviews', 'balance', 'endurance', 'fasting']);
+test('the catalogue is the nine bands, in default order, with no duplicates', () => {
+  assert.deepEqual(IDS, ['pulse', 'readiness', 'exercises', 'muscles', 'body', 'reviews', 'balance', 'endurance', 'fasting']);
   assert.equal(new Set(IDS).size, IDS.length);
   for (const card of PROGRESS_CARDS) {
     assert.ok(card.label, `${card.id} has a label`);
@@ -47,9 +47,12 @@ test('the old Reports band is Reviews, in both hidden and order preferences', ()
   assert.deepEqual(order.progress.order.slice(0, 3), ['pulse', 'reviews', 'exercises']);
 });
 
-test('a footer-leaf card consumes its preference rather than hiding something else', () => {
+test('a stored hidden preference survives a retired id, and a live id hides its band', () => {
+  // `recovery` is the pre-band name for the Readiness band, so an athlete who
+  // hid it keeps that intent. `projections` stayed a footer leaf that no longer
+  // exists, so its preference is consumed and dropped.
   const ui = normalizeUi({ progress: { hidden: ['recovery', 'projections'] } });
-  assert.deepEqual(ui.progress.hidden, [], 'nothing left to hide, and no error');
+  assert.deepEqual(ui.progress.hidden, ['readiness']);
 });
 
 test('an unknown id is still dropped, so a stale name cannot hide a future card', () => {
@@ -74,12 +77,12 @@ test('orderedCards follows the saved order and survives a shorter array', () => 
 
 test('moveCard swaps neighbours and refuses to run off either end', () => {
   const settings = {};
-  // Start from the default order: pulse, exercises, muscles, ...
+  // Start from the default order: pulse, readiness, exercises, muscles, ...
   moveCard(settings, 'muscles', -1);
-  assert.deepEqual(settings.ui.progress.order.slice(0, 3), ['pulse', 'muscles', 'exercises']);
+  assert.deepEqual(settings.ui.progress.order.slice(0, 3), ['pulse', 'readiness', 'muscles']);
 
   moveCard(settings, 'pulse', -1); // already first
-  assert.deepEqual(settings.ui.progress.order.slice(0, 3), ['pulse', 'muscles', 'exercises']);
+  assert.deepEqual(settings.ui.progress.order.slice(0, 3), ['pulse', 'readiness', 'muscles']);
 
   moveCard(settings, 'fasting', 1); // already last
   assert.equal(settings.ui.progress.order.at(-1), 'fasting');

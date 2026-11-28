@@ -14,6 +14,7 @@
 import { esc } from './screen-kit.js';
 import { icon } from '../../ui/icons.js';
 import { renderPulse } from './view-pulse.js';
+import { renderReadiness } from './view-readiness.js';
 import { renderBalance } from './view-balance.js';
 import { renderMuscles } from './view-muscles.js';
 import { renderExercises } from './view-exercises.js';
@@ -25,7 +26,7 @@ import { focusBar, rangeBar } from './band-kit.js';
 import { RANGE_PRESETS } from '../ranges.js';
 
 const BAND_VIEWS = Object.freeze({
-  pulse: renderPulse, balance: renderBalance, muscles: renderMuscles, exercises: renderExercises,
+  pulse: renderPulse, readiness: renderReadiness, balance: renderBalance, muscles: renderMuscles, exercises: renderExercises,
   endurance: renderEndurance, body: renderBody, fasting: renderFastingBand, reviews: renderReviews,
 });
 
@@ -73,7 +74,7 @@ function headerActions(extras) {
       <summary class="hub-icon-btn" aria-label="How this page is calculated"
         title="How this page is calculated">${icon('info', { size: 20 })}</summary>
       <div class="pg-method__panel">
-        <p>Every band covers the <strong>range you selected</strong> above, attributed by the real date each session was logged — not by your program week counter, so an archived program's sessions still count towards the period they happened in. <strong>Pulse</strong> is the one exception: it is always the current calendar week (as set by your week start), and it ignores the range on purpose.</p>
+        <p>Every band covers the <strong>range you selected</strong> above, attributed by the real date each session was logged — not by your program week counter, so an archived program's sessions still count towards the period they happened in. <strong>Pulse</strong> is always the current calendar week (as set by your week start), and <strong>Readiness</strong> is always today's read — both ignore the range on purpose, and their labels say so.</p>
         <p>A part-finished period is compared only with the same elapsed days of the previous one, so a Tuesday is never measured against a full seven days. Strength comparisons are same-exercise only. Estimates are labelled as estimates.</p>
       </div>
     </details>

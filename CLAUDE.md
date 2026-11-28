@@ -898,8 +898,24 @@ server works.
   check covers 320/390/412, light/dark, 200% text and a hidden-section case.
   `tests/progress_no_paywall.test.js` is a ratchet: no gating/monetisation terms in
   any Progress source, no cap exported from `ranges.js`, no `.pg-*locked` or blurred
-  style. Progress photos still need their own backup story; PG9’s remaining
-  overview concision and PG5/PG6 (all-lifts index, Records table) stay open.
+  style. Progress photos still need their own backup story. PG5 (all-lifts index),
+  PG6 (Records) and PG9's overview concision are shipped; the readiness home is
+  PG10 (next bullet).
+- Readiness band (PG10 landed): `js/analytics/readiness.js` is the ONE readiness
+  calculation (`buildReadinessSnapshot`), and a source ratchet
+  (`tests/readiness_single_owner.test.js`) forbids any other production
+  `computeReadiness()` call. Home’s Today row, the Progress **Readiness** band
+  and Recovery Overview/Stats all read it, so they cannot disagree; stale
+  sleep/HRV/resting-HR signals (older than the scoring model’s two-day window)
+  are excluded rather than reused. Readiness is a designated headline metric, so
+  it has a band (`readiness-band.js` + `views/view-readiness.js`): compact,
+  module-gated on Recovery, **today-scoped** (it names today’s date like Pulse
+  names the week and never borrows the 30D/3M range — the detail’s chip reads
+  `Progress · Today`), showing the score, confidence, limiting signal and only
+  the signals that actually scored. When today’s check-in is missing the band
+  offers it; with the Recovery module off the band does not exist. The
+  wellness-only chart on Recovery Stats is called **Check-in score trend**, never
+  “readiness”, so a second score cannot be mistaken for the headline.
 - Progress photos (P6b landed): metadata in `appState.progressPhotos` (schema
   **v16**), JPEG bytes in the IndexedDB `photos` store (**DB v3**) — never base64 in
   state. `js/photos/library.js` owns add/replace/delete/export/import; the id IS the

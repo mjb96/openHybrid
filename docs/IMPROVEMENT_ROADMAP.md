@@ -1369,10 +1369,10 @@ Destination map (verify, then adjust):
 | Hybrid balance detail | Balance band detail (hidden when Hybrid training is off) |
 | Any other trailing item | Assigned in PG2; if no band owns it, it is removed or moved to Settings |
 
-Strength-first default order (Hybrid training off): Pulse → Main exercises →
-Muscles → Body → Reviews. Balance, Endurance and Fasting stay out of the way
-when their module is off and return in their usual place when on. Existing saved
-band choices keep working (`PROGRESS_CARD_ALIASES` pattern).
+Strength-first default order (Hybrid training off): Pulse → Readiness → Main
+exercises → Muscles → Body → Reviews. Balance, Endurance and Fasting stay out of
+the way when their module is off and return in their usual place when on.
+Existing saved band choices keep working (`PROGRESS_CARD_ALIASES` pattern).
 
 ### 16.5 Work items
 
@@ -1384,9 +1384,10 @@ band choices keep working (`PROGRESS_CARD_ALIASES` pattern).
 | PG4 | Reviews surface | `views/view-weekly-review.js`, `views/view-reviews.js` | One Week \| Month \| Year recap surface replacing the duplicated recap entries; the share card still draws from the same models as the screen | DONE | The hub's Reviews row and the screen now speak the same three periods. Week = the weekly story (stats, adherence, PRs, focus, share) + Streak + Goal progress; Month = the Training Report (month / trailing 12 months) + the Consistency Log; Year = Year in Review (seasonal) + the always-available year calendar. The duplicated Overview block was removed (it re-stated the weekly story), and the share card still draws from `buildWeeklyReview`. Legacy contexts open the period they name (`weekly-review`→Week, `monthly-report`/`weekly-summary`→Month, `year-review`→Year, `progress`/`streak`/`goal-progress`→Week); only Week follows the shared week navigator. Tests: `review_tabs` (period bar, aria-pressed, legacy names) and the Week render guard; the Progress-hub browser check drives all three tabs. |
 | PG5 | All lifts index | `views/view-exercises.js`, `analytics/exercises-summary.js`, `analytics/all-lifts-sheet.js` | Searchable list of every lift with last performed, e1RM trend and stall flag; opens the exercise detail | DONE | “All N lifts” opens a searchable sheet over the SAME rows the band built: name, sessions, best e1RM, window change, last performed, PR badge and a **flat** badge (≥3 sessions with no e1RM improvement in the selected range — a window fact, not the engine's per-program PROGRESS CHECK). Search filters live with an honest “N of M” count, and a row opens the existing exercise drilldown. `tests/all_lifts.test.js` + `scripts/all-lifts-browser-check.mjs`. |
 | PG6 | Records row | `strength/records.js`, `set-records.js`, `strength/pr-index.js`, `analytics/records-sheet.js` | PR table and dated feed (A6) | DONE | “Records →” opens one sheet with the all-time best e1RM per lift (date and PR count) and the dated PR feed, both from `buildRecordIndex`; Year in Review now reads the same collector. Search filters table and feed; a row opens the exercise drilldown. `tests/pr_index.test.js` + `scripts/records-browser-check.mjs`. |
-| PG7 | Strength-first defaults | `ui/customize.js`, `customize-sheet.js`, `progress-dashboard.js` | Order per §16.4; Customize lists each band's detail switches; hidden modules are labelled "module off", not "no data" | DONE | Default order is Pulse → Main exercises → Muscles → Body → Reviews, then Balance/Endurance/Fasting. Customize reads the registry for top-level rows and indented detail switches, keeps the reorder column at one x, and disables module-off rows with "module off" copy. Saved old orders preserve their position (`reports` → `reviews`). |
+| PG7 | Strength-first defaults | `ui/customize.js`, `customize-sheet.js`, `progress-dashboard.js` | Order per §16.4; Customize lists each band's detail switches; hidden modules are labelled "module off", not "no data" | DONE | Default order is Pulse → Readiness → Main exercises → Muscles → Body → Reviews, then Balance/Endurance/Fasting. Customize reads the registry for top-level rows and indented detail switches, keeps the reorder column at one x, and disables module-off rows with "module off" copy. Saved old orders preserve their position (`reports` → `reviews`); a pre-band `recovery` hidden choice maps to the Readiness band. |
 | PG8 | Navigation contract | `analytics/navigation.js`, `analytics.js` | At most 2 levels to any evidence; origin-aware Back; scroll position and range preserved; range label on every drilldown; last row clear of the fixed bottom nav | DONE | Band-origin Back returns to and scrolls to the originating band; every detail shows the inherited `Progress · <range>` chip; the last band still clears the fixed nav. The browser check asserts all three. |
 | PG9 | Overview concision | `views/view-progress-hub.js`, `analytics.js` | Move secondary charts and tables out of the Overview into band detail; keep the Overview scannable in one screen of scrolling per three bands | DONE | Slice 2 completed the split: the Main exercises band keeps its stall list and ranked rows but the rep-range/effort mix moved to the Strength detail (`#strengthMixSection`); Muscles keeps one chart + legend and its ranked rows + period body map moved to the Muscle load detail (`#muscleLoadMap`, range-labelled above the weekly recovery rows); the Body band keeps the weight chart, entered body fat and a **Measurements (N) →** action while the site strip, photo library and site table stay in Measures; Endurance keeps its bars/stats and lost its duplicated 12-week day grid + table (the G4 year heatmap owns day-level history); the four duplicated `Show data` tables were removed from those bands. Measured at 390px: 2,365px total (2.80 screens, from 3,541 / 4.2), max band 409px; at 320px 2,450px (2.90 screens, max 435px Pulse). The Progress-hub browser check now ratchets total ≤ 3.15 screens and no band > 470px at 320/390/412, and asserts the moved evidence in its new home. |
+| PG10 | Readiness home | `analytics/readiness.js`, `analytics/readiness-band.js`, `views/view-readiness.js`, `progress-sections.js`, `dashboard-model.js`, `view-recovery.js` | A designated headline metric with no Progress home gets a today-scoped band; Home, Progress and Recovery read ONE score | DONE | `buildReadinessSnapshot` is the only readiness calculation (ratcheted by `readiness_single_owner`); stale sleep/HRV are excluded. The band is module-gated on Recovery, names today's real date, shows the score, confidence, limiting signal and the signals that scored, offers the check-in when it is missing, and its header opens Recovery & load. Recovery Stats no longer recomputes with stale sleep; the wellness-only chart is renamed **Check-in score trend**. Tests: `readiness_snapshot`, `readiness_band`, `readiness_single_owner`, the Progress dashboard/registry/customize fixtures, and the Progress-hub browser check (score, empty check-in, `Progress · Today` chip, module off). |
 
 ### 16.6 Rules and acceptance
 
@@ -1451,6 +1452,7 @@ hub entry links to it (legacy deep link only).
 | P-F3 | **Drilldown fixed 25 Nov:** every data band header opens its detail. The all-lifts index/search/stall flag (PG5) and a real Records table/feed (PG6) remain. | `band-kit.js`, `view-exercises.js`, `strength/records.js` | PARTIAL | H4 / PG3, PG5, PG6 |
 | P-F4 | The hub still computes the retired four-domain dashboard and 12-week series on every render, while reading only `secondary`/`allEmpty`. | `analytics.js` hub render | P2 | H4 / PG9 |
 | P-F5 | **Fixed 25 Nov:** Back from a band detail carries `data-band-origin` and scrolls to that band after the hub renders. | `app.js`, `analytics.js`, `navigation.js` | Resolved | H4 / PG8 |
+| P-F6 | **Fixed 29 Nov:** readiness is a designated headline metric but had no Progress destination — Home's readiness row and check-in were the only entry points. It now has a today-scoped band (module-gated on Recovery), and Home/Progress/Recovery share one calculation. | `readiness.js`, `readiness-band.js`, `view-readiness.js`, `progress-sections.js` | Resolved | H4 / PG10 |
 
 ## 17. Workout logging (H3) and strength analytics (H4)
 
@@ -1767,6 +1769,29 @@ fixture. PL4/PL5 measurements are included; PL6–PL8 fill the rest as they land
 
 
 ## 23. Session log
+- **2026-11-29 — H4 PG10: readiness has a home, and one owner.**
+  - **The bug:** clicking Check-in (or the readiness row) on Home opened the
+    Recovery screen, which had no Progress path at all — it was never added as a
+    band. `recovery.readiness` is classified `headline` in the tier inventory but
+    was missing from the landing.
+  - **Added:** a today-scoped **Readiness** band after Pulse (score, confidence,
+    limiting signal, the signals that scored, the check-in action when missing,
+    header → Recovery & load, `Progress · Today` detail chip). It is
+    module-gated on Recovery and honours Customize (`recovery` → `readiness`
+    alias preserves an old hidden choice).
+  - **One owner:** `buildReadinessSnapshot` replaced Home's inline block and the
+    Recovery Stats recomputation (which used week-old sleep and a different load
+    source). Home, Progress and Recovery now report the same score, status and
+    limiting signal; `readiness_single_owner.test.js` is the ratchet. The
+    wellness-only chart is renamed **Check-in score trend**.
+  - **Browser check repairs:** it hard-coded eight bands, and its Sunday-week
+    expectation subtracted a day from Monday-of-week — both broke the suite on a
+    Sunday, not because of this change.
+  - Evidence: `npm test` 3,037 · `typecheck` · `smoke` · precache/theme guards ·
+    progress-hub browser check (320/390/412, empty check-in, module off) ·
+    Home Today browser check.
+  - Next: PG11 focus-filter honesty and the a11y controls.
+
 - **2026-11-28 — H2 Home: the audit, and what was actually missing.**
   - **Audit first.** Verified what Home renders, then found the gaps: the
     readiness score lived inside a detail block the collapsed (default) card

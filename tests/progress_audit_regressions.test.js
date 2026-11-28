@@ -81,7 +81,7 @@ test('a capped weekly chart keeps the NEWEST buckets', () => {
 test('a visible band with no data renders its empty state, never silently blank', () => {
   const state = {
     settings: {
-      ui: { progress: { hidden: ['pulse', 'balance', 'muscles', 'exercises', 'body', 'fasting', 'reviews'] } },
+      ui: { progress: { hidden: ['pulse', 'readiness', 'balance', 'muscles', 'exercises', 'body', 'fasting', 'reviews'] } },
     },
     // Strength data exists, but the only visible band is Endurance with no runs.
     weeks: { '1': { dates: { mon: '2026-11-23' }, lifts: { mon: { 'Bench Press': [done(100)] } } } },

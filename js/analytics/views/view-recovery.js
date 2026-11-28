@@ -21,10 +21,10 @@ import { computeDashboardModel } from '../../home/dashboard-model.js';
 import { formatFormTSB } from '../../metrics/metrics-load.js';
 import { getProgramById } from '../../state.js';
 import {
-  computeReadiness,
   readinessStatus,
   readinessColor,
 } from '../scoring/readiness-scoring.js';
+import { buildReadinessSnapshot } from '../readiness.js';
 import {
   generateRecoveryInsights,
   generateLoadInsights,
@@ -177,15 +177,11 @@ export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = '
   const recov    = computeRecoveryAnalytics(appState);
   const la       = computeLoadAnalytics(appState, defaultDays, data.weekLabels.length);
 
-  // Compute Garmin-style readiness
-  const lastSleep  = recov.sleepData.length > 0 ? recov.sleepData[recov.sleepData.length - 1]?.value : null;
-  const readiness  = computeReadiness({
-    hrvStat:       recov.hrvStat,
-    sleepHours:    lastSleep,
-    atl:           la.currentATL,
-    ctl:           la.currentCTL,
-    todayWellness: recov.todayWellness,
-  });
+  // Compute Garmin-style readiness from the ONE shared snapshot. The old
+  // second calculation used the latest sleep/HRV without a freshness check and
+  // a freshly recomputed load, so this tab could disagree with the Overview
+  // (and Home) about the same morning.
+  const readiness = buildReadinessSnapshot(appState, { todayISO: todayKey() }).ready;
 
   const readColor = readinessColor(readiness.score);
 
@@ -361,7 +357,7 @@ export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = '
   _ensureDiv(section, 'recoveryScoreTrendSection');
   if (recov.recovScores.length >= 3) {
     qs('recoveryScoreTrendSection').innerHTML = `
-      <h2 class="section-header mt-2">Recovery Score Trend (28 days)</h2>
+      <h2 class="section-header mt-2">Check-in Score Trend (28 days)</h2>
       <article class="card-dark p-3 mb-3">
         <div id="recoveryScoreTrendChart"></div>
       </article>`;

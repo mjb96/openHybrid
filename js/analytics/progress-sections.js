@@ -35,7 +35,7 @@ import { weekStartOf } from './weekly-aggregate.js';
  * @property {string} label
  * @property {string} subtitle
  * @property {string|null} parent
- * @property {'running'|'fasting'|'hybridTraining'|null} module
+ * @property {'running'|'fasting'|'hybridTraining'|'recovery'|null} module
  * @property {number} defaultOrder
  * @property {boolean} defaultVisible
  * @property {string|null} routeId  the band header's detail route
@@ -52,8 +52,14 @@ export const PROGRESS_SECTIONS = Object.freeze([
     children: [],
   },
   {
+    id: 'readiness', label: 'Readiness', subtitle: 'Training readiness today, from load and check-ins',
+    parent: null, module: 'recovery', defaultOrder: 1, defaultVisible: true,
+    routeId: 'recovery', detailLabel: 'Recovery & load',
+    children: [],
+  },
+  {
     id: 'exercises', label: 'Main exercises', subtitle: 'The lifts you train most and how they moved',
-    parent: null, module: null, defaultOrder: 1, defaultVisible: true,
+    parent: null, module: null, defaultOrder: 2, defaultVisible: true,
     routeId: 'strength', detailLabel: 'All lifts',
     children: [
       { id: 'allLifts', label: 'All lifts', subtitle: 'Every lift, volume detail and lifetime PR', routeId: 'strength', toggle: true },
@@ -62,7 +68,7 @@ export const PROGRESS_SECTIONS = Object.freeze([
   },
   {
     id: 'muscles', label: 'Muscles', subtitle: 'Sets per muscle, distribution and body split',
-    parent: null, module: null, defaultOrder: 2, defaultVisible: true,
+    parent: null, module: null, defaultOrder: 3, defaultVisible: true,
     routeId: 'muscle-load', detailLabel: 'Muscle load',
     children: [
       { id: 'musclesBody', label: 'Body diagram', subtitle: 'The ranked rows carry the same numbers', routeId: null, toggle: true },
@@ -71,7 +77,7 @@ export const PROGRESS_SECTIONS = Object.freeze([
   },
   {
     id: 'body', label: 'Body', subtitle: 'Weight, measurements and photos',
-    parent: null, module: null, defaultOrder: 3, defaultVisible: true,
+    parent: null, module: null, defaultOrder: 4, defaultVisible: true,
     routeId: 'measures', detailLabel: 'Measures',
     children: [
       { id: 'bodyWeight', label: 'Weight trend', subtitle: 'The full bodyweight graph and trend rate', routeId: 'bodyweight', toggle: true },
@@ -81,7 +87,7 @@ export const PROGRESS_SECTIONS = Object.freeze([
   },
   {
     id: 'reviews', label: 'Reviews', subtitle: 'Week, month and year recaps',
-    parent: null, module: null, defaultOrder: 4, defaultVisible: true,
+    parent: null, module: null, defaultOrder: 5, defaultVisible: true,
     routeId: 'weekly-review',
     alwaysShow: true,
     children: [
@@ -92,12 +98,12 @@ export const PROGRESS_SECTIONS = Object.freeze([
   },
   {
     id: 'balance', label: 'Balance', subtitle: 'Strength vs endurance split',
-    parent: null, module: 'hybridTraining', defaultOrder: 5, defaultVisible: true, routeId: null,
+    parent: null, module: 'hybridTraining', defaultOrder: 6, defaultVisible: true, routeId: null,
     children: [],
   },
   {
     id: 'endurance', label: 'Endurance', subtitle: 'Run and walk distance, pace, consistency',
-    parent: null, module: 'running', defaultOrder: 6, defaultVisible: true,
+    parent: null, module: 'running', defaultOrder: 7, defaultVisible: true,
     routeId: 'running', detailLabel: 'Running',
     children: [
       { id: 'enduranceRunning', label: 'Running', subtitle: 'Pace, heart rate, zones, load and personal bests', routeId: 'running', toggle: true },
@@ -106,7 +112,7 @@ export const PROGRESS_SECTIONS = Object.freeze([
   },
   {
     id: 'fasting', label: 'Fasting', subtitle: 'Fast length against your goal',
-    parent: null, module: 'fasting', defaultOrder: 7, defaultVisible: true, routeId: 'fasting', detailLabel: 'Fasting analytics',
+    parent: null, module: 'fasting', defaultOrder: 8, defaultVisible: true, routeId: 'fasting', detailLabel: 'Fasting analytics',
     children: [],
   },
 ]);

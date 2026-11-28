@@ -17,7 +17,7 @@ import {
 import { workoutQuality } from '../metrics/metrics-strength.js';
 import { trainingStatus } from '../brain/briefing.js';
 import { generateRecommendation } from '../brain/recommendations.js';
-import { computeReadiness, readinessStatus, readinessColor } from '../analytics/scoring/readiness-scoring.js';
+import { buildReadinessSnapshot } from '../analytics/readiness.js';
 import { getFastingContext } from '../fasting.js';
 import { isCompletedSet as isDone, dayVolume } from '../set-utils.js';
 import { loggedDateSet, hasAnyStoredTraining } from '../analytics/logged-days.js';
@@ -58,23 +58,6 @@ function makeDelta(current, prev, { higherIsBetter = true, unit = '', pct = true
     pctLabel: `${Math.abs(pctVal)}%`,
     usePct: pct,
   };
-}
-
-// HRV status from the Health Connect log: latest vs 30-day mean.
-function hrvStatusFrom(log) {
-  if (!Array.isArray(log) || log.length < 2) return null;
-  const sorted = [...log].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  const latest = sorted[0].rmssd;
-  const window = sorted.slice(0, Math.min(30, sorted.length));
-  const mean = window.reduce((s, e) => s + e.rmssd, 0) / window.length;
-  if (!mean) return null;
-  const ratio = latest / mean;
-  let status = 'baseline';
-  if (ratio >= 1.10) status = 'elevated';
-  else if (ratio >= 0.92) status = 'baseline';
-  else if (ratio >= 0.80) status = 'suppressed';
-  else status = 'low';
-  return { status, latest, mean, date: sorted[0]?.date || null };
 }
 
 // ---------------------------------------------------------------------------
@@ -125,52 +108,13 @@ export function computeDashboardModel(state, days, program, selectedDay, opts = 
   const ts = trainingStatus({ hasData: hasLoad, acwr });
 
   // ---- Readiness (multi-signal, Garmin-style) ----------------------------
-  const hc = state?.healthConnect || {};
+  // ONE owner (analytics/readiness.js): Home, Progress and the Recovery screen
+  // read the same score, confidence and limiting signal.
   const today = todayKey();
-  const todayWellness = (state?.wellnessLog || []).find(e => e.date === today) || null;
-  const sleepLog = Array.isArray(hc.sleep) ? [...hc.sleep].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()) : [];
-  const sleepHours = sleepLog[0]?.totalHours || 0;
-  const hrvStat = hrvStatusFrom(hc.hrv);
-  const restingHrValues = Array.isArray(hc.restingHR) ? hc.restingHR : [];
-  const latestRestingHr = [...restingHrValues].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
-  const signalDates = {
-    hrv: hrvStat?.date,
-    sleep: sleepLog[0]?.date,
-    load: today,
-    restingHr: latestRestingHr?.date,
-    wellness: todayWellness?.date,
-  };
-  const readyRaw = computeReadiness({
-    hrvStat,
-    sleepHours,
-    atl, ctl,
-    todayWellness,
-    restingHrValues,
-    signalDates,
-    asOf: today,
-  });
-  const ready = {
-    ...readyRaw,
-    color:          readinessColor(readyRaw.score),
-    hasData:        readyRaw.score !== null,
-  };
-
-  // Readiness WITHOUT the ACWR load component (E3): the Hybrid Score's Recovery
-  // pillar uses this so ACWR isn't counted twice (Recovery + the Load pillar).
-  // The full `ready` above still powers the Readiness tile and recovery view.
-  const readyNoLoadRaw = computeReadiness({
-    hrvStat,
-    sleepHours,
-    atl: 0, ctl: 0,   // 0 → the load component drops out (that's the point)
-    todayWellness,
-    restingHrValues,
-    signalDates,
-    asOf: today,
-  });
-  const readyNoLoad = {
-    ...readyNoLoadRaw,
-    hasData:    readyNoLoadRaw.score !== null,
-  };
+  const readinessSnapshot = buildReadinessSnapshot(state, { todayISO: today });
+  const { ready, readyNoLoad } = readinessSnapshot;
+  const hc = state?.healthConnect || {};
+  const sleepHours = readinessSnapshot.signals.sleepHours;
 
   // ---- Prescriptive recommendation (reused coach brain) ------------------
   let rec;

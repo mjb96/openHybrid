@@ -381,6 +381,9 @@ test('the readiness row names the limiting signal only when there is more than o
     model: {
       ready: {
         hasData: true, score: 62, status: 'Moderate', confidence: 'high',
+        // Owned by analytics/readiness.js; the view consumes it rather than
+        // re-deriving a second "limiting" rule from the evidence list.
+        limiting: 'Latest sleep', tone: 'moderate',
         evidence: [
           { key: 'hrv', label: 'HRV vs baseline', score: 88 },
           { key: 'sleep', label: 'Latest sleep', score: 30 },
