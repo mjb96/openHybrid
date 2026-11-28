@@ -11,8 +11,9 @@
 // changes (safe to call on every render). Frozen dates are honoured by
 // computeStreak via activeTrainingDates + state.streakFreezes.used.
 // =============================================================================
-import { activeTrainingDates } from '../home/dashboard-model.js';
+import { activeTrainingDates, computeStreak } from '../home/dashboard-model.js';
 import { addDaysISO, todayKey } from '../dates.js';
+import { createRestDayLookup, isPlannedRestDay } from '../metrics/streak-calendar.js';
 
 const MAX_FREEZES = 2;
 const DAY_MS = 86400000;
@@ -35,34 +36,25 @@ function ensure(state) {
   return f;
 }
 
-// Current streak length ending today, given a set of active ISO dates.
-function currentStreak(active, todayISO) {
-  let n = 0;
-  for (let i = 0; i <= 400; i++) {
-    const ds = isoOffset(todayISO, i);
-    if (active.has(ds)) { if (i === n) n++; }
-    else if (i === n) break;
-  }
-  return n;
-}
-
 // Reconcile freezes for `today`. Two effects, both idempotent:
-//   1. AUTO-FREEZE: if yesterday was missed but the day before was a training
-//      day (an ongoing streak) and a freeze is in the bank, spend one to cover
-//      yesterday — preserving the streak.
-//   2. EARN: crossing each new 7-day tier tops the bank back up (capped).
+//   1. AUTO-FREEZE: if yesterday was a missed PLANNED training day (never a
+//      planned rest day) and the streak is ongoing, spend one freeze to cover
+//      it — preserving the streak.
+//   2. EARN: crossing each new 7-training-day tier tops the bank back up
+//      (capped). The tier reads the ONE streak rule in `computeStreak`.
 // Returns { changed, froze, frozeDate, earned }.
 export function reconcileStreakFreezes(state, days, todayISO = todayKey()) {
   const f = ensure(state);
   const logged = activeTrainingDates(state.weeks || {}, days, state);
   const activeWithFreezes = new Set([...logged, ...f.used]);
+  const isRestDay = createRestDayLookup(state);
 
   let changed = false, froze = false, frozeDate = null, earned = false;
 
-  // 1. Auto-freeze yesterday if it would otherwise break an ongoing streak.
+  // 1. Auto-freeze yesterday if it was an expected session that was missed.
   const yest = isoOffset(todayISO, 1);
   const dayBefore = isoOffset(todayISO, 2);
-  const yestMissed = !logged.has(yest) && !f.used.includes(yest);
+  const yestMissed = !logged.has(yest) && !f.used.includes(yest) && !isRestDay(yest);
   if (yestMissed && activeWithFreezes.has(dayBefore) && f.available > 0) {
     f.used.push(yest);
     f.available -= 1;
@@ -76,8 +68,10 @@ export function reconcileStreakFreezes(state, days, todayISO = todayKey()) {
   const trimmed = f.used.filter(d => d >= cutoff);
   if (trimmed.length !== f.used.length) { f.used = trimmed; changed = true; }
 
-  // 2. Earn a freeze on each new 7-day tier (capped at MAX_FREEZES).
-  const streak = currentStreak(activeWithFreezes, todayISO);
+  // 2. Earn a freeze on each new 7-day tier (capped at MAX_FREEZES). This used
+  // a second consecutive-calendar-day loop; it now reads computeStreak so the
+  // freezes and the displayed streak cannot disagree about rest days or today.
+  const streak = computeStreak(state.weeks || {}, days, state, todayISO, activeWithFreezes, { isRestDay }).current;
   const tier = Math.floor(streak / 7);
   if (tier > f.earnedTier) {
     if (f.available < MAX_FREEZES) { f.available = Math.min(MAX_FREEZES, f.available + (tier - f.earnedTier)); earned = true; }
@@ -99,12 +93,15 @@ export function streakFreezeInfo(state) {
 }
 
 // Loss-aversion line: shown when a meaningful streak is at risk (nothing logged
-// yet today). Escalates when there's no freeze to catch a miss. Pure.
+// yet today). A planned rest day is not a risk — following the program must
+// never be framed as breaking a streak. Escalates when there's no freeze to
+// catch a miss. Pure.
 export function streakRiskLine(state, model, todayISO = todayKey()) {
   const cur = model?.streak?.current || 0;
   if (cur < 3) return null;
   const logged = activeTrainingDates(state?.weeks || {}, ['mon','tue','wed','thu','fri','sat','sun'], state);
   if (logged.has(todayISO)) return null; // already trained today — safe
+  if (isPlannedRestDay(state, todayISO)) return null; // planned rest is not a miss
   const f = ensure(state);
   if (f.available > 0) {
     return { text: `Your ${cur}-day streak is unprotected today — train to keep it, or a freeze will catch one miss.`, tone: 'caution' };

@@ -22,11 +22,12 @@ import { getFastingContext } from '../fasting.js';
 import { isCompletedSet as isDone, dayVolume } from '../set-utils.js';
 import { loggedDateSet, hasAnyStoredTraining } from '../analytics/logged-days.js';
 import { buildCalendarWeekStrength, indexSlotsByDate } from '../analytics/weekly-aggregate.js';
-import { addDaysISO, localDayKey, todayKey } from '../dates.js';
+import { addDaysISO, daysBetween, localDayKey, todayKey } from '../dates.js';
 import { runDaySummary, runSessionsForDay } from '../state/run-sessions.js';
 import { estimatedE1rmForSet } from '../strength/e1rm.js';
 import { canonicalExerciseId } from '../exercises/catalog.js';
 import { normalizeUi } from '../ui/customize.js';
+import { createRestDayLookup } from '../metrics/streak-calendar.js';
 
 const TONE_COLOR = {
   positive: 'var(--color-green)',
@@ -442,26 +443,64 @@ export function activeTrainingDates(weeks, days, state) {
   return loggedDateSet(state?.weeks === weeks ? state : { ...state, weeks }, days);
 }
 
-export function computeStreak(weeks, days, state, todayISO = todayKey(), activeDates = null) {
-  const active = activeDates || activeTrainingDates(weeks, days, state);
+// A training streak counts SESSIONS, not calendar slips. Two rules make that
+// honest:
+//   • a planned rest day is NEUTRAL — it neither breaks nor extends the run, so
+//     following the program can never cost a streak;
+//   • TODAY is pending until it is logged, so the number runs through yesterday
+//     instead of collapsing to 0 every morning (which also left the evening
+//     streak alert and `streakRiskLine` unable to name the streak).
+// The planned-rest predicate resolves the program that owned each date through
+// the activation timeline (js/metrics/streak-calendar.js); unknown history is
+// not rest, so missing data can never invent a longer streak.
+const MAX_STREAK_LOOKBACK = 400;
+const MAX_REST_GAP = 31;
+
+function onlyRestDaysBetween(fromISO, toISO, isRestDay) {
+  let cursor = addDaysISO(fromISO, 1);
+  while (cursor && cursor < toISO) {
+    if (!isRestDay(cursor)) return false;
+    cursor = addDaysISO(cursor, 1);
+  }
+  return true;
+}
+
+export function computeStreak(weeks, days, state, todayISO = todayKey(), activeDates = null, options = {}) {
+  // Copy: freeze dates are added below and a caller's set must never be
+  // mutated by reading the streak (the old code added them in place).
+  const active = new Set(activeDates || activeTrainingDates(weeks, days, state));
   // Streak freezes (R7): a frozen day counts for streak continuity, so an
   // occasional missed day doesn't wipe a long streak.
   (state?.streakFreezes?.used || []).forEach(ds => active.add(ds));
+
+  const isRestDay = typeof options?.isRestDay === 'function'
+    ? options.isRestDay
+    : createRestDayLookup(state);
+
   let current = 0;
-  for (let i = 0; i <= 120; i++) {
-    const ds = addDaysISO(todayISO, -i);
-    if (!ds) break;
-    if (active.has(ds)) { if (i === current) current++; }
-    else if (i === current) break;
+  let cursor = active.has(todayISO) ? todayISO : addDaysISO(todayISO, -1);
+  for (let i = 0; i < MAX_STREAK_LOOKBACK && cursor; i++) {
+    if (active.has(cursor)) current++;
+    else if (!isRestDay(cursor)) break;
+    cursor = addDaysISO(cursor, -1);
   }
+
+  // The longest run allows planned rest days between sessions for the same
+  // reason, and only those.
   const sorted = [...active].sort();
-  let longest = 0, temp = 0, prev = null;
-  sorted.forEach(ds => {
-    if (prev) { const diff = (new Date(ds).getTime() - new Date(prev).getTime()) / 86400000; temp = diff === 1 ? temp + 1 : 1; }
-    else temp = 1;
-    if (temp > longest) longest = temp;
+  let longest = 0, run = 0, prev = null;
+  for (const ds of sorted) {
+    if (!prev) {
+      run = 1;
+    } else {
+      const gap = daysBetween(prev, ds);
+      if (gap === 1) run++;
+      else if (gap > 1 && gap <= MAX_REST_GAP && onlyRestDaysBetween(prev, ds, isRestDay)) run++;
+      else run = 1;
+    }
+    if (run > longest) longest = run;
     prev = ds;
-  });
+  }
   return { current, longest, total: active.size };
 }
 
