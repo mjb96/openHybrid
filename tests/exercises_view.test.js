@@ -29,11 +29,14 @@ test('rows link into the exercise drilldown with a real entity', () => {
   assert.match(html, /data-entity-name="Back Squat"/);
 });
 
-test('rows state their numbers in text and draw no self-scaled sparkline', () => {
+test('the sparkline is anchored to the all-time best, never its own range', () => {
   const html = renderExercises(model());
-  // A line scaled to its own min/max makes +1% and +50% look identical, and the
-  // row already states the change — so the row carries no sparkline at all.
-  assert.doesNotMatch(html, /pg-ex__spark/);
+  // A line scaled to its own min/max makes +1% and +50% look identical, so the
+  // spark is anchored to a stable peak and the row still states its numbers in
+  // text. The chart is decorative, never the only evidence.
+  assert.match(html, /pg-ex__spark/);
+  assert.match(html, /aria-hidden="true"/);
+  assert.match(html, /data-peak="[0-9.]+"/, 'the scale states its reference');
   assert.match(html, /best/);
   assert.doesNotMatch(html, /Show data/, 'PG9: the duplicate table moved to the all-lifts sheet');
 });
@@ -91,4 +94,10 @@ test('a stall list renders above the rows with the engine message (A1)', () => {
   assert.match(html, /data-entity="back_squat"/);
   const clean = renderExercises({ ...withStalls, stalls: [] });
   assert.doesNotMatch(clean, /class="pg-stalls"/);
+});
+
+test('a lift with two or more weekly points gets a decorative sparkline', () => {
+  const html = renderExercises(model());
+  assert.match(html, /class="pg-ex__spark"/);
+  assert.match(html, /aria-hidden="true"/);
 });

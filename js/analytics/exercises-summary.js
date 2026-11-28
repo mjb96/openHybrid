@@ -123,6 +123,9 @@ export function buildExerciseSummaryModel(state, options = /** @type {any} */ ({
         sessions: entry.sessionDates.size,
         sets: entry.sets,
         bestE1rm: Math.round(entry.best * 10) / 10,
+        // Canonical all-time best, so a sparkline can be anchored to a stable
+        // reference instead of its own min/max (which exaggerates small changes).
+        allTimeBest: Math.round(entry.allTimeBest * 10) / 10,
         latestE1rm: Math.round(entry.latest * 10) / 10,
         deltaPct,
         lastPerformedISO: entry.lastDate,

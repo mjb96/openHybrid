@@ -32,13 +32,13 @@ import {
  */
 export const REP_TARGETS = Object.freeze([1, 3, 5, 8, 10, 12]);
 
-/** @typedef {{ date?: string, workingSets?: any[] }} SessionRow */
-/** @typedef {{ target:number, weight:number, reps:number, date:string, sessionIndex:number }} RepTargetRow */
-/** @typedef {{ reps:number, weight:number, date:string }} BestSetReps */
-/** @typedef {{ reps:number, date:string }} BestSessionReps */
-/** @typedef {{ seconds:number, weight:number, date:string }} BestTime */
-/** @typedef {{ metres:number, weight:number, date:string }} BestDistance */
-/** @typedef {{ set:any, date:string, sessionIndex:number }} WorkingRow */
+/** @typedef {{ date?: string, activityId?: string, workingSets?: any[] }} SessionRow */
+/** @typedef {{ target:number, weight:number, reps:number, date:string, sessionIndex:number, activityId?: string }} RepTargetRow */
+/** @typedef {{ reps:number, weight:number, date:string, activityId?: string }} BestSetReps */
+/** @typedef {{ reps:number, date:string, activityId?: string }} BestSessionReps */
+/** @typedef {{ seconds:number, weight:number, date:string, activityId?: string }} BestTime */
+/** @typedef {{ metres:number, weight:number, date:string, activityId?: string }} BestDistance */
+/** @typedef {{ set:any, date:string, sessionIndex:number, activityId?: string }} WorkingRow */
 
 /**
  * @typedef {Object} SetRecordsModel
@@ -113,7 +113,7 @@ function repTargetsFor(working) {
         || (weight === best.weight && reps > best.reps)
         || (weight === best.weight && reps === best.reps && row.date < best.date);
       if (!wins) continue;
-      best = { target, weight, reps, date: row.date, sessionIndex: row.sessionIndex };
+      best = { target, weight, reps, date: row.date, sessionIndex: row.sessionIndex, ...(row.activityId ? { activityId: row.activityId } : {}) };
     }
     if (best) out.push(best);
   }
@@ -137,7 +137,7 @@ function bestRepsInSetFor(working) {
       || reps > best.reps
       || (reps === best.reps && weight > best.weight)
       || (reps === best.reps && weight === best.weight && row.date < best.date);
-    if (wins) best = { reps, weight, date: row.date };
+    if (wins) best = { reps, weight, date: row.date, ...(row.activityId ? { activityId: row.activityId } : {}) };
   }
   return best;
 }
@@ -164,7 +164,7 @@ function bestRepsInSessionFor(sessions) {
     if (!counted) continue;
     const date = String(session?.date || '');
     const wins = !best || reps > best.reps || (reps === best.reps && date < best.date);
-    if (wins) best = { reps, date };
+    if (wins) best = { reps, date, ...(session?.activityId ? { activityId: session.activityId } : {}) };
   }
   return best;
 }
@@ -186,7 +186,7 @@ function bestTimeFor(working) {
       || seconds > best.seconds
       || (seconds === best.seconds && weight > best.weight)
       || (seconds === best.seconds && weight === best.weight && row.date < best.date);
-    if (wins) best = { seconds, weight, date: row.date };
+    if (wins) best = { seconds, weight, date: row.date, ...(row.activityId ? { activityId: row.activityId } : {}) };
   }
   return best;
 }
@@ -208,7 +208,7 @@ function bestDistanceFor(working) {
       || metres > best.metres
       || (metres === best.metres && weight > best.weight)
       || (metres === best.metres && weight === best.weight && row.date < best.date);
-    if (wins) best = { metres, weight, date: row.date };
+    if (wins) best = { metres, weight, date: row.date, ...(row.activityId ? { activityId: row.activityId } : {}) };
   }
   return best;
 }
@@ -238,7 +238,7 @@ export function buildSetRecords(sessions, exerciseName) {
       : [];
     if (!sets.length) return;
     const date = String(session?.date || '');
-    for (const set of sets) working.push({ set, date, sessionIndex });
+    for (const set of sets) working.push({ set, date, sessionIndex, activityId: session?.activityId });
     latest = { sets, index: sessionIndex };
   });
 

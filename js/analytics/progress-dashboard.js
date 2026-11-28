@@ -22,6 +22,7 @@ import { normalizeUi } from '../ui/customize.js';
 import { previousRange, resolveRange } from './ranges.js';
 import { buildPulseModel } from './pulse.js';
 import { buildReadinessBandModel } from './readiness-band.js';
+import { buildRangeSummary } from './range-summary.js';
 import { buildBalanceModel } from './balance.js';
 import { buildMuscleModel } from './muscles.js';
 import { buildExerciseSummaryModel } from './exercises-summary.js';
@@ -215,6 +216,9 @@ export function buildProgressDashboard(state, options = {}) {
     focus,
     bands,
     availability,
+    // The selected period in one row (sessions · time · volume · sets). A
+    // separate model so the view never re-derives a total.
+    summary: buildRangeSummary(state, { range }),
     totalCount: BAND_DEFINITIONS.length,
     // Count BANDS the athlete can actually see. `hidden` also carries sub-cards
     // (`bodyPhotos`, `musclesBody`), so subtracting its size made the last

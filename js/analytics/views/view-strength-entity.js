@@ -16,7 +16,10 @@ import { formatDayMonthShort, formatWeekRange } from '../../dates.js';
 
 /** @type {'4w'|'12w'|'6m'|'1y'|'all'} */
 let _exerciseRange = '12w';
+/** The chart metric chosen on the drilldown, or 'auto' for the shape default. */
+let _exerciseMetric = 'auto';
 export const EXERCISE_RANGES = Object.freeze(['4w', '12w', '6m', '1y', 'all']);
+export const EXERCISE_METRICS = Object.freeze(['e1rm', 'weight', 'volume', 'reps', 'time', 'distance']);
 
 /**
  * The exercise drilldown's window follows the Progress range the athlete
@@ -39,6 +42,11 @@ export function exerciseRangeForProgress(rangeId) {
 /** @param {string} id */
 export function setExerciseRange(id) {
   if (EXERCISE_RANGES.includes(String(id))) _exerciseRange = /** @type {any} */ (id);
+}
+
+/** Choose the chart metric on the exercise drilldown ('auto' = shape default). */
+export function setExerciseMetric(id) {
+  _exerciseMetric = id === 'auto' || EXERCISE_METRICS.includes(String(id)) ? String(id) : 'auto';
 }
 
 const fmtDate = (iso) => {
@@ -96,7 +104,8 @@ function exerciseChartHTML(model) {
   const title = model.chart.kind === 'time' ? 'Hold time'
     : model.chart.kind === 'distance' ? 'Carry distance'
       : model.chart.kind === 'e1rm' ? 'Estimated 1RM'
-        : model.chart.unit === 'reps' ? 'Best reps' : 'Top load';
+        : model.chart.kind === 'volume' ? 'Session volume'
+          : model.chart.unit === 'reps' ? 'Best reps' : 'Top load';
   return `<section class="an-volume-panel an-ex-chart-panel">
     <div class="an-volume-panel__head"><h3>${title}</h3><span>${esc(chartValueLabel(model, last.value))}</span></div>
     <svg class="an-ex-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} across ${points.length} session${points.length === 1 ? '' : 's'}, from ${esc(chartValueLabel(model, first.value))} to ${esc(chartValueLabel(model, last.value))}">
@@ -146,33 +155,59 @@ function exerciseStatCards(model) {
 function setRecordsHTML(model) {
   const records = model.setRecords;
   if (!records?.hasData) return '';
+  /** @type {Array<{ value: string, date: string, note: string, activityId?: string }>} */
   const rows = [];
 
   if (records.shape === 'time' && records.bestTimeSec) {
-    rows.push([formatDuration(records.bestTimeSec.seconds), records.bestTimeSec.date, 'longest hold']);
+    rows.push({
+      value: formatDuration(records.bestTimeSec.seconds),
+      date: records.bestTimeSec.date,
+      note: 'longest hold',
+      activityId: records.bestTimeSec.activityId,
+    });
   } else if (records.shape === 'distance' && records.bestDistanceM) {
-    rows.push([`${formatDistance(records.bestDistanceM.metres)}m`, records.bestDistanceM.date, 'longest carry']);
+    rows.push({
+      value: `${formatDistance(records.bestDistanceM.metres)}m`,
+      date: records.bestDistanceM.date,
+      note: 'longest carry',
+      activityId: records.bestDistanceM.activityId,
+    });
   } else {
     if (records.bestRepsInSet) {
-      rows.push([`${records.bestRepsInSet.reps} reps`, records.bestRepsInSet.date, 'most reps in a set']);
+      rows.push({
+        value: `${records.bestRepsInSet.reps} reps`,
+        date: records.bestRepsInSet.date,
+        note: 'most reps in a set',
+        activityId: records.bestRepsInSet.activityId,
+      });
     }
     for (const record of records.repTargets || []) {
       // Unit comes from the model: an analytics view must never hardcode kg.
-      rows.push([`${record.weight} ${model.unit}`, record.date, `${record.reps} reps · target ${record.target}`]);
+      rows.push({
+        value: `${record.weight} ${model.unit}`,
+        date: record.date,
+        note: `${record.reps} reps · target ${record.target}`,
+        activityId: record.activityId,
+      });
     }
   }
   if (!rows.length) return '';
 
   return `<section class="an-volume-panel" aria-label="Set records">
     <div class="an-volume-panel__head"><h3>Set records</h3><span>Heaviest working set at or above each rep target</span></div>
-    <div class="an-evidence-list">${rows.map(([value, date, note]) => `
-      <div class="an-evidence-row">
-        <span class="an-evidence-row__date">${esc(String(date))}</span>
+    <div class="an-evidence-list">${rows.map((row) => {
+      const inner = `
+        <span class="an-evidence-row__date">${esc(String(row.date))}</span>
         <span class="an-evidence-row__body">
-          <span class="an-evidence-row__title">${esc(String(value))}</span>
-          <span class="an-evidence-row__meta">${esc(String(note))}</span>
-        </span>
-      </div>`).join('')}</div>
+          <span class="an-evidence-row__title">${esc(String(row.value))}</span>
+          <span class="an-evidence-row__meta">${esc(String(row.note))}</span>
+        </span>`;
+      // T4.5: a record opens the exact workout that set it, like every other
+      // piece of evidence on this screen. A legacy row with no id stays text.
+      return row.activityId
+        ? `<button type="button" class="an-evidence-row" data-action="open-activity-detail" data-activity-id="${esc(row.activityId)}" aria-label="${esc(`${row.value} on ${row.date} — open the workout`)}">${inner}<span class="an-evidence-row__arrow" aria-hidden="true">›</span></button>`
+        : `<div class="an-evidence-row">${inner}</div>`;
+    }).join('')}</div>
     <p class="text-sm text-muted" style="margin:8px 0 0">Warm-up sets never count.</p>
   </section>`;
 }
@@ -182,8 +217,12 @@ export function renderExerciseDetail(state, entity = {}) {
   if (!root) return;
   const canonical = resolveExercise(entity.id || entity.name || '');
   const name = canonical?.name || entity.name || String(entity.id || '').replace(/^custom:/, '') || 'Exercise';
-  const model = buildExerciseDetailModel(state, name, { range: _exerciseRange });
+  const model = buildExerciseDetailModel(state, name, { range: _exerciseRange, metric: _exerciseMetric });
   const rangeButton = (id, label) => `<button class="an-segment__button ${_exerciseRange === id ? 'is-active' : ''}" data-exercise-range="${id}" aria-pressed="${_exerciseRange === id}">${label}</button>`;
+  const METRIC_LABEL = { e1rm: 'e1RM', weight: 'Top load', volume: 'Volume', reps: 'Reps', time: 'Time', distance: 'Distance' };
+  const metricBar = model.hasData && model.chart.available.length > 1
+    ? `<nav class="an-segment an-segment--four" aria-label="Chart metric">${model.chart.available.map((id) => `<button class="an-segment__button ${model.chart.kind === id ? 'is-active' : ''}" data-exercise-metric="${id}" aria-pressed="${model.chart.kind === id}">${esc(METRIC_LABEL[id] || id)}</button>`).join('')}</nav>`
+    : '';
   const comparisonTone = model.change?.direction === 'up' ? 'is-up' : model.change?.direction === 'down' ? 'is-down' : '';
   const cards = model.hasData ? exerciseStatCards(model) : [];
 
@@ -199,6 +238,7 @@ export function renderExerciseDetail(state, entity = {}) {
       <section class="an-volume-summary an-ex-summary" aria-label="Exercise summary">
         ${cards.map(([label, value]) => `<article><span>${esc(label)}</span><strong>${esc(value)}</strong></article>`).join('')}
       </section>
+      ${metricBar}
       ${exerciseChartHTML(model)}
       ${model.rate ? `<p class="an-ex-rate"><span>Trend</span> ${esc(model.rate.text)} <small>across ${model.rate.weeks} week${model.rate.weeks === 1 ? '' : 's'} in range</small></p>` : ''}
       ${setRecordsHTML(model)}
@@ -217,6 +257,10 @@ export function renderExerciseDetail(state, entity = {}) {
   root.querySelectorAll('[data-exercise-range]').forEach(button => button.addEventListener('click', () => {
     const next = button.getAttribute('data-exercise-range');
     _exerciseRange = EXERCISE_RANGES.includes(String(next)) ? /** @type {any} */ (next) : '12w';
+    renderExerciseDetail(state, entity);
+  }));
+  root.querySelectorAll('[data-exercise-metric]').forEach(button => button.addEventListener('click', () => {
+    setExerciseMetric(button.getAttribute('data-exercise-metric') || 'auto');
     renderExerciseDetail(state, entity);
   }));
 }

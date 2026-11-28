@@ -853,7 +853,11 @@ function applyWeekNavVisibility(context) {
 const TODAY_SCOPED_CONTEXTS = new Set([
   'recovery', 'recovery-score', 'training-status', 'load-focus', 'stress-balance',
 ]);
-const SELF_RANGED_CONTEXTS = new Set(['recovery-performance', 'recovery-metric']);
+const SELF_RANGED_CONTEXTS = new Set([
+  'recovery-performance', 'recovery-metric',
+  // The Volume screen owns its own Week | Trends tabs.
+  'weekly-volume', 'strength-volume', 'strength-volume-trends', 'gym-performance',
+]);
 
 function renderRangeChip() {
   const chip = document.getElementById('analyticsRangeChip');
@@ -948,6 +952,7 @@ export function renderAnalytics() {
       });
       renderProgressHub(hubEl, buildProgressLanding(st), st.settings?.ui?.progress?.hidden || [], {
         bands: progressDashboard.bands,
+        summary: progressDashboard.summary,
         rangeId: progressDashboard.range?.id || _progressRangeId,
         focus: progressDashboard.focus,
         focusAvailable: progressDashboard.focusAvailable,

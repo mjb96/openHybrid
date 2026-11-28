@@ -26,6 +26,7 @@ import { collapsedBandRow, focusBar, rangeBar } from './band-kit.js';
 import { RANGE_PRESETS } from '../ranges.js';
 import { formatRunDistance } from '../../workout/run-units.js';
 import { fromCanonicalWeight } from '../../metrics/weight-unit.js';
+import { formatVolume } from '../utils.js';
 
 const BAND_VIEWS = Object.freeze({
   pulse: renderPulse, readiness: renderReadiness, balance: renderBalance, muscles: renderMuscles, exercises: renderExercises,
@@ -145,6 +146,43 @@ function focusHTML(extras) {
   ], extras.focus || 'all');
 }
 
+/** Compact "8h 20m" for the period summary. */
+function durationLabel(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  if (!total) return '—';
+  const minutes = Math.round(total / 60);
+  if (minutes < 60) return `${minutes}m`;
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+}
+
+/**
+ * The selected period in one row. It is informational except the Volume cell,
+ * which opens the screen that owns tonnage; nothing here duplicates a band's
+ * headline (Pulse is the current week, Readiness is today).
+ */
+function summaryHTML(summary, extras) {
+  if (!summary?.hasData) return '';
+  const unit = extras.weightUnit === 'lbs' ? 'lbs' : 'kg';
+  const timeText = durationLabel(summary.durationSec);
+  const volumeText = summary.volumeKg > 0 ? formatVolume(summary.volumeKg, unit) : '—';
+  const breakdown = [
+    `${summary.strengthSessions} strength`,
+    `${summary.runSessions} run${summary.runSessions === 1 ? '' : 's'}`,
+    summary.walkSessions ? `${summary.walkSessions} walk${summary.walkSessions === 1 ? '' : 's'}` : '',
+  ].filter(Boolean).join(', ');
+  const aria = `${summary.range?.spanLabel || 'Selected period'}: ${summary.sessions} sessions (${breakdown}), ${timeText} training time, ${volumeText} lifted, ${summary.workingSets} working sets`;
+  const cell = (value, label) => `<div class="pg-summary__cell"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
+  return `<div class="pg-summary" role="group" aria-label="${esc(aria)}">
+      ${cell(String(summary.sessions), summary.sessions === 1 ? 'Session' : 'Sessions')}
+      ${cell(timeText, 'Time')}
+      <button type="button" class="pg-summary__cell pg-summary__cell--action" data-action="open-analytics" data-context="strength-volume" data-parent-context="hub" aria-label="${esc(`${volumeText} lifted — open volume detail`)}">
+        <b>${esc(volumeText)}</b><span>Volume</span>
+      </button>
+      ${cell(String(summary.workingSets), summary.workingSets === 1 ? 'Set' : 'Sets')}
+    </div>
+    ${summary.durationMissing > 0 ? `<p class="pg-summary__note">Time recorded for ${summary.sessions - summary.durationMissing} of ${summary.sessions} sessions.</p>` : ''}`;
+}
+
 /** The two header icons are destinations, not decoration. */
 function headerActions(extras) {
   return `<div class="hub-head__actions">
@@ -170,7 +208,8 @@ function headerActions(extras) {
  * @param {ReturnType<import('../progress-landing.js').buildProgressLanding>} model
  * @param {string[]} [hidden]
  * @param {{
- *   bands?: Array<{ id: string, model?: any, error?: string }>,
+ *   bands?: Array<{ id: string, collapsed?: boolean, model?: any, error?: string }>,
+ *   summary?: any,
  *   rangeId?: string,
  *   focus?: string,
  *   focusAvailable?: { strength: boolean, endurance: boolean },
@@ -212,6 +251,7 @@ export function renderProgressHub(container, model, hidden = [], extras = {}) {
       ${rangeBar(RANGE_PRESETS, extras.rangeId || '30d')}
       ${focusHTML(extras)}
     </div>
+    ${summaryHTML(extras.summary, extras)}
     ${intro}
     ${visibleCount === 0
       ? `<div class="ph-empty">

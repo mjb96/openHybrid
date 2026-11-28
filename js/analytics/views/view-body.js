@@ -108,6 +108,7 @@ export function renderBody(model, options = {}) {
     ${bodyFat}
     <div class="pg-band__actions">
       ${Array.isArray(options.hidden) && options.hidden.includes('bodyMeasures') ? '' : `<button type="button" class="pg-band__action" data-action="open-analytics" data-context="measures">${model.siteCount ? `Measurements (${model.siteCount}) →` : 'Measures →'}</button>`}
+      ${model.bodyFat && !(Array.isArray(options.hidden) && options.hidden.includes('bodyMeasures')) ? '<button type="button" class="pg-band__action" data-action="open-analytics" data-context="measures" data-entity="bodyFat">Body fat trend</button>' : ''}
       ${Array.isArray(options.hidden) && options.hidden.includes('bodyWeight') ? '' : '<button type="button" class="pg-band__action" data-action="open-analytics" data-context="bodyweight">Weight trend</button>'}
       <button type="button" class="pg-band__action" data-action="open-bw-sheet">Log weigh-in</button>
     </div>`;

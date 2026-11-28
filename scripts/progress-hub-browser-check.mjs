@@ -61,7 +61,7 @@ function fixture(theme) {
     // route into Measures can be exercised. Without it the band is absent by
     // design (it only appears when it has something true to say).
     bodyWeightLog: [{ date: addDays(MON, -20), weight: 80 }, { date: addDays(MON, -2), weight: 78.4 }],
-    bodyMeasurements: [{ date: addDays(MON, -2), waist: 82, chest: 104 }],
+    bodyMeasurements: [{ date: addDays(MON, -2), waist: 82, chest: 104, bodyFat: 18 }],
     weeks: {
       '1': {
         dates: { mon: addDays(MON, -7), tue: addDays(MON, -6), wed: addDays(MON, -5) },
@@ -273,6 +273,8 @@ try {
         footerLinks: section.querySelectorAll('.hub-link--quiet, .hub-group, .an-method').length,
         hasMethod: !!section.querySelector('.hub-head details.pg-method'),
         headerHistory: !!section.querySelector('.hub-head [data-action="open-activities"]'),
+        summaryCells: section.querySelectorAll('.pg-summary .pg-summary__cell').length,
+        summaryVolume: section.querySelector('.pg-summary [data-context="strength-volume"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         detailHeads: [...section.querySelectorAll('.pg-band__head--detail')].map((node) => node.getAttribute('data-context')),
         reviews: [...section.querySelectorAll('[data-band="reviews"] .pg-reviews__seg')].map((node) => node.getAttribute('data-context')),
         // The Pulse band replaced the old week hero: same contract, same
@@ -324,6 +326,10 @@ try {
       failures.push(`${width}px: Reviews is not Week | Month | Year (${seen.reviews.join(',')})`);
     }
     if (!seen.headerHistory) failures.push(`${width}px: History is not the Progress header icon`);
+    // The period summary answers "what did this add up to?" and its Volume cell
+    // is the one number that opens the screen owning tonnage.
+    if (seen.summaryCells !== 4) failures.push(`${width}px: the period summary has ${seen.summaryCells} cells, not 4`);
+    if (!seen.summaryVolume || !/Volume/.test(seen.summaryVolume)) failures.push(`${width}px: the summary Volume cell is missing (${seen.summaryVolume})`);
     if (!seen.detailHeads.length) failures.push(`${width}px: no band has a Details control`);
     if (seen.detailHeads.includes('hybrid-score')) failures.push(`${width}px: Hybrid Score must not be a band detail`);
     // Readiness is the fourth headline metric and now has its Progress home.
@@ -351,7 +357,7 @@ try {
     const bodyMoved = await page.evaluate(() => {
       const band = document.querySelector('#analytics-hub [data-band="body"]');
       return {
-        entityCells: band?.querySelectorAll('[data-entity]').length || 0,
+        entityCells: band?.querySelectorAll('[data-entity]:not(.pg-band__action)').length || 0,
         photos: band?.querySelectorAll('.pg-photos-block').length || 0,
         measures: band?.querySelectorAll('[data-action="open-analytics"][data-context="measures"]').length || 0,
       };
@@ -360,6 +366,9 @@ try {
       failures.push(`${width}px: the Body band still duplicates the site strip or photo library`);
     }
     if (!bodyMoved.measures) failures.push(`${width}px: the Body band does not open Measures`);
+    // An entered body-fat reading is inspectable on its own trend.
+    const bodyFatLink = await page.$('#analytics-hub [data-band="body"] [data-context="measures"][data-entity="bodyFat"]');
+    if (!bodyFatLink) failures.push(`${width}px: the Body band does not open the body-fat trend`);
     await page.click('#analytics-hub [data-band="body"] [data-context="measures"]');
     const measuresOpened = await page.waitForSelector('#analytics-measures.active', { timeout: 4000 }).then(() => true).catch(() => false);
     if (!measuresOpened) failures.push(`${width}px: the Body band did not open Measures`);
@@ -625,6 +634,21 @@ try {
       await page.waitForTimeout(250);
       const allPressed = await page.$eval('#analytics-strength-entity [data-exercise-range="all"]', (el) => el.getAttribute('aria-pressed'));
       if (allPressed !== 'true') failures.push(`${width}px: exercise range did not switch to All time`);
+
+      // T4.3: the chart metric can be switched without leaving the drilldown.
+      const metrics = await page.evaluate(() => [...document.querySelectorAll('#analytics-strength-entity [data-exercise-metric]')]
+        .map((button) => button.getAttribute('data-exercise-metric')));
+      if (!metrics.includes('volume')) failures.push(`${width}px: the exercise chart has no metric switcher (${metrics.join(',')})`);
+      if (metrics.includes('volume')) {
+        await page.click('#analytics-strength-entity [data-exercise-metric="volume"]');
+        await page.waitForTimeout(200);
+        const switched = await page.$eval('#analytics-strength-entity [data-exercise-metric="volume"]', (el) => el.getAttribute('aria-pressed'));
+        if (switched !== 'true') failures.push(`${width}px: the Volume metric did not activate`);
+        const chartTitle = await page.$eval('#analytics-strength-entity .an-ex-chart-panel h3', (el) => el.textContent.trim()).catch(() => '');
+        if (!/Session volume/.test(chartTitle)) failures.push(`${width}px: the chart title did not follow the metric (${chartTitle})`);
+        await page.click('#analytics-strength-entity [data-exercise-metric="e1rm"]');
+        await page.waitForTimeout(150);
+      }
     }
 
 
