@@ -656,6 +656,18 @@ server works.
   native `HybridAutoBackupBridge` so Android is never nagged, and disappears the
   moment an export succeeds (`app:backup-exported`). Run lives in
   Train's Quick start (its Run/Walk offers carry the module hooks).
+- Body map ownership (PG12): `js/home/session-muscles.js` is the ONE muscle-credit
+  reducer. It counts completed WORKING sets only — `isValidWorkingSet` excludes
+  warm-ups and invalid completed rows (0 reps, a blank hold) — so the map, the
+  recap bar list and analytics cannot disagree. `js/session-recap.js` no longer
+  keeps a second credit loop: it consumes `buildSessionMuscles`, and the finish
+  recap / History detail Summary tab renders the map while Breakdown keeps the
+  bar list as the exact text alternative. Intensity is RELATIVE to the
+  hardest-trained muscle in that session/week/period (not absolute effort), so
+  the copy must say which reference it uses. Sites today: Home day summary, Home
+  week recap, Progress Pulse, Muscle load detail, finish/History recap. The
+  geometry and labels live in `js/home/body-heatmap.js`; attribution is in
+  `NOTICE.md` and Settings → About → Licences, and no card carries a credit line.
 - Train landing: `js/train/train-landing.js` + `view-train-landing.js` render a
   SESSION PREVIEW, not a second Home: week rail, today's card with the day's
   `liftTarget` prescriptions, one Start/Resume, Quick start limited to

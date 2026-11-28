@@ -18,8 +18,9 @@ import { insightsForSession } from './analytics/insights/build-insights.js';
 import { paceZoneColour } from './analytics/utils.js';
 import { confettiBurst } from './ui/celebration.js';
 import { hapticSuccess } from './haptics.js';
-import { muscleCreditsForExercise } from './exercises/catalog.js';
 import { jtStoredRoleTag } from './programs/jt-shed-model.js';
+import { buildSessionMuscles } from './home/session-muscles.js';
+import { muscleHeatmapHTML } from './home/body-heatmap.js';
 import { sharePRCard, topPR } from './brain/pr-share.js';
 import { shareWorkoutCard } from './share/workout-share.js';
 import { formatRunDistance, formatRunPace } from './workout/run-units.js';
@@ -129,7 +130,6 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
   let tonnage = 0, workingSets = 0, totalReps = 0;
   const lifts = [];
   const program = getProgramById(state?.activeProgramId);
-  const muscleCredits = {};   // muscle → estimated working-set credits
   for (const name in dayLifts) {
     if (activityKind === 'run') break;
     const sets = dayLifts[name];
@@ -177,12 +177,9 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
         role: s.role || null, roleReps: s.roleReps ?? null,
       }));
 
-    const credits = muscleCreditsForExercise(name);
-    if (credits) {
-      for (const [muscle, credit] of Object.entries(credits)) {
-        muscleCredits[muscle] = (muscleCredits[muscle] || 0) + done.length * credit;
-      }
-    }
+    // Muscle credits are owned by buildSessionMuscles (the same reducer the
+    // body map and analytics use), so the bar list and the map cannot disagree.
+    // It is built once below from the day's completed working sets.
 
     // PR: this session's best of each shape compares against the all-time best
     // of that SAME shape from every prior session. A hold never competes with a
@@ -253,9 +250,10 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
     return index === -1 ? liftOrder.length : index;
   };
   lifts.sort((a, b) => orderIndex(a.name) - orderIndex(b.name));
-  const muscles = Object.entries(muscleCredits)
-    .map(([muscle, credits]) => ({ muscle, credits }))
-    .sort((a, b) => b.credits - a.credits);
+  // ONE credit owner: the map, the recap bar list and analytics all read the
+  // same reducer. It excludes warm-ups and invalid completed sets.
+  const muscleMap = buildSessionMuscles(dayLifts);
+  const muscles = muscleMap.muscles;
 
   // ── Run / walk ──
   let runOut = null;
@@ -317,7 +315,7 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
     gymHR: gymStats.avgHR || '', gymMaxHR: gymStats.maxHR || '',
     gymCals: gymStats.cals || '', gymTE: gymStats.trainingEffect || gymStats.te || '',
     weightUnit, distanceUnit, hasGymStats,
-    lifts, muscles, run: runOut,
+    lifts, muscles, muscleMap, run: runOut,
     comparison,
     empty: workingSets === 0 && !runOut && !hasGymStats,
   };
@@ -521,12 +519,12 @@ function _sessionTotals(r) {
 }
 function _muscleBar(r) {
   if (!r.muscles || !r.muscles.length) return '';
-  const max = Math.max(...r.muscles.map((m) => m.credits)) || 1;
+  const max = Math.max(...r.muscles.map((m) => m.credit)) || 1;
   return `<div class="rc-muscles">${r.muscles.slice(0, 8).map((m) => `
     <div class="rc-muscle">
-      <span class="rc-muscle__lbl">${esc(String(m.muscle).replace(/_/g, ' '))}</span>
-      <span class="rc-muscle__track"><span class="rc-muscle__bar" style="width:${Math.round((m.credits / max) * 100)}%"></span></span>
-      <span class="rc-muscle__v">${m.credits % 1 === 0 ? m.credits : m.credits.toFixed(1)}</span>
+      <span class="rc-muscle__lbl">${esc(String(m.label).replace(/_/g, ' '))}</span>
+      <span class="rc-muscle__track"><span class="rc-muscle__bar" style="width:${Math.round((m.credit / max) * 100)}%"></span></span>
+      <span class="rc-muscle__v">${m.credit % 1 === 0 ? m.credit : m.credit.toFixed(1)}</span>
     </div>`).join('')}</div>`;
 }
 function _hrZoneBar(r) {
@@ -632,6 +630,7 @@ export function renderSessionRecapHTML(r, insights = [], thresholdSec = null, ta
     body = `
       ${_comparisonLine(r)}
       <div class="recap-stats">${_summaryTiles(r)}</div>
+      ${r.muscleMap?.hasData ? muscleHeatmapHTML(r.muscleMap, { label: 'Muscles worked' }) : ''}
       ${r.run && r.run.distKm > 0
         ? (runHasRoute
           ? `<div id="recapMapContainer" class="recap-map"></div>`

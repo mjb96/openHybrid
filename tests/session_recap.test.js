@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildSessionRecap, renderSessionRecapHTML } from '../js/session-recap.js';
 import { upsertRunSession } from '../js/state/run-sessions.js';
+import { buildSessionMuscles } from '../js/home/session-muscles.js';
 
 function stateWith(day) {
   return { weeks: { '1': day } };
@@ -425,4 +426,47 @@ test('the recap compares the session with the last time the same workout was don
   const html = renderSessionRecapHTML(recap, [], null, 'summary');
   assert.match(html, /vs last time/);
   assert.match(html, /volume/);
+});
+
+// One owner for muscle credits: the recap bar list, the finish/history body map
+// and analytics all read buildSessionMuscles. The old recap had its own loop
+// that disagreed on an invalid completed row (0 reps).
+test('the recap and the body map share one muscle-credit reducer', () => {
+  const lifts = {
+    'Bench Press': [{ w: 100, r: 5, c: true }, { w: 60, r: 10, c: true, type: 'W' }],
+    'Triceps Pushdown': [{ w: 20, r: 12, c: true }, { w: 20, r: 0, c: true }],
+  };
+  const wd = { dates: { mon: '2026-07-02' }, lifts: { mon: lifts }, runs: {} };
+  const recap = buildSessionRecap(stateWith(wd), '1', 'mon');
+  const map = buildSessionMuscles(lifts);
+  assert.deepEqual(
+    recap.muscles.map((muscle) => [muscle.id, muscle.credit]),
+    map.muscles.map((muscle) => [muscle.id, muscle.credit]),
+  );
+  assert.equal(recap.muscleMap.hasData, true);
+});
+
+test('the Summary tab shows the body map for a strength session', () => {
+  const wd = {
+    dates: { mon: '2026-07-02' },
+    lifts: { mon: { 'Bench Press': [{ w: 100, r: 5, c: true }], 'Triceps Pushdown': [{ w: 20, r: 12, c: true }] } },
+    runs: {},
+  };
+  const recap = buildSessionRecap(stateWith(wd), '1', 'mon');
+  const html = renderSessionRecapHTML(recap, [], null, 'summary');
+  assert.match(html, /session-map/);
+  assert.match(html, /Muscles worked/);
+  assert.match(html, /data-band|session-map__views/);
+});
+
+test('a run-only recap has no body map (and does not claim muscle work)', () => {
+  const wd = {
+    dates: { mon: '2026-07-02' },
+    lifts: {},
+    runs: {},
+    runSessions: { mon: [{ sessionId: 'run-1', dist: '5.0', time: '25:00', type: 'run', source: 'gps' }] },
+  };
+  const recap = buildSessionRecap(stateWith(wd), '1', 'mon');
+  const html = renderSessionRecapHTML(recap, [], null, 'summary');
+  assert.doesNotMatch(html, /session-map/);
 });

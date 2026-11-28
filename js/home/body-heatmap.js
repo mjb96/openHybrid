@@ -4,7 +4,8 @@
 //
 // The geometry lives in body-paths.js (static Apache-2.0 path data). This module
 // decides the heat class for every region and renders the front/back pair. The
-// text chips beside it are the accessible equivalent; the SVG also carries an
+// group label names the hardest-trained muscles (the accessible equivalent);
+// Home's session summary adds text chips beside it. The SVG also carries an
 // aria-label naming the hardest-trained muscles.
 //
 // Attribution lives in NOTICE.md (shipped with the app) and Settings → About →

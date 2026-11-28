@@ -1389,6 +1389,7 @@ Existing saved band choices keep working (`PROGRESS_CARD_ALIASES` pattern).
 | PG9 | Overview concision | `views/view-progress-hub.js`, `analytics.js` | Move secondary charts and tables out of the Overview into band detail; keep the Overview scannable in one screen of scrolling per three bands | DONE | Slice 2 completed the split: the Main exercises band keeps its stall list and ranked rows but the rep-range/effort mix moved to the Strength detail (`#strengthMixSection`); Muscles keeps one chart + legend and its ranked rows + period body map moved to the Muscle load detail (`#muscleLoadMap`, range-labelled above the weekly recovery rows); the Body band keeps the weight chart, entered body fat and a **Measurements (N) →** action while the site strip, photo library and site table stay in Measures; Endurance keeps its bars/stats and lost its duplicated 12-week day grid + table (the G4 year heatmap owns day-level history); the four duplicated `Show data` tables were removed from those bands. Measured at 390px: 2,365px total (2.80 screens, from 3,541 / 4.2), max band 409px; at 320px 2,450px (2.90 screens, max 435px Pulse). The Progress-hub browser check now ratchets total ≤ 3.15 screens and no band > 470px at 320/390/412, and asserts the moved evidence in its new home. |
 | PG10 | Readiness home | `analytics/readiness.js`, `analytics/readiness-band.js`, `views/view-readiness.js`, `progress-sections.js`, `dashboard-model.js`, `view-recovery.js` | A designated headline metric with no Progress home gets a today-scoped band; Home, Progress and Recovery read ONE score | DONE | `buildReadinessSnapshot` is the only readiness calculation (ratcheted by `readiness_single_owner`); stale sleep/HRV are excluded. The band is module-gated on Recovery, names today's real date, shows the score, confidence, limiting signal and the signals that scored, offers the check-in when it is missing, and its header opens Recovery & load. Recovery Stats no longer recomputes with stale sleep; the wellness-only chart is renamed **Check-in score trend**. Tests: `readiness_snapshot`, `readiness_band`, `readiness_single_owner`, the Progress dashboard/registry/customize fixtures, and the Progress-hub browser check (score, empty check-in, `Progress · Today` chip, module off). |
 | PG11 | Filter and control honesty | `progress-dashboard.js`, `views/view-progress-hub.js`, `analytics.js`, `index.html`, `ui/customize.js` | A control must change the surface it claims, keep keyboard focus, and state what changed | DONE | The modality filter renders the other modality as a collapsed headline row (never a vanished band) and `expand-band` returns to All. Range/focus/grouping re-renders restore focus to the pressed chip and announce the change from a persistent `#analyticsAnnouncer` live region. “Nothing is logged yet” is gated on the composer's `hasAnyData`, so a weigh-in-only athlete no longer sees it above a real Body band. Share rows moved to `progressShareRows`/`NO_SHARE_BANDS` with a coverage guard; the dead `muscleLoadDetail` switch and unused `progressSectionVisible`/`showRunning` were removed. Tests: `progress_focus_collapse`, `progress_share_rows`, `progress_dispatch`, and browser assertions for collapse/expand, focus retention and announcements. |
+| PG12 | Body map ownership | `home/session-muscles.js`, `session-recap.js`, `home/body-heatmap.js` | One muscle-credit reducer; the map appears where a session is reviewed | DONE | `buildSessionMuscles` now uses `isValidWorkingSet` (warm-ups and invalid completed rows excluded), matching tonnage/analytics. The recap no longer keeps its own credit loop: the finish recap and History detail Summary render the same body map, and Breakdown keeps the bar list as the text alternative. Tests: `session_recap` (recap credits byte-match the map; strength Summary has a map, run-only does not) and `session_summary`. The relative-intensity legend/caption and the share-image map are PG15. |
 
 ### 16.6 Rules and acceptance
 
@@ -1455,6 +1456,7 @@ hub entry links to it (legacy deep link only).
 | P-F5 | **Fixed 25 Nov:** Back from a band detail carries `data-band-origin` and scrolls to that band after the hub renders. | `app.js`, `analytics.js`, `navigation.js` | Resolved | H4 / PG8 |
 | P-F6 | **Fixed 29 Nov:** readiness is a designated headline metric but had no Progress destination — Home's readiness row and check-in were the only entry points. It now has a today-scoped band (module-gated on Recovery), and Home/Progress/Recovery share one calculation. | `readiness.js`, `readiness-band.js`, `view-readiness.js`, `progress-sections.js` | Resolved | H4 / PG10 |
 | P-F7 | **Fixed 29 Nov:** the All / Strength / Endurance filter computed `collapsed` but the hub ignored it, so pressing it changed only `aria-pressed`. The other modality now collapses to one headline row and expands; range/focus changes keep keyboard focus and are announced. The empty lead no longer contradicts visible data. | `progress-dashboard.js`, `view-progress-hub.js`, `analytics.js`, `index.html` | Resolved | H4 / PG11 |
+| P-F8 | **Fixed 29 Nov:** the recap kept its own muscle-credit loop, so the Home body map and the recap's muscle bars could disagree (they used different set predicates). `buildSessionMuscles` is now the one reducer, and the recap/History Summary renders the same map. | `session-recap.js`, `session-muscles.js`, `body-heatmap.js` | Resolved | H4 / PG12 |
 
 ## 17. Workout logging (H3) and strength analytics (H4)
 
@@ -1771,6 +1773,23 @@ fixture. PL4/PL5 measurements are included; PL6–PL8 fill the rest as they land
 
 
 ## 23. Session log
+- **2026-11-29 — H4 PG12: the body map has one owner and appears where sessions are reviewed.**
+  - **The defect:** `session-recap.js` kept its own muscle-credit loop, so the
+    Home body map and the recap's muscle bars could disagree; they used different
+    set predicates. The finish recap and History detail showed only the bar list.
+  - **One owner:** `buildSessionMuscles` is now the only reducer and uses
+    `isValidWorkingSet` (warm-ups and invalid completed rows excluded). The recap
+    consumes it; the map, bars and analytics cannot drift.
+  - **Presence:** the recap/History Summary tab renders the same front/back body
+    map on the finish recap and every saved History detail; Breakdown keeps the
+    exact bar list as the text alternative.
+  - **Tests:** `session_recap` (recap credits byte-match the map; strength Summary
+    has a map; run-only does not) and `session_summary` stay green.
+  - Evidence: `npm test` 3,049 · `typecheck` · `smoke` · workout-history browser
+    check. The legend/caption honesty, per-region labels, tokens and the share
+    image are PG15.
+  - Next: PG13 period totals and the exercise drilldown controls.
+
 - **2026-11-29 — H4 PG11: the Progress controls stop lying, and the share card cannot drift.**
   - **The bug:** the All / Strength / Endurance filter computed `collapsed` but the
     hub never rendered it — pressing “Strength” changed only `aria-pressed`. A
