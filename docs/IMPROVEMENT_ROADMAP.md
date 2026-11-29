@@ -1776,7 +1776,122 @@ PL1/PL2 measurements are from `npm run plans:audit` at 390×844 with the §22.1
 fixture. PL4/PL5 measurements are included; PL6–PL8 fill the rest as they land.
 
 
+## 24. Tap map (N0–N7) and the Exercise library (EX0–EX4)
+
+**Status: ACTIVE (opened 29 Nov 2026).** Owner-directed: review every tappable
+screen and improve where a tap goes and what it shows. Runs alongside Plans
+(§22); the audit slices (N0/N1) change no product behaviour, and each fix is
+routed to the phase that owns the surface so there is still one active phase per
+surface.
+
+### 24.1 Measured problem
+
+The app reached **100 destination states** and **367 distinct tap intents**
+(`data-action` literals plus handler literals) with no single declaration of
+where a tap goes. Three defect classes shipped as a result:
+
+| Finding | Evidence | Severity |
+| --- | --- | --- |
+| A Home insight labelled "Load spiking…" opens `training-status`, which silently switches to **Recovery → Stats** — a different screen, no title change | `js/home/dashboard-model.js:347`, `js/analytics.js:1097` | **P1** |
+| **11 destinations** are reached by no control: `hybrid-score`, `load-focus`, `stress-balance`, `goal-progress`, `run-crossref`, `vdot`, `avg-pace`, `weekly-volume`, `strength-volume-trends`, `gym-performance`, `weekly-summary` | `js/navigation/destinations.js` `DECLARED_ORPHANS`, pinned by `tests/destination_registry.test.js` | P2 |
+| The retired Hybrid Score screen still renders live `open-analytics` links **to itself** | `js/brain/hybrid-score/ui.js:76,103` | P2 |
+
+`tap-audit-browser-check.mjs` counts taps in five flows, `touch-target-browser-check.mjs`
+measures 44px on twelve surfaces, and `progress-sections.js` proves a destination
+registry works — scoped to one tab. Nothing owned "where does a tap go and what
+does the destination say".
+
+### 24.2 Decisions
+
+- **Crawl scope:** every control that changes screen or opens a sheet is tapped
+  and classified. In-screen value controls (steppers, toggles) stay with the
+  existing tap-audit/touch-target checks.
+- **Sequencing:** N0/N1 are audit-only; fixes land in the owning phase.
+- **Probe safety:** `mutate`, `destructive` and `external` actions are declared
+  but never tapped by the crawler. A destructive probe would test the harness,
+  not the app.
+- **One owner:** `js/navigation/destinations.js` is the only declaration. Settings
+  and Progress registries are consumed by it, not copied.
+
+### 24.3 Defect taxonomy
+
+| Code | Defect | Test |
+| --- | --- | --- |
+| D1 | Dead tap — looks live, nothing happens in this state | crawler |
+| D2 | Silent tap — state changes with no confirmation | crawler |
+| D3 | Wrong destination — label promises one screen, another opens | crawler + registry alias |
+| D4 | Dead end — no Back, wrong Back label, Android Back exits | crawler |
+| D5 | Duplicate — two controls, one job on one screen | crawler |
+| D6 | Thin — the destination only repeats the caller | review |
+| D7 | No next step — no primary action, empty state with no way out | crawler + review |
+| D8 | Unknown affordance — no styling/copy saying what a tap does | crawler + review |
+| D9 | Silent truncation — a list claims to be complete but is capped with no continuation | unit + crawler |
+
+D9 is not hypothetical: the in-workout exercise picker prints **"500 exercises"**
+when the catalogue holds **5,712** (`js/workout/exercise-picker.js:74,134`, cap in
+`browseExercises`), and offers no way to see the rest except guessing a filter.
+
+### 24.4 Phases
+
+| # | Slice | Gate |
+| --- | --- | --- |
+| **N0a** ✅ 29 Nov | Destination registry + `data-action` ratchet | `tests/destination_registry.test.js`: every intent declared, every declaration exists, every observed `data-context`/`data-target`/`data-page` resolves, parents declared, owners exist, orphans pinned |
+| N0b | Crawler + pure classifier (`scripts/tap-map-browser-check.mjs`, `js/navigation/tap-map.js`), `--surface=` bounded | 100% of declared states at 390/320; destructive actions never probed; sheet close returns to the same screen |
+| N0c | Baseline (`docs/audit/tap-map.json`) + ranked defects | The three findings above reproduced; D1–D9 counts recorded |
+| N1 | Screen contract (title+scope, one answer, one primary action, honest empty state, correct Back) as registry data | One assertion per screen; fresh-athlete render; module-off unreachable |
+| N2–N6 | Fixes: Home/nav → cockpit/sheets → Plans (§22) → Progress → History/Settings/overlays | Each fix carries a browser assertion; §19.1 tap counts never regress |
+| N7 | Ratchets in `verify`/`browser:verify` | A new dead tap, silent cap, orphan or undeclared intent fails CI |
+
+**N0a evidence (29 Nov 2026):** `npm run verify` green — 3,126 tests (+11),
+typecheck, precache check, workflow check, theme guard, smoke. The registry holds
+100 destinations, 367 intents (31 navigate, 4 dynamic navigate, 47 sheet, 46
+dismiss, 15 destructive, 29 external, 195 mutate) and 11 pinned orphans.
+
+### 24.5 Exercise library (EX0–EX4) — §25
+
+Owner-directed: an exercise list like openGym's Library, which is a full
+destination (search + live count, Filters sheet with type/equipment chips, body
+part strip, equipment-profile facet, per-row personal best, "Create your own",
+progressive **Show more**, similar exercises on no match). openHybrid has the
+pieces — `browseExercises` over 5,712 entries, `searchExercises`, favourites,
+equipment profiles, `exerciseStatForName` — but the library exists **only as a
+modal inside a workout**.
+
+Decisions: **one screen**, pushed inside Train (same pattern as Plans Browse),
+reachable from a Train row and from the picker's "Browse all". The picker keeps
+its job (add/swap mid-session) and hands off. Progress's Main exercises keeps
+answering "how is the lift I train going"; the library answers "what can I do".
+
+| # | Slice | Gate |
+| --- | --- | --- |
+| **EX0** | Decisions + registry entry + **kill the silent 500 cap** | The picker states the true total and pages; D9 closed there |
+| EX1 | Library screen (`js/exercises/library-model.js` pure + view): search + live count, Filters sheet, muscle-group chips, equipment-profile facet, Create-your-own, favourites, 40-row paging | Fresh athlete, no-match → similar, paging reaches the end, DOM ≤1.35× baseline, one search index |
+| EX2 | Detail: your best, last performed, "Open in Progress", unreviewed honesty kept | Reuses `exerciseStatForName` + the Progress drilldown; no second PR calc |
+| EX3 | Integration: Train entry, picker handoff, add-to-today (duplicate refusal intact) | LG1 tap budgets unchanged |
+| EX4 | Ratchets: count honesty, paging, no new media | Tests pin 5,712 and the reviewed-core count |
+
+**Out of scope:** animations and any openGym media (Gym-visual licensed), copied
+openGym code (clean-room only, §20), promoting catalogue entries into the 157
+reviewed core, Ladders/community.
+
 ## 23. Session log
+- **2026-11-29 — N0a: every tap intent now has an owner.**
+  - **The gap:** 100 destination states and 367 tap intents with no single
+    declaration of where a tap goes. A Home insight silently jumped to
+    Recovery → Stats; 11 screens were reachable by no control; the retired
+    Hybrid Score screen still linked to itself.
+  - **One registry:** `js/navigation/destinations.js` declares every screen and
+    overlay (id, label, owner module, Back target, module gate, alias) and every
+    tap intent by category — navigate (31 fixed + 4 attribute-driven), sheet
+    (47), dismiss (46), destructive (15), external (29), mutate (195).
+  - **The ratchet:** `tests/destination_registry.test.js` reads source in both
+    directions (no undeclared control, no stale declaration), resolves every
+    observed `data-context`/`data-target`/`data-page`, checks parents, owners and
+    routes, and pins the 11 orphans in `DECLARED_ORPHANS` so the debt can only
+    shrink. A screen linking to itself is not an entry.
+  - **Evidence:** `npm run verify` green · 3,126 tests (+11).
+  - Next: N0b (the crawler) then N0c (the baseline), then EX0/EX1.
+
 - **2026-11-29 — H3 reminders: planned-day only, two slots, and an honest streak.**
   - **Reported defects:** a rest day was announced as training (the daily path
     returned from the briefing before its rest branch, the projection line was
