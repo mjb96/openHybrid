@@ -27,6 +27,9 @@ import kotlin.math.abs
  *   hasPermission()                   → Boolean (always true below Android 13)
  *   requestPermission(callbackId)     → void; resolves window.__notifCB[id]('true'|'false')
  *   showNotification(title, body, tag) → void
+ *   syncTrainingReminders(datesJson, hour, minute) → void
+ *   noteMorningPrompt(dateISO)        → void
+ *   lastReminderPromptDate()          → String ("" when none)
  */
 class NotifyBridge(
     private val context: Context,
@@ -106,8 +109,22 @@ class NotifyBridge(
         post(context, title, body, tag)
     }
 
-    // Background daily reminder scheduling (survives app close / screen off,
-    // unlike the JS setTimeout path). See ReminderScheduler.
+    // Background planned-date reminders (survive app close / screen off, unlike
+    // the JS setTimeout path). JS computes the dates; see ReminderScheduler.
+    @JavascriptInterface
+    fun syncTrainingReminders(datesJson: String, hour: Int, minute: Int) {
+        ReminderScheduler.sync(context, datesJson, hour, minute)
+    }
+
+    @JavascriptInterface
+    fun noteMorningPrompt(dateISO: String) {
+        ReminderScheduler.noteMorningPrompt(context, dateISO)
+    }
+
+    @JavascriptInterface
+    fun lastReminderPromptDate(): String = ReminderScheduler.lastPromptDate(context)
+
+    // Legacy fixed-time alarm retained for older JS bundles; `sync` cancels it.
     @JavascriptInterface
     fun scheduleDailyReminder(hour: Int, minute: Int) {
         ReminderScheduler.schedule(context, hour, minute)

@@ -1449,6 +1449,27 @@ server works.
   and `sessionSummary[day]` sidecars are owned by `js/workout/session-status.js`.
   Deliberate Finish marks the workout finished even below 100% plan adherence; deletion/
   discard clears both fields and blank or warm-up-only work cannot be finished as training.
+- Training reminders: `js/notifications/reminder-plan.js` is the ONE decision — a
+  reminder exists only for a PLANNED session that is not logged. A planned rest day
+  (including a session moved away), a finished/in-progress session and no plan are
+  silent; a session moved onto today is announced with its own day. It reads the
+  same `buildTodayCardModel` Home renders, never the weekday alone.
+  `js/notifications/budget.js` owns two device-local slots (`morning`, `evening`)
+  in `hybrid_notification_budget_v1`; the morning slot is shared by the daily
+  reminder and the missed-session catch-up, and the Android alarm date is merged
+  in, so a duplicate can only be a bug. `checkMissedWorkout` is called ONLY from
+  `initNotifications` in the app (the old second boot call is guarded by a test).
+  `settings.notificationsEnabled` gates every training prompt; fasting nudges and
+  the safety warning remain their own opt-ins. Android schedules one OS alarm per
+  planned date (`syncTrainingReminders`, `android/.../ReminderPlan.kt`), never a
+  fixed daily alarm; `noteMorningPrompt`/`lastReminderPromptDate` keep the OS and
+  JS slots in sync, and finish/discard/move/restore dispatch `app:training-changed`
+  (plus `session:finished`) to re-sync. A rest day is never a training prompt.
+  Streaks count SESSIONS: a planned rest day is neutral and today is pending until
+  logged (`computeStreak`, rest dates resolved through the activation timeline +
+  `scheduledDayForDate`); `js/brain/streak.js` spends no freeze on a rest day and
+  its earn tier reads the same rule. The resolver lives in `js/programs/resolve.js`
+  (leaf; `state.js` re-exports it).
 
 ## Roadmap Working Agreements
 Active goal: **Roadmap v2** (adopted 24 November 2026). Execute in order:
