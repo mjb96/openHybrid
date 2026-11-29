@@ -79,16 +79,6 @@ function quickStartHTML(actions) {
   </section>`;
 }
 
-function libraryHTML() {
-  return `<section class="tl-section" aria-labelledby="trainLibraryTitle">
-    <div class="tl-section__head">
-      <h3 id="trainLibraryTitle" class="tl-section__title">Exercises</h3>
-      <button type="button" class="tl-section__more" data-action="open-exercise-library">Browse all →</button>
-    </div>
-    <p class="tl-section__subtle">Every lift, how it is done and when you last trained it.</p>
-  </section>`;
-}
-
 function recentHTML(recent) {
   if (!recent?.length) return '';
   const row = recent[0];
@@ -120,6 +110,5 @@ export function renderTrainLanding(container, model) {
     ${weekRailHTML(model.week)}
     ${todayCardHTML(model.today, model.exercises, model.resumable)}
     ${quickStartHTML(model.quickStart)}
-    ${libraryHTML()}
     ${recentHTML(model.recent)}`;
 }

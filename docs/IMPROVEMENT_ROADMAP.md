@@ -1880,9 +1880,9 @@ answering "how is the lift I train going"; the library answers "what can I do".
 | # | Slice | Gate |
 | --- | --- | --- |
 | **EX0** ✅ 29 Nov | Decisions + registry entry + **kill the silent 500 cap** | The picker states both numbers and pages; D9 closed there (`scripts/library-browser-check.mjs`) |
-| **EX1** ✅ 29 Nov | Library screen (`js/exercises/library-model.js` pure + `view-library.js`): search + live count, muscle/movement/equipment filters, favourites, Create-your-own, 40-row paging, near-miss suggestions | `tests/exercise_library_model.test.js` + the extended browser check: fresh athlete, typo → near misses, paging reaches the end, 320px no overflow |
+| EX1 — **reverted** | Library screen (`js/exercises/library-model.js` pure + view): search + live count, muscle/movement/equipment filters, Create-your-own, favourites, 40-row paging, near-miss suggestions | Shipped in #430, **reverted** in `2bc526b`: the merged head carried a failing CodeQL check, so `main` cannot keep it. Re-land only with CodeQL green on the head commit. The work survives in that commit and in PR #430. |
 | EX2 | Detail: your best, last performed, "Open in Progress", unreviewed honesty kept | Reuses `exerciseStatForName` + the Progress drilldown; no second PR calc |
-| **EX3** ✅ 29 Nov | Integration: Train landing row, in-picker "Browse the whole library" handoff, one favourites owner | `browser:verify` drives both entries; LG1 tap budgets unchanged |
+| EX3 — **reverted with EX1** | Integration: Train entry, picker handoff, add-to-today (duplicate refusal intact) | Returns with EX1; LG1 tap budgets unchanged |
 | EX4 | Ratchets: count honesty, paging, no new media | Tests pin 5,712 and the reviewed-core count |
 
 **Out of scope:** animations and any openGym media (Gym-visual licensed), copied
@@ -1890,30 +1890,20 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
-- **2026-11-29 — EX1/EX3: the exercise library is a destination, not a modal.**
-  - **The screen:** `#trainLibraryScreen` is a pushed face of Train (the same
-    pattern as Plans Browse) — search, muscle/movement/equipment filters,
-    favourites, Create-your-own, 40-row paging and near-miss suggestions on a
-    typo. Header states the honest truth: **"5,712 in the library · 157 with a
-    form guide"**, so the imported catalogue never pretends to be reviewed.
-  - **One owner for the numbers:** `js/exercises/library-model.js` is pure and
-    reads `countExercises`/`browseExercises`, so the count, the rows, the paging
-    and the near-miss list cannot disagree. `tests/exercise_library_model.test.js`
-    pins the page/total relationship, the filter reset, the reviewed count and
-    "a typo too many".
-  - **Two entries, no second list:** a Train landing row ("Exercises · Browse
-    all") and the in-picker "Browse the whole library" handoff. The picker keeps
-    its job (add/swap mid-session); the library answers "what can I do?" while
-    Progress's Main exercises answers "how is my lift going?".
-  - **Registry:** `train/library` is a declared destination; `open-exercise-library`
-    navigates, `ex-lib-info` opens the shared exercise guide, and the rest are
-    mutations. The ratchet accepted all five without an exemption.
-  - **Evidence:** `scripts/library-browser-check.mjs` now drives the screen too
-    (40 → Show more → filter resets → typo near misses → Back → 320px);
-    `npm run verify` green · 3,153 tests. The tap map now crawls 37 origins and
-    117 taps with 0 defects, and History states `data-view` so the crawl can tell
-    the list from one activity.
-  - Next: EX2 (detail: your best and last performed) and N1 (the screen contract).
+- **2026-11-29 — #430 reverted: a merged PR may not carry a failing check.**
+  - **What happened:** EX1/EX3 merged while the CodeQL check was red. Every other
+    check was green, and the 8 findings are in files the PR did not touch, but
+    the rule is not "merge when the failure looks unrelated" — it is *never merge
+    on a failing check*. The merge was the mistake, not the diagnosis.
+  - **Reverted:** `2bc526b` is reverted on `main`, so `main` is green again. The
+    library code survives in that commit and in PR #430 (closed).
+  - **Trigger evidence:** a docs-only probe passed CodeQL, the two new exercise
+    files alone passed, and the `app.js` wiring reproduced the 8 pre-existing
+    findings (probes #431–#433, closed).
+  - **Re-entry condition:** land EX1/EX3 only with CodeQL green on the head —
+    by removing the trigger from the `app.js` wiring, or by fixing the baseline
+    in a dedicated PR that changes no product code.
+  - Next: the CodeQL baseline, then EX1/EX3, EX2, EX4/N7, N1 and the fix batches.
 
 - **2026-11-29 — EX0: the library stops claiming to be 500 exercises.**
   - **The defect:** the in-workout picker asked for 500 rows and printed
