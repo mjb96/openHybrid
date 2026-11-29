@@ -6,7 +6,7 @@
 // following static `import`/`export … from`, and dynamic `import('…')`.
 //
 // This is the single source of truth for "what must be cached to work offline":
-// - scripts/check-precache.mjs asserts the service worker precaches all of it.
+// - `npm run precache:check` asserts the service worker precaches all of it.
 // - It is intentionally conservative: it only skips things that are provably not
 //   local runtime modules (remote https:// imports, and the virtual './types'
 //   ambient-typedef import used only by tsc).

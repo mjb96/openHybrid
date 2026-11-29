@@ -8,7 +8,8 @@
 > Sections before §13 are the delivered capability/experience programme and
 > remain the evidence base.
 >
-> Restructured on **22 November 2026** into a **gated capability backlog**: the
+> Restructured on **22 November 2026** into a **gated capability backlog** (header
+> refreshed 29 November 2026; §13–§24 are the current programme): the
 > experience programme keeps its rules and its bar, and capability work is
 > sequenced underneath them. Each phase must pass the experience gates before
 > the next starts.
@@ -48,14 +49,14 @@ feature exists — it is done when the feature is as easy to use as the surfaces
 that already exist. This ordering is what stops a parity push from turning the
 app back into a list of features.
 
-## 2. Current state — 22 November 2026
+## 2. State at 22 November 2026 (snapshot)
 
 ### What is strong
 
 - The core training model is unusually capable: planned and one-off strength
   sessions, running, program activations, real calendar attribution, exercise
   history, bodyweight loading, swaps, supersets, timers, GPS, Health Connect,
-  backups, and sync protection.
+  backups, and import/restore guards.
 - The app has meaningful analytics rather than decorative charts: strength,
   running, recovery, load, readiness, exact workout evidence, and honest
   partial-week comparisons.
@@ -78,8 +79,8 @@ upgrade have landed:
   source filter, a calendar day sheet, exact detail, lossless editing
   (add/remove exercise and set), delete/undo, Repeat workout and Share workout.
 - **Progress** leads with the Pulse band (the selected week, streak and run/walk
-  split), then the eight bands — Balance, Muscles, Main exercises, Endurance,
-  Body, Fasting, Reports — with body measurements (14 tape sites, entered body
+  split), then the bands — Balance, Muscles, Main exercises, Endurance, Body,
+  Fasting, Reviews — with body measurements (14 tape sites, entered body
   fat and per-site trends) and Measures (dated weight/tape/body-fat/photo
   entries) behind Body. Calendar-week attribution is used throughout; the
   Training Report covers 30 days or 12 months; the exercise drilldown has a real
@@ -102,22 +103,25 @@ have since shipped — plate maths, per-set RPE, routine categories and filters,
 the year recap, and the body-composition record — so they are history, not
 current gaps.
 
-### Current gaps (revised 24 November)
+### Gaps at 24 November (superseded)
 
-The gaps that now drive the H phases:
+Each gap below was closed by the phase named beside it; this block is the
+pre-H1 baseline, not outstanding work.
 
-- **Settings and Profile.** Settings works, but it is a list of controls rather
+The gaps that drove the H phases:
+
+- **Settings and Profile** *(closed — §14)*. Settings works, but it is a list of controls rather
   than a designed information architecture: no profile card, no declarative
   registry, no search, and athlete-fit inputs are not owned in one place.
-- **Home.** The Today card does not preview the planned lifts with target and
+- **Home** *(closed — §15)*. The Today card does not preview the planned lifts with target and
   last-time numbers, and a planned day cannot be moved without editing the plan.
-- **Progress.** A trailing "More detail" footer holds destinations cut off from
+- **Progress** *(closed — §16)*. A trailing "More detail" footer holds destinations cut off from
   the question they answer, and the week/month/year recaps are reachable under
   several names. Band details do not yet own their extra charts.
-- **Strength analytics.** No stall detection, volume-vs-target per muscle,
+- **Strength analytics** *(closed — §16, §17)*. No stall detection, volume-vs-target per muscle,
   long-range e1RM trend, rep-range/intensity mix, PR timeline, muscle frequency
   or relative strength; "is this working?" is easier for a week than a year.
-- **Workout logging.** No reps-per-side model, no log-a-past-session flow, no
+- **Workout logging** *(closed — §17)*. No reps-per-side model, no log-a-past-session flow, no
   closed-app rest alert, no favourite exercises, and progression targets do not
   explain themselves.
 - **Foundation.** Large modules, CSS specificity and incomplete technique
@@ -147,7 +151,8 @@ when usability evidence contradicts them.
 4. **Plans** — current plan, recommendations, programme discovery, and builder.
 
 History is a first-class record destination reached from Home, Train and
-Progress. Profile and Settings stay behind the avatar.
+Progress. Profile and Settings open from the Home header gear (`#/settings`); the
+avatar is no longer a route.
 
 ### Home is a decision surface
 
@@ -621,7 +626,7 @@ Overview and Stats tabs (`weeklyReviewShareRows`); the calendar share card
 remains.
 
 **Gate evidence (continuous):** the current tree runs the full node suite,
-typecheck, smoke, precache/workflow gates and 48 real-browser checks. Each
+typecheck, smoke, precache/workflow gates and the full real-browser suite. Each
 polish slice adds its own evidence line in the session log.
 
 Share cards for progress charts and the calendar; performance with five years of
@@ -849,10 +854,10 @@ inventories and incident post-mortems are in `docs/ROADMAP_ARCHIVE.md`.
 | Training | Planned/one-off strength, running, set logging, timers, swaps, supersets, bodyweight modes, session completion, focused live-run surface |
 | History | Calendar \| List, search, provenance, source filter, day sheet, exact detail, lossless edit, delete/undo, repeat, share, save as routine |
 | Plans | 58-program catalogue, active plan first with one primary action and one search, fit-based recommendations with reasons, compare, details, timeline, editable copies, builder, routine list with Start and folders |
-| Exercises | 157 canonical exercises plus ~5,555 catalogue entries, 66 reviewed instruction sets, aliases, filters and details |
-| Progress | One range-driven dashboard of eight bands — Pulse, Balance, Muscles, Main exercises, Endurance, Body, Fasting, Reports — over calendar-week attribution, with Measures (dated weight/body fat/tape/photo entries, a single-site measurement explorer, compare and export) behind Body; exact evidence and the week-scoped detail screens it links into remain |
+| Exercises | 157 canonical exercises plus ~5,555 catalogue entries, 157 reviewed instruction sets (the whole core), aliases, filters and details |
+| Progress | One range-driven dashboard of eight bands — Pulse, Balance, Muscles, Main exercises, Endurance, Body, Fasting, Reviews — over calendar-week attribution, with Measures (dated weight/body fat/tape/photo entries, a single-site measurement explorer, compare and export) behind Body; exact evidence and the week-scoped detail screens it links into remain |
 | Data | Activity history, activation isolation, export/restore, CSV/FIT import, automatic backups, Android state mirror |
-| Quality | 2,664 node tests, typecheck, smoke, precache/workflow gates, 48 real-browser checks |
+| Quality | 3,146 node tests, typecheck, smoke, precache/workflow gates, 63 real-browser checks |
 
 ## 13. Roadmap v2 — active programme (H0–H4)
 
@@ -1316,7 +1321,7 @@ Part H flows do not regress.
 ### 16.1 What exists
 
 - One range-driven dashboard: **Pulse** (always the current calendar week), then
-  bands: Balance, Muscles, Main exercises, Endurance, Body, Fasting, Reports.
+  bands: Balance, Muscles, Main exercises, Endurance, Body, Fasting, Reviews.
   One range control, four chips. `Customize Progress` has per-band switches and
   keyboard reorder.
 - The four legacy domain cards were retired because they were a second
@@ -1788,7 +1793,8 @@ surface.
 
 The app reached **100 destination states** and **367 distinct tap intents**
 (`data-action` literals plus handler literals) with no single declaration of
-where a tap goes. Three defect classes shipped as a result:
+where a tap goes *(measured 27 Nov 2026; 98 destinations and 368 intents today —
+the Exercise library screen was reverted).* Three defect classes shipped as a result:
 
 | Finding | Evidence | Severity |
 | --- | --- | --- |
@@ -1860,8 +1866,9 @@ not noise):
 Recorded limitations, each honest rather than hidden:
 - sheet identity is not mapped to a destination id, so a sheet that opens is
   clean by definition (N1 maps the roots);
-- the newly pushed library screen is not yet crawled as an origin (the lazy
-  import needs the crawler's `openOrigin` to wait for it — tracked for N1);
+- the Exercise library screen is not on `main` (EX1/EX3 blocked); when it returns
+  it must be added as a crawler origin (the lazy import needs `openOrigin` to wait
+  for it);
 - the Home `training-status` insight only renders with a load warning, so the
   fixture does not exercise it (it stays a P1 in §24.1 until the load case is
   added to the fixture).
@@ -1896,6 +1903,9 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+
+*(Numbered 23 but kept last: §21 was retired and §24 was appended before it. Do
+not renumber — this heading is referenced across `AGENTS.md` and the log itself.)*
 - **2026-11-29 — EX1/EX3: second attempt, still blocked on CodeQL.**
   - **Hypothesis tested:** that the static import in `app.js` put the screen on the
     boot graph and caused the eight findings. The screen now loads through a

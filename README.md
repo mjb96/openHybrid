@@ -122,8 +122,8 @@ session log live in [`docs/IMPROVEMENT_ROADMAP.md`](docs/IMPROVEMENT_ROADMAP.md)
 | Offline | Service worker + generated precache manifest |
 | Local data | `localStorage` for app state, IndexedDB for GPS routes and photos; Android adds an app-private atomic file mirror |
 | Native | Kotlin Android WebView shell, `minSdk 26`, `targetSdk 36` |
-| Verification | `node --test`, TypeScript checking of JSDoc-annotated JS, 61 Playwright browser checks |
-| Runtime | Node.js 20+ for tooling |
+| Verification | `node --test`, TypeScript checking of JSDoc-annotated JS, 63 Playwright browser checks |
+| Runtime | Node.js 20–22 for tooling (`>=20 <23`) |
 
 ## Architecture
 
@@ -149,7 +149,7 @@ allowlisted web root, staged by `scripts/stage-web-root.mjs`.
 | --- | --- |
 | `npm test` | Node unit tests |
 | `npm run verify` | Type check, precache check, workflow gates, unit tests, smoke render |
-| `npm run browser:verify` | 61 Playwright product checks (parallel, 180 s per-check kill with one timeout retry; `-- --serial` to debug) |
+| `npm run browser:verify` | 63 Playwright product checks (parallel, 180 s per-check kill with one timeout retry; `-- --serial` to debug) |
 | `npm run perf:baseline` | Boot performance and bounded-DOM baseline |
 | `npm run precache:gen` | Regenerate the service-worker precache manifest |
 
@@ -160,8 +160,9 @@ for every pull request.
 ## Android build
 
 The Android project is built in CI with JDK 17 and Gradle 8.13. The Gradle
-wrapper is intentionally not committed; see
-[`docs/versioning.md`](docs/versioning.md) for the one-time local setup.
+wrapper is not committed (CI uses `gradle/actions/setup-gradle`);
+[`docs/versioning.md`](docs/versioning.md) covers the optional one-time local
+restore.
 
 ```bash
 # Stage only the production web assets into the APK.

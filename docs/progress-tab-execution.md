@@ -1,11 +1,16 @@
 # Progress tab — execution plan
 
-**Status:** work order. Ready to execute — all four blocking decisions are settled (§8).
+**Status: delivered** (2026-11-26). This is the work order that produced the
+Progress bands; it is kept as the contract record, not as outstanding work.
 **Date:** 2026-11-23
 **Design source of truth:** `docs/progress-tab-plan.md` (hierarchy, display spec, invariants).
 **This document:** module contracts, task breakdown, verification per task, commit boundaries.
 
-Nothing here is production code. It is the layer the design doc was missing: what to write, in what order, and how to prove each step.
+It was the layer the design doc was missing: what to write, in what order, and
+how to prove each step. Test filenames below are the **planned** names; the
+shipped equivalents are `tests/customize_progress_catalogue.test.js`,
+`tests/fasting_band.test.js`, `tests/migrations.test.js`,
+`tests/photos_library.test.js` and the running-analytics suite.
 
 ---
 
@@ -15,10 +20,10 @@ Nothing here is production code. It is the layer the design doc was missing: wha
 | --- | --- |
 | Product decisions (FOSS/ungated, photos in scope, warm-ups excluded, walks separate, Pulse+Balance hideable) | ✅ decided |
 | Design (8 bands, display language, states, customisation, gating matrix) | ✅ in the plan doc |
-| Module contracts | ❌ missing → §2 |
-| Task breakdown + order | ❌ missing → §4 |
-| Per-task verification | ❌ missing → §4 |
-| Commit boundaries | ❌ missing → §5 |
+| Module contracts | ✅ defined in §2 |
+| Task breakdown + order | ✅ defined in §4 |
+| Per-task verification | ✅ defined in §4 |
+| Commit boundaries | ✅ defined in §5 |
 
 **Decisions:** all four blockers are settled (2026-11-23) — see §8. P1 is unblocked and nothing in this document is waiting on a product call except the desktop-layout scope in plan §14.
 
@@ -35,7 +40,7 @@ npm run verify                           # typecheck + precache:check + workflow
 ```
 
 After any new **JS** file: nothing extra — `scripts/gen-precache.mjs` walks the import graph from `js/app.js`.
-After any new **CSS** file or `<link>`: **`scripts/gen-precache.mjs` has a hardcoded `CORE` array** (line ~30) that lists every stylesheet. Adding `css/progress.css` to the page without adding it to `CORE` leaves the sheet uncached, and `precache:check` will not catch it because the file is not in the expected set either. So: add the path to `CORE`, then `npm run precache:gen`, then commit both.
+After any new **CSS** file or `<link>`: **`scripts/gen-precache.mjs` has a hardcoded `CORE` array** (line 32) that lists every stylesheet. Add the path to `CORE`, then `npm run precache:gen`, then commit both. `tests/precache_manifest.test.js` fails if a linked stylesheet is not precached, so a miss is caught in CI as well as offline.
 
 Per phase: `npm run browser:verify` (or `-- --serial` while debugging), and before a PR `npm run preflight`.
 

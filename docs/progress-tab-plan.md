@@ -1,6 +1,9 @@
 # Progress tab — Hevy-feature parity for a FOSS app
 
-**Status:** plan only. No production code written.
+**Status: delivered** (P1–P8b, 2026-11-26). Kept as the design source of truth for
+the Progress hierarchy and display rules; the execution record is
+`docs/progress-tab-execution.md` and the live status is
+`docs/IMPROVEMENT_ROADMAP.md` §16.
 **Date:** 2026-11-23
 **Product direction:** openHybrid is AGPL-3.0 FOSS. **Nothing is gated, ever.** Every Hevy *Pro* feature is a baseline feature here.
 

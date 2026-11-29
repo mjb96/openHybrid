@@ -69,11 +69,12 @@ reachable by trusted code. Defence-in-depth applied on top:
 - `tests/state_mirror.test.js` covers the JS restore decision and bridge protocol;
   `android/app/src/test/.../StateMirrorSafeTest.kt` covers atomic replacement,
   backup fallback and clearing of the app-private mirror.
-- `scripts/check-precache.mjs` / `tests/precache_manifest.test.js` prove the
+- `npm run precache:check` (`scripts/gen-precache.mjs --check`) and
+  `tests/precache_manifest.test.js` prove the
   offline bundle is complete (no privileged screen silently fetches remote JS).
 - `tests/csp_vendored_runtime.test.js` proves `script-src 'self'`, checks the
   vendored runtime, and rejects CDN/remote-JS entries in the service worker.
-- Manual device checks in `docs/android-device-checklist.md` remain required to
+- Manual device checks in the six `docs/android-*-device-checklist.md` files remain required to
   confirm external-link routing and GPS/Health/notification/export/backup
   behaviour on the signed candidate.
 
