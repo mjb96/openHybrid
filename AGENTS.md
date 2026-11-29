@@ -1,5 +1,7 @@
 # openHybrid — Codex Working Brief
 
+*Last reconciled: 2026-11-30.*
+
 openHybrid is a hybrid strength + running PWA (~87k lines of app JS ES modules,
 plus ~11k vendored; ~21k CSS; service-worker PWA). This file is auto-loaded every
 session.
@@ -134,6 +136,13 @@ session.
   A partial cross-tab payload never resets an absent key (absence means
   unchanged), and `applySyncedSettings` repaints theme/palette/text-size/motion
   when another tab changed them.
+- Doc ratchets: `tests/doc_facts.test.js` derives the browser-check count,
+  tap-intent count, reviewed-core count and catalogue total from their owners and
+  fails when `AGENTS.md`/`CLAUDE.md`/`README.md`/the roadmap disagree;
+  `tests/doc_links.test.js` resolves every path the entry docs name, with an
+  explicit `DELIBERATE` map for files that are deliberately gone (removed
+  modules, the blocked EX1 branch). Never add a count to a doc that has no
+  generator — point at `npm test` / the runner instead.
 - Navigation ownership (roadmap §24 / N0a): `js/navigation/destinations.js` is the
   ONE declaration of every screen and overlay (id, label, owning module, Back
   parent, module gate, alias, root/flow) and of every tap intent by category —

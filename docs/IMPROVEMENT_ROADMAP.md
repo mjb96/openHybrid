@@ -1,6 +1,6 @@
 # openHybrid Product Improvement Roadmap
 
-> Product and engineering source of truth.
+> Product and engineering source of truth. **Last reconciled: 2026-11-30.**
 >
 > **Roadmap v2 adopted 24 November 2026.** The active programme is §13:
 > **H0 verify → H1 Settings and Profile → H2 Home → H3 workout logging →
@@ -9,7 +9,7 @@
 > remain the evidence base.
 >
 > Restructured on **22 November 2026** into a **gated capability backlog** (header
-> refreshed 29 November 2026; §13–§24 are the current programme): the
+> refreshed 30 November 2026; §13–§24 are the current programme): the
 > experience programme keeps its rules and its bar, and capability work is
 > sequenced underneath them. Each phase must pass the experience gates before
 > the next starts.
@@ -857,7 +857,7 @@ inventories and incident post-mortems are in `docs/ROADMAP_ARCHIVE.md`.
 | Exercises | 157 canonical exercises plus ~5,555 catalogue entries, 157 reviewed instruction sets (the whole core), aliases, filters and details |
 | Progress | One range-driven dashboard of eight bands — Pulse, Balance, Muscles, Main exercises, Endurance, Body, Fasting, Reviews — over calendar-week attribution, with Measures (dated weight/body fat/tape/photo entries, a single-site measurement explorer, compare and export) behind Body; exact evidence and the week-scoped detail screens it links into remain |
 | Data | Activity history, activation isolation, export/restore, CSV/FIT import, automatic backups, Android state mirror |
-| Quality | 3,146 node tests, typecheck, smoke, precache/workflow gates, 63 real-browser checks |
+| Quality | The full node suite (`npm test`), typecheck, smoke, precache/workflow gates, 63 real-browser checks |
 
 ## 13. Roadmap v2 — active programme (H0–H4)
 

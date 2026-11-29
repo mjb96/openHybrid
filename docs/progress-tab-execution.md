@@ -9,7 +9,7 @@ Progress bands; it is kept as the contract record, not as outstanding work.
 It was the layer the design doc was missing: what to write, in what order, and
 how to prove each step. Test filenames below are the **planned** names; the
 shipped equivalents are `tests/customize_progress_catalogue.test.js`,
-`tests/fasting_band.test.js`, `tests/migrations.test.js`,
+`tests/fasting_band.test.js`, `tests/state_migrations.test.js`,
 `tests/photos_library.test.js` and the running-analytics suite.
 
 ---
