@@ -1848,14 +1848,20 @@ typecheck, precache check, workflow check, theme guard, smoke. The registry hold
 dismiss, 15 destructive, 29 external, 195 mutate) and 11 pinned orphans.
 
 **N0b/N0c evidence (29 Nov 2026):** `npm run tap:map` crawls 35 origins and
-probes 103 taps at 390px with **0 defects**; the classifier has 14 unit tests.
+probes 153 taps at 390px. Two findings stand open (they are the audit working,
+not noise):
+- `progress/year-review` → a day cell with no training records a **dead tap**
+  (D1): the calendar invites a tap and nothing answers. Fix in the Year review
+  surface (N2 batch).
+- `progress/strength` → a previous-session row lands on the **History list**
+  rather than the activity it names (D3): the detail view is a mode of the same
+  screen and the row does not select it. Fix with the History work (N6).
+
 Recorded limitations, each honest rather than hidden:
 - sheet identity is not mapped to a destination id, so a sheet that opens is
   clean by definition (N1 maps the roots);
-- settings detail rows were `unclickable` under the crawl's scroll position —
-  a harness limitation, not a product finding;
-- the alias redirect (`recovery-score` → Recovery) is recorded as a redirect,
-  not a defect: whether the *entry* is labelled honestly is a review question;
+- the newly pushed library screen is not yet crawled as an origin (the lazy
+  import needs the crawler's `openOrigin` to wait for it — tracked for N1);
 - the Home `training-status` insight only renders with a load warning, so the
   fixture does not exercise it (it stays a P1 in §24.1 until the load case is
   added to the fixture).
@@ -1880,9 +1886,9 @@ answering "how is the lift I train going"; the library answers "what can I do".
 | # | Slice | Gate |
 | --- | --- | --- |
 | **EX0** ✅ 29 Nov | Decisions + registry entry + **kill the silent 500 cap** | The picker states both numbers and pages; D9 closed there (`scripts/library-browser-check.mjs`) |
-| EX1 — **reverted** | Library screen (`js/exercises/library-model.js` pure + view): search + live count, muscle/movement/equipment filters, Create-your-own, favourites, 40-row paging, near-miss suggestions | Shipped in #430, **reverted** in `2bc526b`: the merged head carried a failing CodeQL check, so `main` cannot keep it. Re-land only with CodeQL green on the head commit. The work survives in that commit and in PR #430. |
+| **EX1** — blocked | Library screen (`js/exercises/library-model.js` pure + view): search + live count, muscle/movement/equipment filters, Create-your-own, favourites, 40-row paging, near-miss suggestions | Built twice (#430, then #435 with the screen loaded on demand). Both hit the **same eight pre-existing CodeQL findings**, so neither could stay on `main`. Blocked on the baseline decision in the session log. Work preserved on `ex1/library-lazy` and in `2bc526b`. |
 | EX2 | Detail: your best, last performed, "Open in Progress", unreviewed honesty kept | Reuses `exerciseStatForName` + the Progress drilldown; no second PR calc |
-| EX3 — **reverted with EX1** | Integration: Train entry, picker handoff, add-to-today (duplicate refusal intact) | Returns with EX1; LG1 tap budgets unchanged |
+| **EX3** — blocked with EX1 | Integration: Train entry, in-picker "Browse the whole library" handoff, one favourites owner | Returns with EX1; LG1 tap budgets unchanged |
 | EX4 | Ratchets: count honesty, paging, no new media | Tests pin 5,712 and the reviewed-core count |
 
 **Out of scope:** animations and any openGym media (Gym-visual licensed), copied
@@ -1890,6 +1896,27 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-11-29 — EX1/EX3: second attempt, still blocked on CodeQL.**
+  - **Hypothesis tested:** that the static import in `app.js` put the screen on the
+    boot graph and caused the eight findings. The screen now loads through a
+    dynamic `import()` (cached module, async handlers), the boot graph is
+    unchanged, and `scripts/module-graph.mjs` still precaches it.
+  - **Result:** CodeQL reports the **same eight** alerts. The hypothesis was
+    wrong; the trigger is not the import mechanism.
+  - **Not merged.** PR #435 is closed; the branch `ex1/library-lazy` keeps the
+    work. `main` stays green.
+  - **What must happen first:** a baseline decision — extend
+    `.github/codeql/extensions/openhybrid-js-models` to cover the trusted HTML
+    builders those five files use (`statCard`, `renderInsightsHTML`, the profile
+    hero), or dismiss the eight as false positives in the security UI with a
+    written justification. Both are owner decisions; neither is a line-level
+    suppression in unrelated files.
+  - **Tap map, still worth keeping:** 35 origins / 153 taps and two real findings
+    recorded in §24.4 (a dead day cell in Year review; a History row that opens
+    the list instead of the activity).
+
+- **2026-11-29 — #430 reverted: a merged PR may not carry a failing check.**
+
 - **2026-11-29 — #430 reverted: a merged PR may not carry a failing check.**
   - **What happened:** EX1/EX3 merged while the CodeQL check was red. Every other
     check was green, and the 8 findings are in files the PR did not touch, but
