@@ -84,7 +84,6 @@ import {
 } from './workout.js';
 
 import { startWorkoutTimer, dismissRestTimer, toggleRestPause, checkActiveTimerOnLoad, restoreRestTimer } from './timers.js';
-import { openExerciseDetail } from './exercises/detail.js';
 import { closeSwapModal, toggleExerciseFavourite } from './workout/exercise-picker.js';
 import { paintLibrary, emptyLibraryFilters } from './exercises/view-library.js';
 import { releaseWorkoutWakeLock, initWorkoutWakeLock } from './workout/keep-awake.js';
@@ -1523,7 +1522,6 @@ document.addEventListener('click', (e) => {
     openExerciseLibrary();
   }
   else if (action === 'ex-lib-more') { _libraryFilters.page += 1; renderTrainLibrary(); }
-  else if (action === 'ex-lib-info') openExerciseDetail(target.getAttribute('data-exname'));
   else if (action === 'ex-lib-favourite') {
     if (toggleExerciseFavourite(target.getAttribute('data-exname'))) renderTrainLibrary();
   }

@@ -334,7 +334,6 @@ export const SHEET_ACTIONS = Object.freeze({
   'rate-program': 'sheet/rating',
   'open-activities-day': 'history/day',
   'history-calendar-day': 'history/day',
-  'ex-lib-info': 'sheet/exercise-detail',
 });
 
 /** @type {ReadonlyArray<string>} */

@@ -54,7 +54,7 @@ function rowHTML(state, item) {
     ? `${equipmentLabel(item.equipment?.[0] || '') || '—'} · ${(item.movement || '').replaceAll('_', ' ')}`
     : 'Custom exercise';
   return `<div class="el-exercise-row">
-    <button type="button" class="el-chip tactile-scale" data-action="ex-lib-info" data-exname="${escapeHtml(name)}">
+    <button type="button" class="el-chip tactile-scale" data-action="el-info" data-exname="${escapeHtml(name)}">
       <span class="el-chip-copy"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(meta)}</small></span>${bestLabel(state, name)}
     </button>
     ${favouriteStarHTML(state, name)}
