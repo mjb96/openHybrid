@@ -1,7 +1,8 @@
 # openHybrid — Codex Working Brief
 
-openHybrid is a hybrid strength + running PWA (~55k lines vanilla JS ES modules, no
-framework; ~15k CSS; service-worker PWA). This file is auto-loaded every session.
+openHybrid is a hybrid strength + running PWA (~87k lines of app JS ES modules,
+plus ~11k vendored; ~21k CSS; service-worker PWA). This file is auto-loaded every
+session.
 
 ## License
 - **AGPL-3.0-only** (`LICENSE`), copyright the openHybrid contributors. Third-party notices
@@ -15,7 +16,7 @@ framework; ~15k CSS; service-worker PWA). This file is auto-loaded every session
 - `npm run typecheck` — tsc over jsconfig
 - `npm run smoke` — scripts/smoke.mjs (jsdom import + home render)
 - `npm run icons:gen` — regenerate PWA/Android icons from `assets/brand/icon.svg`
-- `npm run browser:verify` — 61 real-Chromium product checks through a parallel
+- `npm run browser:verify` — 63 real-Chromium product checks through a parallel
   worker pool (3 workers by default; `-- --serial` for one-at-a-time debugging,
   `-- --concurrency=N` to pin workers, `-- --timeout=N` for the 180 s per-check
   kill, `-- --retries=N` for the default single retry after a timeout)
@@ -138,7 +139,7 @@ framework; ~15k CSS; service-worker PWA). This file is auto-loaded every session
   parent, module gate, alias, root/flow) and of every tap intent by category —
   navigate / sheet / dismiss / destructive / external / mutate.
   `tests/destination_registry.test.js` reads shipped source in both directions, so
-  an undeclared `data-action` fails (there are 367 today), as does a stale
+  an undeclared `data-action` fails (there are 368 today), as does a stale
   declaration, an unresolvable `data-context`/`data-target`/`data-page`, a missing
   owner file, a parent that is not a declared destination, or a destination no
   control reaches. Unreachable screens are pinned in `DECLARED_ORPHANS` (11) and
@@ -1295,8 +1296,8 @@ server works.
   it). `liftTarget` therefore inherits the model from `sourceProgramId` at READ time
   (`withInheritedProgressionModel`, `js/engine.js`) — nothing stored is rewritten, and
   an unauthored swapped-in lift still falls through.
-- Workout modules: `js/workout.js` (~2,660 lines) is imported ONLY by `js/app.js`,
-  which wires 22 of its exports. Exercise selection lives in
+- Workout modules: `js/workout.js` (~2,690 lines) is imported ONLY by `js/app.js`,
+  which imports its public surface. Exercise selection lives in
   `js/workout/exercise-picker.js`, the confirm-reset flow in
   `js/workout/clear-log.js`, and cockpit run rendering/manual persistence in
   `js/workout/run-logging.js`; row addition/removal, removal Undo, set type/RIR,
@@ -1487,7 +1488,8 @@ Active goal: **Roadmap v2** (adopted 24 November 2026). Execute in order:
 **H0 verify/audit → H1 Settings and Profile → H2 Home → H3 workout logging →
 H4 Progress and strength analytics.** Settings and Profile come first. Strength
 first; running is deferred while the owner is not running — do not build running
-features and do not regress what exists. H5–H8 are queued; Android public-beta
+features and do not regress what exists. H5 shipped 26 Nov (Block Review + the
+gated Deload week); H6–H8 are queued; Android public-beta
 work and the native H8 surfaces (L14 live activity, S10 widgets) are parked, not
 cancelled. iOS/Capacitor and any billing/paywall remain explicitly deferred.
 
@@ -1515,7 +1517,8 @@ architecture, never Apple assets, icons or wording.
 
 ### Operating rules
 - Security and data-safety first. Never ship a change that could leak or lose user
-  data. When touching sync, add backups/guards *before* changing behavior.
+  data. When touching import, restore or the Android mirror, add backups/guards
+  *before* changing behavior.
 - Don't assume — read the actual code before changing it. If a fact here is wrong, fix
   this file.
 - Verify by running things. Never report as working what you haven't run; if tests

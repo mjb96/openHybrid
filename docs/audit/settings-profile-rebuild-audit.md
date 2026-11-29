@@ -1,7 +1,8 @@
 # Settings & Profile rebuild — Phase 0 audit
 
 **Date:** 25 November 2026  
-**Status:** Phase 0 complete — **awaiting approval of the mapping before any UI work**  
+**Status: delivered** (2026-11-27). Phase 0 evidence for the rebuild that shipped
+as `js/settings/*`; kept as the audit record.  
 **Scope:** every stored setting, every profile field, every entry point to Profile/Settings, and the proposed §14-style IA. No product code was changed.
 
 **Evidence base:** `js/state.js` defaults, `js/settings/registry.js` (48 descriptors), `index.html` settings markup, `js/settings.js`, `js/onboarding.js`, `js/athlete-profile.js`, `js/profile-stats.js`, `js/modules.js`, `js/equipment-profiles.js`, `js/ui/customize.js`, `js/notifications.js`, `js/timers.js`, `js/theme.js`, `js/ui/motion.js`.

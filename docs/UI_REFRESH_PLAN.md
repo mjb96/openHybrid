@@ -1,6 +1,9 @@
 # UI refresh plan — openHybrid
 
-**Status:** in progress — Midnight palette, Home/Progress card customization, Settings tabs/search, saved-activity editing and the simplified Plans surface have shipped.
+**Status:** delivered (2026-11-27) — Midnight palette, Home/Progress card
+customization, Settings tabs/search, saved-activity editing and the simplified
+Plans surface all shipped. Kept as the design record; see
+`docs/IMPROVEMENT_ROADMAP.md` for the current phase.
 **Goal:** make openHybrid feel like one coherent, modern training app — closer to openGym’s calm, card-based design language — without copying its AGPL code, changing the vanilla-JS stack, or risking training data.
 
 ## Design direction
@@ -148,7 +151,7 @@ Each phase is one PR (or two if a batch is large). No phase changes the storage 
 
 ## Verification
 
-- Existing 36 browser checks stay green; add one per migrated surface.
+- The existing browser suite stays green; add one per migrated surface.
 - Theme matrix: dark/light/system × every palette × 3 accents at 320/390/412 px.
 - AA contrast for text and 3:1 for UI; 44 px targets; 200% text; safe areas.
 - Performance baseline unchanged (first paint < 3000 ms, bounded DOM).

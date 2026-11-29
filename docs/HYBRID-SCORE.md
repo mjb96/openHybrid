@@ -1,10 +1,13 @@
 # Hybrid Score™ — Design & Implementation Spec
 
-**The signature feature of openHybrid.** One number, updated daily, that answers:
+**The composite score.** One number, updated daily, that answers:
 *"How well am I progressing as a hybrid athlete — and what should I do about it today?"*
 
-Status: **design + engine implemented** (this doc is the source of truth for the model).
-Engine: `js/brain/hybrid-score/` (pure, tested). UI: Home hero gauge + Insights detail.
+Status: **engine only** — the computation is retained for the morning briefing and
+notifications. The Home gauge, Progress card, share entry and onboarding reveal are
+retired (roadmap §16; `AGENTS.md` "Hybrid Score is no longer a Progress
+destination"). This doc owns the **maths**, not the product status.
+Engine: `js/brain/hybrid-score/` (pure, tested).
 
 ---
 
