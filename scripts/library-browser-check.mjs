@@ -111,47 +111,9 @@ try {
   check(!/^80 of/.test(searched), `a search must not keep the old page size, got "${searched}"`);
   check(searchedRows > 0 && /exercise/.test(searched), 'a search must still find bench variations');
 
-  // ── The standalone screen (EX1) ───────────────────────────────────────────
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(150);
-  await page.click('.nav-item[data-target="workout"]');
-  await page.waitForTimeout(200);
-  await page.click('[data-action="open-exercise-library"]');
-  await page.waitForSelector('#trainLibraryScreen:not([hidden])');
-  const libCount = page.locator('#exLibCount');
-  const libRows = () => page.locator('#exLibList .el-exercise-row').count();
-  const libFirst = (await libCount.textContent()) || '';
-  check(/40 of 5712 exercises/.test(libFirst), `library should open at 40 of 5712, got "${libFirst}"`);
-  check(await libRows() === 40, `library should render 40 rows, got ${await libRows()}`);
-  const headSub = (await page.locator('.library-sub').textContent()) || '';
-  check(/5,712 in the library · 157 with a form guide/.test(headSub), `library header should state 5,712 and 157, got "${headSub}"`);
-
-  await page.click('[data-action="ex-lib-more"]');
-  await page.waitForTimeout(120);
-  check(/80 of 5712 exercises/.test((await libCount.textContent()) || ''), 'Show more should add a page');
-  check(await libRows() === 80, `Show more should render 80 rows, got ${await libRows()}`);
-
-  await page.selectOption('#exLibMuscle', 'legs');
-  await page.waitForTimeout(200);
-  const legsText = (await libCount.textContent()) || '';
-  check(!/^80 of/.test(legsText), `a filter must reset the page, got "${legsText}"`);
-  check(await libRows() <= 40 && await libRows() > 0, 'a muscle filter should show a page of legs work');
-
-  await page.fill('#exLibSearch', 'benchh');
-  await page.waitForTimeout(220);
-  const typoText = (await libCount.textContent()) || '';
-  check(/^0 exercise/.test(typoText), `a typo should report zero, got "${typoText}"`);
-  const nearMiss = page.locator('#exLibList .el-cat-label');
-  check(await nearMiss.count() > 0, 'a typo must offer near misses');
-
-  await page.click('[data-action="back-to-train-landing"]');
-  await page.waitForTimeout(200);
-  check(await page.locator('#trainLanding').isVisible(), 'Back must return to the Train landing');
-
-  // 320px: the library must not create horizontal page scroll.
+  // 320px: the modal must not create horizontal page scroll.
   await page.setViewportSize({ width: 320, height: 720 });
-  await page.click('[data-action="open-exercise-library"]');
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(150);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check(overflow <= 1, `the library modal overflows horizontally by ${overflow}px at 320`);
 

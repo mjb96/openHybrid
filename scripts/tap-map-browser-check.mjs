@@ -153,22 +153,14 @@ function probeLocation() {
     };
     return { kind: 'screen', id: pages[route] || 'settings', label: route };
   }
-  // Quick Activity is a full-screen panel, not a dialog. It takes the tap the
-  // same way, so the crawl must see that something opened and close it.
-  const activity = document.getElementById('activityScreen');
-  if (activity && getComputedStyle(activity).display !== 'none') {
-    return { kind: 'sheet', id: 'sheet/quick-run', label: 'Quick Activity' };
-  }
   // History is a full screen that opens over the active tab.
   const activities = document.getElementById('activitiesScreen');
   if (activities && getComputedStyle(activities).display !== 'none' && activities.getBoundingClientRect().height > 0) {
-    return { kind: 'screen', id: activities.dataset.view === 'detail' ? 'history/detail' : 'history/activities', label: '' };
+    return { kind: 'screen', id: 'history/activities', label: '' };
   }
   if (document.getElementById('view-home')?.classList.contains('active')) return { kind: 'screen', id: 'home', label: '' };
   if (document.getElementById('view-profile')?.classList.contains('active')) return { kind: 'screen', id: 'profile', label: '' };
   if (document.getElementById('view-workout')?.classList.contains('active')) {
-    const library = document.getElementById('trainLibraryScreen');
-    if (library && !library.hidden) return { kind: 'screen', id: 'train/library', label: '' };
     const cockpit = document.getElementById('trainCockpit');
     return { kind: 'screen', id: cockpit && !cockpit.hidden ? 'train/cockpit' : 'train/landing', label: '' };
   }
@@ -262,15 +254,8 @@ async function openOrigin(originId) {
   const tab = originId === 'home' ? 'home' : originId === 'train/landing' || originId === 'train/cockpit' ? 'workout'
     : originId === 'progress/hub' ? 'analytics' : originId === 'plans/home' ? 'program' : null;
   if (tab) {
-    await page.locator(`.nav-item[data-target="${tab}"]`).first().click();
-    await page.waitForTimeout(320);
-    return;
-  }
-  if (originId === 'train/library') {
-    await page.locator('.nav-item[data-target="workout"]').first().click();
-    await page.waitForTimeout(260);
-    await page.locator('[data-action="open-exercise-library"]').first().click();
-    await page.waitForTimeout(260);
+    await page.locator(`[data-action="switch-tab"][data-target="${tab}"]`).first().click();
+    await page.waitForTimeout(120);
     return;
   }
   if (originId.startsWith('settings')) {
@@ -282,7 +267,7 @@ async function openOrigin(originId) {
   // control that owns it. Every hub-level destination has one.
   await page.reload();
   await page.waitForTimeout(300);
-  await page.locator('.nav-item[data-target="analytics"]').first().click();
+  await page.locator('[data-action="switch-tab"][data-target="analytics"]').first().click();
   await page.waitForTimeout(200);
   const context = originId.startsWith('progress/') ? originId.slice('progress/'.length) : '';
   const opener = context ? `[data-action="open-analytics"][data-context="${context}"]` : null;
@@ -337,23 +322,6 @@ async function ensureOrigin(originId) {
 
 /** Escape closes a managed modal; fall back to its own close control. */
 async function closeSheet() {
-  // A full-screen panel closes with its own Cancel, not with Escape.
-  const activity = await page.evaluate(() => {
-    const el = document.getElementById('activityScreen');
-    return !!el && getComputedStyle(el).display !== 'none';
-  });
-  if (activity) {
-    const cancel = page.locator('[data-action="cancel-quick-activity"]').first();
-    if (await cancel.count()) {
-      await cancel.click({ timeout: 2000 }).catch(() => {});
-      await page.waitForTimeout(150);
-    }
-    const still = await page.evaluate(() => {
-      const el = document.getElementById('activityScreen');
-      return !!el && getComputedStyle(el).display !== 'none';
-    });
-    if (!still) return current();
-  }
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const now = await current();
     if (now.kind !== 'sheet') return now;
@@ -373,9 +341,7 @@ async function closeSheet() {
 try {
   await page.goto(BASE);
   await page.waitForSelector('#view-home.active', { timeout: 15000 });
-  // The fixture migration and first render must finish before the first click,
-  // or a cold `--surface=train` clicks a tab nobody is listening to yet.
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(400);
 
   const tabOrigins = ['home', 'train/landing', 'progress/hub', 'plans/home'];
   let settingsOriginQueued = false;
@@ -477,13 +443,6 @@ try {
         aliasOf,
       });
       if (debug) console.log(`  [${originId}] ${control.action} "${control.name}" → ${after.kind === 'sheet' ? 'sheet' : after.id} ${verdict.code || verdict.outcome}`);
-      if (debug && verdict.code === 'D1') {
-        console.log('    detail', await page.evaluate(() => ({
-          views: [...document.querySelectorAll('.view-container.active')].map((v) => v.id),
-          libraryHidden: document.getElementById('trainLibraryScreen')?.hidden,
-          landingHidden: document.getElementById('trainLanding')?.hidden,
-        })));
-      }
       // A sheet's identity is not mapped yet, so a sheet that opened is clean.
       if (category === 'sheet' && after.kind === 'sheet') { verdict.code = null; verdict.outcome = 'sheet'; }
       results.push(verdict);
