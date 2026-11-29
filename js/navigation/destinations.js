@@ -64,6 +64,17 @@ export const TAB_TARGETS = Object.freeze({
 });
 
 /**
+ * A tab lands on a face, not on the tab id: Train opens its landing, Progress
+ * opens the hub, Plans opens the home. Judging a tab tap against the bare tab
+ * id would report every working tab as a wrong destination.
+ */
+export const TAB_LANDING = Object.freeze({
+  train: 'train/landing',
+  progress: 'progress/hub',
+  plans: 'plans/home',
+});
+
+/**
  * Settings page id (`SETTINGS_PAGES[].id`) → destination id. Kept in sync by
  * `tests/destination_registry.test.js`, which reads the real page list.
  * @type {Readonly<Record<string,string>>}
@@ -245,12 +256,10 @@ export const NAVIGATE = Object.freeze({
   'open-profile': 'profile',
   'back-to-settings': 'settings',
   'open-activities': 'history/activities',
-  'open-activities-day': 'history/day',
   'open-activity-detail': 'history/detail',
   'open-session-detail': 'history/detail',
   'edit-activity': 'history/edit',
   'history-day-full': 'history/activities',
-  'history-calendar-day': 'history/day',
   'home-open-day-activity': 'history/detail',
   'view-activation-activities': 'history/activities',
   'open-program-detail': 'plans/detail',
@@ -321,6 +330,8 @@ export const SHEET_ACTIONS = Object.freeze({
   'open-compare': 'sheet/compare',
   'open-today-summary': 'sheet/today-summary',
   'rate-program': 'sheet/rating',
+  'open-activities-day': 'history/day',
+  'history-calendar-day': 'history/day',
 });
 
 /** @type {ReadonlyArray<string>} */
@@ -667,15 +678,17 @@ export function resolveAction(action, attributes = {}) {
   if (dynamic === 'tab') {
     const destination = TAB_TARGETS[attributes.target || attributes.nav || ''] || null;
     return destination ? { destination, dynamic } : null;
-  }
-  if (dynamic === 'analytics-context') {
+  }  if (dynamic === 'analytics-context') {
     // A missing context is the hub; an unknown one falls back to it in the router.
     const context = attributes.context || 'hub';
     const destination = BY_ID[`progress/${context}`] ? `progress/${context}` : 'progress/hub';
     return { destination, dynamic };
   }
   if (dynamic === 'settings-page') {
-    const destination = SETTINGS_PAGE_DESTINATIONS[attributes.page || ''] || 'settings';
+    // The settings rows carry the page id in `data-context`; older callers use
+    // `data-page`. Accept both so the destination is the page, not Settings.
+    const pageId = attributes.page || attributes.context || '';
+    const destination = SETTINGS_PAGE_DESTINATIONS[pageId] || 'settings';
     return { destination, dynamic };
   }
   // The gear opens Settings, but a row may name the page it should land on.
