@@ -1472,7 +1472,7 @@ Verify first; sources: openGym, Hevy.
 | --- | --- | --- | --- | --- | --- |
 | G2 | Reps per side | `workout/load-basis.js`, `set-utils.js` | Log the total, show the per-side split, step targets so a side never gets a fractional rep; history and 1RM keep meaning the total | DONE (display) | A unilateral row (catalogue `unilateral`) states the split beside the entry as the total is typed (`8 → 4 per side`), and an odd total is shown honestly (`4.5 per side`) rather than rounded. Storage, history and 1RM keep the TOTAL, so there is no schema change and no second truth. Target re-interpretation and even-step progression were deliberately not introduced: the plan's prescription stays what it says. |
 | G3 | Log a past session | `activities.js`, `workout/one-off-session.js`, `ui/confirm-modal.js`, `workout/backdated-session.js` | From History: date, start time, duration, routine or freestyle, then the normal logger; if that day has a session, offer replace, keep both or cancel | DONE | History now offers **Log past**: one date prompt (never a future date), then the normal cockpit as a one-off `session:` week stamped with the chosen date at noon. The active program, current week and activation are never written. If that day already has training, a **Keep both / Cancel** choice names the day; replace is deliberately not offered for programmed or finished history (a photo-style irreversible delete would need its own Undo). Tests: `backdated_session` (validation, occupancy, noon stamp) + a static wiring guard; the History browser check creates a past session and proves the collision Cancel changes nothing. |
-| G5 | Closed-app rest alerts | `notifications.js`, `timers.js`, Android `ReminderScheduler` | Rest-timer alert while backgrounded or closed (Android), plus an optional reminder on planned-but-unlogged days, scheduled per calendar date and cancelled when the day is trained or moved. Native checklist applies; no network surface | PARTIAL | A fixed-time daily OS alarm exists; it is not planned-day, not cancelled by training, and the rest alert cannot fire while WebView timers are paused. |
+| G5 | Closed-app rest alerts | `notifications.js`, `js/notifications/reminder-plan.js`, `timers.js`, Android `ReminderScheduler` | Rest-timer alert while backgrounded or closed (Android), plus an optional reminder on planned-but-unlogged days, scheduled per calendar date and cancelled when the day is trained or moved. Native checklist applies; no network surface | PARTIAL | **Reminder half DONE:** `reminder-plan.js` is the one planned-day decision (rest / done / in-progress / no-plan silent, moved days resolve to their real date), the two-slot budget stops duplicate morning/evening prompts, the master switch gates every training prompt, and Android schedules one OS alarm per planned date (`syncTrainingReminders`) with cancel-on-finish/discard/move and a boot re-arm. The **closed-app rest alert** remains: the native rest call still sits inside the JS interval, and a device checklist is `[You]`. |
 | G7 | Favourite exercises | `exercises/favourites.js`; picker/library read it | Star an exercise; favourites sort first in the picker and library | DONE | Every picker row carries a 44px star (`aria-pressed`, Add/Remove <name>), and the unfiltered library leads with ONE **Favourites** section — catalogue and custom together, never duplicated — while a filtered list sorts favourites first. The preference is one id-keyed map (`settings.favouriteExercises`), so a catalogue alias stars the same exercise, toggling is idempotent and the map is bounded at 120; the import sanitizer keeps only `key: true` on a null-prototype object. Tests: `favourites` (alias key, custom key, bound, stable order, star naming, hostile import) and `exercise-picker-browser-check` (star size/state, persisted state, Favourites section, favourite leads). |
 | G9 | Curated exercise core | `exercises/catalog.js` | Choose about 300–500 core exercises and give each reviewed instructions (66 reviewed today against ~5,700 entries). Ship in batches of 25. Do not expand the catalogue | DONE | **The curated core is fixed at 157 entries by owner decision; the 300–500 line is superseded.** All **157/157** now carry authored instructions, a declared difficulty and specific safety notes, shipped in human-reviewed batches of 25. Copy names the setup, the execution and what actually goes wrong under load; the sentence/length and complete-or-not-at-all guards hold, and the ratchet is 157. No catalogue expansion. |
 | G10 | Explained targets | `engine.js`, `templates.js`, `workout/target-why.js` | Every progression target states in one line why today's number is today's number | DONE | The cockpit card now shows one why line under the target: the engine's message for a stall/fatigue hold, the progression rationale behind the suggested load, a baseline line for a first performance, or the program prescription when history exists but no progression applies. It never invents a reason and never duplicates the diagnostic message; `tests/target_why.test.js` pins the cases and the render. |
@@ -1516,7 +1516,7 @@ working sets; estimates labelled; an empty range is a true zero.
 
 | ID | Finding | Evidence | Severity | Target |
 | --- | --- | --- | --- | --- |
-| L-F1 | The closed-app rest alert cannot fire in the state it names: the only native rest call sits inside the JS interval and Android pauses WebView timers in the background. The daily alarm that survives is fixed-time, not planned-day, and is never cancelled by training. | `timers.js`, `MainActivity.kt`, `ReminderScheduler.kt` | **P1** | H3 / G5 (device half `[You]`) |
+| L-F1 | The closed-app rest alert cannot fire in the state it names: the only native rest call sits inside the JS interval and Android pauses WebView timers in the background. The fixed-time daily alarm that used to survive is replaced: reminders are now one OS alarm per planned date, cancelled on finish/discard/move and silent on rest days, but the **rest-timer** half is still open. | `timers.js`, `MainActivity.kt`, `ReminderScheduler.kt`, `js/notifications/reminder-plan.js` | **P1** (rest-timer half) | H3 / G5 (device half `[You]`) |
 | L-F2 | A1's evidence text is dead code: the model builds "3 comparable sessions over N days … hold the load and review recovery", but nothing renders it; the cockpit shows a badge only and no analytics surface lists stalls. | `engine.js` diagnostic message, `templates.js` badge | **P1** | H4 / A1 |
 | L-F3 | A4 has no owner at all. RIR/RPE is captured per set and used for sRPE/ATL, but no module distributes rep ranges or effort bands. This is the largest H4 scope risk and feeds H5. | repo-wide grep; `workout/effort.js` readers | **P1** | H4 / A4 |
 | L-F4 | The strength analytics H4 depends on are orphaned by the P8 restructure: Lifetime PR/ROI/projection, 4w–all volume details and goal/PR rows live behind the legacy `strength` context, reachable only from Home's hybrid mini card. The hub has no strength/volume band. | `view-strength.js`, `progress-dashboard.js`, `hybrid-dashboard.js` | **P0 navigation** | H4 / PG3, PG5, A3, A6, A9 |
@@ -1777,6 +1777,40 @@ fixture. PL4/PL5 measurements are included; PL6–PL8 fill the rest as they land
 
 
 ## 23. Session log
+- **2026-11-29 — H3 reminders: planned-day only, two slots, and an honest streak.**
+  - **Reported defects:** a rest day was announced as training (the daily path
+    returned from the briefing before its rest branch, the projection line was
+    rest-agnostic, and Android posted a hardcoded daily "Time to train"), while a
+    missed check that ignored the master switch plus an evening streak alert that
+    fired on rest days produced several prompts a day.
+  - **One decision:** `js/notifications/reminder-plan.js` reads the same
+    `buildTodayCardModel` Home renders, so rest / done / in-progress / no-plan are
+    silent and a moved day is prompted on its real date with its own title.
+    `briefingToText` no longer prints the training projection on a rest day or
+    after the session is done.
+  - **Two slots, one owner:** `js/notifications/budget.js` gives the morning
+    reminder and the missed-session catch-up ONE morning slot and the streak alert
+    its own evening slot; the Android delivered date merges into the morning slot
+    and `noteMorningPrompt` tells the OS alarm to skip. The duplicate
+    `checkMissedWorkout()` boot call is gone (source-guarded), and the master
+    switch now gates the missed check.
+  - **Android:** one OS alarm per planned date (`syncTrainingReminders`,
+    `ReminderPlan.kt`), scheduled from the 14-day lookahead, cancelled on
+    finish/discard/move and re-armed after boot; the fixed daily repeating alarm
+    is cancelled. Re-sync fires on `app:training-changed`, `session:finished` and
+    resume.
+  - **Streak:** `computeStreak` counts sessions — a planned rest day is neutral,
+    today is pending until logged, and rest dates resolve through the activation
+    timeline + `scheduledDayForDate`; unknown history stays conservative. The
+    freeze reconciler spends no freeze on a rest day and reads the one rule.
+    `resolveProgramForState` moved to a leaf module so the pure streak model can
+    resolve a historical program.
+  - **Evidence:** `npm test` 3,115 · `typecheck` · `smoke`; Android unit tests via
+    `gradle testDebugUnitTest` (CI) for the date parser/trigger/request codes.
+    The on-device checklist (rest day silent, one alarm, finish-before-time cancel,
+    move, reboot, master off) remains `[You]`.
+  - **Next:** the closed-app rest-timer alert (G5/L-F1 device half).
+
 - **2026-11-29 — H4 PG16: Recovery & Load on the design system.**
   - **The screen was legacy:** 662 lines of inline styles and raw hex per card,
     and the check-in's selected rating was read back by parsing an inline
@@ -1948,53 +1982,5 @@ fixture. PL4/PL5 measurements are included; PL6–PL8 fill the rest as they land
   - Evidence: `npm test` 3,024 · `typecheck` · `smoke`; `browser:verify` at
     320/390/412 light+dark for every UI slice (each PR green before merge).
     Matrix rows HM8–HM16 carry their own evidence lines.
-
-- **2026-11-28 — H3 LG1: the logging flows are measured, and the dead ends closed.**
-  - `scripts/tap-audit-browser-check.mjs` counts trusted `pointerdown` taps,
-    asserts a budget per flow and reports reach + ms: **log 1 · add 2 ·
-    duplicate add 2 · swap 2 · swap via the library 3 · delete 2 · undo 1**.
-    Every flow is at its floor, so nothing got slower; ms is reported, never
-    asserted, and the device timings stay `[You]`.
-  - **L-F6:** the swap sheet promised a "full list below" it did not have.
-    **Browse all exercises** opens the SAME library modal in `swap` mode
-    (search, filters, favourites — one owner), so a custom lift has a real
-    replacement path. The close→open hand-off uses `replaceManagedModal`: two
-    separate managed modals raced `history.back()` against `pushState()` and
-    popped the app to `about:blank`.
-  - **Honesty:** adding a lift already in the day says so instead of toasting
-    "Added"; a no-op/duplicate swap names the problem instead of closing
-    silently; a typed catalogue name is canonicalised instead of saved as a
-    custom duplicate. A second toast now cancels the previous timer — the old
-    one hid the new message early.
-  - **Reach:** `+ Add Unplanned Exercise` sat **3.67 screens** down; a 44px
-    `+ Add` with the Exercises heading puts it at **0.50 screens** and on screen.
-    An added or swapped lift is expanded and scrolled into view through
-    `focusExerciseCard` (the accordion keeps one owner).
-  - A borderline light-mode AA row found by the CI contrast audit
-    (`#band-muscles .pg-segment__chip.is-selected`, 4.42:1 on its gradient) now
-    uses the project's `#155e75` light accent (~6:1).
-  - Two timing-sensitive checks were hardened for loaded runners: the rest
-    check measures the reload instead of assuming 6 s, and the gym check waits
-    60 s for the one Progress navigation that timed out.
-  - `npm run verify` green; the tap audit, set-row, picker, modal, outline and
-    ergonomics browser checks pass.
-
-- **2026-11-28 — Security: a typed exercise name cannot become markup.**
-  - CodeQL's `js/xss-through-dom` followed a custom-exercise name from the
-    picker input into `state.customExercises` and then into twelve `innerHTML`
-    builds. The root cause was ONE boundary: a raw `input.value` was stored.
-  - A typed name the catalogue does not know now goes through
-    `sanitizeExerciseName` before it can enter state (strips `<>`, the quotes
-    and `&`, collapses whitespace, caps at 80 characters). Catalogue names
-    resolve first, so identity is unchanged; only new custom names are affected.
-  - The audit also found raw sinks that imported state could reach: the wellness
-    form's sleep value, the plan page's equipment fallback, the recap's invalid
-    date and unknown type, and the profile hero subtitle. All escape now.
-  - `.github/codeql/extensions/openhybrid-js-models` models both
-    `sanitizeExerciseName` and `escapeHtml` as `html-injection` barriers, so the
-    query stays live for any genuinely unescaped path.
-    `tests/codeql_model_pack.test.js` pins the pack and the escapers;
-    `tests/exercise_name_sanitize.test.js` pins the sanitiser.
-  - `npm run verify` green (3,001 tests).
 
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 29 Nov 2026).

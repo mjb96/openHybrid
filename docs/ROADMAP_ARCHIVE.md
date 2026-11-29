@@ -6631,3 +6631,53 @@ Older entries: `docs/ROADMAP_ARCHIVE.md`.
   - New `settings-interaction-browser-check` (61st check) covers scroll/focus,
     deep links, Enter-on-Cancel, inert and 320px control overlap.
   - `npm run verify` green (3,020 tests); full browser suite 61/61.
+
+<!-- Moved from the ten-entry session log on 29 Nov 2026. -->
+
+- **2026-11-28 — H3 LG1: the logging flows are measured, and the dead ends closed.**
+  - `scripts/tap-audit-browser-check.mjs` counts trusted `pointerdown` taps,
+    asserts a budget per flow and reports reach + ms: **log 1 · add 2 ·
+    duplicate add 2 · swap 2 · swap via the library 3 · delete 2 · undo 1**.
+    Every flow is at its floor, so nothing got slower; ms is reported, never
+    asserted, and the device timings stay `[You]`.
+  - **L-F6:** the swap sheet promised a "full list below" it did not have.
+    **Browse all exercises** opens the SAME library modal in `swap` mode
+    (search, filters, favourites — one owner), so a custom lift has a real
+    replacement path. The close→open hand-off uses `replaceManagedModal`: two
+    separate managed modals raced `history.back()` against `pushState()` and
+    popped the app to `about:blank`.
+  - **Honesty:** adding a lift already in the day says so instead of toasting
+    "Added"; a no-op/duplicate swap names the problem instead of closing
+    silently; a typed catalogue name is canonicalised instead of saved as a
+    custom duplicate. A second toast now cancels the previous timer — the old
+    one hid the new message early.
+  - **Reach:** `+ Add Unplanned Exercise` sat **3.67 screens** down; a 44px
+    `+ Add` with the Exercises heading puts it at **0.50 screens** and on screen.
+    An added or swapped lift is expanded and scrolled into view through
+    `focusExerciseCard` (the accordion keeps one owner).
+  - A borderline light-mode AA row found by the CI contrast audit
+    (`#band-muscles .pg-segment__chip.is-selected`, 4.42:1 on its gradient) now
+    uses the project's `#155e75` light accent (~6:1).
+  - Two timing-sensitive checks were hardened for loaded runners: the rest
+    check measures the reload instead of assuming 6 s, and the gym check waits
+    60 s for the one Progress navigation that timed out.
+  - `npm run verify` green; the tap audit, set-row, picker, modal, outline and
+    ergonomics browser checks pass.
+
+- **2026-11-28 — Security: a typed exercise name cannot become markup.**
+  - CodeQL's `js/xss-through-dom` followed a custom-exercise name from the
+    picker input into `state.customExercises` and then into twelve `innerHTML`
+    builds. The root cause was ONE boundary: a raw `input.value` was stored.
+  - A typed name the catalogue does not know now goes through
+    `sanitizeExerciseName` before it can enter state (strips `<>`, the quotes
+    and `&`, collapses whitespace, caps at 80 characters). Catalogue names
+    resolve first, so identity is unchanged; only new custom names are affected.
+  - The audit also found raw sinks that imported state could reach: the wellness
+    form's sleep value, the plan page's equipment fallback, the recap's invalid
+    date and unknown type, and the profile hero subtitle. All escape now.
+  - `.github/codeql/extensions/openhybrid-js-models` models both
+    `sanitizeExerciseName` and `escapeHtml` as `html-injection` barriers, so the
+    query stays live for any genuinely unescaped path.
+    `tests/codeql_model_pack.test.js` pins the pack and the escapers;
+    `tests/exercise_name_sanitize.test.js` pins the sanitiser.
+  - `npm run verify` green (3,001 tests).
