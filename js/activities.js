@@ -323,6 +323,9 @@ function historyEmptyHTML() {
 }
 
 function renderList() {
+  // Machine-readable mode for the tap-map audit: History shows either the list
+  // or one activity, and the crawler must not mistake the second for the first.
+  document.getElementById('activitiesScreen')?.setAttribute('data-view', 'list');
   const state = _getState?.();
   const content = document.getElementById('activitiesContent');
   const title = document.getElementById('activitiesTitle');
@@ -394,6 +397,7 @@ function findSelected(activityId) {
 }
 
 function paintDetail() {
+  document.getElementById('activitiesScreen')?.setAttribute('data-view', 'detail');
   const state = _getState?.();
   const content = document.getElementById('activitiesContent');
   const title = document.getElementById('activitiesTitle');

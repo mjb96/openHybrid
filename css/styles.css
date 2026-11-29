@@ -5394,6 +5394,28 @@ html[data-theme="light"] .ob-prog-card.active {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   border-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
+/* The standalone library (roadmap §25 / EX1) is a pushed face of Train. */
+.library-screen {
+  padding: 8px var(--gutter, 16px) calc(24px + var(--safe-bottom));
+}
+.library-head { padding: 4px 0 10px; }
+.library-title {
+  margin: 6px 0 2px;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+.library-sub {
+  margin: 0 0 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-faint);
+}
+.tl-section__subtle {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  color: var(--text-faint);
+}
 /* The one route from the swap sheet into the shared library. Quiet and
    full-width: the direct swaps are the fast path, this is the fallback — and
    for a custom exercise it is the only list that exists (L-F6). */

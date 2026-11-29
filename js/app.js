@@ -43,6 +43,7 @@ import {
   isProgramCompleted,
   dismissDeloadSuggestion,
   applyDeloadToCurrentWeek,
+  saveNewCustomExerciseToLibrary,
 } from './state.js';
 import { confirmModal, multilineTextPromptModal, textPromptModal } from './ui/confirm-modal.js';
 import { paintIcons, icon as svgIcon } from './ui/icons.js';
@@ -84,6 +85,7 @@ import {
 } from './workout.js';
 
 import { startWorkoutTimer, dismissRestTimer, toggleRestPause, checkActiveTimerOnLoad, restoreRestTimer } from './timers.js';
+import { closeSwapModal, toggleExerciseFavourite } from './workout/exercise-picker.js';
 import { releaseWorkoutWakeLock, initWorkoutWakeLock } from './workout/keep-awake.js';
 import { saveMapToDB } from './db.js';
 import { initGarminRunImport, initGarminGymImport } from './garmin.js';
@@ -299,19 +301,49 @@ export function setCockpitActiveDay(dayKey) {
 let _trainFace = 'landing';
 
 export function setTrainFace(face) {
-  _trainFace = face === 'cockpit' ? 'cockpit' : 'landing';
+  _trainFace = face === 'cockpit' ? 'cockpit' : face === 'library' ? 'library' : 'landing';
   applyTrainFace();
 }
 
 export function getTrainFace() { return _trainFace; }
 
+// ── Exercise library (roadmap §25 / EX1) ────────────────────────────────────
+// Search, filters and the page live here rather than in the view, so a repaint
+// (a star, a Create) keeps the athlete's place. Back to Train resets them.
+// Loaded on demand: the library is not on the boot path, and a static import
+// made the whole screen part of every start. The shape is the same one
+// `emptyLibraryFilters()` returns; the view validates what it is given.
+let _libraryFilters = { query: '', category: '', equipment: '', muscleGroup: '', page: 1 };
+let _libraryModule = null;
+
+async function libraryModule() {
+  _libraryModule ||= await import('./exercises/view-library.js');
+  return _libraryModule;
+}
+
+async function renderTrainLibrary() {
+  const screen = document.getElementById('trainLibraryScreen');
+  if (!screen) return;
+  const { paintLibrary } = await libraryModule();
+  paintLibrary(screen, appState, _libraryFilters);
+  paintIcons(screen);
+}
+
+export async function openExerciseLibrary() {
+  _libraryFilters = { query: '', category: '', equipment: '', muscleGroup: '', page: 1 };
+  switchGlobalAppTab('workout');
+  setTrainFace('library');
+  await renderTrainLibrary();
+}
+
 function applyTrainFace() {
   const landing = document.getElementById('trainLanding');
   const cockpit = document.getElementById('trainCockpit');
+  const library = document.getElementById('trainLibraryScreen');
   if (!landing || !cockpit) return;
-  const showCockpit = _trainFace === 'cockpit';
-  cockpit.hidden = !showCockpit;
-  landing.hidden = showCockpit;
+  landing.hidden = _trainFace !== 'landing';
+  cockpit.hidden = _trainFace !== 'cockpit';
+  if (library) library.hidden = _trainFace !== 'library';
 }
 
 function renderTrainLandingView() {
@@ -1496,6 +1528,26 @@ document.addEventListener('click', (e) => {
   else if (action === 'set-day') setCockpitActiveDay(target.getAttribute('data-day'));
   else if (action === 'start-today-workout') launchActiveWorkoutCockpit();
   else if (action === 'open-train-cockpit') setTrainFace('cockpit');
+  else if (action === 'open-exercise-library') {
+    closeAddExerciseModal();
+    closeSwapModal();
+    void openExerciseLibrary();
+  }
+  else if (action === 'ex-lib-more') { _libraryFilters.page += 1; void renderTrainLibrary(); }
+  else if (action === 'ex-lib-favourite') {
+    if (toggleExerciseFavourite(target.getAttribute('data-exname'))) void renderTrainLibrary();
+  }
+  else if (action === 'ex-lib-create') {
+    const input = /** @type {HTMLInputElement|null} */ (document.getElementById('exLibNewName'));
+    const name = (input?.value || '').trim();
+    if (!name) showToast('Give the exercise a name', true);
+    else {
+      saveNewCustomExerciseToLibrary(name);
+      if (input) input.value = '';
+      void renderTrainLibrary();
+      showToast(`“${name}” added to your exercises`);
+    }
+  }
   else if (action === 'back-to-train-landing') { setTrainFace('landing'); hydrateCurrentView(); }
   else if (action === 'open-program-workout-picker') openProgramWorkoutPicker();
   else if (action === 'close-program-workout-picker') closeProgramWorkoutPicker();
@@ -1982,7 +2034,24 @@ document.addEventListener('blur', (e) => {
 
 document.addEventListener('input', (e) => {
   if (e.target.id === 'elSearchInput') handleExerciseSearch(e.target.value);
+  else if (e.target.id === 'exLibSearch') {
+    _libraryFilters = { ..._libraryFilters, query: e.target.value, page: 1 };
+    void renderTrainLibrary();
+  }
   else if (e.target.id === 'compareSearchInput') handleCompareSearch(e.target.value);
+});
+
+document.addEventListener('change', (e) => {
+  const id = e.target.id;
+  if (id !== 'exLibMuscle' && id !== 'exLibCategory' && id !== 'exLibEquipment') return;
+  _libraryFilters = {
+    ..._libraryFilters,
+    muscleGroup: id === 'exLibMuscle' ? e.target.value : _libraryFilters.muscleGroup,
+    category: id === 'exLibCategory' ? e.target.value : _libraryFilters.category,
+    equipment: id === 'exLibEquipment' ? e.target.value : _libraryFilters.equipment,
+    page: 1,
+  };
+  void renderTrainLibrary();
 });
 
 document.addEventListener('keydown', (e) => {

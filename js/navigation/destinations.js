@@ -107,6 +107,7 @@ export const DESTINATIONS = Object.freeze([
 
   // ── Train faces ────────────────────────────────────────────────────────────
   { id: 'train/landing', kind: 'face', label: 'Train', owner: 'js/train/view-train-landing.js', parent: 'train', module: null, status: 'live', root: true },
+  { id: 'train/library', kind: 'face', label: 'Exercises', owner: 'js/exercises/view-library.js', parent: 'train/landing', module: null, status: 'live' },
   { id: 'train/cockpit', kind: 'face', label: 'Active workout', owner: 'js/workout.js', parent: 'train/landing', module: null, status: 'live' },
 
   // ── Progress: the hub and its 24 real screens ──────────────────────────────
@@ -269,6 +270,7 @@ export const NAVIGATE = Object.freeze({
   'open-builder': 'plans/editor',
   'close-builder': 'plans/detail',
   'back-to-train-landing': 'train/landing',
+  'open-exercise-library': 'train/library',
   'open-train-cockpit': 'train/cockpit',
   'start-today-workout': 'train/cockpit',
   'start-empty-workout': 'train/cockpit',
@@ -566,6 +568,9 @@ export const MUTATE_ACTIONS = Object.freeze([
   'ob-start-new',
   'ob-unit',
   'el-show-more',
+  'ex-lib-more',
+  'ex-lib-favourite',
+  'ex-lib-create',
   'plate-use-weight',
   'program-text-copy',
   'program-text-select-all',
