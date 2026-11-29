@@ -75,6 +75,7 @@ const checks = [
   'scripts/edit-saved-browser-check.mjs',
   'scripts/routines-browser-check.mjs',
   'scripts/exercise-picker-browser-check.mjs',
+  'scripts/library-browser-check.mjs',
   'scripts/copy-program-browser-check.mjs',
   'scripts/modal-accessibility-check.mjs',
   'scripts/hybrid-dashboard-browser-check.mjs',

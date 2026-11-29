@@ -5296,6 +5296,24 @@ html[data-theme="light"] .ob-prog-card.active {
   font-size: 0.82rem;
   color: var(--text-faint);
 }
+/* Paging is the honest answer to a 5,712-entry catalogue (roadmap §24 / EX0).
+   Full-width and 48px so it reads as the next page, not a footnote. */
+.el-show-more {
+  width: 100%;
+  min-height: 48px;
+  margin: 4px 0 10px;
+  border-radius: 11px;
+  border: 1px solid var(--border-medium);
+  background: transparent;
+  color: var(--text-strong);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.el-show-more:hover, .el-show-more:active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
 /* The one route from the swap sheet into the shared library. Quiet and
    full-width: the direct swaps are the fast path, this is the fallback — and
    for a custom exercise it is the only list that exists (L-F6). */

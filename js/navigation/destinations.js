@@ -564,6 +564,7 @@ export const MUTATE_ACTIONS = Object.freeze([
   'ob-session',
   'ob-start-new',
   'ob-unit',
+  'el-show-more',
   'plate-use-weight',
   'program-text-copy',
   'program-text-select-all',
