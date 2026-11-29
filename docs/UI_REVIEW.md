@@ -4,7 +4,7 @@
 
 | Slice | Scope | Status | PR |
 | --- | --- | --- | --- |
-| 1 | Settings clipping + text-fit guard (review #2, F4) | TODO | — |
+| 1 | Settings clipping + text-fit guard (review #2, F4) | DONE | — |
 | 2 | Copy/format quick wins | TODO | — |
 | 3 | Rest timer vs toast (review #1) | TODO | — |
 | 4 | Home safety card + Today card (review #3) | TODO | — |
@@ -241,4 +241,12 @@ The roadmap queues H7 HY1–HY5 (interference scheduling, load-change signal, go
 
 Defects found while implementing the slices are recorded here with evidence, and are not fixed in the slice that found them unless that slice's acceptance requires it.
 
-_(empty)_
+### Slice 1 (Settings text fit)
+
+- **The Profile panel shows identity twice.** `profileSettingsHTML` (Identity / Body metrics / Training goal) is inserted above the legacy athlete profile (`#settingsProfileContent` → `renderAthleteProfile`), so the same screen shows "Alex" + "Hybrid Athlete · 78.4 kg" once as an editable group and again in the legacy hero, followed by Overview | Stats and Current Program. Evidence: `after-01/390-dark-1x-profile.png`; `js/settings.js:546`, `js/settings/render.js` `profileSettingsHTML`, `js/athlete-profile.js`. The review's Settings item did not name this duplication.
+- **The workout picker truncates its own session title.** `.program-workout-choice__main strong` is `nowrap` + ellipsis (`css/styles.css:2892`), so a long custom day name is unreadable in the list that exists to choose it. The same row's 64px weekday column collides with "WEDNESDAY" (review smaller-defects; Slice 8 owns the column).
+- **The plan editor truncates exercise names.** `.program-editor__exercise-name strong` (`css/programs.css:1844`) and the picker result rows (`:1961`) are single-line ellipses; the row is the only place the lift's full name appears while editing its target.
+- **History and evidence rows truncate titles with no detail for the name.** `.activity-history-sub` (`css/styles.css:9752`), `.an-evidence-row__title` (`css/analytics.css:1979`) and `.metric-evidence-row__main strong` (`css/analytics.css:1974`) clip the exercise list / session title. History detail owns the full data, so these are previews, but Slice 6 must not leave a name clipped in the list itself.
+- **The per-set plate/unit hint can be clipped.** `.set-entry small` is `nowrap` + ellipsis (`css/styles.css:10216`); at 320 a "20 / side" hint next to a wide weight field can lose characters. Slice 12 owns the in-field plate build and must keep the hint readable.
+- **The Settings home pack is not the only truncated row pattern.** A full `text-overflow`/`-webkit-line-clamp` inventory across `css/*.css` classified 96 declarations: 3 were the Settings defects fixed here, ~60 are numeric/chart/badge labels where `nowrap` is correct, and the rest are single-line previews with a detail route (listed above). They are not fixed in Slice 1.
+

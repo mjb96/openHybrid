@@ -8,6 +8,7 @@
   flex-direction: column;
   min-height: 100%;
   background: var(--bg-deep);
+  container-type: inline-size;
 }
 
 .s-page__header {
@@ -27,12 +28,15 @@
 .s-page.is-scrolled .s-page__header { border-bottom-color: var(--border-medium); }
 .s-page__title {
   grid-column: 2;
+  min-width: 0;
+  max-width: 100%;
   pointer-events: none;
   margin: 0;
   color: var(--text-primary);
   font-size: 1.5rem;
   font-weight: 800;
   letter-spacing: -0.02em;
+  overflow-wrap: break-word;
   transition: font-size 0.2s ease, opacity 0.2s ease;
 }
 .s-page.is-scrolled .s-page__title { font-size: 1rem; opacity: 0.9; }
@@ -122,27 +126,23 @@
 .s-row.is-disabled { opacity: 0.55; }
 .s-row__copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .s-row__label {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  display: block;
   color: var(--text-primary);
   font-size: 0.86rem;
   font-weight: 750;
   line-height: 1.25;
+  overflow-wrap: break-word;
 }
 .s-row__footnote,
 .s-row__reason { color: var(--text-muted); font-size: 0.68rem; font-weight: 600; line-height: 1.35; }
 .s-row__reason { color: var(--color-amber); }
 .s-row__value {
   max-width: 40vw;
-  overflow: hidden;
   color: var(--text-secondary);
   font-size: 0.76rem;
   font-weight: 650;
   text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 .s-row__control { display: flex; align-items: center; justify-content: flex-end; min-width: 0; max-width: 100%; }
 .s-row__control > * { max-width: 100%; }
@@ -150,21 +150,8 @@
 .s-row--danger .s-row__label { color: var(--color-red); }
 .s-row--danger .s-row__copy { grid-column: 1 / span 2; }
 
-/* 320px: a 190px input plus a 48px stepper does not fit beside the label in the
-   4-column row. Give the control its own line instead of painting it over the
-   label (the clipped-right-edge defect the 390px checks could not see). */
-@media (max-width: 380px) {
-  .s-row:has(.s-row__control) {
-    grid-template-columns: 36px minmax(0, 1fr);
-    row-gap: 6px;
-  }
-  .s-row:has(.s-row__control) .s-row__control {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-    padding-left: 48px;
-    flex-wrap: wrap;
-  }
-}
+/* Narrow screens: the responsive rules live at the end of this file, after the
+   control-row grid override, so they win the cascade. */
 
 .s-icon {
   display: grid;
@@ -438,7 +425,6 @@
   grid-template-columns: 36px minmax(72px, 0.8fr) minmax(0, 1.6fr);
 }
 .s-row:has(.s-segmented) .s-segmented { justify-content: flex-start; }
-.s-row:has(.s-segmented) .s-row__label { -webkit-line-clamp: 1; }
 
 .s-reset-page {
   display: block;
@@ -522,3 +508,161 @@
   line-height: 1.5;
 }
 .licenses-sheet__fallback a { color: var(--accent); }
+
+/* ==========================================================================
+   NARROW SCREENS + LARGE TEXT — the text-fit contract.
+
+   Three failures shipped together because a row could clip its own content
+   without the document ever overflowing:
+     • labels were line-clamped to one line beside a segmented control; and
+       values were `white-space: nowrap` + ellipsis, so "Measurement unit" read
+       "Measurem…" and "No manual backup yet — export…" lost its meaning;
+     • 3–4 option segments shared the label's line and wrapped to a second line
+       (Palette/Motion/Text size rows became 112px tall; "Ember" got a third);
+     • at 320 — and at 200% text anywhere — the back label overflowed its grid
+       column and painted over the page title.
+
+   Below 480px a control row is two lines (label, then the control full width),
+   and a row with a summary puts the summary under its label. Nothing is
+   clamped or ellipsised; a long label/value grows the row instead.
+   ========================================================================== */
+@media (max-width: 480px) {
+  .s-row:has(.s-row__control) {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: start;
+    row-gap: 8px;
+  }
+  .s-row:has(.s-row__control) .s-icon { grid-column: 1; grid-row: 1; }
+  .s-row:has(.s-row__control) .s-row__copy { grid-column: 2; grid-row: 1; }
+  .s-row:has(.s-row__control) .s-row__chevron { grid-column: 3; grid-row: 1; }
+  .s-row:has(.s-row__control) .s-row__control {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+    width: 100%;
+    padding-left: 0;
+    flex-wrap: wrap;
+  }
+
+  /* A page/setting summary used to fight the label for the same line. Put it
+     under the label at full copy width; the 64px row still holds both. */
+  .s-row:has(.s-row__value):not(:has(.s-row__control)) {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .s-row:has(.s-row__value):not(:has(.s-row__control)) .s-icon { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
+  .s-row:has(.s-row__value):not(:has(.s-row__control)) .s-row__copy { grid-column: 2; grid-row: 1; }
+  .s-row:has(.s-row__value):not(:has(.s-row__control)) .s-row__value {
+    grid-column: 2;
+    grid-row: 2;
+    max-width: none;
+    text-align: left;
+  }
+  .s-row:has(.s-row__value):not(:has(.s-row__control)) .s-row__chevron { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+
+  /* Four options have to fit one line at 320 without a second row. */
+  .s-segmented { gap: 2px; }
+  .s-segmented__chip { padding: 0 8px; }
+}
+
+/* The back label is the first thing to go when the header is narrow relative
+   to its own type. `em` in a container query follows the container's font
+   size, so 200% text at 390 behaves like a 195px header — the chevron-only
+   state — without a separate text-size query. Falls back to the 380px rule
+   where container queries are unavailable. */
+@container (max-width: 22em) {
+  .s-back > span:last-child,
+  .settings-back-btn > span:last-child { display: none; }
+  .s-back,
+  .settings-back-btn { justify-content: center; padding-left: 0; padding-right: 0; }
+}
+@media (max-width: 380px) {
+  .s-back > span:last-child,
+  .settings-back-btn > span:last-child { display: none; }
+  .s-back,
+  .settings-back-btn { justify-content: center; padding-left: 0; padding-right: 0; }
+}
+
+/* A grid can let the back control paint over a large title: its 1fr column may
+   shrink below the 48px control, which then overflows into the title's track.
+   Below 480px (and therefore at 200% text on a phone) lay the header out as a
+   flex row, where the title's min-width:0 makes it wrap instead. */
+@media (max-width: 480px) {
+  .s-page__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .s-back { flex: 0 0 auto; }
+  .s-page__title { flex: 1 1 auto; min-width: 0; text-align: center; }
+  .s-page__spacer { flex: 0 0 48px; width: 48px; }
+  .settings-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .settings-back-btn { flex: 0 0 auto; }
+  .settings-header-title { flex: 1 1 auto; min-width: 0; }
+  .settings-header-spacer { flex: 0 0 44px; width: 44px; }
+}
+
+/* A toggle is a compact 48px control and has always fitted beside its label
+   (measured label width 208px at 390). Moving it to a second line turned every
+   switch row into a 93px form field for no readability gain, so it keeps the
+   inline layout; every WIDE control (segmented/stepper/slider/time/text/select/
+   actions) takes the second line above. */
+@media (max-width: 480px) {
+  .s-row:has(.s-row__control):has(.s-switch) {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: 0;
+  }
+  .s-row:has(.s-row__control):has(.s-switch) .s-icon { grid-column: 1; grid-row: 1; align-self: center; }
+  .s-row:has(.s-row__control):has(.s-switch) .s-row__copy { grid-column: 2; grid-row: 1; }
+  .s-row:has(.s-row__control):has(.s-switch) .s-row__control {
+    grid-column: 3;
+    grid-row: 1;
+    width: auto;
+    padding-left: 0;
+  }
+}
+
+/* The one row shape that carries a summary AND a control (a rest override:
+   "Back Squat · 3:00 · Custom · Reset") must not let the value auto-place into
+   the label's row. Stack it: label, value, control; the chevron (if any) spans
+   the block. This is deliberately outside the width query — the base 3-column
+   control grid put the control on an implicit second row at every width. */
+.s-row:has(.s-row__control):has(.s-row__value) {
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: start;
+  row-gap: 6px;
+}
+.s-row:has(.s-row__control):has(.s-row__value) .s-icon { grid-column: 1; grid-row: 1; align-self: center; }
+.s-row:has(.s-row__control):has(.s-row__value) .s-row__copy { grid-column: 2; grid-row: 1; }
+.s-row:has(.s-row__control):has(.s-row__value) .s-row__value {
+  grid-column: 2;
+  grid-row: 2;
+  max-width: none;
+  text-align: left;
+}
+.s-row:has(.s-row__control):has(.s-row__value) .s-row__control {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  justify-content: flex-start;
+  width: 100%;
+  padding-left: 0;
+}
+.s-row:has(.s-row__control):has(.s-row__value) .s-row__chevron { grid-column: 3; grid-row: 1 / span 3; align-self: center; }
+
+/* At 200% text a long page title no longer fits beside the back control, and
+   breaking a word ("Integration/s") is worse than moving the title to its own
+   row. This only triggers when the header is narrower than 16em of its own
+   type — 320px at default text keeps the one-row chevron + centred title. */
+@media (max-width: 480px) {
+  @container (max-width: 16em) {
+    .s-page__header { flex-wrap: wrap; row-gap: 2px; }
+    .s-back { order: 1; }
+    .s-page__title { order: 2; flex: 1 1 100%; text-align: left; }
+    .s-page__spacer { display: none; }
+  }
+}

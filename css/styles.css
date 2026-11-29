@@ -3569,6 +3569,7 @@ html[data-theme="light"] .cockpit-routine-note__label { color: #5b21b6; }
   border-left: 1px solid var(--border-default);
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
   transform: translateX(100%);
   transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
   overflow: hidden;
@@ -11640,11 +11641,14 @@ html.settings-route body { overflow: hidden; }
 .settings-header-title {
   margin: 0;
   grid-column: 2;
+  min-width: 0;
+  max-width: 100%;
   color: var(--text-primary);
   font-size: 1rem;
   font-weight: 800;
   letter-spacing: -0.01em;
   text-align: center;
+  overflow-wrap: break-word;
 }
 .settings-back-btn {
   grid-column: 1;

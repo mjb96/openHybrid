@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createBrowserContext, resolveChromium } from './browser-runtime.mjs';
+import { createBrowserContext, pinClock, resolveChromium } from './browser-runtime.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = process.argv.includes('--required');
@@ -41,6 +41,11 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const port = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
 const BASE = `http://127.0.0.1:${port}`;
 const STORAGE_KEY = 'hybrid_engine_v2_state';
+// A fixed Wednesday keeps the fixture deterministic: the Tuesday 10 km run is
+// always in the PAST, so its best effort is asserted on every run. On a real
+// Monday it was future-dated (and correctly excluded), which left the 10 km
+// assertion red for a reason unrelated to the product.
+const FIXED_NOW = Date.parse('2026-05-13T09:00:00+10:00');
 
 const iso = (date) => date.toISOString().slice(0, 10);
 const addDays = (date, amount) => {
@@ -48,7 +53,7 @@ const addDays = (date, amount) => {
   result.setUTCDate(result.getUTCDate() + amount);
   return result;
 };
-const now = new Date();
+const now = new Date(FIXED_NOW);
 const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 12));
 const monday = addDays(today, -((today.getUTCDay() + 6) % 7));
 const priorMonday = addDays(monday, -7);
@@ -164,6 +169,7 @@ try {
       reducedMotion: width === 360 ? 'reduce' : 'no-preference',
     });
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(seededState(theme))]);
+    await context.addInitScript(pinClock, FIXED_NOW);
     const page = await context.newPage();
     const errors = [];
     captureErrors(page, errors);
@@ -278,6 +284,7 @@ try {
 
   const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 } });
   await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(seededState('dark', false))]);
+  await context.addInitScript(pinClock, FIXED_NOW);
   const page = await context.newPage();
   const errors = [];
   captureErrors(page, errors);
@@ -293,6 +300,7 @@ try {
 
   const powerContext = await createBrowserContext(browser, { viewport: { width: 390, height: 844 } });
   await powerContext.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(powerUserState())]);
+  await powerContext.addInitScript(pinClock, FIXED_NOW);
   const powerPage = await powerContext.newPage();
   const powerErrors = [];
   captureErrors(powerPage, powerErrors);

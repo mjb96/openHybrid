@@ -49,7 +49,6 @@ function checkScripts() {
 const UNPINNED_BACKLOG = [
   'gym-performance-browser-check.mjs',
   'run-performance-browser-check.mjs',
-  'running-analytics-check.mjs',
   'strength-volume-browser-check.mjs',
   'volume-guide-browser-check.mjs',
 ];
