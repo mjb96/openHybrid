@@ -6681,3 +6681,5 @@ Older entries: `docs/ROADMAP_ARCHIVE.md`.
     `tests/codeql_model_pack.test.js` pins the pack and the escapers;
     `tests/exercise_name_sanitize.test.js` pins the sanitiser.
   - `npm run verify` green (3,001 tests).
+
+<!-- probe -->
