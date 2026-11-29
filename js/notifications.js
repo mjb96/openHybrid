@@ -21,8 +21,10 @@ import { buildWeeklyReview, reviewToText } from './brain/weekly-review.js';
 import { maybePushFastingNudge } from './fasting/fasting-nudge.js';
 import { makeBridgeCallbackId } from './util/bridge-callback-id.js';
 import { indexSlotsByDate } from './analytics/weekly-aggregate.js';
-import { localDayKey } from './dates.js';
-import { reminderDecision } from './notifications/reminder-plan.js';
+import { addDaysISO, localDayKey } from './dates.js';
+import { reminderDecision, upcomingTrainingDates } from './notifications/reminder-plan.js';
+import { isSlotUsed, markSlot, mergeNativeMorning, REMINDER_SLOTS } from './notifications/budget.js';
+import { scheduledDayForDate } from './schedule/week.js';
 
 let _reminderTimer = null;
 let _weeklySummaryTimer = null;
@@ -72,12 +74,62 @@ function _armAll() {
   _armStreakCheck();
 }
 
+let _listenersBound = false;
+
+function _program() {
+  return (typeof window !== 'undefined' && window._hybridGetProgram?.()) || null;
+}
+
+function _nativeLastPromptDate() {
+  const b = _notifyBridge();
+  try {
+    return typeof b?.lastReminderPromptDate === 'function'
+      ? String(b.lastReminderPromptDate() || '')
+      : '';
+  } catch {
+    return '';
+  }
+}
+
+function _noteMorningPrompt(dateISO) {
+  const b = _notifyBridge();
+  try {
+    if (dateISO && typeof b?.noteMorningPrompt === 'function') b.noteMorningPrompt(dateISO);
+  } catch { /* the budget still remembers it in JS */ }
+}
+
+function _mergeNativePrompt(dateISO) {
+  const nativeDate = _nativeLastPromptDate();
+  if (dateISO && nativeDate) mergeNativeMorning(dateISO, nativeDate);
+}
+
+function _bindListeners() {
+  if (_listenersBound || typeof document === 'undefined') return;
+  _listenersBound = true;
+  const resync = () => {
+    if (_settings().notificationsEnabled) rearmReminder();
+  };
+  // Finishing/discarding/starting a session or moving a day changes which dates
+  // deserve an alarm, so the OS schedule follows the app immediately instead of
+  // waiting for the next cold start.
+  document.addEventListener('app:training-changed', resync);
+  document.addEventListener('app:storage-loaded', resync);
+  document.addEventListener('session:finished', resync);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') resync();
+  });
+}
+
 export function initNotifications(getStateFn) {
   _getState = getStateFn;
+  _bindListeners();
   // An OS permission grant is not a preference. The athlete may have switched
   // reminders off, so nothing is armed until the stored switch says so (S-F5).
   if (!_getState()?.settings?.notificationsEnabled) return;
   if (!notificationsGranted()) return;
+  // The Android alarm fires outside JS; its delivered date still occupies the
+  // morning slot, so opening the app after 07:30 cannot add a second prompt.
+  _mergeNativePrompt(localDayKey(new Date()) || '');
   _armAll();
   checkMissedWorkout();
 }
@@ -129,10 +181,6 @@ export function rearmReminder() {
 
 function _settings() { return _getState?.()?.settings || {}; }
 
-function _dayKey(date) {
-  return ['sun','mon','tue','wed','thu','fri','sat'][date.getDay()];
-}
-
 // ms from `now` until the next occurrence of hour:minute (today if still ahead,
 // else tomorrow). Exported for testing.
 export function msUntilNextDaily(now, hour, minute) {
@@ -140,18 +188,6 @@ export function msUntilNextDaily(now, hour, minute) {
   target.setHours(hour, minute, 0, 0);
   if (target <= now) target.setDate(target.getDate() + 1);
   return target - now;
-}
-
-function _isProgramRestDay(dayKey) {
-  const state = _getState?.();
-  if (!state) return false;
-  const program = window._hybridGetProgram?.();
-  if (!program?.days) return false;
-  const day = program.days[dayKey];
-  if (!day) return true;
-  const hasLifts = Array.isArray(day.lifts) && day.lifts.length > 0;
-  const hasRun   = day.runs && day.runs !== 'Rest' && day.runs !== '';
-  return !hasLifts && !hasRun;
 }
 
 function _hasLoggedToday(dateISO) {
@@ -173,15 +209,35 @@ function _getReminderTime() {
 function _armDailyReminder() {
   if (_reminderTimer) clearTimeout(_reminderTimer);
   const { hour, minute } = _getReminderTime();
+  const state = _getState?.();
+  const program = _program();
+  // One alarm per PLANNED date, from the same decision the app renders. A rest
+  // day, a moved-away day and a day that is already logged are simply absent.
+  const dates = state
+    ? upcomingTrainingDates(state, program, new Date(), { hour, minute })
+    : [];
 
-  // Prefer the native OS alarm (fires when the app is closed / screen off).
-  // The JS setTimeout below only fires while foregrounded, so it's the
+  // Prefer the native per-date schedule (fires when the app is closed / screen
+  // off). The JS setTimeout below only fires while foregrounded, so it is the
   // browser/PWA fallback — never both, to avoid duplicate notifications.
   const b = _notifyBridge();
+  if (b && typeof b.syncTrainingReminders === 'function') {
+    try {
+      b.syncTrainingReminders(JSON.stringify(dates), hour, minute);
+      return;
+    } catch (_) { /* fall through to the legacy bridge / JS timer */ }
+  }
   if (b && typeof b.scheduleDailyReminder === 'function') {
-    try { b.scheduleDailyReminder(hour, minute); return; } catch (_) {}
+    // Older Android bridge: it can only repeat daily, so cancel it when the plan
+    // has no upcoming session rather than let it fire on rest days forever.
+    try {
+      if (dates.length) b.scheduleDailyReminder(hour, minute);
+      else if (typeof b.cancelDailyReminder === 'function') b.cancelDailyReminder();
+      return;
+    } catch (_) { /* fall through to the JS timer */ }
   }
 
+  if (!dates.length) return;
   _reminderTimer = setTimeout(() => {
     _fireWorkoutReminder();
     _armDailyReminder();
@@ -213,38 +269,32 @@ export function composeMorningReminder(state, program, now = new Date()) {
 
 function _fireWorkoutReminder() {
   if (!notificationsGranted()) return;
+  if (!_settings().notificationsEnabled) return;
 
-  // Preferred: the real briefing (score · session · mission). Falls back to
-  // the generic copy below if composition fails for any reason.
-  try {
-    const state = _getState?.();
-    if (state) {
-      const program = (typeof window !== 'undefined' && window._hybridGetProgram?.()) || null;
-      const reminder = composeMorningReminder(state, program);
-      if (!reminder) return; // rest / done / in progress / no plan — stay silent
-      notify(reminder.title, reminder.body, 'training-reminder');
-      return;
-    }
-  } catch (_) {}
+  const state = _getState?.();
+  if (!state) return;
+  const now = new Date();
+  const dateISO = localDayKey(now);
+  if (!dateISO) return;
 
-  const todayKey = _dayKey(new Date());
+  // The OS alarm fires outside JS; count its delivery as the morning prompt.
+  _mergeNativePrompt(dateISO);
+  if (isSlotUsed(dateISO, REMINDER_SLOTS.MORNING)) return;
 
-  // Rest day → send a recovery message instead of a training prompt
-  if (_isProgramRestDay(todayKey)) {
-    notify('Recovery Day',
-      'Rest day on the program. Focus on sleep, nutrition, and mobility. You\'ve earned it.',
-      'training-reminder');
-    return;
-  }
+  const program = _program();
+  const decision = reminderDecision(state, program, now);
+  if (!decision.shouldPrompt) return; // rest / done / in progress / no plan
 
-  const messages = [
-    "Time to train. Your future self will thank you. 💪",
-    "Consistency beats perfection. Session time. 🏋️",
-    "Log your workout — stay on track with your program.",
-    "Your training plan is waiting. Let's go. ⚡",
-  ];
-  const body = messages[Math.floor(Math.random() * messages.length)];
-  notify('openHybrid', body, 'training-reminder');
+  // Preferred: the real briefing (score · session · mission). If composition
+  // fails, the decision already proved there IS a due session, so a plain,
+  // accurate line is still better than silence — never "rest day" copy.
+  let reminder = null;
+  try { reminder = composeMorningReminder(state, program, now); } catch (_) { reminder = null; }
+  const title = reminder?.title || 'openHybrid';
+  const body = reminder?.body || `Today: ${decision.title || 'your session'}. Open openHybrid to see the plan.`;
+  notify(title, body, 'training-reminder');
+  markSlot(dateISO, REMINDER_SLOTS.MORNING);
+  _noteMorningPrompt(dateISO);
 }
 
 // ── Overtraining warning (R10 — fired from Home when risk is high) ────────────
@@ -277,25 +327,42 @@ export function pushFastingStageNudge(state, saveFn) {
 
 export function checkMissedWorkout() {
   if (!notificationsGranted()) return;
+  // The master switch is the preference; the sub-toggle is narrower. The old
+  // check read only the sub-toggle, so "Reminders off" still pushed this on
+  // every app open.
+  if (!_settings().notificationsEnabled) return;
   if (!_settings().notifMissedWorkout) return;
 
-  const yesterday    = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayDay = _dayKey(yesterday);
-  const yesterdayISO = localDayKey(yesterday);
-
-  if (_isProgramRestDay(yesterdayDay)) return;
-
-  // Check yesterday's logs by REAL DATE, across imports/archives.
   const state = _getState?.();
   if (!state) return;
+  const now = new Date();
+  const todayISO = localDayKey(now);
+  const yesterdayISO = addDaysISO(todayISO, -1);
+  if (!todayISO || !yesterdayISO) return;
 
-  if (!_hasLoggedToday(yesterdayISO)) {
-    const dayLabel = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][yesterday.getDay()];
-    notify('Missed Session',
-      `Looks like ${dayLabel}'s session wasn't logged. Still time to catch up or log it manually.`,
-      'missed-workout');
-  }
+  // It shares the MORNING slot with the daily reminder: at most one morning
+  // message, whichever is due first. The OS alarm date counts too.
+  _mergeNativePrompt(todayISO);
+  if (isSlotUsed(todayISO, REMINDER_SLOTS.MORNING)) return;
+
+  const program = _program();
+  // Today must still be a planned, unlogged session. This is the same decision
+  // the daily reminder uses, so a rest day, a finished day or an in-progress
+  // session can never receive a "you haven't trained" push.
+  const today = reminderDecision(state, program, now);
+  if (!today.shouldPrompt) return;
+
+  // Yesterday must have been a planned session that no logged work owns.
+  if (!scheduledDayForDate(state, program, yesterdayISO)) return;
+  if (_hasLoggedToday(yesterdayISO)) return;
+
+  const yesterdayDate = new Date(`${yesterdayISO}T12:00:00`);
+  const dayLabel = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][yesterdayDate.getDay()];
+  notify('Missed Session',
+    `Looks like ${dayLabel}'s session wasn't logged. Still time to catch up or log it manually.`,
+    'missed-workout');
+  markSlot(todayISO, REMINDER_SLOTS.MORNING);
+  _noteMorningPrompt(todayISO);
 }
 
 // ── Weekly Summary (18:00 on the LAST day of the athlete's week) ──────────────
@@ -333,6 +400,7 @@ function _armWeeklySummary() {
 
 function _fireWeeklySummary() {
   if (!notificationsGranted()) return;
+  if (!_settings().notificationsEnabled) return;
   // Prefer the athlete's real Week in Review (totals · PRs · score · focus);
   // fall back to the generic prompt if composition fails.
   try {
@@ -371,16 +439,31 @@ function _armStreakCheck() {
 
 function _fireStreakAlert() {
   if (!notificationsGranted()) return;
-  if (_hasLoggedToday(localDayKey(new Date()))) return; // already trained — no nag
+  if (!_settings().notificationsEnabled) return;
+
+  const state = _getState?.();
+  if (!state) return;
+  const now = new Date();
+  const dateISO = localDayKey(now);
+  if (!dateISO) return;
+
+  // The evening slot is independent of the morning one, so the athlete's chosen
+  // night-time nudge still fires — but only once, and only when a planned
+  // session is genuinely still unlogged. A planned rest day is silent.
+  if (isSlotUsed(dateISO, REMINDER_SLOTS.EVENING)) return;
+  const program = _program();
+  const decision = reminderDecision(state, program, now);
+  if (!decision.shouldPrompt) return;
 
   // state.streakData was never written by anything; the live streak is computed
   // from logged weeks. Reading the dead field meant a 40-day athlete was told
-  // "no activity yet today".
-  const st = _getState?.();
-  const streak = st?.weeks ? computeStreak(st.weeks, WEEK_DAYS, st).current : 0;
+  // "no activity yet today". computeStreak now runs through yesterday, so the
+  // number is the athlete's real streak.
+  const streak = computeStreak(state.weeks || {}, WEEK_DAYS, state, dateISO).current;
   const body   = streak > 0
     ? `Don't break your ${streak}-day streak! Log something today to keep it alive. 🔥`
     : "No activity yet today — even a short session counts. Let's go! ⚡";
 
   notify('Streak Alert', body, 'streak-alert');
+  markSlot(dateISO, REMINDER_SLOTS.EVENING);
 }

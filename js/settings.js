@@ -899,13 +899,13 @@ function _syncSettingsUI() {
   const notifStatusEl = document.getElementById('settingsNotifStatus');
   if (notifStatusEl) {
     if (!s.notificationsEnabled) {
-      notifStatusEl.textContent = 'Enable to receive daily training reminders.';
+      notifStatusEl.textContent = 'Enable to receive a nudge on planned training days.';
     } else if (!notificationsGranted()) {
       notifStatusEl.textContent = 'Reminders are on, but notification permission is off. Allow notifications in your device settings.';
     } else {
       const rt = s.reminderTime || { hour: 7, minute: 30 };
       const display = `${String(rt.hour).padStart(2, '0')}:${String(rt.minute).padStart(2, '0')}`;
-      notifStatusEl.textContent = `Reminders active — you'll be notified at ${display}.`;
+      notifStatusEl.textContent = `Reminders active — one nudge at ${display} on planned training days you haven't logged.`;
     }
   }
 
@@ -1277,7 +1277,7 @@ export function saveReminderTime() {
   const display = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
   showToast(`Reminder set for ${display}`);
   const statusEl = document.getElementById('settingsNotifStatus');
-  if (statusEl) statusEl.textContent = `Reminders active — you'll be notified at ${display}.`;
+  if (statusEl) statusEl.textContent = `Reminders active — one nudge at ${display} on planned training days you haven't logged.`;
 }
 
 export function setNotifToggle(type, enabled) {

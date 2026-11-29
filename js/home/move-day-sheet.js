@@ -95,6 +95,7 @@ export function openMoveDaySheet({ state, program, day, isDateLogged, onMoved })
     // The model validates again; the disabled state is a UI hint, not the gate.
     const result = applyMove(state, program, day, date, { today, isDateLogged });
     if (!result.ok) return;
+    try { document.dispatchEvent(new CustomEvent('app:training-changed')); } catch (_) { /* no DOM */ }
     const movedDay = day;
     closeMoveDaySheet();
     onMoved?.({ ...result, day: movedDay }, date);

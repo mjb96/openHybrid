@@ -106,6 +106,7 @@ export function executeResetActiveDayMetrics() {
       dismissRestTimer();
     } catch(e) { console.warn(e); }
     _saveState(true);
+    try { document.dispatchEvent(new CustomEvent('app:training-changed')); } catch (_) { /* no DOM */ }
     closeConfirmResetModal();
     showToast('Workout discarded');
     if (_switchTab) _switchTab('home', { skipWorkoutCommit: true });
@@ -142,6 +143,7 @@ export function executeResetActiveDayMetrics() {
   } catch(e) { console.warn(e); }
 
   _saveState(true);
+  try { document.dispatchEvent(new CustomEvent('app:training-changed')); } catch (_) { /* no DOM */ }
   rerenderWorkout();
   closeConfirmResetModal();
 
@@ -151,6 +153,7 @@ export function executeResetActiveDayMetrics() {
   showUndo('Workout discarded', () => {
     restoreDayWorkoutData(appState.weeks[wk], snapshot);
     _saveState(true);
+    try { document.dispatchEvent(new CustomEvent('app:training-changed')); } catch (_) { /* no DOM */ }
     rerenderWorkout();
     showToast('Workout restored');
   }, () => deleteMapFromDB(wk, selectedDay, { activationId: appState.activeActivationId }).catch(() => {}));
