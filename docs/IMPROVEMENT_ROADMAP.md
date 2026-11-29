@@ -1879,7 +1879,7 @@ answering "how is the lift I train going"; the library answers "what can I do".
 
 | # | Slice | Gate |
 | --- | --- | --- |
-| **EX0** | Decisions + registry entry + **kill the silent 500 cap** | The picker states the true total and pages; D9 closed there |
+| **EX0** ✅ 29 Nov | Decisions + registry entry + **kill the silent 500 cap** | The picker states both numbers and pages; D9 closed there (`scripts/library-browser-check.mjs`) |
 | EX1 | Library screen (`js/exercises/library-model.js` pure + view): search + live count, Filters sheet, muscle-group chips, equipment-profile facet, Create-your-own, favourites, 40-row paging | Fresh athlete, no-match → similar, paging reaches the end, DOM ≤1.35× baseline, one search index |
 | EX2 | Detail: your best, last performed, "Open in Progress", unreviewed honesty kept | Reuses `exerciseStatForName` + the Progress drilldown; no second PR calc |
 | EX3 | Integration: Train entry, picker handoff, add-to-today (duplicate refusal intact) | LG1 tap budgets unchanged |
@@ -1890,6 +1890,24 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-11-29 — EX0: the library stops claiming to be 500 exercises.**
+  - **The defect:** the in-workout picker asked for 500 rows and printed
+    **"500 exercises"** as if that were the catalogue, over 5,712 entries, with no
+    way to reach the rest except guessing a filter. That is D9 (silent
+    truncation) in the §24.3 taxonomy.
+  - **One count:** `filterExercises` is the unsliced source; `countExercises` and
+    `browseExercises` both read it, so the number printed and the rows rendered
+    cannot disagree. `tests/exercise_library.test.js` pins the 5,712 total and
+    the page/total relationship.
+  - **Paging, not a cap:** 40 rows a page, the summary reads
+    **"40 of 5712 exercises"**, and a **Show more of 5712** control adds a page. A
+    search or filter resets the page, so a narrowed list never inherits the old
+    depth.
+  - **Evidence:** `scripts/library-browser-check.mjs` drives the real modal
+    (40 → 80 → search reset → 320px no overflow) and is in `browser:verify`;
+    `npm run verify` green · 3,147 tests.
+  - Next: EX1 builds the standalone library screen on the same model.
+
 - **2026-11-29 — N0b/N0c: the app is crawled, and the crawl agrees with the map.**
   - **The harness:** `scripts/tap-map-browser-check.mjs` drives Chromium from the
     four tab origins, snapshots every visible control, and taps only what leaves

@@ -26,7 +26,7 @@ import { getProgramById, saveNewCustomExerciseToLibrary, showToast } from '../st
 import { escapeHtml } from '../util.js';
 import { isE1rmExercise } from '../strength/e1rm.js';
 import {
-  browseExercises, equipmentLabel, exerciseStatForName, EXERCISE_CATEGORY_LABELS,
+  browseExercises, countExercises, equipmentLabel, exerciseStatForName, EXERCISE_CATEGORY_LABELS,
   resolveExercise, sanitizeExerciseName,
 } from '../exercises/catalog.js';
 import { activeWorkoutDay, activeWorkoutWeekKey, oneOffBlueprint } from './one-off-session.js';
@@ -42,6 +42,14 @@ import {
 import { closeManagedModal, openManagedModal, replaceManagedModal } from '../ui/modal-stack.js';
 import { weightUnitLabel } from './units.js';
 import { favouriteStarHTML, isFavourite, setFavourite, sortFavouritesFirst } from '../exercises/favourites.js';
+
+/**
+ * How many rows the picker shows at once. The catalogue holds thousands of
+ * entries, so a single render of all matches would be a multi-megabyte DOM; the
+ * list pages instead of silently stopping at a cap.
+ */
+const LIBRARY_PAGE_SIZE = 40;
+let _libraryPage = LIBRARY_PAGE_SIZE;
 
 
 /**
@@ -81,7 +89,9 @@ export function renderExerciseLibraryList(query = '') {
   const category = /** @type {HTMLSelectElement|null} */ (document.getElementById('elCategoryFilter'))?.value || '';
   const equipment = /** @type {HTMLSelectElement|null} */ (document.getElementById('elEquipmentFilter'))?.value || '';
   const muscleGroup = /** @type {HTMLSelectElement|null} */ (document.getElementById('elMuscleFilter'))?.value || '';
-  const matches = browseExercises({ query: q, category, equipment, muscleGroup }, 500);
+  // The list pages; the total is the catalogue's answer, not the page size.
+  const total = countExercises({ query: q, category, equipment, muscleGroup });
+  const matches = browseExercises({ query: q, category, equipment, muscleGroup }, Math.min(_libraryPage, total));
   // Custom exercises carry no catalogue muscle data, so a muscle filter cannot
   // honestly include them — same reasoning as the existing category/equipment
   // filters. They stay first-class whenever no such filter is applied.
@@ -127,15 +137,30 @@ export function renderExerciseLibraryList(query = '') {
       html += otherCustom.map((name) => _customExChip(name, appState)).join('');
     }
   }
+  // A capped list says so in place, with the way forward — never a silent stop.
+  if (total > matches.length) {
+    html += `<button class="el-show-more" data-action="el-show-more">Show more of ${total}</button>`;
+  }
   container.innerHTML = html;
   const summary = document.getElementById('elResultSummary');
   if (summary) {
-    const total = matches.length + customMatches.length;
-    summary.textContent = `${total} exercise${total === 1 ? '' : 's'}${equipment ? ` · ${equipmentLabel(equipment)}` : ''}`;
+    const shown = matches.length + customMatches.length;
+    const all = total + customMatches.length;
+    // Never present a page as if it were the catalogue: name both numbers.
+    summary.textContent = shown < all
+      ? `${shown} of ${all} exercise${all === 1 ? '' : 's'}${equipment ? ` · ${equipmentLabel(equipment)}` : ''}`
+      : `${all} exercise${all === 1 ? '' : 's'}${equipment ? ` · ${equipmentLabel(equipment)}` : ''}`;
   }
 }
 
+/** One more page. Paging is the only honest answer to a 5,712-entry catalogue. */
+export function showMoreExercises() {
+  _libraryPage += LIBRARY_PAGE_SIZE;
+  renderExerciseLibraryList(/** @type {HTMLInputElement|null} */ (document.getElementById('elSearchInput'))?.value || '');
+}
+
 export function handleExerciseSearch(query) {
+  _libraryPage = LIBRARY_PAGE_SIZE;
   renderExerciseLibraryList(query);
 }
 

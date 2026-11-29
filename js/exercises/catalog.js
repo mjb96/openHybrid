@@ -1928,10 +1928,11 @@ export function searchExercises(query, limit = 40) {
 }
 
 /**
- * Filterable catalogue browse used by workout and program-building pickers.
- * Query ranking is retained, while blank-query browsing stays alphabetical.
+ * The filtered catalogue, unsliced. `browseExercises` and the library's honest
+ * total read the same function, so a count can never disagree with the list.
+ * @param {{query?:string, category?:string, equipment?:string, muscleGroup?:string}} [filters]
  */
-export function browseExercises({ query = '', category = '', equipment = '', muscleGroup = '' } = {}, limit = 80) {
+export function filterExercises({ query = '', category = '', equipment = '', muscleGroup = '' } = {}) {
   const source = String(query || '').trim()
     ? searchExercises(query, EXERCISES.length)
     // Reviewed core lifts first, then the imported text catalogue. A muscle or
@@ -1942,8 +1943,25 @@ export function browseExercises({ query = '', category = '', equipment = '', mus
     .filter((item) => !category || item.category === category)
     .filter((item) => !equipment || item.equipment.includes(equipment))
     // Primary muscles only — see `primaryMuscleGroups`.
-    .filter((item) => !muscleGroup || primaryMuscleGroups(item).includes(muscleGroup))
-    .slice(0, limit);
+    .filter((item) => !muscleGroup || primaryMuscleGroups(item).includes(muscleGroup));
+}
+
+/**
+ * How many exercises a filter matches. The picker printed the capped page size
+ * as if it were the size of the catalogue ("500 exercises" out of 5,712), so the
+ * total is its own question and its own answer.
+ * @param {{query?:string, category?:string, equipment?:string, muscleGroup?:string}} [filters]
+ */
+export function countExercises(filters = {}) {
+  return filterExercises(filters).length;
+}
+
+/**
+ * Filterable catalogue browse used by workout and program-building pickers.
+ * Query ranking is retained, while blank-query browsing stays alphabetical.
+ */
+export function browseExercises(filters = {}, limit = 80) {
+  return filterExercises(filters).slice(0, limit);
 }
 
 /** Read derived PR stats across canonical and pre-catalog display-name keys. */
