@@ -567,6 +567,10 @@
            explicit action. Rendered by js/train/view-train-landing.js. -->
       <div id="trainLanding"></div>
 
+      <!-- Exercise library (roadmap §25): a pushed face of Train, not a modal.
+           Rendered by js/exercises/view-library.js. -->
+      <div id="trainLibraryScreen" hidden></div>
+
       <div id="trainCockpit" hidden>
 
       <!-- Active session: compact stats + Finish, then a numbered exercise rail.
@@ -1712,6 +1716,10 @@
       </div>
       <p id="elResultSummary" class="el-result-summary" role="status" aria-live="polite"></p>
       <div class="el-list" id="elList"></div>
+      <button type="button" class="el-browse-all" data-action="open-exercise-library">
+        <span class="el-browse-all__title">Browse the whole library</span>
+        <span class="el-browse-all__sub">Search, filter and read the guide without starting a workout</span>
+      </button>
       <div class="el-custom-row">
         <input type="text" id="customExerciseTextInput" class="el-custom-input" aria-label="Custom exercise name" placeholder="Or type a custom exercise name&#x2026;" autocomplete="off">
         <button id="elCustomAddBtn" class="el-custom-add-btn" data-action="confirm-add-exercise">Add</button>
