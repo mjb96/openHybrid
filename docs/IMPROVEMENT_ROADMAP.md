@@ -1880,9 +1880,9 @@ answering "how is the lift I train going"; the library answers "what can I do".
 | # | Slice | Gate |
 | --- | --- | --- |
 | **EX0** ✅ 29 Nov | Decisions + registry entry + **kill the silent 500 cap** | The picker states both numbers and pages; D9 closed there (`scripts/library-browser-check.mjs`) |
-| EX1 | Library screen (`js/exercises/library-model.js` pure + view): search + live count, Filters sheet, muscle-group chips, equipment-profile facet, Create-your-own, favourites, 40-row paging | Fresh athlete, no-match → similar, paging reaches the end, DOM ≤1.35× baseline, one search index |
+| **EX1** ✅ 29 Nov | Library screen (`js/exercises/library-model.js` pure + `view-library.js`): search + live count, muscle/movement/equipment filters, favourites, Create-your-own, 40-row paging, near-miss suggestions | `tests/exercise_library_model.test.js` + the extended browser check: fresh athlete, typo → near misses, paging reaches the end, 320px no overflow |
 | EX2 | Detail: your best, last performed, "Open in Progress", unreviewed honesty kept | Reuses `exerciseStatForName` + the Progress drilldown; no second PR calc |
-| EX3 | Integration: Train entry, picker handoff, add-to-today (duplicate refusal intact) | LG1 tap budgets unchanged |
+| **EX3** ✅ 29 Nov | Integration: Train landing row, in-picker "Browse the whole library" handoff, one favourites owner | `browser:verify` drives both entries; LG1 tap budgets unchanged |
 | EX4 | Ratchets: count honesty, paging, no new media | Tests pin 5,712 and the reviewed-core count |
 
 **Out of scope:** animations and any openGym media (Gym-visual licensed), copied
@@ -1890,6 +1890,31 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-11-29 — EX1/EX3: the exercise library is a destination, not a modal.**
+  - **The screen:** `#trainLibraryScreen` is a pushed face of Train (the same
+    pattern as Plans Browse) — search, muscle/movement/equipment filters,
+    favourites, Create-your-own, 40-row paging and near-miss suggestions on a
+    typo. Header states the honest truth: **"5,712 in the library · 157 with a
+    form guide"**, so the imported catalogue never pretends to be reviewed.
+  - **One owner for the numbers:** `js/exercises/library-model.js` is pure and
+    reads `countExercises`/`browseExercises`, so the count, the rows, the paging
+    and the near-miss list cannot disagree. `tests/exercise_library_model.test.js`
+    pins the page/total relationship, the filter reset, the reviewed count and
+    "a typo too many".
+  - **Two entries, no second list:** a Train landing row ("Exercises · Browse
+    all") and the in-picker "Browse the whole library" handoff. The picker keeps
+    its job (add/swap mid-session); the library answers "what can I do?" while
+    Progress's Main exercises answers "how is my lift going?".
+  - **Registry:** `train/library` is a declared destination; `open-exercise-library`
+    navigates, `ex-lib-info` opens the shared exercise guide, and the rest are
+    mutations. The ratchet accepted all five without an exemption.
+  - **Evidence:** `scripts/library-browser-check.mjs` now drives the screen too
+    (40 → Show more → filter resets → typo near misses → Back → 320px);
+    `npm run verify` green · 3,153 tests. The tap map now crawls 37 origins and
+    117 taps with 0 defects, and History states `data-view` so the crawl can tell
+    the list from one activity.
+  - Next: EX2 (detail: your best and last performed) and N1 (the screen contract).
+
 - **2026-11-29 — EX0: the library stops claiming to be 500 exercises.**
   - **The defect:** the in-workout picker asked for 500 rows and printed
     **"500 exercises"** as if that were the catalogue, over 5,712 entries, with no

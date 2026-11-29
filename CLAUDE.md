@@ -144,6 +144,15 @@ framework; ~15k CSS; service-worker PWA). This file is auto-loaded every session
   control reaches. Unreachable screens are pinned in `DECLARED_ORPHANS` (11) and
   that list may only shrink; a screen linking to itself is not an entry. A new
   screen declares its destination; a new control declares its intent.
+- Exercise library (roadmap §25 / EX1): `js/exercises/library-model.js` is the pure
+  browse model (count, page, near-miss suggestions) and `js/exercises/view-library.js`
+  renders `#trainLibraryScreen`, a pushed face of Train reached from the Train
+  landing and the in-picker "Browse the whole library" handoff. The count, the rows
+  and "Show more" all read `filterExercises` through `countExercises` /
+  `browseExercises`, so a page can never be presented as the size of the catalogue
+  (5,712 entries, 157 with a reviewed form guide). The picker keeps add/swap;
+  the library answers "what can I do?", Progress's Main exercises answers "how is
+  my lift going?". Never add a second search index or a second count.
 - Settings components (§14.12, Phase 3): `js/settings/components.js` is the ONE
   builder set for pages/groups/rows and every control (toggle, segmented,
   stepper, slider, time, text, select list, picker, danger). Rows are 64px with

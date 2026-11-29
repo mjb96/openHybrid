@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-11-29T05:04:56.630Z",
+  "generatedAt": "2026-11-29T07:23:52.884Z",
   "surface": "all",
-  "originsVisited": 35,
+  "originsVisited": 37,
   "origins": [
     "home",
     "train/landing",
@@ -13,6 +13,8 @@
     "progress/bodyweight",
     "train/cockpit",
     "history/activities",
+    "train/library",
+    "history/detail",
     "settings/once.units",
     "progress/strength-volume",
     "progress/strength",
@@ -40,9 +42,9 @@
     "settings/about"
   ],
   "counts": {
-    "ok": 103,
-    "probed": 103,
-    "declared": 8
+    "ok": 117,
+    "probed": 117,
+    "declared": 9
   },
   "defects": [],
   "results": [
@@ -194,6 +196,16 @@
     },
     {
       "destination": "home",
+      "action": "start-today-workout",
+      "name": "Resume workout",
+      "intent": "navigate",
+      "expected": "train/cockpit",
+      "landed": "train/cockpit",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "home",
       "action": "open-activities",
       "name": "📅 History",
       "intent": "navigate",
@@ -255,14 +267,138 @@
     },
     {
       "destination": "train/landing",
-      "action": "",
-      "name": "",
-      "intent": "origin",
-      "expected": "train/landing",
-      "landed": "home",
-      "outcome": "origin-unreachable",
+      "action": "select-program-workout",
+      "name": "Mon 2026-11-23, completed",
+      "intent": "mutate",
+      "expected": null,
+      "landed": "train/landing",
+      "outcome": "declared-not-probed",
       "code": null,
-      "note": "could not open train/landing"
+      "note": "mutate controls are inventoried, not probed"
+    },
+    {
+      "destination": "train/landing",
+      "action": "start-today-workout",
+      "name": "Resume workout",
+      "intent": "navigate",
+      "expected": "train/cockpit",
+      "landed": "train/cockpit",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "train/landing",
+      "action": "qs-run",
+      "name": "Track a run with GPS",
+      "intent": "sheet",
+      "expected": null,
+      "landed": "train/landing",
+      "outcome": "sheet",
+      "code": null,
+      "note": "expected sheet null, opened sheet"
+    },
+    {
+      "destination": "train/landing",
+      "action": "qs-walk",
+      "name": "Track a walk",
+      "intent": "sheet",
+      "expected": null,
+      "landed": "train/landing",
+      "outcome": "sheet",
+      "code": null,
+      "note": "expected sheet null, opened sheet"
+    },
+    {
+      "destination": "train/landing",
+      "action": "qs-fast",
+      "name": "Start a fasting timer",
+      "intent": "sheet",
+      "expected": null,
+      "landed": "train/landing",
+      "outcome": "sheet",
+      "code": null,
+      "note": "expected sheet null, opened sheet"
+    },
+    {
+      "destination": "train/landing",
+      "action": "open-exercise-library",
+      "name": "Browse all →",
+      "intent": "navigate",
+      "expected": "train/library",
+      "landed": "train/library",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "train/landing",
+      "action": "open-activities",
+      "name": "History →",
+      "intent": "navigate",
+      "expected": "history/activities",
+      "landed": "history/activities",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "train/landing",
+      "action": "open-activity-detail",
+      "name": "Run Fri, 27 Nov 2026 · Logged activity ›",
+      "intent": "navigate",
+      "expected": "history/detail",
+      "landed": "history/detail",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "train/landing",
+      "action": "switch-tab",
+      "name": "Home",
+      "intent": "navigate",
+      "expected": "home",
+      "landed": "home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "train/landing",
+      "action": "switch-tab",
+      "name": "Train",
+      "intent": "navigate",
+      "expected": "train/landing",
+      "landed": "train/landing",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "train/landing",
+      "action": "switch-tab",
+      "name": "Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "train/landing",
+      "action": "switch-tab",
+      "name": "Plans",
+      "intent": "navigate",
+      "expected": "plans/home",
+      "landed": "plans/home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "train/landing",
+      "action": "close-fasting-detail",
+      "name": "",
+      "intent": "dismiss",
+      "expected": null,
+      "landed": "train/landing",
+      "outcome": "unclickable",
+      "code": null,
+      "note": "control could not be clicked (covered or inert)"
     },
     {
       "destination": "progress/hub",
@@ -915,6 +1051,28 @@
       "outcome": "origin-unreachable",
       "code": null,
       "note": "could not open history/activities"
+    },
+    {
+      "destination": "train/library",
+      "action": "",
+      "name": "",
+      "intent": "origin",
+      "expected": "train/library",
+      "landed": "settings",
+      "outcome": "origin-unreachable",
+      "code": null,
+      "note": "could not open train/library"
+    },
+    {
+      "destination": "history/detail",
+      "action": "",
+      "name": "",
+      "intent": "origin",
+      "expected": "history/detail",
+      "landed": "settings",
+      "outcome": "origin-unreachable",
+      "code": null,
+      "note": "could not open history/detail"
     },
     {
       "destination": "settings/once.units",
