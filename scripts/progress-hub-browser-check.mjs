@@ -48,6 +48,20 @@ const mondayOf = (key) => {
   return addDays(key, -dow);
 };
 const MON = mondayOf(today);
+// The hub's labels are derived from the pinned clock, so the expectations must
+// be too: a hardcoded window goes stale the moment the calendar moves past it
+// (and a hardcoded same-month range rejects the week that straddles a month).
+const fmtDay = (key) => new Date(`${key}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const weekStartLabel = fmtDay(MON);
+const weekEndLabel = fmtDay(addDays(MON, 6));
+// "23–29 Nov" within one month; "30 Nov – 6 Dec" across two.
+const PULSE_RANGE = weekStartLabel.slice(-3) === weekEndLabel.slice(-3)
+  ? `${weekStartLabel.split(' ')[0]}–${weekEndLabel}`
+  : `${weekStartLabel} – ${weekEndLabel}`;
+// Block Review reviews the four COMPLETED weeks, ending the Sunday before this one.
+const BLOCK_END = addDays(MON, -1);
+const BLOCK_START = addDays(MON, -28);
+const BLOCK_RANGE = `${fmtDay(BLOCK_START)} – ${fmtDay(BLOCK_END)} ${BLOCK_END.slice(0, 4)}`;
 const set = (w, r) => ({ c: true, w: String(w), r: String(r) });
 
 // A trained athlete: sessions this week and last week, so every domain has a
@@ -440,8 +454,8 @@ try {
     if (/\d{4}-\d{2}-\d{2}/.test(seen.sub)) failures.push(`${width}px: hub subtitle leaks an ISO date (${seen.sub})`);
     // Pulse is the CURRENT calendar week; the range control is the only time
     // control on the hub, so there is no week navigator to compare against.
-    if (!/^\d{1,2}–\d{1,2} [A-Z][a-z]{2}$/.test(seen.heroEyebrow)) {
-      failures.push(`${width}px: Pulse does not name its real calendar-week range (${seen.heroEyebrow})`);
+    if (seen.heroEyebrow !== PULSE_RANGE) {
+      failures.push(`${width}px: Pulse does not name its real calendar-week range (${seen.heroEyebrow} vs ${PULSE_RANGE})`);
     }
     // The method opens from the header icon and explains the real range.
     await page.click('.hub-head details.pg-method > summary');
@@ -715,7 +729,7 @@ try {
     });
     if (blockReview.heading !== 'Block Review') failures.push(`${width}px: the Month tab has no block review heading`);
     if (!blockReview.present) failures.push(`${width}px: the block review did not render`);
-    if (!/26 Oct – 22 Nov 2026/.test(blockReview.text)) failures.push(`${width}px: the block review window is wrong (${blockReview.text.slice(0, 90)})`);
+    if (!blockReview.text.includes(BLOCK_RANGE)) failures.push(`${width}px: the block review window is wrong (${blockReview.text.slice(0, 90)})`);
     if (!/3 strength sessions/.test(blockReview.text)) failures.push(`${width}px: the block review does not count the completed block (${blockReview.text.slice(0, 90)})`);
     const reviewStats = await page.$eval('#analytics-weekly-review', (section) => ({
       rows: section.querySelectorAll('#analyticsTimelineTableBody tr').length,
@@ -990,12 +1004,26 @@ try {
     const zoom = await page.evaluate(() => {
       const vw = document.documentElement.clientWidth;
       const actions = document.querySelector('.hub-head__actions')?.getBoundingClientRect();
+      // Overflow is about a VISIBLE element crossing the viewport, not about
+      // `documentElement.scrollWidth`: body clips horizontally by design, and a
+      // chart may legitimately live in its own horizontal scroller. Counting the
+      // raw scroll width flagged the muscle stack's scroller (and the off-screen,
+      // inert Settings route) as a page overflow when nothing was cut off.
+      const clipped = (el) => {
+        let p = el.parentElement;
+        while (p && p !== document.body) {
+          const cs = getComputedStyle(p);
+          if (/(auto|scroll|hidden|clip)/.test(cs.overflowX)) return true;
+          p = p.parentElement;
+        }
+        return false;
+      };
       const overflowers = [...document.querySelectorAll('#view-analytics *')].filter((el) => {
         const rect = el.getBoundingClientRect();
-        return (rect.width || rect.height) && rect.right > vw + 1;
+        return (rect.width || rect.height) && rect.right > vw + 1 && !clipped(el);
       }).slice(0, 5).map((el) => `${el.tagName.toLowerCase()}.${String(el.className || '').split(' ').join('.')}`);
       return {
-        overflow: document.documentElement.scrollWidth > vw + 1,
+        overflow: overflowers.length > 0,
         actionsRight: actions ? Math.round(actions.right) : 0,
         vw,
         overflowers,
