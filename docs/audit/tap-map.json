@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T05:04:56.630Z",
+  "generatedAt": "2026-11-29T09:56:53.351Z",
   "surface": "all",
   "originsVisited": 35,
   "origins": [
@@ -40,11 +40,36 @@
     "settings/about"
   ],
   "counts": {
-    "ok": 103,
-    "probed": 103,
-    "declared": 8
+    "ok": 151,
+    "probed": 153,
+    "declared": 9,
+    "D3": 1,
+    "D1": 1
   },
-  "defects": [],
+  "defects": [
+    {
+      "destination": "progress/strength",
+      "action": "open-session-detail",
+      "name": "Mon Push A + Easy Run 1350 kg vol",
+      "intent": "navigate",
+      "expected": "history/detail",
+      "landed": "history/activities",
+      "outcome": "redirected",
+      "code": "D3",
+      "note": "expected history/detail, landed history/activities"
+    },
+    {
+      "destination": "progress/year-review",
+      "action": "open-activities-day",
+      "name": "Monday 1 December 2025: no training recorded",
+      "intent": "sheet",
+      "expected": null,
+      "landed": "history/activities",
+      "outcome": "no-op",
+      "code": "D1",
+      "note": "no sheet opened"
+    }
+  ],
   "results": [
     {
       "destination": "home",
@@ -867,7 +892,7 @@
       "name": "",
       "intent": "origin",
       "expected": "progress/recovery",
-      "landed": "settings",
+      "landed": "progress/hub",
       "outcome": "origin-unreachable",
       "code": null,
       "note": "could not open progress/recovery"
@@ -878,7 +903,7 @@
       "name": "",
       "intent": "origin",
       "expected": "progress/running",
-      "landed": "settings",
+      "landed": "progress/hub",
       "outcome": "origin-unreachable",
       "code": null,
       "note": "could not open progress/running"
@@ -889,7 +914,7 @@
       "name": "",
       "intent": "origin",
       "expected": "progress/bodyweight",
-      "landed": "settings",
+      "landed": "progress/hub",
       "outcome": "origin-unreachable",
       "code": null,
       "note": "could not open progress/bodyweight"
@@ -900,7 +925,7 @@
       "name": "",
       "intent": "origin",
       "expected": "train/cockpit",
-      "landed": "settings",
+      "landed": "progress/hub",
       "outcome": "origin-unreachable",
       "code": null,
       "note": "could not open train/cockpit"
@@ -911,7 +936,7 @@
       "name": "",
       "intent": "origin",
       "expected": "history/activities",
-      "landed": "settings",
+      "landed": "progress/hub",
       "outcome": "origin-unreachable",
       "code": null,
       "note": "could not open history/activities"
@@ -929,102 +954,616 @@
     },
     {
       "destination": "progress/strength-volume",
-      "action": "",
+      "action": "open-analytics",
+      "name": "← Back to Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/strength-volume",
+      "action": "switch-tab",
+      "name": "Home",
+      "intent": "navigate",
+      "expected": "home",
+      "landed": "home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/strength-volume",
+      "action": "switch-tab",
+      "name": "Train",
+      "intent": "navigate",
+      "expected": "train/landing",
+      "landed": "train/landing",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/strength-volume",
+      "action": "switch-tab",
+      "name": "Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/strength-volume",
+      "action": "switch-tab",
+      "name": "Plans",
+      "intent": "navigate",
+      "expected": "plans/home",
+      "landed": "plans/home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/strength-volume",
+      "action": "close-fasting-detail",
       "name": "",
-      "intent": "origin",
-      "expected": "progress/strength-volume",
-      "landed": "settings",
-      "outcome": "origin-unreachable",
+      "intent": "dismiss",
+      "expected": null,
+      "landed": "progress/strength-volume",
+      "outcome": "unclickable",
       "code": null,
-      "note": "could not open progress/strength-volume"
+      "note": "control could not be clicked (covered or inert)"
     },
     {
       "destination": "progress/strength",
-      "action": "",
+      "action": "open-analytics",
+      "name": "← Back to Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/strength",
+      "action": "open-session-detail",
+      "name": "Mon Push A + Easy Run 1350 kg vol",
+      "intent": "navigate",
+      "expected": "history/detail",
+      "landed": "history/activities",
+      "outcome": "redirected",
+      "code": "D3",
+      "note": "expected history/detail, landed history/activities"
+    },
+    {
+      "destination": "progress/strength",
+      "action": "open-analytics",
+      "name": "View Weekly Volume details",
+      "intent": "navigate",
+      "expected": "progress/strength-volume",
+      "landed": "progress/strength-volume",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/strength",
+      "action": "switch-tab",
+      "name": "Home",
+      "intent": "navigate",
+      "expected": "home",
+      "landed": "home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/strength",
+      "action": "switch-tab",
+      "name": "Train",
+      "intent": "navigate",
+      "expected": "train/landing",
+      "landed": "train/landing",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/strength",
+      "action": "switch-tab",
+      "name": "Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/strength",
+      "action": "switch-tab",
+      "name": "Plans",
+      "intent": "navigate",
+      "expected": "plans/home",
+      "landed": "plans/home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/strength",
+      "action": "close-fasting-detail",
       "name": "",
-      "intent": "origin",
-      "expected": "progress/strength",
-      "landed": "settings",
-      "outcome": "origin-unreachable",
+      "intent": "dismiss",
+      "expected": null,
+      "landed": "progress/strength",
+      "outcome": "unclickable",
       "code": null,
-      "note": "could not open progress/strength"
+      "note": "control could not be clicked (covered or inert)"
     },
     {
       "destination": "progress/muscle-load",
-      "action": "",
+      "action": "open-analytics",
+      "name": "← Back to Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/muscle-load",
+      "action": "switch-tab",
+      "name": "Home",
+      "intent": "navigate",
+      "expected": "home",
+      "landed": "home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/muscle-load",
+      "action": "switch-tab",
+      "name": "Train",
+      "intent": "navigate",
+      "expected": "train/landing",
+      "landed": "train/landing",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/muscle-load",
+      "action": "switch-tab",
+      "name": "Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/muscle-load",
+      "action": "switch-tab",
+      "name": "Plans",
+      "intent": "navigate",
+      "expected": "plans/home",
+      "landed": "plans/home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/muscle-load",
+      "action": "close-fasting-detail",
       "name": "",
-      "intent": "origin",
-      "expected": "progress/muscle-load",
-      "landed": "settings",
-      "outcome": "origin-unreachable",
+      "intent": "dismiss",
+      "expected": null,
+      "landed": "progress/muscle-load",
+      "outcome": "unclickable",
       "code": null,
-      "note": "could not open progress/muscle-load"
+      "note": "control could not be clicked (covered or inert)"
     },
     {
       "destination": "progress/measures",
-      "action": "",
-      "name": "",
-      "intent": "origin",
-      "expected": "progress/measures",
-      "landed": "settings",
-      "outcome": "origin-unreachable",
+      "action": "open-analytics",
+      "name": "← Back to Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/measures",
+      "action": "open-settings",
+      "name": "Measurement settings",
+      "intent": "navigate",
+      "expected": "settings/once.units",
+      "landed": "settings/once.units",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/measures",
+      "action": "open-ms-sheet",
+      "name": "Add a new entry",
+      "intent": "sheet",
+      "expected": null,
+      "landed": "progress/measures",
+      "outcome": "sheet",
       "code": null,
-      "note": "could not open progress/measures"
+      "note": "expected sheet null, opened sheet"
+    },
+    {
+      "destination": "progress/measures",
+      "action": "switch-tab",
+      "name": "Home",
+      "intent": "navigate",
+      "expected": "home",
+      "landed": "home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/measures",
+      "action": "switch-tab",
+      "name": "Train",
+      "intent": "navigate",
+      "expected": "train/landing",
+      "landed": "train/landing",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/measures",
+      "action": "switch-tab",
+      "name": "Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/measures",
+      "action": "switch-tab",
+      "name": "Plans",
+      "intent": "navigate",
+      "expected": "plans/home",
+      "landed": "plans/home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/measures",
+      "action": "close-fasting-detail",
+      "name": "",
+      "intent": "dismiss",
+      "expected": null,
+      "landed": "progress/measures",
+      "outcome": "unclickable",
+      "code": null,
+      "note": "control could not be clicked (covered or inert)"
     },
     {
       "destination": "progress/weekly-review",
-      "action": "",
+      "action": "open-analytics",
+      "name": "← Back to Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/weekly-review",
+      "action": "switch-tab",
+      "name": "Home",
+      "intent": "navigate",
+      "expected": "home",
+      "landed": "home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/weekly-review",
+      "action": "switch-tab",
+      "name": "Train",
+      "intent": "navigate",
+      "expected": "train/landing",
+      "landed": "train/landing",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/weekly-review",
+      "action": "switch-tab",
+      "name": "Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/weekly-review",
+      "action": "switch-tab",
+      "name": "Plans",
+      "intent": "navigate",
+      "expected": "plans/home",
+      "landed": "plans/home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/weekly-review",
+      "action": "close-fasting-detail",
       "name": "",
-      "intent": "origin",
-      "expected": "progress/weekly-review",
-      "landed": "settings",
-      "outcome": "origin-unreachable",
+      "intent": "dismiss",
+      "expected": null,
+      "landed": "progress/weekly-review",
+      "outcome": "unclickable",
       "code": null,
-      "note": "could not open progress/weekly-review"
+      "note": "control could not be clicked (covered or inert)"
     },
     {
       "destination": "progress/monthly-report",
-      "action": "",
+      "action": "open-analytics",
+      "name": "← Back to Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/monthly-report",
+      "action": "switch-tab",
+      "name": "Home",
+      "intent": "navigate",
+      "expected": "home",
+      "landed": "home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/monthly-report",
+      "action": "switch-tab",
+      "name": "Train",
+      "intent": "navigate",
+      "expected": "train/landing",
+      "landed": "train/landing",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/monthly-report",
+      "action": "switch-tab",
+      "name": "Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/monthly-report",
+      "action": "switch-tab",
+      "name": "Plans",
+      "intent": "navigate",
+      "expected": "plans/home",
+      "landed": "plans/home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/monthly-report",
+      "action": "close-fasting-detail",
       "name": "",
-      "intent": "origin",
-      "expected": "progress/monthly-report",
-      "landed": "settings",
-      "outcome": "origin-unreachable",
+      "intent": "dismiss",
+      "expected": null,
+      "landed": "progress/monthly-report",
+      "outcome": "unclickable",
       "code": null,
-      "note": "could not open progress/monthly-report"
+      "note": "control could not be clicked (covered or inert)"
     },
     {
       "destination": "progress/year-review",
-      "action": "",
+      "action": "open-analytics",
+      "name": "← Back to Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/year-review",
+      "action": "open-activities-day",
+      "name": "Monday 1 December 2025: no training recorded",
+      "intent": "sheet",
+      "expected": null,
+      "landed": "history/activities",
+      "outcome": "no-op",
+      "code": "D1",
+      "note": "no sheet opened"
+    },
+    {
+      "destination": "progress/year-review",
+      "action": "switch-tab",
+      "name": "Home",
+      "intent": "navigate",
+      "expected": "home",
+      "landed": "home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/year-review",
+      "action": "switch-tab",
+      "name": "Train",
+      "intent": "navigate",
+      "expected": "train/landing",
+      "landed": "train/landing",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/year-review",
+      "action": "switch-tab",
+      "name": "Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/year-review",
+      "action": "switch-tab",
+      "name": "Plans",
+      "intent": "navigate",
+      "expected": "plans/home",
+      "landed": "plans/home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/year-review",
+      "action": "close-fasting-detail",
       "name": "",
-      "intent": "origin",
-      "expected": "progress/year-review",
-      "landed": "settings",
-      "outcome": "origin-unreachable",
+      "intent": "dismiss",
+      "expected": null,
+      "landed": "progress/year-review",
+      "outcome": "unclickable",
       "code": null,
-      "note": "could not open progress/year-review"
+      "note": "control could not be clicked (covered or inert)"
     },
     {
       "destination": "progress/projections",
-      "action": "",
+      "action": "open-analytics",
+      "name": "← Back to Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/projections",
+      "action": "switch-tab",
+      "name": "Home",
+      "intent": "navigate",
+      "expected": "home",
+      "landed": "home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/projections",
+      "action": "switch-tab",
+      "name": "Train",
+      "intent": "navigate",
+      "expected": "train/landing",
+      "landed": "train/landing",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/projections",
+      "action": "switch-tab",
+      "name": "Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/projections",
+      "action": "switch-tab",
+      "name": "Plans",
+      "intent": "navigate",
+      "expected": "plans/home",
+      "landed": "plans/home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/projections",
+      "action": "close-fasting-detail",
       "name": "",
-      "intent": "origin",
-      "expected": "progress/projections",
-      "landed": "settings",
-      "outcome": "origin-unreachable",
+      "intent": "dismiss",
+      "expected": null,
+      "landed": "progress/projections",
+      "outcome": "unclickable",
       "code": null,
-      "note": "could not open progress/projections"
+      "note": "control could not be clicked (covered or inert)"
     },
     {
       "destination": "progress/fasting",
-      "action": "",
-      "name": "",
-      "intent": "origin",
-      "expected": "progress/fasting",
-      "landed": "settings",
-      "outcome": "origin-unreachable",
+      "action": "open-analytics",
+      "name": "← Back to Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/fasting",
+      "action": "fast-start",
+      "name": "Start your first fast",
+      "intent": "mutate",
+      "expected": null,
+      "landed": "progress/fasting",
+      "outcome": "declared-not-probed",
       "code": null,
-      "note": "could not open progress/fasting"
+      "note": "mutate controls are inventoried, not probed"
+    },
+    {
+      "destination": "progress/fasting",
+      "action": "switch-tab",
+      "name": "Home",
+      "intent": "navigate",
+      "expected": "home",
+      "landed": "home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/fasting",
+      "action": "switch-tab",
+      "name": "Train",
+      "intent": "navigate",
+      "expected": "train/landing",
+      "landed": "train/landing",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/fasting",
+      "action": "switch-tab",
+      "name": "Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/fasting",
+      "action": "switch-tab",
+      "name": "Plans",
+      "intent": "navigate",
+      "expected": "plans/home",
+      "landed": "plans/home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/fasting",
+      "action": "close-fasting-detail",
+      "name": "",
+      "intent": "dismiss",
+      "expected": null,
+      "landed": "progress/fasting",
+      "outcome": "unclickable",
+      "code": null,
+      "note": "control could not be clicked (covered or inert)"
     },
     {
       "destination": "settings/once.equipment",
@@ -1043,7 +1582,7 @@
       "name": "",
       "intent": "origin",
       "expected": "plans/detail",
-      "landed": "settings",
+      "landed": "progress/hub",
       "outcome": "origin-unreachable",
       "code": null,
       "note": "could not open plans/detail"
@@ -1054,7 +1593,7 @@
       "name": "",
       "intent": "origin",
       "expected": "plans/browse",
-      "landed": "settings",
+      "landed": "progress/hub",
       "outcome": "origin-unreachable",
       "code": null,
       "note": "could not open plans/browse"
@@ -1065,7 +1604,7 @@
       "name": "",
       "intent": "origin",
       "expected": "profile",
-      "landed": "settings",
+      "landed": "progress/hub",
       "outcome": "origin-unreachable",
       "code": null,
       "note": "could not open profile"

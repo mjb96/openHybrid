@@ -249,7 +249,36 @@ async function current() {
   return page.evaluate(probeLocation);
 }
 
+/**
+ * Poll until the location leaves `beforeId` AND holds still for two samples.
+ * A router that clears the section classes before rendering would otherwise be
+ * caught mid-switch and reported as `progress/unknown`.
+ */
+async function settleLocation(beforeId, timeout = 1200) {
+  const started = Date.now();
+  let previous = null;
+  let now = await current();
+  while (Date.now() - started < timeout) {
+    const moved = now.id !== beforeId || now.kind === 'sheet';
+    if (moved && previous && previous.id === now.id && previous.kind === now.kind) return now;
+    previous = moved ? now : null;
+    await page.waitForTimeout(80);
+    now = await current();
+  }
+  return now;
+}
+
 async function openOrigin(originId) {
+  // A previous origin may have left a sheet or Settings covering the nav bar;
+  // clear it first or the tab click lands on the overlay.
+  if ((await current()).kind === 'sheet') await closeSheet();
+  if ((await current()).id.startsWith('settings') && !originId.startsWith('settings')) {
+    await page.evaluate(() => { location.hash = ''; });
+    await page.waitForTimeout(120);
+    const close = page.locator('[data-action="close-settings"]').first();
+    if (await close.count()) await close.click({ timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(150);
+  }
   // Tabs first: a click is how an athlete arrives.
   const tab = originId === 'home' ? 'home' : originId === 'train/landing' || originId === 'train/cockpit' ? 'workout'
     : originId === 'progress/hub' ? 'analytics' : originId === 'plans/home' ? 'program' : null;
@@ -414,7 +443,9 @@ try {
       if (!(await locator.count())) continue;
       let clicked = true;
       await locator.first().click({ timeout: 1500 }).catch(() => { clicked = false; });
-      await page.waitForTimeout(180);
+      // A tap may render asynchronously (a lazy screen, a sheet, a route), so
+      // wait for the location to actually change instead of trusting a delay.
+      const after = clicked ? await settleLocation(before.id, 900) : await current();
       if (!clicked) {
         results.push({
           destination: originId, action: control.action, name: control.name, intent: category,
@@ -424,7 +455,6 @@ try {
         if (debug) console.log(`  [${originId}] ${control.action} "${control.name}" UNCLICKABLE`);
         continue;
       }
-      const after = await current();
       let afterClose = after;
       if (after.kind === 'sheet') afterClose = await closeSheet();
 
