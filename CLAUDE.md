@@ -133,6 +133,17 @@ framework; ~15k CSS; service-worker PWA). This file is auto-loaded every session
   A partial cross-tab payload never resets an absent key (absence means
   unchanged), and `applySyncedSettings` repaints theme/palette/text-size/motion
   when another tab changed them.
+- Navigation ownership (roadmap §24 / N0a): `js/navigation/destinations.js` is the
+  ONE declaration of every screen and overlay (id, label, owning module, Back
+  parent, module gate, alias, root/flow) and of every tap intent by category —
+  navigate / sheet / dismiss / destructive / external / mutate.
+  `tests/destination_registry.test.js` reads shipped source in both directions, so
+  an undeclared `data-action` fails (there are 367 today), as does a stale
+  declaration, an unresolvable `data-context`/`data-target`/`data-page`, a missing
+  owner file, a parent that is not a declared destination, or a destination no
+  control reaches. Unreachable screens are pinned in `DECLARED_ORPHANS` (11) and
+  that list may only shrink; a screen linking to itself is not an entry. A new
+  screen declares its destination; a new control declares its intent.
 - Settings components (§14.12, Phase 3): `js/settings/components.js` is the ONE
   builder set for pages/groups/rows and every control (toggle, segmented,
   stepper, slider, time, text, select list, picker, danger). Rows are 64px with
