@@ -134,7 +134,7 @@
   overflow-wrap: break-word;
 }
 .s-row__footnote,
-.s-row__reason { color: var(--text-muted); font-size: 0.75rem; font-weight: 600; line-height: 1.35; }
+.s-row__reason { color: var(--text-muted); font-size: 0.75rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .s-row__reason { color: var(--color-amber); }
 .s-row__value {
   max-width: 40vw;

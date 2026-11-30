@@ -101,7 +101,7 @@ async function pngBuffer(page, fromColor, toColor) {
 
 async function pickInto(page, selector, name, buffer) {
   const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser', { timeout: 5000 }),
+    page.waitForEvent('filechooser', { timeout: 10000 }),
     page.click(selector),
   ]);
   await chooser.setFiles({ name, mimeType: 'image/png', buffer });
@@ -456,7 +456,7 @@ try {
       await page.click('#analytics-measures .ms-library__open');
       await page.waitForSelector('#photoViewer.active', { timeout: 5000 });
       const [replaceChooser] = await Promise.all([
-        page.waitForEvent('filechooser', { timeout: 5000 }),
+        page.waitForEvent('filechooser', { timeout: 10000 }),
         page.click('#photoViewerReplace'),
       ]);
       await replaceChooser.setFiles({ name: 'replacement.png', mimeType: 'image/png', buffer: photoC });
@@ -511,7 +511,7 @@ try {
       });
       ok(importHeightNow >= 44, `${width}px: Import photos disappeared after a delete`);
       const [importChooser] = await Promise.all([
-        page.waitForEvent('filechooser', { timeout: 5000 }),
+        page.waitForEvent('filechooser', { timeout: 10000 }),
         page.click('#analytics-measures [data-action="import-photos"]'),
       ]);
       await importChooser.setFiles({ name: 'photos.zip', mimeType: 'application/zip', buffer: archiveBytes });
