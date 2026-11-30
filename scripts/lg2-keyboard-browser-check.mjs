@@ -72,7 +72,7 @@ try {
   await page.evaluate(() => document.querySelector('#cockpitExercisesContainer .input-weight-node')?.focus());
   await page.waitForTimeout(120);
   const hint = await page.evaluate(() => document.querySelector('#cockpitExercisesContainer .input-weight-node')?.getAttribute('enterkeyhint'));
-  check(hint === 'done', `numeric field asks for a done key (${hint})`);
+  check(hint === 'next', `numeric field asks for a next key (${hint})`);
 
   // Simulate the keyboard: the visible viewport shrinks. The focused field must
   // be scrolled clear of the bottom edge.
@@ -84,6 +84,21 @@ try {
     return { bottom: Math.round(rect.bottom), top: Math.round(rect.top), height: innerHeight };
   });
   check(revealed.bottom <= 420, `focused field sits above the keyboard (bottom ${revealed.bottom} of 420)`);
+
+  // The numeric "next" key walks the row and then the next set, without a
+  // reach back to the checkbox.
+  await page.evaluate(() => document.querySelector('#cockpitExercisesContainer .input-weight-node')?.focus());
+  await page.keyboard.press('Enter');
+  const weightNext = await page.evaluate(() => document.activeElement?.className || '');
+  check(/input-reps-node|input-set-value-node/.test(weightNext),
+    `Enter on weight did not move to the value field (${weightNext})`);
+  await page.keyboard.press('Enter');
+  const afterValue = await page.evaluate(() => ({
+    cls: document.activeElement?.className || '',
+    row: document.activeElement?.closest('.cockpit-set-row')?.getAttribute('data-set-index') || '',
+  }));
+  check(/input-weight-node/.test(afterValue.cls) && afterValue.row !== '0',
+    `Enter on the value did not move to the next set (${JSON.stringify(afterValue)})`);
 
   // The per-set sheet is capped by the visible viewport, not 88vh of the full screen.
   await page.evaluate(() => document.querySelector('#cockpitExercisesContainer .set-num-lbl')?.click());

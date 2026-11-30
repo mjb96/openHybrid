@@ -1381,7 +1381,14 @@ server works.
   column says Time/Distance on a card whose sets are all holds or carries.
   Comparison against last time is `compareWithPrevious`
   (`js/workout/set-entry.js`), shared by the template and the in-place refresh
-  after a tick so the glyph appears without a re-render. The
+  after a tick so the glyph appears without a re-render. Ticking a set focuses
+  the next unticked weight in the same exercise (`focusNextSetRow`; it takes the
+  immediate unticked row, typed or blank, so nothing is skipped). Inputs declare
+  `enterkeyhint="next"`; Enter walks weight → value → the next set and lands on
+  the tick at the end. `tap-audit-browser-check` reports characters typed and
+  fields auto-advanced; `lg2-keyboard-browser-check` drives the real key
+  sequence. Cross-exercise advance waits on the completed card's RPE-pad
+  decision. The
   weight-unit label lives in `js/workout/units.js`, and run distance/pace
   conversion lives in `js/workout/run-units.js` (pure; distance is
   STORED in km and the display value is rounded, so a UI round trip is lossy by

@@ -1551,6 +1551,7 @@ Verify first; sources: openGym, Hevy.
 | G9 | Curated exercise core | `exercises/catalog.js` | Choose about 300–500 core exercises and give each reviewed instructions (66 reviewed today against ~5,700 entries). Ship in batches of 25. Do not expand the catalogue | DONE | **The curated core is fixed at 157 entries by owner decision; the 300–500 line is superseded.** All **157/157** now carry authored instructions, a declared difficulty and specific safety notes, shipped in human-reviewed batches of 25. Copy names the setup, the execution and what actually goes wrong under load; the sentence/length and complete-or-not-at-all guards hold, and the ratchet is 157. No catalogue expansion. |
 | G10 | Explained targets | `engine.js`, `templates.js`, `workout/target-why.js` | Every progression target states in one line why today's number is today's number | DONE | The cockpit card now shows one why line under the target: the engine's message for a stall/fatigue hold, the progression rationale behind the suggested load, a baseline line for a first performance, or the program prescription when history exists but no progression applies. It never invents a reason, never duplicates the diagnostic message, and now suppresses the history line when it is the same sentence (punctuation-insensitive), so a first-time baseline prints once; `tests/target_why.test.js` and `tests/imported_content_rendering.test.js` pin the cases and the render. |
 | LG1 | Set-entry tap audit | `templates.js`, `workout.js`, `set-sheet.js`, `exercise-picker.js`, `scripts/tap-audit-browser-check.mjs` | Count taps and seconds to log a set, add an exercise mid-session, replace an exercise, delete and undo a set. Remove avoidable taps. Never make the common path slower | DONE | `scripts/tap-audit-browser-check.mjs` counts trusted `pointerdown` taps, asserts a budget per flow and reports reach + ms. Measured at 390×844 (agent-traced): **log 1 · add 2 · duplicate add 2 · swap 2 · swap via the library 3 · delete 2 · undo 1** — every flow at its floor, so no common path got slower and none needed a tap removed. The audit's findings were reach and dead ends: the swap sheet promised a "full list below" that did not exist (L-F6 — the library now opens in **swap mode**, so a custom lift with no substitutes went impossible → 3 taps), a duplicate add toasted "Added" without changing state, a no-op swap closed silently, a typed catalogue name became a custom duplicate, and **Add Unplanned Exercise** sat 3.67 screens down (a 44px `+ Add` with the Exercises heading puts it at **0.5 screens**, on screen). Taps are asserted; ms is reported, never asserted (device timings stay `[You]`). |
+| LG3 | Auto-advance set entry (P2) | `templates.js`, `workout.js`, `lg2-keyboard-browser-check`, `tap-audit-browser-check` | Ticking a set focuses the next unticked weight field; the numeric keyboard's next key walks weight → value → the next set; no new state; a typed-but-unticked row is never skipped | DONE | Tick auto-advance stays inside the exercise (`focusNextSetRow`) because the completed card keeps its per-set RPE pad open; the next row is the immediate unticked one, typed or blank. Inputs declare `enterkeyhint="next"` and a document keydown handler walks weight → value → next set, landing on the tick at the end. `tap-audit-browser-check` now reports characters typed and fields auto-advanced for the log flow; `lg2-keyboard-browser-check` asserts the hint and the real Enter sequence. |
 | LG2 | Ergonomics | `css/styles.css`, `ui/visible-viewport.js` | One-handed reach, keyboard and numpad behaviour, safe areas, large targets, no control hidden behind the keyboard | DONE | 44px, contrast, safe areas and inputmode pass. The visible viewport is tracked app-wide (`--visible-viewport-height`), the per-set sheet is capped by it instead of 88vh, numeric fields get `enterkeyhint="done"` on focus, and a delegated focus handler scrolls a field clear of the on-screen keyboard (nearest scrollable ancestor first). `scripts/lg2-keyboard-browser-check.mjs` drives the real browser at 390 with a shrunken viewport. |
 
 **Cockpit chrome (UI review #9).** The idle cockpit is one header row (day badge,
@@ -1982,6 +1983,27 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-11-30 — Logging gets its speed back: the next field is already focused (UI review Slice 11).**
+  - **The defect:** P2's real cost is keystrokes and focus, not taps. After a
+    tick the caret stayed on the checkbox, so every set needed a reach back to
+    the weight field; the numeric keyboard's action did nothing.
+  - **Tick advance:** `focusNextSetRow` focuses the next unticked weight field in
+    the same exercise. It takes the IMMEDIATE next unticked row, so a row with
+    typed numbers but no tick is never skipped; ticked rows are skipped. The
+    completed card stays expanded for the per-set RPE pad, so the advance is
+    deliberately exercise-local.
+  - **Keyboard next:** every weight/value input declares
+    `enterkeyhint="next"`; Enter walks weight → value → the next unticked set,
+    and the last value lands on the tick. No new persisted state.
+  - **Measured:** `tap-audit-browser-check` reports `characters typed` and
+    `fields auto-advanced` for the log flow (3 chars, 1 advance, next row 1) and
+    still holds the 1-tap budget. `lg2-keyboard-browser-check` asserts the next
+    hint and the real weight → value → next-row focus sequence.
+  - **Evidence:** `npm run verify` green (3,199 tests) and all 63 browser checks
+    pass (one 180 s contrast-audit retry, container contention).
+  - **Discovered:** cross-exercise auto-advance is not done; it would need the
+    completed card's RPE pad to move or a separate "next exercise" action.
+  - Next: Slice 12 (plate math in the weight field).
 - **2026-11-30 — The type scale gets a floor, and 200% text stops colliding (UI review Slice 10).**
   - **The defects:** the app's reading text bottomed at 9.6–12.2px. The Home
     greeting was 10.6px, Progress band eyebrows 9.9px, range chips 10.9px,
@@ -2296,39 +2318,4 @@ reviewed core, Ladders/community.
     Settings step-goal save/revert browser flow. `npm run verify` green (3,165
     tests) and all 63 browser checks pass.
   - Next: Slice 3 (rest timer vs toast).
-- **2026-11-30 — H1 text fit: Settings stops clipping itself (UI review Slice 1).**
-  - **The defect class:** a row could hide its own content without any document
-    overflow, so every existing check passed. Labels beside a segmented control
-    were clamped to one line ("Previous…", "Measurem…", "Week start…"), values
-    were `nowrap` + ellipsis ("No manual backup yet —…"), 3–4 option segments
-    wrapped to a second line (112px Palette/Motion/Text-size rows, "Ember" on a
-    third), and at 320px the back label painted over the page title. The
-    component probe only rendered a 2-option segment and measured document
-    overflow, so none of it was visible.
-  - **The guard (written first, confirmed red):**
-    `settings-components-browser-check` now renders 4-option segments, a long
-    label and a long value; asserts no label/value is clipped on either axis,
-    segments stay on one line at default text and inside their control at 200%,
-    the control stays inside its row, and back/title never intersect. It also
-    walks **every real Settings page from the registry plus the profile panel**
-    at 320 and 390, default and 200% text. Before the fix it failed on 13 pages
-    with 100+ clipped labels/values and 16 wrapped segments.
-  - **The layout:** below 480px a wide control (segmented/stepper/slider/time/
-    text/select/actions) takes its own full-width line; a summary sits under its
-    label; a compact 48px toggle keeps the inline row (moving it to a second line
-    made every switch a 93px form field for no gain). Labels/values wrap instead
-    of clamping, and the header becomes a flex row with the back label hidden
-    when the header is narrower than 22em (320px, or 200% text) and a 380px
-    fallback. `tests/settings_text_fit.test.js` ratchets the declarations.
-  - **Evidence:** `npm run verify` green (3,158 tests, +4); the component check
-    passes at 320/390/412 on the probe and at 320/390 × default/200% ×
-    dark/light across all 13 pages + profile; before/after screenshots at every
-    pass are recorded in the PR. `running-analytics-check` was made
-    deterministic (its 10 km fixture was future-dated on a real Monday; the
-    clock is now pinned to a Wednesday so the past evidence it asserts always
-    exists).
-  - Next: Slice 2 (copy/format quick wins).
-
-*(Numbered 23 but kept last: §21 was retired and §24 was appended before it. Do
-not renumber — this heading is referenced across `AGENTS.md` and the log itself.)*
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 30 November 2026).

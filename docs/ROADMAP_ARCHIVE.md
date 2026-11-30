@@ -6981,3 +6981,39 @@ Older entries: `docs/ROADMAP_ARCHIVE.md`.
     by removing the trigger from the `app.js` wiring, or by fixing the baseline
     in a dedicated PR that changes no product code.
   - Next: the CodeQL baseline, then EX1/EX3, EX2, EX4/N7, N1 and the fix batches.
+
+- **2026-11-30 — H1 text fit: Settings stops clipping itself (UI review Slice 1).**
+  - **The defect class:** a row could hide its own content without any document
+    overflow, so every existing check passed. Labels beside a segmented control
+    were clamped to one line ("Previous…", "Measurem…", "Week start…"), values
+    were `nowrap` + ellipsis ("No manual backup yet —…"), 3–4 option segments
+    wrapped to a second line (112px Palette/Motion/Text-size rows, "Ember" on a
+    third), and at 320px the back label painted over the page title. The
+    component probe only rendered a 2-option segment and measured document
+    overflow, so none of it was visible.
+  - **The guard (written first, confirmed red):**
+    `settings-components-browser-check` now renders 4-option segments, a long
+    label and a long value; asserts no label/value is clipped on either axis,
+    segments stay on one line at default text and inside their control at 200%,
+    the control stays inside its row, and back/title never intersect. It also
+    walks **every real Settings page from the registry plus the profile panel**
+    at 320 and 390, default and 200% text. Before the fix it failed on 13 pages
+    with 100+ clipped labels/values and 16 wrapped segments.
+  - **The layout:** below 480px a wide control (segmented/stepper/slider/time/
+    text/select/actions) takes its own full-width line; a summary sits under its
+    label; a compact 48px toggle keeps the inline row (moving it to a second line
+    made every switch a 93px form field for no gain). Labels/values wrap instead
+    of clamping, and the header becomes a flex row with the back label hidden
+    when the header is narrower than 22em (320px, or 200% text) and a 380px
+    fallback. `tests/settings_text_fit.test.js` ratchets the declarations.
+  - **Evidence:** `npm run verify` green (3,158 tests, +4); the component check
+    passes at 320/390/412 on the probe and at 320/390 × default/200% ×
+    dark/light across all 13 pages + profile; before/after screenshots at every
+    pass are recorded in the PR. `running-analytics-check` was made
+    deterministic (its 10 km fixture was future-dated on a real Monday; the
+    clock is now pinned to a Wednesday so the past evidence it asserts always
+    exists).
+  - Next: Slice 2 (copy/format quick wins).
+
+*(Numbered 23 but kept last: §21 was retired and §24 was appended before it. Do
+not renumber — this heading is referenced across `AGENTS.md` and the log itself.)*
