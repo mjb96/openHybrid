@@ -126,6 +126,9 @@ function inspectSurface(rootSel, options) {
     return {
       count: chips.length,
       rows: tops.size,
+      height: Math.round(segRect.height),
+      width: Math.round(segRect.width),
+      chipWidths: chips.map((chip) => Math.round(chip.getBoundingClientRect().width)),
       escaped,
       outsideControl,
       labels: chips.map((chip) => (chip.textContent || '').trim()).join('|'),
@@ -185,10 +188,13 @@ function assertSurface(label, data, { singleLineSegments = true } = {}) {
   }
   for (const seg of data.segments) {
     const rowsOk = singleLineSegments ? seg.rows === 1 : true;
+    // 44px chip + a 1-2px border: a taller segment means a chip wrapped its own
+    // text inside a single row, which is the same clipping failure visually.
+    const heightOk = singleLineSegments ? seg.height <= 48 : true;
     const inside = !seg.escaped && !seg.outsideControl;
-    if (!rowsOk || !inside) {
+    if (!rowsOk || !heightOk || !inside) {
       console.error(`FAIL: ${label}: segmented ${seg.labels}`, describe(seg));
-      failures.push(`${label}: segmented "${seg.labels}" ${rowsOk ? '' : `wrapped to ${seg.rows} rows; `}${inside ? '' : 'escaped its control'}`);
+      failures.push(`${label}: segmented "${seg.labels}" ${rowsOk ? '' : `wrapped to ${seg.rows} rows; `}${heightOk ? '' : `grew to ${seg.height}px; `}${inside ? '' : 'escaped its control'}`);
     }
   }
   if (data.segments.length) console.log(`  ok · ${label}: ${data.segments.length} segmented control(s) fit${singleLineSegments ? ' one line' : ''}`);

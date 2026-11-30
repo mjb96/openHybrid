@@ -560,9 +560,13 @@
   }
   .s-row:has(.s-row__value):not(:has(.s-row__control)) .s-row__chevron { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
 
-  /* Four options have to fit one line at 320 without a second row. */
-  .s-segmented { gap: 2px; }
-  .s-segmented__chip { padding: 0 8px; }
+  /* Four options have to fit one line at 320 without a second row. The
+     narrowest real case is Profile → Sex ("Female Male Other Prefer not to
+     say"): it is only a few pixels over the control at 390/320 with the old
+     8px padding, and a Linux font is wider than the macOS system font. 4px
+     padding + a 1px gap keeps ~30px of headroom without shrinking the type. */
+  .s-segmented { gap: 1px; }
+  .s-segmented__chip { padding: 0 4px; }
 }
 
 /* The back label is the first thing to go when the header is narrow relative
