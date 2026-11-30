@@ -15,7 +15,7 @@
 | 9 | Honest analytics + light body map (review #7, #8) | DONE | #451 |
 | 10 | Type scale floor (review #6) | DONE | #452 |
 | 11 | Logging speed (P2) | DONE | #453 |
-| 12 | Plate math in the weight field (P4) | TODO | — |
+| 12 | Plate math in the weight field (P4) | DONE | #454 |
 
 ---
 
@@ -247,7 +247,7 @@ Defects found while implementing the slices are recorded here with evidence, and
 - **The workout picker truncates its own session title.** `.program-workout-choice__main strong` is `nowrap` + ellipsis (`css/styles.css:2892`), so a long custom day name is unreadable in the list that exists to choose it. The same row's 64px weekday column collides with "WEDNESDAY" (review smaller-defects; Slice 8 owns the column).
 - **The plan editor truncates exercise names.** `.program-editor__exercise-name strong` (`css/programs.css:1844`) and the picker result rows (`:1961`) are single-line ellipses; the row is the only place the lift's full name appears while editing its target.
 - **History and evidence rows truncate titles with no detail for the name.** `.activity-history-sub` (`css/styles.css:9752`), `.an-evidence-row__title` (`css/analytics.css:1979`) and `.metric-evidence-row__main strong` (`css/analytics.css:1974`) clip the exercise list / session title. History detail owns the full data, so these are previews, but Slice 6 must not leave a name clipped in the list itself.
-- **The per-set plate/unit hint can be clipped.** `.set-entry small` is `nowrap` + ellipsis (`css/styles.css:10216`); at 320 a "20 / side" hint next to a wide weight field can lose characters. Slice 12 owns the in-field plate build and must keep the hint readable.
+- **The per-set plate/unit hint can be clipped.** `.set-entry small` is `nowrap` + ellipsis (`css/styles.css:10216`); at 320 a "20 / side" hint next to a wide weight field can lose characters. Slice 12 owns the in-field plate build and must keep the hint readable. **Fixed in Slice 12:** `.set-entry small` wraps at 12px, and the plate line starts under the WEIGHT track and wraps instead of clipping.
 - **The Settings home pack is not the only truncated row pattern.** A full `text-overflow`/`-webkit-line-clamp` inventory across `css/*.css` classified 96 declarations: 3 were the Settings defects fixed here, ~60 are numeric/chart/badge labels where `nowrap` is correct, and the rest are single-line previews with a detail route (listed above). They are not fixed in Slice 1.
 
 ### Slice 2 (copy/format)
@@ -325,3 +325,15 @@ Defects found while implementing the slices are recorded here with evidence, and
   deliberately stays expanded so the per-set RPE pad remains reachable; moving
   the caret into the next (collapsed) exercise would hide it. A cross-exercise
   advance needs a separate decision about that RPE pad.
+
+### Slice 12 (plate math in the weight field)
+
+- **The cockpit's five-column header collides at 320 and 200% text.** The labels
+  run together as "SETPREVIOUSWEIGHTVALUE DONE" at 320 (4px gaps, 12px labels in
+  44/60/1fr/54/44 tracks), and at 200% they overlap outright; the PREVIOUS value
+  ("62.5×8") also clips in its 60px track. This is a row-wide text-scaling defect,
+  not plate math: the typed per-side build is readable at both sizes because it
+  starts under the weight track and wraps. A fix needs a row layout that can
+  breathe at large text (stacked meta line, or an `em` container query like the
+  Home rail) and should be its own slice. Evidence: real Chromium at 320/390,
+  default and 200% text, dark and light.

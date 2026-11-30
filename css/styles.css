@@ -3615,11 +3615,16 @@ html[data-theme="light"] .cockpit-routine-note__label { color: #5b21b6; }
   line-height: 1.4;
 }
 .set-plate-line {
-  grid-column: 1 / -1;
-  margin: 1px 0 0 calc(28px + var(--space-3));
+  /* Start under the WEIGHT field (the question this answers) and run to the
+     end of the row, so the build reads as part of the load, not a stray note
+     under the set number. It wraps rather than clipping. */
+  grid-column: 3 / -1;
+  margin: 1px 0 0 0;
   color: var(--text-muted);
-  font-size: 0.64rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .set-plate-line[hidden] { display: none; }
 
@@ -10390,8 +10395,11 @@ input[type="checkbox"].gym-check {
 .set-per-side { display: block; margin-top: 2px; color: var(--text-3); font-size: .58rem; font-weight: 700; line-height: 1.2; text-align: center; }
 .set-entry { min-width: 0; display: grid; gap: 3px; }
 .set-entry small {
-  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--text-muted); font-size: .56rem; font-weight: 650; text-align: center;
+  display: block;
+  /* A per-set hint is read, not decorative. It wraps rather than losing its
+     tail to an ellipsis at 320; the row grows instead of the text vanishing. */
+  overflow-wrap: anywhere;
+  color: var(--text-muted); font-size: 0.75rem; font-weight: 650; line-height: 1.25; text-align: center;
 }
 
 .set-load-choice {

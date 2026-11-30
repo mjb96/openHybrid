@@ -7017,3 +7017,33 @@ Older entries: `docs/ROADMAP_ARCHIVE.md`.
 
 *(Numbered 23 but kept last: §21 was retired and §24 was appended before it. Do
 not renumber — this heading is referenced across `AGENTS.md` and the log itself.)*
+
+- **2026-11-30 — Copy truth: units, plurals and one estimate label (UI review Slice 2).**
+  - **The defects were all one class:** a number reached the screen without
+    the context a person needs. The Home strength card printed a raw float
+    (`+5.833333333343 kg`), Measures showed `82.0` with no unit and an axis with
+    no unit, History printed `1 sets / 525 kg / 58`, Review → Month printed
+    `BLOCK REVIEW` twice, Pulse said "1 of 1 planned days", Integrations showed
+    `10000 steps`, and VDOT was stated as a measurement on the Running hero
+    while Home labelled the same figure `(est.)`.
+  - **One formatter per fact:** `plural` and `formatCount` live in `js/util.js`;
+    strength duration prose (`58 min`, `1 hr 30 min`) lives beside the parser in
+    `js/strength/duration.js` and is used by History rows, the session recap,
+    the share card and the Home week recap. VDOT's metric label is
+    **`VDOT (est.)`**, so the hero, Stats card, projections heading, Hybrid Score
+    signal and Home endurance card cannot disagree; a threshold-derived value is
+    an estimate too (the old test that expected no label was corrected).
+  - **The sweep:** every dynamic `sets`/`reps`/`lifts`/`weeks`/`muscles`/
+    `sessions`/`runs` string that can be 1 now uses `plural` (History, Home,
+    cockpit summary, plan schedule/progression/builder, review, share card,
+    strength entity, exercise detail, profile completion). `Block Review` is one
+    `<h2>` inside the card instead of an outer heading plus an eyebrow. The step
+    goal is a grouped text field (`10,000`) whose save path strips separators,
+    rejects <1,000 or >50,000 and reverts the field.
+  - **Tests:** `tests/display_format.test.js` (plural 0/1/many/NaN, grouping,
+    weight delta in kg/lbs), duration prose/parse cases, the Home fractional
+    e1RM in kg and lbs, the threshold estimate label, the axis units, the
+    History `1 set`/`58 min` metrics, the VDOT definition label and the real
+    Settings step-goal save/revert browser flow. `npm run verify` green (3,165
+    tests) and all 63 browser checks pass.
+  - Next: Slice 3 (rest timer vs toast).

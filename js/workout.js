@@ -332,6 +332,32 @@ function _previousSessionPanel(appState, performance, exerciseName, weightUnit) 
   </details>`;
 }
 
+/**
+ * Refresh the per-side plate line on every set row of one barbell card. Plate
+ * math describes a standard barbell carrying a weighted load, and it reads the
+ * ACTIVE equipment profile so a plate the athlete does not own is never shown.
+ * `focusedRow` is passed explicitly: the input audit drives events without a
+ * real browser focus, and the typed total must still answer there.
+ *
+ * @param {any} card
+ * @param {any} [focusedRow]
+ * @returns {number} rows whose line is now visible
+ */
+function refreshCockpitPlateLines(card, focusedRow = null) {
+  const state = _getState?.();
+  if (!card || !state) return 0;
+  const liftName = card.getAttribute?.('data-lift-display')
+    || card.getAttribute?.('data-liftname') || '';
+  if (resolveExercise(liftName)?.equipment?.includes('barbell') !== true) return 0;
+  const unit = state.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg';
+  return refreshCardSetPlateLines(card, {
+    unit,
+    setup: getActivePlateSetup(state, unit),
+    settingOn: state.settings?.showPlateHints === true,
+    focusedRow,
+  });
+}
+
 function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedDay, appState, homeBlueprint, isCollapsed, groupId, ssColor, ssMemberCount = 0, ssOrdinal = null) {
   const setsArr = loggedLiftsData[liftName];
   if (!Array.isArray(setsArr)) return null;
@@ -355,6 +381,10 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
   } else {
     displayLiftName = liftName;
   }
+  // The resolved display name is what equipment/alias lookups need. Keep the
+  // raw key on `data-liftname` (the handlers' contract) and add the resolved
+  // name separately so an aliased or legacy internal key still gets plate math.
+  exCard.setAttribute('data-lift-display', displayLiftName);
 
   let blueprintLabel = 'Target: Working Sets';
   let diagnostic = { isStalled: false, suggestedWeight: '', progression: null };
@@ -567,12 +597,11 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       }
     }
     if (showPlates && plates) applyPlateHint(exCard, plates);
-    if (showPlates && resolveExercise(displayLiftName)?.equipment?.includes('barbell')) {
-      refreshCardSetPlateLines(exCard, {
-        unit: wUnit,
-        setup: getActivePlateSetup(appState, wUnit),
-      });
-    }
+    // P4: the per-side build is answered AT the weight field. Typing a total
+    // shows it even when the persistent "Plate hints" setting is off; that
+    // setting keeps the same line on every set (ghost targets included). One
+    // node, so the two modes can never print the answer twice.
+    refreshCockpitPlateLines(exCard);
     // Any completed WORKING set means the athlete is past warming up. Kept in
     // sync on tick by refreshContextualRowActions(), since ticking updates the
     // DOM without re-rendering this card.
@@ -2672,10 +2701,29 @@ document.addEventListener('change', (e) => {
   }
 });
 
+document.addEventListener('focusin', (e) => {
+  const target = e.target;
+  // Focusing a row is enough to answer for its GHOST target, so the athlete can
+  // see the loading plan before typing. Typing is not required.
+  if (target?.classList?.contains('input-weight-node')) {
+    refreshCockpitPlateLines(target.closest?.('.cockpit-exercise'), target.closest?.('.cockpit-set-row'));
+  }
+});
+
 document.addEventListener('focusout', (e) => {
   const target = e.target;
   if (target.matches('.input-weight-node, .input-set-value-node, #sessionNotesInput, #sessionGymRpeCockpit, #runInputDist, #runInputTime, #runInputRpeCockpit, #runInputPace, #runInputNotes')) {
     commitWorkoutUIState();
+  }
+  // A focus move WITHIN the same row (weight → reps) keeps that row's answer;
+  // leaving it hides the transient line unless the persistent setting is on.
+  if (target.matches?.('.input-weight-node')) {
+    const row = target.closest?.('.cockpit-set-row');
+    const card = target.closest?.('.cockpit-exercise');
+    if (row && card) {
+      const nextRow = e.relatedTarget?.closest?.('.cockpit-set-row') || null;
+      refreshCockpitPlateLines(card, nextRow === row ? row : null);
+    }
   }
 });
 
@@ -2756,13 +2804,10 @@ document.addEventListener('input', (e) => {
     if (row && row.getAttribute('data-set-role') === 'repmax') {
       recalcJtBackoff(target.closest('.cockpit-exercise'));
     }
-    const state = _getState?.();
-    const card = target.closest?.('.cockpit-exercise');
-    if (state?.settings?.showPlateHints && card
-      && resolveExercise(card.getAttribute('data-liftname'))?.equipment?.includes('barbell')) {
-      const unit = state.settings.weightUnit === 'lbs' ? 'lbs' : 'kg';
-      refreshCardSetPlateLines(card, { unit, setup: getActivePlateSetup(state, unit) });
-    }
+    // P4: a typed target total answers "what goes on each side?" at the field.
+    // The row is passed explicitly so a synthetic input event (the audit) and a
+    // real keystroke take the same path, with no dependence on activeElement.
+    refreshCockpitPlateLines(target.closest?.('.cockpit-exercise'), row);
   }
   if (target.matches('#runInputDist, #runInputTime, #runInputRpeCockpit, #runInputPace, #runInputNotes')) {
     const state = _getState();
