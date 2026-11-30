@@ -83,9 +83,9 @@
 .s-group__label {
   margin: 0 8px 6px;
   color: var(--text-muted);
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .s-group__card {
@@ -134,12 +134,12 @@
   overflow-wrap: break-word;
 }
 .s-row__footnote,
-.s-row__reason { color: var(--text-muted); font-size: 0.68rem; font-weight: 600; line-height: 1.35; }
+.s-row__reason { color: var(--text-muted); font-size: 0.75rem; font-weight: 600; line-height: 1.35; }
 .s-row__reason { color: var(--color-amber); }
 .s-row__value {
   max-width: 40vw;
   color: var(--text-secondary);
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   font-weight: 650;
   text-align: right;
   overflow-wrap: break-word;
@@ -283,7 +283,7 @@
 .s-input:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
 .s-input-wrap { display: inline-flex; align-items: center; gap: 6px; }
 .s-input { width: 96px; text-align: right; font-variant-numeric: tabular-nums; }
-.s-input__unit { color: var(--text-muted); font-size: 0.72rem; font-weight: 700; }
+.s-input__unit { color: var(--text-muted); font-size: 0.8125rem; font-weight: 700; }
 
 .s-select-list { display: flex; flex-direction: column; }
 .s-select-item {

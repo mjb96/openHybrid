@@ -536,6 +536,15 @@ session.
   in place. A blocked notification permission renders a warning row with an
   Allow action. Page resets are neutral because they are undoable; red is only
   delete-all. The step goal is grouped (`10,000`).
+- Type scale: body text is the browser 16px. `--text-xxs` and `--text-xs` are
+  12px, `--text-sm` 13px; the named reading surfaces (Home greeting/rail/Today,
+  Progress band/range/legend/summary, Settings groups/values/footnotes, History
+  rows/metrics/dates, cockpit target/status/column headers) sit at that floor.
+  Badges, chart ticks and icon glyphs may stay 10px. The four bottom-nav labels
+  are fixed at 12px so a 4-up bar cannot collide at 200% text. At large text the
+  Home rail becomes an `em` container-query horizontal scroller, `ResizeObserver`
+  re-centres today, and the range/counts stack. `tests/type_scale.test.js` pins
+  the named selectors and `home-today-browser-check` drives the real 200% Home.
 - Themes: `js/theme.js` owns the palette id; CSS owns the colours.
   `css/tokens.css` is the three-layer colour system (primitives → semantic →
   personality) and `js/theme/tokens.js` is the resolved read path for

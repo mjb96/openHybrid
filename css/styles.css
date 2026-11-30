@@ -89,9 +89,11 @@ html[data-text-size="xlarge"] { font-size: 125%; }
   --space-8:  32px;
 
   /* --- Typography --- */
-  --text-xxs:  0.62rem;
-  --text-xs:   0.65rem;
-  --text-sm:   0.72rem;
+  /* Type scale floor: nav/badges 12px, list meta 13px, body stays the browser
+     16px. See docs/UI_REVIEW.md Slice 10. */
+  --text-xxs:  0.75rem;
+  --text-xs:   0.75rem;
+  --text-sm:   0.8125rem;
   --text-base: 0.80rem;
   --text-lg:   0.85rem;
   --text-xl:   0.95rem;
@@ -393,7 +395,7 @@ h2.section-header::after {
   border-radius: var(--radius-sm);
   margin-left: var(--space-2);
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
 }
 
 
@@ -605,7 +607,9 @@ select.native-select {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: var(--text-xxs);
+  /* A 4-up tab bar cannot carry 24px labels at 200% text; keep the 12px floor
+     and do not scale these four labels, while page text and controls still do. */
+  font-size: 12px;
   font-weight: 800;
   color: var(--text-secondary);
   cursor: pointer;
@@ -615,7 +619,7 @@ select.native-select {
   gap: 2px;
   position: relative;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   /* The nav is a row of <button>s: without this, the UA button face paints
      over the frosted bar (a grey pill in light mode). */
   background: none;
@@ -1115,7 +1119,7 @@ select.native-select {
 .cockpit-exercise.completed .cockpit-ex-target { color: var(--color-green); font-weight: 700; }
 /* LOG is a status, not a control: the tick is the only completion action. */
 .cockpit-ex-status {
-  font-size: 0.64rem;
+  font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
   padding: 0;
@@ -1237,7 +1241,7 @@ select.native-select {
 }
 .set-rows-head .srh-lbl:first-child { text-align: left; padding-left: 4px; }
 .srh-lbl {
-  font-size: 0.55rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -2013,9 +2017,9 @@ body.sheet-scroll-locked {
 /* ── Home decision-first surface ─────────────────────────────────────────── */
 .home-greeting {
   color: var(--text-muted);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 750;
-  letter-spacing: 0.11em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .home-week {
@@ -2028,7 +2032,15 @@ body.sheet-scroll-locked {
     var(--bg-card);
   overflow: hidden;
 }
-.home-week__rail { padding: 11px 12px 10px; }
+.home-week__rail {
+  padding: 11px 12px 10px;
+  container-type: inline-size;
+  container-name: homeWeek;
+}
+/* At large text the seven fixed cells cannot fit. Stack the head badges and
+   turn the day rail into a horizontal scroller with cells that fit their dates;
+   normal text keeps the seven-column grid. */
+
 .home-week__head {
   display: flex;
   align-items: flex-end;
@@ -2073,9 +2085,9 @@ body.sheet-scroll-locked {
 .home-insight__eyebrow {
   display: block;
   color: var(--text-muted);
-  font-size: 0.61rem;
+  font-size: 0.75rem;
   font-weight: 800;
-  letter-spacing: 0.10em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .home-week__range {
@@ -2098,7 +2110,7 @@ body.sheet-scroll-locked {
   border: 1px solid var(--border-default);
   border-radius: 999px;
   color: var(--text-secondary);
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 750;
   white-space: nowrap;
 }
@@ -2121,6 +2133,10 @@ body.sheet-scroll-locked {
     flex-direction: row;
     align-items: center;
     justify-content: flex-end;
+  }
+  .home-week__days {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
   }
 }
 .home-week__days {
@@ -2164,7 +2180,7 @@ body.sheet-scroll-locked {
 .home-week-day:disabled .home-week-day__name,
 .home-week-day:disabled .home-week-day__date { color: var(--text-3); }
 .home-week-day__name {
-  font-size: 0.55rem;
+  font-size: 0.75rem;
   line-height: 1;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -2177,7 +2193,7 @@ body.sheet-scroll-locked {
   background: var(--text-faint);
 }
 .home-week-day__date {
-  font-size: 0.52rem;
+  font-size: 0.75rem;
   line-height: 1;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -2201,6 +2217,30 @@ body.sheet-scroll-locked {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-cyan) 16%, transparent);
 }
 .home-week-day.is-today { color: var(--text-primary); }
+
+@container homeWeek (max-width: 14em) {
+  .home-week__head { flex-wrap: wrap; align-items: center; }
+  .home-week__nav { flex: 1 1 100%; }
+  .home-week__range { overflow: visible; text-overflow: clip; white-space: normal; }
+  .home-week__counts {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .home-week__days {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  }
+  .home-week__days::-webkit-scrollbar { display: none; }
+  .home-week__days .home-week-day { flex: 0 0 4.5rem; }
+}
 .home-week-day.is-today .home-week-day__name { color: var(--warning-text); }
 
 .home-insight {
@@ -2399,7 +2439,7 @@ body.sheet-scroll-locked {
 .home-quick-btn__icon .ic { width: 1.15rem; height: 1.15rem; }
 .home-quick-btn__sub {
   color: var(--text-muted);
-  font-size: 0.56rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
 }
@@ -2473,7 +2513,7 @@ html[data-theme="light"] .home-insight { background: linear-gradient(135deg, col
 .today-card__meta {
   margin: 4px 0 0;
   color: var(--text-muted);
-  font-size: .7rem;
+  font-size: 0.8125rem;
   line-height: 1.35;
 }
 .today-card__guidance {
@@ -6418,7 +6458,7 @@ html[data-theme="light"] .btn-danger-ghost:hover {
   margin: 0;
 }
 .wch-sub {
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: color-mix(in srgb, var(--success) 70%, transparent);
   letter-spacing: 0.04em;
@@ -9469,10 +9509,12 @@ html[data-theme="light"] .pcs-reset:hover { border-color: rgba(0,0,0,0.22); colo
    Raise contrast so all items are legible at a glance.
    -------------------------------------------------------------------------- */
 
-/* Inactive state — visible but clearly secondary */
+/* Inactive state — visible but clearly secondary. The label stays 12px so a
+   4-up bar remains legible at 200% text; page text still scales. */
 .nav-item {
   color: var(--text-sub) !important;
-  font-size: 0.65rem !important;
+  font-size: 12px !important;
+  letter-spacing: 0.02em;
 }
 .nav-item span.icon {
   opacity: 0.62 !important;
@@ -9804,10 +9846,10 @@ html[data-theme="light"] .activities-topbar .subview-back-btn {
 .activity-history-row--run .activity-history-icon { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .activity-history-main, .activity-history-title, .activity-history-sub, .activity-history-date { display: block; min-width: 0; }
 .activity-history-title { font-size: 0.9rem; font-weight: 800; color: var(--text-primary); }
-.activity-source-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); border-radius: 999px; color: var(--color-cyan); font-size: 0.58rem; font-weight: 750; letter-spacing: 0.02em; vertical-align: 1px; }
-.activity-history-sub { margin-top: 3px; overflow: hidden; color: var(--text-secondary); font-size: 0.72rem; text-overflow: ellipsis; white-space: nowrap; }
-.activity-history-date { margin-top: 3px; color: var(--text-faint); font-size: 0.66rem; }
-.activity-history-metrics { display: flex; flex-direction: column; gap: 3px; text-align: right; color: var(--text-secondary); font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+.activity-source-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); border-radius: 999px; color: var(--color-cyan); font-size: 0.625rem; font-weight: 750; letter-spacing: 0.02em; vertical-align: 1px; }
+.activity-history-sub { margin-top: 3px; overflow: hidden; color: var(--text-secondary); font-size: 0.8125rem; text-overflow: ellipsis; white-space: nowrap; }
+.activity-history-date { margin-top: 3px; color: var(--text-faint); font-size: 0.75rem; }
+.activity-history-metrics { display: flex; flex-direction: column; gap: 3px; text-align: right; color: var(--text-secondary); font-size: 0.8125rem; font-weight: 700; white-space: nowrap; }
 .activity-history-chevron { color: var(--text-faint); font-size: 1.3rem; }
 .activity-history-empty { padding: 64px 22px; text-align: center; color: var(--text-muted); }
 .activity-history-empty span, .activity-history-empty strong { display: block; }
@@ -9879,7 +9921,7 @@ html[data-theme="light"] .activity-filter--active { color: #07566b; }
 .recap-badges { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .recap-badge {
   display: inline-flex; align-items: center; gap: 5px;
-  font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; color: var(--c);
+  font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; color: var(--c);
   background: color-mix(in srgb, var(--c) 16%, transparent);
   border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
 }

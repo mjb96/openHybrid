@@ -13,7 +13,7 @@
 | 7 | Cockpit noise (review #9, P5) | DONE | #449 |
 | 8 | One visual language (review #10 + remaining quick wins) | DONE | #450 |
 | 9 | Honest analytics + light body map (review #7, #8) | DONE | #451 |
-| 10 | Type scale floor (review #6) | TODO | — |
+| 10 | Type scale floor (review #6) | DONE | — |
 | 11 | Logging speed (P2) | TODO | — |
 | 12 | Plate math in the weight field (P4) | TODO | — |
 
@@ -257,7 +257,7 @@ Defects found while implementing the slices are recorded here with evidence, and
 
 ### Slice 4 (Home safety + Today)
 
-- **At 200% text the week rail and bottom navigation collide.** The seven date cells keep their fixed seven-column width while the dates grow, so "30 Nov" / "1 Dec" overlap between cells, the week range truncates ("30 Nov …"), and the four bottom-nav labels run together. Evidence: `after-04/390-dark-2x-warning-collapsed.png`. The Today card and safety banner themselves do not clip; this is the shared rail/nav type behaviour for the type-scale slice (10). Not fixed in Slice 4.
+- **At 200% text the week rail and bottom navigation collide.** Resolved in Slice 10: the Home rail becomes a horizontal scroller via an `em` container query, today is re-centred on resize, the range and counts fit, and the four nav labels keep a fixed 12px floor so they cannot overlap. Evidence: `home-today-browser-check` 200% pass.
 
 ### Slice 5 (one weekly-progress rule)
 
@@ -304,3 +304,16 @@ Defects found while implementing the slices are recorded here with evidence, and
   band and Muscle load detail now say "weighted sets" with the method explained;
   the Volume Guide's own `set credits` rows and its method disclosure are a
   separate, internally consistent surface and were left for a later copy pass.
+
+### Slice 10 (type scale floor)
+
+- **The 853 small declarations were not mass-migrated.** The named reading
+  surfaces (Home greeting/rail/Today, Progress band/range/legend/summary,
+  Settings groups/values/footnotes, History rows/metrics/dates) and the global
+  `--text-xxs/xs/sm` tokens are at the 12/13px floor. Plan-card metadata and
+  chart ticks still live at 9.6–12px as badges/auxiliary labels, which the review
+  explicitly allows at 10px; a later sweep should use the same tokens.
+- **The bottom-nav labels are fixed at 12px.** A 4-up bar cannot carry 24px
+  labels at 200% text on a 390px screen without overlap. The labels keep the
+  floor rather than scale; page text, controls and icons still scale, and the
+  200% Home check pins the result.
