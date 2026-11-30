@@ -14,7 +14,7 @@
 | 8 | One visual language (review #10 + remaining quick wins) | DONE | #450 |
 | 9 | Honest analytics + light body map (review #7, #8) | DONE | #451 |
 | 10 | Type scale floor (review #6) | DONE | #452 |
-| 11 | Logging speed (P2) | DONE | — |
+| 11 | Logging speed (P2) | DONE | #453 |
 | 12 | Plate math in the weight field (P4) | TODO | — |
 
 ---
