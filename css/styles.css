@@ -1111,19 +1111,20 @@ select.native-select {
 .cockpit-ex-target { font-size: var(--text-sm); color: var(--text-tertiary); font-weight: 600; margin-top: 3px; }
 /* #5 — a finished exercise's header reads as its achieved summary, in green. */
 .cockpit-exercise.completed .cockpit-ex-target { color: var(--color-green); font-weight: 700; }
+/* LOG is a status, not a control: the tick is the only completion action. */
 .cockpit-ex-status {
-  font-size: var(--text-sm);
+  font-size: 0.64rem;
   font-weight: 800;
   text-transform: uppercase;
-  padding: 3px var(--space-3);
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  background: var(--overlay-md);
-  letter-spacing: 0.02em;
+  padding: 0;
+  border-radius: 0;
+  color: var(--text-muted);
+  background: transparent;
+  letter-spacing: 0.08em;
 }
 .cockpit-exercise.completed .cockpit-ex-status {
   color: var(--color-green);
-  background: var(--green-alpha);
+  background: transparent;
 }
 
 .cockpit-body {
@@ -2947,10 +2948,17 @@ html[data-theme="light"] .bm-h4 { stroke: #fff; }
 .program-workout-choice__chev { color: var(--text-faint); font-size: 1.35rem; }
 .program-workout-picker-empty { padding: 20px; color: var(--text-secondary); text-align: center; }
 
-.cockpit-schedule-context {
-  margin: -4px 0 14px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--info) 26%, transparent);
-  border-radius: 12px; background: color-mix(in srgb, var(--info) 8%, transparent); color: var(--text-secondary);
-  font-size: 0.78rem; line-height: 1.45;
+.cockpit-notice-line { display: block; }
+.cockpit-notice-line--context {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.cockpit-hook--stacked .cockpit-notice-line + .cockpit-notice-line {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid color-mix(in srgb, var(--info) 18%, transparent);
 }
 
 
@@ -6434,8 +6442,10 @@ html[data-theme="light"] .btn-danger-ghost:hover {
 /* Workout cockpit header — mirrors .home-header */
 .workout-cockpit-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 8px 12px;
   padding-bottom: 18px;
   margin-top: 4px;
 }
@@ -6468,13 +6478,20 @@ html[data-theme="light"] .btn-danger-ghost:hover {
   margin-top: 3px;
 }
 
+/* Gear and Quick start share one row (the badge is the third control). The
+   whole row wraps as a unit below a wide title rather than stacking three
+   right-aligned controls down the header. */
 .wch-actions {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
-  flex-shrink: 0;
-  margin-left: 12px;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
 }
 
 .train-quick-start-btn {
@@ -6539,11 +6556,17 @@ html[data-theme="light"] .btn-danger-ghost:hover {
   background: var(--color-green);
 }
 
-/* Day selector: fade right edge to hint at horizontal scroll */
+/* Day selector: fade the edge(s) that actually hide more days. The strip
+   centres the selected day, so either edge can be the one with content beyond
+   it; `is-scroll-left/right` are set from scroll position in workout.js. */
 .workout-day-selector {
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent 100%);
-  mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent 100%);
+  --day-fade-left: 0px;
+  --day-fade-right: 0px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--day-fade-left), #000 calc(100% - var(--day-fade-right)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--day-fade-left), #000 calc(100% - var(--day-fade-right)), transparent 100%);
 }
+.workout-day-selector.is-scroll-left { --day-fade-left: 20px; }
+.workout-day-selector.is-scroll-right { --day-fade-right: 20px; }
 
 /* Gym stats row divider (was hardcoded rgba white — invisible in both modes) */
 #gymStatsRow {
@@ -10553,6 +10576,7 @@ input[type="checkbox"].gym-check {
 .cockpit-session-active #cockpitDaySelectorBar,
 .cockpit-session-active .app-section-heading,
 .cockpit-session-active #cockpitSessionOutline,
+.cockpit-session-active #cockpitNoticeCard,
 .cockpit-session-active #cockpitScheduleContext,
 .cockpit-session-active #cockpitScoreHook { display: none !important; }
 /* Back, stats and Finish share ONE band while a session runs. Pre-session the

@@ -10,7 +10,7 @@
 | 4 | Home safety card + Today card (review #3) | DONE | #446 |
 | 5 | One definition of "done this week" (review #4, F5) | DONE | #447 |
 | 6 | History hierarchy + hybrid titles (review #5, B4) | DONE | #448 |
-| 7 | Cockpit noise (review #9, P5) | TODO | — |
+| 7 | Cockpit noise (review #9, P5) | DONE | — |
 | 8 | One visual language (review #10 + remaining quick wins) | TODO | — |
 | 9 | Honest analytics + light body map (review #7, #8) | TODO | — |
 | 10 | Type scale floor (review #6) | TODO | — |
@@ -279,3 +279,11 @@ Defects found while implementing the slices are recorded here with evidence, and
   200% (though never the sticky bar, and never clipped). The title is the
   session's identity, so this is preferred to truncation; the type-scale slice
   may tune the content title size.
+
+### Slice 7 (cockpit noise)
+
+- **A grouped circuit still shows "SS A · 2".** The ungrouped "SS+" is now a
+  chain-link icon with a full accessible name, and the grouped control's
+  `aria-label` explains the circuit, place and size; the visible abbreviation
+  remains as a compact tag. "Circuit A" would be clearer but wider in the
+  exercise header — a follow-up with the icon language pass.

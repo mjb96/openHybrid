@@ -123,12 +123,48 @@ try {
     const afterStart = await page.evaluate(() => {
       const c = document.getElementById('trainCockpit');
       const l = document.getElementById('trainLanding');
-      return { cockpitVisible: !!c && !c.hidden, landingHidden: !!l && l.hidden, hasDaySelector: !!document.getElementById('cockpitDaySelectorBar') };
+      const gear = document.querySelector('.wch-actions .home-settings-btn');
+      const quick = document.querySelector('.wch-actions .train-quick-start-btn');
+      const badge = document.querySelector('.wch-actions .wch-badge');
+      const notice = document.getElementById('cockpitNoticeCard');
+      const status = document.querySelector('.cockpit-ex-status');
+      const ss = document.querySelector('.btn-ss-link');
+      const bar = document.getElementById('cockpitDaySelectorBar');
+      const gearRect = gear?.getBoundingClientRect();
+      const quickRect = quick?.getBoundingClientRect();
+      const badgeRect = badge?.getBoundingClientRect();
+      const statusStyle = status ? getComputedStyle(status) : null;
+      return {
+        cockpitVisible: !!c && !c.hidden,
+        landingHidden: !!l && l.hidden,
+        hasDaySelector: !!document.getElementById('cockpitDaySelectorBar'),
+        actionsSameRow: !!gearRect && !!quickRect && !!badgeRect
+          && Math.abs((gearRect.top + gearRect.height / 2) - (quickRect.top + quickRect.height / 2)) < 4
+          && Math.abs((gearRect.top + gearRect.height / 2) - (badgeRect.top + badgeRect.height / 2)) < 4,
+        actionsInside: !!quickRect && quickRect.right <= innerWidth + 1,
+        noticeCards: document.querySelectorAll('.cockpit-hook').length,
+        noticeVisible: !!notice && !notice.hidden,
+        statusTag: status?.tagName || '',
+        statusBg: statusStyle?.backgroundColor || '',
+        statusCursor: statusStyle?.cursor || '',
+        ssHasIcon: !!ss?.querySelector('svg'),
+        ssText: ss?.textContent?.trim() || '',
+        dayStartFade: !!bar && bar.classList.contains('is-scroll-right') && !bar.classList.contains('is-scroll-left'),
+      };
     });
     console.log(`Train cockpit ${width}px/${theme}:`, JSON.stringify(afterStart));
     if (!afterStart.cockpitVisible) failures.push(`${width}px: primary action did not open the cockpit`);
     if (!afterStart.landingHidden) failures.push(`${width}px: landing still visible inside the cockpit`);
     if (!afterStart.hasDaySelector) failures.push(`${width}px: cockpit lost its day selector`);
+    if (!afterStart.actionsSameRow) failures.push(`${width}px: gear, Quick start and the day badge are not on one row`);
+    if (!afterStart.actionsInside) failures.push(`${width}px: the header controls escape the viewport`);
+    if (afterStart.noticeCards !== 1) failures.push(`${width}px: expected one cockpit notice card, found ${afterStart.noticeCards}`);
+    if (!afterStart.noticeVisible) failures.push(`${width}px: the cockpit notice is hidden`);
+    if (!/^(SPAN|DIV)$/.test(afterStart.statusTag)) failures.push(`${width}px: LOG is not a plain status (${afterStart.statusTag})`);
+    if (!/rgba?\(0, 0, 0, 0\)|transparent/.test(afterStart.statusBg)) failures.push(`${width}px: LOG still has a button background (${afterStart.statusBg})`);
+    if (!afterStart.ssHasIcon) failures.push(`${width}px: the superset control has no icon`);
+    if (/SS\+/.test(afterStart.ssText)) failures.push(`${width}px: the unexplained SS+ label is still visible`);
+    if (!afterStart.dayStartFade) failures.push(`${width}px: the day strip does not fade its overflow edge`);
 
     // And the cockpit must offer a way back.
     await page.click('[data-action="back-to-train-landing"]');
@@ -188,6 +224,63 @@ try {
     }
     if (!resume.hasPip) failures.push('in-progress: no visual marker that a session is under way');
     if (errors.length) failures.push(`in-progress: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+  // A day other than today merges the move context and the live score into ONE
+  // notice card, and the day strip fades whichever edge hides more days.
+  {
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
+    await context.addInitScript(([k, v]) => localStorage.setItem(k, v), ['hybrid_engine_v2_state', JSON.stringify(fixture('dark'))]);
+    await context.addInitScript(pinClock, CLOCK);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await goTrain(page);
+    await page.waitForSelector('#trainLanding .tl-today__secondary');
+    await page.click('#trainLanding .tl-today__secondary');
+    await page.waitForSelector('#programWorkoutPicker.active');
+    const choice = page.locator('#programWorkoutPicker [data-action="select-program-workout"][data-day="thu"]');
+    if (await choice.count()) await choice.first().click();
+    else await page.locator('#programWorkoutPicker [data-action="select-program-workout"]').first().click();
+    await page.waitForSelector('#trainCockpit:not([hidden])');
+    await page.waitForTimeout(400);
+    const notice = await page.evaluate(() => {
+      const card = document.getElementById('cockpitNoticeCard');
+      const schedule = document.getElementById('cockpitScheduleContext');
+      const hook = document.getElementById('cockpitScoreHook');
+      return {
+        cards: document.querySelectorAll('.cockpit-hook').length,
+        visible: !!card && !card.hidden,
+        stacked: !!card && card.classList.contains('cockpit-hook--stacked'),
+        schedule: (schedule?.textContent || '').trim(),
+        hook: (hook?.textContent || '').trim(),
+        scheduleInCard: !!schedule && card?.contains(schedule),
+        hookInCard: !!hook && card?.contains(hook),
+      };
+    });
+    if (notice.cards !== 1) failures.push(`merged notice: ${notice.cards} cards, expected 1`);
+    if (!notice.visible || !notice.stacked) failures.push('merged notice: the two lines are not in one stacked card');
+    if (!notice.scheduleInCard || !notice.hookInCard) failures.push('merged notice: a line escaped the notice card');
+    if (!/Thursday/.test(notice.schedule) || !/Monday/.test(notice.schedule)) failures.push(`merged notice: the context lost its days (${notice.schedule})`);
+    if (!notice.hook) failures.push('merged notice: the live score line is missing');
+
+    const fades = await page.evaluate(async () => {
+      const bar = document.getElementById('cockpitDaySelectorBar');
+      const read = () => ({
+        left: bar.classList.contains('is-scroll-left'),
+        right: bar.classList.contains('is-scroll-right'),
+      });
+      bar.scrollLeft = bar.scrollWidth;
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const end = read();
+      bar.scrollLeft = 0;
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      return { end, start: read() };
+    });
+    if (!fades.end.left || fades.end.right) failures.push('day fade: the end of the strip still fades the right edge');
+    if (fades.start.left || !fades.start.right) failures.push('day fade: the start of the strip fades the wrong edge');
+    if (errors.length) failures.push(`merged notice: browser errors: ${errors.join(' | ')}`);
     await context.close();
   }
 } finally {

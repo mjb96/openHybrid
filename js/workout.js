@@ -729,6 +729,7 @@ export function renderWorkout() {
       ? `${movedContext.title} is scheduled ${movedContext.sourceLabel}. This workout will be logged today, ${movedContext.todayLabel}.`
       : '';
   }
+  syncCockpitNoticeCard();
 
   renderRunInputs({ appState, weekData, selectedDay });
 
@@ -815,6 +816,12 @@ export function renderWorkout() {
     const activePill = (selIdx >= 0 && pills[selIdx]) || daySelectorBar.querySelector('.day-pill.active');
     if (activePill && typeof activePill.scrollIntoView === 'function') {
       try { activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (_) {}
+    }
+    syncDaySelectorFade(daySelectorBar);
+    if (!daySelectorBar.dataset.fadeBound) {
+      daySelectorBar.dataset.fadeBound = '1';
+      daySelectorBar.addEventListener('scroll', () => syncDaySelectorFade(daySelectorBar), { passive: true });
+      window.addEventListener('resize', () => syncDaySelectorFade(daySelectorBar));
     }
   }
 
@@ -1028,6 +1035,18 @@ function _wireDaySwipe() {
   }, { passive: true });
 }
 
+/**
+ * The day strip fades only the edge that actually hides more days. Centring the
+ * selected day means either edge can be the one with content beyond it.
+ * @param {HTMLElement|null} bar
+ */
+function syncDaySelectorFade(bar) {
+  if (!bar) return;
+  const max = bar.scrollWidth - bar.clientWidth;
+  bar.classList.toggle('is-scroll-left', bar.scrollLeft > 2);
+  bar.classList.toggle('is-scroll-right', max - bar.scrollLeft > 2);
+}
+
 function _swipeToDay(dir) {
   const pills = Array.from(document.querySelectorAll('#cockpitDaySelectorBar .day-pill'));
   const days = pills.map(p => p.getAttribute('data-day'));
@@ -1041,13 +1060,26 @@ function _swipeToDay(dir) {
 // recommendation headline — same voice as the briefing, no mechanism numbers)
 // and a live forward hook ("… train and it rises to 85") that recomputes as the
 // session is logged. Best-effort: never blocks the cockpit if the engine can't run.
+/** One notice card holds the move context and the live score hook. */
+function syncCockpitNoticeCard() {
+  const card = document.getElementById('cockpitNoticeCard');
+  if (!card) return;
+  const schedule = document.getElementById('cockpitScheduleContext');
+  const hook = document.getElementById('cockpitScoreHook');
+  const hasSchedule = !!schedule && !schedule.hidden && !!String(schedule.textContent || '').trim();
+  const hasHook = !!hook && !hook.hidden && !!String(hook.textContent || '').trim();
+  card.hidden = !hasSchedule && !hasHook;
+  card.classList.toggle('cockpit-hook--stacked', hasSchedule && hasHook);
+}
+
 export function updateCockpitCoaching(appState, selectedDay, activeProgram) {
   const statusEl = document.getElementById('cockpitSessionStatus');
   const hookEl   = document.getElementById('cockpitScoreHook');
   if (!statusEl && !hookEl) return;
   if (activeOneOffSession(appState)) {
     if (statusEl) statusEl.textContent = 'One-off strength workout';
-    if (hookEl) hookEl.textContent = 'This session stays separate from your program schedule.';
+    if (hookEl) { hookEl.textContent = 'This session stays separate from your program schedule.'; hookEl.hidden = false; }
+    syncCockpitNoticeCard();
     return;
   }
   try {
@@ -1061,10 +1093,11 @@ export function updateCockpitCoaching(appState, selectedDay, activeProgram) {
     }
     if (hookEl) {
       const line = projectionLine(projectScore(model, appState, days));
-      if (line) { hookEl.textContent = line; hookEl.style.display = ''; }
-      else { hookEl.style.display = 'none'; }
+      if (line) { hookEl.textContent = line; hookEl.hidden = false; }
+      else { hookEl.hidden = true; }
     }
   } catch (_) { /* coaching is best-effort */ }
+  syncCockpitNoticeCard();
 }
 
 // Stamp the calendar date the first time a day has a completed set, so the

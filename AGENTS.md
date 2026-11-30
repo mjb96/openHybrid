@@ -1370,7 +1370,13 @@ server works.
 - Workout cockpit: every exercise card states one line of WHY under the target
   (`workout/target-why.js`: the engine's stall/fatigue message, the progression
   rationale, a first-performance baseline, or the program prescription), never
-  inventing a reason or repeating the diagnostic twice. In-session **exercise swap** (`js/workout/substitutions.js` +
+  inventing a reason or repeating the diagnostic twice. The why line and the
+  history line are deduped punctuation-insensitively, so a first-time baseline
+  prints once. The header keeps the day badge, gear and Quick start in one row;
+  the day strip fades only the edge with more days (`is-scroll-left/right` set
+  from scroll position); `LOG` is plain status text; the ungrouped superset
+  control is a chain-link icon with its full accessible name; and the move
+  context plus the live score share ONE notice card. In-session **exercise swap** (`js/workout/substitutions.js` +
   pure `applyExerciseSwap` in `workout-order.js`; re-keys the sets array to preserve
   target+logged data), per-side **plate math** (`js/workout/plates.js`), swipe
   between days (`neighborDay`). The swap sheet lists direct substitutes and one

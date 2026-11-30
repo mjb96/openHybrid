@@ -187,3 +187,30 @@ test('the profile avatar only renders a safe raster data URL', () => {
   assert.equal(profileAvatarUrl({ settings: { avatarDataUrl: valid } }), valid);
   assert.equal(profileAvatarUrl({}), null);
 });
+
+
+test('the first-time why line and the history line are printed once', () => {
+  const why = 'First time logging this — today sets your baseline.';
+  const html = buildExerciseCard(baseExerciseCardArgs({
+    targetWhy: why,
+    historicalLineText: why.replace(/\.$/, ''),
+  }));
+  assert.equal((html.match(/First time logging this/g) || []).length, 1,
+    'the same baseline sentence is rendered twice');
+});
+
+test('distinct why and history lines both render', () => {
+  const html = buildExerciseCard(baseExerciseCardArgs({
+    targetWhy: 'Program prescription for week 2 — 3 × 8.',
+    historicalLineText: 'Last session: [ 100kg × 5 ]',
+  }));
+  assert.match(html, /Program prescription for week 2/);
+  assert.match(html, /Last session: \[ 100kg × 5 \]/);
+});
+
+test('the ungrouped superset control is an icon with an accessible name', () => {
+  const html = buildExerciseCard(baseExerciseCardArgs({ groupId: null }));
+  assert.doesNotMatch(html, />SS\+</, 'the unexplained SS+ label is still visible');
+  assert.match(html, /aria-label="Add this exercise to a superset circuit"/);
+  assert.match(html, /class="btn-ss-link"[^>]*><svg class="ic"/);
+});

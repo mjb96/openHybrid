@@ -6906,3 +6906,26 @@ Older entries: `docs/ROADMAP_ARCHIVE.md`.
     shrink. A screen linking to itself is not an entry.
   - **Evidence:** `npm run verify` green · 3,126 tests (+11).
   - Next: N0b (the crawler) then N0c (the baseline), then EX0/EX1.
+
+- **2026-11-29 — N0b/N0c: the app is crawled, and the crawl agrees with the map.**
+  - **The harness:** `scripts/tap-map-browser-check.mjs` drives Chromium from the
+    four tab origins, snapshots every visible control, and taps only what leaves
+    the screen (navigate / sheet / dismiss). Mutation, destructive, outbound and
+    dismiss-with-no-sheet controls are inventoried with the reason — a probe that
+    deletes a session tests the harness, not the app. `--surface=` bounds it.
+  - **The rules:** `js/navigation/tap-map.js` is pure and unit-tested: a tab is
+    judged against the face it lands on (`train/landing`, not `train`), an alias
+    redirect is not a "wrong destination", a sheet must hand back the screen it
+    covered (the `about:blank` dead end is a real defect class), and a control
+    with no accessible name is its own finding (D8).
+  - **Two registry corrections the crawl proved:** `open-activities-day` and
+    `history-calendar-day` open the **day sheet**, not a new screen; and a
+    settings row carries its page in `data-context`, not `data-page`, so
+    `open-settings-page` resolves both.
+  - **Baseline:** 35 origins · 103 taps probed · **0 defects**. Limitations are
+    recorded in §24.4 rather than smoothed over (sheet identity unmapped,
+    settings rows unclickable under the harness, the `training-status` load case
+    absent from the fixture).
+  - **Evidence:** `npm run tap:map` green · 3,141 tests (+14) · typecheck · smoke.
+  - Next: N1 (the screen contract) and EX0/EX1 (the exercise library, and the
+    "500 exercises" cap that claims a 5,712-entry catalogue).
