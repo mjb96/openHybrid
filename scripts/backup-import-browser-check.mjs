@@ -138,7 +138,53 @@ try {
     await context.close();
   }
 
-  // ── 2. Cancel writes nothing ─────────────────────────────────────────────
+  // ── 2. A legacy-shaped file is REPAIRED and reported, not refused ────────
+  {
+    const { context, page } = await newPage(localState());
+    const legacy = {
+      schemaVersion: 12,
+      currentWeek: '1',
+      activeProgramId: 'hybrid_engine',
+      activeActivationId: 'act_legacy',
+      settings: { name: 'Legacy Athlete', weightUnit: 'kg', onboardingComplete: true },
+      weeks: {
+        // A week slot the active program does not scaffold, so this asserts the
+        // imported records themselves rather than the app's own empty rows.
+        '9': {
+          dates: { mon: '2026-10-05' },
+          // A lift written by an older writer as a string, not a list of sets.
+          lifts: { mon: { 'Bench Press': '80x5', 'Zercher Carry': [done(60)] } },
+          notes: 'a note, not a day map',
+          runSessions: { mon: 'one run, not a list' },
+        },
+      },
+      // A weigh-in with no date cannot be placed on the chart.
+      bodyWeightLog: [{ weight: 80 }, { date: '2026-10-05', weight: 79.5 }],
+      bodyMeasurements: [], wellnessLog: [], progressPhotos: [],
+      customPrograms: 'not a list', routines: {}, libraryFolders: {},
+    };
+    await page.setInputFiles('#settingsImportFile', {
+      name: 'legacy-openhybrid.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacy)),
+    });
+    await page.waitForSelector('#importSheet.active', { timeout: 10000 });
+    ok(await page.locator('#importSheetBody').innerText().then((text) => /1 logged day/.test(text)),
+      'a legacy file previews the records it can read');
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const outcome = await page.locator('#importSheet').innerText();
+    ok(/could not be read/.test(outcome) && !/0 could not be read/.test(outcome),
+      'the repaired records are counted as failures, in words');
+    ok(await page.locator('#importErrorLogBtn').count() === 1, 'a repair offers the downloadable error log');
+    const stored = await readStored(page);
+    const repaired = stored.weeks['9'];
+    ok(repaired?.lifts?.mon?.['Zercher Carry']?.[0]?.w === '60', 'the readable set survived the repair');
+    ok(!('Bench Press' in (repaired?.lifts?.mon || {})), 'the unreadable lift was dropped');
+    ok(stored.bodyWeightLog.every((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.date)),
+      'an undated weigh-in never reaches the log');
+    await context.close();
+  }
+
+  // ── 3. Cancel writes nothing ─────────────────────────────────────────────
   {
     const { context, page } = await newPage(localState());
     const before = JSON.stringify(await readStored(page));
@@ -151,7 +197,7 @@ try {
     await context.close();
   }
 
-  // ── 3. Replace is guarded and adopts the file ─────────────────────────────
+  // ── 4. Replace is guarded and adopts the file ─────────────────────────────
   {
     const { context, page } = await newPage(localState('light'));
     await page.setInputFiles('#settingsImportFile', SAMPLE);
@@ -170,7 +216,7 @@ try {
     await context.close();
   }
 
-  // ── 4. Corrupt JSON is refused with a message and no sheet ────────────────
+  // ── 5. Corrupt JSON is refused with a message and no sheet ────────────────
   {
     const { context, page } = await newPage(localState());
     await page.setInputFiles('#settingsImportFile', {
@@ -183,7 +229,7 @@ try {
     await context.close();
   }
 
-  // ── 5. Layout at 320 in light mode, 44px controls ─────────────────────────
+  // ── 6. Layout at 320 in light mode, 44px controls ─────────────────────────
   {
     const { context, page } = await newPage(localState('light'), { width: 320, theme: 'light' });
     await page.setInputFiles('#settingsImportFile', SAMPLE);

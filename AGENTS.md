@@ -1199,6 +1199,19 @@ server works.
   **Download previous import backup** (`downloadImportBackup`,
   `data-action="download-import-backup"`), which wraps the rolling
   `…_state_backup` key into the current envelope.
+  Validation has TWO jobs, deliberately separate. It REFUSES only what cannot be
+  a backup or must never be adopted: a non-object, a reserved (`__proto__`) key,
+  no `currentWeek`, no `weeks` map, a newer schema, an oversized file.
+  Everything else is REPAIRED record by record and reported
+  (`repairImportedState`): a week that is not an object, a day that is not a lift
+  map, a lift whose sets are not a list, a set that is not an object, a
+  `runSessions` day that is not a list, a notes/gymStats/liftMeta map written as
+  a string, a program with no days, a routine/folder/program collection written
+  as an object, an undated weigh-in or measurement, `settings` as an array. Each
+  drop is counted as `failed`, listed in the error log, and the rest of the file
+  imports — an athlete's only backup must not be refused because one row
+  predates today's writer. An EMPTY `weeks` map is a valid state (a fresh
+  device's export) and no longer refused as unrecognised.
   The picker is deliberately WIDE: `accept=".json,application/json,
   application/octet-stream,text/plain"` in `js/settings/render.js`,
   `index.html` and Android `FileChooserTypes.kt`, because OEM document providers

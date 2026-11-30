@@ -219,10 +219,14 @@ export function parseImport(parsed) {
  * A recognisable state. `currentWeek` may legitimately be 0 or the string '0'
  * (a program that has not started), so this tests PRESENCE, not truthiness —
  * the old `o.currentWeek &&` refused a perfectly valid backup whose current
- * week happened to be zero.
+ * week happened to be zero. An EMPTY `weeks` map is allowed too: it is what a
+ * freshly set-up device exports, and refusing it made "export, then import on
+ * the new phone" fail for anyone who had not logged yet. Whether an empty state
+ * may replace anything is the import UI's decision (Replace needs the word);
+ * this function only answers "is this an openHybrid state at all?".
  */
 function isAppState(o) {
   if (!o || typeof o !== 'object') return false;
   if (o.currentWeek == null) return false;
-  return !!o.weeks && typeof o.weeks === 'object' && Object.keys(o.weeks).length > 0;
+  return !!o.weeks && typeof o.weeks === 'object' && !Array.isArray(o.weeks);
 }

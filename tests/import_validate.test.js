@@ -28,7 +28,7 @@ const okState = () => ({
     { id: 'p1', name: 'First', totalWeeks: 4, days: {} },
     { id: 'p2', name: 'Second', totalWeeks: 8, days: {} },
   ],
-  bodyWeightLog: [{ weight: 80 }],
+  bodyWeightLog: [{ date: '2026-11-20', weight: 80 }],
 });
 
 // ── deep validation: invalid inputs are refused, never accepted ─────────────
@@ -40,26 +40,66 @@ test('rejects non-object / array / primitive', () => {
   assert.equal(validateImport(42).ok, false);
 });
 
-test('rejects a shaped-but-malformed file (bad weeks / missing currentWeek)', () => {
+test('refuses only what cannot be a backup; repairs a malformed week', () => {
+  // A backup must have a program position and a weeks map.
   assert.equal(validateImport({ weeks: { '1': {} } }).reason, 'no-current-week');
   assert.equal(validateImport({ currentWeek: '1' }).reason, 'no-weeks');
-  assert.equal(validateImport({ currentWeek: '1', weeks: {} }).reason, 'empty-weeks');
-  assert.equal(validateImport({ currentWeek: '1', weeks: { '1': 'garbage' } }).reason, 'bad-week');
-  assert.equal(validateImport({ currentWeek: '1', weeks: { '1': [] } }).reason, 'bad-week');
+  assert.equal(validateImport({ currentWeek: '1', weeks: [] }).reason, 'no-weeks');
+  // An empty state is what a freshly set-up device exports: valid, with the
+  // Replace confirmation as the only way it can overwrite anything.
+  const empty = validateImport({ currentWeek: '1', weeks: {} });
+  assert.equal(empty.ok, true);
+  assert.equal(empty.counts.weeks, 0);
+  // A week that cannot be read is dropped and REPORTED, not refused whole.
+  const garbage = validateImport({ currentWeek: '1', weeks: { '1': 'garbage' } });
+  assert.equal(garbage.ok, true);
+  assert.equal(garbage.counts.weeks, 0);
+  assert.ok(garbage.dropped.some((entry) => entry.kind === 'week' && entry.id === '1'));
 });
 
-test('rejects wrong-typed top-level collections', () => {
-  assert.equal(validateImport({ ...okState(), customPrograms: 'x' }).reason, 'bad-programs');
-  assert.equal(validateImport({ ...okState(), bodyWeightLog: {} }).reason, 'bad-bodyweight');
-  assert.equal(validateImport({ ...okState(), settings: [] }).reason, 'bad-settings');
+test('repairs wrong-typed top-level collections and reports each one', () => {
+  const r = validateImport({ ...okState(), customPrograms: 'x', bodyWeightLog: {}, settings: [] });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.state.customPrograms, []);
+  assert.deepEqual(r.state.bodyWeightLog, []);
+  assert.deepEqual(r.state.settings, {});
+  assert.ok(r.dropped.some((entry) => entry.kind === 'program' && !entry.id));
+  assert.ok(r.dropped.some((entry) => entry.kind === 'bodyWeight'));
+  assert.ok(r.dropped.some((entry) => entry.kind === 'settings'));
 });
 
-test('rejects malformed nested weeks and custom programs', () => {
-  assert.equal(validateImport({ ...okState(), weeks: { '1': { lifts: { mon: [] } } } }).reason, 'bad-week');
-  assert.equal(validateImport({ ...okState(), weeks: { '1': { runSessions: { mon: [{}] } } } }).ok, true);
-  assert.equal(validateImport({ ...okState(), customPrograms: [{ id: 'broken', name: 'No days' }] }).reason, 'bad-program');
-  assert.equal(validateImport({ ...okState(), customPrograms: [{ id: 'broken', name: 'Bad lifts', days: { mon: { lifts: [3] } } }] }).reason, 'bad-program');
+test('repairs malformed nested weeks and custom programs record by record', () => {
+  // A day whose value is not a lift map loses that day only.
+  const day = validateImport({ ...okState(), weeks: { '1': { lifts: { mon: [] } } } });
+  assert.equal(day.ok, true);
+  assert.deepEqual(day.state.weeks['1'].lifts, {});
+  assert.ok(day.dropped.some((entry) => entry.id === '1.lifts.mon'));
+
+  // A lift whose sets are not a list loses that lift only.
+  const lift = validateImport({ ...okState(), weeks: { '1': { lifts: { mon: { Squat: '80x5', Bench: [{ c: true, w: '80', r: '5' }] } } } } });
+  assert.equal(lift.ok, true);
+  assert.deepEqual(Object.keys(lift.state.weeks['1'].lifts.mon), ['Bench']);
+  assert.ok(lift.dropped.some((entry) => entry.id === '1.mon.Squat'));
+
+  // A set that is not an object is dropped; its siblings survive.
+  const set = validateImport({ ...okState(), weeks: { '1': { lifts: { mon: { Squat: ['80x5', { c: true, w: '80', r: '5' }] } } } } });
+  assert.equal(set.ok, true);
+  assert.equal(set.state.weeks['1'].lifts.mon.Squat.length, 1);
+
+  // A program with no days, or with non-string lifts, is dropped and reported.
+  const programs = validateImport({
+    ...okState(),
+    customPrograms: [
+      { id: 'kept', name: 'Kept', days: { mon: { lifts: ['Bench Press'] } } },
+      { id: 'broken', name: 'No days' },
+      { id: 'bad-lifts', name: 'Bad lifts', days: { mon: { lifts: [3] } } },
+    ],
+  });
+  assert.equal(programs.ok, true);
+  assert.deepEqual(programs.state.customPrograms.map((p) => p.id), ['kept']);
+  assert.deepEqual(programs.dropped.filter((entry) => entry.kind === 'program').map((entry) => entry.id), ['broken', 'bad-lifts']);
 });
+
 
 test('rejects a future schema version', () => {
   const r = validateImport({ ...okState(), schemaVersion: 99 }, { currentSchemaVersion: 5 });
@@ -80,10 +120,11 @@ test('a 30 MB backup is within the limit; the refusal names the real size', () =
   assert.match(importReasonMessage('too-large', { bytes: 62 * 1024 * 1024 }), /60 MB/);
 });
 
-test('accepts a well-formed snapshot and reports accurate counts', () => {
+test('accepts a well-formed snapshot, reports accurate counts and drops nothing', () => {
   const r = validateImport(okState(), { currentSchemaVersion: 5 });
   assert.equal(r.ok, true);
   assert.deepEqual(r.counts, { weeks: 2, programs: 2, routines: 0, folders: 0, bodyWeights: 1, runs: 1, loggedDays: 3 });
+  assert.deepEqual(r.dropped, [], 'a clean file must not look repaired');
 });
 
 test('import counts ignore empty seeded days and include legacy runs without double-counting projections', () => {
@@ -117,9 +158,16 @@ function validRoutine(id = 'rtn_valid') {
   };
 }
 
-test('rejects a non-array routine collection', () => {
-  assert.equal(validateImport({ ...okState(), routines: 'x' }).reason, 'bad-routines');
-  assert.equal(validateImport({ ...okState(), libraryFolders: {} }).reason, 'bad-routine-folders');
+test('repairs a non-array routine collection instead of refusing the file', () => {
+  const routines = validateImport({ ...okState(), routines: 'x' });
+  assert.equal(routines.ok, true);
+  assert.deepEqual(routines.state.routines, []);
+  assert.ok(routines.dropped.some((entry) => entry.kind === 'routine' && !entry.id));
+
+  const folders = validateImport({ ...okState(), libraryFolders: {} });
+  assert.equal(folders.ok, true);
+  assert.deepEqual(folders.state.libraryFolders, []);
+  assert.ok(folders.dropped.some((entry) => entry.kind === 'folder' && !entry.id));
 });
 
 test('malformed routines and folders are dropped; valid ones survive', () => {
@@ -211,7 +259,9 @@ test('a legitimate base64 avatar survives import', () => {
 test('importReasonMessage never blames the user data', () => {
   assert.match(importReasonMessage('future-schema'), /newer app version/);
   assert.match(importReasonMessage('too-large', { bytes: 70 * 1024 * 1024 }), /70 MB/);
-  assert.match(importReasonMessage('bad-week'), /not replaced/);
+  assert.match(importReasonMessage('no-weeks'), /not an openHybrid backup/);
+  assert.match(importReasonMessage('reserved-key'), /reserved field names/);
+  assert.match(importReasonMessage('something-else'), /not replaced/);
 });
 
 test('import counts stay the compact summary the validator returns', () => {

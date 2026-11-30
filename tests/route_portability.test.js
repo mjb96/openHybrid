@@ -205,3 +205,13 @@ test('the legacy raw-state meta is explicit rather than missing', () => {
     schemaVersion: 12, appVersion: null, exportedAt: null, formatVersion: null,
   });
 });
+
+test('an empty weeks map is still an openHybrid state', () => {
+  // A freshly set-up device exports an empty week map. The old check required at
+  // least one week, so "export on the old phone, import on the new one" failed
+  // for anyone who had not logged yet — with "unrecognised file".
+  const parsed = parseImport({ currentWeek: '1', weeks: {} });
+  assert.ok(parsed);
+  assert.deepEqual(parsed.state.weeks, {});
+  assert.equal(parsed.meta.schemaVersion, null);
+});
