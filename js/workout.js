@@ -1124,9 +1124,11 @@ function applySetComparison(parentRow, value, mode = SET_MODE.REPS, weight = 0) 
 // removes the class, badge and stored stamp. That removal branch is why a set
 // edited after it was ticked cannot keep a trophy it no longer deserves.
 //
-// `options.justTicked` marks the unticked→ticked transition. The baseline toast
-// ("Baseline set — not a trophy") belongs to that moment only; a completed row
-// corrected on blur must not re-announce it.
+// Detection is SILENT for a first-ever set: "not a record" is not an event, and
+// a toast that covers the rest countdown is worse than no feedback. The row's
+// badge (or its absence) and the tick are the feedback. `options.justTicked`
+// still gates the PR announcement so a completed row corrected on blur does not
+// re-announce a record.
 export function detectSetPR(parentRow, liftName, setIndex, candidate, appState, weekKey, day, options = {}) {
   if (!parentRow || !liftName || setIndex < 0) return null;
   const storedSet = appState.weeks?.[weekKey]?.lifts?.[day]?.[liftName]?.[setIndex] || null;
@@ -1149,13 +1151,7 @@ export function detectSetPR(parentRow, liftName, setIndex, candidate, appState, 
   const sessionRecords = bestRecordForSession(liftName, [live]);
   const record = kind === RECORD_KIND.REPS ? (sessionRecords.reps[0] || null) : sessionRecords[kind];
   if (!record || !isRecord(kind, record, before[kind])) {
-    const noPrior = kind === RECORD_KIND.REPS
-      ? !(Array.isArray(before?.reps) && before.reps.length > 0)
-      : !(Number(before?.[kind]?.value) > 0);
     clearSetPR(parentRow, storedSet);
-    if (options.justTicked === true && !wasPR && kind === 'e1rm' && noPrior && announce) {
-      showToast(`Baseline set — ${liftName} ✓`);
-    }
     return null;
   }
   parentRow.classList.add('is-pr');
@@ -2023,7 +2019,6 @@ export function evaluateAccordionAutoFlowTransitions() {
   const unit = _getState?.().settings?.weightUnit || 'kg';
 
   if (finished) {
-    const wasCompleted = expandedCard.classList.contains('completed');
     expandedCard.classList.add('completed');
     if (statusNode) statusNode.textContent = 'DONE';
     // Swap the target line for the achieved summary the instant it's done.
@@ -2032,7 +2027,6 @@ export function evaluateAccordionAutoFlowTransitions() {
     // only appears on completed sets) stays reachable — previously the card
     // collapsed and auto-advanced the instant the last set was ticked, hiding
     // RPE before it could be entered. Move on by tapping the next exercise.
-    if (!wasCompleted) showToast('Exercise Complete! ✓');
   } else {
     // Unchecking a set after completion re-opens the exercise and restores its
     // prescription line (stashed at build time).

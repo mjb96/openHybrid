@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | 1 | Settings clipping + text-fit guard (review #2, F4) | DONE | #443 |
 | 2 | Copy/format quick wins | DONE | #444 |
-| 3 | Rest timer vs toast (review #1) | TODO | — |
+| 3 | Rest timer vs toast (review #1) | DONE | #445 |
 | 4 | Home safety card + Today card (review #3) | TODO | — |
 | 5 | One definition of "done this week" (review #4, F5) | TODO | — |
 | 6 | History hierarchy + hybrid titles (review #5, B4) | TODO | — |
