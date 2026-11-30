@@ -6947,3 +6947,22 @@ Older entries: `docs/ROADMAP_ARCHIVE.md`.
     (40 → 80 → search reset → 320px no overflow) and is in `browser:verify`;
     `npm run verify` green · 3,147 tests.
   - Next: EX1 builds the standalone library screen on the same model.
+
+- **2026-11-29 — EX1/EX3: second attempt, still blocked on CodeQL.**
+  - **Hypothesis tested:** that the static import in `app.js` put the screen on the
+    boot graph and caused the eight findings. The screen now loads through a
+    dynamic `import()` (cached module, async handlers), the boot graph is
+    unchanged, and `scripts/module-graph.mjs` still precaches it.
+  - **Result:** CodeQL reports the **same eight** alerts. The hypothesis was
+    wrong; the trigger is not the import mechanism.
+  - **Not merged.** PR #435 is closed; the branch `ex1/library-lazy` keeps the
+    work. `main` stays green.
+  - **What must happen first:** a baseline decision — extend
+    `.github/codeql/extensions/openhybrid-js-models` to cover the trusted HTML
+    builders those five files use (`statCard`, `renderInsightsHTML`, the profile
+    hero), or dismiss the eight as false positives in the security UI with a
+    written justification. Both are owner decisions; neither is a line-level
+    suppression in unrelated files.
+  - **Tap map, still worth keeping:** 35 origins / 153 taps and two real findings
+    recorded in §24.4 (a dead day cell in Year review; a History row that opens
+    the list instead of the activity).

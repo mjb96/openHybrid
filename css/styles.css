@@ -2906,11 +2906,13 @@ html[data-theme="light"] .home-week .today-card {
   box-shadow: none;
 }
 html[data-theme="light"] .bm-base { fill: var(--heat-0); }
+/* A neutral dark seam on every region, so the silhouette is not a white-on-
+   white cut-out in light mode. */
 html[data-theme="light"] .bm-base,
 html[data-theme="light"] .bm-h1,
 html[data-theme="light"] .bm-h2,
 html[data-theme="light"] .bm-h3,
-html[data-theme="light"] .bm-h4 { stroke: #fff; }
+html[data-theme="light"] .bm-h4 { stroke: #334155; }
 
 /* dvh tracks the CURRENT visual viewport; vh tracks the largest one (URL bar
    hidden), so the vh line alone can size this picker taller than the screen and

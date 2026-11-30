@@ -245,3 +245,14 @@ test('VDOT is labelled as an estimate wherever the metric is defined', () => {
   const detail = buildRunningMetricDetail(fixture(), 'running.vdot', { today: '2026-07-16', range: '4w' });
   assert.match(detail.definition.label, /\(est\.\)/);
 });
+
+test('every derived running metric is labelled as an estimate', () => {
+  for (const id of [
+    'running.vdot', 'running.threshold-heart-rate', 'running.running-economy',
+    'running.endurance-score', 'running.race-projections',
+  ]) {
+    const metric = RUNNING_METRICS.find((entry) => entry.id === id);
+    assert.ok(metric, `${id} exists`);
+    assert.match(metric.label, /\(est\.\)/, `${id} must never read as measured`);
+  }
+});

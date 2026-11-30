@@ -173,8 +173,13 @@ html[data-theme="light"] {
   --surface-1: #ffffff;
   --surface-2: #f4f7fb;
   --surface-3: #e4eaf2;
-  /* Preserve the legacy light body-map base (slightly cooler than surface-3). */
-  --heat-0: #dbe4ef;
+  /* Light body map: a neutral base at 1.54:1 against surface-2 and a solid
+     orange ramp, so the silhouette reads on a white card without white seams. */
+  --heat-0: #bfcad8;
+  --heat-1: #fdba74;
+  --heat-2: #fb923c;
+  --heat-3: #f97316;
+  --heat-4: #c2410c;
   --divider: rgba(15, 23, 42, 0.08);
   --border-strong: rgba(15, 23, 42, 0.16);
   --text: #0f172a;

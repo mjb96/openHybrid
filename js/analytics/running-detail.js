@@ -105,11 +105,11 @@ export const RUNNING_METRICS = Object.freeze([
     color: '#f59e0b', series: 'none', source: 'Settings', empty: 'Set threshold pace in Settings to use this metric.',
     limitations: ['openHybrid does not yet retain threshold-setting history, so no honest trend series is available.'],
   }),
-  metric('running.threshold-heart-rate', 'Threshold Heart Rate', 'heart-rate', 'rolling-28d', 'Estimate equal to 87% of the highest recorded maximum heart rate in the trailing 28 days.', {
+  metric('running.threshold-heart-rate', 'Threshold Heart Rate (est.)', 'heart-rate', 'rolling-28d', 'Estimate equal to 87% of the highest recorded maximum heart rate in the trailing 28 days.', {
     color: '#ef4444', source: 'Dated activities with maximum heart rate', empty: 'Import heart-rate-enabled activities to estimate threshold heart rate.',
     limitations: ['This is a broad estimate, not a tested lactate-threshold measurement.'],
   }),
-  metric('running.running-economy', 'Running Economy', 'economy', 'configured', 'Estimated oxygen cost at threshold pace, derived from threshold pace and VDOT.', {
+  metric('running.running-economy', 'Running Economy (est.)', 'economy', 'configured', 'Estimated oxygen cost at threshold pace, derived from threshold pace and VDOT.', {
     color: '#22d3ee', series: 'none', source: 'Threshold pace setting and VDOT estimate', empty: 'Set threshold pace and establish VDOT to estimate running economy.',
     limitations: ['This is a modelled estimate, not a laboratory measurement.', 'No historical threshold-setting log exists, so a trend would be fabricated.'],
   }),
@@ -123,11 +123,11 @@ export const RUNNING_METRICS = Object.freeze([
     color: '#8b5cf6', source: 'Dated runs with valid pace and average heart rate', empty: 'At least three runs with pace and heart rate are required.',
     limitations: ['Terrain, weather and workout type can affect the relationship.'],
   }),
-  metric('running.endurance-score', 'Endurance Score', 'score', 'rolling-12w', 'Composite of recent VDOT (50%), active-week consistency (30%) and average weekly distance (20%).', {
+  metric('running.endurance-score', 'Endurance Score (est.)', 'score', 'rolling-12w', 'Composite of recent VDOT (50%), active-week consistency (30%) and average weekly distance (20%).', {
     color: '#10b981', source: 'Dated distance and eligible run performances', empty: 'Log eligible runs across several weeks to establish an Endurance Score.',
     limitations: ['This app-specific composite is directional, not a clinical fitness grade.'],
   }),
-  metric('running.race-projections', 'Race Projections', 'projection', 'current-model', 'Current race-time estimates derived from the effective threshold pace/VDOT model.', {
+  metric('running.race-projections', 'Race Projections (est.)', 'projection', 'current-model', 'Current race-time estimates derived from the effective threshold pace/VDOT model.', {
     color: '#f59e0b', series: 'none', source: 'Current threshold pace or recent VDOT estimate', empty: 'Establish VDOT to unlock race projections.',
     limitations: ['Confidence intervals and course/weather adjustments remain deferred roadmap work.', 'openHybrid does not retain historical projection snapshots.'],
   }),

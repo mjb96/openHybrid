@@ -36,7 +36,7 @@ test('a trained window renders one chart and the legend', () => {
   assert.match(html, /data-band="muscles"/);
   assert.match(html, /class="pg-stack"/);
   assert.match(html, /class="pg-legend"/);
-  assert.match(html, /credited sets/);
+  assert.match(html, /weighted sets/);
 });
 
 test('PG9: the body map moved to the band detail with the rows', () => {
@@ -70,7 +70,7 @@ test('no two muscles are drawn in the same colour', () => {
 
 test('every charted bucket states its total in text', () => {
   const html = renderMuscles(fullModel());
-  assert.match(html, /credited sets<\/span>/, 'sr-only bucket totals');
+  assert.match(html, /weighted sets<\/span>/, 'sr-only bucket totals');
 });
 
 test('the grouping chips carry the active state', () => {
@@ -87,7 +87,7 @@ test('warm-ups never reach the chart', () => {
   const without = renderMuscles(buildMuscleModel(stateWith([
     day('2026-11-16', { 'Back Squat': [done(140)] }),
   ]), { range, previous, grouping: 'week' }));
-  const setsOf = (html) => html.match(/([\d.]+)<span class="pg-band__unit">credited sets/)?.[1];
+  const setsOf = (html) => html.match(/([\d,]+)<span class="pg-band__unit">weighted sets/)?.[1];
   assert.equal(setsOf(withWarmups), setsOf(without));
 });
 
@@ -95,14 +95,14 @@ test('one muscle can be focused without hiding the rest of the band', () => {
   const html = renderMuscles(fullModel(), { selected: 'chest' });
   assert.match(html, /class="pg-muscle-pick"/);
   assert.match(html, /<option value="chest" selected>Chest<\/option>/);
-  assert.match(html, /class="pg-muscle-meta">Rank \d+ of \d+ · [\d.]+% of credited sets · \d+ session/);
-  assert.match(html, /aria-label="Chest credited sets/);
+  assert.match(html, /class="pg-muscle-meta">Rank \d+ of \d+ · [\d.]+% of weighted sets · \d+ session/);
+  assert.match(html, /aria-label="Chest weighted sets/);
   assert.match(html, /sets\/week averaged over this range/);
   assert.match(html, /typical <b>/);
   assert.match(html, /Review volume guide/);
   // The focused chart is one series, not the six-group stack.
   assert.equal((html.match(/pg-legend__item/g) || []).length, 1);
-  assert.match(html, /class="pg-band__value">([\d.]+)<span class="pg-band__unit">credited sets/);
+  assert.match(html, /class="pg-band__value">([\d,]+)<span class="pg-band__unit">weighted sets/);
 });
 
 test('an unknown muscle focus falls back to All muscles', () => {
