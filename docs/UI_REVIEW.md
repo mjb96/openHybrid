@@ -16,7 +16,7 @@
 | 10 | Type scale floor (review #6) | DONE | #452 |
 | 11 | Logging speed (P2) | DONE | #453 |
 | 12 | Plate math in the weight field (P4) | DONE | #454 |
-| 13 | Cockpit set table at 320 + 200% text (Slice 12 discovered) | DONE | — |
+| 13 | Cockpit set table at 320 + 200% text (Slice 12 discovered) | DONE | #455 |
 
 ---
 
@@ -337,7 +337,7 @@ Defects found while implementing the slices are recorded here with evidence, and
   starts under the weight track and wraps. A fix needs a row layout that can
   breathe at large text (stacked meta line, or an `em` container query like the
   Home rail) and should be its own slice. Evidence: real Chromium at 320/390,
-  default and 200% text, dark and light. **Fixed in Slice 13:** the same five
+  default and 200% text, dark and light. **Fixed in Slice 13 (#455):** the same five
   cells stack into SET + PREV + DONE / WEIGHT + VALUE at ≤18em, the caption is a
   fixed 12px legend, and the 200% pass proves the PREVIOUS value and a 137.5 kg
   load fit unclipped.
