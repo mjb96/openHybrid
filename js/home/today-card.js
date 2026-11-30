@@ -5,6 +5,7 @@
 import { dateKey, todayProgramDay } from '../dates.js';
 import { plural } from '../util.js';
 import { indexSlotsByDate } from '../analytics/weekly-aggregate.js';
+import { plannedDayProgress } from '../analytics/plan-progress.js';
 import { evaluateSessionCompletion, classifyPlannedSession } from '../workout/completion-policy.js';
 import { activeOneOffSession } from '../workout/one-off-session.js';
 import { explicitSessionStatus, SESSION_STATUS } from '../workout/session-status.js';
@@ -301,12 +302,15 @@ export function buildTodayCardModel(options) {
   // workout" while the week rail already showed today as done.
   const calendarDone = calendarCompletedToday(state, program, todayISO, weekKey);
   if (calendarDone && !(todaySlotIsToday && todayCompletion.anyLogged)) {
-    const hasStrength = calendarDone.summary.sets > 0 || calendarDone.summary.volume > 0;
-    const calendarRunOnly = !hasStrength && calendarDone.summary.distanceKm > 0;
-    // A run on a planned gym day does not cancel the gym session; keep the
-    // Start action and say the run is already banked. An imported strength
-    // session, or any training on a run/rest day, is the day's work.
-    if (hasStrength || !todaySession.planned.hasGym) {
+    // Same modality-aware rule as the week rail: a walk does not satisfy a run
+    // day and a run does not satisfy a lifting day. Activity that does not meet
+    // the plan stays visible as a note, and the planned session stays startable.
+    const calendarProgress = !noSession && !todaySession.planned.isRest
+      ? plannedDayProgress({
+        state, program, blueprint: todaySession.blueprint, slots: calendarDone.slots,
+      })
+      : null;
+    if (!calendarProgress || calendarProgress.logged) {
       card.state = 'completed';
       card.tone = 'complete';
       card.eyebrow = 'Completed';
@@ -318,7 +322,9 @@ export function buildTodayCardModel(options) {
       card.secondary = { action: 'open-program-workout-picker', label: 'Choose another workout' };
       return card;
     }
-    card.calendarRunNote = calendarRunOnly;
+    card.calendarActivityNote = calendarProgress.hasStrength
+      ? 'strength work already logged today'
+      : calendarProgress.hasRun ? 'run already logged today' : 'walk already logged today';
   }
 
   if (todaySlotIsToday && todayCompletion.finished) {
@@ -344,7 +350,7 @@ export function buildTodayCardModel(options) {
     return card;
   }
 
-  if (card.calendarRunNote) card.meta += ' · run already logged today';
+  if (card.calendarActivityNote) card.meta += ` · ${card.calendarActivityNote}`;
 
   // The day's plan was moved elsewhere; today itself is rest (HM2).
   if (noSession) {

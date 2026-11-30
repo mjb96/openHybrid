@@ -801,6 +801,23 @@ server works.
   Progress destination, weekly-review card or onboarding reveal; the computation
   remains for the morning briefing/notifications and for the one-release
   compatibility window before cleanup.
+- Weekly progress (`js/analytics/plan-progress.js`): ONE modality-aware answer to
+  "did the plan happen?" for Home's week rail, Plans, Pulse and Week in Review.
+  `workout/planned-session.js` (`classifyPlannedSession`) is the one planned-day
+  classifier, shared with `schedule/week.js` `hasPlan`. A planned lifting day
+  needs strength work, a planned run day needs a non-walk run (`isRunWork`), a
+  hybrid day needs either required component; a walk is never a run and a run
+  never satisfies a lifting-only day (that activity stays real in
+  History/Today). `logged` = required work exists; `finished` = explicit
+  Finish (or a run-only day's saved run). `evaluateSessionCompletion` returns
+  `requiredLogged` beside `anyLogged`; `home/dashboard-model.js` `planDone` uses
+  it too, and Home's Today card keeps the planned session startable when only
+  off-modality work is logged, naming it ("run already logged today").
+  Vocabulary: Home "N of M logged" + "N of M finished", Plans "N of M sessions
+  finished this week", Pulse "N of M planned days logged" (elapsed denominator),
+  Week in Review "Planned days logged" (fraction and percentage share the
+  elapsed denominator). A moved day is evaluated on its target date
+  via `scheduledDayForDate`, never its old weekday.
 - Progress tab (P1 landed): the hub opens on the **Pulse band**
   (`js/analytics/pulse.js` + `views/view-pulse.js`) — the SELECTED calendar week,
   its current weekly streak, the historical best weekly streak and its run/walk
@@ -809,9 +826,10 @@ server works.
   sessions (a strength + run day is two); a warm-up-only day is rest; an untrained
   current week keeps the streak alive and labels it at risk. Runs and walks never
   merge: `runKm` excludes walks, `walkKm` excludes runs. Adherence is the same
-  rule everywhere: completed planned DAYS against planned days elapsed — total
-  sessions are never divided by planned days (Week in Review had produced "8 of
-  4" for a hybrid week). `js/analytics/ranges.js`
+  rule everywhere: completed planned DAYS (whose required modality happened —
+  see Weekly progress) against planned days elapsed — total sessions are never
+  divided by planned days (Week in Review had produced "8 of 4" for a hybrid
+  week). `js/analytics/ranges.js`
   is the one time-window contract (trailing windows end today, so comparisons are
   elapsed-matched by construction; labels are real dates). `views/band-kit.js`
   owns the five required states, the text-alternative table, legend and ranked

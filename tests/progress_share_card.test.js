@@ -110,13 +110,16 @@ test('week review rows keep adherence and focus only on the live week', () => {
   };
   const rows = weeklyReviewShareRows(live, state);
   assert.deepEqual(rows.map((row) => row.label), [
-    'Sessions', 'Lifted', 'Run', 'e1RM PR lifts', 'Plan adherence', 'Focus',
+    'Sessions', 'Lifted', 'Run', 'e1RM PR lifts', 'Planned days logged', 'Focus',
   ]);
   assert.equal(rows[0].value, '4');
   assert.equal(rows[1].value, '12.0t');
   assert.equal(rows[2].value, '10 km');
   assert.equal(rows[4].value, '100%');
-  assert.equal(rows[4].note, '4 of 4 planned');
+  assert.equal(rows[4].note, '4 of 4 planned days');
+
+  const oneDay = weeklyReviewShareRows({ ...live, consistency: { done: 1, total: 1, pct: 100 } }, state);
+  assert.equal(oneDay[4].note, '1 of 1 planned day', 'the share note pluralises');
 
   const historical = weeklyReviewShareRows({
     ...live,
@@ -124,7 +127,7 @@ test('week review rows keep adherence and focus only on the live week', () => {
     consistency: { done: 4, total: null, pct: null },
     focus: null,
   }, state);
-  assert.equal(historical.some((row) => row.label === 'Plan adherence'), false);
+  assert.equal(historical.some((row) => row.label === 'Planned days logged'), false);
   assert.equal(historical.some((row) => row.label === 'Focus'), false);
 });
 

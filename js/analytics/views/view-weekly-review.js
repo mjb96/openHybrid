@@ -235,8 +235,8 @@ export function renderWeeklyReview(review, state) {
   const consHTML = review.consistency.total != null ? `
     <article class="card-dark p-3 mb-3">
       <div class="flex-between mb-1">
-        <span class="wrev-label">Plan adherence</span>
-        <span class="wrev-arc"><b>${review.consistency.pct}%</b> · ${review.consistency.done}/${review.consistency.total}</span>
+        <span class="wrev-label">Planned days logged</span>
+        <span class="wrev-arc"><b>${review.consistency.pct}%</b> · ${review.consistency.done} of ${review.consistency.total}</span>
       </div>
       <div class="wrev-bar"><div class="wrev-bar__fill" style="width:${review.consistency.pct}%"></div></div>
     </article>` : '';

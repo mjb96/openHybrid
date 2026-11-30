@@ -277,6 +277,14 @@ try {
           nextUp: document.getElementById('homeWeekNext')?.textContent?.trim() || '',
           nextUpVisible: (document.getElementById('homeWeekNext')?.getBoundingClientRect().height || 0) > 0,
           metaText: card?.querySelector('.today-card__meta')?.textContent?.trim() || '',
+          weekLogged: document.getElementById('homeWeekCount')?.textContent?.trim() || '',
+          weekFinished: document.getElementById('homeWeekFinished')?.textContent?.trim() || '',
+          // The range used to ellipsize to "23 Nov – …" at 320 once the two
+          // basis badges shared its row.
+          weekRangeClipped: (() => {
+            const range = document.getElementById('homeWeekRange');
+            return !!range && range.scrollWidth > range.clientWidth + 1;
+          })(),
           overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         };
       });
@@ -326,6 +334,9 @@ try {
       ok(layout.inFocusCards === 0, `${theme} ${width}px removes the In Focus cards`);
       ok(layout.glanceGrids === 0, `${theme} ${width}px removes the repeated At-a-Glance grid`);
       ok(!layout.overflow, `${theme} ${width}px has no horizontal overflow`);
+      ok(/^\d+ of \d+ logged$/.test(layout.weekLogged), `${theme} ${width}px rail names the logged basis ("${layout.weekLogged}")`);
+      ok(/^\d+ of \d+ finished$/.test(layout.weekFinished), `${theme} ${width}px rail names the finished basis ("${layout.weekFinished}")`);
+      ok(!layout.weekRangeClipped, `${theme} ${width}px shows the whole week range`);
       await todayFit(page, `${theme} ${width}px ready`);
 
       await page.locator('.home-week-day.is-today').click();
@@ -475,6 +486,14 @@ try {
       ok(await page.locator('#homeChooseWorkout').count() === 0, 'unresolved work does not compete with another-workout action');
     }
     await todayFit(page, `${state} state`, { requirePrimary: false });
+    if (state === 'in_progress') {
+      const rail = await page.evaluate(() => ({
+        logged: document.getElementById('homeWeekCount')?.textContent?.trim() || '',
+        finished: document.getElementById('homeWeekFinished')?.textContent?.trim() || '',
+      }));
+      ok(/^1 of \d+ logged$/.test(rail.logged), `in-progress rail is logged, not done ("${rail.logged}")`);
+      ok(/^0 of \d+ finished$/.test(rail.finished), `in-progress rail has 0 finished ("${rail.finished}")`);
+    }
     await context.close();
   }
 

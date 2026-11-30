@@ -29,7 +29,11 @@ export function buildProgramSessionChoices(state, program, todayDay) {
       title: blueprint?.title || planned.label,
       sessionLabel: planned.label,
       isToday: day === todayDay,
+      // `complete` is finished (Finish / saved run). `requiredLogged` is the
+      // modality-aware weekly rule and drives the logged count; `anyLogged`
+      // still means "there is work to resume" for the picker.
       status: completion.finished ? 'complete' : completion.anyLogged ? 'partial' : 'open',
+      requiredLogged: completion.requiredLogged,
       loggedDate,
       performedDay,
       moved: !!performedDay && performedDay !== day,

@@ -25,7 +25,7 @@ test('picker keeps Monday workout identity when it was completed Tuesday', () =>
   assert.equal(choices.length, 2, 'rest days are omitted');
   assert.deepEqual(choices[0], {
     day: 'mon', dayLabel: 'Monday', title: 'Upper Strength', sessionLabel: 'Gym Session',
-    isToday: false, status: 'complete', loggedDate: '2026-07-14',
+    isToday: false, status: 'complete', loggedDate: '2026-07-14', requiredLogged: true,
     performedDay: 'tue', moved: true, performedLabel: 'Tuesday',
   });
   assert.equal(choices[1].title, 'Lower Strength');

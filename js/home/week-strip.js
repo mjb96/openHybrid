@@ -5,6 +5,7 @@
 // =============================================================================
 import { addDaysISO, indexSlotsByDate, localDayKey, weekStartOf } from '../analytics/weekly-aggregate.js';
 import { scheduledDayForDate } from '../schedule/week.js';
+import { plannedDayProgress } from '../analytics/plan-progress.js';
 
 const DAY_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DAY_LABELS = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
@@ -24,9 +25,9 @@ function shortDate(dateISO) {
 
 /**
  * @param {{ state:any, program:any, days?:string[], today?:string }} opts
- * @returns {{ days: Array<{day:string,label:string,date:string|null,status:string,planned:boolean,done:boolean,isToday:boolean}>,
- *   doneCount:number, plannedCount:number, pct:number|null, weekStart:string, range:string,
- *   nextPlanned: { date: string, day: string, title: string }|null }}
+ * @returns {{ days: Array<{day:string,label:string,date:string|null,status:string,planned:boolean,done:boolean,logged:boolean,finished:boolean,isToday:boolean}>,
+ *   doneCount:number, loggedCount:number, finishedCount:number, plannedCount:number, pct:number|null,
+ *   weekStart:string, range:string, nextPlanned: { date: string, day: string, title: string }|null }}
  */
 export function buildHomeWeekStrip({ state, program = null, days = DAY_ORDER, today }) {
   // Home is a CALENDAR surface. `state.currentWeek` is a program counter and can
@@ -44,7 +45,8 @@ export function buildHomeWeekStrip({ state, program = null, days = DAY_ORDER, to
   const weekOrder = orderedDays(weekStartDay);
   const order = weekOrder.filter((day) => days.includes(day));
   const cells = [];
-  let doneCount = 0;
+  let loggedCount = 0;
+  let finishedCount = 0;
   let plannedCount = 0;
 
   order.forEach((day) => {
@@ -53,7 +55,15 @@ export function buildHomeWeekStrip({ state, program = null, days = DAY_ORDER, to
     // this is the weekday template, so every existing week is unchanged.
     const scheduled = scheduledDayForDate(state, program, date);
     const planned = !!scheduled;
-    const done = (slotsByDate?.get(date) || []).length > 0;
+    const dateSlots = slotsByDate?.get(date) || [];
+    const progress = planned
+      ? plannedDayProgress({ state, program, blueprint: program?.days?.[scheduled.day], slots: dateSlots })
+      : null;
+    const logged = !!progress?.logged;
+    const finished = !!progress?.finished;
+    // `done` is the rail's status: required work exists. Finished is a stricter
+    // count shown beside it; a ticked-but-not-Finish-ed session is done/logged.
+    const done = logged;
     const isToday = date === todayISO;
     let status = 'rest';
     if (done) status = 'done';
@@ -63,7 +73,8 @@ export function buildHomeWeekStrip({ state, program = null, days = DAY_ORDER, to
     else if (planned) status = 'planned';
 
     if (planned) plannedCount++;
-    if (done) doneCount++;
+    if (logged) loggedCount++;
+    if (finished) finishedCount++;
     cells.push({
       day,
       label: DAY_LABELS[day] || day,
@@ -71,6 +82,8 @@ export function buildHomeWeekStrip({ state, program = null, days = DAY_ORDER, to
       status,
       planned,
       done,
+      logged,
+      finished,
       isToday,
       programDay: scheduled?.day || null,
       moved: !!scheduled?.moved,
@@ -94,11 +107,29 @@ export function buildHomeWeekStrip({ state, program = null, days = DAY_ORDER, to
   const weekEnd = addDaysISO(weekStart, 6);
   return {
     days: cells,
-    doneCount,
+    // `doneCount` is retained as the logged count for callers that predate the
+    // distinction; new surfaces must choose logged or finished explicitly.
+    doneCount: loggedCount,
+    loggedCount,
+    finishedCount,
     plannedCount,
-    pct: plannedCount > 0 ? Math.round((doneCount / plannedCount) * 100) : null,
+    pct: plannedCount > 0 ? Math.round((loggedCount / plannedCount) * 100) : null,
     nextPlanned,
     weekStart,
     range: `${shortDate(weekStart)} – ${shortDate(weekEnd)}`,
+  };
+}
+
+/**
+ * The two Home labels, with their basis named. Kept here so a test and the DOM
+ * cannot disagree about "logged" vs "finished".
+ * @param {{ loggedCount?:number, finishedCount?:number, plannedCount?:number }|null} strip
+ */
+export function weekProgressLabels(strip) {
+  const planned = Number(strip?.plannedCount) || 0;
+  if (!planned) return { logged: 'Recovery week', finished: '' };
+  return {
+    logged: `${Number(strip?.loggedCount) || 0} of ${planned} logged`,
+    finished: `${Number(strip?.finishedCount) || 0} of ${planned} finished`,
   };
 }

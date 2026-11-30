@@ -8,29 +8,10 @@ import { runSessionsForDay } from '../state/run-sessions.js';
 import { explicitSessionStatus, SESSION_STATUS } from './session-status.js';
 import { activeSessionLiftNames } from '../workout-order.js';
 import { plannedSetsForLift } from './set-plan.js';
+import { classifyPlannedSession } from './planned-session.js';
 
-function scheduledRun(blueprint) {
-  const text = String(blueprint?.runs || '').trim().toLowerCase();
-  if (!text) return false;
-  return !(
-    text === 'rest' || text.includes('no running') || text.includes('no structured')
-    || text.includes('no run')
-  );
-}
-
-export function classifyPlannedSession(blueprint) {
-  const hasGym = Array.isArray(blueprint?.lifts) && blueprint.lifts.length > 0;
-  const hasRun = scheduledRun(blueprint);
-  return {
-    hasGym,
-    hasRun,
-    isRest: !hasGym && !hasRun,
-    label: hasGym && hasRun ? 'Hybrid Session'
-      : hasGym ? 'Gym Session'
-      : hasRun ? 'Run Day'
-      : 'Rest Day',
-  };
-}
+// The classifier lives in its own leaf so the week scheduler reads the same one.
+export { classifyPlannedSession };
 
 /**
  * Two set counts, deliberately kept apart:
@@ -70,19 +51,27 @@ function currentWorkingSets(dayLifts) {
   return { total, complete };
 }
 
+/**
+ * One saved run is real work when it has a distance or a time. A WALK is not a
+ * run: it must never satisfy a planned run day (docs/UI_REVIEW.md Slice 5).
+ * @param {any} run
+ */
+export function isRunWork(run) {
+  if (!run || run.type === 'walk') return false;
+  const distance = parseFloat(run?.dist) || 0;
+  const time = String(run?.time || '').trim();
+  return distance > 0 || /\d/.test(time);
+}
+
 function runWasLogged(weekData, day) {
-  return runSessionsForDay(weekData, day).some((run) => {
-    const distance = parseFloat(run?.dist) || 0;
-    const time = String(run?.time || '').trim();
-    return distance > 0 || /\d/.test(time);
-  });
+  return runSessionsForDay(weekData, day).some(isRunWork);
 }
 
 /**
  * @returns {{
  *  outcome:'rest'|'empty'|'partial'|'complete', complete:boolean, partial:boolean,
  *  componentOutcome:null|'strength-complete'|'run-complete',
- *  anyLogged:boolean, modified:boolean, finished:boolean, sessionStatus:'in_progress'|'finished', label:string,
+ *  anyLogged:boolean, requiredLogged:boolean, modified:boolean, finished:boolean, sessionStatus:'in_progress'|'finished', label:string,
  *  planned:{gym:boolean,run:boolean,sets:number,prescribedSets:number,components:number},
  *  actual:{sets:number,materializedSets:number,run:boolean,components:number},
  *  progressLabel:string
@@ -104,6 +93,8 @@ export function evaluateSessionCompletion(state, program, week, day) {
       partial: anyLogged && !complete,
       componentOutcome: null,
       anyLogged,
+      // A one-off has no program blueprint: any logged work is the session.
+      requiredLogged: anyLogged,
       modified: false, finished,
       sessionStatus: finished ? SESSION_STATUS.FINISHED : SESSION_STATUS.IN_PROGRESS,
       label: 'Strength Workout',
@@ -126,6 +117,13 @@ export function evaluateSessionCompletion(state, program, week, day) {
 
   const gymComplete = !plan.hasGym || (expectedSets > 0 && working.complete >= expectedSets);
   const runComplete = !plan.hasRun || run;
+  // `anyLogged` says "there is work to resume". `requiredLogged` is the
+  // WEEKLY-PROGRESS rule: a planned lifting day needs strength work, a planned
+  // run day needs a non-walk run, a hybrid day needs either required component.
+  // A run on a lifting-only day is real activity, but it is not the session.
+  const requiredLogged = plan.isRest
+    ? false
+    : (plan.hasGym && working.complete > 0) || (plan.hasRun && run);
   const anyLogged = working.complete > 0 || run;
   const complete = !plan.isRest && anyLogged && gymComplete && runComplete;
   const partial = !complete && !plan.isRest && anyLogged;
@@ -159,7 +157,7 @@ export function evaluateSessionCompletion(state, program, week, day) {
     : `${Math.min(working.complete, expectedSets)} of ${expectedSets} planned ${plural(expectedSets, 'set')}`);
   if (plan.hasRun) bits.push(run ? 'run logged' : 'run not logged');
   return {
-    outcome, complete, partial, componentOutcome, anyLogged, modified, finished, label: plan.label,
+    outcome, complete, partial, componentOutcome, anyLogged, requiredLogged, modified, finished, label: plan.label,
     sessionStatus: finished ? SESSION_STATUS.FINISHED : SESSION_STATUS.IN_PROGRESS,
     planned: {
       gym: plan.hasGym, run: plan.hasRun, sets: expectedSets,

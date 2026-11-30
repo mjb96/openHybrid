@@ -51,7 +51,7 @@ test('an untouched programmed day today offers to start exactly that day', () =>
     action: 'select-program-workout', day: 'mon', label: 'Start workout', tone: 'primary',
   });
   assert.equal(model.week.label, 'Week 3 of 8');
-  assert.equal(model.thisWeek.label, '0 of 3 sessions done this week');
+  assert.equal(model.thisWeek.label, '0 of 3 sessions finished this week');
 });
 
 test("a finished session is never re-advertised as today's workout", () => {
@@ -69,7 +69,7 @@ test("a finished session is never re-advertised as today's workout", () => {
   assert.equal(model.session.status, 'Next: Wednesday · Pull B');
   assert.equal(model.action.tone, 'quiet', 'nothing to start now must not read as the primary action');
   assert.equal(model.action.action, 'open-program-workout-picker');
-  assert.equal(model.thisWeek.label, '1 of 3 sessions done this week');
+  assert.equal(model.thisWeek.label, '1 of 3 sessions finished this week');
 });
 
 test('a session with logged-but-unfinished work is resumed, on its own day', () => {
@@ -135,7 +135,7 @@ test('a session two or more days out is named by its weekday, not "Next"', () =>
   assert.equal(model.session.lead, 'Friday', 'the old banner said only "Next"');
   assert.equal(model.session.title, 'Legs C');
   assert.equal(model.action.day, 'fri');
-  assert.equal(model.thisWeek.label, '2 of 3 sessions done this week');
+  assert.equal(model.thisWeek.label, '2 of 3 sessions finished this week');
 });
 
 test('a fully completed week says so, and does not point at a session', () => {
@@ -151,7 +151,7 @@ test('a fully completed week says so, and does not point at a session', () => {
   const model = banner(state, SATURDAY);
   assert.equal(model.session.state, 'week_complete');
   assert.equal(model.session.lead, 'Week 3 complete');
-  assert.equal(model.session.title, 'All 3 sessions done this week');
+  assert.equal(model.session.title, 'All 3 sessions finished this week');
   assert.equal(model.session.status, 'Week 4 is next');
   assert.equal(model.session.day, null);
 });

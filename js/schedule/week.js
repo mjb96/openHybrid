@@ -21,6 +21,7 @@
 // and not already owned by a plan or logged work. Nothing is overwritten.
 // =============================================================================
 import { addDaysISO, localDayKey, startOfProgramWeek } from '../dates.js';
+import { classifyPlannedSession } from '../workout/planned-session.js';
 
 /** Monday-indexed program slots, matching week.weeks/lifts keys. */
 export const SCHEDULE_DAYS = Object.freeze(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
@@ -29,9 +30,10 @@ export const SCHEDULE_DAYS = Object.freeze(['mon', 'tue', 'wed', 'thu', 'fri', '
 export function hasPlan(program, day) {
   const plan = program?.days?.[day];
   if (!plan) return false;
-  if (Array.isArray(plan.lifts) && plan.lifts.length > 0) return true;
-  const runs = String(plan.runs || '').trim();
-  return !!runs && !/^rest\b|^recovery\b/i.test(runs);
+  // ONE classifier with the cockpit (workout/planned-session.js). A local regex
+  // treated "No structured run" as training and "Recovery run" as rest, so a
+  // move could target a rest date and the rail could demand a skipped run.
+  return !classifyPlannedSession(plan).isRest;
 }
 
 /** @param {any} state */

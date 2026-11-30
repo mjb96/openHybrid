@@ -230,9 +230,9 @@ export function weeklyReviewShareRows(review, state) {
   ];
   if (review.consistency?.total != null) {
     rows.push({
-      label: 'Plan adherence',
+      label: 'Planned days logged',
       value: `${review.consistency.pct}%`,
-      note: `${review.consistency.done} of ${review.consistency.total} planned`,
+      note: `${review.consistency.done} of ${review.consistency.total} planned ${review.consistency.total === 1 ? 'day' : 'days'}`,
     });
   }
   if (review.focus?.area) {
