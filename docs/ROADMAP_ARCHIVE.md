@@ -6889,3 +6889,20 @@ Older entries: `docs/ROADMAP_ARCHIVE.md`.
     The on-device checklist (rest day silent, one alarm, finish-before-time cancel,
     move, reboot, master off) remains `[You]`.
   - **Next:** the closed-app rest-timer alert (G5/L-F1 device half).
+
+- **2026-11-29 — N0a: every tap intent now has an owner.**
+  - **The gap:** 100 destination states and 367 tap intents with no single
+    declaration of where a tap goes. A Home insight silently jumped to
+    Recovery → Stats; 11 screens were reachable by no control; the retired
+    Hybrid Score screen still linked to itself.
+  - **One registry:** `js/navigation/destinations.js` declares every screen and
+    overlay (id, label, owner module, Back target, module gate, alias) and every
+    tap intent by category — navigate (31 fixed + 4 attribute-driven), sheet
+    (47), dismiss (46), destructive (15), external (29), mutate (195).
+  - **The ratchet:** `tests/destination_registry.test.js` reads source in both
+    directions (no undeclared control, no stale declaration), resolves every
+    observed `data-context`/`data-target`/`data-page`, checks parents, owners and
+    routes, and pins the 11 orphans in `DECLARED_ORPHANS` so the debt can only
+    shrink. A screen linking to itself is not an entry.
+  - **Evidence:** `npm run verify` green · 3,126 tests (+11).
+  - Next: N0b (the crawler) then N0c (the baseline), then EX0/EX1.

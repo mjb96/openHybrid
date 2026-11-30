@@ -509,3 +509,37 @@ test('a walk on a rest day is still the day’s activity', () => {
   });
   assert.equal(card.state, 'completed');
 });
+
+test('a strength-only completed hybrid day does not claim its run', () => {
+  const hybrid = {
+    ...PROGRAM,
+    days: {
+      ...PROGRAM.days,
+      mon: { title: 'Push A + Easy Run', lifts: ['Bench Press'], runs: 'Easy 5 km', desc: '' },
+    },
+  };
+  const s = state();
+  s.weeks['1'].dates.mon = '2026-08-03';
+  s.weeks['1'].lifts.mon['Bench Press'] = [{ w: '100', r: '5', c: true }];
+  s.weeks['1'].sessionStatus.mon = 'finished';
+  let card = buildTodayCardModel({ state: s, program: hybrid, model, now: MONDAY, tz: DISPLAY_TZ });
+  assert.equal(card.state, 'completed');
+  assert.equal(card.title, 'Push A', 'the unlogged run is not claimed');
+
+  s.weeks['1'].runSessions.mon = [
+    { sessionId: 'r1', type: 'run', dist: '5', time: '25:00', localDate: '2026-08-03' },
+  ];
+  card = buildTodayCardModel({ state: s, program: hybrid, model, now: MONDAY, tz: DISPLAY_TZ });
+  assert.equal(card.title, 'Push A + Easy Run', 'a logged run keeps the hybrid title');
+
+  s.weeks['1'].lifts.mon = {};
+  s.weeks['1'].runSessions.mon[0].name = 'Morning Run';
+  card = buildTodayCardModel({ state: s, program: hybrid, model, now: MONDAY, tz: DISPLAY_TZ });
+  assert.equal(card.title, 'Morning Run', 'a run-only half does not claim the lift');
+
+  s.weeks['1'].runSessions.mon[0] = {
+    sessionId: 'w1', type: 'walk', dist: '3', time: '30:00', localDate: '2026-08-03',
+  };
+  card = buildTodayCardModel({ state: s, program: hybrid, model, now: MONDAY, tz: DISPLAY_TZ });
+  assert.equal(card.title, 'Walk', 'a walk-only day is a walk');
+});

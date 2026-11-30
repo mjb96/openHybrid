@@ -9,6 +9,11 @@ import { runSessionsForDay } from '../state/run-sessions.js';
 import { formatSessionDuration, parseStrengthDurationSeconds } from '../strength/duration.js';
 import { fromCanonicalWeight } from '../metrics/weight-unit.js';
 import { plural } from '../util.js';
+import { isRunWork } from '../workout/completion-policy.js';
+import { strengthSessionTitle } from '../workout/planned-session.js';
+
+// Re-exported for the History title tests and any caller that reads the rule.
+export { strengthSessionTitle };
 
 const DAY_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const KM_TO_MI = 0.621371;
@@ -117,20 +122,26 @@ export function buildActivityHistory(state, options = {}) {
     for (const day of days) {
       const localDate = week.dates?.[day] || null;
       const strengthActivity = hasStrengthActivity(week, day);
+      const sessions = runSessionsForDay(week, day);
       if (strengthActivity) {
         const summary = strengthSummary(week, day);
         const duration = week.gymStats?.[day]?.time || '';
         // A programmed week has no stored sessionTitle. Resolve the same
         // program-day title Home shows instead of the useless generic fallback.
         const program = programLookup?.(week.programId || state?.activeProgramId || null);
-        const programTitle = program?.days?.[day]?.title || null;
+        const blueprint = program?.days?.[day] || null;
+        const programTitle = blueprint?.title || null;
+        // A stored sessionTitle is provenance (an import) and is kept verbatim.
+        const title = week.sessionTitle
+          || strengthSessionTitle(programTitle, blueprint, sessions.some(isRunWork))
+          || 'Strength Workout';
         rows.push({
           id: week.sessionId ? `strength:${week.sessionId}` : `strength:${encodeURIComponent(weekKey)}:${day}`,
           kind: 'strength', week: weekKey, day, sessionId: week.sessionId || null,
           activationId: week.activationId || null,
           localDate, dateLabel: activityDateLabel(localDate),
           timestamp: dateStamp(localDate, null, ++fallbackIndex),
-          title: week.sessionTitle || programTitle || 'Strength Workout',
+          title,
           source: week.source || null,
           origin: activityOrigin(week.source || null),
           provenance: week.source ? sourceLabel(week.source) : null,
@@ -149,7 +160,6 @@ export function buildActivityHistory(state, options = {}) {
         });
       }
 
-      const sessions = runSessionsForDay(week, day);
       const distanceUnit = state?.settings?.distanceUnit === 'mi' ? 'mi' : 'km';
       // A cardio-only imported session names the activity (e.g. "Treadmill") on
       // the week, not on the generated run record. Use it only when there is no

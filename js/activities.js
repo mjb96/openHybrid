@@ -329,7 +329,10 @@ function renderList() {
   const actions = document.getElementById('activitiesHeaderActions');
   if (!state || !content) return;
   if (title) title.textContent = 'History';
-  if (back) back.textContent = '← Done';
+  if (back) {
+    back.textContent = '‹';
+    back.setAttribute('aria-label', 'Close history');
+  }
   if (actions) {
     actions.innerHTML = '<button type="button" class="history-view-btn" data-action="log-past-session" aria-label="Log a past session">Log past</button>';
   }
@@ -396,8 +399,13 @@ function paintDetail() {
   const back = document.getElementById('activitiesBack');
   const actions = document.getElementById('activitiesHeaderActions');
   if (!state || !_selected || !content) return;
-  if (title) title.textContent = _selected.title;
-  if (back) back.textContent = '← History';
+  // The sticky bar names the destination; the session title is the first thing
+  // in the content, so a long imported name cannot grow the bar over the screen.
+  if (title) title.textContent = 'History';
+  if (back) {
+    back.textContent = '‹';
+    back.setAttribute('aria-label', 'Back to history');
+  }
   if (actions) actions.innerHTML = `<button class="activity-menu-btn" data-action="toggle-activity-menu" aria-label="Activity actions" aria-expanded="false">•••</button>`;
 
   const recap = buildSessionRecap(
@@ -405,18 +413,29 @@ function paintDetail() {
     _selected.kind === 'run' ? _selected.sessionId : null,
     _selected.kind,
   );
-  const provenance = _selected.provenance
-    ? `<div class="activity-detail-source">${esc(_selected.provenance)}</div>`
-    : '';
+  // Quiet, one-tap actions sit under the date. Repeat used to be a filled
+  // full-width button ABOVE the date; Share/Edit lived only behind •••, which
+  // now keeps Save as routine and Delete.
+  const detailActions = [
+    _selected.kind === 'strength'
+      ? `<button type="button" data-action="copy-past-workout" data-activity-id="${esc(_selected.id)}">Repeat</button>`
+      : '',
+    '<button type="button" data-action="share-activity">Share</button>',
+    `<button type="button" data-action="edit-activity">Edit ${_selected.kind === 'run' ? 'run' : 'workout'}</button>`,
+  ].filter(Boolean).join('');
   content.innerHTML = `
     <div class="activity-action-menu" id="activityActionMenu" hidden>
       ${_selected.kind === 'strength' ? `<button data-action="save-as-routine" data-activity-id="${esc(_selected.id)}">Save as routine</button>` : ''}
-      <button data-action="share-activity">Share workout</button>
-      <button data-action="edit-activity">Edit ${_selected.kind === 'run' ? 'run' : 'strength workout'}</button>
       <button data-action="delete-activity" class="activity-action-delete">${deleteActivityButtonLabel(_selected)}</button>
     </div>
-    ${_selected.kind === 'strength' ? `<button type="button" class="btn-action-block activity-repeat" data-action="copy-past-workout" data-activity-id="${esc(_selected.id)}">🔁 Repeat this workout</button>` : ''}
-    <div class="activity-detail-shell">${provenance}${renderSessionRecapHTML(recap, [], state.thresholdPaceSeconds || null, _detailTab, { share: false })}</div>`;
+    <div class="activity-detail-shell">${renderSessionRecapHTML(recap, [], state.thresholdPaceSeconds || null, _detailTab, {
+      share: false,
+      title: _selected.title,
+      provenance: _selected.provenance || '',
+      subtitle: _selected.kind === 'strength' ? _selected.subtitle : '',
+      actions: detailActions,
+      mapCollapsed: true,
+    })}</div>`;
   content.querySelectorAll('[data-recap-tab]').forEach((button) => {
     button.addEventListener('click', () => {
       _detailTab = button.getAttribute('data-recap-tab') || 'summary';

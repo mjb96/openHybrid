@@ -69,6 +69,7 @@ test('a rest week recap explains itself instead of rendering an empty map', () =
 test('a day recap drills into one date with its own muscle map', () => {
   const recap = buildDayRecap(state(), '2026-07-27');
   assert.equal(recap.sets, 1);
+  assert.equal(recap.runCount, 0, 'a strength-only day has no run');
   assert.equal(recap.volume, 400);
   assert.equal(recap.muscles.hasData, true);
   const html = dayRecapHTML({ date: '2026-07-27', recap }, { weightUnit: 'kg' });
@@ -121,4 +122,35 @@ test('a week recap reports distance for imported run weeks', () => {
   const html = weekRecapHTML(view, { weightUnit: 'kg', distanceUnit: 'km' });
   assert.match(html, /5 km/);
   assert.match(html, /Distance/);
+});
+
+test('a day recap names what happened, not the full hybrid prescription', () => {
+  const hybrid = () => ({
+    days: {
+      mon: { title: 'Push A + Easy Run', lifts: ['Barbell Bench Press'], runs: 'Easy 5 km' },
+    },
+  });
+  const s = state();
+  let recap = buildDayRecap(s, '2026-07-27', undefined, hybrid);
+  assert.equal(recap.title, 'Push A', 'a strength-only half does not claim the run');
+
+  // A logged run keeps the full hybrid name.
+  s.weeks['1'].runSessions.mon = [
+    { sessionId: 'r1', type: 'run', dist: '5', time: '25:00', localDate: '2026-07-27', source: 'gps' },
+  ];
+  recap = buildDayRecap(s, '2026-07-27', undefined, hybrid);
+  assert.equal(recap.title, 'Push A + Easy Run');
+
+  // A run-only half never claims the lift.
+  s.weeks['1'].lifts.mon = {};
+  s.weeks['1'].runSessions.mon[0].name = 'Morning Run';
+  recap = buildDayRecap(s, '2026-07-27', undefined, hybrid);
+  assert.equal(recap.title, 'Morning Run');
+
+  // A walk-only day is a walk, never the run in the title.
+  s.weeks['1'].runSessions.mon[0] = {
+    sessionId: 'w1', type: 'walk', dist: '3', time: '30:00', localDate: '2026-07-27',
+  };
+  recap = buildDayRecap(s, '2026-07-27', undefined, hybrid);
+  assert.equal(recap.title, 'Walk');
 });

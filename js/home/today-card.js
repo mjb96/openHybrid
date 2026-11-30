@@ -51,6 +51,13 @@ function completionFor(state, program, weekKey, day) {
   return evaluateSessionCompletion(state, program, weekKey, day);
 }
 
+// The completed card names what happened, not the whole hybrid prescription:
+// a strength-only half drops the run, a run-only half never claims the lift.
+function completedDayTitle(state, program, dateISO, fallback) {
+  const lookup = (id) => (id && id === state?.activeProgramId ? program : null);
+  return buildDayRecap(state, dateISO, undefined, lookup)?.title || fallback;
+}
+
 function isOpenCompletion(state, week, day, completion) {
   return explicitSessionStatus(week, day) === SESSION_STATUS.IN_PROGRESS
     || (!!completion?.anyLogged && !completion.finished);
@@ -245,7 +252,8 @@ export function buildTodayCardModel(options) {
     card.eyebrow = 'Completed';
     card.day = todayCompleted.day;
     card.dayLabel = DAY_NAMES[todayCompleted.day] || card.dayLabel;
-    card.title = session.title;
+    // Name what happened, not the whole hybrid prescription.
+    card.title = completedDayTitle(state, program, todayISO, session.title);
     card.summary = buildSessionSummary(state, weekKey, todayCompleted.day);
     card.meta = completedMeta(card.dayLabel, card.summary);
     card.guidance = 'Today’s work is safely logged. Recover now; the details remain editable.';
@@ -331,6 +339,7 @@ export function buildTodayCardModel(options) {
     card.state = 'completed';
     card.tone = 'complete';
     card.eyebrow = 'Completed';
+    card.title = completedDayTitle(state, program, todayISO, card.title);
     card.summary = buildSessionSummary(state, weekKey, card.day);
     card.meta = completedMeta(card.dayLabel, card.summary);
     card.guidance = 'Today’s work is safely logged. Recover now; the details remain editable.';

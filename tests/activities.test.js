@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   activityDestinationForDate, buildActivityHistory, filterActivityHistory, searchActivityHistory,
+  strengthSessionTitle,
 } from '../js/activities/model.js';
 import {
   deleteRunActivity, deleteStrengthActivity,
@@ -241,4 +242,52 @@ test('source filter separates logged-in-app work from imports', () => {
   assert.equal(filterActivityHistory(rows, 'all', null, null, 'imported').length, 2);
   assert.equal(filterActivityHistory(rows, 'all', null, null, 'app').length, 3);
   assert.equal(filterActivityHistory(rows, 'all', null, null, 'all').length, 5);
+});
+
+
+test('a strength-only hybrid record does not claim the planned run', () => {
+  const program = {
+    id: 'hybrid', days: {
+      mon: { title: 'Push A + Easy Run', lifts: ['Bench Press'], runs: 'Easy 5 km' },
+      tue: { title: 'Chest + Back', lifts: ['Bench Press'], runs: 'Rest' },
+    },
+  };
+  const state = {
+    settings: { weightUnit: 'kg' },
+    weeks: { '1': {
+      programId: 'hybrid', dates: { mon: '2026-11-23', tue: '2026-11-24' },
+      lifts: {
+        mon: { 'Bench Press': [{ c: true, w: '100', r: '5' }] },
+        tue: { 'Bench Press': [{ c: true, w: '80', r: '8' }] },
+      },
+      runSessions: {}, gymStats: {}, sessionStatus: {},
+    } },
+  };
+  const lookup = () => program;
+  let rows = buildActivityHistory(state, { programLookup: lookup });
+  assert.equal(rows.find((row) => row.day === 'mon').title, 'Push A', 'the run half is not claimed');
+  assert.equal(rows.find((row) => row.day === 'tue').title, 'Chest + Back', 'a rest-day title keeps its +');
+
+  state.weeks['1'].runSessions.mon = [
+    { sessionId: 'r1', localDate: '2026-11-23', dist: '5', time: '25:00', type: 'run' },
+  ];
+  rows = buildActivityHistory(state, { programLookup: lookup });
+  assert.equal(rows.find((row) => row.kind === 'strength' && row.day === 'mon').title,
+    'Push A + Easy Run', 'a logged run keeps the hybrid title');
+  assert.equal(rows.find((row) => row.kind === 'run').title, 'Run', 'the run row is its own activity');
+});
+
+test('strengthSessionTitle drops only the run-shaped segments', () => {
+  const hybrid = { lifts: ['Squat'], runs: 'Easy run' };
+  assert.equal(strengthSessionTitle('Intervals + Arms', hybrid, false), 'Arms');
+  assert.equal(strengthSessionTitle('Lower A + Cardio', hybrid, false), 'Lower A');
+  assert.equal(strengthSessionTitle('Full Body + 5k', hybrid, false), 'Full Body');
+  assert.equal(strengthSessionTitle('Push A', hybrid, false), 'Push A');
+  assert.equal(strengthSessionTitle('Conditioning + Run', hybrid, false), '');
+  assert.equal(strengthSessionTitle('Push A + Easy Run', hybrid, true), 'Push A + Easy Run');
+  assert.equal(strengthSessionTitle('Chest + Back', { lifts: ['Bench'], runs: 'Rest' }, false), 'Chest + Back');
+  assert.equal(strengthSessionTitle('Long Head Triceps + Easy Run', hybrid, false), 'Long Head Triceps');
+  assert.equal(strengthSessionTitle('Chest + Barbell Row', hybrid, false), 'Chest + Barbell Row',
+    'a lift named Row is not the run half');
+  assert.equal(strengthSessionTitle('Strength + Row', hybrid, false), 'Strength + Row');
 });
