@@ -12,6 +12,7 @@
 // =============================================================================
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { EMBER_TOKENS, FOREST_TOKENS, LIGHT_TOKENS, MIDNIGHT_TOKENS, SLATE_TOKENS } from '../js/theme/tokens.js';
 
 const luminance = (hex) => {
@@ -97,4 +98,28 @@ test('status-text tokens are real tokens, not aliases of the failing hues', () =
   assert.notEqual(LIGHT_TOKENS['warning-text'], LIGHT_TOKENS.warning);
   assert.notEqual(LIGHT_TOKENS['success-text'], LIGHT_TOKENS.success);
   assert.notEqual(LIGHT_TOKENS['danger-text'], LIGHT_TOKENS.danger);
+});
+
+
+test('the light body-map base clears 1.5:1 on both card surfaces', () => {
+  const tokens = readFileSync(new URL('../css/tokens.css', import.meta.url), 'utf8');
+  const start = tokens.indexOf('html[data-theme="light"] {');
+  const light = tokens.slice(start, tokens.indexOf('\n}', start));
+  const token = (name) => {
+    const match = new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(light);
+    assert.ok(match, `light --${name} is missing`);
+    return match[1];
+  };
+  const base = token('heat-0');
+  assert.ok(contrast(base, token('surface-1')) >= 1.5,
+    `light heat-0 on surface-1 is ${contrast(base, token('surface-1')).toFixed(2)}:1`);
+  assert.ok(contrast(base, token('surface-2')) >= 1.5,
+    `light heat-0 on surface-2 is ${contrast(base, token('surface-2')).toFixed(2)}:1`);
+  // A real ramp: the strongest heat is visibly darker than the lightest.
+  assert.ok(contrast(token('heat-4'), '#ffffff') > contrast(token('heat-1'), '#ffffff') + 1,
+    'the light heat ramp does not get stronger');
+
+  const styles = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+  assert.match(styles, /html\[data-theme="light"\] \.bm-base,[\s\S]*?stroke: #334155;/,
+    'the light body map has no neutral seam');
 });

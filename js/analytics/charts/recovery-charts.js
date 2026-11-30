@@ -188,6 +188,8 @@ export function renderSorenessTrendChart(container, sorenessData) {
 export function renderReadinessRingLarge(container, score, status, color) {
   if (!container) return;
   if (score === null) {
+    container.removeAttribute('role');
+    container.removeAttribute('aria-label');
     container.innerHTML = `<div class="flex-col flex-center p-4"><div class="text-muted text-sm">Log wellness + workouts for readiness score</div></div>`;
     return;
   }
@@ -198,9 +200,11 @@ export function renderReadinessRingLarge(container, score, status, color) {
   const dash  = (pct / 100) * circ;
   const gap   = circ - dash;
 
+  container.setAttribute('role', 'img');
+  container.setAttribute('aria-label', `Readiness ${score} out of 100 · ${status}`);
   container.innerHTML = `
     <div class="flex-col flex-center">
-      <svg viewBox="0 0 140 140" style="width:140px;height:140px;">
+      <svg viewBox="0 0 140 140" style="width:140px;height:140px;" aria-hidden="true">
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="color-mix(in srgb, var(--text) 8%, transparent)" stroke-width="12"/>
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="12"
           stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}"
@@ -208,7 +212,7 @@ export function renderReadinessRingLarge(container, score, status, color) {
           stroke-linecap="round"
           transform="rotate(-90 ${cx} ${cy})"/>
         <text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="28" font-weight="800" fill="${color}">${score}</text>
-        <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="10" fill="color-mix(in srgb, var(--text) 60%, transparent)">${status}</text>
+        <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="11" font-weight="600" fill="color-mix(in srgb, var(--text) 68%, transparent)">${status}</text>
       </svg>
     </div>`;
 }

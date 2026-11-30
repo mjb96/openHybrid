@@ -12,7 +12,7 @@
 | 6 | History hierarchy + hybrid titles (review #5, B4) | DONE | #448 |
 | 7 | Cockpit noise (review #9, P5) | DONE | #449 |
 | 8 | One visual language (review #10 + remaining quick wins) | DONE | #450 |
-| 9 | Honest analytics + light body map (review #7, #8) | TODO | — |
+| 9 | Honest analytics + light body map (review #7, #8) | DONE | — |
 | 10 | Type scale floor (review #6) | TODO | — |
 | 11 | Logging speed (P2) | TODO | — |
 | 12 | Plate math in the weight field (P4) | TODO | — |
@@ -293,3 +293,14 @@ Defects found while implementing the slices are recorded here with evidence, and
 - **Onboarding still has no step progress.** The goal step reads "What's your main goal?" with no "Step 2 of 6" or rail. The review's smaller-defects list names it, but it is a flow addition rather than a quick win; left for a later onboarding pass.
 - **Emoji remain in editorial content, not chrome.** Program cover/identity icons (`catalog.icon`), equipment labels in the plan preview and achievement/PR celebration glyphs still use emoji. They are programme identity or celebration, not navigation/status chrome; converting them needs their own art pass.
 - **The Home strength card can read "−100%" beside "No working sets yet this week"** when the previous week had volume and the current week has none. The delta is technically true but misleading next to an empty week; belongs with the honest-analytics slice.
+
+### Slice 9 (honest analytics + light body map)
+
+- **A very large lifetime tonnage now prints as a long kilogram string.** The
+  review preferred kilograms, so a 14,650 kg year reads "14,650 kg" rather than
+  "14.7t"; it is longer and can wrap a narrow stat tile. The pixel/type pass
+  should check the widest tiles at 320/200%.
+- **"credits" still appears in the Volume Guide detail.** The Progress Muscles
+  band and Muscle load detail now say "weighted sets" with the method explained;
+  the Volume Guide's own `set credits` rows and its method disclosure are a
+  separate, internally consistent surface and were left for a later copy pass.

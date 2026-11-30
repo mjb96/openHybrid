@@ -906,6 +906,18 @@ server works.
   them. No new metric
   ids were needed: `strength.muscle-set-credits`, `strength.per-muscle-volume` and
   `strength.weekly-volume` already classify and inventory these numbers.
+- Analytics honesty: every derived running metric label ends `(est.)` (VDOT,
+  threshold HR, running economy, endurance score, race projections). Recovery's
+  load cards are plain language ("Training stress balance", "Recent load ratio")
+  with `TSB`/`ACWR` in the sub-label, and the readiness status is owned once by
+  the ring's accessible label, not repeated as a headline. `formatVolume` always
+  prints grouped kilograms (`14,650 kg`), never an unexplained `t`. Progress
+  Muscles and Muscle load display rounded **weighted sets** and the info
+  disclosure explains the 1.0/0.5/0.25 credits. The light body map uses a
+  `#bfcad8` base (1.54:1 on surface-2), a solid orange ramp and a `#334155`
+  seam; the dark ramp is unchanged. Guards: `theme_contrast`,
+  `running_metric_detail`, `muscles_view`, `recovery-metric-browser-check` and
+  the light computed-style assertion in `progress-hub-browser-check`.
 - Progress exercises (P4 landed): the band keeps the stall list and the ranked
   rows; **PG9** moved its rep-range/effort mix to the Strength detail
   (`#strengthMixSection`, rendered from the same `analytics/intensity-mix.js`

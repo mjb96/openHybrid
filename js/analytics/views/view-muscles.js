@@ -151,15 +151,15 @@ function stackHTML(model, series) {
     return `<div class="pg-stack__bucket">
       <div class="pg-stack__bar" aria-hidden="true">${segments}${ghost > 0 ? `<span class="pg-stack__ghost" style="bottom:${((ghost / max) * 100).toFixed(2)}%"></span>` : ''}</div>
       <span class="pg-stack__label">${esc(bucket.label)}</span>
-      <span class="sr-only">${esc(`${bucket.label}: ${round1(total)} credited sets${ghost > 0 ? `, previous ${round1(ghost)}` : ''}`)}</span>
+      <span class="sr-only">${esc(`${bucket.label}: ${Math.round(total)} weighted sets${ghost > 0 ? `, previous ${Math.round(ghost)}` : ''}`)}</span>
     </div>`;
   }).join('');
 
   const focused = series.length === 1 && series[0].key !== '__other' ? series[0].label : null;
   const ghostNote = previous.some((value) => value > 0) ? ' The dashed line is the previous equal-length period.' : '';
   const ariaLabel = focused
-    ? `${focused} credited sets, ${buckets.length} ${model.grouping === 'week' ? 'weeks' : model.grouping === 'month' ? 'months' : 'years'}, peak ${round1(max)} sets.${ghostNote}`
-    : `Credited sets per muscle, ${buckets.length} ${model.grouping === 'week' ? 'weeks' : model.grouping === 'month' ? 'months' : 'years'}, peak ${round1(max)} sets.${ghostNote}`;
+    ? `${focused} weighted sets, ${buckets.length} ${model.grouping === 'week' ? 'weeks' : model.grouping === 'month' ? 'months' : 'years'}, peak ${Math.round(max)} sets.${ghostNote}`
+    : `Weighted sets per muscle, ${buckets.length} ${model.grouping === 'week' ? 'weeks' : model.grouping === 'month' ? 'months' : 'years'}, peak ${Math.round(max)} sets.${ghostNote}`;
   return `<div class="pg-stack" role="img" aria-label="${esc(ariaLabel)}">${columns}</div>
     ${previous.some((value) => value > 0) ? '<p class="pg-stack__ghost-note">Dashed line · previous period</p>' : ''}`;
 }
@@ -218,7 +218,7 @@ export function renderMuscles(model, options = {}) {
     ${groupingBar(model.grouping)}
     ${stackHTML(model, series)}
     ${legend(series.map((entry) => ({ label: entry.label, color: entry.color, muted: entry.muted })))}
-    ${focused ? `<p class="pg-muscle-meta">Rank ${rank} of ${model.muscles.length} · ${focused.sharePct}% of credited sets · ${focused.sessions} session${focused.sessions === 1 ? '' : 's'}${focused.sessionsDelta == null ? '' : ` (${focused.sessionsDelta > 0 ? '+' : ''}${focused.sessionsDelta} vs previous)`}</p>` : ''}
+    ${focused ? `<p class="pg-muscle-meta">Rank ${rank} of ${model.muscles.length} · ${focused.sharePct}% of weighted sets · ${focused.sessions} session${focused.sessions === 1 ? '' : 's'}${focused.sessionsDelta == null ? '' : ` (${focused.sessionsDelta > 0 ? '+' : ''}${focused.sessionsDelta} vs previous)`}</p>` : ''}
     ${focused?.landmarks ? `<p class="pg-muscle-target"><b>${focused.weeklyAverage}</b> sets/week averaged over this range · typical <b>${focused.landmarks.mev}–${focused.landmarks.mav}</b> · ${esc(zoneLabel(focused.volumeZone))}</p>` : ''}
     ${focused ? '<button type="button" class="pg-band__action pg-muscle-action" data-action="open-analytics" data-context="strength">Review volume guide →</button>' : ''}
     `;
@@ -228,14 +228,14 @@ export function renderMuscles(model, options = {}) {
     detail: progressDetailFor('muscles'),
     eyebrow: focused ? `Muscles · ${focused.label}` : 'Muscles',
     title: 'Muscles',
-    value: `${focused ? focused.sets : model.totalSets}`,
-    valueUnit: 'credited sets',
+    value: `${Math.round(Number(focused ? focused.sets : model.totalSets) || 0)}`,
+    valueUnit: 'weighted sets',
     sub: focused
       ? `${model.range?.spanLabel || 'Selected period'} · ${focused.sharePct}% of total`
       : model.range?.spanLabel,
     ariaLabel: focused
-      ? `${model.range?.spanLabel || 'Selected period'} ${focused.label} volume: ${focused.sets} credited sets, ${focused.sharePct}% of total`
-      : `${model.range?.spanLabel || 'Selected period'} muscle volume: ${model.totalSets} credited sets across ${model.muscles.length} ${plural(model.muscles.length, 'muscle')}`,
+      ? `${model.range?.spanLabel || 'Selected period'} ${focused.label} volume: ${Math.round(Number(focused.sets) || 0)} weighted sets, ${focused.sharePct}% of total`
+      : `${model.range?.spanLabel || 'Selected period'} muscle volume: ${Math.round(Number(model.totalSets) || 0)} weighted sets across ${model.muscles.length} ${plural(model.muscles.length, 'muscle')}`,
     body,
   });
 }

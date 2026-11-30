@@ -104,7 +104,7 @@ test('a historical week renders no plan adherence bar and no next-week advice', 
   view.renderWeeklyReview(review, state);
   const html = getEl('weeklyReviewContainer').innerHTML;
   // What it DID do still shows …
-  assert.match(html, /1\.1t/);
+  assert.match(html, /1,050 kg/);
   assert.match(html, /6 km/);
   assert.match(html, /wrev-stat__v">2<\/div><div class="wrev-stat__k">Sessions/);
   assert.match(html, /wrev-stat__v">0<\/div><div class="wrev-stat__k">e1RM PR lifts/);

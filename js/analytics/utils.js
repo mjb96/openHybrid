@@ -51,9 +51,10 @@ export function formatVolume(volume, unit = 'kg') {
   if (!Number.isFinite(stored) || stored <= 0) return normalizeWeightUnit(unit) === 'lbs' ? '0 lb' : '0 kg';
   const value = fromCanonicalWeight(stored, unit);
   if (value == null) return normalizeWeightUnit(unit) === 'lbs' ? '0 lb' : '0 kg';
+  // Tonnage is a weight a lifter can picture. A compact "3.4t" made the reader
+  // convert; the review asked for the real kilograms. lbs stays whole pounds.
   if (normalizeWeightUnit(unit) === 'lbs') return `${Math.round(value).toLocaleString('en-AU')} lb`;
-  if (value >= 1000) return `${(value / 1000).toFixed(1)}t`;
-  return `${Math.round(value)} kg`;
+  return `${Math.round(value).toLocaleString('en-AU')} kg`;
 }
 
 /**

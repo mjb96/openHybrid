@@ -37,7 +37,7 @@ export function renderMuscleLoad(state, options = {}) {
     let volume = null;
     try { volume = range ? buildMuscleModel(state, { range }) : null; } catch { volume = null; }
     mapHost.innerHTML = (!hidden.includes('musclesBody') && volume?.bodyMap?.hasData)
-      ? `<p class="pg-band__sub">${esc(range.spanLabel)}</p>${muscleHeatmapHTML(volume.bodyMap, { label: 'Muscles trained in this period', caption: 'Shade = share of this period’s credited sets' })}`
+      ? `<p class="pg-band__sub">${esc(range.spanLabel)}</p>${muscleHeatmapHTML(volume.bodyMap, { label: 'Muscles trained in this period', caption: 'Shade = share of this period’s weighted sets' })}`
       : '';
   }
   const summary = document.getElementById('muscleLoadSummary');
@@ -115,8 +115,8 @@ export function renderMuscleLoad(state, options = {}) {
       const volume = document.createElement('span');
       const reference = row.reference ? `${row.reference.min}–${row.reference.max}` : null;
       volume.textContent = reference
-        ? `${row.logged.total.toFixed(1)} credits · ${reference} typical`
-        : `${row.logged.total.toFixed(1)} credits`;
+        ? `${Math.round(row.logged.total)} weighted sets · ${reference} typical`
+        : `${Math.round(row.logged.total)} weighted sets`;
       const status = document.createElement('span');
       status.className = 'muscle-load-status';
       status.textContent = row.status.label;

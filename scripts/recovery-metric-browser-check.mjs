@@ -110,6 +110,32 @@ try {
     }
 
     // Resting HR: fell 60 → 54. Lower is better, so this must read favourable.
+    // Overview hero copy: plain-language load labels, one status owner, and an
+    // accessible ring. A gear/TSB/ACWR acronym as the headline is jargon.
+    await openContext(page, 'recovery');
+    await page.waitForSelector('#analytics-recovery.active', { timeout: 5000 });
+    const overviewTab = page.locator('#analytics-recovery .an-tab', { hasText: 'Overview' }).first();
+    if (await overviewTab.count()) await overviewTab.click();
+    await page.waitForSelector('#analytics-recovery .rec-hero', { timeout: 5000 }).catch(() => {
+      failures.push(`${width}px: Recovery Overview has no hero`);
+    });
+    const hero = await page.evaluate(() => {
+      const root = document.querySelector('#analytics-recovery .rec-hero')?.parentElement;
+      return {
+        labels: [...(root?.querySelectorAll('.rec-stat__label') || [])].map((el) => el.textContent.trim()),
+        subs: [...(root?.querySelectorAll('.rec-stat__sub') || [])].map((el) => el.textContent.trim()),
+        statusHeadlines: root?.querySelectorAll('.rec-hero__status').length || 0,
+        ringLabel: document.getElementById('recoveryReadinessRing')?.getAttribute('aria-label') || '',
+        ringRole: document.getElementById('recoveryReadinessRing')?.getAttribute('role') || '',
+      };
+    });
+    if (!hero.labels.includes('Training stress balance')) failures.push(`${width}px: TSB is not in plain language (${hero.labels.join(' | ')})`);
+    if (!hero.labels.includes('Recent load ratio')) failures.push(`${width}px: ACWR is not in plain language (${hero.labels.join(' | ')})`);
+    if (!hero.subs.some((text) => /^TSB ·/.test(text))) failures.push(`${width}px: the TSB label has no abbreviation sub-label`);
+    if (!hero.subs.some((text) => /^ACWR ·/.test(text))) failures.push(`${width}px: the ACWR label has no abbreviation sub-label`);
+    if (hero.statusHeadlines !== 0) failures.push(`${width}px: Recovery repeats the readiness status as a headline`);
+    if (hero.ringRole !== 'img' || !/^Readiness \d+ out of 100 ·/.test(hero.ringLabel)) failures.push(`${width}px: the readiness ring has no accessible score/status (${hero.ringLabel})`);
+
     await openContext(page, 'recovery-metric', 'recovery.resting-hr');
     await page.waitForSelector('#analytics-recovery-metric.active .metric-detail__header', { timeout: 5000 });
     const rhr = await page.$eval('#analytics-recovery-metric', (el) => ({

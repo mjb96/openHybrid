@@ -76,7 +76,8 @@ try {
   ok(rows >= 2, `muscle rows render (${rows})`);
   const list = await page.locator('#muscleLoadList').innerText();
   ok(/Chest/.test(list) && /Quads/.test(list), 'the trained muscles are listed');
-  ok(/credits/.test(list), 'weekly credits are shown');
+  ok(/weighted sets/.test(list), 'weekly weighted sets are shown');
+  ok(!/credits/.test(list), 'the jargon "credits" is gone');
   ok(/ready|recovering/i.test(list), 'last-trained recovery labels are shown');
 
   ok(errors.length === 0, `no page errors (${errors.join('; ') || 'none'})`);

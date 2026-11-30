@@ -113,7 +113,7 @@ test('week review rows keep adherence and focus only on the live week', () => {
     'Sessions', 'Lifted', 'Run', 'e1RM PR lifts', 'Planned days logged', 'Focus',
   ]);
   assert.equal(rows[0].value, '4');
-  assert.equal(rows[1].value, '12.0t');
+  assert.equal(rows[1].value, '12,000 kg');
   assert.equal(rows[2].value, '10 km');
   assert.equal(rows[4].value, '100%');
   assert.equal(rows[4].note, '4 of 4 planned days');

@@ -110,7 +110,7 @@ test('an error is surfaced with a retry and no false zeros', () => {
 
 test('volume is labelled in the athlete unit and walks never join the run distance', () => {
   const kg = renderPulse(model(), { weightUnit: 'kg', distanceUnit: 'km' });
-  assert.match(kg, /1\.0t lifted/, '1000 kg compacts to tonnes');
+  assert.match(kg, /1,000 kg lifted/, 'tonnage is shown in kilograms');
   assert.match(kg, /5\.00 km run/);
   assert.match(kg, /2\.00 km walked/);
 

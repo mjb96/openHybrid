@@ -196,8 +196,8 @@ const RECOVERY_INVENTORY = group('recovery', 'js/analytics/views/view-recovery.j
 }, [
   { id: 'recovery.readiness', label: 'Readiness', unit: 'score', surfaces: ['Home Today', 'Recovery Overview'], beforeInteraction: 'supporting-guidance', currentInteractive: 'domain-only', currentDestination: 'Recovery & Load Stats' },
   { id: 'recovery.confidence', label: 'Readiness Confidence', unit: 'percent', surfaces: ['Recovery Overview'], currentInteractive: 'static', currentDestination: 'none' },
-  { id: 'recovery.form', label: 'Form (TSB)', unit: 'load', surfaces: ['Recovery Overview', 'Recovery Stats'], timeScope: 'rolling-ewma', currentInteractive: 'static', currentDestination: 'none' },
-  { id: 'recovery.load-ratio', label: 'Load Ratio (ACWR)', unit: 'ratio', surfaces: ['Recovery Overview', 'Recovery Stats'], timeScope: 'rolling-ewma', currentInteractive: 'static', currentDestination: 'none' },
+  { id: 'recovery.form', label: 'Training stress balance', unit: 'load', surfaces: ['Recovery Overview', 'Recovery Stats'], timeScope: 'rolling-ewma', currentInteractive: 'static', currentDestination: 'none' },
+  { id: 'recovery.load-ratio', label: 'Recent load ratio', unit: 'ratio', surfaces: ['Recovery Overview', 'Recovery Stats'], timeScope: 'rolling-ewma', currentInteractive: 'static', currentDestination: 'none' },
   { id: 'recovery.average-rpe', label: 'Average RPE', unit: 'rpe', surfaces: ['Recovery Stats'], timeScope: 'calendar-week', currentInteractive: 'static', currentDestination: 'none' },
   { id: 'recovery.capacity', label: 'Recovery Capacity', unit: 'percent', surfaces: ['Recovery Stats'], currentInteractive: 'static', currentDestination: 'none' },
   { id: 'recovery.sessions', label: 'Sessions Logged', unit: 'count', surfaces: ['Recovery legacy summary'], timeScope: 'calendar-week', currentInteractive: 'static', currentDestination: 'none' },

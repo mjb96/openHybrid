@@ -588,12 +588,22 @@ try {
     if (rangeChip.hidden || !/Progress · 30D/.test(rangeChip.text)) {
       failures.push(`${width}px: the band detail did not inherit/show the range (${rangeChip.text})`);
     }
-    const detailMap = await page.evaluate(() => ({
-      map: !!document.querySelector('#analytics-muscle-load #muscleLoadMap .session-map'),
-      rows: document.querySelectorAll('#analytics-muscle-load .muscle-load-row').length,
-    }));
+    const detailMap = await page.evaluate(() => {
+      const base = document.querySelector('#analytics-muscle-load #muscleLoadMap .bm-base');
+      const style = base ? getComputedStyle(base) : null;
+      return {
+        map: !!document.querySelector('#analytics-muscle-load #muscleLoadMap .session-map'),
+        rows: document.querySelectorAll('#analytics-muscle-load .muscle-load-row').length,
+        baseFill: style?.fill || '',
+        stroke: style?.stroke || '',
+      };
+    });
     if (!detailMap.map) failures.push(`${width}px: the Muscles detail does not carry the body map`);
     if (!detailMap.rows) failures.push(`${width}px: the Muscles detail does not carry the ranked rows`);
+    if (theme === 'light') {
+      if (!/191,\s*202,\s*216/.test(detailMap.baseFill)) failures.push(`${width}px/light: body-map base is not the light ramp (${detailMap.baseFill})`);
+      if (!/51,\s*65,\s*85/.test(detailMap.stroke)) failures.push(`${width}px/light: body-map seam is not neutral (${detailMap.stroke})`);
+    }
     await page.click('#view-analytics .subview-back-btn');
     await page.waitForSelector('#analytics-hub.active', { timeout: 4000 }).catch(() => {
       failures.push(`${width}px: Back from a band detail did not return to Progress`);
@@ -1082,7 +1092,7 @@ try {
     if (!seen.text.includes('Jan 1 – Dec 15, 2026')) failures.push(`year review 390kg: missing the explicit partial-year range (${seen.text.slice(0, 140)})`);
     if (!/\b26 sessions\b/.test(seen.text)) failures.push('year review 390kg: the hero does not report the annual session count');
     if (!seen.statLabels.includes('Working sets')) failures.push('year review 390kg: missing the working-sets stat');
-    if (seen.statValues[0] !== '14.7t') failures.push(`year review 390kg: Lifted should be 14.7t (got ${seen.statValues[0]})`);
+    if (seen.statValues[0] !== '14,650 kg') failures.push(`year review 390kg: Lifted should be 14,650 kg (got ${seen.statValues[0]})`);
     if (seen.statValues[1] !== '60 km') failures.push(`year review 390kg: Run should be 60 km (got ${seen.statValues[1]})`);
     if (seen.statValues[2] !== '32') failures.push(`year review 390kg: working sets should be 32 (got ${seen.statValues[2]})`);
     if (seen.statValues[3] !== '2') failures.push(`year review 390kg: e1RM PR count should be 2 (got ${seen.statValues[3]})`);

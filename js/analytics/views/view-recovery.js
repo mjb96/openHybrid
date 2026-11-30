@@ -131,7 +131,6 @@ function _renderRecoveryOverview(body, data, getState, getDays) {
   const readiness = model.ready;
   const color = readiness.color || readinessColor(readiness.score);
   const status = readiness.status || readinessStatus(readiness.score);
-  const tone = toneClass(readiness.tone);
 
   // Form/TSB is only meaningful once there's real training-load history (see
   // formatFormTSB) — with no data it must not read a confident recovery verdict.
@@ -149,15 +148,14 @@ function _renderRecoveryOverview(body, data, getState, getDays) {
     <article class="rec-card rec-hero">
       <span class="rec-hero__eyebrow">Readiness</span>
       <div id="recoveryReadinessRing" class="rec-hero__ring"></div>
-      <div class="rec-hero__status rec-tone--${tone}">${esc(status)}</div>
       <p class="rec-hero__meta">${esc(readiness.confidence)} confidence · ${esc(String(readiness.inputCount))} signal${readiness.inputCount === 1 ? '' : 's'} · ${esc(readiness.scope)}</p>
       <p class="rec-hero__advice">${esc(readiness.recommendation || 'Log a wellness check-in and a session to generate a read.')}</p>
       ${_readinessComponentsHTML(readiness.components)}
     </article>
 
     <div class="rec-grid">
-      ${recStat({ label: 'Form (TSB)', value: form.value, sub: form.sub, tone: la.currentTSB >= 0 ? 'good' : 'warn' })}
-      ${recStat({ label: 'Load ratio (ACWR)', value: ratio, sub: ratioStatus, tone: la.currentRatio > 1.3 ? 'bad' : 'warn' })}
+      ${recStat({ label: 'Training stress balance', value: form.value, sub: `TSB · ${form.sub}`, tone: la.currentTSB >= 0 ? 'good' : 'warn' })}
+      ${recStat({ label: 'Recent load ratio', value: ratio, sub: `ACWR · ${ratioStatus}`, tone: la.currentRatio > 1.3 ? 'bad' : 'warn' })}
     </div>
 
     <button type="button" class="rec-link" data-action="open-analytics" data-context="recovery-performance" data-parent-context="recovery" aria-label="Open Recovery Trends">
@@ -320,8 +318,8 @@ export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = '
     <div class="rec-grid">
       ${recStat({ label: 'Avg RPE', value: rpeCount > 0 ? avgRpe.toFixed(1) : '—', sub: 'This calendar week', tone: rpeFactor > 70 ? 'good' : rpeFactor > 40 ? 'warn' : 'bad' })}
       ${recStat({ label: 'Recovery capacity', value: rpeFactor !== null ? `${rpeFactor}%` : '—', sub: 'From session RPE', tone: 'neutral' })}
-      ${recStat({ label: 'Form (TSB)', value: form.value, sub: form.sub, tone: la.currentTSB >= 0 ? 'good' : 'warn' })}
-      ${recStat({ label: 'Load ratio', value: la.currentCTL > 0 ? la.currentRatio.toFixed(2) : '—', sub: la.loadStatus.status, tone: la.currentRatio < 1.3 ? 'warn' : 'bad' })}
+      ${recStat({ label: 'Training stress balance', value: form.value, sub: `TSB · ${form.sub}`, tone: la.currentTSB >= 0 ? 'good' : 'warn' })}
+      ${recStat({ label: 'Recent load ratio', value: la.currentCTL > 0 ? la.currentRatio.toFixed(2) : '—', sub: `ACWR · ${la.loadStatus.status}`, tone: la.currentRatio < 1.3 ? 'warn' : 'bad' })}
     </div>`;
 
   // Sleep trend
@@ -507,10 +505,10 @@ function _renderLoadBalanceCard(el, la) {
   el.innerHTML = `
     <h2 class="section-header">Load balance</h2>
     <article class="rec-card rec-rows">
-      ${recRow('ATL (7-day load)', hasLoad ? String(Math.round(atl)) : '—')}
-      ${recRow('CTL (28-day baseline)', hasLoad ? String(Math.round(ctl)) : '—')}
-      ${recRow('Form (TSB)', hasLoad ? `${tsb >= 0 ? '+' : ''}${Math.round(tsb)}` : '—', hasLoad ? (tsb >= 0 ? 'good' : 'bad') : '')}
-      ${recRow('ACWR', hasLoad ? acwr.toFixed(2) : '—', hasLoad ? loadTone : '')}
+      ${recRow('7-day load', hasLoad ? String(Math.round(atl)) : '—')}
+      ${recRow('28-day baseline', hasLoad ? String(Math.round(ctl)) : '—')}
+      ${recRow('Training stress balance', hasLoad ? `${tsb >= 0 ? '+' : ''}${Math.round(tsb)}` : '—', hasLoad ? (tsb >= 0 ? 'good' : 'bad') : '')}
+      ${recRow('Recent load ratio', hasLoad ? acwr.toFixed(2) : '—', hasLoad ? loadTone : '')}
       ${recRow('Status', hasLoad ? loadStatus.status : 'No load baseline yet', hasLoad ? loadTone : '')}
     </article>`;
 }

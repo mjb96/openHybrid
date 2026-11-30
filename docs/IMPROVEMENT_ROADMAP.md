@@ -1454,6 +1454,16 @@ Existing saved band choices keep working (`PROGRESS_CARD_ALIASES` pattern).
   no-paywall guard test stay unchanged.
 - No metric appears in two places except as a labelled shortcut to the same
   value. No new metric without an action (§3).
+- **Honest analytics:** every derived score carries `(est.)` in its visible
+  metric label (VDOT, threshold HR, running economy, endurance score, race
+  projections); TSB and ACWR are plain-language cards with the abbreviation in
+  the sub-label; tonnage is kilograms, never an unexplained `t`; muscle volume
+  is "weighted sets" (1.0 / 0.5 / 0.25) with the method explained in the info
+  disclosure; and the readiness status has ONE owner (the ring's accessible
+  label, not also a headline). The light body map uses a neutral base ≥1.5:1
+  against the card and a dark seam, guarded by a token-contrast test and a real
+  computed-style browser check.
+
 - Part H flows 6 and 7 and the new flows 8–9 take no more taps than before.
 - The bottom section is gone: at most one quiet footer row remains if PG2 leaves
   an orphan with a real reason, and it is named in the roadmap.
@@ -1960,6 +1970,38 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-11-30 — Analytics stops speaking in acronyms and the light map becomes visible (UI review Slice 9).**
+  - **The defects:** derived running scores (VDOT was fixed earlier; threshold
+    HR, economy, endurance score and race projections were not) read as measured;
+    Recovery led with **Form (TSB)** / **Load ratio (ACWR)** and repeated the
+    readiness status as a 28px headline under a ring that already said it; muscle
+    volume read **"30.7 credited sets"** and **"4.0 credits"**; tonnage compacted
+    to **"3.4t"**; and the light body map was pale blue on white with white
+    seams.
+  - **Labels:** every derived running metric label ends `(est.)` (one test pins
+    the five). Recovery's cards are **Training stress balance** and **Recent
+    load ratio**, with `TSB · …` / `ACWR · …` as the sub-labels. The duplicate
+    status headline is gone; the ring carries `role="img"` and an
+    "Readiness N out of 100 · status" label, and its SVG is aria-hidden.
+  - **Units:** `formatVolume` now always returns grouped kilograms
+    (`14,650 kg`), never `t`; the tests and browser checks that pinned `14.7t` /
+    `1.0t` were updated. Muscle volume displays rounded **weighted sets**, and
+    the Progress info disclosure explains the 1.0 / 0.5 / 0.25 credits.
+  - **Light map:** the light heat ramp is a solid `#fdba74 → #c2410c` ramp on a
+    `#bfcad8` base (1.54:1 on surface-2) with a `#334155` seam; the dark ramp is
+    unchanged. `theme_contrast` checks the token contrast and ramp direction,
+    and `progress-hub-browser-check` reads the real computed fill/stroke in light
+    mode.
+  - **Guards:** `recovery-metric-browser-check` asserts the plain labels, the
+    abbreviation sub-labels, exactly zero duplicate status headlines and the
+    ring's accessible label; `running_metric_detail` pins the five `(est.)`
+    labels; `muscles_view` pins weighted sets; `volume_format`, `pulse_view`,
+    `weekly_review_view`, `progress_share_card` and the Progress hub carry the
+    kilogram values.
+  - **Evidence:** `npm run verify` green (3,197 tests) and all 63 browser checks
+    pass; before/after at 390 dark, Recovery/VDOT/Muscles/Muscle-load, the light
+    body map and tonnage tiles.
+  - Next: Slice 10 (type scale floor).
 - **2026-11-30 — One visual language, and the dead settings rows go (UI review Slice 8).**
   - **The defects:** History rows, Home quick actions, the quick-start sheet,
     onboarding choices and the plan week used emoji beside the app's stroke
@@ -2248,25 +2290,6 @@ reviewed core, Ladders/community.
 
 *(Numbered 23 but kept last: §21 was retired and §24 was appended before it. Do
 not renumber — this heading is referenced across `AGENTS.md` and the log itself.)*
-- **2026-11-29 — EX1/EX3: second attempt, still blocked on CodeQL.**
-  - **Hypothesis tested:** that the static import in `app.js` put the screen on the
-    boot graph and caused the eight findings. The screen now loads through a
-    dynamic `import()` (cached module, async handlers), the boot graph is
-    unchanged, and `scripts/module-graph.mjs` still precaches it.
-  - **Result:** CodeQL reports the **same eight** alerts. The hypothesis was
-    wrong; the trigger is not the import mechanism.
-  - **Not merged.** PR #435 is closed; the branch `ex1/library-lazy` keeps the
-    work. `main` stays green.
-  - **What must happen first:** a baseline decision — extend
-    `.github/codeql/extensions/openhybrid-js-models` to cover the trusted HTML
-    builders those five files use (`statCard`, `renderInsightsHTML`, the profile
-    hero), or dismiss the eight as false positives in the security UI with a
-    written justification. Both are owner decisions; neither is a line-level
-    suppression in unrelated files.
-  - **Tap map, still worth keeping:** 35 origins / 153 taps and two real findings
-    recorded in §24.4 (a dead day cell in Year review; a History row that opens
-    the list instead of the activity).
-
 - **2026-11-29 — #430 reverted: a merged PR may not carry a failing check.**
   - **What happened:** EX1/EX3 merged while the CodeQL check was red. Every other
     check was green, and the 8 findings are in files the PR did not touch, but
