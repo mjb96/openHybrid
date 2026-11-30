@@ -16,6 +16,7 @@
 | 10 | Type scale floor (review #6) | DONE | #452 |
 | 11 | Logging speed (P2) | DONE | #453 |
 | 12 | Plate math in the weight field (P4) | DONE | #454 |
+| 13 | Cockpit set table at 320 + 200% text (Slice 12 discovered) | DONE | #455 |
 
 ---
 
@@ -336,4 +337,21 @@ Defects found while implementing the slices are recorded here with evidence, and
   starts under the weight track and wraps. A fix needs a row layout that can
   breathe at large text (stacked meta line, or an `em` container query like the
   Home rail) and should be its own slice. Evidence: real Chromium at 320/390,
-  default and 200% text, dark and light.
+  default and 200% text, dark and light. **Fixed in Slice 13 (#455):** the same five
+  cells stack into SET + PREV + DONE / WEIGHT + VALUE at ≤18em, the caption is a
+  fixed 12px legend, and the 200% pass proves the PREVIOUS value and a 137.5 kg
+  load fit unclipped. The same pass keeps the rest of the cockpit inside the
+  page: the Back to Train pill caps at 100% and wraps, the run header wraps its
+  type badge, and the card header's name/status wrap so the link/gear stay inside
+  the clipped card.
+
+### Slice 13 (cockpit set table)
+
+- **An invalid typed weight becomes the next row's ghost.** Setting a set to
+  `-50` is correctly refused by the tick, but `syncNextRowGhost` copies any
+  truthy weight into the next row's placeholder, so the following row suggests
+  `-50` and `5` in grey. The values are only ghosts (nothing is stored), but the
+  suggestion is wrong and invites the same error again. Fix belongs in
+  `syncNextRowGhost` (copy only a finite positive weight / non-negative reps),
+  not in the responsive layout. Evidence: 320px error-state capture from the
+  Slice 13 visual pass.

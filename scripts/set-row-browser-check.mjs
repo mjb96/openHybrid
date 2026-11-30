@@ -112,6 +112,90 @@ const storedRestOverride = (page, lift) => page.evaluate((name) => {
   return state.weeks?.['1']?.lifts?.thu?.[name]?.[idx] || null;
 }, [lift, index]);
 
+
+/** Header captions + the row they legend: collision, clipping and scale. */
+const headerLayout = (page) => page.evaluate(() => {
+  const card = document.querySelector('.cockpit-exercise:not(.collapsed)');
+  const head = card?.querySelector('.set-rows-head');
+  const row = card?.querySelector('.cockpit-set-row');
+  if (!head || !row) return null;
+  const rowBox = row.getBoundingClientRect();
+  const labels = [...head.querySelectorAll('.srh-lbl')].map((node) => {
+    const r = node.getBoundingClientRect();
+    return {
+      text: (node.textContent || '').trim(),
+      left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+      scrollWidth: node.scrollWidth, clientWidth: node.clientWidth,
+      fontSize: parseFloat(getComputedStyle(node).fontSize) || 0,
+    };
+  });
+  const prev = row.querySelector('.set-prev-col');
+  const weight = row.querySelector('.input-weight-node');
+  const value = row.querySelector('.input-set-value-node');
+  const gear = card.querySelector('.btn-ex-config');
+  const ss = card.querySelector('.btn-ss-link');
+  const cardBox = card.getBoundingClientRect();
+  const box = (node) => {
+    const r = node?.getBoundingClientRect();
+    return r ? { left: r.left, right: r.right } : null;
+  };
+  return {
+    labels,
+    rowLeft: rowBox.left, rowRight: rowBox.right, rowHeight: rowBox.height,
+    areas: getComputedStyle(row).gridTemplateAreas,
+    rowOverflow: row.scrollWidth - row.clientWidth,
+    cardLeft: cardBox.left, cardRight: cardBox.right,
+    gear: box(gear), ss: box(ss),
+    prevClipped: !!prev && prev.scrollWidth > prev.clientWidth + 1,
+    prevText: (prev?.textContent || '').replace(/[↑↓=]/g, '').trim(),
+    weightWidth: weight?.clientWidth || 0,
+    weightClipped: !!weight && weight.scrollWidth > weight.clientWidth + 1,
+    valueClipped: !!value && value.scrollWidth > value.clientWidth + 1,
+    inputFont: weight ? parseFloat(getComputedStyle(weight).fontSize) || 0 : 0,
+  };
+});
+
+/** Every caption inside the row, none clipped, and no two sharing a cell. */
+function checkHeaderLayout(tag, layout, { expectCaptionPx = null, minimumWeight = 0 } = {}) {
+  if (!layout) { fail(`${tag}: the set header/row is missing`); return false; }
+  if (layout.rowOverflow > 0) fail(`${tag}: the set row overflows by ${layout.rowOverflow}px`);
+  if (layout.prevClipped) fail(`${tag}: the PREVIOUS value clips ("${layout.prevText}")`);
+  if (layout.weightClipped) fail(`${tag}: the weight input clips its value`);
+  if (layout.valueClipped) fail(`${tag}: the value input clips its value`);
+  if (layout.weightWidth < minimumWeight) {
+    fail(`${tag}: the weight field is only ${layout.weightWidth}px wide`);
+  }
+  for (const [name, control] of [['settings', layout.gear], ['superset', layout.ss]]) {
+    if (!control) continue;
+    if (control.left < layout.cardLeft - 1 || control.right > layout.cardRight + 1) {
+      fail(`${tag}: the ${name} control is clipped by the card (${control.left}–${control.right} vs ${layout.cardLeft}–${layout.cardRight})`);
+    }
+  }
+  for (const label of layout.labels) {
+    if (label.scrollWidth > label.clientWidth + 1) {
+      fail(`${tag}: header "${label.text}" clips (${label.scrollWidth} > ${label.clientWidth})`);
+    }
+    if (label.left < layout.rowLeft - 1 || label.right > layout.rowRight + 1) {
+      fail(`${tag}: header "${label.text}" escapes the row`);
+    }
+    if (expectCaptionPx != null && Math.abs(label.fontSize - expectCaptionPx) > 0.5) {
+      fail(`${tag}: header "${label.text}" is ${label.fontSize}px, expected ${expectCaptionPx}px`);
+    }
+  }
+  for (let i = 0; i < layout.labels.length; i++) {
+    for (let j = i + 1; j < layout.labels.length; j++) {
+      const a = layout.labels[i];
+      const b = layout.labels[j];
+      const vOverlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      const hOverlap = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      if (vOverlap > 0.5 && hOverlap > 0.5) {
+        fail(`${tag}: header "${a.text}" and "${b.text}" overlap by ${hOverlap.toFixed(1)}px`);
+      }
+    }
+  }
+  return true;
+}
+
 /** The plate calculator sheet as rendered — text and chips, not state. */
 const readPlateSheet = (page) => page.evaluate(() => {
   const q = (id) => document.getElementById(id);
@@ -905,6 +989,20 @@ try {
       }
     }
 
+    // ---- header captions + previous value ----------------------------------
+    const header = await headerLayout(page);
+    checkHeaderLayout(`${tag}/header`, header, { minimumWeight: width === 320 ? 100 : 40 });
+    if (header) {
+      // The 320 row is the stacked shape; 390/412 keep the single-line table.
+      const stacked = !!header.areas && header.areas !== 'none';
+      if (width === 320 && !stacked) {
+        fail(`${tag}: the narrow row did not stack (areas: ${header.areas})`);
+      }
+      if (width !== 320 && stacked) {
+        fail(`${tag}: the ${width}px row stacked at default text (areas: ${header.areas})`);
+      }
+    }
+
     // ---- layout -------------------------------------------------------------
     if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) {
       fail(`${tag}: page-level horizontal overflow`);
@@ -1020,6 +1118,44 @@ try {
       fail(`${tag}: a dumbbell lift showed a barbell plate build`);
     }
 
+    if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // ---- 200% text: the data scales, the captions stay legible ---------------
+  // The five-column header collided and the PREVIOUS value clipped at 200%.
+  // The stacked shape must give every field room while the caption stays at
+  // the 12px floor, and the values themselves must still scale.
+  for (const width of [320, 390, 768]) {
+    const tag = `${width}px/200%-text`;
+    const context = await createBrowserContext(browser, {
+      viewport: { width, height: 900 }, timezoneId: TZ, colorScheme: 'dark',
+    });
+    await context.addInitScript(([k, v]) => localStorage.setItem(k, v),
+      ['hybrid_engine_v2_state', JSON.stringify(fixture('dark'))]);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await enterCockpit(page);
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.waitForTimeout(250);
+    const firstRow = '.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="0"]';
+    await page.fill(`${firstRow} .input-weight-node`, '137.5');
+    await page.fill(`${firstRow} .input-reps-node`, '8');
+    await page.waitForTimeout(200);
+    const layout = await headerLayout(page);
+    console.log(`${tag}:`, JSON.stringify(layout));
+    if (layout && layout.inputFont < 24) {
+      fail(`${tag}: the value text did not scale (${layout.inputFont}px)`);
+    }
+    if (layout && (!layout.areas || layout.areas === 'none')) {
+      fail(`${tag}: the row did not stack at 200% text (areas: ${layout.areas})`);
+    }
+    checkHeaderLayout(`${tag}/header`, layout, { expectCaptionPx: 12, minimumWeight: 100 });
+    if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) {
+      fail(`${tag}: page-level horizontal overflow`);
+    }
     if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
     await context.close();
   }

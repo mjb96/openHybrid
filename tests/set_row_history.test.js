@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSetRow } from '../js/templates.js';
+import { buildExerciseCard, buildSetRow } from '../js/templates.js';
 import { ghostForRow } from '../js/workout/set-entry.js';
 
 test('a first-ever row may show a ghost target but never claims it as history', () => {
@@ -102,4 +102,29 @@ test('ghostForRow falls back to the prescription when nothing was entered', () =
   assert.deepEqual(ghostForRow([{ w: '', r: '' }, { w: '', r: '' }], 1, { w: 90, r: 10 }), { w: 90, r: 10 });
   assert.deepEqual(ghostForRow([], 0, { w: 90, r: 10 }), { w: 90, r: 10 });
   assert.equal(ghostForRow([{ w: '100', r: '5' }], 0, null), null, 'the first row never ghosts itself');
+});
+
+test('the set table exposes one responsive wrapper and short captions', () => {
+  const card = buildExerciseCard({
+    displaySafeName: 'Barbell Bench Press', safeLiftName: 'Barbell Bench Press',
+    isCompleted: false,
+    diagnostic: { isStalled: false, progression: null },
+    blueprintLabel: '3 × 8', historicalLineText: '',
+    setsMarkup: '<div class="cockpit-set-row"></div>',
+    weightColumnLabel: 'Distance',
+  });
+  assert.match(card, /class="set-rows"/);
+  assert.match(card, /class="set-rows-head"/);
+  assert.match(card, /class="set-rows-list"/);
+  assert.match(card, />Prev</);
+  assert.match(card, />Dist</);
+  assert.doesNotMatch(card, />Previous</);
+  assert.doesNotMatch(card, />Distance</);
+
+  const row = buildSetRow(
+    { w: '', r: '', c: false }, 0, 'Barbell Bench Press', null,
+    'kg', 'Barbell Bench Press', 80, 10,
+  );
+  assert.match(row, /class="set-entry set-entry--weight"/);
+  assert.match(row, /class="set-entry set-entry--value"/);
 });

@@ -1382,6 +1382,18 @@ server works.
   (the old wide `Log S1` button overflowed its 28px track and squeezed the
   weight/reps fields), and a completed row reads as one compact line. The value
   column says Time/Distance on a card whose sets are all holds or carries.
+  `js/templates.js` wraps the header and rows in one `.set-rows` container; a
+  `setRows` container query at ≤18em (320px, or any 200% text) keeps the same
+  five cells but stacks SET + PREV + DONE above WEIGHT + VALUE, with the tick in
+  the single right-hand DONE column. The caption is a fixed 12px legend (`PREV`,
+  and `DIST` for Distance) while the inputs keep their full scale;
+  `set-entry--weight`/`--value` name the two field cells. `set-row-browser-check`
+  drives 320/390/412 at default and 320/390/768 at 200% text, asserting no
+  caption collision, no PREVIOUS/weight clipping and the stacked/single-line
+  shape. The same 200% pass keeps the rest of the cockpit inside the page:
+  `.subview-back-btn` caps at 100% and wraps its label, the run header wraps its
+  type badge, and a `cockpitCard` query at ≤14em lets the card header's
+  name/status wrap so the link/gear stay inside the clipped card.
   Comparison against last time is `compareWithPrevious`
   (`js/workout/set-entry.js`), shared by the template and the in-place refresh
   after a tick so the glyph appears without a re-render. Ticking a set focuses
