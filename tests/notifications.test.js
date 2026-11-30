@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { msUntilNextDaily, nextWeekEndInstant, notificationsGranted, initNotifications, cancelReminders, composeMorningReminder, checkMissedWorkout } from '../js/notifications.js';
+import { msUntilNextDaily, nextWeekEndInstant, notificationsGranted, notificationPermissionState, initNotifications, cancelReminders, composeMorningReminder, checkMissedWorkout } from '../js/notifications.js';
 import { localDayKey } from '../js/dates.js';
 
 const HOUR = 3600 * 1000;
@@ -364,6 +364,27 @@ test('notificationsGranted: falls back to Web Notification permission', () => {
   globalThis.Notification = { permission: 'denied' };
   globalThis.window = { Notification: globalThis.Notification };
   assert.equal(notificationsGranted(), false);
+  if (savedWin === undefined) delete globalThis.window; else globalThis.window = savedWin;
+  if (savedNotif === undefined) delete globalThis.Notification; else globalThis.Notification = savedNotif;
+});
+
+
+test('notificationPermissionState names the browser/native state without prompting', () => {
+  const savedWin = globalThis.window;
+  const savedNotif = globalThis.Notification;
+  globalThis.Notification = { permission: 'default' };
+  globalThis.window = { Notification: globalThis.Notification };
+  assert.equal(notificationPermissionState(), 'default');
+  globalThis.Notification = { permission: 'denied' };
+  globalThis.window = { Notification: globalThis.Notification };
+  assert.equal(notificationPermissionState(), 'denied');
+  globalThis.Notification = { permission: 'granted' };
+  globalThis.window = { Notification: globalThis.Notification };
+  assert.equal(notificationPermissionState(), 'granted');
+  globalThis.window = { HybridNotifyBridge: { hasPermission: () => false } };
+  assert.equal(notificationPermissionState(), 'default');
+  globalThis.window = { HybridNotifyBridge: { hasPermission: () => true } };
+  assert.equal(notificationPermissionState(), 'granted');
   if (savedWin === undefined) delete globalThis.window; else globalThis.window = savedWin;
   if (savedNotif === undefined) delete globalThis.Notification; else globalThis.Notification = savedNotif;
 });

@@ -36,6 +36,7 @@ const state = {
     fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym', reducedMotion: 'system',
     equipment: { barbell: true, rack: true, dumbbells: true, cables: true, pullupBar: true },
     bandWeights: { L: 10, M: 20, H: 30 }, equipmentProfiles: [], restPeriods: { warmup: 45, compound: 180, accessory: 120, isolation: 90 },
+    notificationsEnabled: true,
   },
   customPrograms: [],
   weeks: { '1': { activationId: 'act_set', programId: 'hybrid_engine', dates: { mon: '2026-11-16' }, lifts: { mon: { Squat: [{ w: '100', r: '5', c: true }] } }, runs: {}, sessionStatus: {}, sessionSummary: {}, runSessions: {}, liftOrder: {}, liftMeta: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {} } },
@@ -55,6 +56,12 @@ try {
   const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: 'Australia/Sydney' });
   await context.addInitScript(([key, value]) => localStorage.setItem(key, value), ['hybrid_engine_v2_state', JSON.stringify(state)]);
   await context.addInitScript(pinClock, Date.parse('2026-11-20T09:00:00+11:00'));
+  // Deterministic permission state for the reminders warning.
+  await context.addInitScript(() => {
+    if (typeof Notification !== 'undefined') {
+      try { Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'default' }); } catch (_) {}
+    }
+  });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
@@ -158,6 +165,14 @@ try {
   await page.waitForFunction(() => location.hash === '#/settings');
   await openPage(page, 'training.reminders');
   ok(await page.locator('input[data-setting-key="notifFastingStage"]').count() === 0, 'fasting nudge hides with its module');
+  const notif = await page.evaluate(() => ({
+    permission: !!document.getElementById('settingsNotifPermission'),
+    allow: !!document.querySelector('#settingsNotifPermission [data-action="request-notifications"]'),
+    text: document.getElementById('settingsNotifPermission')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+  }));
+  ok(notif.permission, 'the reminders page warns about permission');
+  ok(notif.allow, 'the permission warning offers an Allow action');
+  ok(/permission|notification/i.test(notif.text), `the permission warning explains itself (${notif.text})`);
   await page.click('#settingsPageHost .s-back');
   await page.waitForFunction(() => location.hash === '#/settings');
   await openPage(page, 'once.modules');
@@ -194,7 +209,17 @@ try {
   await page.waitForFunction(() => location.hash === '#/settings');
   await openPage(page, 'connections.integrations');
   ok(await page.locator('#settingsStepGoal').count() === 1, 'Health Connect step goal renders');
+  ok((await page.inputValue('#settingsStepGoal')) === '10,000', 'the step goal is grouped (10,000)');
   ok(await page.locator('[data-hc-field="steps"]').count() === 1, 'Health Connect sync fields render');
+  const hc = await page.evaluate(() => ({
+    disabled: [...document.querySelectorAll('[data-hc-field]')].every((el) => el.disabled),
+    rows: [...document.querySelectorAll('[data-hc-field]')].map((el) => el.closest('.s-row')?.getAttribute('aria-disabled')),
+    reason: document.body.textContent.includes('Connect Health Connect first.'),
+    strava: /\bStrava\b/.test(document.body.textContent),
+  }));
+  ok(hc.disabled && hc.rows.every((v) => v === 'true'), 'Health Connect data toggles are disabled until connected');
+  ok(hc.reason, 'the disabled toggles name their reason');
+  ok(!hc.strava, 'the dead Strava row is gone');
   const stepGoalText = await page.inputValue('#settingsStepGoal');
   ok(stepGoalText === '10,000', `the step goal is grouped (${stepGoalText})`);
   await page.fill('#settingsStepGoal', '12,500');

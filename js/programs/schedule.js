@@ -25,7 +25,7 @@
 // day-template model, so we never fabricate a per-week distance progression —
 // running progression is expressed through the phase labels the program carries.
 // =============================================================================
-import { plural } from '../util.js';
+import { plural, stripLeadingEmoji } from '../util.js';
 import { getWeekModifier } from '../schema.js';
 import { liftTarget } from '../engine.js';
 import { buildProgramTimeline, classifyWeek } from './timeline.js';
@@ -82,7 +82,7 @@ export function buildWeekSchedule(program, week = 1) {
         parts.push(`${lifts.length} exercise${lifts.length !== 1 ? 's' : ''}`);
         if (totalSets > 0) parts.push(`${totalSets} ${plural(totalSets, 'working set')}`);
       }
-      if (hasRun) parts.push(String(day.runs).trim());
+      if (hasRun) parts.push(stripLeadingEmoji(day.runs));
       summary = parts.join(' · ') || 'Session details unavailable';
     }
 

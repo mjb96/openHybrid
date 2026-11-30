@@ -361,12 +361,12 @@ export function openProgramWorkoutPicker() {
   const choices = buildProgramSessionChoices(appState, program, _todayProgramDay());
   list.innerHTML = `<div class="program-workout-picker__quick">
     <button class="program-workout-choice" data-action="start-empty-workout">
-      <span class="program-workout-choice__day" aria-hidden="true">＋</span>
+      <span class="program-workout-choice__day" aria-hidden="true">${svgIcon('plus', { size: 18 })}</span>
       <span class="program-workout-choice__main"><strong>Empty workout</strong><span>Build a one-off strength session</span></span>
       <span class="program-workout-choice__chev" aria-hidden="true">›</span>
     </button>
     <button class="program-workout-choice" data-action="show-copy-workouts">
-      <span class="program-workout-choice__day" aria-hidden="true">⧉</span>
+      <span class="program-workout-choice__day" aria-hidden="true">${svgIcon('copy', { size: 18 })}</span>
       <span class="program-workout-choice__main"><strong>Copy past workout</strong><span>Reuse exercises, weights and reps</span></span>
       <span class="program-workout-choice__chev" aria-hidden="true">›</span>
     </button>
@@ -376,7 +376,7 @@ export function openProgramWorkoutPicker() {
       : choice.status === 'partial' ? 'In progress'
       : choice.isToday ? "Today's plan" : 'Planned this week';
     return `<button class="program-workout-choice${choice.isToday ? ' program-workout-choice--today' : ''}" data-action="select-program-workout" data-day="${choice.day}">
-      <span class="program-workout-choice__day">${escapeHtml(choice.dayLabel)}</span>
+      <span class="program-workout-choice__day">${escapeHtml(String(choice.dayLabel).slice(0, 3))}</span>
       <span class="program-workout-choice__main">
         <strong>${escapeHtml(choice.title)}</strong>
         <span>${escapeHtml(choice.sessionLabel)} · ${escapeHtml(status)}</span>
@@ -794,7 +794,7 @@ function renderRoutineFolderChoices(routine) {
     return `<button type="button" class="program-workout-choice routine-folder-choice${isCurrent ? ' is-current' : ''}"
         data-action="choose-routine-folder" data-folder-id="${escapeHtml(id == null ? '' : String(id))}"
         aria-pressed="${isCurrent}">
-      <span class="program-workout-choice__day" aria-hidden="true">${id == null ? '—' : '📁'}</span>
+      <span class="program-workout-choice__day" aria-hidden="true">${id == null ? '—' : svgIcon('folder', { size: 18 })}</span>
       <span class="program-workout-choice__main">
         <strong>${escapeHtml(String(folder.name || ''))}</strong>
         <span>${count} routine${count === 1 ? '' : 's'}</span>
@@ -845,7 +845,7 @@ function renderRoutineCategoryChoices(routine) {
     return `<button type="button" class="program-workout-choice routine-folder-choice${isCurrent ? ' is-current' : ''}"
         data-action="choose-routine-category" data-category="${escapeHtml(id == null ? '' : String(id))}"
         aria-pressed="${isCurrent}">
-      <span class="program-workout-choice__day" aria-hidden="true">${id == null ? '—' : '🏷️'}</span>
+      <span class="program-workout-choice__day" aria-hidden="true">${id == null ? '—' : svgIcon('tag', { size: 18 })}</span>
       <span class="program-workout-choice__main">
         <strong>${escapeHtml(String(choice.label || ''))}</strong>
         <span>${count} routine${count === 1 ? '' : 's'}</span>

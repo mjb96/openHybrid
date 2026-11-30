@@ -29,6 +29,9 @@ const PATHS = Object.freeze({
   scale:     '<path d="M4 20h16"/><path d="M12 4v16"/><path d="M7.5 8h9l-2.2 5H9.7z"/>',
   sparkle:   '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>',
   plus:      '<path d="M12 5v14M5 12h14"/>',
+  copy:      '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  folder:    '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  tag:       '<path d="M4 4h6l10 10-6 6L4 10z"/><circle cx="8" cy="8" r="1.2"/>',
   link:      '<path d="M10.5 13.5a4 4 0 0 0 5.7 0l2.1-2.1a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M13.5 10.5a4 4 0 0 0-5.7 0l-2.1 2.1a4 4 0 0 0 5.7 5.7l1.2-1.2"/>',
   user:      '<circle cx="12" cy="8" r="3.5"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>',
   sliders:   '<path d="M4 7h8M18 7h2M4 17h2M10 17h10"/><circle cx="15" cy="7" r="2.2"/><circle cx="7" cy="17" r="2.2"/>',
@@ -40,6 +43,10 @@ const PATHS = Object.freeze({
   bolt:      '<path d="M13 3 5 13h5l-2 8 9-11h-5l1-7z"/>',
   flame:     '<path d="M12 22a6 6 0 0 0 6-6c0-4-3-6.5-4.5-9.5C13 8 11.5 9 11 11c-1-.5-1.5-1.5-1.5-3C7.5 10 6 13 6 16a6 6 0 0 0 6 6z"/>',
   run:       '<circle cx="14" cy="5" r="2"/><path d="M6.5 21l3-6 3.5 2 1.5 4M9.5 15l-1.5-4 4-3 3 3 2.5.5"/>',
+  walk:      '<circle cx="13" cy="4.5" r="1.8"/><path d="M11 8l-2 4 3 2 1 5M9 12l-3 1-2 4M12 14l3-3 3 1"/>',
+  moon:      '<path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/>',
+  seed:      '<path d="M12 21v-7"/><path d="M12 14c0-3 2-5 5-5 0 3-2 5-5 5z"/><path d="M12 16c0-3-2-5-5-5 0 3 2 5 5 5z"/>',
+  shuffle:   '<path d="M4 7h3l10 10h3M4 17h3L17 7h3"/><path d="M17 4l3 3-3 3M17 14l3 3-3 3"/>',
   mountain:  '<path d="M3 20 10 7l4 6.5 2-3 5 9.5z"/>',
 });
 

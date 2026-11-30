@@ -15,6 +15,8 @@ import { getActiveEquipmentProfile, ensureEquipmentProfiles, EQUIPMENT_KEYS } fr
 import { latestWeighIn } from '../metrics/bodyweight.js';
 import { fromCanonicalWeight } from '../metrics/weight-unit.js';
 import { DEFAULT_REST_TIERS } from '../workout/rest-duration.js';
+import { normalizeSyncFields } from '../health/health-fields.js';
+import { notificationPermissionState } from '../notifications.js';
 import { describeLastBackup } from '../portability/backup-status.js';
 import {
   SETTINGS_PAGES, settingsEntry, settingsForPage, settingsPageForRoute, settingsPagesForSection,
@@ -176,7 +178,7 @@ function pageSummary(pageId, state, store) {
     case 'once.equipment': return state?.settings?.equipmentProfiles?.find((p) => p.id === state?.settings?.activeEquipmentProfileId)?.name || 'Home';
     case 'once.look': return values('theme', 'palette').join(' · ') || 'Midnight';
     case 'once.modules': return `${['running', 'fasting', 'health', 'recovery'].filter((id) => moduleEnabled(state, id)).length} of 4 on`;
-    case 'connections.watches': return 'Not available yet';
+    case 'connections.watches': return 'FIT import';
     case 'connections.integrations': return state?.healthConnect?.connected ? 'Health Connect on' : 'Health Connect off';
     case 'connections.coach': return 'Not set up';
     case 'data.backup': return 'Stays on this phone';
@@ -387,6 +389,25 @@ function genericGroups(pageId, state, store) {
     add('Workout reminders', ['notificationsEnabled', 'reminderTime']);
     add('Other alerts', ['notifWeeklySummary', 'notifStreak', 'streakAlertTime', 'notifMissedWorkout']);
     if (moduleEnabled(state, 'fasting')) add('Fasting', ['notifFastingStage']);
+    const permission = notificationPermissionState();
+    if (state?.settings?.notificationsEnabled && permission !== 'granted') {
+      const denied = permission === 'denied' || permission === 'unsupported';
+      groups.unshift(settingsRow({
+        id: 'settingsNotifPermission',
+        label: permission === 'denied' ? 'Notifications blocked' : 'Allow notifications',
+        icon: 'info',
+        tone: 'red',
+        footnote: permission === 'denied'
+          ? 'Allow notifications for openHybrid in your device settings, then return here.'
+          : permission === 'unsupported'
+            ? 'This browser cannot show reminders.'
+            : 'Reminders need notification permission.',
+        control: permission === 'default'
+          ? '<button type="button" class="s-action" data-action="request-notifications">Allow</button>'
+          : '',
+        disabledReason: denied ? 'Permission is blocked at the device level.' : '',
+      }));
+    }
     const status = document.getElementById('settingsNotifStatus')?.textContent?.trim() || '';
     if (status) groups.push(`<p class="s-group__footnote" id="settingsNotifStatus">${escapeHTML(status)}</p>`);
     else groups.push('<p class="s-group__footnote" id="settingsNotifStatus">Enable to receive daily training reminders.</p>');
@@ -521,6 +542,20 @@ function dataPage(state) {
     <input type="file" id="settingsFitFiles" aria-label="Choose FIT activity files" accept=".fit" multiple class="hidden-input">`;
 }
 
+/** Health Connect field switches are only live once the athlete has connected. */
+function hcToggle(state, field, id, label) {
+  const connected = state?.healthConnect?.connected === true;
+  const fields = normalizeSyncFields(state?.healthConnect?.syncFields);
+  return `<label class="s-switch${connected ? '' : ' is-disabled'}">
+    <input type="checkbox" id="${id}" data-hc-field="${field}" ${fields[field] ? 'checked' : ''} ${connected ? '' : 'disabled'} aria-label="${label}">
+    <span class="s-switch__track"></span>
+  </label>`;
+}
+function hcDisabled(state) {
+  const connected = state?.healthConnect?.connected === true;
+  return connected ? {} : { disabled: true, disabledReason: 'Connect Health Connect first.' };
+}
+
 /** @param {any} state */
 function integrationsPage(state) {
   if (!moduleEnabled(state, 'health')) {
@@ -532,24 +567,23 @@ function integrationsPage(state) {
       rows: [
         `<div class="s-status hc-status-card" id="hcStatusCard"><span class="hc-status-indicator" id="hcStatusIndicator"></span><span class="hc-status-text"><span class="hc-status-label" id="hcStatusLabel">Not connected</span><span class="hc-last-sync text-xs text-muted" id="hcLastSync"></span></span><button type="button" class="s-action" id="hcConnectBtn" data-action="hc-toggle-connect">Connect</button></div>`,
         settingsRow({ label: 'Daily step goal', icon: 'activity', tone: 'green', control: `<span class="s-input-wrap"><input id="settingsStepGoal" class="s-input" type="text" inputmode="numeric" value="${formatCount(state?.healthConnect?.stepGoal || 10000)}" aria-label="Daily step goal"><span class="s-input__unit">steps</span></span>` }),
-        settingsRow({ label: 'Sync now', icon: 'activity', tone: 'blue', control: '<button type="button" class="s-action" id="hcSyncNowBtn" data-action="hc-sync-now" style="display:none;">Sync</button>' }),
+        settingsRow({ label: 'Sync now', icon: 'activity', tone: 'blue', control: '<button type="button" class="s-action" id="hcSyncNowBtn" data-action="hc-sync-now" style="display:none;">Sync</button>', ...(state?.healthConnect?.connected === true ? {} : { disabled: true, disabledReason: 'Connect Health Connect first.' }) }),
       ],
     })}
     ${settingsGroup({
       label: 'Data types',
       rows: [
-        settingsRow({ label: 'Daily steps', icon: 'activity', tone: 'green', control: '<label class="s-switch"><input type="checkbox" id="hcSyncSteps" data-hc-field="steps" checked aria-label="Sync daily steps"><span class="s-switch__track"></span></label>' }),
-        settingsRow({ label: 'Resting heart rate', icon: 'heart', tone: 'red', control: '<label class="s-switch"><input type="checkbox" id="hcSyncRhr" data-hc-field="restingHR" checked aria-label="Sync resting heart rate"><span class="s-switch__track"></span></label>' }),
-        settingsRow({ label: 'Heart rate variability', icon: 'heart', tone: 'purple', control: '<label class="s-switch"><input type="checkbox" id="hcSyncHrv" data-hc-field="hrv" checked aria-label="Sync HRV"><span class="s-switch__track"></span></label>' }),
-        settingsRow({ label: 'Sleep duration', icon: 'clock', tone: 'blue', control: '<label class="s-switch"><input type="checkbox" id="hcSyncSleep" data-hc-field="sleep" checked aria-label="Sync sleep"><span class="s-switch__track"></span></label>' }),
+        settingsRow({ label: 'Daily steps', icon: 'activity', tone: 'green', control: hcToggle(state, 'steps', 'hcSyncSteps', 'Sync daily steps'), ...hcDisabled(state) }),
+        settingsRow({ label: 'Resting heart rate', icon: 'heart', tone: 'red', control: hcToggle(state, 'restingHR', 'hcSyncRhr', 'Sync resting heart rate'), ...hcDisabled(state) }),
+        settingsRow({ label: 'Heart rate variability', icon: 'heart', tone: 'purple', control: hcToggle(state, 'hrv', 'hcSyncHrv', 'Sync HRV'), ...hcDisabled(state) }),
+        settingsRow({ label: 'Sleep duration', icon: 'clock', tone: 'blue', control: hcToggle(state, 'sleep', 'hcSyncSleep', 'Sync sleep'), ...hcDisabled(state) }),
       ],
       footnote: 'Requires the openHybrid Android app with Health Connect permission granted. Data stays on this phone.',
     })}
     ${settingsGroup({
       label: 'Other integrations',
       rows: [
-        settingsRow({ label: 'Strava', icon: 'run', tone: 'orange', summary: 'Not available yet', disabled: true }),
-        settingsRow({ label: 'Watches', icon: 'activity', tone: 'slate', summary: 'Import FIT files in Data & backup', nav: true, action: 'import-fit-files' }),
+        settingsRow({ label: 'Watches', icon: 'activity', tone: 'slate', summary: 'Garmin, Wahoo, Coros, Zwift', nav: true, action: 'import-fit-files' }),
       ],
     })}`;
 }
@@ -569,8 +603,6 @@ function aboutPage(state) {
       label: 'Support',
       rows: [
         settingsRow({ label: 'Diagnostics', icon: 'activity', tone: 'green', summary: 'Local only · no account' }),
-        settingsRow({ label: 'Changelog', icon: 'book', tone: 'purple', summary: 'Not available yet', disabled: true }),
-        settingsRow({ label: 'Feedback', icon: 'book', tone: 'orange', summary: 'Not available yet', disabled: true }),
       ],
       footnote: 'Your data never leaves this phone unless you export it.',
     })}`;
@@ -595,7 +627,14 @@ export function renderSettingsPage(host, route, state, store) {
   if (page.id === 'once.equipment') body = equipmentPage(state, store);
   else if (page.id === 'data.backup') body = dataPage(state);
   else if (page.id === 'connections.integrations') body = integrationsPage(state);
-  else if (page.id === 'connections.watches') body = settingsGroup({ label: 'Watches', rows: [settingsRow({ label: 'No watch pairing yet', icon: 'activity', tone: 'slate', footnote: 'Garmin, Wahoo, Coros and Zwift activities import as FIT files from Data & backup.' })] });
+  else if (page.id === 'connections.watches') body = settingsGroup({
+    label: 'Watches',
+    rows: [settingsRow({
+      label: 'Import FIT files', icon: 'download', tone: 'blue',
+      summary: 'Garmin, Wahoo, Coros, Zwift', nav: true, action: 'import-fit-files',
+    })],
+    footnote: 'Watches import as FIT files. Nothing pairs over Bluetooth, and the files are read on this phone.',
+  });
   else if (page.id === 'connections.coach') body = settingsGroup({ label: 'AI Coach', rows: [settingsRow({ label: 'Not set up', icon: 'sparkle', tone: 'purple', footnote: 'openHybrid has no AI provider or API key. Use Data & backup → Training context to take a compact summary to any external tool.' })] });
   else if (page.id === 'about') body = aboutPage(state);
   else {

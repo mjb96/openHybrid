@@ -43,6 +43,19 @@ function _hasWebNotif() {
   return typeof window !== 'undefined' && 'Notification' in window;
 }
 
+/**
+ * The permission state the Settings screen can show without prompting:
+ * 'granted' | 'denied' | 'default' | 'unsupported'.
+ */
+export function notificationPermissionState() {
+  const b = _notifyBridge();
+  if (b && typeof b.hasPermission === 'function') {
+    try { return b.hasPermission() === true ? 'granted' : 'default'; } catch { return 'default'; }
+  }
+  if (!_hasWebNotif()) return 'unsupported';
+  return Notification.permission || 'default';
+}
+
 // Unified permission check across native + web.
 export function notificationsGranted() {
   const b = _notifyBridge();

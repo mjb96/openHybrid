@@ -522,6 +522,20 @@ session.
   `computeDiagnosticForLift(..., { progressionStyle })` forwards it to
   `suggestProgression`, and the program editor's Progression tab exposes the
   choice. RPE/fatigue/cut/stall holds still take precedence in every style.
+- Chrome iconography: `js/ui/icons.js` is the ONE stroke set; chrome surfaces
+  (History rows, Home quick actions, quick start, onboarding choices, plan week
+  days, the run card) use `icon()`/`data-icon` and never emoji. Programme cover
+  art, equipment labels and celebrations are editorial content. `.s-switch` is
+  the ONE switch, including the Customize sheets; a gear always opens Settings,
+  and the Progress Units shortcut is a scale icon. Programme day types use
+  dumbbell/run/shuffle/moon; `stripLeadingEmoji` removes a decorative prefix
+  from authored run copy.
+- Settings honesty: dead "Not available yet" rows are removed or given the real
+  action (the Watches page carries the FIT import). Health Connect data toggles
+  are disabled with "Connect Health Connect first" until connected, and re-enable
+  in place. A blocked notification permission renders a warning row with an
+  Allow action. Page resets are neutral because they are undoable; red is only
+  delete-all. The step goal is grouped (`10,000`).
 - Themes: `js/theme.js` owns the palette id; CSS owns the colours.
   `css/tokens.css` is the three-layer colour system (primitives → semantic →
   personality) and `js/theme/tokens.js` is the resolved read path for

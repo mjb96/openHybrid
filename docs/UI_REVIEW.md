@@ -11,7 +11,7 @@
 | 5 | One definition of "done this week" (review #4, F5) | DONE | #447 |
 | 6 | History hierarchy + hybrid titles (review #5, B4) | DONE | #448 |
 | 7 | Cockpit noise (review #9, P5) | DONE | #449 |
-| 8 | One visual language (review #10 + remaining quick wins) | TODO | — |
+| 8 | One visual language (review #10 + remaining quick wins) | DONE | #450 |
 | 9 | Honest analytics + light body map (review #7, #8) | TODO | — |
 | 10 | Type scale floor (review #6) | TODO | — |
 | 11 | Logging speed (P2) | TODO | — |
@@ -287,3 +287,9 @@ Defects found while implementing the slices are recorded here with evidence, and
   `aria-label` explains the circuit, place and size; the visible abbreviation
   remains as a compact tag. "Circuit A" would be clearer but wider in the
   exercise header — a follow-up with the icon language pass.
+
+### Slice 8 (one visual language + quick wins)
+
+- **Onboarding still has no step progress.** The goal step reads "What's your main goal?" with no "Step 2 of 6" or rail. The review's smaller-defects list names it, but it is a flow addition rather than a quick win; left for a later onboarding pass.
+- **Emoji remain in editorial content, not chrome.** Program cover/identity icons (`catalog.icon`), equipment labels in the plan preview and achievement/PR celebration glyphs still use emoji. They are programme identity or celebration, not navigation/status chrome; converting them needs their own art pass.
+- **The Home strength card can read "−100%" beside "No working sets yet this week"** when the previous week had volume and the current week has none. The delta is technically true but misleading next to an empty week; belongs with the honest-analytics slice.

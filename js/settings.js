@@ -2140,6 +2140,20 @@ function _syncHealthConnectUI() {
 
   // Sync-field toggles + honest per-field status, driven by the supported-field
   // contract only (no fake toggles — every toggle here has a real read path).
+  // A toggle is only live once connected. The rows render disabled; a connect
+  // (or disconnect) updates them in place without re-rendering the page.
+  document.querySelectorAll('[data-hc-field]').forEach((el) => {
+    el.disabled = !connected;
+    const label = el.closest('.s-switch');
+    label?.classList.toggle('is-disabled', !connected);
+    const row = el.closest('.s-row');
+    row?.classList.toggle('is-disabled', !connected);
+    if (row) {
+      row.setAttribute('aria-disabled', String(!connected));
+      row.querySelector('.s-row__reason')?.toggleAttribute('hidden', connected);
+    }
+  });
+
   const norm = normalizeSyncFields(hc.syncFields);
   const fieldStatus = hc.fieldStatus || {};
   HEALTH_FIELDS.forEach(({ id }) => {

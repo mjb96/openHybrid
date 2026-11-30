@@ -2845,6 +2845,7 @@ html[data-theme="light"] .detail-complete-btn:active {
 .wag-body { flex: 1; min-width: 0; }
 .wag-title-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .wag-type-icon { flex: 0 0 auto; font-size: 0.82rem; }
+.wag-type-icon .ic { width: 0.86rem; height: 0.86rem; vertical-align: -2px; }
 .wag-title { font-size: 0.84rem; font-weight: 700; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
 .wag-summary { font-size: 0.74rem; color: var(--text-secondary); margin-top: 2px; overflow-wrap: anywhere; line-height: 1.4; }
 .wag-status { flex: 0 0 auto; font-size: 0.58rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; border-radius: 99px; padding: 2px 7px; }
@@ -3387,6 +3388,10 @@ html[data-theme="dark"] .active-prog-continue-btn:not(.active-prog-continue-btn-
   font-size: 0.8rem;
   color: var(--text-secondary);
 }
+.plan-day__run .ic,
+.wpm-type-label .ic,
+.wpm-hyrox-meta .ic,
+.wpm-hyrox-run-icon .ic { width: 0.9rem; height: 0.9rem; vertical-align: -2px; margin-right: 3px; }
 .plan-week__hint {
   margin: 10px 2px 0;
   font-size: 0.7rem;

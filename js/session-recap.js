@@ -23,6 +23,7 @@ import { formatSessionDuration } from './strength/duration.js';
 import { plural } from './util.js';
 import { buildSessionMuscles } from './home/session-muscles.js';
 import { muscleHeatmapHTML } from './home/body-heatmap.js';
+import { icon } from './ui/icons.js';
 import { sharePRCard, topPR } from './brain/pr-share.js';
 import { shareWorkoutCard } from './share/workout-share.js';
 import { formatRunDistance, formatRunPace } from './workout/run-units.js';
@@ -334,9 +335,13 @@ function fmtDate(iso) {
 }
 
 function typeBadge(t) {
-  const map = { gym: ['🏋️', 'Strength', '#60a5fa'], run: ['🏃', 'Run', '#f472b6'], walk: ['🚶', 'Walk', '#34d399'] };
-  const [icon, label, color] = map[t] || ['•', t, '#94a3b8'];
-  return `<span class="recap-badge" style="--c:${color}">${icon} ${esc(String(label))}</span>`;
+  const map = {
+    gym: ['dumbbell', 'Strength', '#60a5fa'],
+    run: ['run', 'Run', '#f472b6'],
+    walk: ['walk', 'Walk', '#34d399'],
+  };
+  const [name, label, color] = map[t] || ['info', t, '#94a3b8'];
+  return `<span class="recap-badge" style="--c:${color}">${icon(name, { size: 14 })} ${esc(String(label))}</span>`;
 }
 
 function statTile(label, value) {
