@@ -1271,7 +1271,7 @@ html[data-theme="light"] .pg-reports__title { color: #0f172a; }
 .customize-row__open:disabled { opacity: 0.3; cursor: default; }
 .customize-row__open:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
 .customize-row__open--empty { pointer-events: none; }
-.customize-row--progress .settings-switch { min-width: 48px; }
+.customize-row--progress .s-switch { min-width: 48px; }
 .customize-row__status { color: var(--color-amber); font-weight: 700; }
 
 html[data-theme="light"] .pg-band__details { color: #0e7490; }

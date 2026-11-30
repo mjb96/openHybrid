@@ -17,6 +17,7 @@
 // how it progresses → can I run it (fit + equipment) → what it involves →
 // past runs → similar plans. The bottom sheet is gone; its content is inline.
 // =============================================================================
+import { icon as svgIcon } from '../ui/icons.js';
 import { CATEGORIES, DIFFICULTY_LABELS, getCatalogEntry } from './catalog.js';
 import { buildWeekSchedule, summarizeProgression, diffWeekPrescription } from './schedule.js';
 import { buildProgramTimeline } from './timeline.js';
@@ -37,7 +38,7 @@ import {
   isBookmarked, toggleBookmark, isProgramCompleted, markProgramCompleted,
   getProgramById, isCustomProgram, saveStateToLocalStorage,
 } from '../state.js';
-import { escapeHtml, safeCssColor } from '../util.js';
+import { escapeHtml, safeCssColor, stripLeadingEmoji } from '../util.js';
 import { evaluateSessionCompletion } from '../workout/completion-policy.js';
 import { getExerciseNote } from '../workout/exercise-config.js';
 import { buildActivePlanBanner } from './active-plan-banner.js';
@@ -66,7 +67,7 @@ let _openDays = new Set();
 const DAY_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DAY_NAMES = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 const DAY_SHORT = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
-const _WAG_TYPE_ICON = { strength: '🏋️', running: '🏃', mixed: '🔀', rest: '💤' };
+const _WAG_TYPE_ICON = { strength: 'dumbbell', running: 'run', mixed: 'shuffle', rest: 'moon' };
 
 function _todayDayKey() {
   return ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
@@ -328,7 +329,7 @@ function renderWeek(program, { isActive, week, totalWeeks, appState }) {
     const status = done
       ? '<span class="wag-status wag-status--done">✓ Done</span>'
       : (isToday ? '<span class="wag-status wag-status--today">Today</span>' : '');
-    const icon = _WAG_TYPE_ICON[row.type] || '•';
+    const typeIcon = svgIcon(_WAG_TYPE_ICON[row.type] || 'info', { size: 14 });
     const key = row.dayKey;
 
     if (row.isRest) {
@@ -339,7 +340,7 @@ function renderWeek(program, { isActive, week, totalWeeks, appState }) {
         <div class="wag-row wag-row--rest">
           <div class="wag-day">${row.dayShort}</div>
           <div class="wag-body">
-            <div class="wag-title-line"><span class="wag-type-icon" aria-hidden="true">${icon}</span>
+            <div class="wag-title-line"><span class="wag-type-icon" aria-hidden="true">${typeIcon}</span>
               <span class="wag-title">${escapeHtml(restTitle)}</span>${status}</div>
             <div class="wag-summary">Recovery day</div>
           </div>
@@ -354,7 +355,7 @@ function renderWeek(program, { isActive, week, totalWeeks, appState }) {
         <span class="wag-day">${row.dayShort}</span>
         <span class="wag-body">
           <span class="wag-title-line">
-            <span class="wag-type-icon" aria-hidden="true">${icon}</span>
+            <span class="wag-type-icon" aria-hidden="true">${typeIcon}</span>
             <span class="wag-title">${escapeHtml(row.title)}</span>
             ${status}
           </span>
@@ -416,7 +417,7 @@ export function renderDayTargets(day, ctx = {}) {
   }).join('');
 
   const run = day?.runs && !/^rest$/i.test(day.runs)
-    ? `<div class="plan-day__run">🏃 ${escapeHtml(day.runs)}</div>` : '';
+    ? `<div class="plan-day__run">${svgIcon('run', { size: 14 })} ${escapeHtml(stripLeadingEmoji(day.runs))}</div>` : '';
 
   if (!rows && !run) return '<p class="wpm-empty">No exercises listed.</p>';
   return `<div class="wpm-exercise-list">${rows}</div>${run}`;
@@ -692,10 +693,10 @@ function renderHyroxPreview(preview) {
   };
   return `
     <div class="wpm-type-label wpm-type-label--hyrox">${escapeHtml(formatLabels[format] || '🏟️ HYROX')}</div>
-    ${totalTime ? `<div class="wpm-hyrox-meta">⏱️ Est. time: <strong>${escapeHtml(totalTime)}</strong></div>` : ''}
+    ${totalTime ? `<div class="wpm-hyrox-meta">${svgIcon('clock', { size: 14 })} Est. time: <strong>${escapeHtml(totalTime)}</strong></div>` : ''}
     <div class="wpm-hyrox-legs">
       ${(Array.isArray(stations) ? stations : []).map((s, i) => `
-        ${s.run ? `<div class="wpm-hyrox-run-leg"><span class="wpm-hyrox-run-icon">🏃</span><span class="wpm-hyrox-run-text">Run ${escapeHtml(s.run)}</span></div>` : ''}
+        ${s.run ? `<div class="wpm-hyrox-run-leg"><span class="wpm-hyrox-run-icon">${svgIcon('run', { size: 14 })}</span><span class="wpm-hyrox-run-text">Run ${escapeHtml(s.run)}</span></div>` : ''}
         <div class="wpm-hyrox-station-leg">
           <span class="wpm-hyrox-station-num">${i + 1}</span>
           <div class="wpm-hyrox-station-body">
@@ -710,18 +711,18 @@ function renderHyroxPreview(preview) {
 
 function renderRunningPreview(phases) {
   if (!phases?.length) return '<p class="wpm-empty">No phases listed.</p>';
-  const phaseIcons = { warmup: '🌡️', mainSet: '⚡', strength: '🏋️', cooldown: '🧊' };
+  const phaseIcons = { warmup: 'clock', mainSet: 'bolt', strength: 'dumbbell', cooldown: 'moon' };
   const phaseColors = { warmup: '#22d3ee', mainSet: '#ef4444', strength: '#8b5cf6', cooldown: '#10b981' };
   return `
-    <div class="wpm-type-label wpm-type-label--running">🏃 Running Session</div>
+    <div class="wpm-type-label wpm-type-label--running">${svgIcon('run', { size: 14 })} Running Session</div>
     <div class="wpm-running-timeline">
       ${phases.map((phase, i) => {
-        const icon = phaseIcons[phase.type] || '●';
+        const phaseIcon = svgIcon(phaseIcons[phase.type] || 'info', { size: 14 });
         const color = phaseColors[phase.type] || '#94a3b8';
         const isLast = i === phases.length - 1;
         return `<div class="wpm-phase ${isLast ? 'wpm-phase--last' : ''}">
           <div class="wpm-phase-connector" style="--phase-color:${color}">
-            <div class="wpm-phase-dot">${icon}</div>
+            <div class="wpm-phase-dot">${phaseIcon}</div>
             ${!isLast ? '<div class="wpm-phase-line"></div>' : ''}
           </div>
           <div class="wpm-phase-content">

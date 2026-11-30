@@ -606,16 +606,16 @@
            destinations only. -->
       <div class="home-quick-actions" id="homeQuickActions" aria-label="Quick actions">
         <button class="home-quick-btn" id="qaCheckin" data-action="open-wellness-checkin" data-module="recovery" aria-label="Daily wellness check-in">
-          <span class="home-quick-btn__icon" aria-hidden="true">🩺</span>
+          <span class="home-quick-btn__icon" data-icon="heart" aria-hidden="true"></span>
           <span>Check-in</span>
           <span class="home-quick-btn__sub" id="qaCheckinSub">Sleep · mood · soreness</span>
         </button>
         <button class="home-quick-btn" data-action="start-empty-workout">
-          <span class="home-quick-btn__icon">🏋️</span>
+          <span class="home-quick-btn__icon" data-icon="dumbbell" aria-hidden="true"></span>
           <span>Empty workout</span>
         </button>
         <button class="home-quick-btn btn-history-link" data-action="open-activities">
-          <span class="home-quick-btn__icon">📅</span>
+          <span class="home-quick-btn__icon" data-icon="history" aria-hidden="true"></span>
           <span>History</span>
         </button>
       </div>
@@ -719,7 +719,7 @@
       <article class="card-dark workout-run-card" id="cockpitRunPanel">
         <!-- Slimline strip: visible only when collapsed (non-running day) -->
         <div class="run-add-strip" data-action="expand-run">
-          <span class="run-add-icon">🏃</span>
+          <span class="run-add-icon" data-icon="run" aria-hidden="true"></span>
           <div class="run-add-text">
             <span class="run-add-label">Log an unscheduled run</span>
             <span class="run-add-sub">Not in today's program · tap to expand</span>
@@ -730,7 +730,7 @@
         <!-- Full card body: hidden in collapsed state -->
         <div class="run-body-content">
         <div class="flex-between mb-3">
-          <h2 class="workout-run-title m-0" id="cockpitRunHeader">🏃 Aerobic Session</h2>
+          <h2 class="workout-run-title m-0" id="cockpitRunHeader"><span data-icon="run" aria-hidden="true"></span> Aerobic Session</h2>
           <span id="runTypeBadge" class="run-type-badge" style="display:none"></span>
         </div>
 
@@ -1341,7 +1341,7 @@
     <div class="ob-step ob-step-active" id="ob-step-1">
       <div class="ob-card">
         <div class="ob-entry-panel" id="obRecoveryGateway">
-          <div class="ob-emoji">⚡</div>
+          <div class="ob-emoji" data-icon="bolt" aria-hidden="true"></div>
           <h1 class="ob-heading">Welcome to<br>openHybrid</h1>
           <p class="ob-sub">Build strength. Run faster. Keep your training history yours.</p>
 
@@ -1364,7 +1364,7 @@
 
         <div class="ob-entry-panel" id="obNewProfileSetup" hidden>
           <button class="ob-back-link ob-entry-back" data-action="ob-back-recovery">← Back to restore options</button>
-          <div class="ob-emoji">⚡</div>
+          <div class="ob-emoji" data-icon="bolt" aria-hidden="true"></div>
           <h1 class="ob-heading">Create your<br>openHybrid profile</h1>
           <p class="ob-sub">Build strength. Run faster. Let's set you up.</p>
           <div class="ob-field">
@@ -1383,17 +1383,17 @@
         <p class="ob-sub">We'll pick the right program for you.</p>
         <div class="ob-goal-grid">
           <button class="ob-goal-btn" data-action="ob-goal" data-goal="strength">
-            <span class="ob-goal-icon">🏋️</span>
+            <span class="ob-goal-icon" data-icon="dumbbell" aria-hidden="true"></span>
             <span class="ob-goal-name">Strength First</span>
             <span class="ob-goal-desc">Build muscle &amp; strength, light cardio</span>
           </button>
           <button class="ob-goal-btn active" data-action="ob-goal" data-goal="hybrid">
-            <span class="ob-goal-icon">⚡</span>
+            <span class="ob-goal-icon" data-icon="bolt" aria-hidden="true"></span>
             <span class="ob-goal-name">True Hybrid</span>
             <span class="ob-goal-desc">Balance lifting and running</span>
           </button>
           <button class="ob-goal-btn" data-action="ob-goal" data-goal="endurance">
-            <span class="ob-goal-icon">🏃</span>
+            <span class="ob-goal-icon" data-icon="run" aria-hidden="true"></span>
             <span class="ob-goal-name">Run-Focused</span>
             <span class="ob-goal-desc">Improve race performance, maintain strength</span>
           </button>
@@ -1410,17 +1410,17 @@
           <label class="ob-label">Experience level</label>
           <div class="ob-goal-grid">
             <button class="ob-goal-btn" data-action="ob-level" data-level="beginner">
-              <span class="ob-goal-icon">🌱</span>
+              <span class="ob-goal-icon" data-icon="seed" aria-hidden="true"></span>
               <span class="ob-goal-name">Beginner</span>
               <span class="ob-goal-desc">&lt; 1 year training</span>
             </button>
             <button class="ob-goal-btn active" data-action="ob-level" data-level="intermediate">
-              <span class="ob-goal-icon">⚡</span>
+              <span class="ob-goal-icon" data-icon="bolt" aria-hidden="true"></span>
               <span class="ob-goal-name">Intermediate</span>
               <span class="ob-goal-desc">1–4 years</span>
             </button>
             <button class="ob-goal-btn" data-action="ob-level" data-level="advanced">
-              <span class="ob-goal-icon">🏆</span>
+              <span class="ob-goal-icon" data-icon="trophy" aria-hidden="true"></span>
               <span class="ob-goal-name">Advanced</span>
               <span class="ob-goal-desc">4+ years</span>
             </button>
@@ -2119,10 +2119,10 @@
       <button class="sheet-close-btn" data-action="close-quick-start" aria-label="Close">✕</button>
     </div>
     <div class="qs-grid">
-      <button class="qs-item qs-item--primary" data-action="qs-workout" aria-label="Start today's workout"><span class="qs-item__icon" aria-hidden="true">🏋️</span><span class="qs-item__label">Workout</span></button>
-      <button class="qs-item" data-action="qs-run"  data-module="running" aria-label="Start a run"><span class="qs-item__icon" aria-hidden="true">🏃</span><span class="qs-item__label">Run</span></button>
-      <button class="qs-item" data-action="qs-walk" data-module="running" aria-label="Start a walk"><span class="qs-item__icon" aria-hidden="true">🚶</span><span class="qs-item__label">Walk</span></button>
-      <button class="qs-item" data-action="qs-fast" data-module="fasting" aria-label="Start a fast"><span class="qs-item__icon" aria-hidden="true">⏱️</span><span class="qs-item__label">Fast</span></button>
+      <button class="qs-item qs-item--primary" data-action="qs-workout" aria-label="Start today's workout"><span class="qs-item__icon" data-icon="dumbbell" aria-hidden="true"></span><span class="qs-item__label">Workout</span></button>
+      <button class="qs-item" data-action="qs-run"  data-module="running" aria-label="Start a run"><span class="qs-item__icon" data-icon="run" aria-hidden="true"></span><span class="qs-item__label">Run</span></button>
+      <button class="qs-item" data-action="qs-walk" data-module="running" aria-label="Start a walk"><span class="qs-item__icon" data-icon="walk" aria-hidden="true"></span><span class="qs-item__label">Walk</span></button>
+      <button class="qs-item" data-action="qs-fast" data-module="fasting" aria-label="Start a fast"><span class="qs-item__icon" data-icon="clock" aria-hidden="true"></span><span class="qs-item__label">Fast</span></button>
     </div>
     <div style="height: 16px;"></div>
   </div>

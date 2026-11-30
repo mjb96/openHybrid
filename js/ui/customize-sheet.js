@@ -79,9 +79,9 @@ function progressRow(card, { sub = false, order = null } = {}) {
     </div>
     ${orderCell}
     ${openCell}
-    <label class="settings-switch"${moduleOff ? ' aria-disabled="true"' : ''}>
+    <label class="s-switch${moduleOff ? ' is-disabled' : ''}"${moduleOff ? ' aria-disabled="true"' : ''}>
       <input type="checkbox" data-customize-card="${card.id}" ${visible ? 'checked' : ''} ${moduleOff ? 'disabled' : ''} aria-label="Show ${card.label}">
-      <span class="settings-switch-track"></span>
+      <span class="s-switch__track"></span>
     </label>
   </div>`;
 }
@@ -94,9 +94,9 @@ function homeRow(card) {
       <span class="customize-row__label">${card.label}</span>
       <span class="customize-row__note">${card.note}</span>
     </div>
-    <label class="settings-switch">
+    <label class="s-switch">
       <input type="checkbox" data-customize-card="${card.id}" ${visible ? 'checked' : ''} aria-label="Show ${card.label}">
-      <span class="settings-switch-track"></span>
+      <span class="s-switch__track"></span>
     </label>
   </div>`;
 }

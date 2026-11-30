@@ -4,7 +4,7 @@
 // =============================================================================
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plural, formatCount } from '../js/util.js';
+import { plural, formatCount, stripLeadingEmoji } from '../js/util.js';
 import { formatWeight } from '../js/analytics/utils.js';
 
 test('plural handles 0, 1, many and numeric strings', () => {
@@ -39,4 +39,14 @@ test('a weight delta is formatted with one decimal in the display unit', () => {
   assert.equal(formatWeight(5.833333333343, 'lbs', { decimals: 1 }), '12.9 lbs');
   assert.equal(formatWeight(0.04, 'kg', { decimals: 1 }), '0.0 kg');
   assert.equal(formatWeight(0, 'kg'), '--', 'formatWeight keeps its empty contract');
+});
+
+
+test('stripLeadingEmoji removes only the decorative leading pictograph', () => {
+  assert.equal(stripLeadingEmoji('⚡ Tempo: comfortably hard'), 'Tempo: comfortably hard');
+  assert.equal(stripLeadingEmoji('💤 No running. Full recovery.'), 'No running. Full recovery.');
+  assert.equal(stripLeadingEmoji('🏃 5 km easy'), '5 km easy');
+  assert.equal(stripLeadingEmoji('PM: 5km easy'), 'PM: 5km easy');
+  assert.equal(stripLeadingEmoji(''), '');
+  assert.equal(stripLeadingEmoji(null), '');
 });

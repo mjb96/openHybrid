@@ -163,3 +163,12 @@ test('program definitions are never mutated by building summaries', () => {
   });
   assert.equal(JSON.stringify(frozen), before);
 });
+
+
+test('a run prescription drops its decorative leading emoji', () => {
+  const row = buildWeekSchedule({
+    days: { mon: { title: 'Tempo', lifts: [], runs: '⚡ Tempo: comfortably hard' } },
+    durationWeeks: 1,
+  }, 1)[0];
+  assert.equal(row.summary, 'Tempo: comfortably hard');
+});

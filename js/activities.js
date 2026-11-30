@@ -24,6 +24,7 @@ import { getWeekModifier } from './schema.js';
 import { prescribeSetsForLift } from './engine.js';
 import { showUndo as showUndoBar, runUndo } from './ui/undo-bar.js';
 import { openManagedModal, closeManagedModal } from './ui/modal-stack.js';
+import { icon } from './ui/icons.js';
 
 let _getState = null;
 let _saveState = null;
@@ -58,7 +59,7 @@ export function deleteActivityButtonLabel(activity) {
 }
 
 function activityIcon(kind) {
-  return kind === 'run' ? '🏃' : '🏋️';
+  return kind === 'run' ? icon('run', { size: 20 }) : icon('dumbbell', { size: 20 });
 }
 
 function dateHeading(localDate) {

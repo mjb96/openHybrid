@@ -79,3 +79,16 @@ export const formatCount = (value) => {
   const number = Number(value);
   return Number.isFinite(number) ? number.toLocaleString('en-US') : '';
 };
+
+
+/**
+ * Strip a leading decorative emoji from authored copy (a program's `runs` text
+ * often starts 🏃/⚡/💤). The icon system is the only visual vocabulary on chrome;
+ * a leading pictograph in a run prescription is redundant with the run icon.
+ * @param {unknown} value
+ */
+export function stripLeadingEmoji(value) {
+  return String(value ?? '')
+    .replace(/^\p{Extended_Pictographic}[\p{Extended_Pictographic}\uFE0F\u200D\s]*/u, '')
+    .trim();
+}

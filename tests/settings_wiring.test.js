@@ -53,8 +53,9 @@ test('rendered controls use the registry key contract', () => {
 
 test('Health Connect rows are attribute-wired and dispatched', () => {
   for (const field of ['steps', 'restingHR', 'hrv', 'sleep']) {
-    assert.match(RENDER, new RegExp(`data-hc-field="${field}"`), `${field} row is missing`);
+    assert.match(RENDER, new RegExp(`hcToggle\\(state, '${field}'`), `${field} row is missing`);
   }
+  assert.match(RENDER, /data-hc-field="\$\{field\}"/, 'the Health Connect switch is not field-keyed');
   assert.ok(referencesId(sources(), 'hcToggleSyncField') || sources().includes('hcToggleSyncField'));
   assert.match(RENDER, /id="settingsStepGoal"/);
   assert.ok(referencesId(sources(), 'settingsStepGoal'));

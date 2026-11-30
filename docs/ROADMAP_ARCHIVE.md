@@ -6929,3 +6929,21 @@ Older entries: `docs/ROADMAP_ARCHIVE.md`.
   - **Evidence:** `npm run tap:map` green · 3,141 tests (+14) · typecheck · smoke.
   - Next: N1 (the screen contract) and EX0/EX1 (the exercise library, and the
     "500 exercises" cap that claims a 5,712-entry catalogue).
+
+- **2026-11-29 — EX0: the library stops claiming to be 500 exercises.**
+  - **The defect:** the in-workout picker asked for 500 rows and printed
+    **"500 exercises"** as if that were the catalogue, over 5,712 entries, with no
+    way to reach the rest except guessing a filter. That is D9 (silent
+    truncation) in the §24.3 taxonomy.
+  - **One count:** `filterExercises` is the unsliced source; `countExercises` and
+    `browseExercises` both read it, so the number printed and the rows rendered
+    cannot disagree. `tests/exercise_library.test.js` pins the 5,712 total and
+    the page/total relationship.
+  - **Paging, not a cap:** 40 rows a page, the summary reads
+    **"40 of 5712 exercises"**, and a **Show more of 5712** control adds a page. A
+    search or filter resets the page, so a narrowed list never inherits the old
+    depth.
+  - **Evidence:** `scripts/library-browser-check.mjs` drives the real modal
+    (40 → 80 → search reset → 320px no overflow) and is in `browser:verify`;
+    `npm run verify` green · 3,147 tests.
+  - Next: EX1 builds the standalone library screen on the same model.
