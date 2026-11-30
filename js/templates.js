@@ -142,15 +142,15 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
          title="Set type, load, rest, note">${setRowNumberLabel(type, sIdx)}</button>
     ${prevCol}
     <div class="set-entry">
-      <input type="number" inputmode="decimal" class="input-weight-node" aria-label="Effective load for set ${sIdx + 1}" placeholder="${escapeHtml(weightPlaceholder)}" data-ghost-default="${escapeHtml(ghostDefault)}" data-prescribed="${escapeHtml(prescribedPlaceholder)}" data-display-value="${escapeHtml(effectiveValue)}" value="${escapeHtml(effectiveValue)}">
+      <input type="number" inputmode="decimal" class="input-weight-node" enterkeyhint="next" aria-label="Effective load for set ${sIdx + 1}" placeholder="${escapeHtml(weightPlaceholder)}" data-ghost-default="${escapeHtml(ghostDefault)}" data-prescribed="${escapeHtml(prescribedPlaceholder)}" data-display-value="${escapeHtml(effectiveValue)}" value="${escapeHtml(effectiveValue)}">
       ${boSrc ? `<small class="set-backoff-hint">${escapeHtml(backoffHint)}</small>` : ''}
     </div>
     <div class="set-entry">
       ${mode === 'time'
-        ? `<input type="text" inputmode="text" autocapitalize="off" spellcheck="false" class="input-time-node input-set-value-node" aria-label="Time for set ${sIdx + 1} (MM:SS)" placeholder="0:00" value="${sData.sec ? escapeHtml(formatDuration(sData.sec)) : ''}">`
+        ? `<input type="text" inputmode="text" autocapitalize="off" spellcheck="false" class="input-time-node input-set-value-node" enterkeyhint="next" aria-label="Time for set ${sIdx + 1} (MM:SS)" placeholder="0:00" value="${sData.sec ? escapeHtml(formatDuration(sData.sec)) : ''}">`
         : mode === 'distance'
-          ? `<input type="number" inputmode="decimal" class="input-dist-node input-set-value-node" aria-label="Distance for set ${sIdx + 1} (metres)" placeholder="m" value="${sData.dist ? escapeHtml(formatDistance(sData.dist)) : ''}">`
-          : `<input type="number" inputmode="numeric" class="input-reps-node input-set-value-node" aria-label="Reps for set ${sIdx + 1}" data-target-reps="${escapeHtml(String(prescribedRepGoal || ''))}" placeholder="${escapeHtml(String(ghostReps))}" value="${escapeHtml(String(sData.r || ''))}">
+          ? `<input type="number" inputmode="decimal" class="input-dist-node input-set-value-node" enterkeyhint="next" aria-label="Distance for set ${sIdx + 1} (metres)" placeholder="m" value="${sData.dist ? escapeHtml(formatDistance(sData.dist)) : ''}">`
+          : `<input type="number" inputmode="numeric" class="input-reps-node input-set-value-node" enterkeyhint="next" aria-label="Reps for set ${sIdx + 1}" data-target-reps="${escapeHtml(String(prescribedRepGoal || ''))}" placeholder="${escapeHtml(String(ghostReps))}" value="${escapeHtml(String(sData.r || ''))}">
             ${unilateral ? `<small class="set-per-side" data-per-side aria-live="polite">${escapeHtml(perSideRepsLabel(sData.r) || 'total reps')}</small>` : ''}`}
     </div>
     <div class="gym-check-container">

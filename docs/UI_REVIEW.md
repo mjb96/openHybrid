@@ -14,7 +14,7 @@
 | 8 | One visual language (review #10 + remaining quick wins) | DONE | #450 |
 | 9 | Honest analytics + light body map (review #7, #8) | DONE | #451 |
 | 10 | Type scale floor (review #6) | DONE | #452 |
-| 11 | Logging speed (P2) | TODO | — |
+| 11 | Logging speed (P2) | DONE | — |
 | 12 | Plate math in the weight field (P4) | TODO | — |
 
 ---
@@ -317,3 +317,11 @@ Defects found while implementing the slices are recorded here with evidence, and
   labels at 200% text on a 390px screen without overlap. The labels keep the
   floor rather than scale; page text, controls and icons still scale, and the
   200% Home check pins the result.
+
+### Slice 11 (logging speed)
+
+- **Auto-advance stops at the exercise boundary.** Ticking a set focuses the
+  next unticked row in the SAME exercise. When the final set is ticked the card
+  deliberately stays expanded so the per-set RPE pad remains reachable; moving
+  the caret into the next (collapsed) exercise would hide it. A cross-exercise
+  advance needs a separate decision about that RPE pad.

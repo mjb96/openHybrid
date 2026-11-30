@@ -1743,6 +1743,32 @@ export function updateExercisePRs() {
   computeExercisePRs(appState, appState.exerciseStats);
 }
 
+/**
+ * The next unticked set in the same exercise, focusing its weight field. A
+ * typed-but-unticked row is the next row, never skipped. Warm-up rows are
+ * included: they are still work the athlete may want to log.
+ * @param {Element|null} row
+ * @returns {Element|null} the row that received focus
+ */
+function focusNextSetRow(row) {
+  const card = row?.closest?.('.cockpit-exercise');
+  if (!card) return null;
+  const rows = Array.from(card.querySelectorAll('.cockpit-set-row'));
+  const start = rows.indexOf(row);
+  if (start < 0) return null;
+  for (let i = start + 1; i < rows.length; i++) {
+    const next = rows[i];
+    if (next.querySelector('.gym-check')?.checked) continue;
+    const input = next.querySelector('.input-weight-node');
+    if (input && !input.disabled) {
+      input.focus();
+      try { input.select(); } catch (_) {}
+      return next;
+    }
+  }
+  return null;
+}
+
 export function toggleGymCheckLoggingState(checkboxNode) {
   if (!checkboxNode) return;
   const parentRow = checkboxNode.closest('.cockpit-set-row');
@@ -1896,6 +1922,14 @@ export function toggleGymCheckLoggingState(checkboxNode) {
   }
   commitWorkoutUIState();
   evaluateAccordionAutoFlowTransitions();
+  // Ticking a set puts the caret on the next unticked weight field. Keyboard
+  // users get the same sequence through Enter on the numeric keyboard.
+  if (checkboxNode.checked) {
+    const advanced = focusNextSetRow(parentRow);
+    document.dispatchEvent(new CustomEvent('workout:auto-advance', {
+      detail: { advanced: !!advanced },
+    }));
+  }
 }
 
 /**
@@ -2670,6 +2704,30 @@ function syncNextRowGhost(row) {
     return;
   }
 }
+
+// A numeric field's keyboard "next" key walks weight → value → the next set's
+// weight. At the last set it lands on the tick, so the keyboard can finish the
+// exercise without a reach back to the row.
+document.addEventListener('keydown', (e) => {
+  const target = e.target;
+  if (e.key !== 'Enter' || !target?.classList) return;
+  const isWeight = target.classList.contains('input-weight-node');
+  const isValue = target.classList.contains('input-set-value-node');
+  if (!isWeight && !isValue) return;
+  e.preventDefault();
+  const row = target.closest('.cockpit-set-row');
+  if (!row) return;
+  if (isWeight) {
+    const value = _setValueInput(row);
+    if (value) {
+      value.focus();
+      try { value.select(); } catch (_) {}
+    }
+    return;
+  }
+  const advanced = focusNextSetRow(row);
+  if (!advanced) row.querySelector('.gym-check')?.focus();
+});
 
 document.addEventListener('input', (e) => {
   const target = e.target;
