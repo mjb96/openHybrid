@@ -154,6 +154,37 @@ test('flags a PR when a lift beats its best from every prior session', () => {
   assert.ok(!renderSessionRecapHTML(r2, [], null, 'summary', { share: false }).includes('Share workout'));
 });
 
+test('History options add quiet actions and fold the map below LIFTS', () => {
+  const wd = {
+    dates: { mon: '2026-07-02' },
+    lifts: { mon: { 'Bench Press': [{ w: 80, r: 5, c: true }] } },
+    runs: {},
+    gymStats: { mon: { time: '45:00' } },
+  };
+  const r = buildSessionRecap(stateWith(wd), '1', 'mon');
+  const history = renderSessionRecapHTML(r, [], null, 'summary', {
+    share: false,
+    provenance: 'Imported from CSV',
+    subtitle: 'Bench Press',
+    actions: '<button type="button" data-action="copy-past-workout">Repeat</button>',
+    mapCollapsed: true,
+  });
+  assert.match(history, /activity-detail-source">Imported from CSV/);
+  assert.ok(history.indexOf('recap-date') < history.indexOf('activity-detail-source'),
+    'provenance follows the date, not the screen top');
+  assert.match(history, /class="recap-subtitle">Bench Press/);
+  assert.match(history, /class="recap-actions" role="group" aria-label="Workout actions"><button[^>]*data-action="copy-past-workout"/);
+  assert.match(history, /<details class="recap-map-fold">/);
+  assert.ok(history.indexOf('recap-section-title">Lifts') < history.indexOf('recap-map-fold'),
+    'the collapsed map comes after LIFTS');
+  assert.doesNotMatch(history, /Share workout/, 'History opted out of the recap share row');
+
+  const finish = renderSessionRecapHTML(r, [], null, 'summary', { share: false });
+  assert.ok(finish.indexOf('session-map') < finish.indexOf('recap-section-title">Lifts'),
+    'the finish recap keeps the full-size map before LIFTS');
+  assert.doesNotMatch(finish, /recap-map-fold/);
+});
+
 test('PR comparison carries canonical exercise aliases across programs', () => {
   const state = { weeks: {
     'arch:old:1': {

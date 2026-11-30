@@ -69,8 +69,7 @@ try {
   await page.click('#activitiesScreen .activity-history-row--strength');
   await page.waitForSelector('#activitiesScreen .activity-detail-shell');
 
-  await page.click('#activitiesHeaderActions [data-action="toggle-activity-menu"]');
-  await page.click('#activityActionMenu [data-action="edit-activity"]');
+  await page.click('.recap-actions [data-action="edit-activity"]');
   await page.waitForSelector('#editSavedSheet.active');
   ok(await page.locator('#editSavedBody input[data-edit-field="w"]').count() === 2, 'the editor lists both stored working sets');
 
@@ -85,8 +84,7 @@ try {
   ok(!cancelled.weeks['1'].lifts.mon['Back Squat'], 'Cancel did not add the draft exercise');
 
   // Reopen, add a real exercise, remove one stored set, and save the lot.
-  await page.click('#activitiesHeaderActions [data-action="toggle-activity-menu"]');
-  await page.click('#activityActionMenu [data-action="edit-activity"]');
+  await page.click('.recap-actions [data-action="edit-activity"]');
   await page.waitForSelector('#editSavedSheet.active');
   await page.fill('#editAddExerciseSearch', 'Back Squat');
   await page.waitForSelector('#editAddExerciseResults [data-edit-add-lift="Back Squat"]');

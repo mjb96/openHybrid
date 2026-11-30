@@ -603,11 +603,29 @@ export function renderSessionRecapHTML(r, insights = [], thresholdSec = null, ta
   // draw), so only an e1RM record offers "Share your PR". A hold/carry/rep PR
   // still earns its badge, its confetti and its place in the lift list.
   const hasShareablePR = (r.lifts || []).some(l => l.e1rmPr === true || (l.pr && l.e1rm > 0 && l.e1rmPr !== false));
+  const source = options.provenance
+    ? `<div class="activity-detail-source">${esc(options.provenance)}</div>`
+    : '';
+  const subtitle = options.subtitle
+    ? `<p class="recap-subtitle">${esc(options.subtitle)}</p>`
+    : '';
+  // Detail surfaces (History) supply a quiet action row so Repeat, Share and
+  // Edit sit below the date instead of a filled button above it.
+  const actions = options.actions
+    ? `<div class="recap-actions" role="group" aria-label="Workout actions">${options.actions}</div>`
+    : '';
+  const title = options.title
+    ? `<h2 class="recap-title">${esc(options.title)}</h2>`
+    : '';
   const head = `
-    <div class="recap-head">
+    <div class="recap-head${options.title ? ' recap-head--titled' : ''}">
+      ${title}
       <div class="recap-date">${esc(fmtDate(r.dateISO))}</div>
       <div class="recap-badges">${r.types.map(typeBadge).join('')}</div>
+      ${source}
+      ${subtitle}
     </div>
+    ${actions}
     ${showShareRow ? `<div class="recap-share-row">
       ${hasShareablePR ? '<button class="recap-share-btn tactile-scale" data-action="share-pr-card">🏆 Share your PR</button>' : ''}
       <button class="recap-share-btn tactile-scale" data-action="share-workout-card">📤 Share workout</button>
@@ -629,10 +647,18 @@ export function renderSessionRecapHTML(r, insights = [], thresholdSec = null, ta
     // Imported/manual runs have distance but no GPS route in IndexedDB. An empty
     // map container read as a broken screen; say so explicitly instead.
     const runHasRoute = !!(r.run && (r.run.splits?.length || r.run.gpsQuality));
+    const mapHTML = r.muscleMap?.hasData
+      ? muscleHeatmapHTML(r.muscleMap, { label: 'Muscles worked', caption: "Share of this session's work" })
+      : '';
+    // History folds the map under LIFTS: the map is ~326px and pushed the work
+    // it describes below the fold. The finish recap keeps it full-size.
+    const mapFold = mapHTML && options.mapCollapsed
+      ? `<details class="recap-map-fold"><summary>Muscle map<span>${esc((r.muscleMap.top || []).slice(0, 3).map((muscle) => muscle.label).join(', '))}</span></summary>${mapHTML}</details>`
+      : '';
     body = `
       ${_comparisonLine(r)}
       <div class="recap-stats">${_summaryTiles(r)}</div>
-      ${r.muscleMap?.hasData ? muscleHeatmapHTML(r.muscleMap, { label: 'Muscles worked', caption: "Share of this session's work" }) : ''}
+      ${options.mapCollapsed ? '' : mapHTML}
       ${r.run && r.run.distKm > 0
         ? (runHasRoute
           ? `<div id="recapMapContainer" class="recap-map"></div>`
@@ -643,6 +669,7 @@ export function renderSessionRecapHTML(r, insights = [], thresholdSec = null, ta
         <ul class="recap-insights">${insights.map((i) =>
           `<li class="recap-insight--${esc(i.priority || 'info')}">${esc(i.text)}</li>`).join('')}</ul>` : ''}
       ${r.lifts.length ? `<div class="recap-section-title">Lifts</div>${_liftSummaryRows(r)}` : ''}
+      ${mapFold}
       ${r.run && r.run.splits.length ? `<div class="recap-section-title">Pace / km</div>${_paceChart(r, thresholdSec)}` : ''}
     `;
   }

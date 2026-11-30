@@ -9,7 +9,7 @@
 | 3 | Rest timer vs toast (review #1) | DONE | #445 |
 | 4 | Home safety card + Today card (review #3) | DONE | #446 |
 | 5 | One definition of "done this week" (review #4, F5) | DONE | #447 |
-| 6 | History hierarchy + hybrid titles (review #5, B4) | TODO | — |
+| 6 | History hierarchy + hybrid titles (review #5, B4) | DONE | — |
 | 7 | Cockpit noise (review #9, P5) | TODO | — |
 | 8 | One visual language (review #10 + remaining quick wins) | TODO | — |
 | 9 | Honest analytics + light body map (review #7, #8) | TODO | — |
@@ -268,3 +268,14 @@ Defects found while implementing the slices are recorded here with evidence, and
   athlete can read the two numbers as one contradictory figure. A visible "Plan"
   qualifier (or moving the ring to the plan-detail header) belongs with the Plans
   hierarchy work, not the weekly-progress slice.
+
+### Slice 6 (History hierarchy + hybrid titles)
+
+- **At 200% text the History search placeholder ellipsises** ("Search workouts,
+  runs, e"). It is a hint, not a stored value, and typing reveals the field; the
+  real controls and the List | Calendar toggle now wrap and stay inside the
+  card. Left for the type-scale slice with the rest of the 200% pass.
+- **A very long imported session name fills most of the first content screen** at
+  200% (though never the sticky bar, and never clipped). The title is the
+  session's identity, so this is preferred to truncation; the type-scale slice
+  may tune the content title size.

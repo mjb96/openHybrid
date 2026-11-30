@@ -16,6 +16,7 @@ import { buildSessionMuscles } from './session-muscles.js';
 import { muscleHeatmapHTML } from './body-heatmap.js';
 import { sessionSummaryHTML, countPrLifts } from './session-summary.js';
 import { splitEnduranceSessions } from '../state/run-sessions.js';
+import { strengthSessionTitle } from '../workout/planned-session.js';
 import { escapeHtml } from '../util.js';
 import { formatDurationLong, parseStrengthDurationSeconds } from '../strength/duration.js';
 import { fromCanonicalWeight } from '../metrics/weight-unit.js';
@@ -117,9 +118,9 @@ function summariseSlots(state, date, slots, programLookup = null) {
   const bodyWeight = (state?.bodyWeightLog || [])
     .find((entry) => entry?.date === date)?.weight;
   const explicitTitle = slots.find((slot) => slot.sessionTitle)?.sessionTitle;
-  const programTitle = slots
-    .map((slot) => programLookup?.(slot.programId)?.days?.[slot.day]?.title)
-    .find(Boolean);
+  const programSlot = slots.find((slot) => programLookup?.(slot.programId)?.days?.[slot.day]);
+  const dayProgram = programSlot ? programLookup(programSlot.programId) : null;
+  const blueprint = programSlot ? dayProgram?.days?.[programSlot.day] || null : null;
 
   // A run-only day IS training. Before this, `hasData` only looked at strength
   // sets, so an imported run (or a tracked run with no lifts) painted its rail
@@ -131,22 +132,41 @@ function summariseSlots(state, date, slots, programLookup = null) {
   let runCount = 0;
   let walkKm = 0;
   let walkCount = 0;
+  let firstRunName = '';
   for (const slot of slots) {
+    // `slot.run` is the summary projection and is `{}` when there is no run.
+    // Treating that as a session made every strength-only day report one run —
+    // and then kept the hybrid title ("Push A + Easy Run") on a lifting-only
+    // record. Match `slotSessionCount`'s "has run data" test exactly.
+    const legacyRun = slot.run && ((parseFloat(slot.run.dist) || 0) > 0 || String(slot.run.time || '').trim())
+      ? [slot.run]
+      : [];
     const sessions = Array.isArray(slot.runSessions) && slot.runSessions.length
       ? slot.runSessions
-      : (slot.run ? [slot.run] : []);
+      : legacyRun;
     const split = splitEnduranceSessions(sessions);
     distanceKm += split.runKm;
     runCount += split.runCount;
     walkKm += split.walkKm;
     walkCount += split.walkCount;
+    if (!firstRunName) firstRunName = String(split.runs[0]?.name || '').trim();
   }
   distanceKm = Math.round(distanceKm * 100) / 100;
   walkKm = Math.round(walkKm * 100) / 100;
   const duration = durationFromSlots(slots);
+  const hasStrength = sets > 0 || slots.some((slot) => parseStrengthDurationSeconds(slot.gymStats?.time) > 0);
   return {
     date,
-    title: explicitTitle || programTitle || (runCount > 0 ? 'Run' : walkCount > 0 ? 'Walk' : 'Completed workout'),
+    // The title says what happened, not what the day prescribed. A hybrid day
+    // with both halves keeps its full name; a strength-only half drops the run;
+    // a run-only half never claims the lift it did not do.
+    title: explicitTitle || (hasStrength
+      ? (runCount > 0
+        ? (blueprint?.title || 'Completed workout')
+        : (strengthSessionTitle(blueprint?.title, blueprint, false) || 'Completed workout'))
+      : runCount > 0
+        ? (firstRunName || 'Run')
+        : walkCount > 0 ? 'Walk' : 'Completed workout'),
     duration,
     volume,
     sets,

@@ -151,8 +151,12 @@ when usability evidence contradicts them.
 4. **Plans** — current plan, recommendations, programme discovery, and builder.
 
 History is a first-class record destination reached from Home, Train and
-Progress. Profile and Settings open from the Home header gear (`#/settings`); the
-avatar is no longer a route.
+Progress. Its detail reads **title → date → summary → the two tabs → quiet
+actions**: Repeat/Share/Edit are one-tap 44px text controls under the date, the
+`•••` menu keeps Save as routine and Delete, and the body map folds under LIFTS
+so the work is visible first. A strength-only hybrid record never claims the
+run it did not do (`strengthSessionTitle`). Profile and Settings open from the
+Home header gear (`#/settings`); the avatar is no longer a route.
 
 ### Home is a decision surface
 
@@ -1337,7 +1341,10 @@ off-modality work is logged and names that work ("run already logged today").
 A moved day is evaluated on its target date (`scheduledDayForDate`), never its
 old weekday. `workout/planned-session.js` is the one planned-day classifier;
 `schedule/week.js` `hasPlan` reads it, so "No structured run" is rest and a
-walk-only label is not a Run Day.
+walk-only label is not a Run Day. `strengthSessionTitle` and the completed-day
+title rule are shared by History, Home's Today card and Home's day recap: a
+strength-only record never claims an unlogged run, and a run-only record never
+claims the lift.
 
 **Acceptance:** Home answers "what should I do today?" without scrolling; no
 metric appears twice; hybrid cards stay hidden when Hybrid training is off;
@@ -1931,6 +1938,43 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-11-30 — History reads in the right order, and a strength-only day stops claiming its run (UI review Slice 6).**
+  - **The defect:** opening a finished workout put a full-width filled
+    **"Repeat this workout"** above the date; the back control was an uppercase
+    blue pill; at 320 the session title ran under the `•••` menu; the 326px body
+    map pushed LIFTS below the fold; and a strength-only record of a hybrid day
+    was titled **"Push A + Easy Run"** with no run. The list's metrics were
+    already labelled and plural ("1 set · 525 kg · 58 min") by Slice 2, but at
+    320 the wrapped row read "1 set 525 kg 58 min" with no separators.
+  - **Hierarchy:** the sticky bar now names the destination (History) with a
+    44px chevron; the session title is the first content heading, followed by the
+    date, type badge, exercise summary, a quiet **Repeat · Share · Edit** action
+    row, the tabs, stats, LIFTS and a folded muscle map. `•••` keeps Save as
+    routine and Delete only. Repeat is still one tap.
+  - **Hybrid titles:** `strengthSessionTitle` drops only run-shaped segments
+    ("Intervals + Arms" → "Arms", "Lower A + Cardio" → "Lower A") when the
+    blueprint prescribes a run that the record did not log; a logged run keeps
+    the hybrid title, and a heavy-day "+" title ("Chest + Back") is untouched.
+  - **Layout:** at ≤380px the wrapped metric row gets `·` separators; the hero's
+    List | Calendar toggle wraps instead of escaping the card at 200%; recap stat
+    tiles use a `rem` minimum so 200% text yields fewer, wider tiles; a long
+    imported name lives in the content, never in the sticky bar.
+  - **Guards:** `tests/activities.test.js` pins the title rule (including a walk
+    that must not count as the run), `tests/session_recap.test.js` pins the
+    History options (title/actions/subtitle/folded map vs the finish recap), and
+    `history-browser-check` drives 390/320/200%, the long imported title, the
+    collapsed map, the action row and the metric separators; the share/edit/
+    repeat paths moved to the action row in `edit-saved-browser-check`.
+  - **Evidence:** `npm run verify` green (3,189 tests) and all 63 browser checks
+    pass; each local run had one 180 s timeout retry under the 3-worker pool (a
+    different check each time — finish-review, then theme-visibility). Both run
+    in ~18 s standalone and pass on retry: container contention, not a product
+    failure. Before/after at 390 dark/light, 320 dark, 200% and a long title.
+  - **Discovered:** at 200% the History search placeholder ellipsises (a hint,
+    not a value) and a very long session name occupies most of the first screen
+    in the content; both are honest and scroll, recorded for the type-scale
+    slice.
+  - Next: Slice 7 (cockpit noise).
 - **2026-11-30 — One definition of "done this week" (UI review Slice 5).**
   - **The defect:** the same moment read three ways. The review caught Home at
     "1 / 6 done", Plans at "0 of 6 sessions done this week" and Pulse at "1 of 1
@@ -1974,8 +2018,8 @@ reviewed core, Ladders/community.
     run, a hybrid day, a moved day, and 0/1/many planned days;
     `tests/weekly_review.test.js` pins the midweek/empty denominators,
     `tests/dashboard_model.test.js` the walk rule, `tests/home_today_card.test.js`
-    the four Today-card modalities and `tests/week_schedule.test.js` the shared
-    classifier. `home-today-browser-check` asserts both Home bases and that the
+    the four Today-card modalities, `tests/week_view.test.js` the Home recap
+    title and `tests/week_schedule.test.js` the shared classifier. `home-today-browser-check` asserts both Home bases and that the
     range is not clipped at 320/390/412;
     `plans-active-banner-browser-check` asserts the finished sentence.
   - **Evidence:** `npm run verify` green (3,184 tests) and all 63 browser checks
@@ -2178,22 +2222,5 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
   - **Evidence:** `npm run tap:map` green · 3,141 tests (+14) · typecheck · smoke.
   - Next: N1 (the screen contract) and EX0/EX1 (the exercise library, and the
     "500 exercises" cap that claims a 5,712-entry catalogue).
-
-- **2026-11-29 — N0a: every tap intent now has an owner.**
-  - **The gap:** 100 destination states and 367 tap intents with no single
-    declaration of where a tap goes. A Home insight silently jumped to
-    Recovery → Stats; 11 screens were reachable by no control; the retired
-    Hybrid Score screen still linked to itself.
-  - **One registry:** `js/navigation/destinations.js` declares every screen and
-    overlay (id, label, owner module, Back target, module gate, alias) and every
-    tap intent by category — navigate (31 fixed + 4 attribute-driven), sheet
-    (47), dismiss (46), destructive (15), external (29), mutate (195).
-  - **The ratchet:** `tests/destination_registry.test.js` reads source in both
-    directions (no undeclared control, no stale declaration), resolves every
-    observed `data-context`/`data-target`/`data-page`, checks parents, owners and
-    routes, and pins the 11 orphans in `DECLARED_ORPHANS` so the debt can only
-    shrink. A screen linking to itself is not an entry.
-  - **Evidence:** `npm run verify` green · 3,126 tests (+11).
-  - Next: N0b (the crawler) then N0c (the baseline), then EX0/EX1.
 
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 30 November 2026).

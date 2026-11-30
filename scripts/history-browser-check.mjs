@@ -66,7 +66,7 @@ const state = {
     },
     'arch:import:treadmill': {
       activationId: 'imported', programId: 'imported', sessionId: 'og_treadmill',
-      sessionTitle: 'Treadmill', source: 'csv-import',
+      sessionTitle: 'Treadmill threshold session on the river loop with a strong headwind', source: 'csv-import',
       dates: { tue: '2026-11-17' },
       lifts: { tue: {} },
       runSessions: { tue: [{ sessionId: 'run_treadmill', source: 'csv-import', localDate: '2026-11-17', dist: '5', time: '25:00' }] },
@@ -124,6 +124,11 @@ try {
   check(titles.some((t) => t.includes('Imported Lower')), 'imported strength title is not resolved');
   check(titles.some((t) => t.includes('Treadmill')), 'imported run title is missing');
   check((await page.locator('.activity-source-badge').count()) >= 2, 'import provenance badges are missing');
+  const lowerMetrics = await page.locator('.activity-history-row:has-text("Imported Lower") .activity-history-metrics').innerText();
+  check(/2 sets/.test(lowerMetrics) && /45 min/.test(lowerMetrics), `list metrics are labelled (${lowerMetrics.replace(/\n/g, ' · ')})`);
+  const back = page.locator('#activitiesBack');
+  check((await back.textContent()).trim() === '‹', 'the back control is not a chevron');
+  check((await back.getAttribute('aria-label')) === 'Close history', 'the back control has no accessible name');
 
   await page.selectOption('#historySourceFilter', 'imported');
   await page.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 3);
@@ -169,8 +174,7 @@ try {
 
   // Share the session itself, not only a PR. The card is drawn from the same
   // recap the detail shows, so its caption must name this activity.
-  await page.click('[data-action="toggle-activity-menu"]');
-  await page.click('[data-action="share-activity"]');
+  await page.click('.recap-actions [data-action="share-activity"]');
   await page.waitForFunction(() => window.__sharedFiles && window.__sharedFiles.length > 0);
   const shared = await page.evaluate(() => ({
     name: window.__sharedFiles[0].name,
@@ -192,8 +196,35 @@ try {
   await page.fill('#historySearchInput', 'Imported Lower');
   await page.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 1);
   await page.click('#activitiesContent .activity-history-row:has-text("Imported Lower")');
-  await page.waitForSelector('.activity-repeat');
-  await page.click('.activity-repeat');
+  await page.waitForSelector('.recap-actions');
+  check(await page.locator('.activity-repeat').count() === 0, 'the old filled Repeat button is still present');
+  check((await page.locator('.recap-actions [data-action="copy-past-workout"]').count()) === 1, 'Repeat is not in the quiet action row');
+  check((await page.locator('.recap-actions [data-action="share-activity"]').count()) === 1, 'Share is not in the quiet action row');
+  check((await page.locator('.recap-actions [data-action="edit-activity"]').count()) === 1, 'Edit is not in the quiet action row');
+  const hierarchy = await page.evaluate(() => {
+    const date = document.querySelector('.recap-date');
+    const actions = document.querySelector('.recap-actions');
+    const tabs = document.querySelector('.recap-tabbar');
+    const lifts = document.querySelector('.recap-lift');
+    const fold = document.querySelector('.recap-map-fold');
+    return {
+      dateBeforeActions: !!(date && actions && (date.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      actionsBeforeTabs: !!(actions && tabs && (actions.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      liftsBeforeMap: !!(lifts && fold && (lifts.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      mapClosed: !!fold && fold.open === false,
+      mapSvgs: fold?.querySelectorAll('.session-map svg').length || 0,
+      summaryHeight: Math.round(fold?.querySelector('summary')?.getBoundingClientRect().height || 0),
+    };
+  });
+  check(hierarchy.dateBeforeActions, 'the action row is not below the date');
+  check(hierarchy.actionsBeforeTabs, 'the action row is not above the tabs');
+  check(hierarchy.liftsBeforeMap, 'LIFTS does not come before the muscle map');
+  check(hierarchy.mapClosed, 'the History muscle map is not collapsed by default');
+  check(hierarchy.mapSvgs === 2, `the folded map does not hold both views (${hierarchy.mapSvgs})`);
+  check(hierarchy.summaryHeight >= 44, `the map disclosure is ${hierarchy.summaryHeight}px, under 44px`);
+  await page.click('.recap-map-fold > summary');
+  check(await page.locator('.recap-map-fold .session-map').isVisible(), 'opening the map does not reveal it');
+  await page.click('.recap-actions [data-action="copy-past-workout"]');
   await page.waitForSelector('#trainCockpit:not([hidden])');
   const copied = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
@@ -281,6 +312,161 @@ try {
       check(await p.isVisible('#activitiesScreen'), 'Cancel leaves the athlete in History');
     }
     await g3.close();
+  }
+
+  // ── 320px: the chevron, title and ••• share one row; metrics separate ────
+  {
+    const small = await createBrowserContext(browser, { viewport: { width: 320, height: 844 } });
+    await small.addInitScript((seed) => localStorage.setItem('hybrid_engine_v2_state', JSON.stringify(seed)), state);
+    const p = await small.newPage();
+    const smallErrors = [];
+    p.on('pageerror', (error) => smallErrors.push(error.message));
+    await p.goto(BASE, { waitUntil: 'networkidle' });
+    await p.click('#homeQuickActions [data-action="open-activities"]');
+    await p.waitForSelector('.activity-history-row');
+    const list = await p.evaluate(() => {
+      const back = document.getElementById('activitiesBack')?.getBoundingClientRect();
+      const title = document.getElementById('activitiesTitle')?.getBoundingClientRect();
+      const toggle = document.querySelector('.history-view-toggle')?.getBoundingClientRect();
+      const hero = document.querySelector('.activity-history-hero')?.getBoundingClientRect();
+      return {
+        back: { w: back?.width || 0, h: back?.height || 0, right: back?.right || 0 },
+        titleLeft: title?.left || 0,
+        titleRight: title?.right || 0,
+        toggleRight: toggle?.right || 0,
+        heroRight: hero?.right || 0,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    check(list.back.w === 44 && list.back.h === 44, `320 back control is ${list.back.w}×${list.back.h}`);
+    check(list.back.right <= list.titleLeft + 1, '320 back control overlaps the title');
+    check(list.toggleRight <= list.heroRight + 1, '320 view toggle escapes the hero card');
+    check(!list.overflow, '320 History has horizontal page overflow');
+    // The separator is a CSS ::before (the same spans stack vertically at 390,
+    // where a leading dot would be noise), so read the rendered pseudo-element.
+    const metrics = p.locator('.activity-history-row:has-text("Push A") .activity-history-metrics');
+    const metricCount = await metrics.locator('span').count();
+    const separators = await metrics.locator('span').evaluateAll((spans) => spans.slice(1)
+      .map((span) => getComputedStyle(span, '::before').content));
+    check(metricCount >= 2, '320 row lost its metrics');
+    check(separators.every((content) => content.includes('·')), `320 metrics are not separated (${separators.join(' ')})`);
+
+    await p.click('.activity-history-row:has-text("Push A")');
+    await p.waitForSelector('.recap-actions');
+    const detail = await p.evaluate(() => {
+      const barTitle = document.getElementById('activitiesTitle')?.getBoundingClientRect();
+      const menu = document.querySelector('#activitiesHeaderActions .activity-menu-btn')?.getBoundingClientRect();
+      const contentTitle = document.querySelector('.recap-title')?.getBoundingClientRect();
+      const actions = [...document.querySelectorAll('.recap-actions button')];
+      const lifts = document.querySelector('.recap-lift');
+      const fold = document.querySelector('.recap-map-fold');
+      return {
+        barTitleText: document.getElementById('activitiesTitle')?.textContent || '',
+        barTitleRight: barTitle?.right || 0,
+        barTitleHeight: barTitle?.height || 0,
+        menuLeft: menu?.left || innerWidth,
+        contentTitleText: document.querySelector('.recap-title')?.textContent || '',
+        contentTitleRight: contentTitle?.right || 0,
+        actionHeights: actions.map((button) => Math.round(button.getBoundingClientRect().height)),
+        actionsRight: Math.max(0, ...actions.map((button) => button.getBoundingClientRect().right)),
+        liftsBeforeMap: !!(lifts && fold && (lifts.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING)),
+        mapClosed: !!fold && fold.open === false,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    check(detail.barTitleText === 'History', `320 bar is not the destination name (${detail.barTitleText})`);
+    check(detail.barTitleRight <= detail.menuLeft + 1, '320 bar title runs under the menu');
+    check(detail.barTitleHeight <= 24, `320 bar title grew to ${detail.barTitleHeight}px`);
+    check(/Push A/.test(detail.contentTitleText), '320 detail lost the session title');
+    check(detail.contentTitleRight <= 320, `320 session title escapes the viewport (${detail.contentTitleRight})`);
+    check(detail.actionHeights.every((height) => height >= 44), `320 action row has a target under 44px (${detail.actionHeights.join(', ')})`);
+    check(detail.actionsRight <= 320, `320 action row escapes the viewport (${detail.actionsRight})`);
+    check(detail.liftsBeforeMap && detail.mapClosed, '320 LIFTS/map order is wrong');
+    check(!detail.overflow, '320 History detail has horizontal page overflow');
+
+    // A long imported name lives in the content, not in the sticky bar.
+    await p.click('#activitiesBack');
+    await p.waitForSelector('.activity-history-row');
+    await p.click('.activity-history-row:has-text("Treadmill")');
+    await p.waitForSelector('.recap-title');
+    const longTitle = await p.evaluate(() => {
+      const bar = document.getElementById('activitiesTitle')?.getBoundingClientRect();
+      const content = document.querySelector('.recap-title')?.getBoundingClientRect();
+      return {
+        barHeight: bar?.height || 0,
+        contentText: document.querySelector('.recap-title')?.textContent || '',
+        contentRight: content?.right || 0,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    check(/Treadmill threshold/.test(longTitle.contentText), '320 long session title is missing from the content');
+    check(longTitle.barHeight <= 24, `320 long title grew the sticky bar to ${longTitle.barHeight}px`);
+    check(longTitle.contentRight <= 320 && !longTitle.overflow, '320 long session title overflows');
+    check(smallErrors.length === 0, `320 page errors: ${smallErrors.join(' | ')}`);
+    await small.close();
+  }
+
+  // ── 200% text: the hero wraps instead of clipping; the detail still fits ──
+  {
+    const zoom = await createBrowserContext(browser, { viewport: { width: 390, height: 844 } });
+    await zoom.addInitScript((seed) => localStorage.setItem('hybrid_engine_v2_state', JSON.stringify(seed)), state);
+    const p = await zoom.newPage();
+    const zoomErrors = [];
+    p.on('pageerror', (error) => zoomErrors.push(error.message));
+    await p.goto(BASE, { waitUntil: 'networkidle' });
+    await p.click('#homeQuickActions [data-action="open-activities"]');
+    await p.waitForSelector('.activity-history-row');
+    await p.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await p.waitForTimeout(300);
+    const hero = await p.evaluate(() => {
+      const toggle = document.querySelector('.history-view-toggle')?.getBoundingClientRect();
+      const hero = document.querySelector('.activity-history-hero')?.getBoundingClientRect();
+      return {
+        toggleRight: toggle?.right || 0,
+        heroRight: hero?.right || 0,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    check(hero.toggleRight <= hero.heroRight + 1, '200% view toggle escapes the hero card');
+    check(!hero.overflow, '200% History has horizontal page overflow');
+    await p.click('.activity-history-row:has-text("Push A")');
+    await p.waitForSelector('.recap-actions');
+    const detail = await p.evaluate(() => {
+      const barTitle = document.getElementById('activitiesTitle')?.getBoundingClientRect();
+      const menu = document.querySelector('#activitiesHeaderActions .activity-menu-btn')?.getBoundingClientRect();
+      const contentTitle = document.querySelector('.recap-title')?.getBoundingClientRect();
+      const actions = [...document.querySelectorAll('.recap-actions button')];
+      return {
+        barTitleRight: barTitle?.right || 0,
+        barTitleHeight: barTitle?.height || 0,
+        menuLeft: menu?.left || innerWidth,
+        contentTitleRight: contentTitle?.right || 0,
+        actionsRight: Math.max(0, ...actions.map((button) => button.getBoundingClientRect().right)),
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    check(detail.barTitleRight <= detail.menuLeft + 1, '200% bar title runs under the menu');
+    check(detail.barTitleHeight <= 44, `200% bar title grew to ${detail.barTitleHeight}px`);
+    check(detail.contentTitleRight <= 390, `200% session title escapes the viewport (${detail.contentTitleRight})`);
+    check(detail.actionsRight <= 390, `200% action row escapes the viewport (${detail.actionsRight})`);
+    check(!detail.overflow, '200% History detail has horizontal page overflow');
+    await p.click('#activitiesBack');
+    await p.waitForSelector('.activity-history-row');
+    await p.click('.activity-history-row:has-text("Treadmill")');
+    await p.waitForSelector('.recap-title');
+    const longTitle = await p.evaluate(() => {
+      const bar = document.getElementById('activitiesTitle')?.getBoundingClientRect();
+      const content = document.querySelector('.recap-title')?.getBoundingClientRect();
+      return {
+        barHeight: bar?.height || 0,
+        contentRight: content?.right || 0,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    check(longTitle.barHeight <= 44, `200% long title grew the sticky bar to ${longTitle.barHeight}px`);
+    check(longTitle.contentRight <= 390 && !longTitle.overflow, '200% long session title overflows');
+    check(zoomErrors.length === 0, `200% page errors: ${zoomErrors.join(' | ')}`);
+    await zoom.close();
   }
 
   check(errors.length === 0, `page errors: ${errors.join(' | ')}`);

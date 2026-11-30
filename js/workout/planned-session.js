@@ -43,3 +43,28 @@ export function classifyPlannedSession(blueprint) {
       : 'Rest Day',
   };
 }
+
+// A hybrid programme names the day's run in its title ("Push A + Easy Run").
+// A strength-only record must not claim that run (docs/UI_REVIEW.md B4): if the
+// blueprint prescribes a run and none was logged, drop the run-shaped segments
+// of the title. The separator is the plan author's, not ours; a title with no
+// separator is already strength-only and is left alone.
+// Deliberately conservative: "row" and a bare "long" can be a lift/muscle
+// (Barbell Row, Long Head), so only unambiguous run/cardio words are dropped.
+const RUN_TITLE_SEGMENT = /\b(run|running|jog|jogging|cardio|conditioning|interval|intervals|tempo|hiit|race|station|stations|ski|erg|zone)\b|\blong\s+(?:run|effort)\b|\b\d+\s*k(?:m)?\b/i;
+
+/**
+ * @param {string|null|undefined} title
+ * @param {any} blueprint program.days[day]
+ * @param {boolean} runLogged whether a real (non-walk) run is stored for the day
+ */
+export function strengthSessionTitle(title, blueprint, runLogged) {
+  const text = String(title || '').trim();
+  if (!text) return '';
+  const planned = classifyPlannedSession(blueprint);
+  if (!planned.hasGym || !planned.hasRun || runLogged) return text;
+  const parts = text.split(/\s*(?:\+|&|\/|—|–)\s*/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2) return text;
+  const kept = parts.filter((part) => !RUN_TITLE_SEGMENT.test(part));
+  return kept.length ? kept.join(' + ') : '';
+}
