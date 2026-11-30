@@ -141,7 +141,7 @@ function trendsHTML(explorer) {
   const unit = explorer.unit;
   const percent = explorer.percent;
   const latest = explorer.latest;
-  const valueText = latest ? `${latest.value.toFixed(1)}${percent ? '%' : ''}` : '—';
+  const valueText = latest ? `${latest.value.toFixed(1)}${percent ? '%' : ` ${unit}`}` : '—';
   const deltaText = explorer.delta == null
     ? (latest ? 'First reading' : 'No readings yet')
     : `${explorer.delta > 0 ? '+' : ''}${explorer.delta.toFixed(1)}${percent ? ' pp' : ` ${unit}`}`

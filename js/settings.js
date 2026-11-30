@@ -16,6 +16,7 @@ import {
   clearRestTimerPersistence,
 } from './timers.js';
 import { todayKey, startOfProgramWeek } from './dates.js';
+import { formatCount } from './util.js';
 import { releaseWorkoutWakeLock } from './workout/keep-awake.js';
 import { parseWorkoutCsv, applyWorkoutCsvImport, CSV_IMPORT_LIMITS, decodeCsvBytes } from './portability/import-workout-csv.js';
 import { moduleEnabled, setModuleEnabled, applyModuleVisibility, hybridTrainingEnabled, setHybridTraining } from './modules.js';
@@ -2134,7 +2135,7 @@ function _syncHealthConnectUI() {
   if (connectBtn) connectBtn.textContent = connected ? 'Disconnect' : 'Connect';
   if (syncNowBtn) syncNowBtn.style.display = connected ? 'block' : 'none';
   if (dataTypes) dataTypes.style.opacity = connected ? '1' : '0.45';
-  if (stepGoalInput) stepGoalInput.value = hc.stepGoal || 10000;
+  if (stepGoalInput) stepGoalInput.value = formatCount(hc.stepGoal || 10000);
   if (noteEl) noteEl.style.display = connected ? 'none' : 'block';
 
   // Sync-field toggles + honest per-field status, driven by the supported-field
@@ -2237,12 +2238,19 @@ export async function hcSyncNow() {
 }
 
 export function saveStepGoal() {
-  const val = parseInt(document.getElementById('settingsStepGoal')?.value, 10);
-  if (isNaN(val) || val < 1000) return;
+  const input = document.getElementById('settingsStepGoal');
+  // The field shows "10,000" (a grouped value a person can read); accept the
+  // separators and digits only, and keep the stored value a plain number.
+  const val = parseInt(String(input?.value || '').replace(/[^\d]/g, ''), 10);
+  if (!Number.isFinite(val) || val < 1000 || val > 50000) {
+    if (input) input.value = formatCount(_getState()?.healthConnect?.stepGoal || 10000);
+    return;
+  }
   const appState = _getState();
   appState.healthConnect.stepGoal = val;
+  if (input) input.value = formatCount(val);
   saveStateToLocalStorage(true);
-  showToast(`Step goal: ${val.toLocaleString()}`);
+  showToast(`Step goal: ${formatCount(val)}`);
 }
 
 export function hcToggleSyncField(field, enabled) {

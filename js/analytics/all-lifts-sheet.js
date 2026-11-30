@@ -11,6 +11,7 @@
 // The model is owned by `exercises-summary.js`; this module never re-derives a
 // metric, it renders and filters the rows it is given.
 // =============================================================================
+import { plural } from '../util.js';
 import { openManagedModal, closeManagedModal } from '../ui/modal-stack.js';
 import { escapeHtml } from '../util.js';
 import { formatDayMonthShort } from '../dates.js';
@@ -124,7 +125,7 @@ export function openAllLiftsSheet() {
     if (list) list.innerHTML = allLiftsListHTML(rows, unit);
     if (count) {
       count.textContent = search?.value
-        ? `${rows.length} of ${model.rows.length} lifts`
+        ? `${rows.length} of ${model.rows.length} ${plural(model.rows.length, 'lift')}`
         : `${model.rows.length} lifts · ${model.range?.spanLabel || 'selected period'}`;
     }
   };

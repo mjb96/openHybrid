@@ -4,6 +4,7 @@
 // Extracted from athlete-profile.js. No module state: every function takes
 // the data it needs (state / days) as parameters.
 // =============================================================================
+import { plural } from './util.js';
 import { getCatalogEntry } from './programs/catalog.js';
 import { allLiftsStats } from './metrics/metrics-strength.js';
 import { isValidWorkingSet, setVolume } from './set-utils.js';
@@ -674,7 +675,7 @@ export function _completionRow(completion) {
       </div>
       <div class="profile-completion-info">
         <div class="profile-completion-name">${catalog.name}</div>
-        <div class="profile-completion-meta">${completion.weeksCompleted ? `${completion.weeksCompleted} weeks` : ''}${date ? ` · ${date}` : ''}</div>
+        <div class="profile-completion-meta">${completion.weeksCompleted ? `${completion.weeksCompleted} ${plural(completion.weeksCompleted, 'week')}` : ''}${date ? ` · ${date}` : ''}</div>
       </div>
       <span class="profile-completion-badge">✓</span>
     </div>

@@ -57,7 +57,7 @@ export function blockReviewHTML(model, { unit = 'kg', deload = null } = {}) {
   return `<section class="pg-block" aria-labelledby="blockReviewTitle">
     <div class="pg-block__head">
       <div>
-        <p class="pg-block__eyebrow" id="blockReviewTitle">Block review</p>
+        <h2 class="pg-block__eyebrow" id="blockReviewTitle">Block Review</h2>
         <p class="pg-block__range">${esc(model.label)} · last ${model.weeks} completed weeks</p>
       </div>
       <span class="pg-block__status pg-block__status--${status.tone}">${esc(status.label)}</span>
@@ -88,10 +88,10 @@ export function renderBlockReview(state) {
     const editable = Array.isArray(state?.customPrograms)
       && state.customPrograms.some((entry) => entry?.id === program?.id);
     host.innerHTML = model.hasData
-      ? `<h2 class="section-header mt-2">Block Review</h2>${blockReviewHTML(model, {
+      ? blockReviewHTML(model, {
         unit: weightUnitOf(state),
         deload: { editable },
-      })}`
+      })
       : '<h2 class="section-header mt-2">Block Review</h2><p class="pg-band__sub">Finish a few strength sessions and the last four weeks will be reviewed here.</p>';
     host.hidden = false;
     return true;

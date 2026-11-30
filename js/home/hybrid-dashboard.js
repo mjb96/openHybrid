@@ -23,7 +23,7 @@ import { runDaySummary, splitEnduranceSessions } from '../state/run-sessions.js'
 import { daysBetween, localDayKey, todayKey } from '../dates.js';
 import { formatRunDistance, formatRunPace } from '../workout/run-units.js';
 import { formatWeight, parsePaceSeconds, weightUnitOf } from '../analytics/utils.js';
-import { escapeHtml } from '../util.js';
+import { escapeHtml, plural } from '../util.js';
 import { moduleEnabled } from '../modules.js';
 
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -216,12 +216,13 @@ export function strengthCardHTML(model) {
   const unit = model.units.weight;
   const volume = s.hasWork ? formatWeight(s.volumeKg, unit, { decimals: 0 }) : '—';
   const count = s.hasWork
-    ? `${s.sessions} session${s.sessions === 1 ? '' : 's'} · ${s.sets} working set${s.sets === 1 ? '' : 's'}`
+    ? `${s.sessions} ${plural(s.sessions, 'session')} · ${s.sets} ${plural(s.sets, 'working set')}`
     : 'No working sets yet this week';
-  const detail = s.topChange && s.topChange.deltaKg
-    ? `${s.topChange.exerciseName} e1RM ${s.topChange.deltaKg > 0 ? '+' : ''}${s.topChange.deltaKg} ${unit}`
+  const deltaKg = Math.abs(Number(s.topChange?.deltaKg) || 0);
+  const detail = s.topChange && deltaKg >= 0.05
+    ? `${s.topChange.exerciseName} e1RM ${s.topChange.deltaKg > 0 ? '+' : '-'}${formatWeight(deltaKg, unit, { decimals: 1 })}`
     : '';
-  const prLine = s.prCount > 0 ? `${s.prCount} PR${s.prCount === 1 ? '' : 's'} this week` : '';
+  const prLine = s.prCount > 0 ? `${s.prCount} ${plural(s.prCount, 'PR')} this week` : '';
 
   return `<article class="card-dark home-hy home-hy__mini">
     <button type="button" class="home-hy__mini-body" data-action="open-analytics" data-context="hub" data-scroll-target="band-exercises">
@@ -247,7 +248,7 @@ export function enduranceCardHTML(model) {
   // Never claim a measured VO2 max: the app has no VO2 max source, only an
   // estimate derived from recent efforts (or the athlete's own threshold pace).
   const aerobic = e.aerobic
-    ? `<span class="home-hy__sub" title="Estimated from your best recent run — not a measured VO₂ max.">Aerobic ${Math.round(e.aerobic.vdot)}${e.aerobic.source === 'estimated' ? ' (est.)' : ''}</span>`
+    ? `<span class="home-hy__sub" title="Estimated from your best recent run — not a measured VO₂ max.">Aerobic ${Math.round(e.aerobic.vdot)} (est.)</span>`
     : '';
 
   return `<article class="card-dark home-hy home-hy__mini">

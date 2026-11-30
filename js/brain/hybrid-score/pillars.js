@@ -275,7 +275,7 @@ export function endurancePillar(model, state, days, level) {
   if (pacePct != null && pacePct <= -1) signals.push(`pace improving ${Math.abs(pacePct).toFixed(0)}%`);
   else if (pacePct != null && pacePct >= 1) signals.push('pace slowing');
   if (distPct != null && distPct >= 5) signals.push('running volume rising');
-  if (vdot) signals.push(`VDOT ~${vdot.toFixed(0)}`);
+  if (vdot) signals.push(`VDOT ~${vdot.toFixed(0)} (est.)`);
   if (!signals.length) signals.push('aerobic base building');
   return { score: round(score), signals };
 }

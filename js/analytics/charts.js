@@ -527,7 +527,7 @@ export function siteTrendHTML(points, options = {}) {
   const percent = Boolean(options.percent);
   const unit = percent ? '%' : (options.unit || 'cm');
   const formatValue = (value) => (percent ? `${value.toFixed(1)}%` : `${value.toFixed(1)} ${unit}`);
-  const formatAxis = (value) => (percent ? `${value.toFixed(1)}%` : value.toFixed(1));
+  const formatAxis = (value) => (percent ? `${value.toFixed(1)}%` : `${value.toFixed(1)} ${unit}`);
   const readings = (Array.isArray(points) ? points : [])
     .filter((point) => point && typeof point.date === 'string' && Number.isFinite(Number(point.value)))
     .map((point) => ({ date: point.date, value: Number(point.value) }))

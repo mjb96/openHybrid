@@ -5,7 +5,7 @@
 | Slice | Scope | Status | PR |
 | --- | --- | --- | --- |
 | 1 | Settings clipping + text-fit guard (review #2, F4) | DONE | #443 |
-| 2 | Copy/format quick wins | TODO | — |
+| 2 | Copy/format quick wins | DONE | #444 |
 | 3 | Rest timer vs toast (review #1) | TODO | — |
 | 4 | Home safety card + Today card (review #3) | TODO | — |
 | 5 | One definition of "done this week" (review #4, F5) | TODO | — |
@@ -249,4 +249,9 @@ Defects found while implementing the slices are recorded here with evidence, and
 - **History and evidence rows truncate titles with no detail for the name.** `.activity-history-sub` (`css/styles.css:9752`), `.an-evidence-row__title` (`css/analytics.css:1979`) and `.metric-evidence-row__main strong` (`css/analytics.css:1974`) clip the exercise list / session title. History detail owns the full data, so these are previews, but Slice 6 must not leave a name clipped in the list itself.
 - **The per-set plate/unit hint can be clipped.** `.set-entry small` is `nowrap` + ellipsis (`css/styles.css:10216`); at 320 a "20 / side" hint next to a wide weight field can lose characters. Slice 12 owns the in-field plate build and must keep the hint readable.
 - **The Settings home pack is not the only truncated row pattern.** A full `text-overflow`/`-webkit-line-clamp` inventory across `css/*.css` classified 96 declarations: 3 were the Settings defects fixed here, ~60 are numeric/chart/badge labels where `nowrap` is correct, and the rest are single-line previews with a detail route (listed above). They are not fixed in Slice 1.
+
+### Slice 2 (copy/format)
+
+- **The hybrid balance can contradict its own cards.** A week with a timed but unrated strength session (58 min, no RPE) and a rated run renders **"Strength time missing / 0% Strength / 100% Endurance"** while the Strength card beside it says `525 kg`, `1 working set` and the History row says `58 min`. `dayTrainingLoad` requires `gymRpe > 0` for the strength sRPE, and `buildHybridBalance` chooses the sRPE currency globally when *any* RPE exists, so the timed strength side is dropped instead of falling back to its measured minutes. Evidence: `after-02/390-dark-home-hybrid.png`; `js/metrics/training-load.js` (`dayTrainingLoad`), `js/analytics/hybrid-balance.js` (basis selection). Not fixed in Slice 2.
+- **The selected measurement range paints a second outline.** On the Measures trend, the selected `All` chip shows the chip border plus a larger outer ring (visible in both dark and light). Evidence: `after-02/390-dark-measures.png`, `after-02/390-light-measures.png`; the range bar component/CSS. It reads as a focus state that never clears. Not fixed in Slice 2.
 

@@ -6825,3 +6825,15 @@ Older entries: `docs/ROADMAP_ARCHIVE.md`.
   - Evidence: `npm test` 3,024 · `typecheck` · `smoke`; `browser:verify` at
     320/390/412 light+dark for every UI slice (each PR green before merge).
     Matrix rows HM8–HM16 carry their own evidence lines.
+
+- **2026-11-29 — H4 close-out: docs and decisions match the product.**
+  - **Corrected stale claims:** PG5 (all-lifts) and PG6 (Records) are shipped and
+    P-F3 is resolved; A4's rep-range/effort mix lives in the Strength detail
+    (`#strengthMixSection`), not the Main exercises band.
+  - **Recorded superseded decisions:** the old plan's “Recovery keeps its footer
+    link” is impossible without the footer, so it is now the today-scoped
+    Readiness band (PG10); the Measures footer note is replaced by the Body band +
+    Customize routes and the body-fat trend link.
+  - **Ratchets:** the no-paywall scan now covers `analytics/range-summary.js`.
+  - Evidence: `npm run verify` green; the browser suite covers the new surfaces.
+  - Next: H4 is feature-complete for this audit; H5 strength coaching is queued.

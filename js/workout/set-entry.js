@@ -25,6 +25,7 @@
 //
 // PURE. No DOM, no state mutation.
 // =============================================================================
+import { plural } from '../util.js';
 import {
   SET_MODE, formatDistance, formatDuration, isWarmupSet, parseDuration, setModeOf,
 } from '../set-utils.js';
@@ -212,7 +213,7 @@ export function previousSetLabel(previousSet, unit = 'kg') {
   const weightPart = hasWeight ? `${trimNumber(weight)}${unit}` : '';
   const text = weightPart && value ? `${weightPart} × ${value}`
     : weightPart ? weightPart
-    : mode === SET_MODE.REPS ? `${value} reps` : value;
+    : mode === SET_MODE.REPS ? `${value} ${plural(value, 'rep')}` : value;
 
   return { text: `Last ${text}`, label: `Last time: ${text}` };
 }

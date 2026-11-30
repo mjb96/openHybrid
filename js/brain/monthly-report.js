@@ -8,6 +8,7 @@
 // direction, fitness (CTL) trend, consistency, and the top projection. Pure;
 // reportToText() renders share/notification copy.
 // =============================================================================
+import { plural } from '../util.js';
 import { computeDashboardModel } from '../home/dashboard-model.js';
 import { forEachLoggedDay } from '../analytics/logged-days.js';
 import { buildPredictions, topPredictionLine } from './predictions.js';
@@ -205,7 +206,7 @@ export function reportToText(r, distUnit = 'km', weightUnit = 'kg') {
   if (!r.hasData) return `Your ${windowWord} report will build as you train.`;
   const dist = distUnit === 'mi' ? `${Math.round(r.totals.distanceKm * 0.621371)} mi` : `${r.totals.distanceKm} km`;
   const volumeText = `${Math.round(fromCanonicalWeight(r.totals.volume, weightUnit) ?? 0).toLocaleString('en-AU')} ${weightUnit}`;
-  const bits = [`${r.totals.sessions} sessions`, volumeText, dist];
+  const bits = [`${r.totals.sessions} ${plural(r.totals.sessions, 'session')}`, volumeText, dist];
   const label = r.window?.label || windowLabel(span);
   const comparisonWord = r.window?.comparisonLabel || `prior ${r.window?.comparisonWord || 'month'}`;
   let txt = `${label} on openHybrid: ${bits.join(' · ')}.`;

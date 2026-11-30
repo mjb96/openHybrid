@@ -17,7 +17,7 @@ import { muscleHeatmapHTML } from './body-heatmap.js';
 import { sessionSummaryHTML, countPrLifts } from './session-summary.js';
 import { splitEnduranceSessions } from '../state/run-sessions.js';
 import { escapeHtml } from '../util.js';
-import { parseStrengthDurationSeconds } from '../strength/duration.js';
+import { formatDurationLong, parseStrengthDurationSeconds } from '../strength/duration.js';
 import { fromCanonicalWeight } from '../metrics/weight-unit.js';
 
 /** How many weeks before the current one the Home rail can show. */
@@ -79,13 +79,7 @@ function rangeLabel(startISO) {
 function durationFromSlots(slots) {
   let seconds = 0;
   for (const slot of slots) seconds += parseStrengthDurationSeconds(slot?.gymStats?.time);
-  if (!(seconds > 0)) return '';
-  if (seconds < 60) return `${seconds} s`;
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest ? `${hours} hr ${rest} min` : `${hours} hr`;
+  return formatDurationLong(seconds);
 }
 
 /**

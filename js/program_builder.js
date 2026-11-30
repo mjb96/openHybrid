@@ -3,6 +3,7 @@
 // v1 bare-string exercise shape; the deeper per-exercise prescription contract
 // remains R20. This surface only exposes behaviour the workout engine supports.
 
+import { plural } from './util.js';
 import {
   saveStateToLocalStorage, getProgramById, appState, reconcileActiveProgramEdits,
 } from './state.js';
@@ -252,7 +253,7 @@ function renderPlanScreen(program) {
     const meta = item.training
       ? [
         item.lifts ? `${item.lifts} exercise${item.lifts === 1 ? '' : 's'}` : '',
-        sets ? `${sets} sets` : '',
+        sets ? `${sets} ${plural(sets, 'set')}` : '',
         item.hasRun ? 'run' : '',
       ].filter(Boolean).join(' · ')
       : 'Rest day';

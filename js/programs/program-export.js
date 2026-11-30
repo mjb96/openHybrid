@@ -14,6 +14,7 @@
 // It never touches the DOM, clipboard, or app state, so it is fully unit-testable.
 // =============================================================================
 
+import { plural } from '../util.js';
 import { liftTarget } from '../engine.js';
 import { getWeekModifier } from '../schema.js';
 import { DIFFICULTY_LABELS } from './catalog.js';
@@ -162,7 +163,7 @@ function repsLabel(reps) {
   const value = reps == null ? '' : String(reps).trim();
   if (!value) return '';
   if (/^max/i.test(value)) return value; // "max reps"
-  return `${value} reps`;
+  return `${value} ${plural(value, 'rep')}`;
 }
 
 function formatLiftLine(index, name, target) {

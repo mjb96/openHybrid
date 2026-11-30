@@ -27,7 +27,7 @@ function modelWith(checks = []) {
 test('the review states the period, totals, status and top lift', () => {
   const html = blockReviewHTML(modelWith(), { unit: 'kg' });
   assert.match(html, /class="pg-block"/);
-  assert.match(html, /Block review/);
+  assert.match(html, /Block Review/);
   assert.match(html, /26 Oct – 22 Nov 2026/);
   assert.match(html, /On track/);
   assert.match(html, /sessions/);

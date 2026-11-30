@@ -25,6 +25,7 @@
 // day-template model, so we never fabricate a per-week distance progression —
 // running progression is expressed through the phase labels the program carries.
 // =============================================================================
+import { plural } from '../util.js';
 import { getWeekModifier } from '../schema.js';
 import { liftTarget } from '../engine.js';
 import { buildProgramTimeline, classifyWeek } from './timeline.js';
@@ -79,7 +80,7 @@ export function buildWeekSchedule(program, week = 1) {
           if (Number.isFinite(s)) totalSets += s;
         }
         parts.push(`${lifts.length} exercise${lifts.length !== 1 ? 's' : ''}`);
-        if (totalSets > 0) parts.push(`${totalSets} working sets`);
+        if (totalSets > 0) parts.push(`${totalSets} ${plural(totalSets, 'working set')}`);
       }
       if (hasRun) parts.push(String(day.runs).trim());
       summary = parts.join(' · ') || 'Session details unavailable';
@@ -106,9 +107,9 @@ function phaseSpec(rows, hasLifts) {
   if (sets.size === 1 && reps.size === 1) {
     const s = rows[0].sets, r = rows[0].reps;
     if (s != null && r != null) return `${s} × ${r}`;
-    if (s != null) return `${s} sets`;
+    if (s != null) return `${s} ${plural(s, 'set')}`;
   } else if (sets.size === 1 && rows[0].sets != null) {
-    return `${rows[0].sets} sets`;
+    return `${rows[0].sets} ${plural(rows[0].sets, 'set')}`;
   }
   return '';
 }

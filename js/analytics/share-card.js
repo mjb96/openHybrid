@@ -9,6 +9,7 @@
 // takes a finished canvas, and re-drawing each chart for an image would be a
 // second implementation of every band. The card states each band's headline.
 // =============================================================================
+import { plural } from '../util.js';
 import { shareImageCanvas } from '../brain/pr-share.js';
 import { formatVolume, weightUnitOf } from './utils.js';
 import { formatRunDistance } from '../workout/run-units.js';
@@ -53,18 +54,18 @@ export function progressShareRows(dashboard, state) {
     // has no number to share. "undefined %" in a shared image is fabricated.
     if (!model.hasData) continue;
     if (band.id === 'pulse') {
-      rows.push({ bandId: 'pulse', value: `${model.sessions || 0} sessions`, note: `${model.streakWeeks || 0}-week streak` });
+      rows.push({ bandId: 'pulse', value: `${model.sessions || 0} ${plural(model.sessions || 0, 'session')}`, note: `${model.streakWeeks || 0}-week streak` });
     } else if (band.id === 'balance') {
       rows.push({ bandId: 'balance', value: `${model.strengthSharePct}% strength`, note: `${model.enduranceSharePct}% endurance` });
     } else if (band.id === 'muscles') {
-      rows.push({ bandId: 'muscles', value: `${model.totalSets} sets`, note: `${model.muscles?.length || 0} muscles` });
+      rows.push({ bandId: 'muscles', value: `${model.totalSets} ${plural(model.totalSets, 'set')}`, note: `${model.muscles?.length || 0} ${plural(model.muscles?.length || 0, 'muscle')}` });
     } else if (band.id === 'exercises') {
       rows.push({ bandId: 'exercises', value: `${model.rows?.length || 0} exercises`, note: model.rows?.[0]?.lift || '' });
     } else if (band.id === 'endurance') {
       rows.push({
         bandId: 'endurance',
         value: `${formatRunDistance(model.runKm, distanceUnit)} run`,
-        note: `${model.runs} runs`,
+        note: `${model.runs} ${plural(model.runs, 'run')}`,
       });
     } else if (band.id === 'body') {
       // The band model stores kilograms; an image the athlete shares must not

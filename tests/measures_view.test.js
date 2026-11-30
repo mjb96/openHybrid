@@ -130,7 +130,7 @@ test('units come from state, never from a literal in the view', () => {
 test('the explorer renders one site, its range and the shared chart', () => {
   const html = measuresHTML(model(), { explorer: explorer() });
   assert.match(html, /class="ms-trend"/);
-  assert.match(html, /class="ms-trend__value">82\.0</);
+  assert.match(html, /class="ms-trend__value">82\.0 cm</);
   assert.match(html, /-2\.0 cm since 1 Oct 2026/);
   assert.match(html, /data-ms-site/);
   assert.match(html, /<option value="waist" selected>Waist<\/option>/);

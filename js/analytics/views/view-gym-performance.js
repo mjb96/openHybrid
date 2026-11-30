@@ -1,4 +1,5 @@
 // @ts-check
+import { plural } from '../../util.js';
 import {
   buildGymPerformance,
   GYM_PERFORMANCE_METRICS,
@@ -61,7 +62,7 @@ function evidenceHTML(records, model) {
   if (!records.length) return '<div class="metric-evidence-empty"><strong>No workouts in this part of the period</strong><p>Choose another bar to inspect its activities.</p></div>';
   return `<div class="metric-evidence-list">${[...records].reverse().map((record) => {
     const duration = record.durationSeconds ? formatStrengthDuration(record.durationSeconds) : 'Time not recorded';
-    const secondary = [duration, record.workingSets ? `${record.workingSets} sets` : '', record.volume ? `${record.volume.toLocaleString()} ${model.unit}` : ''].filter(Boolean).join(' · ');
+    const secondary = [duration, record.workingSets ? `${record.workingSets} ${plural(record.workingSets, 'set')}` : '', record.volume ? `${record.volume.toLocaleString()} ${model.unit}` : ''].filter(Boolean).join(' · ');
     return `<button type="button" class="metric-evidence-row" data-action="open-activity-detail" data-activity-id="${esc(record.id)}" aria-label="Open ${esc(record.title)} from ${esc(dateLabel(record.localDate, true))}">
       <span class="metric-evidence-row__main"><strong>${esc(record.title)}</strong><small>${esc(dateLabel(record.localDate, true))} · ${esc(secondary)}</small></span>
       <span class="metric-evidence-row__metric">View<b aria-hidden="true">›</b></span>

@@ -57,3 +57,25 @@ export const programProgressPct = (currentWeek, totalWeeks) => {
   const t = parseInt(totalWeeks, 10) || 12;
   return Math.min(100, Math.max(0, Math.round(((n - 1) / t) * 100)));
 };
+
+/**
+ * The noun for a count: 1 → singular, everything else → plural. `Number()` so
+ * a numeric string ("1") behaves the same as a number. A missing/NaN count is
+ * treated as plural, which is the least-surprising fallback for "0 sets".
+ * @param {number|string} count
+ * @param {string} singular
+ * @param {string} [pluralForm]
+ */
+export const plural = (count, singular, pluralForm = `${singular}s`) => (
+  Number(count) === 1 ? singular : pluralForm
+);
+
+/**
+ * Group a number for display: 10000 → "10,000". Locale is pinned so a test and
+ * a share card cannot disagree with the UI on a machine with another locale.
+ * @param {number|string} value
+ */
+export const formatCount = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? number.toLocaleString('en-US') : '';
+};
