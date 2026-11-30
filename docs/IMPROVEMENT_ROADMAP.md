@@ -1317,6 +1317,7 @@ first.
 | HM14 | Rest survives the tab switch | `js/timers.js`, `home/rest-pill.js`, `index.html` | A running rest must be visible and returnable from Home | DONE | `readRestSnapshot()` is a pure read (expired/stale/malformed/foreign-version refused; never restores). `#homeRestPill` renders it; the cockpit's 250 ms tick updates the same clock and the completion branch hides it. No second timer. Tests: `rest_timer_persistence` + the browser check (shown, clock, aria, returns to Train, finished rest shows nothing). |
 | HM15 | Backup trust on Home | `portability/backup-status.js`, `js/home.js`, `js/settings.js` | The only durable copy of local data must be nudged for where it matters, without nagging | DONE | `backupNudgeFor` shows only on a build without `HybridAutoBackupBridge`, for real data, 14+ days stale (never: after 21 days of use), and is dismissible for 30 days (`backupNudgeDismissedAt`, presentation-only). A successful export dispatches `app:backup-exported` and drops it. Tests: `backup_nudge` + the browser check (age, 44px, dismissal persisted, silent with the native bridge). |
 | HM16 | Dead Home surfaces removed | `js/dashboard.js`, `home.js`, `home/today-card.js` | No renderer/state that nothing displays | DONE | The dormant At-a-Glance tile registry (557 lines) and its drag/hide helpers are deleted (the deprecated `appState.dashboardTiles` store stays for migrate/compat); `card.score` and the two `style.display='none'` lookups for removed elements are gone. `tests/home_analytics_hierarchy` pins the deletion. |
+| HM17 | Safety banner is one row, Today still fits | `index.html`, `js/home.js`, `js/home/today-card.js`, `css/styles.css` | The overtraining escalation is a ~64px summary (title + "tap for the signals") with the advice, signal chips, one filled deload action and a quiet dismiss in a disclosure; the duplicated medical disclaimer is gone. On a warned ready day at 390×844, Today's title, size line, compact lift preview and Start are fully above the nav. | DONE | `home-today-browser-check` warning fixture (dated load EWMAs, no session today) at 320/390 × default/200%: banner 66px, Today bottom 539 vs nav 754, exactly one filled action, text unclipped; light/dark; ready/rest/in-progress/completed/no-plan/first-run covered. |
 
 **Acceptance:** Home answers "what should I do today?" without scrolling; no
 metric appears twice; hybrid cards stay hidden when Hybrid training is off;
@@ -1909,6 +1910,35 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-11-30 — Home safety banner + Today fit (UI review Slice 4).**
+  - **The defect:** the overtraining card measured 342px at 390×844, pushing
+    the week strip to 459px and Today to 603px; the Today card's two-column
+    collapsed grid then ellipsised "Monday · Hybrid Session · …" and "Bench
+    Press 4×5 · Standin…" even though the card had room below. The card also
+    repeated the medical disclaimer twice and presented two near-equal filled
+    actions.
+  - **One-row escalation:** `<details>` summary (icon, headline, "Tap for the
+    signals and what to do", chevron) with the advice, signal chips and actions
+    inside. One filled action (`Apply deload week`); `I understand` is a quiet
+    44px text action. The advice keeps the single "This isn't a medical
+    diagnosis." line; the duplicate footer is gone. Signal chips use
+    `--danger-text`/`--warning-text`, not raw light-red literals.
+  - **Today below 430px** is a single column: head → action → readiness, with
+    title/meta/compact preview wrapping instead of ellipsising. At 390 with a
+    warning, Today's bottom is **539px** against a nav at 754px.
+  - **Guard:** `home-today-browser-check` gained a deterministic warning fixture
+    (weekend load feeds the EWMAs, no session today so the state stays ready),
+    asserts the banner is one row, the disclosure starts closed, exactly one
+    filled action, both actions 44px, the disclaimer once, no clipped banner or
+    Today text, and Today fully above the nav at 390/320; 200% text has no
+    clipping. Ready/rest/in-progress/completed/no-plan/first-run text fit is
+    asserted too.
+  - **Evidence:** `npm run verify` green (3,168 tests) and all 63 browser checks
+    pass (373.7s). Before/after at 390 dark/light, 320 dark, 390/200%.
+  - **Discovered:** at 200% text the seven-day rail's date labels collide, the
+    week range truncates and the four bottom-nav labels overlap — recorded for
+    the type-scale slice, not fixed here.
+  - Next: Slice 5 (one definition of "done this week").
 - **2026-11-30 — Rest timer vs toast: no message covers the countdown (UI review Slice 3).**
   - **The defect:** a first-ever set fired `Baseline set — <lift> ✓` at the
     exact moment rest started. The fixed toast (bottom 108px) sat on top of
@@ -2091,39 +2121,5 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     shrink. A screen linking to itself is not an entry.
   - **Evidence:** `npm run verify` green · 3,126 tests (+11).
   - Next: N0b (the crawler) then N0c (the baseline), then EX0/EX1.
-
-- **2026-11-29 — H3 reminders: planned-day only, two slots, and an honest streak.**
-  - **Reported defects:** a rest day was announced as training (the daily path
-    returned from the briefing before its rest branch, the projection line was
-    rest-agnostic, and Android posted a hardcoded daily "Time to train"), while a
-    missed check that ignored the master switch plus an evening streak alert that
-    fired on rest days produced several prompts a day.
-  - **One decision:** `js/notifications/reminder-plan.js` reads the same
-    `buildTodayCardModel` Home renders, so rest / done / in-progress / no-plan are
-    silent and a moved day is prompted on its real date with its own title.
-    `briefingToText` no longer prints the training projection on a rest day or
-    after the session is done.
-  - **Two slots, one owner:** `js/notifications/budget.js` gives the morning
-    reminder and the missed-session catch-up ONE morning slot and the streak alert
-    its own evening slot; the Android delivered date merges into the morning slot
-    and `noteMorningPrompt` tells the OS alarm to skip. The duplicate
-    `checkMissedWorkout()` boot call is gone (source-guarded), and the master
-    switch now gates the missed check.
-  - **Android:** one OS alarm per planned date (`syncTrainingReminders`,
-    `ReminderPlan.kt`), scheduled from the 14-day lookahead, cancelled on
-    finish/discard/move and re-armed after boot; the fixed daily repeating alarm
-    is cancelled. Re-sync fires on `app:training-changed`, `session:finished` and
-    resume.
-  - **Streak:** `computeStreak` counts sessions — a planned rest day is neutral,
-    today is pending until logged, and rest dates resolve through the activation
-    timeline + `scheduledDayForDate`; unknown history stays conservative. The
-    freeze reconciler spends no freeze on a rest day and reads the one rule.
-    `resolveProgramForState` moved to a leaf module so the pure streak model can
-    resolve a historical program.
-  - **Evidence:** `npm test` 3,115 · `typecheck` · `smoke`; Android unit tests via
-    `gradle testDebugUnitTest` (CI) for the date parser/trigger/request codes.
-    The on-device checklist (rest day silent, one alarm, finish-before-time cancel,
-    move, reboot, master off) remains `[You]`.
-  - **Next:** the closed-app rest-timer alert (G5/L-F1 device half).
 
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 30 November 2026).
