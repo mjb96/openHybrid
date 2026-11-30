@@ -318,6 +318,15 @@ try {
     // Create the custom lift through the real add flow (not measured here).
     await page.click('[data-action="open-add-exercise"]');
     await page.waitForSelector('#addExerciseModal.active');
+    // The library focuses its search field 80 ms after opening. On a loaded CI
+    // runner that timer can fire in the middle of Playwright's fill and steal
+    // the remaining keystrokes, leaving the custom field empty. Let the app's
+    // own initial focus land first, then type into the field the athlete uses.
+    await page.waitForFunction(
+      () => document.activeElement?.id === 'elSearchInput',
+      null,
+      { timeout: 5000 },
+    ).catch(() => { /* no focus timer under reduced motion / older build */ });
     await page.fill('#customExerciseTextInput', custom);
     const typed = await page.inputValue('#customExerciseTextInput');
     check(typed === custom, `swap library: the custom name did not reach the field (got "${typed}")`);
