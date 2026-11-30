@@ -1187,7 +1187,7 @@
                       aria-label="New plan or import a plan" aria-haspopup="menu" aria-expanded="false">+</button>
             </div>
           </header>
-          <input type="file" id="planImportFile" accept=".json,application/json" class="hidden-input" aria-label="Choose an openHybrid plan JSON file">
+          <input type="file" id="planImportFile" accept=".json,application/json,application/octet-stream,text/plain" class="hidden-input" aria-label="Choose an openHybrid plan JSON file">
 
           <!-- Active plan first: its Start/Resume is the only primary action. -->
           <div id="activeProgBanner" class="mb-4" style="display:none;"></div>
@@ -1357,7 +1357,7 @@
               <span class="ob-recovery-action__icon" aria-hidden="true">↥</span>
               <span><strong>Restore backup file</strong><small>Import your openHybrid JSON · works offline</small></span>
             </button>
-            <input type="file" id="onboardingImportFile" aria-label="Choose openHybrid backup file to restore" accept=".json,application/json" class="hidden-input">
+            <input type="file" id="onboardingImportFile" aria-label="Choose openHybrid backup file to restore" accept=".json,application/json,application/octet-stream,text/plain" class="hidden-input">
           </div>
           <p class="ob-entry-warning">Setting up openHybrid starts a new empty profile. Restore first if you have existing training data.</p>
         </div>

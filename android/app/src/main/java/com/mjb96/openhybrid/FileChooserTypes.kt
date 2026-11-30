@@ -5,9 +5,14 @@ package com.mjb96.openhybrid
  * Android's ACTION_OPEN_DOCUMENT contract.
  *
  * WebView can surface extension tokens such as `.json` and `.fit`, but
- * ActivityResultContracts.OpenDocument accepts MIME types only. Unknown
- * extensions fail open to the picker; the web importers still validate the
- * selected file contents before changing any app data.
+ * ActivityResultContracts.OpenDocument accepts MIME types only.
+ *
+ * A JSON BACKUP must never be greyed out: providers disagree about its label
+ * (Drive says application/json, several OEM file managers say
+ * application/octet-stream, a text export may say text/plain). Offering all
+ * three keeps the one file a user cannot afford to lose selectable; the web
+ * importer still validates the contents and refuses a wrong pick with a clear
+ * message. Unknown extensions fail open to the picker.
  */
 object FileChooserTypes {
     private val MIME_TYPE = Regex("^[a-z0-9!#$&^_.+*-]+/[a-z0-9!#$&^_.+*-]+$")
@@ -22,7 +27,11 @@ object FileChooserTypes {
             .filter { it.isNotEmpty() }
             .forEach { token ->
                 when (token) {
-                    ".json" -> normalized += "application/json"
+                    ".json" -> normalized += listOf(
+                        "application/json",
+                        "text/plain",
+                        "application/octet-stream",
+                    )
                     ".fit" -> normalized += listOf(
                         "application/vnd.ant.fit",
                         "application/octet-stream",

@@ -18,7 +18,7 @@ session.
 - `npm run typecheck` — tsc over jsconfig
 - `npm run smoke` — scripts/smoke.mjs (jsdom import + home render)
 - `npm run icons:gen` — regenerate PWA/Android icons from `assets/brand/icon.svg`
-- `npm run browser:verify` — 63 real-Chromium product checks through a parallel
+- `npm run browser:verify` — 64 real-Chromium product checks through a parallel
   worker pool (3 workers by default; `-- --serial` for one-at-a-time debugging,
   `-- --concurrency=N` to pin workers, `-- --timeout=N` for the 180 s per-check
   kill, `-- --retries=N` for the default single retry after a timeout)
@@ -148,7 +148,7 @@ session.
   parent, module gate, alias, root/flow) and of every tap intent by category —
   navigate / sheet / dismiss / destructive / external / mutate.
   `tests/destination_registry.test.js` reads shipped source in both directions, so
-  an undeclared `data-action` fails (there are 368 today), as does a stale
+  an undeclared `data-action` fails (there are 369 today), as does a stale
   declaration, an unresolvable `data-context`/`data-target`/`data-page`, a missing
   owner file, a parent that is not a declared destination, or a destination no
   control reaches. Unreachable screens are pinned in `DECLARED_ORPHANS` (11) and
@@ -1171,6 +1171,50 @@ server works.
   stale warning at `BACKUP_STALE_DAYS` (7), and "Never" when absent. Settings →
   Data shows it under Export. Automatic backup keeps its own status/time and
   photos remain device-local.
+- Backup import (Section 0): an import is previewed, then MERGED or REPLACED.
+  `js/state/import-merge.js` is the pure contract — `mergeStates`,
+  `describeImport`, `withImportDrops`, `importPreviewLines`, `importResultLines`,
+  `buildImportErrorLog` — with five rules, in order: (1) logged training is never
+  lost, so an existing lift holding completed working sets is never replaced by a
+  smaller copy and a `0`-set row is replaced only by one with real work; (2) a
+  DATE is an identity, so an imported weigh-in, measurement, wellness entry or
+  photo for an existing date is skipped exactly like the CSV importers; (3) an ID
+  is an identity, newest `updatedAt`/`updatedTs` wins and **no timestamp means the
+  current copy wins**, so a merge is never a route for an older file to overwrite
+  today's data; (4) a DEFAULT is not a choice — `settings.*` fills only where the
+  current value is empty/null/absent, so a fresh device adopts the file's real
+  settings while an athlete's chosen value always wins; (5) ACTIVATIONS DO NOT
+  MIX — a numeric week stamped with another `activationId` is filed as
+  `arch:merge:<tag>:<key>` (deterministic, so re-import is idempotent) and never
+  takes the active slot. The active program week, program and activation are
+  never moved by a merge; Health Connect is a device grant and is kept as-is.
+  `js/settings/import-sheet.js` is the one import UI: preview facts (file name and
+  size, logged days, sets, exercises, runs, weeks, date range, export date, schema
+  and app version) → Merge / Replace (Replace needs the typed word `REPLACE`) →
+  a locked busy state → an outcome with added/updated/skipped/failed, a
+  downloadable CSV error log (only when records were dropped) and the
+  downloadable pre-import snapshot. A photo line states that a JSON backup
+  carries photo DATES and notes, never the image bytes. The sheet bypasses the
+  UI only for "Restore previous import backup". Settings → Data also has
+  **Download previous import backup** (`downloadImportBackup`,
+  `data-action="download-import-backup"`), which wraps the rolling
+  `…_state_backup` key into the current envelope.
+  The picker is deliberately WIDE: `accept=".json,application/json,
+  application/octet-stream,text/plain"` in `js/settings/render.js`,
+  `index.html` and Android `FileChooserTypes.kt`, because OEM document providers
+  report a real backup as octet-stream or text/plain and offering only
+  `application/json` greyed it out — the file a user cannot afford to be unable
+  to open. The parser decides what a file is, never the MIME type.
+  `MAX_IMPORT_BYTES` is 60 MB (routes are the bulk) and the refusal names the real
+  size. The envelope carries `schemaVersion` beside its own `version`;
+  `parseImport` accepts the v2 routes map, v3/v4 route records and a legacy raw
+  appState (a `currentWeek` of `0` included — presence, not truthiness). Replace
+  clears the GPS route DB before restoring the file's routes; merge only adds.
+  Tests: `import_merge`, `import_roundtrip` (export → import → re-export stays
+  identical), `import_sample_fixture`, the extended `import_validate` /
+  `route_portability`, and `scripts/backup-import-browser-check.mjs` (real file
+  input, merge/no-op/replace/cancel/corrupt, 44px, 320px light). The device test
+  file is `tests/fixtures/openhybrid-sample-backup.json`.
 - Crash reporting: none. There is no third-party crash reporter or analytics
   SDK. `js/monitoring/report-error.js` logs handled errors to the console and
   exposes a test hook; nothing about training, health or location leaves the

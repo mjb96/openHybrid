@@ -25,7 +25,11 @@ import {
 import { isGroupId } from '../workout/superset.js';
 import { isUnsafeRecordKey, safeExternalHttpUrl } from '../util.js';
 
-export const MAX_IMPORT_BYTES = 25 * 1024 * 1024; // whole-file guard (snapshots are well under this)
+// A whole-file guard: a backup is read into memory as one string, so the limit
+// is a memory contract, not a product tier. 60 MB covers a heavy athlete's
+// years of logged sets plus GPS route points (routes are the bulk) while still
+// refusing a file that would OOM a low-end phone before validation could run.
+export const MAX_IMPORT_BYTES = 60 * 1024 * 1024;
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;  // a resized avatar is tens of KB; 3 MB is generous
 
 // A safe raster-image data URL: data:image/<type>;base64,<base64>. Everything
@@ -51,7 +55,22 @@ function byteLength(str) {
  * @param {any} state
  */
 export function sanitizeImportedState(state) {
-  if (!state || typeof state !== 'object') return state;
+  return sanitizeImportedStateDetailed(state).state;
+}
+
+/**
+ * The same sanitizer, with a record of everything it had to drop. Per-record
+ * failures are what the import result sheet reports and what the downloadable
+ * error log lists — a file whose routines were repaired must not be presented as
+ * a clean import.
+ *
+ * @param {any} state
+ * @returns {{ state: any, dropped: Array<{ kind: string, id: string, reason: string }> }}
+ */
+export function sanitizeImportedStateDetailed(state) {
+  /** @type {Array<{ kind: string, id: string, reason: string }>} */
+  const dropped = [];
+  if (!state || typeof state !== 'object') return { state, dropped };
   const out = { ...state };
   if (out.settings && typeof out.settings === 'object' && !Array.isArray(out.settings)) {
     const s = { ...out.settings };
@@ -103,8 +122,10 @@ export function sanitizeImportedState(state) {
     const byDate = new Map();
     for (const photo of Array.isArray(out.progressPhotos) ? out.progressPhotos : []) {
       const date = typeof photo?.date === 'string' ? photo.date : '';
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-      if (photo?.id !== `photo:${date}`) continue;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || photo?.id !== `photo:${date}`) {
+        dropped.push({ kind: 'photo', id: String(photo?.id || ''), reason: 'date and id disagree' });
+        continue;
+      }
       byDate.set(date, {
         id: photo.id,
         date,
@@ -121,17 +142,31 @@ export function sanitizeImportedState(state) {
   // (repaired array) so it cannot reach the cockpit with an absurd set count or
   // a non-array lift list; a non-array collection is emptied, never trusted.
   if (out.routines != null) {
-    out.routines = Array.isArray(out.routines)
-      ? out.routines
-        .filter(isValidRoutine)
-        .slice(0, MAX_ROUTINES)
-        .map((routine) => sanitizeRoutineNote(sanitizeRoutineCategory(sanitizeRoutineGroupIds(routine))))
-      : [];
+    const routines = Array.isArray(out.routines) ? out.routines : [];
+    out.routines = routines
+      .filter((routine, index) => {
+        if (isValidRoutine(routine) && index < MAX_ROUTINES) return true;
+        dropped.push({
+          kind: 'routine',
+          id: String(routine?.id || ''),
+          reason: index >= MAX_ROUTINES ? 'over the routine limit' : 'invalid routine shape',
+        });
+        return false;
+      })
+      .map((routine) => sanitizeRoutineNote(sanitizeRoutineCategory(sanitizeRoutineGroupIds(routine))));
   }
   if (out.libraryFolders != null) {
-    out.libraryFolders = Array.isArray(out.libraryFolders)
-      ? out.libraryFolders.filter(isValidRoutineFolder).slice(0, MAX_ROUTINE_FOLDERS)
-      : [];
+    const folders = Array.isArray(out.libraryFolders) ? out.libraryFolders : [];
+    out.libraryFolders = folders
+      .filter((folder, index) => {
+        if (isValidRoutineFolder(folder) && index < MAX_ROUTINE_FOLDERS) return true;
+        dropped.push({
+          kind: 'folder',
+          id: String(folder?.id || ''),
+          reason: index >= MAX_ROUTINE_FOLDERS ? 'over the folder limit' : 'invalid folder shape',
+        });
+        return false;
+      });
   }
   // A week schedule only maps a calendar week (Monday) → program day → date.
   // Anything else is dropped rather than trusted by the Home rail.
@@ -150,7 +185,7 @@ export function sanitizeImportedState(state) {
     }
     out.weekSchedule = clean;
   }
-  return out;
+  return { state: out, dropped };
 }
 
 /** Accurate, cheap counts for the import success line / preview. */
@@ -200,20 +235,6 @@ function hasImportedRunData(run) {
   if (!isRecord(run)) return false;
   return ['dist', 'time', 'rpe', 'pace', 'avgHR', 'maxHR', 'elev', 'cals', 'notes', 'splits']
     .some((key) => Array.isArray(run[key]) ? run[key].length > 0 : run[key] != null && String(run[key]).trim() !== '');
-}
-
-/** Honest, compact copy for the destructive import confirmation modal. */
-export function importPreviewMessage(counts, routeCount = 0) {
-  const c = counts || { loggedDays: 0, runs: 0, programs: 0, bodyWeights: 0 };
-  const routes = Math.max(0, Number(routeCount) || 0);
-  return [
-    `${c.loggedDays || 0} logged day${c.loggedDays === 1 ? '' : 's'} · ${c.runs || 0} run${c.runs === 1 ? '' : 's'}`,
-    `${c.programs || 0} custom program${c.programs === 1 ? '' : 's'} · ${c.bodyWeights || 0} body-weight entr${c.bodyWeights === 1 ? 'y' : 'ies'}`,
-    `${c.routines || 0} routine${c.routines === 1 ? '' : 's'} · ${c.folders || 0} routine folder${c.folders === 1 ? '' : 's'}`,
-    `${routes} GPS route${routes === 1 ? '' : 's'}`,
-    '',
-    'This replaces the data currently on this device. A local backup is created first.',
-  ].join('\n');
 }
 
 function isRecord(value) {
@@ -403,7 +424,7 @@ export function isValidRoutineFolder(folder) {
  * untouched) or `{ ok:true, state, counts }` where `state` is sanitized.
  * @param {any} parsed
  * @param {{ currentSchemaVersion?: number, rawText?: string }} [opts]
- * @returns {{ ok:false, reason:string } | { ok:true, state:any, counts:ReturnType<typeof importCounts> }}
+ * @returns {{ ok:false, reason:string } | { ok:true, state:any, counts:ReturnType<typeof importCounts>, dropped: Array<{kind:string,id:string,reason:string}> }}
  */
 export function validateImport(parsed, { currentSchemaVersion = Infinity, rawText } = {}) {
   if (rawText != null && byteLength(rawText) > MAX_IMPORT_BYTES) return { ok: false, reason: 'too-large' };
@@ -429,14 +450,20 @@ export function validateImport(parsed, { currentSchemaVersion = Infinity, rawTex
   // also guards this; refusing here keeps current state untouched with a clear message.)
   if (Number.isInteger(parsed.schemaVersion) && parsed.schemaVersion > currentSchemaVersion) return { ok: false, reason: 'future-schema' };
 
-  const state = sanitizeImportedState(parsed);
-  return { ok: true, state, counts: importCounts(state) };
+  const { state, dropped } = sanitizeImportedStateDetailed(parsed);
+  return { ok: true, state, counts: importCounts(state), dropped };
 }
 
 /** User-facing copy for a validation failure. Always reassures nothing was lost. */
-export function importReasonMessage(reason) {
+export function importReasonMessage(reason, details = {}) {
   switch (reason) {
-    case 'too-large': return 'That file is too large to import.';
+    case 'too-large': {
+      const size = Number(details.bytes) > 0
+        ? `${Math.round(Number(details.bytes) / (1024 * 1024) * 10) / 10} MB`
+        : '';
+      const limit = `${Math.round(MAX_IMPORT_BYTES / (1024 * 1024))} MB`;
+      return `That backup is ${size || 'larger than the limit'} — over the ${limit} import limit. GPS routes are usually the bulk of it.`;
+    }
     case 'future-schema': return 'This backup is from a newer app version. Update openHybrid, then import.';
     default: return 'File structure failed validation — your data was not replaced.';
   }

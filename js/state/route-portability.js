@@ -135,6 +135,12 @@ export function sanitizeRouteRecords(raw, limits = ROUTE_LIMITS) {
 
 /**
  * Wrap appState + routes in the versioned export envelope.
+ *
+ * Two versions travel with every file: `version` is the ENVELOPE shape (which
+ * section this is), `schemaVersion` is the STATE shape the importer must migrate
+ * from. They are deliberately separate — a v4 envelope can carry a v12 state,
+ * and the migration chain, not the envelope, decides how to read it.
+ *
  * @param {any} state
  * @param {Record<string, [number,number][]>|any[]} [routePayload]
  * @param {{ appVersion?: string }} [meta]
@@ -145,6 +151,7 @@ export function wrapExport(state, routePayload = {}, meta = {}) {
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
+    schemaVersion: Number.isInteger(state?.schemaVersion) ? state.schemaVersion : null,
     exportedAt: new Date().toISOString(),
     appVersion: meta.appVersion || null,
     state,
@@ -160,8 +167,13 @@ export function wrapExport(state, routePayload = {}, meta = {}) {
  *   • v2 envelope: legacy { "week_day": coordinates } route map
  *   • legacy: a raw appState object (has currentWeek + weeks) — no routes
  * Returns null when the payload isn't a recognisable openHybrid export.
+ *
+ * `meta` carries the envelope's own facts (export date, app and schema version)
+ * so the preview can state them without re-reading the file. A missing
+ * schemaVersion is not a failure: the state's own version is the authority and
+ * `migrateState` upgrades from any earlier one.
  * @param {any} parsed
- * @returns {{ state: any, routeRecords: any[], routes: Record<string, [number,number][]>, legacy: boolean } | null}
+ * @returns {{ state: any, routeRecords: any[], routes: Record<string, [number,number][]>, legacy: boolean, meta: { schemaVersion: number|null, appVersion: string|null, exportedAt: string|null, formatVersion: number|null } } | null}
  */
 export function parseImport(parsed) {
   if (!parsed || typeof parsed !== 'object') return null;
@@ -171,17 +183,46 @@ export function parseImport(parsed) {
     if (!isAppState(parsed.state)) return null;
     const { routes } = sanitizeRoutes(parsed.routes);
     const { routeRecords } = sanitizeRouteRecords(parsed.routeRecords);
-    return { state: parsed.state, routeRecords, routes, legacy: false };
+    return {
+      state: parsed.state,
+      routeRecords,
+      routes,
+      legacy: false,
+      meta: {
+        schemaVersion: Number.isInteger(parsed.schemaVersion) ? parsed.schemaVersion : null,
+        appVersion: typeof parsed.appVersion === 'string' && parsed.appVersion ? parsed.appVersion : null,
+        exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : null,
+        formatVersion: Number.isInteger(parsed.version) ? parsed.version : null,
+      },
+    };
   }
 
   // Legacy raw-appState export (pre-routes). Keep importing these verbatim.
   if (isAppState(parsed)) {
-    return { state: parsed, routeRecords: [], routes: {}, legacy: true };
+    return {
+      state: parsed,
+      routeRecords: [],
+      routes: {},
+      legacy: true,
+      meta: {
+        schemaVersion: Number.isInteger(parsed.schemaVersion) ? parsed.schemaVersion : null,
+        appVersion: null,
+        exportedAt: null,
+        formatVersion: null,
+      },
+    };
   }
   return null;
 }
 
+/**
+ * A recognisable state. `currentWeek` may legitimately be 0 or the string '0'
+ * (a program that has not started), so this tests PRESENCE, not truthiness —
+ * the old `o.currentWeek &&` refused a perfectly valid backup whose current
+ * week happened to be zero.
+ */
 function isAppState(o) {
-  return o && typeof o === 'object' && o.currentWeek && o.weeks &&
-    typeof o.weeks === 'object' && Object.keys(o.weeks).length > 0;
+  if (!o || typeof o !== 'object') return false;
+  if (o.currentWeek == null) return false;
+  return !!o.weeks && typeof o.weeks === 'object' && Object.keys(o.weeks).length > 0;
 }

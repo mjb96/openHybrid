@@ -201,7 +201,9 @@ try {
   check(await onboarding.locator('#onboardingOverlay').evaluate((el) => el.classList.contains('active')), 'required onboarding was dismissed by Escape');
 
   check(await onboarding.locator('[data-action="ob-import-backup"]').isVisible(), 'offline backup restore is not available from welcome');
-  check(await onboarding.locator('#onboardingImportFile').getAttribute('accept') === '.json,application/json', 'welcome restore does not constrain the backup file type');
+  const welcomeAccept = await onboarding.locator('#onboardingImportFile').getAttribute('accept');
+  check(/\.json/.test(welcomeAccept) && /application\/json/.test(welcomeAccept) && /application\/octet-stream/.test(welcomeAccept),
+    'welcome restore does not accept a backup under every provider MIME label');
   await onboarding.click('[data-action="ob-start-new"]');
   check(await onboarding.locator('#obNewProfileSetup').isVisible(), 'new-profile setup did not open from the recovery welcome');
   check(await onboarding.locator('#obName').evaluate((el) => document.activeElement === el), 'new-profile setup did not focus the name field');
@@ -249,7 +251,12 @@ try {
   await restorePage.locator('#onboardingImportFile').setInputFiles({
     name: 'openhybrid-training.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
   });
-  await restorePage.getByRole('button', { name: 'Import backup', exact: true }).click();
+  // The restore now goes through the import sheet: preview, then Merge (the
+  // empty device adopts the file), then the outcome.
+  await restorePage.waitForSelector('#importSheet.active');
+  await restorePage.click('#importSheetPrimary');
+  await restorePage.waitForSelector('#importResultSummary');
+  await restorePage.click('#importReloadBtn');
   await restorePage.waitForFunction(() => {
     const savedState = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
     return savedState.settings?.name === 'Recovered Athlete'

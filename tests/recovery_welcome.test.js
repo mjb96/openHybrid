@@ -65,7 +65,7 @@ test('welcome exposes offline-file recovery before new-profile setup', async () 
   const newProfile = html.indexOf('id="obNewProfileSetup"');
   assert.ok(gateway >= 0 && gateway < newProfile, 'recovery choices must precede new-profile fields');
   assert.match(html, /data-action="ob-import-backup"[^]*works offline/);
-  assert.match(html, /id="onboardingImportFile"[^]*accept="\.json,application\/json"/);
+  assert.match(html, /id="onboardingImportFile"[^]*accept="\.json,application\/json[^"]*"/);
   assert.match(app, /target\.id === 'settingsImportFile' \|\| target\.id === 'onboardingImportFile'/);
 
   const write = state.indexOf('function writeLocalNow()');

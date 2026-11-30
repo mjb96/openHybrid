@@ -13,8 +13,8 @@ import {
   isValidRoutine,
   sanitizeImportedState,
   importCounts,
-  importPreviewMessage,
   importReasonMessage,
+  MAX_IMPORT_BYTES,
 } from '../js/state/import-validate.js';
 import { MAX_ROUTINE_NOTE } from '../js/routines/store.js';
 
@@ -68,9 +68,16 @@ test('rejects a future schema version', () => {
 });
 
 test('rejects an oversized payload', () => {
-  const r = validateImport(okState(), { rawText: 'x'.repeat(26 * 1024 * 1024) });
+  const r = validateImport(okState(), { rawText: 'x'.repeat(MAX_IMPORT_BYTES + 1024) });
   assert.equal(r.ok, false);
   assert.equal(r.reason, 'too-large');
+});
+
+test('a 30 MB backup is within the limit; the refusal names the real size', () => {
+  const thirtyMb = 'x'.repeat(30 * 1024 * 1024);
+  assert.ok(Buffer.byteLength(thirtyMb) < MAX_IMPORT_BYTES);
+  assert.match(importReasonMessage('too-large', { bytes: 62 * 1024 * 1024 }), /62 MB/);
+  assert.match(importReasonMessage('too-large', { bytes: 62 * 1024 * 1024 }), /60 MB/);
 });
 
 test('accepts a well-formed snapshot and reports accurate counts', () => {
@@ -142,9 +149,9 @@ test('malformed routines and folders are dropped; valid ones survive', () => {
   assert.deepEqual(r.state.libraryFolders, [folder]);
   assert.equal(r.counts.routines, 1);
   assert.equal(r.counts.folders, 1);
-
-  const message = importPreviewMessage(r.counts);
-  assert.match(message, /1 routine · 1 routine folder/);
+  assert.equal(r.dropped.length, malformed.length + 1, 'every repaired record is reported, not silently dropped');
+  assert.ok(r.dropped.some((entry) => entry.kind === 'routine' && entry.id === 'rtn_huge'));
+  assert.ok(r.dropped.some((entry) => entry.kind === 'folder' && entry.id === 'fld_bad'));
 });
 
 test('a routine note is optional text; an overlong or non-string note is repaired without dropping the routine', () => {
@@ -203,18 +210,16 @@ test('a legitimate base64 avatar survives import', () => {
 
 test('importReasonMessage never blames the user data', () => {
   assert.match(importReasonMessage('future-schema'), /newer app version/);
-  assert.match(importReasonMessage('too-large'), /too large/);
+  assert.match(importReasonMessage('too-large', { bytes: 70 * 1024 * 1024 }), /70 MB/);
   assert.match(importReasonMessage('bad-week'), /not replaced/);
 });
 
-test('import preview reports replacement counts and backup warning honestly', () => {
-  const message = importPreviewMessage(importCounts(okState()), 3);
-  assert.match(message, /3 logged days · 1 run/);
-  assert.match(message, /2 custom programs · 1 body-weight entry/);
-  assert.match(message, /0 routines · 0 routine folders/);
-  assert.match(message, /3 GPS routes/);
-  assert.match(message, /replaces the data currently on this device/);
-  assert.match(message, /local backup is created first/);
+test('import counts stay the compact summary the validator returns', () => {
+  const counts = importCounts(okState());
+  assert.equal(counts.loggedDays, 3);
+  assert.equal(counts.runs, 1);
+  assert.equal(counts.programs, 2);
+  assert.equal(counts.bodyWeights, 1);
 });
 
 test('a week schedule is reduced to known days and ISO dates', () => {

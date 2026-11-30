@@ -411,6 +411,7 @@ export const EXTERNAL_ACTIONS = Object.freeze([
   'export-bodyweight-csv',
   'export-csv',
   'export-data',
+  'download-import-backup',
   'export-measurements-csv',
   'export-photos',
   'export-program-json',

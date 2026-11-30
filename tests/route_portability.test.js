@@ -167,3 +167,41 @@ test('garbage / non-object payloads import as null (rejected)', () => {
   assert.equal(parseImport({ format: EXPORT_FORMAT, state: { junk: true } }), null);
   assert.equal(parseImport({ random: 1 }), null);
 });
+
+// ── Section 0: the envelope names the STATE version, not just its own ──────
+
+test('the envelope carries schemaVersion so the importer knows what to migrate', () => {
+  const wrapped = wrapExport({ ...sampleState(), schemaVersion: 18 }, {});
+  assert.equal(wrapped.schemaVersion, 18);
+  assert.equal(wrapped.version, EXPORT_VERSION, 'the envelope version is separate from the state version');
+  const parsed = parseImport(JSON.parse(JSON.stringify(wrapped)));
+  assert.equal(parsed.meta.schemaVersion, 18);
+  assert.equal(parsed.meta.formatVersion, EXPORT_VERSION);
+  assert.equal(typeof parsed.meta.exportedAt, 'string');
+});
+
+test('an envelope without schemaVersion still imports and reports null', () => {
+  const wrapped = wrapExport(sampleState(), {});
+  const stripped = { ...wrapped };
+  delete stripped.schemaVersion;
+  const parsed = parseImport(stripped);
+  assert.ok(parsed);
+  assert.equal(parsed.meta.schemaVersion, null);
+});
+
+test('a legacy raw state whose currentWeek is 0 is a valid backup', () => {
+  // `0` is a real program-week value (a plan that has not advanced yet). The old
+  // truthiness check refused the file as "unrecognised".
+  const state = { currentWeek: 0, weeks: { 1: { lifts: {} } } };
+  const parsed = parseImport(state);
+  assert.ok(parsed, 'currentWeek 0 is accepted');
+  assert.equal(parsed.legacy, true);
+  assert.equal(parsed.state.currentWeek, 0);
+});
+
+test('the legacy raw-state meta is explicit rather than missing', () => {
+  const parsed = parseImport({ ...sampleState(), schemaVersion: 12 });
+  assert.deepEqual(parsed.meta, {
+    schemaVersion: 12, appVersion: null, exportedAt: null, formatVersion: null,
+  });
+});

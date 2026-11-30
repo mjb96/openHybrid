@@ -54,6 +54,7 @@ const checks = [
   'scripts/bodyweight-browser-check.mjs',
   'scripts/weight-unit-browser-check.mjs',
   'scripts/import-browser-check.mjs',
+  'scripts/backup-import-browser-check.mjs',
   'scripts/muscle-load-browser-check.mjs',
   'scripts/running-analytics-check.mjs',
   'scripts/gym-performance-browser-check.mjs',

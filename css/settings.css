@@ -670,3 +670,211 @@
     .s-page__spacer { display: none; }
   }
 }
+
+/* =============================================================================
+   IMPORT SHEET (js/settings/import-sheet.js)
+   One managed modal for the three moments of a restore: preview + Merge/Replace,
+   the write itself, and the outcome. Semantic tokens only — the sheet is part of
+   Settings and follows the palette.
+   ============================================================================= */
+.imp {
+  position: fixed;
+  inset: 0;
+  /* Above the Settings overlay (1000) and the onboarding gate (500) because the
+     sheet is opened FROM both; below the toast layer so a refusal is still read. */
+  z-index: 1050;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--overlay-scrim);
+  padding: var(--safe-top) 0 var(--safe-bottom);
+}
+.imp.active { display: flex; }
+@media (min-width: 600px) {
+  .imp { align-items: center; }
+}
+.imp__panel {
+  width: 100%;
+  max-width: 560px;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 16px calc(16px + var(--safe-bottom));
+  color: var(--text);
+  overflow: hidden;
+}
+@media (min-width: 600px) {
+  .imp__panel { padding-bottom: 18px; }
+}
+.imp__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.imp__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+.imp__close {
+  min-height: var(--touch-target);
+  min-width: var(--touch-target);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.imp__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.imp__facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.imp__fact--file {
+  color: var(--text);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.imp__modes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.imp__mode {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 12px 14px;
+  text-align: left;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+  color: var(--text);
+  font: inherit;
+}
+.imp__mode.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+}
+.imp__mode-name { font-size: var(--text-sm); font-weight: 700; }
+.imp__mode-note { font-size: var(--text-xs); color: var(--text-muted); line-height: 1.4; }
+.imp__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: var(--border-width) solid var(--danger);
+  border-radius: var(--radius-md);
+  background: var(--danger-subtle);
+}
+.imp__confirm-label { font-size: var(--text-sm); font-weight: 650; color: var(--danger-text); }
+.imp__confirm-input {
+  min-height: var(--touch-target);
+  padding: 0 12px;
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text);
+  font: inherit;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.imp__foot {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.imp__btn {
+  min-height: var(--touch-target);
+  padding: 0 18px;
+  border-radius: var(--radius-md);
+  border: var(--border-width) solid transparent;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.imp__btn--quiet {
+  background: transparent;
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+}
+.imp__btn--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.imp__btn--danger {
+  background: var(--danger);
+  color: var(--on-accent);
+}
+.imp__btn[disabled] {
+  opacity: 0.45;
+}
+.imp__status {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.imp__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+.imp__result-headline {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.imp__warn {
+  margin: 6px 0 0;
+  color: var(--warning-text);
+  font-size: var(--text-sm);
+}
+.imp__actions { display: flex; }
+.imp__link {
+  min-height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.imp__note {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--info-subtle);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.imp__note strong { color: var(--text); display: block; margin-bottom: 2px; }

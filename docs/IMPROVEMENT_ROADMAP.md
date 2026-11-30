@@ -1615,6 +1615,32 @@ test; no untested calculation was found. The gaps are missing features and
 unreachable/dead surfaces, not unverified arithmetic. H0 therefore adds the two
 inventories and the finding register rather than a redundant test.
 
+## 17.4 Second analytics programme (strength-only, December 2026)
+
+Adopted 1 December 2026. Strength only: running stays deferred (§18.2), and no
+endurance feature is extended. Reference is the openGym Stats screen
+(Body / Lifts / Effort); every model here is written from our own data and this
+repo's existing owners, never copied.
+
+| ID | Item | Owner | Target behaviour | Status | Evidence / gap |
+| --- | --- | --- | --- | --- | --- |
+| IM0 | Backup import repair | `state/import-merge.js`, `settings/import-sheet.js`, `settings/render.js`, Android `FileChooserTypes.kt` | Diagnose why a JSON backup could not be selected; add preview, Merge/Replace, a downloadable pre-import snapshot, per-record results and an error log; accept old and legacy shapes | DONE | The web chain was proven working end-to-end in real Chromium; the picker was the defect (`application/json` only, so OEM providers greyed the file out) plus a 25 MB wall. Now: wide accept on web and Android, 60 MB with the real size in the message, envelope `schemaVersion`, a pure merge contract with five documented rules, and one sheet for preview → choice → busy → outcome. `tests/import_merge`, `import_roundtrip`, `import_sample_fixture`, extended `import_validate`/`route_portability`, `scripts/backup-import-browser-check.mjs`. Device confirmation is `[You]` — test with `tests/fixtures/openhybrid-sample-backup.json`. |
+| IM1 | Body band completion | `metrics/bodyweight.js`, `views/view-body.js` + new pure models in `js/analytics/` | EMA trend line with %/week and goal line; All weigh-ins; Structural balance, Journal and Tools rows | QUEUED | Starts only after IM0 imports on the owner's device. Measurements, photos and Reviews already exist and are extended, never rebuilt. |
+| IM2 | Lifts band modes | `analytics/muscles.js`, `views/view-muscles.js` + a standards model | Sets/Fatigue/Strength modes, Completed/Planned, Week/Month stepper, target bands + planned marker, Ranges editor, Strength levels | QUEUED | Needs `settings.muscleTargetRanges` (registry + validator + import repair). |
+| IM3 | Effort band | `workout/effort.js`, `analytics/intensity-mix.js` + a new effort band | Average RIR, % at RIR ≤ 3, rated vs estimated, weekly trend, distribution, insight, time per exercise | QUEUED | Time per exercise needs the additive `set.ts` timestamp, so it accrues from install and says so for older sessions. |
+| IM4 | Journal / Tools / structural balance detail screens | — | The three Body drilldowns named in IM1 | QUEUED | Each gets a registered Customize sub-card so it can be hidden. |
+
+**Decisions taken with the owner (1 December 2026):** strength standards are our
+own ratio table (no vendored dataset); body-fat may be estimated with the Navy
+tape formula from the athlete's own readings and is always labelled estimated
+(the "entered, never estimated" rule becomes "an entered reading is never
+overwritten by an estimate"); the import limit is 60 MB.
+
+**Deferred, with reasons:** "Your month" / "Your year" rows inside Body (Reviews
+already owns Month and Year — §16.3's one-home rule); any second weight chart,
+photo library, measurements editor or exercise-progress card (the existing ones
+are extended); running analytics (deferred by §18.2).
+
 ## 18. Queued and deferred (H5–H8)
 
 ### 18.1 Strength progression coaching (H5)
@@ -1875,7 +1901,7 @@ surface.
 
 The app reached **100 destination states** and **367 distinct tap intents**
 (`data-action` literals plus handler literals) with no single declaration of
-where a tap goes *(measured 27 Nov 2026; 98 destinations and 368 intents today —
+where a tap goes *(measured 27 Nov 2026; 98 destinations and 369 intents today —
 the Exercise library screen was reverted).* Three defect classes shipped as a result:
 
 | Finding | Evidence | Severity |
@@ -1985,6 +2011,45 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-12-01 — Backup import: preview it, merge it, and let the picker see it (Section 0).**
+  - **Diagnosis:** the web chain was not broken — driving the real file input in
+    Chromium showed preview → confirm → write → reload working for a current
+    envelope, a legacy raw state and an old schema. The defect was the PICKER:
+    `accept=".json"` reached Android as `application/json` only, so OEM document
+    providers that label a backup `application/octet-stream` or `text/plain`
+    greyed out the one file a user cannot afford to be unable to open. Replace-only,
+    a 25 MB wall whose message never named the size, and a snapshot that could
+    not leave the device were the rest of the gap.
+  - **Picker:** `.json` now offers `application/json`, `text/plain` and
+    `application/octet-stream` in `render.js`, `index.html` (onboarding and plan
+    import) and Android `FileChooserTypes.kt`; the parser decides what a file is,
+    never the MIME. `MAX_IMPORT_BYTES` is 60 MB and the refusal names the real size.
+  - **Merge:** `js/state/import-merge.js` (pure): logged working sets are never
+    replaced by fewer, a date is an identity (an existing weigh-in/measurement/
+    photo date wins, exactly like the CSV importers), an id is an identity with
+    newest-timestamp-wins and **current-wins on a tie**, settings fill only where
+    the current value is empty (a fresh device adopts the file; a chosen value
+    stands), and a numeric week from another `activationId` is filed as
+    `arch:merge:<tag>:<key>` — deterministic, so a repeated import is a no-op and
+    another run never leaks into today's cockpit. The active week/program/
+    activation are never moved; Health Connect stays a device grant.
+  - **UI:** `js/settings/import-sheet.js` is one managed modal — preview facts,
+    Merge / Replace (typed `REPLACE`), a locked busy state, then added/updated/
+    skipped/failed with a downloadable error log and the downloadable pre-import
+    snapshot. Settings → Data gains **Download previous import backup**. The
+    envelope carries `schemaVersion` beside its own `version`, and a legacy state
+    with `currentWeek: 0` is no longer refused (presence, not truthiness).
+  - **Evidence:** `npm run verify` green (new tests: merge semantics, round-trip
+    and re-export stability, the sample fixture, extended validate/route cases)
+    and all 64 browser checks pass, including the new
+    `backup-import-browser-check` (real file input; merge, no-op re-import,
+    replace, cancel-writes-nothing, corrupt refusal, 44px and 320px light).
+    Visual pass at 390/320, dark/light, default and 200% text.
+  - **Device step `[You]`:** import `tests/fixtures/openhybrid-sample-backup.json`
+    on the phone (and in the installed PWA). Section 1 starts only after it lands.
+  - Next: IM1 Body band (EMA trend line, All weigh-ins, Structural balance,
+    Journal, Tools) — §17.4.
+
 - **2026-12-01 — The cockpit set table breathes at 320 and 200% text (Slice 12 discovered fix).**
   - **The defect:** the five-column header labels ran together at 320
     ("PREVIOUSWEIGHTVALUE") and collided at 200%, and "62.5×8" clipped in the
@@ -2296,33 +2361,4 @@ reviewed core, Ladders/community.
     `aria-label`, so the two percentages can be misread as one. Recorded in
     `docs/UI_REVIEW.md`, not fixed here.
   - Next: Slice 6 (History hierarchy + hybrid titles).
-- **2026-11-30 — Home safety banner + Today fit (UI review Slice 4).**
-  - **The defect:** the overtraining card measured 342px at 390×844, pushing
-    the week strip to 459px and Today to 603px; the Today card's two-column
-    collapsed grid then ellipsised "Monday · Hybrid Session · …" and "Bench
-    Press 4×5 · Standin…" even though the card had room below. The card also
-    repeated the medical disclaimer twice and presented two near-equal filled
-    actions.
-  - **One-row escalation:** `<details>` summary (icon, headline, "Tap for the
-    signals and what to do", chevron) with the advice, signal chips and actions
-    inside. One filled action (`Apply deload week`); `I understand` is a quiet
-    44px text action. The advice keeps the single "This isn't a medical
-    diagnosis." line; the duplicate footer is gone. Signal chips use
-    `--danger-text`/`--warning-text`, not raw light-red literals.
-  - **Today below 430px** is a single column: head → action → readiness, with
-    title/meta/compact preview wrapping instead of ellipsising. At 390 with a
-    warning, Today's bottom is **539px** against a nav at 754px.
-  - **Guard:** `home-today-browser-check` gained a deterministic warning fixture
-    (weekend load feeds the EWMAs, no session today so the state stays ready),
-    asserts the banner is one row, the disclosure starts closed, exactly one
-    filled action, both actions 44px, the disclaimer once, no clipped banner or
-    Today text, and Today fully above the nav at 390/320; 200% text has no
-    clipping. Ready/rest/in-progress/completed/no-plan/first-run text fit is
-    asserted too.
-  - **Evidence:** `npm run verify` green (3,168 tests) and all 63 browser checks
-    pass (373.7s). Before/after at 390 dark/light, 320 dark, 390/200%.
-  - **Discovered:** at 200% text the seven-day rail's date labels collide, the
-    week range truncates and the four bottom-nav labels overlap — recorded for
-    the type-scale slice, not fixed here.
-  - Next: Slice 5 (one definition of "done this week").
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 30 November 2026).
