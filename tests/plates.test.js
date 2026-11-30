@@ -8,7 +8,7 @@ import {
   KG_PLATES, LB_PLATES, computePlateBreakdown, formatPlates, nearestBuildableTotal,
   plateHint, platePairs, plateShortfallTotal,
 } from '../js/workout/plates.js';
-import { applyPlateHint } from '../js/workout/plate-hint-dom.js';
+import { applyPlateHint, plateLineText, plateLineVisible } from '../js/workout/plate-hint-dom.js';
 import { buildExerciseCard } from '../js/templates.js';
 
 test('breaks a standard kg load into plates per side', () => {
@@ -212,4 +212,70 @@ test('logger uses a neutral progress check instead of branding a plateau', () =>
   });
   assert.match(html, /PROGRESS CHECK/);
   assert.doesNotMatch(html, /PLATEAU|plateauing/i);
+});
+
+// ---------------------------------------------------------------------------
+// P4 — typing a total answers the per-side build at the weight field.
+// ---------------------------------------------------------------------------
+
+test('the plate line is visible while the set is being entered', () => {
+  const typed = { enteredWeight: 100 };
+  assert.equal(plateLineVisible(typed), true, 'a typed total shows its build without the setting');
+  assert.equal(plateLineVisible({ ...typed, focused: true }), true);
+  assert.equal(plateLineVisible({ enteredWeight: 100, complete: true }), false,
+    'a ticked set is history unless the persistent hint is on');
+  assert.equal(plateLineVisible({ enteredWeight: 100, complete: true, focused: true }), true,
+    'editing a ticked set still answers');
+  assert.equal(plateLineVisible({ enteredWeight: 100, complete: true, settingOn: true }), true,
+    'the persistent setting keeps every set');
+});
+
+test('a ghost target answers on focus or when the setting is on', () => {
+  assert.equal(plateLineVisible({ ghostWeight: 62.5 }), false,
+    'an untouched row does not decorate itself');
+  assert.equal(plateLineVisible({ ghostWeight: 62.5, focused: true }), true,
+    'focusing the field answers for the suggestion');
+  assert.equal(plateLineVisible({ ghostWeight: 62.5, settingOn: true }), true,
+    'the persistent setting answers before typing');
+  assert.equal(plateLineVisible({ enteredWeight: 0, ghostWeight: 0, settingOn: true, focused: true }), false,
+    'no weight means no build');
+  assert.equal(plateLineVisible({ enteredWeight: NaN, ghostWeight: undefined }), false);
+});
+
+test('a non-weighted load on a barbell lift never borrows bar math', () => {
+  // Bodyweight / assisted / banded sets store a different kind of load; a plate
+  // split would describe a bar that is not carrying it.
+  assert.equal(plateLineVisible({ enteredWeight: 100, weighted: false }), false);
+  assert.equal(plateLineVisible({ enteredWeight: 100, weighted: false, settingOn: true }), false);
+  assert.equal(plateLineVisible({ enteredWeight: 100, weighted: true, settingOn: true }), true);
+});
+
+test('plate line text covers imperial, short and large builds', () => {
+  assert.equal(plateLineText({ weight: 100, unit: 'kg' }), '25 + 15 / side');
+  assert.equal(plateLineText({ weight: 135, unit: 'lbs' }), '45 / side');
+  assert.equal(plateLineText({ weight: 100, unit: 'kg', setup: { bar: 15, plates: [20, 10, 5, 2.5] } }),
+    '20 + 20 + 2.5 / side');
+  // A huge total is still a real, readable list rather than an empty string.
+  const large = plateLineText({ weight: 300, unit: 'kg' });
+  assert.match(large, /\/ side$/);
+  assert.ok(large.length > 10);
+  // Below the bar has no loading plan to show.
+  assert.equal(plateLineText({ weight: 15, unit: 'kg' }), '');
+  assert.equal(plateLineText({ weight: 0 }), '');
+  assert.equal(plateLineText({ weight: 'nonsense' }), '');
+});
+
+test('plate line text names the shortfall and the load change', () => {
+  const capped = plateLineText({
+    weight: 110,
+    unit: 'kg',
+    setup: { bar: 20, plates: [25, 20], counts: { 25: 1, 20: 0 } },
+  });
+  assert.match(capped, /20 short \/ side/);
+  assert.equal(plateLineText({ weight: 100, previousWeight: 95 }), '25 + 15 / side · +5kg');
+  assert.equal(plateLineText({ weight: 95, previousWeight: 100 }), '25 + 10 + 2.5 / side · -5kg');
+  assert.equal(plateLineText({ weight: 100, previousWeight: 100 }), '25 + 15 / side');
+  // A non-numeric previous row must not print "NaN".
+  assert.doesNotMatch(plateLineText({ weight: 100, previousWeight: 'x' }), /NaN/);
+  assert.equal(plateLineText({ weight: 100, previousWeight: 0.1 }), '25 + 15 / side · +99.9kg');
 });

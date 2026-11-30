@@ -916,6 +916,113 @@ try {
     if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
     await context.close();
   }
+
+  // ---- P4: typing a total answers "what goes on each side?" with hints OFF --
+  // The persistent "Plate hints" setting stays the opt-in for every row. The
+  // typed answer is the default, because the athlete asked the question by
+  // typing. One line, so the two modes can never print it twice.
+  for (const width of [320, 390]) {
+    const tag = `${width}px/typed-plates`;
+    const context = await createBrowserContext(browser, {
+      viewport: { width, height: 900 }, timezoneId: TZ, colorScheme: 'dark',
+    });
+    const fixtureState = fixture('dark');
+    fixtureState.settings.showPlateHints = false;
+    await context.addInitScript(([k, v]) => localStorage.setItem(k, v),
+      ['hybrid_engine_v2_state', JSON.stringify(fixtureState)]);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await enterCockpit(page);
+
+    const firstRow = '.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="0"]';
+    const readLine = (index = 0) => page.evaluate((setIndex) => {
+      const line = document.querySelector(`.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="${setIndex}"] .set-plate-line`);
+      if (!line) return null;
+      const row = line.closest('.cockpit-set-row');
+      const style = getComputedStyle(line);
+      const box = line.getBoundingClientRect();
+      const rowBox = row.getBoundingClientRect();
+      return {
+        hidden: line.hidden,
+        text: (line.textContent || '').trim(),
+        scrollWidth: line.scrollWidth,
+        clientWidth: line.clientWidth,
+        fontSize: parseFloat(style.fontSize) || 0,
+        whiteSpace: style.whiteSpace,
+        overflowWrap: style.overflowWrap || style.wordWrap,
+        left: box.left,
+        right: box.right,
+        rowLeft: rowBox.left,
+        rowRight: rowBox.right,
+        rowOverflow: row.scrollWidth - row.clientWidth,
+      };
+    }, index);
+
+    // An untouched row with the setting off prints nothing.
+    const idle = await readLine();
+    if (!idle?.hidden) fail(`${tag}: the plate line decorated an untouched row with hints off`);
+
+    // Typing a total answers with its own build, at the field.
+    await page.fill(`${firstRow} .input-weight-node`, '100');
+    await page.waitForTimeout(150);
+    const typed = await readLine();
+    console.log(`${tag} typed:`, JSON.stringify(typed));
+    if (!typed || typed.hidden) fail(`${tag}: a typed 100kg total showed no per-side build`);
+    if (typed?.text !== '25 + 15 / side') fail(`${tag}: typed 100kg read "${typed?.text}"`);
+    if (typed && typed.scrollWidth > typed.clientWidth + 1) {
+      fail(`${tag}: the plate line clips horizontally (${typed.scrollWidth} > ${typed.clientWidth})`);
+    }
+    if (typed && typed.fontSize < 12) fail(`${tag}: the plate line is ${typed.fontSize}px, below the 12px floor`);
+    if (typed && typed.whiteSpace === 'nowrap') fail(`${tag}: the plate line cannot wrap`);
+    if (typed && typed.rowOverflow > 0) fail(`${tag}: the plate line makes its row overflow by ${typed.rowOverflow}px`);
+    if (typed && (typed.left < typed.rowLeft - 1 || typed.right > typed.rowRight + 1)) {
+      fail(`${tag}: the plate line escapes its row (${typed.left}–${typed.right} vs ${typed.rowLeft}–${typed.rowRight})`);
+    }
+
+    // Moving within the same row (weight → reps) keeps the answer; the set is
+    // not ticked yet, so it is still the set being entered.
+    await page.fill(`${firstRow} .input-reps-node`, '5');
+    const afterReps = await readLine();
+    if (!afterReps || afterReps.hidden || !/25 \+ 15/.test(afterReps.text)) {
+      fail(`${tag}: moving to reps hid the per-side build for the set being entered`);
+    }
+
+    // The NEXT row's ghost (the load just entered) answers on focus, before it
+    // is typed. No setting, no tick — a focused field is a question.
+    await page.click(`.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="1"] .input-weight-node`);
+    await page.waitForTimeout(150);
+    const ghost = await readLine(1);
+    console.log(`${tag} ghost:`, JSON.stringify(ghost));
+    const ghostWeight = await page.evaluate(() =>
+      document.querySelector('.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="1"] .input-weight-node')?.placeholder || '');
+    if (Number(ghostWeight) > 0 && (!ghost || ghost.hidden || !/\/ side/.test(ghost.text))) {
+      fail(`${tag}: focusing a ghost target (${ghostWeight}) did not answer with its build`);
+    }
+
+    // Ticking is history: with the persistent setting off, the line clears.
+    await page.click(`${firstRow} .gym-check`);
+    await page.waitForTimeout(350);
+    const ticked = await readLine();
+    if (!ticked?.hidden) fail(`${tag}: a ticked set kept its plate line with hints off`);
+
+    // A non-barbell lift never borrows bar math (the DB press is on the day).
+    const dbLine = await page.evaluate(() => {
+      const card = document.querySelector('.cockpit-exercise[data-liftname="Seated DB Shoulder Press"]');
+      if (!card) return null;
+      const lines = [...card.querySelectorAll('.set-plate-line')];
+      return { count: lines.length, shown: lines.filter((line) => !line.hidden).length };
+    });
+    if (!dbLine || dbLine.count === 0) {
+      fail(`${tag}: the dumbbell row is missing, so the barbell-only rule was not exercised`);
+    } else if (dbLine.shown > 0) {
+      fail(`${tag}: a dumbbell lift showed a barbell plate build`);
+    }
+
+    if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

@@ -604,8 +604,11 @@ server works.
   `getActivePlateSetup(state, unit)` feeds `plateHint(total, unit, setup)`, which
   reports a shortfall instead of inventing plates. `dumbbells` is a per-unit
   ladder and `machineStacks` a per-exercise ladder; `computeDiagnosticForLift`
-  snaps suggested loads to them when configured. The logger only renders the
-  per-side line when `settings.showPlateHints` is on (default off). Settings →
+  snaps suggested loads to them when configured. The logger answers a typed
+  total AT the weight field with its per-side build (and answers a ghost target
+  on focus); `settings.showPlateHints` (default off) keeps that same one line on
+  every set, ghost targets included. Plate math is barbell + weighted only, so a
+  bodyweight/band load never borrows a bar. Settings →
   Equipment switches, adds, renames and deletes profiles (the last cannot be
   deleted). v6→v7 seeds the optional inventory shape; v5→v6 seeded the first
   profile from the legacy kit.
@@ -1513,8 +1516,11 @@ server works.
   reads for true-adherence, so the ghost can never be recorded as the
   prescription. The per-set plate line
   (`js/workout/plate-hint-dom.js`) uses the entered/ghost weight and active
-  profile and shows the load change since the previous row; it respects
-  `settings.showPlateHints`. Rest settings also own `restPeriods.warmup`
+  profile and shows the load change since the previous row. `plateLineVisible`
+  owns when it appears: a typed total answers until the set is ticked, a ghost
+  target answers on focus, and `settings.showPlateHints` keeps it on for every
+  set. It is one node, so the two modes never print the answer twice. Rest
+  settings also own `restPeriods.warmup`
   (0 disables the warm-up timer), `restAlertSound` and `restAlertVolume`;
   `js/timers.js` receives them through `setRestTiers`/`setRestAlertConfig`.
   The rest countdown is mirrored to `localStorage` (`hybrid_restTimer_v1`) as an

@@ -1552,6 +1552,7 @@ Verify first; sources: openGym, Hevy.
 | G10 | Explained targets | `engine.js`, `templates.js`, `workout/target-why.js` | Every progression target states in one line why today's number is today's number | DONE | The cockpit card now shows one why line under the target: the engine's message for a stall/fatigue hold, the progression rationale behind the suggested load, a baseline line for a first performance, or the program prescription when history exists but no progression applies. It never invents a reason, never duplicates the diagnostic message, and now suppresses the history line when it is the same sentence (punctuation-insensitive), so a first-time baseline prints once; `tests/target_why.test.js` and `tests/imported_content_rendering.test.js` pin the cases and the render. |
 | LG1 | Set-entry tap audit | `templates.js`, `workout.js`, `set-sheet.js`, `exercise-picker.js`, `scripts/tap-audit-browser-check.mjs` | Count taps and seconds to log a set, add an exercise mid-session, replace an exercise, delete and undo a set. Remove avoidable taps. Never make the common path slower | DONE | `scripts/tap-audit-browser-check.mjs` counts trusted `pointerdown` taps, asserts a budget per flow and reports reach + ms. Measured at 390×844 (agent-traced): **log 1 · add 2 · duplicate add 2 · swap 2 · swap via the library 3 · delete 2 · undo 1** — every flow at its floor, so no common path got slower and none needed a tap removed. The audit's findings were reach and dead ends: the swap sheet promised a "full list below" that did not exist (L-F6 — the library now opens in **swap mode**, so a custom lift with no substitutes went impossible → 3 taps), a duplicate add toasted "Added" without changing state, a no-op swap closed silently, a typed catalogue name became a custom duplicate, and **Add Unplanned Exercise** sat 3.67 screens down (a 44px `+ Add` with the Exercises heading puts it at **0.5 screens**, on screen). Taps are asserted; ms is reported, never asserted (device timings stay `[You]`). |
 | LG3 | Auto-advance set entry (P2) | `templates.js`, `workout.js`, `lg2-keyboard-browser-check`, `tap-audit-browser-check` | Ticking a set focuses the next unticked weight field; the numeric keyboard's next key walks weight → value → the next set; no new state; a typed-but-unticked row is never skipped | DONE | Tick auto-advance stays inside the exercise (`focusNextSetRow`) because the completed card keeps its per-set RPE pad open; the next row is the immediate unticked one, typed or blank. Inputs declare `enterkeyhint="next"` and a document keydown handler walks weight → value → next set, landing on the tick at the end. `tap-audit-browser-check` now reports characters typed and fields auto-advanced for the log flow; `lg2-keyboard-browser-check` asserts the hint and the real Enter sequence. |
+| LG4 | Plate math in the weight field (P4) | `workout/plates.js`, `workout/plate-hint-dom.js`, `workout.js`, `css/styles.css`, `set-row-browser-check` | Typing a target total shows its per-side build at the weight field; the plate sheet stays; only a barbell carrying a weighted load; never invent plates | DONE | One `.set-plate-line` answers a typed total (and a ghost target on focus) without the setting; `settings.showPlateHints` now keeps that same line on every set instead of being the only switch. `plateLineVisible` is the tested matrix (typed until ticked, ghost on focus, persistent on, non-weighted never). The line starts under the WEIGHT track and wraps at 12px instead of the old nowrap/ellipsis, so a 320px row loses nothing; the plate sheet remains the accessible path and keeps the shortfall/nearest build. Tests: `plates.test.js` (visibility matrix, imperial, capped rack, large total, delta) + `set-row-browser-check` (typed 100 → `25 + 15 / side`, 12px, no clip/overflow at 320/390, ghost on focus, clears on tick, DB never shows). |
 | LG2 | Ergonomics | `css/styles.css`, `ui/visible-viewport.js` | One-handed reach, keyboard and numpad behaviour, safe areas, large targets, no control hidden behind the keyboard | DONE | 44px, contrast, safe areas and inputmode pass. The visible viewport is tracked app-wide (`--visible-viewport-height`), the per-set sheet is capped by it instead of 88vh, numeric fields get `enterkeyhint="done"` on focus, and a delegated focus handler scrolls a field clear of the on-screen keyboard (nearest scrollable ancestor first). `scripts/lg2-keyboard-browser-check.mjs` drives the real browser at 390 with a shrunken viewport. |
 
 **Cockpit chrome (UI review #9).** The idle cockpit is one header row (day badge,
@@ -1983,6 +1984,36 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-11-30 — Plate math answers at the weight field (UI review Slice 12).**
+  - **The defect:** the per-side build existed only as an optional line
+    (`showPlateHints`, default off) and the plate sheet, so the common question
+    ("I want 100 total — what goes on each side?") required leaving the field.
+  - **One line, two modes:** typing a total now fills the row's `.set-plate-line`
+    immediately. `settings.showPlateHints` keeps that same one line visible on
+    every set (ghost targets included) instead of being the only way to see it.
+    `plateLineVisible` owns the matrix: an entered total answers until the set is
+    ticked, a ghost target answers on focus, and a completed set is history
+    unless the persistent setting is on. A focus move within the row
+    (weight → reps) keeps the answer; leaving the row hides the transient one.
+  - **Honest scope:** only a standard barbell carrying a weighted load. EZ-bar,
+    dumbbell, machine and custom lifts are excluded by the catalogue equipment,
+    and a bodyweight/assisted/banded row is excluded by `data-load-mode`, so a
+    banded set never borrows bar math. The active profile's bar/plates/counts
+    are the only source; a capped rack still reports its shortfall.
+  - **Readable at 320:** the line starts under the WEIGHT track and runs to the
+    end of the row, wraps (`overflow-wrap: anywhere`) and is 12px (the old
+    0.64rem clip is gone). `.set-entry small` (back-off and per-side hints) now
+    wraps too instead of ellipsizing its tail.
+  - **Evidence:** `npm run verify` green (3,204 tests) and the full 63-check
+    browser suite; `set-row-browser-check` drives real typed/ghost/ticked states
+    at 320/390 and measures font size, clipping and row overflow. Visual pass at
+    320/390, default/200% text, dark/light, idle/typed/shortfall/ghost/persistent.
+  - **Discovered:** the cockpit's 5-column header labels run together at 320
+    ("PREVIOUSWEIGHTVALUE") and collide at 200% text; the PREVIOUS value also
+    clips at 200%. That is a row-wide text-scaling defect, not plate math, and is
+    recorded in `docs/UI_REVIEW.md` for a later slice.
+  - Next: the UI review's twelve slices are complete; the remaining P-items are
+    recorded in `docs/UI_REVIEW.md`.
 - **2026-11-30 — Logging gets its speed back: the next field is already focused (UI review Slice 11).**
   - **The defect:** P2's real cost is keystrokes and focus, not taps. After a
     tick the caret stayed on the checkbox, so every set needed a reach back to
@@ -2289,33 +2320,4 @@ reviewed core, Ladders/community.
   - **Evidence:** `npm run verify` green (3,168 tests) and all 63 browser checks
     pass (320.9s). Before/after captures at 320/390 and 390/200%.
   - Next: Slice 4 (Home safety card + Today card).
-- **2026-11-30 — Copy truth: units, plurals and one estimate label (UI review Slice 2).**
-  - **The defects were all one class:** a number reached the screen without
-    the context a person needs. The Home strength card printed a raw float
-    (`+5.833333333343 kg`), Measures showed `82.0` with no unit and an axis with
-    no unit, History printed `1 sets / 525 kg / 58`, Review → Month printed
-    `BLOCK REVIEW` twice, Pulse said "1 of 1 planned days", Integrations showed
-    `10000 steps`, and VDOT was stated as a measurement on the Running hero
-    while Home labelled the same figure `(est.)`.
-  - **One formatter per fact:** `plural` and `formatCount` live in `js/util.js`;
-    strength duration prose (`58 min`, `1 hr 30 min`) lives beside the parser in
-    `js/strength/duration.js` and is used by History rows, the session recap,
-    the share card and the Home week recap. VDOT's metric label is
-    **`VDOT (est.)`**, so the hero, Stats card, projections heading, Hybrid Score
-    signal and Home endurance card cannot disagree; a threshold-derived value is
-    an estimate too (the old test that expected no label was corrected).
-  - **The sweep:** every dynamic `sets`/`reps`/`lifts`/`weeks`/`muscles`/
-    `sessions`/`runs` string that can be 1 now uses `plural` (History, Home,
-    cockpit summary, plan schedule/progression/builder, review, share card,
-    strength entity, exercise detail, profile completion). `Block Review` is one
-    `<h2>` inside the card instead of an outer heading plus an eyebrow. The step
-    goal is a grouped text field (`10,000`) whose save path strips separators,
-    rejects <1,000 or >50,000 and reverts the field.
-  - **Tests:** `tests/display_format.test.js` (plural 0/1/many/NaN, grouping,
-    weight delta in kg/lbs), duration prose/parse cases, the Home fractional
-    e1RM in kg and lbs, the threshold estimate label, the axis units, the
-    History `1 set`/`58 min` metrics, the VDOT definition label and the real
-    Settings step-goal save/revert browser flow. `npm run verify` green (3,165
-    tests) and all 63 browser checks pass.
-  - Next: Slice 3 (rest timer vs toast).
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 30 November 2026).

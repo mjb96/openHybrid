@@ -6,15 +6,77 @@
 // into an HTML string, even escaped, because that keeps a DOM-text → innerHTML
 // path alive for static analysis. buildExerciseCard renders an empty
 // `[data-plate-hint]` placeholder; this helper fills it with textContent.
+//
+// TWO jobs share one line:
+//   • typing a target total answers "what goes on each end?" at the field
+//     (P4) — transient, and the default because it is what the athlete asked
+//     for by typing;
+//   • `settings.showPlateHints` keeps that same line visible on every set
+//     (including ghost targets), which is the opt-in the setting names.
+// One node, one owner: the line is never duplicated, and the persistent mode
+// is a superset of the typed mode.
 // =============================================================================
 
 import { plateHint } from './plates.js';
 
-function rowWeight(row) {
+/** @param {any} row */
+function weightParts(row) {
   const input = row?.querySelector?.('.input-weight-node');
-  const raw = String(input?.value || '').trim() || String(input?.getAttribute?.('placeholder') || '').trim();
-  const value = parseFloat(raw);
-  return Number.isFinite(value) && value > 0 ? value : 0;
+  const entered = parseFloat(String(input?.value ?? '').trim());
+  const ghost = parseFloat(String(input?.getAttribute?.('placeholder') ?? '').trim());
+  return {
+    entered: Number.isFinite(entered) && entered > 0 ? entered : 0,
+    ghost: Number.isFinite(ghost) && ghost > 0 ? ghost : 0,
+  };
+}
+
+/**
+ * Should this row's plate line be visible?
+ *
+ * The line answers a question the athlete is asking RIGHT NOW, so an entered
+ * weight belongs to its set until the set is ticked — moving to the reps field
+ * must not hide the loading plan they just worked out. A ghost target is only a
+ * suggestion, so it shows on focus (or when the persistent setting is on)
+ * rather than for every untouched row. A completed set is history: the opt-in
+ * setting is the only reason to keep its line on screen.
+ *
+ * Pure and DOM-free so the matrix is testable.
+ *
+ * @param {{ settingOn?: boolean, focused?: boolean, complete?: boolean,
+ *           weighted?: boolean, enteredWeight?: number, ghostWeight?: number }} [state]
+ * @returns {boolean}
+ */
+export function plateLineVisible(state = {}) {
+  // Bar math describes a bar. A bodyweight, assisted or banded set on a
+  // barbell-named lift is a different load and must not borrow it.
+  if (state.weighted === false) return false;
+  const entered = Number(state.enteredWeight) > 0;
+  const ghost = Number(state.ghostWeight) > 0;
+  if (!entered && !ghost) return false;
+  if (state.settingOn === true) return true;
+  if (state.focused === true) return true;
+  return entered && state.complete !== true;
+}
+
+/**
+ * The line's text: the per-side build, plus the load change since the previous
+ * row. Pure, so imperial units, a capped rack, a shortfall and a large total
+ * are testable without a DOM.
+ *
+ * @param {{ weight: number, previousWeight?: number, unit?: 'kg'|'lbs', setup?: any }} input
+ * @returns {string} empty when the weight cannot be plated (below the bar)
+ */
+export function plateLineText(input) {
+  const weight = Number(input?.weight);
+  if (!Number.isFinite(weight) || weight <= 0) return '';
+  const unit = input?.unit || 'kg';
+  const hint = plateHint(weight, unit, input?.setup || null);
+  if (!hint) return '';
+  const previous = Number(input?.previousWeight);
+  if (!Number.isFinite(previous) || previous <= 0) return hint;
+  const delta = Math.round((weight - previous) * 100) / 100;
+  if (delta === 0) return hint;
+  return `${hint} · ${delta > 0 ? '+' : ''}${delta}${unit}`;
 }
 
 /**
@@ -23,20 +85,25 @@ function rowWeight(row) {
  * visible ghost target, so the line is useful before the set is ticked.
  *
  * @param {any} row .cockpit-set-row
- * @param {{ unit?: 'kg'|'lbs', setup?: any }} [options]
+ * @param {{ unit?: 'kg'|'lbs', setup?: any, settingOn?: boolean,
+ *           focused?: boolean }} [options]
  * @returns {boolean} true when a line was shown
  */
 export function refreshSetPlateLine(row, options = {}) {
   const host = row?.querySelector?.('[data-set-plate]');
   if (!host) return false;
-  const weight = rowWeight(row);
-  if (!(weight > 0)) {
-    host.textContent = '';
-    host.hidden = true;
-    return false;
-  }
-  const hint = plateHint(weight, options.unit || 'kg', options.setup || null);
-  if (!hint) {
+  const parts = weightParts(row);
+  const weight = parts.entered || parts.ghost;
+  const loadMode = row?.getAttribute?.('data-load-mode');
+  const visible = plateLineVisible({
+    settingOn: options.settingOn === true,
+    focused: options.focused === true,
+    complete: row?.classList?.contains?.('is-complete') === true,
+    weighted: loadMode == null || loadMode === 'weighted',
+    enteredWeight: parts.entered,
+    ghostWeight: parts.ghost,
+  });
+  if (!visible) {
     host.textContent = '';
     host.hidden = true;
     return false;
@@ -45,27 +112,39 @@ export function refreshSetPlateLine(row, options = {}) {
     ? [...row.parentElement.querySelectorAll('.cockpit-set-row')]
     : [];
   const index = rows.indexOf(row);
-  const previous = index > 0 ? rowWeight(rows[index - 1]) : 0;
-  const delta = previous > 0 ? Math.round((weight - previous) * 100) / 100 : 0;
-  const unit = options.unit || 'kg';
-  host.textContent = delta === 0
-    ? hint
-    : `${hint} · ${delta > 0 ? '+' : ''}${delta}${unit}`;
+  const previousParts = index > 0 ? weightParts(rows[index - 1]) : { entered: 0, ghost: 0 };
+  const text = plateLineText({
+    weight,
+    previousWeight: previousParts.entered || previousParts.ghost,
+    unit: options.unit || 'kg',
+    setup: options.setup || null,
+  });
+  if (!text) {
+    host.textContent = '';
+    host.hidden = true;
+    return false;
+  }
+  host.textContent = text;
   host.hidden = false;
   return true;
 }
 
 /**
- * Refresh every set row in one exercise card. Called after render and after a
- * weight edit so the line and the delta track the visible inputs.
+ * Refresh every set row in one exercise card. Called after render, on a weight
+ * edit, and on focus changes. `focusedRow` is passed explicitly rather than
+ * read from document.activeElement: the audit drives `input` events without a
+ * real focus, and the typed value must still answer there.
+ *
  * @param {any} root
- * @param {{ unit?: 'kg'|'lbs', setup?: any }} [options]
+ * @param {{ unit?: 'kg'|'lbs', setup?: any, settingOn?: boolean,
+ *           focusedRow?: any }} [options]
  */
 export function refreshCardSetPlateLines(root, options = {}) {
   if (!root || typeof root.querySelectorAll !== 'function') return 0;
   let shown = 0;
   root.querySelectorAll('.cockpit-set-row').forEach((row) => {
-    if (refreshSetPlateLine(row, options)) shown++;
+    const focused = options.focusedRow === row;
+    if (refreshSetPlateLine(row, { ...options, focused })) shown++;
   });
   return shown;
 }
