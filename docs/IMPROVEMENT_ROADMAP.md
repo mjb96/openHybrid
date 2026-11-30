@@ -158,6 +158,18 @@ so the work is visible first. A strength-only hybrid record never claims the
 run it did not do (`strengthSessionTitle`). Profile and Settings open from the
 Home header gear (`#/settings`); the avatar is no longer a route.
 
+### Type scale
+
+Body text is the browser's 16px. Text a user must read has a **12px floor**
+(navigation, Home rail, Progress band labels, History rows/metadata, Settings
+groups/footnotes) and setting/list values use **13px**; badges, chart ticks and
+icon glyphs may stay 10px. `--text-xxs`/`--text-xs` are 12px and `--text-sm` is
+13px. The four bottom-nav labels are deliberately fixed at 12px so a 4-up bar
+cannot collide at 200% text. At large text the Home week rail becomes a
+horizontal scroller through an `em` container query, today is centred when the
+rail resizes, and the range/counts stack instead of truncating. `tests/type_scale.test.js`
+pins the named surfaces; `home-today-browser-check` drives the real 200% layout.
+
 ### One visual language
 
 Chrome (navigation, status, empty states, pickers, onboarding choices) uses the
@@ -1970,6 +1982,35 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-11-30 — The type scale gets a floor, and 200% text stops colliding (UI review Slice 10).**
+  - **The defects:** the app's reading text bottomed at 9.6–12.2px. The Home
+    greeting was 10.6px, Progress band eyebrows 9.9px, range chips 10.9px,
+    Settings values 12.2px and History dates 10.6px. At 200% text the seven rail
+    dates collided, the range truncated and the four bottom-nav labels
+    overlapped.
+  - **Floor:** `--text-xxs`/`--text-xs` are 12px and `--text-sm` 13px. The named
+    surfaces now use the floor: Home greeting/rail/Today/quick actions, Progress
+    band eyebrow/sub/range/legend/summary, Settings group labels/values/
+    footnotes, History rows/metrics/dates, cockpit target/status/column headers.
+    Uppercase tracking on small labels dropped from 0.09–0.11em to 0.06em.
+  - **200% layout:** the four nav labels are fixed at 12px (a 4-up tab bar cannot
+    carry 24px labels without overlap); page text and controls still scale. The
+    Home rail is an `em` container query: at large text the head wraps its
+    badges over the range, the seven cells become a horizontal scroller with
+    4.5rem cells and an edge fade, and `ResizeObserver` re-centres today when
+    the text size changes. The range no longer truncates.
+  - **Guards:** `tests/type_scale.test.js` pins the named selectors and the three
+    type tokens; `home-today-browser-check` adds a real 200% Home pass (rail
+    scrolls, no cell overlap, today visible, range unclipped, nav labels ≥12px
+    and non-overlapping, no horizontal overflow). Settings/History/Progress
+    200% checks still pass.
+  - **Evidence:** `npm run verify` green (3,199 tests) and all 63 browser checks
+    pass (one 180 s retry on theme-visibility, container contention). Before/
+    after at 390/320 and 200%, plus 390 light.
+  - **Discovered:** the remaining ~500 badge/chart-tick declarations at 10–12px
+    are the review's explicit exemption; plan-card metadata should migrate to
+    `--text-xs`/`--text-sm` in a later pass.
+  - Next: Slice 11 (logging speed).
 - **2026-11-30 — Analytics stops speaking in acronyms and the light map becomes visible (UI review Slice 9).**
   - **The defects:** derived running scores (VDOT was fixed earlier; threshold
     HR, economy, endurance score and race projections were not) read as measured;
@@ -2290,19 +2331,4 @@ reviewed core, Ladders/community.
 
 *(Numbered 23 but kept last: §21 was retired and §24 was appended before it. Do
 not renumber — this heading is referenced across `AGENTS.md` and the log itself.)*
-- **2026-11-29 — #430 reverted: a merged PR may not carry a failing check.**
-  - **What happened:** EX1/EX3 merged while the CodeQL check was red. Every other
-    check was green, and the 8 findings are in files the PR did not touch, but
-    the rule is not "merge when the failure looks unrelated" — it is *never merge
-    on a failing check*. The merge was the mistake, not the diagnosis.
-  - **Reverted:** `2bc526b` is reverted on `main`, so `main` is green again. The
-    library code survives in that commit and in PR #430 (closed).
-  - **Trigger evidence:** a docs-only probe passed CodeQL, the two new exercise
-    files alone passed, and the `app.js` wiring reproduced the 8 pre-existing
-    findings (probes #431–#433, closed).
-  - **Re-entry condition:** land EX1/EX3 only with CodeQL green on the head —
-    by removing the trigger from the `app.js` wiring, or by fixing the baseline
-    in a dedicated PR that changes no product code.
-  - Next: the CodeQL baseline, then EX1/EX3, EX2, EX4/N7, N1 and the fix batches.
-
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 30 November 2026).

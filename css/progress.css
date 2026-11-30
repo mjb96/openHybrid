@@ -38,9 +38,9 @@
 }
 
 .pg-band__eyebrow {
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 800;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-secondary);
 }
@@ -76,7 +76,7 @@
 
 .pg-band__sub {
   margin: 4px 0 0;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   color: var(--text-secondary);
 }
 
@@ -229,7 +229,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.6rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -512,7 +512,7 @@ html[data-theme="light"] .pg-state--error { background: color-mix(in srgb, var(-
   white-space: nowrap;
 }
 .pg-summary__cell span {
-  font-size: 0.56rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -564,7 +564,7 @@ html[data-theme="light"] .pg-muscle-meta { color: var(--text-3); }
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 800;
   cursor: pointer;
 }

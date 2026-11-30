@@ -359,6 +359,42 @@ try {
     }
   }
 
+  // ---- 200% text on the real Home: the rail scrolls, the range fits ----------
+  {
+    const { context, page } = await openState({ state: 'ready', width: 390, height: 1100 });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.waitForTimeout(450);
+    const zoom = await page.evaluate(() => {
+      const days = document.getElementById('homeWeekDays');
+      const cells = [...(days?.querySelectorAll('.home-week-day') || [])];
+      const labels = [...document.querySelectorAll('.nav-item > span:last-child')]
+        .map((el) => el.getBoundingClientRect());
+      const range = document.getElementById('homeWeekRange');
+      const today = days?.querySelector('.home-week-day.is-today');
+      const daysRect = days?.getBoundingClientRect();
+      const todayRect = today?.getBoundingClientRect();
+      return {
+        scrolls: !!days && days.scrollWidth > days.clientWidth + 1,
+        cellsOverlap: cells.some((cell, i) => i > 0
+          && cell.getBoundingClientRect().left < cells[i - 1].getBoundingClientRect().right - 0.5),
+        todayVisible: !!daysRect && !!todayRect
+          && todayRect.left >= daysRect.left - 1 && todayRect.right <= daysRect.right + 1,
+        rangeClipped: !!range && range.scrollWidth > range.clientWidth + 1,
+        navOverlap: labels.some((rect, i) => i > 0 && rect.left < labels[i - 1].right - 0.5),
+        navSizes: [...document.querySelectorAll('.nav-item')].map((el) => parseFloat(getComputedStyle(el).fontSize)),
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    ok(zoom.scrolls, '200% text: the seven-day rail becomes a horizontal scroller');
+    ok(!zoom.cellsOverlap, '200% text: rail cells never overlap');
+    ok(zoom.todayVisible, '200% text: today is scrolled into view');
+    ok(!zoom.rangeClipped, '200% text: the week range is not clipped');
+    ok(!zoom.navOverlap, '200% text: bottom-nav labels do not overlap');
+    ok(zoom.navSizes.every((size) => size >= 12), `200% text: nav labels keep the 12px floor (${zoom.navSizes.join(', ')})`);
+    ok(!zoom.overflow, '200% text: no page-level horizontal overflow');
+    await context.close();
+  }
+
   // ---- The safety escalation is ONE row; Today stays in the first screen ----
   // docs/UI_REVIEW.md #3: the expanded overtraining card was 342px tall at
   // 390x844, pushing the week strip to 459px and Today to 603px. The evidence,

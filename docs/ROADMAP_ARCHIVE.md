@@ -6966,3 +6966,18 @@ Older entries: `docs/ROADMAP_ARCHIVE.md`.
   - **Tap map, still worth keeping:** 35 origins / 153 taps and two real findings
     recorded in §24.4 (a dead day cell in Year review; a History row that opens
     the list instead of the activity).
+
+- **2026-11-29 — #430 reverted: a merged PR may not carry a failing check.**
+  - **What happened:** EX1/EX3 merged while the CodeQL check was red. Every other
+    check was green, and the 8 findings are in files the PR did not touch, but
+    the rule is not "merge when the failure looks unrelated" — it is *never merge
+    on a failing check*. The merge was the mistake, not the diagnosis.
+  - **Reverted:** `2bc526b` is reverted on `main`, so `main` is green again. The
+    library code survives in that commit and in PR #430 (closed).
+  - **Trigger evidence:** a docs-only probe passed CodeQL, the two new exercise
+    files alone passed, and the `app.js` wiring reproduced the 8 pre-existing
+    findings (probes #431–#433, closed).
+  - **Re-entry condition:** land EX1/EX3 only with CodeQL green on the head —
+    by removing the trigger from the `app.js` wiring, or by fixing the baseline
+    in a dedicated PR that changes no product code.
+  - Next: the CodeQL baseline, then EX1/EX3, EX2, EX4/N7, N1 and the fix batches.

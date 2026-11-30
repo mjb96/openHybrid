@@ -334,6 +334,19 @@ function renderHomeGreeting(appState) {
   if (el) el.textContent = greetingFor(appState?.settings?.name);
 }
 
+let _homeRailObserver = null;
+
+/** Keep today's (or the selected) rail cell in view in the large-text scroller. */
+function centerHomeRailToday(host) {
+  if (!host || host.scrollWidth <= host.clientWidth + 1) return;
+  const cell = host.querySelector('.home-week-day.is-today')
+    || host.querySelector('.home-week-day.is-selected');
+  if (!cell) return;
+  const hostRect = host.getBoundingClientRect();
+  const cellRect = cell.getBoundingClientRect();
+  host.scrollLeft += cellRect.left - hostRect.left - (host.clientWidth - cellRect.width) / 2;
+}
+
 function renderHomeWeek(appState, activeProgram) {
   const host = document.getElementById('homeWeekDays');
   const rangeEl = document.getElementById('homeWeekRange');
@@ -380,6 +393,21 @@ function renderHomeWeek(appState, activeProgram) {
       <span class="home-week-day__date">${escapeHtml(dateLabel)}</span>
     </button>`;
   }).join('');
+
+  // At large text the rail is a horizontal scroller (container query in
+  // styles.css); keep today's cell in view instead of starting at Monday.
+  // The container query can activate after this render (text size/zoom), so a
+  // ResizeObserver re-centres when the rail's metrics change.
+  centerHomeRailToday(host);
+  if (typeof ResizeObserver !== 'undefined') {
+    if (!_homeRailObserver) {
+      _homeRailObserver = new ResizeObserver(() => {
+        const days = document.getElementById('homeWeekDays');
+        if (days) centerHomeRailToday(days);
+      });
+    }
+    _homeRailObserver.observe(host);
+  }
 
   if (labelEl) labelEl.textContent = weekOffsetLabel(_homeWeekOffset);
   if (rangeEl) {
