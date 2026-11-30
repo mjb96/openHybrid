@@ -522,12 +522,13 @@ function dataPage(state) {
     ${settingsGroup({
       label: 'Import',
       rows: [
-        settingsRow({ label: 'Import backup', icon: 'download', tone: 'blue', summary: 'openHybrid JSON', nav: true, action: 'import-data' }),
+        settingsRow({ label: 'Import backup', icon: 'download', tone: 'blue', summary: 'Merge or replace · JSON', nav: true, action: 'import-data' }),
+        settingsRow({ label: 'Download previous import backup', icon: 'download', tone: 'orange', summary: 'The copy taken before your last import', nav: true, action: 'download-import-backup' }),
         settingsRow({ label: 'Restore previous import backup', icon: 'activity', tone: 'orange', nav: true, action: 'restore-import-backup', id: 'settingsRestoreBackupBtn' }),
         settingsRow({ label: 'Import from another app', icon: 'download', tone: 'green', summary: 'OpenGym · Strong · Hevy CSV', nav: true, action: 'import-external-csv' }),
         settingsRow({ label: 'Import FIT files', icon: 'activity', tone: 'orange', summary: 'Garmin · Wahoo · Coros · Zwift', nav: true, action: 'import-fit-files' }),
       ],
-      footnote: 'Strength sets, cardio runs and weigh-ins import. Re-importing the same file is safe.',
+      footnote: 'Merge adds what is missing; replace backs up your current data first. Strength sets, cardio runs and weigh-ins import. Re-importing the same file is safe.',
     })}
     ${settingsGroup({
       label: 'Storage',
@@ -537,7 +538,7 @@ function dataPage(state) {
       label: 'Danger zone',
       rows: [dangerRow({ label: 'Reset all data', description: 'Delete every workout, measurement and setting. Export first.', action: 'reset-all-data' })],
     })}
-    <input type="file" id="settingsImportFile" aria-label="Choose backup file to import" accept=".json" class="hidden-input">
+    <input type="file" id="settingsImportFile" aria-label="Choose backup file to import" accept=".json,application/json,application/octet-stream,text/plain" class="hidden-input">
     <input type="file" id="settingsExternalCsvFile" aria-label="Choose a workout CSV" accept=".csv,text/csv" class="hidden-input">
     <input type="file" id="settingsFitFiles" aria-label="Choose FIT activity files" accept=".fit" multiple class="hidden-input">`;
 }

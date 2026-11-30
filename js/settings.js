@@ -7,8 +7,14 @@ import {
 } from './state.js';
 import { writeMirror, clearMirror } from './state/mirror.js';
 import { putRouteRecords, putRoutes, clearRouteDatabase, saveMapToDB } from './db.js';
-import { parseImport } from './state/route-portability.js';
+import { parseImport, wrapExport } from './state/route-portability.js';
 import { CURRENT_SCHEMA_VERSION, isStateMigrationError, migrateState } from './state/migrations.js';
+import {
+  describeImport, importPreviewLines, mergeStates, replacementReport, withImportDrops,
+} from './state/import-merge.js';
+import {
+  askImportMode, closeImportSheet, setImportBusy, showImportOutcome,
+} from './settings/import-sheet.js';
 import { APP_VERSION } from './constants.js';
 import { buildTrainingContext, trainingContextFilename } from './portability/training-context.js';
 import {
@@ -73,8 +79,6 @@ import { renderAthleteProfile } from './athlete-profile.js';
 import { isHealthBridgeAvailable, getHealthAvailability, connectAndSync, syncHealthConnect, describeFieldStatus } from './health/health-bridge.js';
 import { HEALTH_FIELDS, normalizeSyncFields, selectedFieldIds, isSupportedField } from './health/health-fields.js';
 import {
-  importPreviewMessage,
-  importCounts,
   isSafeImageDataUrl,
   validateImport,
   importReasonMessage,
@@ -1967,92 +1971,228 @@ export function handleImportFile(file) {
   // Check the size BEFORE reading the whole file into memory: a multi-GB local
   // file would otherwise freeze or OOM the tab before validation could refuse it.
   if (Number(file.size) > MAX_IMPORT_BYTES) {
-    showToast('That file is too large to import.', true);
+    showToast(importReasonMessage('too-large', { bytes: file.size }), true);
     return;
   }
+  // The picker is deliberately widened (`.json` + `application/json` +
+  // `application/octet-stream` + `text/plain`) because some Android document
+  // providers report a JSON file as octet-stream and would otherwise grey it
+  // out. That means a non-JSON pick is possible: the parser decides, not the
+  // MIME type.
+  showToast('Reading backup…');
   const reader = new FileReader();
-  reader.onload = (e) => { void _importRawText(String(e.target?.result || '')); };
+  reader.onerror = () => showToast('That file could not be read.', true);
+  reader.onabort = () => showToast('Reading the backup was stopped.', true);
+  reader.onload = (e) => {
+    void _importRawText(String(e.target?.result || ''), {
+      fileName: file.name || '',
+      fileSize: Number(file.size) || 0,
+    });
+  };
   reader.readAsText(file);
 }
 
-/**
- * Validate, migrate and atomically replace the live state. `skipConfirm` is for
- * the explicit "restore previous import backup" action, which has its own
- * confirmation. The pending debounce is cancelled first and the in-memory state
- * is replaced before the reload, so a pagehide flush can only write the NEW data.
- */
-async function _importRawText(rawText, { skipConfirm = false } = {}) {
+/** Read + validate + migrate a file into a detached state. Never throws. */
+async function _prepareImport(rawText, { fileName = '', fileSize = 0 } = {}) {
+  if (!String(rawText || '').trim()) {
+    showToast('That file is empty.', true);
+    return null;
+  }
   let parsed;
   try { parsed = JSON.parse(rawText); }
-  catch { showToast('Import failed: not a valid file', true); return false; }
+  catch { showToast('Import failed: that is not valid JSON.', true); return null; }
 
   // Accepts BOTH the versioned envelope (with routes) AND legacy raw-appState
   // exports, and validates the shape before touching stored data.
   const result = parseImport(parsed);
-  if (!result) { showToast('Import failed: unrecognised file', true); return false; }
+  if (!result) {
+    showToast('Import failed: this is not an openHybrid backup.', true);
+    return null;
+  }
+  const checked = validateImport(result.state, {
+    currentSchemaVersion: CURRENT_SCHEMA_VERSION,
+    rawText,
+  });
+  if (!checked.ok) {
+    showToast(importReasonMessage(checked.reason, { bytes: fileSize }), true);
+    return null;
+  }
 
+  // Upgrade a detached in-memory copy before touching the live state key. A
+  // migration failure therefore leaves the current bytes intact.
+  let migratedState;
   try {
-    const checked = validateImport(result.state, {
-      currentSchemaVersion: CURRENT_SCHEMA_VERSION,
-      rawText,
-    });
-    if (!checked.ok) {
-      showToast(importReasonMessage(checked.reason), true);
-      return false;
-    }
-
-    // Upgrade a detached in-memory copy before touching the live state key.
-    // A migration failure therefore leaves the user's current bytes intact.
-    const migratedState = migrateState(checked.state);
-    const routeCount = result.routeRecords.length || Object.keys(result.routes).length;
-    if (!skipConfirm) {
-      const confirmed = await confirmModal({
-        title: 'Import this backup?',
-        message: importPreviewMessage(importCounts(migratedState), routeCount),
-        confirmLabel: 'Import backup',
-        cancelLabel: 'Cancel',
-      });
-      if (!confirmed) return false;
-    }
-
-    // Undo point before overwriting live data. NOTE: writes to STORAGE_KEY —
-    // the previous code wrote to a dead 'hybridAppState' key, so import was a
-    // silent no-op. A restore of that backup deliberately keeps the same copy
-    // rather than replacing it with the state being discarded.
-    if (!skipConfirm) {
-      const current = localStorage.getItem(STORAGE_KEY);
-      if (current) localStorage.setItem(STORAGE_KEY + '_backup', current);
-    }
-    cancelPendingLocalSave();
-    // Storage first, memory second: a quota failure leaves the current state —
-    // in memory and on disk — untouched instead of adopting a backup that was
-    // never saved.
-    const importedJson = commitImportedState(migratedState);
-    await writeMirror(importedJson);
-
-    // Restore rich session-linked routes when present; v2 backups fall back to
-    // their legacy week/day map. Stable ids make either path idempotent.
-    let restoredRouteCount = 0;
-    try {
-      restoredRouteCount = result.routeRecords.length
-        ? await putRouteRecords(result.routeRecords)
-        : await putRoutes(result.routes);
-    } catch { /* routes best-effort */ }
-
-    showToast(restoredRouteCount ? `Import successful (${restoredRouteCount} routes) — reloading…` : 'Import successful — reloading…');
-    setTimeout(() => location.reload(), 1200);
-    return true;
+    migratedState = migrateState(checked.state);
   } catch (error) {
     showToast(isStateMigrationError(error)
       ? 'Import stopped safely: this file could not be upgraded.'
-      : 'Import failed while saving', true);
+      : 'Import failed while reading the file.', true);
+    return null;
+  }
+
+  const meta = {
+    schemaVersion: result.meta?.schemaVersion ?? migratedState.schemaVersion,
+    appVersion: result.meta?.appVersion,
+    exportedAt: result.meta?.exportedAt,
+    formatVersion: result.meta?.formatVersion,
+  };
+  return {
+    state: migratedState,
+    routeRecords: result.routeRecords,
+    routes: result.routes,
+    legacy: result.legacy,
+    meta,
+    shape: describeImport(migratedState, meta),
+    dropped: Array.isArray(checked.dropped) ? checked.dropped : [],
+    fileName,
+    fileSize,
+  };
+}
+
+/** The pre-import snapshot, with routes when they can be read safely. */
+async function _snapshotCurrentState(currentState) {
+  try {
+    const built = await buildCompleteBackup(currentState);
+    return built.content;
+  } catch {
+    // Routes are an IndexedDB read that can fail; a snapshot without them is
+    // still a complete copy of every logged set, which is the point.
+    try { return JSON.stringify(wrapExport(currentState, {})); }
+    catch { return null; }
+  }
+}
+
+/**
+ * Validate, migrate and commit an import. With `skipConfirm` (the explicit
+ * "restore previous import backup" action) the sheet is bypassed and the file
+ * replaces the live state, exactly as the recovery path always did.
+ */
+async function _importRawText(rawText, { skipConfirm = false, fileName = '', fileSize = 0 } = {}) {
+  const prepared = await _prepareImport(rawText, { fileName, fileSize });
+  if (!prepared) return false;
+
+  const current = _getState();
+  if (!current) { showToast('Training data is not ready yet.', true); return false; }
+
+  let mode = 'replace';
+  if (!skipConfirm) {
+    mode = await askImportMode({
+      fileName: prepared.fileName,
+      photoCount: prepared.shape.photos,
+      previewLines: importPreviewLines(prepared.shape, {
+        fileName: prepared.fileName,
+        fileSize: prepared.fileSize,
+      }),
+    });
+    if (!mode) { closeImportSheet(); return false; }
+    setImportBusy(mode === 'replace' ? 'Replacing your data…' : 'Merging your backup…');
+  }
+
+  const routeCount = prepared.routeRecords.length || Object.keys(prepared.routes).length;
+
+  // Snapshot BEFORE any write. The rolling localStorage copy is what the
+  // "Restore previous import backup" row restores; the downloadable JSON is
+  // what the result sheet offers, so the snapshot is a real file, not a promise.
+  const snapshotJson = await _snapshotCurrentState(current);
+  let merged = null;
+  if (mode === 'merge') {
+    merged = mergeStates(current, prepared.state);
+  }
+  const nextState = merged ? merged.state : prepared.state;
+  const report = withImportDrops(merged ? merged.report : replacementReport(nextState), prepared.dropped);
+
+  // ── The write. Storage first, memory second: a quota failure leaves the
+  // current state — in memory and on disk — untouched instead of adopting a
+  // backup that was never saved. Only THIS block may claim "unchanged".
+  try {
+    if (!skipConfirm) {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) localStorage.setItem(STORAGE_KEY + '_backup', stored);
+    }
+    cancelPendingLocalSave();
+    const importedJson = commitImportedState(nextState);
+    await writeMirror(importedJson);
+  } catch (error) {
+    closeImportSheet();
+    showToast(isStateMigrationError(error)
+      ? 'Import stopped safely: this file could not be upgraded.'
+      : 'Import failed while saving — your data is unchanged.', true);
     return false;
   }
+
+  // ── After a successful commit nothing below may claim the data was untouched.
+  if (!skipConfirm) setImportBusy('Restoring GPS routes…');
+  // Restore rich session-linked routes when present; v2 backups fall back to
+  // their legacy week/day map. Stable ids make either path idempotent. Replace
+  // means the old routes are gone with the old data, so clear first.
+  let restoredRouteCount = 0;
+  let routesFailed = false;
+  try {
+    if (mode === 'replace') await clearRouteDatabase();
+    restoredRouteCount = prepared.routeRecords.length
+      ? await putRouteRecords(prepared.routeRecords)
+      : await putRoutes(prepared.routes);
+  } catch { routesFailed = true; /* the sets are the data that matters */ }
+
+  if (skipConfirm) {
+    showToast(restoredRouteCount ? `Import successful (${restoredRouteCount} routes) — reloading…` : 'Import successful — reloading…');
+    setTimeout(() => location.reload(), 1200);
+    return true;
+  }
+
+  showImportOutcome({
+    report,
+    fileName: prepared.fileName,
+    snapshotJson,
+    snapshotName: `openhybrid-before-import-${todayKey()}.json`,
+    autoReload: true,
+  });
+  // The route outcome is part of the result, not a silent extra.
+  const summary = document.getElementById('importResultSummary');
+  if (summary) {
+    const note = document.createElement('p');
+    note.className = routesFailed ? 'imp__warn' : 'imp__fact';
+    note.textContent = routesFailed && routeCount
+      ? `Your training imported, but ${routeCount} GPS route${routeCount === 1 ? '' : 's'} could not be restored. Re-import the file to try again.`
+      : restoredRouteCount
+        ? `${restoredRouteCount} GPS route${restoredRouteCount === 1 ? '' : 's'} restored`
+        : '';
+    if (note.textContent) summary.appendChild(note);
+  }
+  if (!report.totals.added && !report.totals.updated) {
+    // An identical re-import is a success, not a silent no-op: the sheet says so.
+    summary?.setAttribute('data-noop', 'true');
+  }
+  return true;
 }
 
 /** True when an import/restore has left a previous copy behind. */
 export function hasImportBackup() {
   try { return !!localStorage.getItem(STORAGE_KEY + '_backup'); } catch { return false; }
+}
+
+/**
+ * Save the copy taken before the last import as a JSON file. The rolling
+ * localStorage copy is what "Restore previous import backup" reads; this is the
+ * same data made portable, so a snapshot exists outside the device too.
+ */
+export async function downloadImportBackup() {
+  let raw = null;
+  try { raw = localStorage.getItem(STORAGE_KEY + '_backup'); } catch { /* storage unavailable */ }
+  if (!raw) {
+    showToast('There is no previous import backup on this device yet.', true);
+    return;
+  }
+  let content = raw;
+  try { content = JSON.stringify(wrapExport(JSON.parse(raw), {}), null, 2); }
+  catch { /* keep the stored bytes exactly as they are */ }
+  const result = await saveTextExport({
+    filename: `openhybrid-before-import-${todayKey()}.json`,
+    content,
+    mime: 'application/json',
+  });
+  const copy = exportResultMessage(result, 'Previous import backup');
+  showToast(copy.message, copy.error);
 }
 
 /** Restore the single rolling copy written before the last import. */

@@ -5,9 +5,13 @@ import org.junit.Test
 
 class FileChooserTypesTest {
     @Test
-    fun jsonExtensionBecomesAndroidMimeType() {
+    fun jsonExtensionCoversEveryProviderThatMayLabelABackup() {
+        // A JSON backup comes back from Google Drive, Samsung My Files, MIUI and
+        // a ZIP extracted on-device with different MIME labels. Offering only
+        // application/json greyed out real backups, which is the one file a user
+        // cannot afford to be unable to open.
         assertArrayEquals(
-            arrayOf("application/json"),
+            arrayOf("application/json", "text/plain", "application/octet-stream"),
             FileChooserTypes.normalize(arrayOf(".json")),
         )
     }
@@ -15,8 +19,8 @@ class FileChooserTypesTest {
     @Test
     fun commaSeparatedJsonFiltersAreSplitAndDeduplicated() {
         assertArrayEquals(
-            arrayOf("application/json"),
-            FileChooserTypes.normalize(arrayOf(".json,application/json")),
+            arrayOf("application/json", "text/plain", "application/octet-stream"),
+            FileChooserTypes.normalize(arrayOf(".json,application/json,application/octet-stream,text/plain")),
         )
     }
 

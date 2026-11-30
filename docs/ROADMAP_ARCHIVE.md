@@ -7073,3 +7073,32 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
   - **Evidence:** `npm run verify` green (3,168 tests) and all 63 browser checks
     pass (320.9s). Before/after captures at 320/390 and 390/200%.
   - Next: Slice 4 (Home safety card + Today card).
+- **2026-11-30 — Home safety banner + Today fit (UI review Slice 4).**
+  - **The defect:** the overtraining card measured 342px at 390×844, pushing
+    the week strip to 459px and Today to 603px; the Today card's two-column
+    collapsed grid then ellipsised "Monday · Hybrid Session · …" and "Bench
+    Press 4×5 · Standin…" even though the card had room below. The card also
+    repeated the medical disclaimer twice and presented two near-equal filled
+    actions.
+  - **One-row escalation:** `<details>` summary (icon, headline, "Tap for the
+    signals and what to do", chevron) with the advice, signal chips and actions
+    inside. One filled action (`Apply deload week`); `I understand` is a quiet
+    44px text action. The advice keeps the single "This isn't a medical
+    diagnosis." line; the duplicate footer is gone. Signal chips use
+    `--danger-text`/`--warning-text`, not raw light-red literals.
+  - **Today below 430px** is a single column: head → action → readiness, with
+    title/meta/compact preview wrapping instead of ellipsising. At 390 with a
+    warning, Today's bottom is **539px** against a nav at 754px.
+  - **Guard:** `home-today-browser-check` gained a deterministic warning fixture
+    (weekend load feeds the EWMAs, no session today so the state stays ready),
+    asserts the banner is one row, the disclosure starts closed, exactly one
+    filled action, both actions 44px, the disclaimer once, no clipped banner or
+    Today text, and Today fully above the nav at 390/320; 200% text has no
+    clipping. Ready/rest/in-progress/completed/no-plan/first-run text fit is
+    asserted too.
+  - **Evidence:** `npm run verify` green (3,168 tests) and all 63 browser checks
+    pass (373.7s). Before/after at 390 dark/light, 320 dark, 390/200%.
+  - **Discovered:** at 200% text the seven-day rail's date labels collide, the
+    week range truncates and the four bottom-nav labels overlap — recorded for
+    the type-scale slice, not fixed here.
+  - Next: Slice 5 (one definition of "done this week").
