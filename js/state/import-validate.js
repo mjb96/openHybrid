@@ -418,10 +418,158 @@ export function isValidRoutineFolder(folder) {
   return true;
 }
 
+/** Day-keyed maps whose value must be an object, never a scalar or a list. */
+const WEEK_DAY_MAPS = ['runs', 'notes', 'gymRpe', 'bodyWeight', 'gymStats', 'liftMeta', 'liftOrder', 'dates'];
+
 /**
- * Deep-validate a parsed import BEFORE it may replace live state. Returns a
- * discriminated result: `{ ok:false, reason }` (caller refuses, current state
- * untouched) or `{ ok:true, state, counts }` where `state` is sanitized.
+ * Repair ONE week record in place on a copy. Anything unreadable is dropped and
+ * reported rather than taking the whole file down with it: an athlete's only
+ * backup must not be refused because one old lift row was written differently.
+ * @param {string} key
+ * @param {any} week
+ * @param {Array<{kind:string,id:string,reason:string}>} dropped
+ */
+function repairWeek(key, week, dropped) {
+  const next = { ...week };
+
+  if (week.lifts != null && !isRecord(week.lifts)) {
+    dropped.push({ kind: 'week', id: `${key}.lifts`, reason: 'lifts is not a day map' });
+    next.lifts = {};
+  } else if (isRecord(week.lifts)) {
+    const lifts = {};
+    for (const [day, dayLifts] of Object.entries(week.lifts)) {
+      if (!isRecord(dayLifts)) {
+        dropped.push({ kind: 'week', id: `${key}.lifts.${day}`, reason: 'day is not a lift map' });
+        continue;
+      }
+      const clean = {};
+      for (const [lift, sets] of Object.entries(dayLifts)) {
+        if (!Array.isArray(sets)) {
+          dropped.push({ kind: 'set', id: `${key}.${day}.${lift}`, reason: 'sets is not a list' });
+          continue;
+        }
+        const rows = sets.filter((set, index) => {
+          if (isRecord(set)) return true;
+          dropped.push({ kind: 'set', id: `${key}.${day}.${lift}[${index}]`, reason: 'set is not an object' });
+          return false;
+        });
+        clean[lift] = rows;
+      }
+      lifts[day] = clean;
+    }
+    next.lifts = lifts;
+  }
+
+  if (week.runSessions != null && !isRecord(week.runSessions)) {
+    dropped.push({ kind: 'week', id: `${key}.runSessions`, reason: 'runSessions is not a day map' });
+    next.runSessions = {};
+  } else if (isRecord(week.runSessions)) {
+    const sessions = {};
+    for (const [day, list] of Object.entries(week.runSessions)) {
+      if (!Array.isArray(list)) {
+        dropped.push({ kind: 'run', id: `${key}.${day}`, reason: 'sessions is not a list' });
+        continue;
+      }
+      sessions[day] = list.filter((session, index) => {
+        if (isRecord(session)) return true;
+        dropped.push({ kind: 'run', id: `${key}.${day}[${index}]`, reason: 'run is not an object' });
+        return false;
+      });
+    }
+    next.runSessions = sessions;
+  }
+
+  for (const field of WEEK_DAY_MAPS) {
+    if (week[field] == null || isRecord(week[field])) continue;
+    dropped.push({ kind: 'week', id: `${key}.${field}`, reason: `${field} is not a map` });
+    next[field] = {};
+  }
+  return next;
+}
+
+/**
+ * Repair a parsed state record by record: drop what cannot be read, report it,
+ * keep everything else. The security decisions live in `sanitizeImportedState`
+ * and the refusals in `validateImport`; this function only makes a legacy file
+ * importable instead of refusing it whole.
+ * @param {any} parsed
+ * @returns {{ state: any, dropped: Array<{kind:string,id:string,reason:string}> }}
+ */
+export function repairImportedState(parsed) {
+  /** @type {Array<{kind: string, id: string, reason: string}>} */
+  const dropped = [];
+  const out = { ...parsed };
+
+  const weeks = {};
+  for (const [key, week] of Object.entries(isRecord(parsed.weeks) ? parsed.weeks : {})) {
+    if (!isRecord(week)) {
+      dropped.push({ kind: 'week', id: key, reason: 'week is not an object' });
+      continue;
+    }
+    weeks[key] = repairWeek(key, week, dropped);
+  }
+  out.weeks = weeks;
+
+  if (parsed.customPrograms != null && !Array.isArray(parsed.customPrograms)) {
+    dropped.push({ kind: 'program', id: '', reason: 'programs is not a list' });
+    out.customPrograms = [];
+  } else if (Array.isArray(parsed.customPrograms)) {
+    out.customPrograms = parsed.customPrograms.filter((program, index) => {
+      if (isValidCustomProgram(program)) return true;
+      dropped.push({ kind: 'program', id: String(program?.id ?? index), reason: 'invalid program shape' });
+      return false;
+    });
+  }
+
+  const DATE_LISTS = [
+    ['bodyWeightLog', 'bodyWeight'],
+    ['bodyMeasurements', 'measurements'],
+    ['wellnessLog', 'wellness'],
+  ];
+  for (const [field, kind] of DATE_LISTS) {
+    const value = parsed[field];
+    if (value == null) continue;
+    if (!Array.isArray(value)) {
+      dropped.push({ kind, id: '', reason: 'not a list' });
+      out[field] = [];
+      continue;
+    }
+    out[field] = value.filter((entry) => {
+      if (isRecord(entry) && /^\d{4}-\d{2}-\d{2}$/.test(String(entry.date || ''))) return true;
+      dropped.push({ kind, id: String(entry?.date || ''), reason: 'no valid date' });
+      return false;
+    });
+  }
+
+  if (parsed.routines != null && !Array.isArray(parsed.routines)) {
+    dropped.push({ kind: 'routine', id: '', reason: 'routines is not a list' });
+    out.routines = [];
+  }
+  if (parsed.libraryFolders != null && !Array.isArray(parsed.libraryFolders)) {
+    dropped.push({ kind: 'folder', id: '', reason: 'folders is not a list' });
+    out.libraryFolders = [];
+  }
+  if (parsed.settings != null && !isRecord(parsed.settings)) {
+    dropped.push({ kind: 'settings', id: '', reason: 'settings is not an object' });
+    out.settings = {};
+  }
+  return { state: out, dropped };
+}
+
+/**
+ * Validate a parsed import BEFORE it may replace live state.
+ *
+ * Two different jobs, deliberately separated:
+ *
+ *   • REFUSE only what cannot be a backup or must never be adopted — a
+ *     non-object, a reserved (`__proto__`) key, no `currentWeek`, no `weeks`
+ *     map, a newer schema, an oversized file. These touch no stored data.
+ *   • REPAIR every record-level shape problem and report it. A malformed week,
+ *     a lift whose sets are not a list, a federated old program or a routine
+ *     collection written as an object is dropped and listed in the import log;
+ *     the rest of the file still imports. An athlete's only backup must not be
+ *     refused because one row predates today's writer.
+ *
  * @param {any} parsed
  * @param {{ currentSchemaVersion?: number, rawText?: string }} [opts]
  * @returns {{ ok:false, reason:string } | { ok:true, state:any, counts:ReturnType<typeof importCounts>, dropped: Array<{kind:string,id:string,reason:string}> }}
@@ -436,22 +584,18 @@ export function validateImport(parsed, { currentSchemaVersion = Infinity, rawTex
   }
   if (typeof parsed.currentWeek !== 'string' && typeof parsed.currentWeek !== 'number') return { ok: false, reason: 'no-current-week' };
   if (!parsed.weeks || typeof parsed.weeks !== 'object' || Array.isArray(parsed.weeks)) return { ok: false, reason: 'no-weeks' };
-  if (Object.keys(parsed.weeks).length === 0) return { ok: false, reason: 'empty-weeks' };
-  for (const wk of Object.values(parsed.weeks)) if (!isValidWeek(wk)) return { ok: false, reason: 'bad-week' };
-  if (parsed.customPrograms != null && !Array.isArray(parsed.customPrograms)) return { ok: false, reason: 'bad-programs' };
-  if (Array.isArray(parsed.customPrograms) && parsed.customPrograms.some(program => !isValidCustomProgram(program))) {
-    return { ok: false, reason: 'bad-program' };
-  }
-  if (parsed.bodyWeightLog != null && !Array.isArray(parsed.bodyWeightLog)) return { ok: false, reason: 'bad-bodyweight' };
-  if (parsed.routines != null && !Array.isArray(parsed.routines)) return { ok: false, reason: 'bad-routines' };
-  if (parsed.libraryFolders != null && !Array.isArray(parsed.libraryFolders)) return { ok: false, reason: 'bad-routine-folders' };
-  if (parsed.settings != null && (typeof parsed.settings !== 'object' || Array.isArray(parsed.settings))) return { ok: false, reason: 'bad-settings' };
   // Future schema: refuse rather than run partial/unknown migrations. (migrateState
   // also guards this; refusing here keeps current state untouched with a clear message.)
   if (Number.isInteger(parsed.schemaVersion) && parsed.schemaVersion > currentSchemaVersion) return { ok: false, reason: 'future-schema' };
 
-  const { state, dropped } = sanitizeImportedStateDetailed(parsed);
-  return { ok: true, state, counts: importCounts(state), dropped };
+  const repaired = repairImportedState(parsed);
+  const { state, dropped } = sanitizeImportedStateDetailed(repaired.state);
+  return {
+    ok: true,
+    state,
+    counts: importCounts(state),
+    dropped: [...repaired.dropped, ...dropped],
+  };
 }
 
 /** User-facing copy for a validation failure. Always reassures nothing was lost. */
@@ -465,6 +609,12 @@ export function importReasonMessage(reason, details = {}) {
       return `That backup is ${size || 'larger than the limit'} — over the ${limit} import limit. GPS routes are usually the bulk of it.`;
     }
     case 'future-schema': return 'This backup is from a newer app version. Update openHybrid, then import.';
-    default: return 'File structure failed validation — your data was not replaced.';
+    case 'reserved-key': return 'That file uses reserved field names, so it was refused for safety. Your data was not replaced.';
+    case 'no-current-week':
+    case 'no-weeks':
+    case 'not-object':
+      return 'That file is not an openHybrid backup — it has no training weeks. Your data was not replaced.';
+    default:
+      return 'That file could not be read as an openHybrid backup. Your data was not replaced.';
   }
 }

@@ -7102,3 +7102,58 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     week range truncates and the four bottom-nav labels overlap — recorded for
     the type-scale slice, not fixed here.
   - Next: Slice 5 (one definition of "done this week").
+- **2026-11-30 — One definition of "done this week" (UI review Slice 5).**
+  - **The defect:** the same moment read three ways. The review caught Home at
+    "1 / 6 done", Plans at "0 of 6 sessions done this week" and Pulse at "1 of 1
+    planned days" for one state. In the cross-surface fixture (Monday ticked but
+    not Finished, a Tuesday walk, a Wednesday run on a lifting day, Friday
+    Finished) Home said **"4 / 5 done"** because any slot counted the walk and
+    the run, Plans said **"1 of 5 sessions done this week"** because only Finish
+    counted, and Pulse said **"4 of 4 planned days"** because any session
+    counted — and the singular read "1 of 1 planned days". A planned lifting day
+    with a walk was green on Home and red nowhere; Week in Review scored the run
+    as the planned lift.
+  - **One owner:** `js/analytics/plan-progress.js` (`plannedDayProgress`) is the
+    modality-aware rule. A planned lifting day needs strength work, a run day
+    needs a non-walk run, a hybrid day needs either required component. Walks
+    never satisfy a run; a run never satisfies a lifting day. `logged` is
+    required work; `finished` is the explicit Finish lifecycle (a run-only day is
+    finished by its saved run). `evaluateSessionCompletion` now returns
+    `requiredLogged` beside `anyLogged`, and `isRunWork` is the one run/walk
+    predicate.
+  - **Copy, each naming its basis:** Home's rail shows **"2 of 5 logged"** and
+    **"1 of 5 finished"** (the second line quiet); below 360px the badges stack
+    under the nav so the week range no longer truncates. Plans says **"1 of 5
+    sessions finished this week"**. Pulse says **"2 of 4 planned days logged"**
+    (planned days elapsed; singular fixed) and resolves moved days through
+    `scheduledDayForDate`. Week in Review's bar is **Planned days logged**, with
+    its fraction and percentage on the same elapsed denominator — a Wednesday no
+    longer prints "33% · 1 of 5".
+  - **Also routed:** `home/dashboard-model.js` `planDone` now uses
+    `requiredLogged`, so a walk on a lifting day no longer suppresses the
+    coach's "log a few sessions" prompt. Home's Today card no longer marks a
+    planned run day completed by a walk (or a lifting day by a run): the planned
+    session stays startable and the meta names the banked work.
+  - **One classifier:** `classifyPlannedSession` moved to the dependency-free
+    `js/workout/planned-session.js`, and `schedule/week.js` `hasPlan` now reads
+    it. The old local regex called "No structured run" a training day and
+    "Recovery walk" a Run Day; both now read rest, while "Recovery run" and
+    "Run/walk intervals" stay run days.
+  - **Guards:** `tests/cross_surface_weekly_progress.test.js` renders Home, Plans,
+    Pulse and History from one fixture covering ticked-not-finished, a walk on a
+    run day, a run on a lifting day, a missed day, a finished session, a saved
+    run, a hybrid day, a moved day, and 0/1/many planned days;
+    `tests/weekly_review.test.js` pins the midweek/empty denominators,
+    `tests/dashboard_model.test.js` the walk rule, `tests/home_today_card.test.js`
+    the four Today-card modalities, `tests/week_view.test.js` the Home recap
+    title and `tests/week_schedule.test.js` the shared classifier. `home-today-browser-check` asserts both Home bases and that the
+    range is not clipped at 320/390/412;
+    `plans-active-banner-browser-check` asserts the finished sentence.
+  - **Evidence:** `npm run verify` green (3,184 tests) and all 63 browser checks
+    pass; before/after at 390 dark/light and 320 dark/light, plus 200% and the
+    empty state.
+  - **Discovered:** the Plans ring shows **0% of the plan complete** immediately
+    beside "1 of 5 sessions finished this week"; the scope is only in its
+    `aria-label`, so the two percentages can be misread as one. Recorded in
+    `docs/UI_REVIEW.md`, not fixed here.
+  - Next: Slice 6 (History hierarchy + hybrid titles).
