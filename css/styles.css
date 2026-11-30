@@ -903,6 +903,12 @@ select.native-select {
 
 /* Body content: hidden in collapsed state */
 .workout-run-card.run-collapsed .run-body-content { display: none; }
+/* At large text the run title and its type badge cannot share one line. Let
+   the badge drop below rather than push the page sideways. */
+.run-body-content > .flex-between {
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
 /* Suppress card hover lift on the slim collapsed strip */
 .workout-run-card.run-collapsed:hover {
@@ -1063,6 +1069,8 @@ select.native-select {
   overflow: hidden;
   position: relative;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  container-type: inline-size;
+  container-name: cockpitCard;
   transition:
     border-color var(--duration-base) ease,
     box-shadow var(--duration-base) ease,
@@ -1099,6 +1107,18 @@ select.native-select {
   padding: 16px var(--space-4);
   cursor: pointer;
   flex-grow: 1;
+}
+
+/* At large text the name/target block must be allowed to wrap between the
+   drag grip and the two 44px buttons, not push them out of the clipped card;
+   the plain LOG status drops below when it no longer fits beside it. Default
+   text keeps the single header line and the status on the right. */
+@container cockpitCard (max-width: 14em) {
+  .cockpit-header-clickzone {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    min-width: 0;
+  }
 }
 
 .drag-handle-grip {
@@ -1599,6 +1619,9 @@ input[type="checkbox"].gym-check:checked ~ .gym-check-icon { opacity: 1; }
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  /* At 200% text the label is taller than a 320px phone. Cap the pill at its
+     container and let the label wrap; the arrow and the 44px target stay. */
+  max-width: 100%;
   font-size: var(--text-lg);
   font-weight: 800;
   color: var(--color-blue);
@@ -1622,6 +1645,7 @@ input[type="checkbox"].gym-check:checked ~ .gym-check-icon { opacity: 1; }
 .subview-back-btn:active {
   transform: translateX(-6px) scale(0.96);
 }
+.subview-back-btn .subview-back-label { min-width: 0; }
 
 /* Analytics section visibility & animation */
 .analytics-section {

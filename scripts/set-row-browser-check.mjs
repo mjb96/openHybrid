@@ -132,11 +132,20 @@ const headerLayout = (page) => page.evaluate(() => {
   const prev = row.querySelector('.set-prev-col');
   const weight = row.querySelector('.input-weight-node');
   const value = row.querySelector('.input-set-value-node');
+  const gear = card.querySelector('.btn-ex-config');
+  const ss = card.querySelector('.btn-ss-link');
+  const cardBox = card.getBoundingClientRect();
+  const box = (node) => {
+    const r = node?.getBoundingClientRect();
+    return r ? { left: r.left, right: r.right } : null;
+  };
   return {
     labels,
     rowLeft: rowBox.left, rowRight: rowBox.right, rowHeight: rowBox.height,
     areas: getComputedStyle(row).gridTemplateAreas,
     rowOverflow: row.scrollWidth - row.clientWidth,
+    cardLeft: cardBox.left, cardRight: cardBox.right,
+    gear: box(gear), ss: box(ss),
     prevClipped: !!prev && prev.scrollWidth > prev.clientWidth + 1,
     prevText: (prev?.textContent || '').replace(/[↑↓=]/g, '').trim(),
     weightWidth: weight?.clientWidth || 0,
@@ -155,6 +164,12 @@ function checkHeaderLayout(tag, layout, { expectCaptionPx = null, minimumWeight 
   if (layout.valueClipped) fail(`${tag}: the value input clips its value`);
   if (layout.weightWidth < minimumWeight) {
     fail(`${tag}: the weight field is only ${layout.weightWidth}px wide`);
+  }
+  for (const [name, control] of [['settings', layout.gear], ['superset', layout.ss]]) {
+    if (!control) continue;
+    if (control.left < layout.cardLeft - 1 || control.right > layout.cardRight + 1) {
+      fail(`${tag}: the ${name} control is clipped by the card (${control.left}–${control.right} vs ${layout.cardLeft}–${layout.cardRight})`);
+    }
   }
   for (const label of layout.labels) {
     if (label.scrollWidth > label.clientWidth + 1) {

@@ -1388,8 +1388,12 @@ server works.
   the single right-hand DONE column. The caption is a fixed 12px legend (`PREV`,
   and `DIST` for Distance) while the inputs keep their full scale;
   `set-entry--weight`/`--value` name the two field cells. `set-row-browser-check`
-  drives 320/390/412 at default and 200% text, asserting no caption collision,
-  no PREVIOUS/weight clipping and the stacked/single-line shape.
+  drives 320/390/412 at default and 320/390/768 at 200% text, asserting no
+  caption collision, no PREVIOUS/weight clipping and the stacked/single-line
+  shape. The same 200% pass keeps the rest of the cockpit inside the page:
+  `.subview-back-btn` caps at 100% and wraps its label, the run header wraps its
+  type badge, and a `cockpitCard` query at ≤14em lets the card header's
+  name/status wrap so the link/gear stay inside the clipped card.
   Comparison against last time is `compareWithPrevious`
   (`js/workout/set-entry.js`), shared by the template and the in-place refresh
   after a tick so the glyph appears without a re-render. Ticking a set focuses
