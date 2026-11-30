@@ -1046,6 +1046,12 @@ or corrects it.
 - Every toggle and picker takes effect immediately, with no refresh.
 - 320/390/412 px, light/dark, 200% text scaling, keyboard and screen-reader
   labels pass; rows are at least 44 px.
+- **No clipped content.** At 320/390/412 px and at 200% text, every Settings row
+  label, value and footnote is fully readable (`scrollWidth`/`scrollHeight`
+  within the element); a 3–4 option segmented control is one line at default
+  text and never escapes its control at 200%; the back control never overlaps
+  the page title. `scripts/settings-components-browser-check.mjs` walks every
+  real page and the profile panel and fails on any of these.
 - Old backups restore cleanly; no setting lost in migration (tested).
 
 ### 14.7 ST1 settings inventory (H0)
@@ -1903,6 +1909,38 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-11-30 — H1 text fit: Settings stops clipping itself (UI review Slice 1).**
+  - **The defect class:** a row could hide its own content without any document
+    overflow, so every existing check passed. Labels beside a segmented control
+    were clamped to one line ("Previous…", "Measurem…", "Week start…"), values
+    were `nowrap` + ellipsis ("No manual backup yet —…"), 3–4 option segments
+    wrapped to a second line (112px Palette/Motion/Text-size rows, "Ember" on a
+    third), and at 320px the back label painted over the page title. The
+    component probe only rendered a 2-option segment and measured document
+    overflow, so none of it was visible.
+  - **The guard (written first, confirmed red):**
+    `settings-components-browser-check` now renders 4-option segments, a long
+    label and a long value; asserts no label/value is clipped on either axis,
+    segments stay on one line at default text and inside their control at 200%,
+    the control stays inside its row, and back/title never intersect. It also
+    walks **every real Settings page from the registry plus the profile panel**
+    at 320 and 390, default and 200% text. Before the fix it failed on 13 pages
+    with 100+ clipped labels/values and 16 wrapped segments.
+  - **The layout:** below 480px a wide control (segmented/stepper/slider/time/
+    text/select/actions) takes its own full-width line; a summary sits under its
+    label; a compact 48px toggle keeps the inline row (moving it to a second line
+    made every switch a 93px form field for no gain). Labels/values wrap instead
+    of clamping, and the header becomes a flex row with the back label hidden
+    when the header is narrower than 22em (320px, or 200% text) and a 380px
+    fallback. `tests/settings_text_fit.test.js` ratchets the declarations.
+  - **Evidence:** `npm run verify` green (3,158 tests, +4); the component check
+    passes at 320/390/412 on the probe and at 320/390 × default/200% ×
+    dark/light across all 13 pages + profile; before/after screenshots at every
+    pass are recorded in the PR. `running-analytics-check` was made
+    deterministic (its 10 km fixture was future-dated on a real Monday; the
+    clock is now pinned to a Wednesday so the past evidence it asserts always
+    exists).
+  - Next: Slice 2 (copy/format quick wins).
 
 *(Numbered 23 but kept last: §21 was retired and §24 was appended before it. Do
 not renumber — this heading is referenced across `AGENTS.md` and the log itself.)*
@@ -2064,146 +2102,4 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
   - Evidence: `npm run verify` green; the browser suite covers the new surfaces.
   - Next: H4 is feature-complete for this audit; H5 strength coaching is queued.
 
-- **2026-11-29 — H4 PG15: the body map tells the truth and travels with the share.**
-  - **Honesty:** the shade was relative but the legend said Light/Moderate/
-    Heavy/Primary. Every site now passes a caption naming its reference
-    (session/week/period) and the legend reads **Less · Some · More · Most**.
-  - **Accessibility:** the two inner silhouettes are `aria-hidden`; the group
-    label names the top muscles once, and each region carries a `<title>` with
-    the strongest muscle.
-  - **Theme:** the heat ramp moved to `--heat-0..4` tokens (the canvas fallback
-    lives in `js/theme/tokens.js`), removing the raw `#ff7a1a` fills.
-  - **Share image:** the workout card draws the same front/back map with the same
-    classifier (`Path2D`; omitted when unsupported). The summary carries the map,
-    so the image cannot disagree with the recap.
-  - Evidence: `npm test` 3,075 · `typecheck` · `smoke` · theme guard (literals
-    down) · Progress-hub and Home Today browser checks.
-  - Next: final docs/cleanup pass.
-
-- **2026-11-29 — H4 PG14: the previous period becomes a shape, and consistency gets one too.**
-  - **Ghost comparison:** Endurance draws the equal-length previous window as a
-    muted bar per bucket; Muscles draws a dashed previous-**total** reference line
-    behind the stack (a 19-muscle ghost stack would invent detail). Both
-    `previousBuckets` align by position from the end, share the bucketing, and are
-    named in the aria label; `previousRange` is the only window comparison.
-  - **Consistency:** Review → Month adds a 12-week sessions bar chart above the
-    Consistency Log. It counts sessions per calendar week and never scores a
-    historical week against today's plan; the exact table remains below it.
-  - **Tests:** endurance and muscles model/view ghost cases, the pure
-    `consistencyChartHTML`, and browser assertions for the ghost bars, the dashed
-    reference note and 12 chart bars.
-  - Evidence: `npm test` 3,072 · `typecheck` · `smoke` · precache/theme guards ·
-    Progress-hub browser check at 320/390/412 (unchanged height/overflow budgets).
-  - Next: PG15 heatmap legend/caption, per-region labels, tokens and the share image.
-
-- **2026-11-29 — H4 PG13: period totals, and the drilldown can finally answer back.**
-  - **Added the row the plan specified but never shipped:** one four-cell
-    summary under the range bar (Sessions · Time · Volume · Sets) from one pure
-    `range-summary` model. Walks count as sessions (as elsewhere) and are named
-    in the accessible label; a session without a recorded time is called out
-    instead of counted as zero; an empty period shows no row. Volume opens the
-    tonnage screen.
-  - **Exercise drilldown:** a metric switcher (e1RM · Top load · Volume · Reps;
-    Time/Weight for holds, Distance/Weight for carries) selects an existing
-    per-session field, never a second calculation. Top load is the heaviest
-    working set. Set records now carry `activityId`, so a record row opens the
-    workout that set it.
-  - **Main exercises:** the weekly sparkline exists, but it is anchored to the
-    lift's all-time best with `data-peak`, not its own min/max — the previous
-    "no self-scaled line" decision was right, and this keeps it honest.
-  - **Body:** the band opens the entered body-fat trend in Measures.
-  - Evidence: `npm test` 3,064 · `typecheck` · `smoke` · precache/theme guards ·
-    Progress-hub browser check (summary row, metric switch, body-fat link,
-    unchanged height/overflow budgets).
-  - Next: PG14 previous-period ghost and the 12-week sessions chart.
-
-- **2026-11-29 — H4 PG12: the body map has one owner and appears where sessions are reviewed.**
-  - **The defect:** `session-recap.js` kept its own muscle-credit loop, so the
-    Home body map and the recap's muscle bars could disagree; they used different
-    set predicates. The finish recap and History detail showed only the bar list.
-  - **One owner:** `buildSessionMuscles` is now the only reducer and uses
-    `isValidWorkingSet` (warm-ups and invalid completed rows excluded). The recap
-    consumes it; the map, bars and analytics cannot drift.
-  - **Presence:** the recap/History Summary tab renders the same front/back body
-    map on the finish recap and every saved History detail; Breakdown keeps the
-    exact bar list as the text alternative.
-  - **Tests:** `session_recap` (recap credits byte-match the map; strength Summary
-    has a map; run-only does not) and `session_summary` stay green.
-  - Evidence: `npm test` 3,049 · `typecheck` · `smoke` · workout-history browser
-    check. The legend/caption honesty, per-region labels, tokens and the share
-    image are PG15.
-  - Next: PG13 period totals and the exercise drilldown controls.
-
-- **2026-11-29 — H4 PG11: the Progress controls stop lying, and the share card cannot drift.**
-  - **The bug:** the All / Strength / Endurance filter computed `collapsed` but the
-    hub never rendered it — pressing “Strength” changed only `aria-pressed`. A
-    keyboard user also lost focus on every range change, and a weigh-in-only
-    athlete saw “Nothing is logged yet” above a filled Body band.
-  - **Filter:** the other modality now renders as one 44px headline row
-    (`collapsedBandRow`) and `expand-band` returns to All; the row keeps the
-    number filtering would otherwise hide.
-  - **A11y:** range/focus/grouping re-renders restore focus to the pressed chip and
-    announce the change from a persistent live region outside the re-rendered hub.
-  - **Honesty/cleanup:** the empty lead is gated on the composer's `hasAnyData`;
-    share rows moved into `progressShareRows`/`NO_SHARE_BANDS` with a coverage
-    guard (Readiness is a today read, not a ranged image); the dead
-    `muscleLoadDetail` Customize switch and unused `progressSectionVisible`/
-    `showRunning` were removed.
-  - Evidence: `npm test` 3,046 · `typecheck` · `smoke` · precache/theme guards ·
-    progress-hub browser check (collapse/expand, focus retention, announcement,
-    empty lead) at 320/390/412.
-  - Next: PG12 period totals and the exercise drilldown controls.
-
-- **2026-11-29 — H4 PG10: readiness has a home, and one owner.**
-  - **The bug:** clicking Check-in (or the readiness row) on Home opened the
-    Recovery screen, which had no Progress path at all — it was never added as a
-    band. `recovery.readiness` is classified `headline` in the tier inventory but
-    was missing from the landing.
-  - **Added:** a today-scoped **Readiness** band after Pulse (score, confidence,
-    limiting signal, the signals that scored, the check-in action when missing,
-    header → Recovery & load, `Progress · Today` detail chip). It is
-    module-gated on Recovery and honours Customize (`recovery` → `readiness`
-    alias preserves an old hidden choice).
-  - **One owner:** `buildReadinessSnapshot` replaced Home's inline block and the
-    Recovery Stats recomputation (which used week-old sleep and a different load
-    source). Home, Progress and Recovery now report the same score, status and
-    limiting signal; `readiness_single_owner.test.js` is the ratchet. The
-    wellness-only chart is renamed **Check-in score trend**.
-  - **Browser check repairs:** it hard-coded eight bands, and its Sunday-week
-    expectation subtracted a day from Monday-of-week — both broke the suite on a
-    Sunday, not because of this change.
-  - Evidence: `npm test` 3,037 · `typecheck` · `smoke` · precache/theme guards ·
-    progress-hub browser check (320/390/412, empty check-in, module off) ·
-    Home Today browser check.
-  - Next: PG11 focus-filter honesty and the a11y controls.
-
-- **2026-11-28 — H2 Home: the audit, and what was actually missing.**
-  - **Audit first.** Verified what Home renders, then found the gaps: the
-    readiness score lived inside a detail block the collapsed (default) card
-    hides; the coach line never disappeared and printed a platitude; the
-    delivered ask-the-coach feature had no host element in the DOM;
-    `card.score` and two `style.display='none'` lookups targeted surfaces that
-    no longer existed; the dormant At-a-Glance tile registry (557 lines) was
-    still shipping; the Weight quick action duplicated the bodyweight card
-    while the daily check-in had no entry point on a training day.
-  - **Removed:** `js/dashboard.js` + its two test files (the deprecated
-    `appState.dashboardTiles` store stays for migration/compat), `card.score`,
-    the dead element lookups, and the `#qaCheckin`/`#coachAnswer` orphans.
-  - **Added (HM8–HM15):** readiness row on the collapsed Today card; an honest
-    coach line with two working chips; Check-in quick action; session size and
-    "Next up"; bodyweight corridor verdict + stale-weigh-in age (words owned by
-    `metrics/bodyweight.js`); a true first-run start card (`hasAnyStoredTraining`
-    is now the one owner); a rest pill that survives the tab switch from a pure
-    snapshot read; and a rare, dismissible backup nudge for browser/PWA only.
-  - **One owner per metric held:** guidance is advice only (the score moved to
-    its row), the bodyweight verdict reuses the Progress wording, and the
-    coach's new lines are words (streak-at-risk/memory), not figures.
-  - **CI reliability:** `rest-timer-browser-check` judged the restored clock
-    against a wall-clock allowance and failed by one display second on loaded
-    runners; it now checks the persisted absolute `endsAt`. The tap audit waited
-    a flat 500 ms for a custom lift; it now waits for the card.
-  - Evidence: `npm test` 3,024 · `typecheck` · `smoke`; `browser:verify` at
-    320/390/412 light+dark for every UI slice (each PR green before merge).
-    Matrix rows HM8–HM16 carry their own evidence lines.
-
-- Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 29 Nov 2026).
+- Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 30 November 2026).
