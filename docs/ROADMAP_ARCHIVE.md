@@ -6837,3 +6837,21 @@ Older entries: `docs/ROADMAP_ARCHIVE.md`.
   - **Ratchets:** the no-paywall scan now covers `analytics/range-summary.js`.
   - Evidence: `npm run verify` green; the browser suite covers the new surfaces.
   - Next: H4 is feature-complete for this audit; H5 strength coaching is queued.
+
+- **2026-11-29 — H4 PG16: Recovery & Load on the design system.**
+  - **The screen was legacy:** 662 lines of inline styles and raw hex per card,
+    and the check-in's selected rating was read back by parsing an inline
+    `style` colour.
+  - **Rebuilt as a presenter:** `rec-*` components in `css/recovery.css` use
+    semantic tokens only; tone classes carry ink and border
+    (`--success-text`/`--warning-text`/`--danger-text`). The Overview hero is the
+    same readiness snapshot Home shows; Stats reuses it. Every previous number,
+    chart and section ID is preserved.
+  - **Check-in:** the selected rating is `aria-pressed` markup, the sleep field
+    is a labelled input, Save reads the pressed buttons, and the whole control
+    set is 44px. The shared `screenTabBar` tabs now meet 44px for every screen.
+  - **Evidence:** `npm run verify` green; Progress-hub browser check asserts the
+    hero/ring, zero raw inline colours, 44px controls and a persisted mood value
+    at 390 and 320; both recovery sub-screen checks pass. Theme literals dropped
+    from 1,520 to 1,439.
+  - Next: the audit programme’s remaining queued work (H5 strength coaching).

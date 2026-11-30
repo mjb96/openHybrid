@@ -690,6 +690,9 @@ select.native-select {
   position: fixed;
   bottom: calc(108px + env(safe-area-inset-bottom, 0px));
   bottom: calc(108px + var(--safe-bottom));
+  /* Set by showToast() when a rest countdown is visible; the fallback keeps the
+     existing placement for every other surface. */
+  bottom: var(--toast-bottom, calc(108px + var(--safe-bottom)));
   left: 50%;
   transform: translateX(-50%) translateY(20px);
   background: var(--color-green);

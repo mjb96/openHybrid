@@ -79,6 +79,53 @@ const readTimer = (page) => page.evaluate(() => {
   };
 });
 
+
+/** The toast and the rest bar as rectangles, plus the overlap verdict. */
+const readToast = (page) => page.evaluate(() => {
+  const toast = document.getElementById('sysToast');
+  const bar = document.getElementById('cockpitTimerBar');
+  if (!toast || !bar) return { missing: true };
+  const tr = toast.getBoundingClientRect();
+  const br = bar.getBoundingClientRect();
+  const opacity = parseFloat(getComputedStyle(toast).opacity) || 0;
+  return {
+    text: (toast.textContent || '').trim(),
+    visible: opacity > 0.5 && tr.height > 0,
+    toast: { top: Math.round(tr.top), bottom: Math.round(tr.bottom), left: Math.round(tr.left), right: Math.round(tr.right) },
+    bar: { top: Math.round(br.top), bottom: Math.round(br.bottom) },
+    viewport: { w: window.innerWidth, h: window.innerHeight },
+    overlap: tr.bottom > br.top + 1 && tr.top < br.bottom - 1,
+  };
+});
+
+/** Drive the real showToast(), not a copy of its positioning rule. */
+const showProbeToast = (page, message) => page.evaluate(async (msg) => {
+  const { showToast } = await import('/js/toast.js');
+  showToast(msg);
+}, message);
+
+const hideToast = (page) => page.evaluate(() => {
+  document.getElementById('sysToast')?.classList.remove('show');
+});
+
+/**
+ * Assert the toast is visible and entirely above the running rest bar, inside
+ * the viewport. Called in the normal rest, at 200% text, and in a group rest.
+ */
+const assertToastClear = async (page, tag, label) => {
+  await page.waitForTimeout(400);
+  const t = await readToast(page);
+  console.log(`${tag} toast/${label}:`, JSON.stringify(t));
+  if (t.missing) { fail(`${tag}: toast/rest elements are missing (${label})`); return; }
+  if (!t.visible) fail(`${tag}: the probe toast did not show (${label})`);
+  if (t.overlap) fail(`${tag}: the toast overlaps the rest bar (${label}; toast ${t.toast.top}-${t.toast.bottom}, bar ${t.bar.top}-${t.bar.bottom})`);
+  if (t.toast.bottom > t.bar.top - 2) fail(`${tag}: the toast does not clear the rest bar by 2px (${label}; ${t.toast.bottom} vs ${t.bar.top})`);
+  if (t.toast.left < 0 || t.toast.right > t.viewport.w || t.toast.top < 0 || t.toast.bottom > t.viewport.h) {
+    fail(`${tag}: the toast escapes the viewport (${label}; ${JSON.stringify(t.toast)} in ${t.viewport.w}x${t.viewport.h})`);
+  }
+  await hideToast(page);
+};
+
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 const failures = [];
 const fail = (m) => failures.push(m);
@@ -171,6 +218,30 @@ try {
 
     if (await warmupVisible()) fail(`${tag}: + Warmup still offered at equal prominence after a working set was logged`);
     if (!await dropVisible()) fail(`${tag}: + Drop missing after a working set was logged`);
+
+    // ---- a first-ever set must not toast over the rest ---------------------
+    // It is not a record. The row's tick and (absence of a) badge are the
+    // feedback; a "Baseline set" toast used to cover the countdown.
+    const baselineToast = await page.evaluate(() => ({
+      text: (document.getElementById('sysToast')?.textContent || '').trim(),
+      show: !!document.getElementById('sysToast')?.classList.contains('show'),
+    }));
+    if (/Baseline set/i.test(baselineToast.text)) {
+      fail(`${tag}: a first-ever set still announces a baseline toast (${baselineToast.text})`);
+    }
+
+    // ---- every toast clears the running rest bar ---------------------------
+    await showProbeToast(page, 'Rest timer overlap probe');
+    await assertToastClear(page, tag, 'rest');
+
+    // 200% text wraps the pill and can make it taller; the offset is measured,
+    // so the toast must still clear it.
+    const zoomStyle = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.waitForTimeout(250);
+    await showProbeToast(page, 'A long rest-timer overlap probe at two hundred percent text');
+    await assertToastClear(page, tag, '200%');
+    await zoomStyle.evaluate((el) => el.remove());
+    await page.waitForTimeout(200);
 
     // ---- a reload resumes the same rest ------------------------------------
     // The bar is pure wall-clock state. Losing it on reload meant the athlete
@@ -348,6 +419,31 @@ try {
       if (circuitDrop.complete) fail(`${tag}: a drop row marked the circuit complete`);
       if (circuitDrop.progress !== progressBefore) {
         fail(`${tag}: a drop row advanced the circuit round (${progressBefore} -> ${circuitDrop.progress})`);
+      }
+    }
+
+    // ---- a GROUP rest must clear the toast too -----------------------------
+    if (pair.first && pair.second) {
+      await page.evaluate((name) => {
+        const card = [...document.querySelectorAll('.cockpit-exercise')]
+          .find((candidate) => candidate.getAttribute('data-liftname') === name);
+        const row = card?.querySelector('.cockpit-set-row');
+        if (!row) return;
+        const w = row.querySelector('.input-weight-node');
+        const r = row.querySelector('.input-reps-node');
+        if (w) { w.value = '40'; w.dispatchEvent(new Event('input', { bubbles: true })); }
+        if (r) { r.value = '8'; r.dispatchEvent(new Event('input', { bubbles: true })); }
+        row.querySelector('.gym-check')?.click();
+      }, pair.second);
+      await page.waitForTimeout(700);
+      const groupTimer = await readTimer(page);
+      console.log(`${tag} group-rest:`, JSON.stringify(groupTimer));
+      if (!groupTimer.active) fail(`${tag}: ticking the circuit's second member did not start the group rest`);
+      else {
+        await showProbeToast(page, 'Group rest overlap probe');
+        await assertToastClear(page, tag, 'group rest');
+        await page.click('[data-action="dismiss-rest"]');
+        await page.waitForTimeout(200);
       }
     }
 

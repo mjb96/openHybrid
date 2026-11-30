@@ -1909,6 +1909,31 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-11-30 — Rest timer vs toast: no message covers the countdown (UI review Slice 3).**
+  - **The defect:** a first-ever set fired `Baseline set — <lift> ✓` at the
+    exact moment rest started. The fixed toast (bottom 108px) sat on top of
+    `#cockpitTimerBar` (bottom 100px, 70px tall), covering the clock and Skip.
+    It was a congratulation for a non-record, and it taught people to ignore the
+    toast channel.
+  - **Removed:** the baseline toast and its `noPrior` branch; the only other
+    decorative in-rest toast (`Exercise Complete! ✓`) also went — the card
+    already shows DONE and the tick is the feedback. Record PR toasts remain.
+  - **Measured, not magical:** `showToast()` now reads the visible rest surface
+    (`#cockpitTimerBar.active`, `#homeRestPill`) and publishes
+    `--toast-bottom = viewport - bar.top + 10`, so the toast sits above the pill
+    at any height. CSS falls back to the old placement elsewhere; a hidden view
+    or an inactive bar leaves the toast where it was.
+  - **Guard:** `rest-timer-browser-check` now drives the real `showToast()` in
+    the normal rest, at 200% text (a wrapped, taller pill) and in a **group
+    rest**, at 320/390/412, and asserts the toast rect never intersects the bar,
+    clears it by 2px and stays inside the viewport. It also asserts no baseline
+    toast text appears. `tests/toast_rest_guard.test.js` is the static ratchet.
+  - **Audit:** every `showToast` call in the workout flow is an action, record,
+    undo or error message; the only two decorative ones were removed. PR
+    announcements stay gated by `settings.livePR`.
+  - **Evidence:** `npm run verify` green (3,168 tests) and all 63 browser checks
+    pass (320.9s). Before/after captures at 320/390 and 390/200%.
+  - Next: Slice 4 (Home safety card + Today card).
 - **2026-11-30 — Copy truth: units, plurals and one estimate label (UI review Slice 2).**
   - **The defects were all one class:** a number reached the screen without
     the context a person needs. The Home strength card printed a raw float
@@ -2100,23 +2125,5 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     The on-device checklist (rest day silent, one alarm, finish-before-time cancel,
     move, reboot, master off) remains `[You]`.
   - **Next:** the closed-app rest-timer alert (G5/L-F1 device half).
-
-- **2026-11-29 — H4 PG16: Recovery & Load on the design system.**
-  - **The screen was legacy:** 662 lines of inline styles and raw hex per card,
-    and the check-in's selected rating was read back by parsing an inline
-    `style` colour.
-  - **Rebuilt as a presenter:** `rec-*` components in `css/recovery.css` use
-    semantic tokens only; tone classes carry ink and border
-    (`--success-text`/`--warning-text`/`--danger-text`). The Overview hero is the
-    same readiness snapshot Home shows; Stats reuses it. Every previous number,
-    chart and section ID is preserved.
-  - **Check-in:** the selected rating is `aria-pressed` markup, the sleep field
-    is a labelled input, Save reads the pressed buttons, and the whole control
-    set is 44px. The shared `screenTabBar` tabs now meet 44px for every screen.
-  - **Evidence:** `npm run verify` green; Progress-hub browser check asserts the
-    hero/ring, zero raw inline colours, 44px controls and a persisted mood value
-    at 390 and 320; both recovery sub-screen checks pass. Theme literals dropped
-    from 1,520 to 1,439.
-  - Next: the audit programme’s remaining queued work (H5 strength coaching).
 
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 30 November 2026).
