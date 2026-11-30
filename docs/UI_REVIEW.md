@@ -9,7 +9,7 @@
 | 3 | Rest timer vs toast (review #1) | DONE | #445 |
 | 4 | Home safety card + Today card (review #3) | DONE | #446 |
 | 5 | One definition of "done this week" (review #4, F5) | DONE | #447 |
-| 6 | History hierarchy + hybrid titles (review #5, B4) | DONE | — |
+| 6 | History hierarchy + hybrid titles (review #5, B4) | DONE | #448 |
 | 7 | Cockpit noise (review #9, P5) | TODO | — |
 | 8 | One visual language (review #10 + remaining quick wins) | TODO | — |
 | 9 | Honest analytics + light body map (review #7, #8) | TODO | — |
