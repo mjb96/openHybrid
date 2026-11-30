@@ -2,6 +2,7 @@
 // Exercise and muscle drilldowns. Both retain links to the exact workouts that
 // underpin the aggregate so a trend is never a dead-end number.
 
+import { plural } from '../../util.js';
 import { resolveExercise } from '../../exercises/catalog.js';
 import { buildExerciseDetailModel } from '../exercise-detail.js';
 import { SET_MODE, formatDistance, formatDuration } from '../../set-utils.js';
@@ -65,7 +66,7 @@ function fmtNumber(value) {
 function chartValueLabel(model, value) {
   if (model.chart.kind === 'time') return formatDuration(value);
   if (model.chart.kind === 'distance') return `${formatDistance(value)}m`;
-  if (model.chart.unit === 'reps') return `${Math.round(value)} reps`;
+  if (model.chart.unit === 'reps') return `${Math.round(value)} ${plural(Math.round(value), 'rep')}`;
   return `${fmtNumber(value)} ${model.chart.unit}`;
 }
 
@@ -175,7 +176,7 @@ function setRecordsHTML(model) {
   } else {
     if (records.bestRepsInSet) {
       rows.push({
-        value: `${records.bestRepsInSet.reps} reps`,
+        value: `${records.bestRepsInSet.reps} ${plural(records.bestRepsInSet.reps, 'rep')}`,
         date: records.bestRepsInSet.date,
         note: 'most reps in a set',
         activityId: records.bestRepsInSet.activityId,
@@ -299,6 +300,6 @@ export function renderMuscleDetail(state, entity = {}, weekStart) {
     <article class="an-volume-compare"><div><span class="an-volume-compare__label">Period comparison</span><strong class="an-volume-compare__value">${comparison.isComparable ? `${comparison.percentageChange > 0 ? '+' : ''}${comparison.percentageChange}%` : esc(comparison.message || 'No comparison')}</strong><span class="an-volume-compare__meta">${esc(comparison.comparisonLabel)}</span></div><div class="an-volume-compare__periods"><span>${current.totalSetCredits.toFixed(1)} selected</span><span>${comparison.previousTotal == null ? '—' : comparison.previousTotal.toFixed(1)} prior</span></div></article>
     <section class="an-volume-panel"><div class="an-volume-panel__head"><h3>8-week volume corridor</h3><span>${guideRow?.status || zoneLabel(zone)}</span></div><div class="an-volume-corridor" style="--corridor-bottom:${referenceBottom}%;--corridor-height:${referenceHeight}%"><div class="an-volume-corridor__band"></div><div class="an-volume-corridor__bars">${series.map((item, index) => `<div class="an-volume-corridor__week"><span class="an-volume-corridor__logged" style="height:${Math.max(2, item.value / max * 100)}%"></span>${index === series.length - 1 && corridor.planned > 0 ? `<span class="an-volume-corridor__planned" style="height:${corridor.planned / max * 100}%"></span>` : ''}<small>${item.value ? item.value.toFixed(item.value % 1 ? 1 : 0) : '0'}</small></div>`).join('')}</div></div><div class="an-volume-corridor-legend"><span>Solid · logged</span>${corridor.reference ? `<span>Shaded · ${esc(corridor.reference.label.toLowerCase())}</span>` : ''}${corridor.planned ? `<span>Outline · ${fmtCredits(corridor.planned)}</span>` : ''}</div></section>
     <section class="an-volume-panel"><div class="an-volume-panel__head"><h3>Contributors</h3><span>${contributingExercises.length} exercises</span></div>${contributingExercises.length ? contributingExercises.map(item => `<div class="an-metric-row"><span class="an-metric-label">${esc(item.name)}<small>${item.directSets.toFixed(1)} direct · ${item.indirectSets.toFixed(1)} indirect</small></span><span class="an-metric-value">${item.totalSetCredits.toFixed(1)} credits</span></div>`).join('') : '<div class="an-empty-inline">No mapped exercises contributed in this period.</div>'}</section>
-    <section class="an-volume-panel"><div class="an-volume-panel__head"><h3>Contributing workouts</h3><span>Exact evidence</span></div><div class="an-evidence-list">${workouts.length ? workouts.map(workout => `<button class="an-evidence-row" data-action="open-activity-detail" data-activity-id="${esc(workout.id)}"><span class="an-evidence-row__date">${esc(fmtDate(workout.date))}</span><span class="an-evidence-row__body"><span class="an-evidence-row__title">${esc(workout.title)}</span><span class="an-evidence-row__meta">${workout.workingSets} total workout sets</span></span><span class="an-evidence-row__arrow">›</span></button>`).join('') : '<div class="an-empty-inline">No contributing workouts in this period.</div>'}</div></section>
+    <section class="an-volume-panel"><div class="an-volume-panel__head"><h3>Contributing workouts</h3><span>Exact evidence</span></div><div class="an-evidence-list">${workouts.length ? workouts.map(workout => `<button class="an-evidence-row" data-action="open-activity-detail" data-activity-id="${esc(workout.id)}"><span class="an-evidence-row__date">${esc(fmtDate(workout.date))}</span><span class="an-evidence-row__body"><span class="an-evidence-row__title">${esc(workout.title)}</span><span class="an-evidence-row__meta">${workout.workingSets} total workout ${plural(workout.workingSets, 'set')}</span></span><span class="an-evidence-row__arrow">›</span></button>`).join('') : '<div class="an-empty-inline">No contributing workouts in this period.</div>'}</div></section>
     <details class="an-method"><summary>How are muscle sets estimated?</summary><p>Each completed working set gives 1.0 credit to the exercise’s main muscle and 0.5 or 0.25 to meaningful supporting muscles. Historical results use the current exercise catalogue, so a later classification update can change the retrospective breakdown.</p>${corridor.reference ? `<p>${esc(corridor.reference.label)} for ${esc(name)}: ${corridor.reference.min}–${corridor.reference.max} credits. This is descriptive planning guidance, not your biological minimum, recovery limit, readiness score or medical advice.</p>` : '<p>Track only records exposure without judging it against a target.</p>'}</details>`;
 }

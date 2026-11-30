@@ -1,5 +1,6 @@
 // @ts-check
 // Canonical session completion semantics shared by workout UI and coaching.
+import { plural } from '../util.js';
 import { liftTarget } from '../engine.js';
 import { getWeekModifier } from '../schema.js';
 import { isCompletedSet, isWarmupSet, isValidWorkingSet } from '../set-utils.js';
@@ -155,7 +156,7 @@ export function evaluateSessionCompletion(state, program, week, day) {
   const bits = [];
   if (plan.hasGym) bits.push(gymComplete && componentOutcome === 'strength-complete'
     ? 'Strength complete'
-    : `${Math.min(working.complete, expectedSets)} of ${expectedSets} planned sets`);
+    : `${Math.min(working.complete, expectedSets)} of ${expectedSets} planned ${plural(expectedSets, 'set')}`);
   if (plan.hasRun) bits.push(run ? 'run logged' : 'run not logged');
   return {
     outcome, complete, partial, componentOutcome, anyLogged, modified, finished, label: plan.label,

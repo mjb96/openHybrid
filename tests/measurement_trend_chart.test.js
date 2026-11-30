@@ -28,6 +28,7 @@ test('the site chart orders points oldest to newest', () => {
   assert.ok(dots[0].x < dots[1].x && dots[1].x < dots[2].x, 'x positions follow the dates');
   assert.match(dots[2].title, /34\.0 cm/);
   assert.match(html, /[0-9]{1,2}\/11/);   // date labels, not raw ISO strings only
+  assert.match(html, />[\d.]+ cm<\/text>/, 'the y-axis states the unit');
 });
 
 test('under two readings the chart says what is missing instead of drawing a line', () => {
@@ -53,6 +54,7 @@ test('body fat renders on a percentage scale, never the tape unit', () => {
   assert.match(html, /19\.0%/);
   assert.match(html, /18\.4%/);
   assert.doesNotMatch(html, / cm/);
+  assert.match(html, />[\d.]+%<\/text>/, 'the percentage axis keeps its percent sign');
 });
 
 test('the pure builder is the same chart the DOM wrapper paints', () => {

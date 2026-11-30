@@ -8,6 +8,7 @@
 // settings.js (equipment, data/backup, Health Connect, rest tiers).
 // =============================================================================
 import { icon } from '../ui/icons.js';
+import { formatCount } from '../util.js';
 import { APP_VERSION } from '../constants.js';
 import { moduleEnabled, hybridTrainingEnabled } from '../modules.js';
 import { getActiveEquipmentProfile, ensureEquipmentProfiles, EQUIPMENT_KEYS } from '../equipment-profiles.js';
@@ -530,7 +531,7 @@ function integrationsPage(state) {
       label: 'Health Connect',
       rows: [
         `<div class="s-status hc-status-card" id="hcStatusCard"><span class="hc-status-indicator" id="hcStatusIndicator"></span><span class="hc-status-text"><span class="hc-status-label" id="hcStatusLabel">Not connected</span><span class="hc-last-sync text-xs text-muted" id="hcLastSync"></span></span><button type="button" class="s-action" id="hcConnectBtn" data-action="hc-toggle-connect">Connect</button></div>`,
-        settingsRow({ label: 'Daily step goal', icon: 'activity', tone: 'green', control: `<span class="s-input-wrap"><input id="settingsStepGoal" class="s-input" type="number" min="1000" max="50000" step="500" value="${Number(state?.healthConnect?.stepGoal || 10000)}" aria-label="Daily step goal"><span class="s-input__unit">steps</span></span>` }),
+        settingsRow({ label: 'Daily step goal', icon: 'activity', tone: 'green', control: `<span class="s-input-wrap"><input id="settingsStepGoal" class="s-input" type="text" inputmode="numeric" value="${formatCount(state?.healthConnect?.stepGoal || 10000)}" aria-label="Daily step goal"><span class="s-input__unit">steps</span></span>` }),
         settingsRow({ label: 'Sync now', icon: 'activity', tone: 'blue', control: '<button type="button" class="s-action" id="hcSyncNowBtn" data-action="hc-sync-now" style="display:none;">Sync</button>' }),
       ],
     })}

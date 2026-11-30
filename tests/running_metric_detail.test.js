@@ -237,3 +237,11 @@ test('1,000 mixed activities remain comfortably responsive in the pure detail mo
   assert.equal(detail.series.length, 52);
   assert.ok(elapsed < 500, `expected <500ms, took ${elapsed.toFixed(1)}ms`);
 });
+
+test('VDOT is labelled as an estimate wherever the metric is defined', () => {
+  const vdot = RUNNING_METRICS.find((metric) => metric.id === 'running.vdot');
+  assert.ok(vdot, 'the VDOT metric exists');
+  assert.match(vdot.label, /\(est\.\)/, 'a derived VDOT is never presented as measured');
+  const detail = buildRunningMetricDetail(fixture(), 'running.vdot', { today: '2026-07-16', range: '4w' });
+  assert.match(detail.definition.label, /\(est\.\)/);
+});

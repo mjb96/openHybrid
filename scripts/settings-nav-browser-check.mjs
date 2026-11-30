@@ -195,6 +195,19 @@ try {
   await openPage(page, 'connections.integrations');
   ok(await page.locator('#settingsStepGoal').count() === 1, 'Health Connect step goal renders');
   ok(await page.locator('[data-hc-field="steps"]').count() === 1, 'Health Connect sync fields render');
+  const stepGoalText = await page.inputValue('#settingsStepGoal');
+  ok(stepGoalText === '10,000', `the step goal is grouped (${stepGoalText})`);
+  await page.fill('#settingsStepGoal', '12,500');
+  await page.press('#settingsStepGoal', 'Tab');
+  await page.waitForTimeout(120);
+  const storedGoal = await page.evaluate(() => JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').healthConnect?.stepGoal);
+  ok(storedGoal === 12500, `a grouped step goal saves the plain number (${storedGoal})`);
+  await page.fill('#settingsStepGoal', '10');
+  await page.press('#settingsStepGoal', 'Tab');
+  await page.waitForTimeout(120);
+  const keptGoal = await page.evaluate(() => JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').healthConnect?.stepGoal);
+  const revertedGoal = await page.inputValue('#settingsStepGoal');
+  ok(keptGoal === 12500 && revertedGoal === '12,500', `an implausible step goal is refused and the field reverts (${keptGoal}/${revertedGoal})`);
 
   // Search no-results is announced, and closing/reopening clears it.
   await page.click('#settingsPageHost .s-back');

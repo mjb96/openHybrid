@@ -19,6 +19,7 @@
 // itself installs a module-level DOM listener and can't be imported under node.
 // =============================================================================
 
+import { plural } from '../util.js';
 const MIN_SETS = 1;
 const MAX_SETS = 12;
 
@@ -264,8 +265,8 @@ export function describeProgressionPlan(plan) {
   const firstReps = training[0].reps;
   const lastReps = training[training.length - 1].reps;
 
-  const setsPart = firstSets === lastSets ? `${firstSets} sets` : `${firstSets} → ${lastSets} sets`;
-  const repsPart = String(firstReps) === String(lastReps) ? `${firstReps} reps` : `${firstReps} → ${lastReps} reps`;
+  const setsPart = firstSets === lastSets ? `${firstSets} ${plural(firstSets, 'set')}` : `${firstSets} → ${lastSets} sets`;
+  const repsPart = String(firstReps) === String(lastReps) ? `${firstReps} ${plural(firstReps, 'rep')}` : `${firstReps} → ${lastReps} reps`;
   const deloadPart = deloads.length
     ? ` · ${deloads.length} deload week${deloads.length === 1 ? '' : 's'} (${deloads.map((d) => d.week).join(', ')})`
     : '';

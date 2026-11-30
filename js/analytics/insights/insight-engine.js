@@ -173,7 +173,7 @@ export function generateRunningInsights({
     else if (vdot >= 45) cat = 'strong recreational runner';
     else if (vdot >= 38) cat = 'recreational runner';
     else                 cat = 'developing aerobic base';
-    insights.push({ text: `Your running fitness places you in the ${cat} range.`, priority: 'info', category: 'running' });
+    insights.push({ text: `Your estimated running fitness places you in the ${cat} range.`, priority: 'info', category: 'running' });
   }
 
   // HR zone balance

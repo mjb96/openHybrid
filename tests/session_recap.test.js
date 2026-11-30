@@ -188,7 +188,7 @@ test('FIT strength is a real recap even with no exercise names', () => {
   assert.deepEqual(r.types, ['gym']);
   assert.equal(r.hasGymStats, true);
   const html = renderSessionRecapHTML(r);
-  assert.match(html, /45:00/);
+  assert.match(html, /45 min/);
   assert.match(html, /120 bpm/);
   assert.match(html, /Calories/);
 });

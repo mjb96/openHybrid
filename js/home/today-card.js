@@ -3,6 +3,7 @@
 // A pure, calendar-day-aware presentation model for Home's single primary
 // action. It deliberately does not trust the cockpit's last-selected day.
 import { dateKey, todayProgramDay } from '../dates.js';
+import { plural } from '../util.js';
 import { indexSlotsByDate } from '../analytics/weekly-aggregate.js';
 import { evaluateSessionCompletion, classifyPlannedSession } from '../workout/completion-policy.js';
 import { activeOneOffSession } from '../workout/one-off-session.js';
@@ -381,7 +382,7 @@ export function buildTodayCardModel(options) {
   const setCount = card.preview.reduce((total, item) => total + (Number(item.sets) || 0), 0);
   if (liftCount) {
     card.meta += ` · ${liftCount} lift${liftCount === 1 ? '' : 's'}`;
-    if (setCount > 0) card.meta += ` · ${setCount} sets`;
+    if (setCount > 0) card.meta += ` · ${setCount} ${plural(setCount, 'set')}`;
   }
   card.primary = { action: 'select-program-workout', day: card.day, label: 'Start workout' };
   card.secondary = { action: 'open-program-workout-picker', label: 'Choose another workout' };

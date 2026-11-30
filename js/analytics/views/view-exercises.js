@@ -6,6 +6,7 @@
 // decorative: the row already states the best e1RM and the change, and the
 // drilldown carries the full series — so the chart is never the only evidence.
 // =============================================================================
+import { plural } from '../../util.js';
 import { band, stateBlock } from './band-kit.js';
 import { progressDetailFor } from '../progress-sections.js';
 import { esc } from './screen-kit.js';
@@ -137,7 +138,7 @@ export function renderExercises(model, options = {}) {
   const hidden = Array.isArray(options.hidden) ? options.hidden : [];
   const actions = `
     <div class="pg-band__actions">
-      ${hidden.includes('allLifts') ? '' : `<button type="button" class="pg-band__action" data-action="open-all-lifts">${extra > 0 ? `All ${model.rows.length} lifts` : 'All lifts'} →</button>`}
+      ${hidden.includes('allLifts') ? '' : `<button type="button" class="pg-band__action" data-action="open-all-lifts">${extra > 0 ? `All ${model.rows.length} ${plural(model.rows.length, 'lift')}` : 'All lifts'} →</button>`}
       ${hidden.includes('liftRecords') ? '' : '<button type="button" class="pg-band__action" data-action="open-records">Records →</button>'}
     </div>`;
 

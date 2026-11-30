@@ -97,7 +97,7 @@ export const RUNNING_METRICS = Object.freeze([
   metric('running.training-stress', '28-Day Running Stress', 'load', 'rolling-28d', 'Sum of run-only session RPE × duration over the trailing 28 days.', {
     color: '#fb7185', series: 'rolling-stress', source: 'Dated run/walk sessions with duration and RPE', empty: 'Log duration and RPE to build a 28-day running-stress trend.'
   }),
-  metric('running.vdot', 'VDOT', 'score', 'recent-8w', 'A manual threshold pace takes priority; otherwise VDOT is the best Daniels–Gilbert estimate from eligible 1.5–42.2 km runs in the trailing 8 weeks.', {
+  metric('running.vdot', 'VDOT (est.)', 'score', 'recent-8w', 'A manual threshold pace takes priority; otherwise VDOT is the best Daniels–Gilbert estimate from eligible 1.5–42.2 km runs in the trailing 8 weeks.', {
     color: '#3b82f6', source: 'Threshold pace setting or eligible dated run performances', empty: 'Log an eligible hard run or set threshold pace to estimate VDOT.',
     limitations: ['An estimate is not a laboratory VO₂max measurement.', 'Threshold-derived VDOT treats the entered threshold pace as an approximate 60-minute performance.'],
   }),
@@ -573,7 +573,7 @@ export function formatRunningMetricValue(definition, value, state) {
     case 'pace-rate': return `${number > 0 ? '+' : ''}${number.toFixed(1)} s/km/week`;
     case 'efficiency': return `${number.toFixed(2)} s/km/bpm`;
     case 'correlation': return `r ${number.toFixed(2)}`;
-    case 'projection': return `VDOT ${Math.round(number)}`;
+    case 'projection': return `VDOT ${Math.round(number)} (est.)`;
     default: return `${Math.round(number)}`;
   }
 }

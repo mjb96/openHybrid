@@ -7,6 +7,7 @@
 // longest time, a carry its longest distance. PRs compare against every earlier
 // session (not only the visible range), while the visible series is range-bound.
 // =============================================================================
+import { plural } from '../util.js';
 import { exercisePerformanceHistory } from '../workout/exercise-history.js';
 import { estimatedE1rmForSet } from '../strength/e1rm.js';
 import {
@@ -57,7 +58,7 @@ function topForShape(shape, sets, exerciseName, unit) {
     ? `${top.weight > 0 ? `${top.weight}${unit} × ` : ''}${formatDuration(top.sec)}`
     : shape === SET_MODE.DISTANCE
       ? `${top.weight > 0 ? `${top.weight}${unit} × ` : ''}${formatDistance(top.dist)}m`
-      : top.weight > 0 ? `${top.weight}${unit} × ${top.reps}` : `${top.reps} reps`;
+      : top.weight > 0 ? `${top.weight}${unit} × ${top.reps}` : `${top.reps} ${plural(top.reps, 'rep')}`;
   return { ...top, e1rm, text };
 }
 
@@ -164,7 +165,7 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
         : latestShape === SET_MODE.DISTANCE
           ? `${delta > 0 ? '+' : ''}${Math.round(delta)}m carry`
           : useE1rm ? `${delta > 0 ? '+' : ''}${Math.round(delta * 10) / 10} ${unit} e1RM`
-            : `${delta > 0 ? '+' : ''}${Math.round(delta)} reps`;
+            : `${delta > 0 ? '+' : ''}${Math.round(delta)} ${plural(Math.round(delta), 'rep')}`;
       change = { direction, delta, text };
     } else {
       change = { direction: 'same', delta: 0, text: 'matched last session' };

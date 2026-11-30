@@ -28,7 +28,7 @@ import { handlePlateSheetAction } from './workout/plate-sheet.js';
 import { triggerRestTimerEngine, adjustRestDuration, moveRestTimerToActiveExercise, dismissRestTimer, stopAndResetWorkoutTimer, getWorkoutElapsedSeconds, startWorkoutTimer, bindWorkoutTimerSession, getRestTiers } from './timers.js';
 import { mountExerciseDragAndDropSystems } from './dragdrop.js';
 import { showToast, saveNewCustomExerciseToLibrary } from './state.js';
-import { escapeHtml } from './util.js';
+import { escapeHtml, plural } from './util.js';
 import { buildEmptyWorkoutCard, buildSetRow, buildExerciseCard } from './templates.js';
 import { buildSessionOutline, outlineSummaryLine } from './workout/session-outline.js';
 import { explainTarget } from './workout/target-why.js';
@@ -424,7 +424,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       const reps = parseInt(set?.r, 10) || 0;
       return weight
         ? `${escapeHtml(weight)}${wUnit} × ${escapeHtml(String(reps))}`
-        : `${escapeHtml(String(reps))} reps`;
+        : `${escapeHtml(String(reps))} ${plural(reps, 'rep')}`;
     }).join(', ') + ' ]';
     historyPanelHTML = _previousSessionPanel(appState, priorPerformance, displayLiftName, wUnit);
   } else if (loggerHistory.globalBestEstimated1RM > 0) {
@@ -1909,7 +1909,7 @@ function _achievedSummaryFromSets(setsArr, unit) {
   const working = (setsArr || []).filter(s => isCompletedSet(s) && !isWarmupSet(s));
   if (!working.length) return '✓ Complete';
   const shapes = new Set(working.map((s) => setModeOf(s)));
-  if (shapes.size > 1) return `✓ ${working.length} sets`;
+  if (shapes.size > 1) return `✓ ${working.length} ${plural(working.length, 'set')}`;
   if (!working.some(isRepSet)) {
     const shape = setModeOf(working[0]);
     return _shapeSummary(shape, working.map(s => shape === SET_MODE.TIME ? Number(s.sec) || 0 : Number(s.dist) || 0));
@@ -1927,7 +1927,7 @@ function _achievedSummaryFromCard(card, unit) {
     .filter(r => !r.classList.contains('type-warmup') && r.querySelector('.gym-check')?.checked);
   if (!done.length) return '✓ Complete';
   const shapes = new Set(done.map((r) => r.getAttribute('data-set-mode') || SET_MODE.REPS));
-  if (shapes.size > 1) return `✓ ${done.length} sets`;
+  if (shapes.size > 1) return `✓ ${done.length} ${plural(done.length, 'set')}`;
   const shape = done[0].getAttribute('data-set-mode');
   if (shape && shape !== SET_MODE.REPS) {
     return _shapeSummary(shape, done.map(r => _setRowValue(shape, _setValueInput(r)?.value)));

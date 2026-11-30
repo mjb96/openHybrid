@@ -10,6 +10,7 @@
 // distinguishable hues do not exist on a 390px screen. Six groups are the
 // vocabulary the app already browses with.
 // =============================================================================
+import { plural } from '../../util.js';
 import { band, legend, stateBlock } from './band-kit.js';
 import { zoneLabel } from '../calculations/volume-landmarks.js';
 import { progressDetailFor } from '../progress-sections.js';
@@ -234,7 +235,7 @@ export function renderMuscles(model, options = {}) {
       : model.range?.spanLabel,
     ariaLabel: focused
       ? `${model.range?.spanLabel || 'Selected period'} ${focused.label} volume: ${focused.sets} credited sets, ${focused.sharePct}% of total`
-      : `${model.range?.spanLabel || 'Selected period'} muscle volume: ${model.totalSets} credited sets across ${model.muscles.length} muscles`,
+      : `${model.range?.spanLabel || 'Selected period'} muscle volume: ${model.totalSets} credited sets across ${model.muscles.length} ${plural(model.muscles.length, 'muscle')}`,
     body,
   });
 }

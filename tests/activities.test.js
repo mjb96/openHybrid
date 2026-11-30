@@ -170,7 +170,7 @@ test('FIT strength keeps duration/HR detail even with no exercise names', () => 
   const recap = buildSessionRecap(state, 'arch:fitgym:123', 'mon');
   assert.equal(recap.empty, false);
   assert.deepEqual(recap.types, ['gym']);
-  assert.equal(recap.duration, '45:00');
+  assert.equal(recap.duration, '45 min');
   assert.equal(recap.gymHR, '120');
 });
 
@@ -184,6 +184,8 @@ test('activity rows honour the athlete’s weight/distance units and import prov
   const run = rows.find((row) => row.kind === 'run' && row.sessionId === 'run_a');
   // ST6: 100 kg x 5 sets-tonnage reads as 1,102 lb for a lb athlete.
   assert.match(strength.metrics.join(' '), /1,102 lb/);
+  assert.match(strength.metrics.join(' '), /1 set\b/);
+  assert.match(strength.metrics.join(' '), /45 min/);
   assert.match(run.metrics.join(' '), /3\.11 mi/);
   assert.match(run.metrics.join(' '), /8:03 \/mi/);
   assert.equal(run.subtitle, 'Imported from CSV');

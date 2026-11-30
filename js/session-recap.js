@@ -19,6 +19,8 @@ import { paceZoneColour } from './analytics/utils.js';
 import { confettiBurst } from './ui/celebration.js';
 import { hapticSuccess } from './haptics.js';
 import { jtStoredRoleTag } from './programs/jt-shed-model.js';
+import { formatSessionDuration } from './strength/duration.js';
+import { plural } from './util.js';
 import { buildSessionMuscles } from './home/session-muscles.js';
 import { muscleHeatmapHTML } from './home/body-heatmap.js';
 import { sharePRCard, topPR } from './brain/pr-share.js';
@@ -311,7 +313,7 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
   return {
     dateISO, types, notes,
     tonnage: Math.round(tonnage), workingSets, totalReps,
-    duration: gymStats.time || '', gymRpe,
+    duration: formatSessionDuration(gymStats.time), gymRpe,
     gymHR: gymStats.avgHR || '', gymMaxHR: gymStats.maxHR || '',
     gymCals: gymStats.cals || '', gymTE: gymStats.trainingEffect || gymStats.te || '',
     weightUnit, distanceUnit, hasGymStats,
@@ -406,7 +408,7 @@ function _liftSummaryRows(r) {
         ${l.topSet ? `${Math.round(fromCanonicalWeight(l.topSet.w, unit) ?? 0)} ${unit} × ${l.topSet.r}`
           : l.topShape
             ? `${l.topShape.weight > 0 ? `${Math.round(fromCanonicalWeight(l.topShape.weight, unit) ?? 0)} ${unit} · ` : ''}best ${l.topShape.mode === SET_MODE.TIME ? formatDuration(l.topShape.value) : `${formatDistance(l.topShape.value)}m`}`
-            : `${l.sets} sets`}
+            : `${l.sets} ${plural(l.sets, 'set')}`}
         ${l.e1rm > 0 ? `<span class="recap-lift__e1rm">est. 1RM ${Math.round(fromCanonicalWeight(l.e1rm, unit) ?? 0)} ${unit}</span>` : ''}
       </div>
       ${previous}

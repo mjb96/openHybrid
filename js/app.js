@@ -1,6 +1,7 @@
 // ==========================================
 // CLEANED CORE PROTOCOL ROUTER (app.js)
 // ==========================================
+import { plural } from './util.js';
 import { devWarn } from './debug.js';
 import { openBuilder } from './program_builder.js';
 import { initProgramLibrary, updateLibraryState, renderLibrary, handleLibraryAction, returnToLibrary, showLibraryTab, openProgramDetail } from './programs/library.js';
@@ -433,7 +434,7 @@ export function showCopyWorkouts() {
   list.innerHTML = `<button class="program-workout-picker__back" data-action="show-program-workouts">← Choose workout</button>
     ${rows.length ? rows.map((row) => `<button class="program-workout-choice" data-action="copy-past-workout" data-activity-id="${escapeHtml(row.id)}">
       <span class="program-workout-choice__day">${escapeHtml(row.localDate ? new Date(`${row.localDate}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : 'Past')}</span>
-      <span class="program-workout-choice__main"><strong>${escapeHtml(row.title)}</strong><span>${escapeHtml(row.subtitle || row.dateLabel)} · ${row.workingSets || 0} sets</span></span>
+      <span class="program-workout-choice__main"><strong>${escapeHtml(row.title)}</strong><span>${escapeHtml(row.subtitle || row.dateLabel)} · ${row.workingSets || 0} ${plural(row.workingSets || 0, 'set')}</span></span>
       <span class="program-workout-choice__chev" aria-hidden="true">›</span>
     </button>`).join('') : '<p class="program-workout-picker-empty">Complete a strength workout first, then it can be copied here.</p>'}`;
 }

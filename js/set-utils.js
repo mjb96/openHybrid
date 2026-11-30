@@ -10,6 +10,7 @@
 // never given invented reps just to satisfy an analytics reader.
 // ==========================================
 
+import { plural } from './util.js';
 export const SET_MODE = Object.freeze({ REPS: 'reps', TIME: 'time', DISTANCE: 'distance' });
 
 /**
@@ -197,5 +198,5 @@ export function setSummary(s, unit = 'kg') {
     return load ? `${load} × ${carry}` : carry;
   }
   const reps = parseInt(s?.r, 10) || 0;
-  return load ? `${load} × ${reps}` : `${reps} reps`;
+  return load ? `${load} × ${reps}` : `${reps} ${plural(reps, 'rep')}`;
 }

@@ -11,6 +11,7 @@
 // Presentation only — every number comes from the composer and the band models.
 // =============================================================================
 
+import { plural } from '../../util.js';
 import { esc } from './screen-kit.js';
 import { icon } from '../../ui/icons.js';
 import { renderPulse } from './view-pulse.js';
@@ -70,7 +71,7 @@ function collapsedSummary(entry, extras) {
     case 'muscles':
       return {
         eyebrow: 'Muscles',
-        value: model.hasData ? `${model.totalSets} sets` : 'No sets',
+        value: model.hasData ? `${model.totalSets} ${plural(model.totalSets, 'set')}` : 'No sets',
         delta: '',
       };
     case 'balance':

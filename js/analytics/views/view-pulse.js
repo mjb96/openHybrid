@@ -9,6 +9,7 @@
 // Home's day recap), so the two can never disagree about what "trained" looks
 // like.
 // =============================================================================
+import { plural } from '../../util.js';
 import { band, dataTableDisclosure, stateBlock } from './band-kit.js';
 import { esc } from './screen-kit.js';
 import { muscleHeatmapHTML } from '../../home/body-heatmap.js';
@@ -37,7 +38,7 @@ function railHTML(days, distanceUnit) {
         ? 'no training'
         : `${day.sessions} session${day.sessions === 1 ? '' : 's'}`;
     const pieces = [detail];
-    if (day.workingSets > 0) pieces.push(`${day.workingSets} sets`);
+    if (day.workingSets > 0) pieces.push(`${day.workingSets} ${plural(day.workingSets, 'set')}`);
     if (day.runKm > 0) pieces.push(`${formatRunDistance(day.runKm, distanceUnit)} run`);
     if (day.walkKm > 0) pieces.push(`${formatRunDistance(day.walkKm, distanceUnit)} walk`);
 
@@ -123,7 +124,7 @@ export function renderPulse(model, options = {}) {
       + (model.streakBestWeeks > model.streakWeeks ? ` · best ${model.streakBestWeeks}` : '')
     : 'No streak yet';
   const adherence = model.adherencePct != null
-    ? ` · ${model.completedPlannedDays} of ${model.plannedDaysElapsed} planned days`
+    ? ` · ${model.completedPlannedDays} of ${model.plannedDaysElapsed} planned ${model.plannedDaysElapsed === 1 ? 'day' : 'days'}`
     : '';
 
   const volume = model.week.days.reduce((total, day) => total + day.volumeKg, 0);

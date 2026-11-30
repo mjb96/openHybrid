@@ -9,6 +9,7 @@
 // `buildWorkoutShareSummary` and `workoutShareCaption` are pure; the canvas and
 // share/download path are best-effort and reuse `shareImageCanvas`.
 // =============================================================================
+import { plural } from '../util.js';
 import { shareImageCanvas } from '../brain/pr-share.js';
 import { formatRunDistance, formatRunPace } from '../workout/run-units.js';
 import { fromCanonicalWeight } from '../metrics/weight-unit.js';
@@ -34,7 +35,7 @@ function liftDetail(lift, unit) {
     const load = weight > 0 ? `${Math.round(weight * 10) / 10} ${unit} × ` : '';
     return `${load}${top.r}`;
   }
-  return `${lift?.sets || 0} sets`;
+  return `${lift?.sets || 0} ${plural(lift?.sets || 0, 'set')}`;
 }
 
 /**

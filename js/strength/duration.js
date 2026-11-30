@@ -44,3 +44,29 @@ export function formatStrengthDuration(value) {
   if (hours > 0) return `${hours}h ${minutes}m`;
   return `${minutes}m`;
 }
+
+/**
+ * A readable strength-session duration: "45 s", "58 min", "1 hr 30 min".
+ * Unlike `formatStrengthDuration` (the compact axis/table form, "58m"), this is
+ * for prose and stat tiles where "58" alone was ambiguous. Rounds to the minute.
+ * @param {unknown} seconds
+ */
+export function formatDurationLong(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  if (total <= 0) return '';
+  if (total < 60) return `${total} s`;
+  const minutes = Math.round(total / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} hr ${rest} min` : `${hours} hr`;
+}
+
+/**
+ * Format a PERSISTED strength duration (legacy minutes, M:SS or H:MM:SS) for
+ * prose. History rows and recaps used the raw value, so "58" had no unit.
+ * @param {unknown} value
+ */
+export function formatSessionDuration(value) {
+  return formatDurationLong(parseStrengthDurationSeconds(value));
+}

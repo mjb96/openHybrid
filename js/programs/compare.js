@@ -10,6 +10,7 @@
 // page's time-cost / weekly-volume / equipment strip.
 // =============================================================================
 
+import { plural } from '../util.js';
 /**
  * Does the program prescribe any barbell/dumbbell work at all? Running- and
  * endurance-only programs carry `weeklyVolModifiers.sets/reps` purely to hold an
@@ -99,7 +100,7 @@ const EMPHASIS = [
   ['recoveryDemand', 'Recovery demand'],
 ];
 
-const fmtWeeks = (n) => (n ? `${n} weeks` : '—');
+const fmtWeeks = (n) => (n ? `${n} ${plural(n, 'week')}` : '—');
 const fmtDays = (n) => (n ? `${n}×/week` : '—');
 const fmtSession = (s) => (s && (s.min || s.max)) ? (s.min && s.max && s.min !== s.max ? `${s.min}–${s.max} min` : `${s.max || s.min} min`) : '—';
 const fmtHours = (n) => (n ? `~${n} h total` : '—');

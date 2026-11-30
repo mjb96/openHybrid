@@ -202,7 +202,7 @@ test('aerobic fitness is shown as an ESTIMATE, never a measured VO2 max', () => 
   assert.match(html, /not a measured VO₂ max/);
 });
 
-test('a threshold pace the athlete entered is presented without the estimate label', () => {
+test('a threshold pace is still an estimate, not a measurement', () => {
   const state = {
     settings: {},
     thresholdPaceSeconds: 300,
@@ -211,12 +211,28 @@ test('a threshold pace the athlete entered is presented without the estimate lab
   const model = buildHomeHybrid(state, { today: TUESDAY });
   assert.equal(model.endurance.aerobic?.source, 'threshold');
   const html = enduranceCardHTML(model);
-  assert.match(html, /Aerobic \d+/);
-  assert.doesNotMatch(html, /\(est\.\)/);
+  assert.match(html, /Aerobic \d+ \(est\.\)/);
 });
 
 test('no aerobic estimate is invented when there is no qualifying run', () => {
   const model = buildHomeHybrid({ settings: {}, weeks: {} }, { today: TUESDAY });
   assert.equal(model.endurance.aerobic, null);
   assert.doesNotMatch(enduranceCardHTML(model), /Aerobic/);
+});
+
+test('the strength card states a one-decimal e1RM delta in the athlete unit', () => {
+  const state = {
+    settings: {},
+    weeks: {
+      '2': strengthSlot(PRIOR_MONDAY, [workSet(100, 5)]),
+      '3': strengthSlot(MONDAY, [workSet(105, 5)]),
+    },
+  };
+  const html = strengthCardHTML(buildHomeHybrid(state, { today: TUESDAY }));
+  assert.match(html, /e1RM \+5\.8 kg/);
+  assert.doesNotMatch(html, /e1RM [+-]?\d+\.\d{2,}/, 'no raw float');
+
+  state.settings = { weightUnit: 'lbs' };
+  const lbs = strengthCardHTML(buildHomeHybrid(state, { today: TUESDAY }));
+  assert.match(lbs, /e1RM \+12\.9 lbs/);
 });

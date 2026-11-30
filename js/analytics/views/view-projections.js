@@ -45,7 +45,7 @@ export function renderProjections(getState, getDays) {
         </div>`
       : '';
     runHTML = `
-      <h3 class="section-header">Predicted race times${r.vdot ? ` · VDOT ${r.vdot}` : ''}</h3>
+      <h3 class="section-header">Predicted race times${r.vdot ? ` · VDOT ${r.vdot} (est.)` : ''}</h3>
       <article class="card-dark p-3 mb-3"><div class="proj-races">${rows}</div></article>
       ${next}`;
   }
