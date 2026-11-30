@@ -1553,6 +1553,7 @@ Verify first; sources: openGym, Hevy.
 | LG1 | Set-entry tap audit | `templates.js`, `workout.js`, `set-sheet.js`, `exercise-picker.js`, `scripts/tap-audit-browser-check.mjs` | Count taps and seconds to log a set, add an exercise mid-session, replace an exercise, delete and undo a set. Remove avoidable taps. Never make the common path slower | DONE | `scripts/tap-audit-browser-check.mjs` counts trusted `pointerdown` taps, asserts a budget per flow and reports reach + ms. Measured at 390×844 (agent-traced): **log 1 · add 2 · duplicate add 2 · swap 2 · swap via the library 3 · delete 2 · undo 1** — every flow at its floor, so no common path got slower and none needed a tap removed. The audit's findings were reach and dead ends: the swap sheet promised a "full list below" that did not exist (L-F6 — the library now opens in **swap mode**, so a custom lift with no substitutes went impossible → 3 taps), a duplicate add toasted "Added" without changing state, a no-op swap closed silently, a typed catalogue name became a custom duplicate, and **Add Unplanned Exercise** sat 3.67 screens down (a 44px `+ Add` with the Exercises heading puts it at **0.5 screens**, on screen). Taps are asserted; ms is reported, never asserted (device timings stay `[You]`). |
 | LG3 | Auto-advance set entry (P2) | `templates.js`, `workout.js`, `lg2-keyboard-browser-check`, `tap-audit-browser-check` | Ticking a set focuses the next unticked weight field; the numeric keyboard's next key walks weight → value → the next set; no new state; a typed-but-unticked row is never skipped | DONE | Tick auto-advance stays inside the exercise (`focusNextSetRow`) because the completed card keeps its per-set RPE pad open; the next row is the immediate unticked one, typed or blank. Inputs declare `enterkeyhint="next"` and a document keydown handler walks weight → value → next set, landing on the tick at the end. `tap-audit-browser-check` now reports characters typed and fields auto-advanced for the log flow; `lg2-keyboard-browser-check` asserts the hint and the real Enter sequence. |
 | LG4 | Plate math in the weight field (P4) | `workout/plates.js`, `workout/plate-hint-dom.js`, `workout.js`, `css/styles.css`, `set-row-browser-check` | Typing a target total shows its per-side build at the weight field; the plate sheet stays; only a barbell carrying a weighted load; never invent plates | DONE | One `.set-plate-line` answers a typed total (and a ghost target on focus) without the setting; `settings.showPlateHints` now keeps that same line on every set instead of being the only switch. `plateLineVisible` is the tested matrix (typed until ticked, ghost on focus, persistent on, non-weighted never). The line starts under the WEIGHT track and wraps at 12px instead of the old nowrap/ellipsis, so a 320px row loses nothing; the plate sheet remains the accessible path and keeps the shortfall/nearest build. Tests: `plates.test.js` (visibility matrix, imperial, capped rack, large total, delta) + `set-row-browser-check` (typed 100 → `25 + 15 / side`, 12px, no clip/overflow at 320/390, ghost on focus, clears on tick, DB never shows). |
+| LG5 | Responsive set table (320 + 200% text) | `templates.js`, `css/styles.css`, `set-row-browser-check` | The five cells stay; at ≤18em container width they stack into SET + PREV + DONE / WEIGHT + VALUE with a fixed 12px caption and full-scale inputs; the tick stays the only completion action | DONE | `.set-rows` is one `setRows` container. At 320 or any 200% text the same five cells stack: SET + PREV + DONE then WEIGHT + VALUE, with the tick in the single right-hand DONE column. 390/412 keep the single-line table. The caption is a fixed 12px legend (`PREV`, `DIST` for Distance) while the inputs scale; a role chip adds a line only on a row that has one. `set-row-browser-check` drives 320/390/412 at default and 320/390/768 at 200%, asserting no caption collision/clipping, no PREVIOUS/weight/value clipping, no row overflow, the stacked/single-line `grid-template-areas`, and 27.2px data under a 12px caption. |
 | LG2 | Ergonomics | `css/styles.css`, `ui/visible-viewport.js` | One-handed reach, keyboard and numpad behaviour, safe areas, large targets, no control hidden behind the keyboard | DONE | 44px, contrast, safe areas and inputmode pass. The visible viewport is tracked app-wide (`--visible-viewport-height`), the per-set sheet is capped by it instead of 88vh, numeric fields get `enterkeyhint="done"` on focus, and a delegated focus handler scrolls a field clear of the on-screen keyboard (nearest scrollable ancestor first). `scripts/lg2-keyboard-browser-check.mjs` drives the real browser at 390 with a shrunken viewport. |
 
 **Cockpit chrome (UI review #9).** The idle cockpit is one header row (day badge,
@@ -1984,6 +1985,29 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-12-01 — The cockpit set table breathes at 320 and 200% text (Slice 12 discovered fix).**
+  - **The defect:** the five-column header labels ran together at 320
+    ("PREVIOUSWEIGHTVALUE") and collided at 200%, and "62.5×8" clipped in the
+    60px PREVIOUS track.
+  - **The shape:** `.set-rows` is one container; at ≤18em (320, or any 200% text)
+    the same five cells stack into SET + PREV + DONE / WEIGHT + VALUE, with the
+    tick in the one DONE column. 390/412 default keep the single-line table. The
+    caption is a fixed 12px legend (`PREV`, `DIST`) while the inputs scale; a role
+    chip gets its own line only when present.
+  - **Why stacking:** the weight track was 48px at 320, and a 200% PREVIOUS value
+    needs ~90px. The two-line shape gives the weight 132px at 320 and 158px at
+    390 (200%) without adding a sixth column.
+  - **Evidence:** 3,205 tests and all 63 browser checks; `set-row-browser-check`
+    now drives 320/390/412 at default and 320/390/768 at 200% and asserts no caption
+    collision or clipping, no row overflow, an unclipped PREVIOUS/weight/value,
+    the stacked/single-line `grid-template-areas`, and 27.2px data under a 12px
+    caption. Visual pass at 320/390, dark/light, default/200%, and
+    empty/filled/PR/error/role/distance states.
+  - **Discovered:** an invalid typed weight (e.g. -50) is copied into the next
+    row's ghost because `syncNextRowGhost` accepts any truthy value; the tick
+    correctly refuses it, but the suggestion is wrong. Recorded in
+    `docs/UI_REVIEW.md`, not fixed here.
+  - Next: the remaining P-items recorded in `docs/UI_REVIEW.md`.
 - **2026-11-30 — Plate math answers at the weight field (UI review Slice 12).**
   - **The defect:** the per-side build existed only as an optional line
     (`showPlateHints`, default off) and the plate sheet, so the common question
@@ -2295,29 +2319,4 @@ reviewed core, Ladders/community.
     week range truncates and the four bottom-nav labels overlap — recorded for
     the type-scale slice, not fixed here.
   - Next: Slice 5 (one definition of "done this week").
-- **2026-11-30 — Rest timer vs toast: no message covers the countdown (UI review Slice 3).**
-  - **The defect:** a first-ever set fired `Baseline set — <lift> ✓` at the
-    exact moment rest started. The fixed toast (bottom 108px) sat on top of
-    `#cockpitTimerBar` (bottom 100px, 70px tall), covering the clock and Skip.
-    It was a congratulation for a non-record, and it taught people to ignore the
-    toast channel.
-  - **Removed:** the baseline toast and its `noPrior` branch; the only other
-    decorative in-rest toast (`Exercise Complete! ✓`) also went — the card
-    already shows DONE and the tick is the feedback. Record PR toasts remain.
-  - **Measured, not magical:** `showToast()` now reads the visible rest surface
-    (`#cockpitTimerBar.active`, `#homeRestPill`) and publishes
-    `--toast-bottom = viewport - bar.top + 10`, so the toast sits above the pill
-    at any height. CSS falls back to the old placement elsewhere; a hidden view
-    or an inactive bar leaves the toast where it was.
-  - **Guard:** `rest-timer-browser-check` now drives the real `showToast()` in
-    the normal rest, at 200% text (a wrapped, taller pill) and in a **group
-    rest**, at 320/390/412, and asserts the toast rect never intersects the bar,
-    clears it by 2px and stays inside the viewport. It also asserts no baseline
-    toast text appears. `tests/toast_rest_guard.test.js` is the static ratchet.
-  - **Audit:** every `showToast` call in the workout flow is an action, record,
-    undo or error message; the only two decorative ones were removed. PR
-    announcements stay gated by `settings.livePR`.
-  - **Evidence:** `npm run verify` green (3,168 tests) and all 63 browser checks
-    pass (320.9s). Before/after captures at 320/390 and 390/200%.
-  - Next: Slice 4 (Home safety card + Today card).
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 30 November 2026).

@@ -7047,3 +7047,29 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     Settings step-goal save/revert browser flow. `npm run verify` green (3,165
     tests) and all 63 browser checks pass.
   - Next: Slice 3 (rest timer vs toast).
+
+- **2026-11-30 — Rest timer vs toast: no message covers the countdown (UI review Slice 3).**
+  - **The defect:** a first-ever set fired `Baseline set — <lift> ✓` at the
+    exact moment rest started. The fixed toast (bottom 108px) sat on top of
+    `#cockpitTimerBar` (bottom 100px, 70px tall), covering the clock and Skip.
+    It was a congratulation for a non-record, and it taught people to ignore the
+    toast channel.
+  - **Removed:** the baseline toast and its `noPrior` branch; the only other
+    decorative in-rest toast (`Exercise Complete! ✓`) also went — the card
+    already shows DONE and the tick is the feedback. Record PR toasts remain.
+  - **Measured, not magical:** `showToast()` now reads the visible rest surface
+    (`#cockpitTimerBar.active`, `#homeRestPill`) and publishes
+    `--toast-bottom = viewport - bar.top + 10`, so the toast sits above the pill
+    at any height. CSS falls back to the old placement elsewhere; a hidden view
+    or an inactive bar leaves the toast where it was.
+  - **Guard:** `rest-timer-browser-check` now drives the real `showToast()` in
+    the normal rest, at 200% text (a wrapped, taller pill) and in a **group
+    rest**, at 320/390/412, and asserts the toast rect never intersects the bar,
+    clears it by 2px and stays inside the viewport. It also asserts no baseline
+    toast text appears. `tests/toast_rest_guard.test.js` is the static ratchet.
+  - **Audit:** every `showToast` call in the workout flow is an action, record,
+    undo or error message; the only two decorative ones were removed. PR
+    announcements stay gated by `settings.livePR`.
+  - **Evidence:** `npm run verify` green (3,168 tests) and all 63 browser checks
+    pass (320.9s). Before/after captures at 320/390 and 390/200%.
+  - Next: Slice 4 (Home safety card + Today card).

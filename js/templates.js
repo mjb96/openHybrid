@@ -141,11 +141,11 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
          aria-label="Set ${sIdx + 1} options: ${escapeHtml(restLabel.toLowerCase())}"
          title="Set type, load, rest, note">${setRowNumberLabel(type, sIdx)}</button>
     ${prevCol}
-    <div class="set-entry">
+    <div class="set-entry set-entry--weight">
       <input type="number" inputmode="decimal" class="input-weight-node" enterkeyhint="next" aria-label="Effective load for set ${sIdx + 1}" placeholder="${escapeHtml(weightPlaceholder)}" data-ghost-default="${escapeHtml(ghostDefault)}" data-prescribed="${escapeHtml(prescribedPlaceholder)}" data-display-value="${escapeHtml(effectiveValue)}" value="${escapeHtml(effectiveValue)}">
       ${boSrc ? `<small class="set-backoff-hint">${escapeHtml(backoffHint)}</small>` : ''}
     </div>
-    <div class="set-entry">
+    <div class="set-entry set-entry--value">
       ${mode === 'time'
         ? `<input type="text" inputmode="text" autocapitalize="off" spellcheck="false" class="input-time-node input-set-value-node" enterkeyhint="next" aria-label="Time for set ${sIdx + 1} (MM:SS)" placeholder="0:00" value="${sData.sec ? escapeHtml(formatDuration(sData.sec)) : ''}">`
         : mode === 'distance'
@@ -221,14 +221,16 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
         ${isCompleted ? '' : `<button class="cct-logall tactile-scale" data-action="log-all-target">Log all →</button>`}
       </div>
     ` : ''}
-    ${setsMarkup ? `<div class="set-rows-head" aria-hidden="true">
-      <span class="srh-lbl">Set</span>
-      <span class="srh-lbl">Previous</span>
-      <span class="srh-lbl">Weight</span>
-      <span class="srh-lbl">${weightColumnLabel}</span>
-      <span class="srh-lbl">Done</span>
+    ${setsMarkup ? `<div class="set-rows">
+      <div class="set-rows-head" aria-hidden="true">
+        <span class="srh-lbl">Set</span>
+        <span class="srh-lbl">Prev</span>
+        <span class="srh-lbl">Weight</span>
+        <span class="srh-lbl">${weightColumnLabel === 'Distance' ? 'Dist' : weightColumnLabel}</span>
+        <span class="srh-lbl">Done</span>
+      </div>
+      <div class="set-rows-list">${setsMarkup}</div>
     </div>` : ''}
-    <div class="set-rows-list">${setsMarkup}</div>
     <!-- Roadmap 2A, "make add/swap/… contextual instead of equally prominent".
          Adding a WARM-UP stops making sense once working sets are logged — you
          do not warm up after your work, so the has-logged-work class on the

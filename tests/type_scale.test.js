@@ -53,6 +53,7 @@ const FLOOR = [
   ['styles', '.activity-history-metrics', 13],
   ['styles', '.set-plate-line', 12],
   ['styles', '.set-entry small', 12],
+  ['styles', '.srh-lbl', 12],
   ['styles', '.nav-item', 12],
   ['progress', '.pg-band__eyebrow', 12],
   ['progress', '.pg-band__sub', 13],

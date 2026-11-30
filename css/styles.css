@@ -1241,7 +1241,9 @@ select.native-select {
 }
 .set-rows-head .srh-lbl:first-child { text-align: left; padding-left: 4px; }
 .srh-lbl {
-  font-size: 0.75rem;
+  /* A fixed 12px column caption. The data scales; the five fixed tracks
+     cannot carry a 24px caption at 200% text on any viewport. */
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -10452,6 +10454,73 @@ input[type="checkbox"].gym-check {
   .settings-row { flex-wrap: wrap; }
   .settings-toggle-group { flex-wrap: wrap; justify-content: flex-end; }
   .run-grid-inputs { grid-template-columns: 1fr; }
+}
+
+/* ==========================================
+   SET TABLE — one container, two responsive shapes
+
+   The five cells are SET | PREVIOUS | WEIGHT | VALUE | DONE in both shapes.
+   A normal phone keeps the single-line table. When the row is too narrow (320)
+   or the text is scaled, the same cells stack into two lines — SET + PREVIOUS
+   + DONE above WEIGHT + VALUE — so the header cannot collide and the previous
+   value, a three-digit load and a long "Distance" label all fit. The tick still
+   sits in the one right-hand DONE column and stays the only completion action.
+   ========================================== */
+.set-rows {
+  container-type: inline-size;
+  container-name: setRows;
+}
+
+@container setRows (max-width: 18em) {
+  .set-rows .set-rows-head,
+  .set-rows .cockpit-set-row {
+    grid-template-columns: 44px minmax(0, 1fr) 72px 44px;
+    grid-template-areas:
+      "set previous previous done"
+      "weight weight value done";
+  }
+  /* A role chip (TOP SET / BACK-OFF …) gets its own line above the five cells,
+     only on a row that actually has one, so a normal row keeps one gap. */
+  .set-rows .cockpit-set-row[data-set-role] {
+    grid-template-areas:
+      "role role role role"
+      "set previous previous done"
+      "weight weight value done";
+  }
+  .set-rows .cockpit-set-row { row-gap: 4px; }
+  .set-rows .set-rows-head { row-gap: 0; }
+
+  /* The column caption is a fixed 12px legend, not scaled body text: five
+     columns cannot carry 24px words at 200%. Every field keeps its full-scale
+     value and its own accessible name. */
+  .set-rows .srh-lbl {
+    min-width: 0;
+    letter-spacing: 0.05em;
+    overflow-wrap: anywhere;
+  }
+  .set-rows .set-rows-head .srh-lbl:nth-child(1) { grid-area: set; }
+  .set-rows .set-rows-head .srh-lbl:nth-child(2) { grid-area: previous; }
+  .set-rows .set-rows-head .srh-lbl:nth-child(3) { grid-area: weight; }
+  .set-rows .set-rows-head .srh-lbl:nth-child(4) { grid-area: value; }
+  .set-rows .set-rows-head .srh-lbl:nth-child(5) { grid-area: done; }
+
+  .set-rows .cockpit-set-row .set-num-lbl { grid-area: set; }
+  .set-rows .cockpit-set-row .set-prev-col { grid-area: previous; }
+  .set-rows .cockpit-set-row .set-entry--weight { grid-area: weight; }
+  .set-rows .cockpit-set-row .set-entry--value { grid-area: value; }
+  .set-rows .cockpit-set-row .gym-check-container { grid-area: done; }
+  .set-rows .cockpit-set-row .set-role-tag { grid-area: role; }
+
+  /* Full-width lines below the two cell lines. */
+  .set-rows .cockpit-set-row .set-plate-line {
+    grid-column: 1 / -1;
+    margin-left: 0;
+  }
+  .set-rows .cockpit-set-row .set-row-msg,
+  .set-rows .cockpit-set-row .set-note {
+    margin-left: 0;
+    padding-left: 0;
+  }
 }
 
 /* ==========================================
