@@ -11,7 +11,7 @@
 | 5 | One definition of "done this week" (review #4, F5) | DONE | #447 |
 | 6 | History hierarchy + hybrid titles (review #5, B4) | DONE | #448 |
 | 7 | Cockpit noise (review #9, P5) | DONE | #449 |
-| 8 | One visual language (review #10 + remaining quick wins) | DONE | — |
+| 8 | One visual language (review #10 + remaining quick wins) | DONE | #450 |
 | 9 | Honest analytics + light body map (review #7, #8) | TODO | — |
 | 10 | Type scale floor (review #6) | TODO | — |
 | 11 | Logging speed (P2) | TODO | — |
