@@ -227,3 +227,32 @@ test('the coach line counts planned sessions, not completed set rows', () => {
   // is absent rather than restating it (HM7).
   assert.equal(m.topInsight, null);
 });
+
+test('a walk on a planned lifting day is not plan progress', () => {
+  const program = {
+    totalWeeks: 4,
+    days: { mon: { title: 'Push', lifts: ['Squat'], runs: 'Rest' } },
+  };
+  const state = {
+    currentWeek: '1',
+    weekStartedAt: '2026-06-15T00:00:00.000Z',
+    healthConnect: { connected: false, hrv: [], restingHR: [], sleep: [], steps: [], vo2max: [] },
+    wellnessLog: [],
+    weeks: {
+      '1': {
+        lifts: {},
+        gymRpe: {}, gymStats: {},
+        dates: { mon: '2026-06-15' },
+        runSessions: {
+          mon: [{ sessionId: 'w1', type: 'walk', dist: '3', time: '30:00', localDate: '2026-06-15' }],
+        },
+      },
+    },
+  };
+  const m = computeDashboardModel(state, DAYS, program, 'mon');
+  assert.equal(m.week.planTotal, 1);
+  assert.equal(m.week.planDone, 0, 'a walk is activity, not the planned lift');
+  assert.equal(m.week.planPct, 0);
+  // The coach prompt is still honest: nothing has been trained against the plan.
+  assert.match(m.topInsight?.text || '', /Log a few sessions/);
+});

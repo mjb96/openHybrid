@@ -164,7 +164,7 @@ test('an empty week is an honest empty state, not a zero-filled ratio', () => {
   const model = buildHomeHybrid({ settings: {} }, { today: TUESDAY });
   assert.equal(model.balance.status, 'no-data');
   const html = balanceCardHTML(model);
-  assert.match(html, /No sessions logged this calendar week/);
+  assert.match(html, /No training load logged this calendar week/);
   assert.match(html, /No load logged/);
   assert.match(strengthCardHTML(model), /No working sets yet this week/);
   assert.match(enduranceCardHTML(model), /No runs logged this week/);

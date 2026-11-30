@@ -45,6 +45,8 @@ test('marks done, today, missed and rest days', () => {
   assert.equal(byDay.fri.status, 'planned');
   assert.equal(byDay.sat.status, 'rest');
   assert.equal(strip.doneCount, 1);
+  assert.equal(strip.loggedCount, 1, 'logged = required modality work');
+  assert.equal(strip.finishedCount, 0, 'no explicit Finish; completion is unknown without a prescription target');
   assert.equal(strip.plannedCount, 5);
 });
 

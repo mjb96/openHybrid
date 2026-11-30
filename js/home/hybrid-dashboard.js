@@ -155,7 +155,7 @@ const BALANCE_COPY = Object.freeze({
   'strength-heavy': 'Lifting dominates. Add an easy run or a loaded carry.',
   'endurance-heavy': 'Running dominates. Add a full-body strength session.',
   'unmeasured-strength': 'Add a session time to your lifting so the split is real.',
-  'no-data': 'No sessions logged this calendar week.',
+  'no-data': 'No training load logged this calendar week.',
 });
 
 /** @param {number|null} pct */

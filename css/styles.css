@@ -2081,6 +2081,13 @@ body.sheet-scroll-locked {
   font-size: 0.82rem;
   letter-spacing: -0.01em;
 }
+.home-week__counts {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
 .home-week__count {
   flex: 0 0 auto;
   padding: 4px 8px;
@@ -2090,6 +2097,27 @@ body.sheet-scroll-locked {
   font-size: 0.62rem;
   font-weight: 750;
   white-space: nowrap;
+}
+/* The second line names the basis; it is quieter than the logged count. */
+.home-week__count--quiet {
+  padding: 0 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 650;
+}
+/* At 320 the two basis badges plus the range cannot share one row: the range
+   truncated to "23 Nov – …". Stack the badges under the nav so the week range
+   and both bases stay readable. */
+@media (max-width: 360px) {
+  .home-week__head { flex-wrap: wrap; align-items: center; }
+  .home-week__nav { flex: 1 1 100%; }
+  .home-week__counts {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+  }
 }
 .home-week__days {
   min-width: 0;

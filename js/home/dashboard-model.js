@@ -28,6 +28,7 @@ import { estimatedE1rmForSet } from '../strength/e1rm.js';
 import { canonicalExerciseId } from '../exercises/catalog.js';
 import { normalizeUi } from '../ui/customize.js';
 import { createRestDayLookup } from '../metrics/streak-calendar.js';
+import { evaluateSessionCompletion } from '../workout/completion-policy.js';
 
 const TONE_COLOR = {
   positive: 'var(--color-green)',
@@ -160,7 +161,10 @@ export function computeDashboardModel(state, days, program, selectedDay, opts = 
     const liftScheduled = Array.isArray(bp?.lifts) && bp.lifts.length > 0;
     if (runScheduled || liftScheduled) {
       planTotal += 1;
-      if (dayHasWork(d)) planDone += 1;
+      // Same modality-aware rule as the week rail (plan-progress.js): a run on a
+      // lifting day is activity, not the planned session. This flag also decides
+      // whether the coach's "log a few sessions" prompt is suppressed.
+      if (evaluateSessionCompletion(state, program, wk, d).requiredLogged) planDone += 1;
     }
     if (runScheduled) {
       consistencyTotal++; if (due) consistencyTotalToDate++;
@@ -278,8 +282,8 @@ export function computeDashboardModel(state, days, program, selectedDay, opts = 
       distance: { current: distCurrent, prev: distPrev, delta: makeDelta(distCurrent, distPrev), spark: tail(distanceSeries, 8) },
       sets, reps, consistencyDone, consistencyTotal,
       consistencyPct: consistencyTotal > 0 ? Math.round((consistencyDone / consistencyTotal) * 100) : 0,
-      // Session-plan progress is the same unit the week rail shows. The coach
-      // line must never call a set-row percentage "the plan" (H-F1).
+      // Session-plan progress uses the same modality-aware rule as the week
+      // rail (requiredLogged), never a set-row percentage (H-F1).
       planDone,
       planTotal,
       planPct: planTotal > 0 ? Math.round((planDone / planTotal) * 100) : null,

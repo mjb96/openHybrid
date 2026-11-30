@@ -15,9 +15,10 @@
 // =============================================================================
 import { addDaysISO, formatWeekRange, localDayKey } from '../dates.js';
 import { DAY_KEYS, indexSlotsByDate, loggedSessionsByDate, weekStartOf, weekdayKeyOf } from './weekly-aggregate.js';
-// The classifier the Today card, coach and cockpit use: one reading of "is this
-// a planned training day", so Pulse cannot disagree with them.
-import { classifyPlannedSession } from '../workout/completion-policy.js';
+// The planned-day progress rule Home, Plans and Week in Review use, so Pulse
+// cannot disagree with them.
+import { plannedDayProgress } from './plan-progress.js';
+import { scheduledDayForDate } from '../schedule/week.js';
 // The same credit model Home's day recap uses. Pulse is the week version of it.
 import { buildSessionMuscles } from '../home/session-muscles.js';
 
@@ -35,6 +36,7 @@ import { buildSessionMuscles } from '../home/session-muscles.js';
  * @property {number} runCount
  * @property {number} walkKm
  * @property {number} walkCount
+ * @property {ReturnType<import('./plan-progress.js').plannedDayProgress>|null} planProgress
  */
 
 /**
@@ -156,6 +158,14 @@ export function buildPulseModel(state, options = {}) {
 
     const isFuture = dateISO > todayISO;
     const sessions = counts.get(dateISO) || 0;
+    // The schedule owns which program day a DATE carries (a moved day), exactly
+    // as Home resolves it. Looking up `program.days[weekday]` made a moved
+    // session count on its old weekday and leave the target date empty.
+    const scheduled = scheduledDayForDate(state, options.program, dateISO);
+    const blueprint = scheduled ? options.program?.days?.[scheduled.day] : null;
+    const planProgress = blueprint
+      ? plannedDayProgress({ state, program: options.program, blueprint, slots })
+      : null;
     return {
       day,
       dateISO,
@@ -169,6 +179,7 @@ export function buildPulseModel(state, options = {}) {
       runCount,
       walkKm,
       walkCount,
+      planProgress,
     };
   });
 
@@ -188,18 +199,12 @@ export function buildPulseModel(state, options = {}) {
   // session. Comparing total sessions (strength + every run) against planned
   // DAYS produced "10 of 4" and labelled 100 % adherence for a week where the
   // planned lifts were skipped but runs were logged.
-  const programDays = options.program?.days && typeof options.program.days === 'object'
-    ? options.program.days
-    : null;
-  const isPlanned = (dayKey) => {
-    const blueprint = programDays?.[dayKey];
-    if (!blueprint || typeof blueprint !== 'object') return false;
-    return !classifyPlannedSession(blueprint).isRest;
-  };
-
-  const plannedDays = days.filter((entry) => isPlanned(entry.day));
+  // The per-day planProgress already carries the modality-aware rule from
+  // plannedDayProgress: a walk does not satisfy a run day, a run does not
+  // satisfy a lifting-only day, a hybrid day needs either required component.
+  const plannedDays = days.filter((entry) => entry.planProgress?.planned === true);
   const plannedElapsed = plannedDays.filter((entry) => !entry.isFuture);
-  const completedPlanned = plannedElapsed.filter((entry) => entry.sessions > 0);
+  const completedPlanned = plannedElapsed.filter((entry) => entry.planProgress?.logged === true);
   const adherencePct = plannedElapsed.length
     ? Math.round((completedPlanned.length / plannedElapsed.length) * 100)
     : null;
@@ -230,4 +235,18 @@ export function buildPulseModel(state, options = {}) {
     isPartial: todayISO < weekEnd,
     hasData: sessions > 0,
   };
+}
+
+/**
+ * The Pulse adherence sentence. The numerator is the planned days that got
+ * their required work; the denominator is the planned days that have ELAPSED,
+ * so a Monday is not scored against a full week. Naming both ("planned day
+ * logged") is what keeps it from looking like a third definition of "done".
+ * @param {{ completedPlannedDays?:number, plannedDaysElapsed?:number, adherencePct?:number|null }|null} model
+ */
+export function plannedDaysLabel(model) {
+  if (!model || model.adherencePct == null) return '';
+  const done = Number(model.completedPlannedDays) || 0;
+  const total = Number(model.plannedDaysElapsed) || 0;
+  return `${done} of ${total} planned ${total === 1 ? 'day' : 'days'} logged`;
 }

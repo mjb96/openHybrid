@@ -91,8 +91,10 @@ test('the live week keeps its adherence bar and next-week focus', () => {
   const review = buildWeeklyReview(state, DAYS, PROGRAM5, { today: TODAY, weekStart: W3 });
   view.renderWeeklyReview(review, state);
   const html = getEl('weeklyReviewContainer').innerHTML;
-  assert.match(html, /Plan adherence/);
-  assert.match(html, /2\/5/);
+  assert.match(html, /Planned days logged/);
+  // Wednesday's run is not Tuesday's planned run, so only Monday's finished
+  // lift counts under the modality-aware rule (docs/UI_REVIEW.md Slice 5).
+  assert.match(html, /1 of 5/);
   assert.match(html, /Next week's focus/);
 });
 
@@ -108,7 +110,7 @@ test('a historical week renders no plan adherence bar and no next-week advice', 
   assert.match(html, /wrev-stat__v">0<\/div><div class="wrev-stat__k">e1RM PR lifts/);
   assert.match(html, /wrevShareBtn/);
   // … but the active plan and the coming week are not claims about that week.
-  assert.doesNotMatch(html, /Plan adherence/);
+  assert.doesNotMatch(html, /Planned days logged/);
   assert.doesNotMatch(html, /wrev-bar/);
   assert.doesNotMatch(html, /Next week/i);
   assert.doesNotMatch(html, /\/5 planned/);
@@ -125,4 +127,17 @@ test('an empty historical week renders the empty state, not a zero-score story',
   assert.doesNotMatch(html, /builds itself as you train/);
   assert.doesNotMatch(html, /wrev-stat/);
   assert.doesNotMatch(html, /Next week/i);
+});
+
+test('a week before its first planned day drops the adherence block', () => {
+  const fridayOnly = {
+    totalWeeks: 1,
+    days: { fri: { title: 'Upper', runs: 'Rest', lifts: [{ name: 'Bench Press' }] } },
+  };
+  const state = makeState();
+  const review = buildWeeklyReview(state, DAYS, fridayOnly, { today: '2026-11-16' });
+  view.renderWeeklyReview(review, state);
+  const html = getEl('weeklyReviewContainer').innerHTML;
+  assert.doesNotMatch(html, /Planned days logged/);
+  assert.doesNotMatch(html, /null%/);
 });

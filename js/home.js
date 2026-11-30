@@ -20,7 +20,7 @@ import { buildStrengthInsight, chooseHomeInsight } from './home/strength-insight
 import { initFastingCard } from './home/fasting-card.js';
 import { setHTML } from './ui/render.js';
 import { escapeHtml } from './util.js';
-import { buildHomeWeekStrip } from './home/week-strip.js';
+import { buildHomeWeekStrip, weekProgressLabels } from './home/week-strip.js';
 import { HOME_WEEK_HISTORY, buildDayRecap, buildPastWeekView, dayRecapHTML, plannedDayHTML, weekOffsetLabel, weekRecapHTML } from './home/week-view.js';
 import { renderHomeBodyweight } from './home/bodyweight-card.js';
 import { renderHomeRestPill } from './home/rest-pill.js';
@@ -339,6 +339,7 @@ function renderHomeWeek(appState, activeProgram) {
   const rangeEl = document.getElementById('homeWeekRange');
   const labelEl = document.getElementById('homeWeekLabel');
   const countEl = document.getElementById('homeWeekCount');
+  const finishedEl = document.getElementById('homeWeekFinished');
   if (!host) return;
   const today = todayKey();
   const strip = buildHomeWeekStrip({
@@ -393,10 +394,14 @@ function renderHomeWeek(appState, activeProgram) {
       countEl.textContent = pastView.doneCount
         ? `${pastView.doneCount} day${pastView.doneCount === 1 ? '' : 's'}`
         : 'No training';
+      if (finishedEl) finishedEl.hidden = true;
     } else {
-      countEl.textContent = strip.plannedCount
-        ? `${strip.doneCount} / ${strip.plannedCount} done`
-        : 'Recovery week';
+      const labels = weekProgressLabels(strip);
+      countEl.textContent = labels.logged;
+      if (finishedEl) {
+        finishedEl.textContent = labels.finished;
+        finishedEl.hidden = !labels.finished;
+      }
     }
   }
 

@@ -139,7 +139,7 @@ try {
     if (b.actionHeight < 44) failures.push(`the plan's primary action renders at ${b.actionHeight}px, under the 44px target`);
     if (!b.openTabbable) failures.push('the leading card is not keyboard-operable');
     if (!/Week 3 of 8/.test(b.meta)) failures.push(`the current week must lead, got "${b.meta}"`);
-    if (!/0 of 3 sessions done this week/.test(b.meta)) failures.push(`this week's real progress is missing, got "${b.meta}"`);
+    if (!/0 of 3 sessions finished this week/.test(b.meta)) failures.push(`this week's real progress is missing, got "${b.meta}"`);
     if (b.pctOccurrences !== 1) failures.push(`the plan percentage is printed ${b.pctOccurrences} times, not once`);
     if (!/weeks finished/.test(b.ringLabel)) failures.push(`the progress ring has no stated basis: "${b.ringLabel}"`);
     if (errors.length) failures.push(`untouched: browser errors: ${errors.join(' | ')}`);
@@ -162,7 +162,7 @@ try {
     if (!/Completed today/i.test(b.lead)) failures.push(`expected "Completed today", got "${b.lead}"`);
     if (!/Wednesday · Pull B/.test(b.status)) failures.push(`the next session must be named with its day, got "${b.status}"`);
     if (!b.actionQuiet) failures.push('with nothing to start, the action must not read as primary');
-    if (!/1 of 3 sessions done this week/.test(b.meta)) failures.push(`week progress did not move, got "${b.meta}"`);
+    if (!/1 of 3 sessions finished this week/.test(b.meta)) failures.push(`week progress did not move, got "${b.meta}"`);
     if (errors.length) failures.push(`finished: browser errors: ${errors.join(' | ')}`);
     await context.close();
   }

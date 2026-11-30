@@ -163,6 +163,16 @@ test('buildWeeklyReview: adherence counts planned DAYS, not total sessions', () 
   assert.equal(r.consistency.unit, 'days');
 });
 
+test('buildWeeklyReview: the adherence fraction and percentage share one denominator', () => {
+  // Wednesday 18 Nov: Mon–Wed of the five-day plan have elapsed. Only Monday's
+  // finished lift is the plan (Wednesday's run is not Tuesday's run day), so the
+  // honest reading is 1 of 3 — never "33% · 1 of 5".
+  const r = buildWeeklyReview(makeState(), DAYS, PROGRAM5, { today: '2026-11-18' });
+  assert.equal(r.consistency.total, 3, 'elapsed planned days are the denominator');
+  assert.equal(r.consistency.done, 1);
+  assert.equal(r.consistency.pct, 33);
+});
+
 test('buildWeeklyReview: imported archived weeks are this week when their DATE says so', () => {
   const state = {
     currentWeek: '1',
@@ -236,8 +246,10 @@ test('buildWeeklyReview: a past week is never scored against the ACTIVE plan', (
   const live = buildWeeklyReview(makeState(), DAYS, PROGRAM5, { today: TODAY, weekStart: W3 });
   assert.equal(live.isCurrentWeek, true);
   assert.equal(live.consistency.total, 5);
-  assert.equal(live.consistency.done, 2);
-  assert.equal(live.consistency.pct, 40);
+  // The Wednesday run is real training but it is not Tuesday's planned run and
+  // not Wednesday's planned lift, so only Monday is a logged planned day.
+  assert.equal(live.consistency.done, 1);
+  assert.equal(live.consistency.pct, 20);
   assert.ok(live.focus);
 });
 
@@ -294,4 +306,15 @@ test('reviewToText: numbers-first share copy with unit conversion', () => {
   assert.match(txt, /Hybrid Score 84 \(\+12 this week\)/);
   assert.match(txt, /Next week's focus — /);
   assert.match(reviewToText(r, 'mi'), /4\.3 mi run/);
+});
+
+test('buildWeeklyReview: a week before its first planned day has nothing to score', () => {
+  // Monday 16 Nov; the plan trains Friday only, so no planned day has elapsed.
+  const friday = {
+    totalWeeks: 1,
+    days: { fri: { title: 'Upper', runs: 'Rest', lifts: [{ name: 'Bench Press' }] } },
+  };
+  const r = buildWeeklyReview(makeState(), DAYS, friday, { today: '2026-11-16' });
+  assert.equal(r.consistency.total, null);
+  assert.equal(r.consistency.pct, null);
 });

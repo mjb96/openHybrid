@@ -440,3 +440,72 @@ test('the offline note is visible in the card head, not only the detail', () => 
   const head = html.slice(html.indexOf('today-card__head'), html.indexOf('today-card__detail'));
   assert.match(head, /logging still saves on this device/);
 });
+
+function archivedRun(s, day, date, type = 'run') {
+  s.weeks[`arch:import:${day}-${type}`] = {
+    activationId: 'imported', programId: 'imported', sessionId: `og_${day}_${type}`,
+    sessionTitle: type === 'walk' ? 'Walk' : 'Run',
+    dates: { [day]: date },
+    lifts: { [day]: {} },
+    runSessions: {
+      [day]: [{ sessionId: `${day}-${type}`, type, dist: '5', time: '30:00', localDate: date, source: 'fit' }],
+    },
+    sessionStatus: {},
+  };
+}
+
+test('a walk on a planned run day does not complete the day', () => {
+  const s = state();
+  archivedRun(s, 'tue', '2026-08-04', 'walk');
+  const card = buildTodayCardModel({
+    state: s, program: PROGRAM, model,
+    now: new Date('2026-08-04T09:00:00+10:00'), tz: DISPLAY_TZ,
+  });
+  assert.equal(card.state, 'ready');
+  assert.equal(card.primary.label, 'Start workout');
+  assert.match(card.meta, /walk already logged today/);
+});
+
+test('a lift on a planned run day does not complete the day', () => {
+  const s = state();
+  s.weeks['arch:import:strength'] = {
+    activationId: 'imported', programId: 'imported', sessionId: 'og_strength',
+    sessionTitle: 'Imported Push',
+    dates: { tue: '2026-08-04' },
+    lifts: { tue: { 'Bench Press': [{ w: '80', r: '5', c: true }] } },
+    gymStats: { tue: { time: '45:00' } },
+    sessionStatus: { tue: 'finished' },
+    runSessions: {},
+  };
+  const card = buildTodayCardModel({
+    state: s, program: PROGRAM, model,
+    now: new Date('2026-08-04T09:00:00+10:00'), tz: DISPLAY_TZ,
+  });
+  assert.equal(card.state, 'ready');
+  assert.match(card.meta, /strength work already logged today/);
+});
+
+test('a run on a hybrid day completes it, because either component logs the day', () => {
+  const hybrid = {
+    ...PROGRAM,
+    days: { ...PROGRAM.days, tue: { title: 'Lift + Run', lifts: ['Bench Press'], runs: '5 km easy', desc: '' } },
+  };
+  const s = state();
+  s.weeks['1'].lifts.tue = { 'Bench Press': [{ w: '', r: '5', c: false }, { w: '', r: '5', c: false }] };
+  archivedRun(s, 'tue', '2026-08-04');
+  const card = buildTodayCardModel({
+    state: s, program: hybrid, model,
+    now: new Date('2026-08-04T09:00:00+10:00'), tz: DISPLAY_TZ,
+  });
+  assert.equal(card.state, 'completed');
+});
+
+test('a walk on a rest day is still the day’s activity', () => {
+  const s = state();
+  archivedRun(s, 'sun', '2026-08-09', 'walk');
+  const card = buildTodayCardModel({
+    state: s, program: PROGRAM, model,
+    now: new Date('2026-08-09T09:00:00+10:00'), tz: DISPLAY_TZ,
+  });
+  assert.equal(card.state, 'completed');
+});

@@ -8,7 +8,7 @@
 | 2 | Copy/format quick wins | DONE | #444 |
 | 3 | Rest timer vs toast (review #1) | DONE | #445 |
 | 4 | Home safety card + Today card (review #3) | DONE | #446 |
-| 5 | One definition of "done this week" (review #4, F5) | TODO | — |
+| 5 | One definition of "done this week" (review #4, F5) | DONE | #447 |
 | 6 | History hierarchy + hybrid titles (review #5, B4) | TODO | — |
 | 7 | Cockpit noise (review #9, P5) | TODO | — |
 | 8 | One visual language (review #10 + remaining quick wins) | TODO | — |
@@ -259,3 +259,12 @@ Defects found while implementing the slices are recorded here with evidence, and
 
 - **At 200% text the week rail and bottom navigation collide.** The seven date cells keep their fixed seven-column width while the dates grow, so "30 Nov" / "1 Dec" overlap between cells, the week range truncates ("30 Nov …"), and the four bottom-nav labels run together. Evidence: `after-04/390-dark-2x-warning-collapsed.png`. The Today card and safety banner themselves do not clip; this is the shared rail/nav type behaviour for the type-scale slice (10). Not fixed in Slice 4.
 
+### Slice 5 (one weekly-progress rule)
+
+- **The Plans ring and the weekly sentence disagree at a glance.** The active-plan
+  card prints "0%" in the progress ring (whole-plan completion) directly beside
+  "1 of 5 sessions finished this week". The scope is only in the ring's
+  `aria-label` ("0% of the plan complete · 0 of 4 weeks finished"), so a sighted
+  athlete can read the two numbers as one contradictory figure. A visible "Plan"
+  qualifier (or moving the ring to the plan-detail header) belongs with the Plans
+  hierarchy work, not the weekly-progress slice.

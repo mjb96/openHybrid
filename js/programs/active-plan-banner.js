@@ -85,12 +85,18 @@ function thisWeekModel(choices) {
   const total = choices.length;
   if (!total) return null;
   const done = choices.filter((c) => c.status === 'complete').length;
+  const logged = choices.filter((c) => c.requiredLogged === true).length;
   return {
     done,
+    logged,
     total,
+    // Plans reports FINISHED sessions. Home shows both logged and finished with
+    // their bases named; Pulse reports planned days logged. All three share the
+    // modality-aware requiredLogged rule for "logged" and the Finish lifecycle
+    // for "finished" (docs/UI_REVIEW.md Slice 5).
     label: done === total
-      ? `All ${total} session${total === 1 ? '' : 's'} done this week`
-      : `${done} of ${total} session${total === 1 ? '' : 's'} done this week`,
+      ? `All ${total} session${total === 1 ? '' : 's'} finished this week`
+      : `${done} of ${total} session${total === 1 ? '' : 's'} finished this week`,
   };
 }
 

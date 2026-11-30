@@ -28,8 +28,9 @@
 import { computeDashboardModel } from '../home/dashboard-model.js';
 import { plannedTrainingDays } from '../analytics/progress-landing.js';
 import { bestE1rmByLiftForWeek, liftE1rmByCalendarWeek } from '../analytics/strength-calendar.js';
-import { collectCalendarWeek, weekStartOf, addDaysISO, localDayKey, weekdayKeyOf, DAY_KEYS } from '../analytics/weekly-aggregate.js';
-import { classifyPlannedSession } from '../workout/completion-policy.js';
+import { collectCalendarWeek, indexSlotsByDate, weekStartOf, addDaysISO, localDayKey, DAY_KEYS } from '../analytics/weekly-aggregate.js';
+import { plannedDayProgress } from '../analytics/plan-progress.js';
+import { scheduledDayForDate } from '../schedule/week.js';
 import { isE1rmPr } from '../strength/e1rm.js';
 import { isProgramDeloadWeek } from './day-verdict.js';
 import { todayKey, formatWeekRange } from '../dates.js';
@@ -171,8 +172,9 @@ export function buildWeeklyReview(state, days, program, opts = {}) {
   const model = computeDashboardModel(state, days, program, 'mon', { today });
   const wkNum = model.wkNum;
 
-  const current = collectWeekTotals(state, weekStart);
-  const previous = collectWeekTotals(state, addDaysISO(weekStart, -7));
+  const index = indexSlotsByDate(state);
+  const current = collectWeekTotals(state, weekStart, index);
+  const previous = collectWeekTotals(state, addDaysISO(weekStart, -7), index);
   const currentWindow = comparisonWindow(current, today, weekStart);
   const previousWindow = previous.days.slice(0, currentWindow.length || 7);
   const prevVolume = previousWindow.reduce((total, day) => total + day.volumeKg, 0);
@@ -197,16 +199,24 @@ export function buildWeeklyReview(state, days, program, opts = {}) {
   // satisfy a planned day.
   const plannedSessions = plannedTrainingDays(plan);
   const programDays = plan?.days && typeof plan.days === 'object' ? plan.days : null;
-  const isPlannedDate = (date) => {
-    const key = weekdayKeyOf(date);
-    const blueprint = key && programDays ? programDays[key] : null;
-    return !!blueprint && typeof blueprint === 'object' && !classifyPlannedSession(blueprint).isRest;
+  // One rule with Home, Plans and Pulse (js/analytics/plan-progress.js): a
+  // planned DATE is logged only when its required modality happened. A walk on a
+  // run day or a run on a lifting day is real activity, but it is not the plan.
+  const plannedProgress = (date) => {
+    const scheduled = scheduledDayForDate(state, plan, date);
+    if (!scheduled || !programDays) return null;
+    return plannedDayProgress({
+      state,
+      program: plan,
+      blueprint: programDays[scheduled.day],
+      slots: index.allByDate.get(date) || [],
+    });
   };
   const plannedEntries = programDays
-    ? current.days.filter((day) => isPlannedDate(day.date))
+    ? current.days.filter((day) => plannedProgress(day.date)?.planned === true)
     : [];
   const elapsedPlanned = plannedEntries.filter((day) => day.date <= today);
-  const completedPlanned = elapsedPlanned.filter((day) => day.sessions > 0).length;
+  const completedPlanned = elapsedPlanned.filter((day) => plannedProgress(day.date)?.logged === true).length;
   const sessionAdherencePct = plannedSessions && elapsedPlanned.length
     ? Math.round((completedPlanned / elapsedPlanned.length) * 100)
     : null;
@@ -248,8 +258,12 @@ export function buildWeeklyReview(state, days, program, opts = {}) {
       done: plannedSessions ? completedPlanned : current.sessions,
       // null — not 0 — when there is no plan to score against (always true for a
       // historical week, whose program run is over). Callers drop the whole
-      // adherence claim instead of rendering "0 of 0 planned".
-      total: plannedSessions,
+      // adherence claim instead of rendering "0 of 0 planned". The denominator
+      // is the planned days that have ELAPSED, matching the percentage: a
+      // Wednesday must not print "50% · 1 of 5". A week that has not reached a
+      // planned day yet has nothing to score, so it is null (the block is
+      // dropped) rather than "null% · 0 of 0".
+      total: plannedSessions && elapsedPlanned.length ? elapsedPlanned.length : null,
       pct: sessionAdherencePct,
       unit: plannedSessions ? 'days' : 'sessions',
     },

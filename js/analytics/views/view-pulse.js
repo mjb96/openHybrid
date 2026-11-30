@@ -18,6 +18,7 @@ import { formatVolume } from '../utils.js';
 // The one distance formatter: storage stays km, display follows the athlete's
 // unit. Hand-formatting here printed kilometres labelled as miles.
 import { formatRunDistance } from '../../workout/run-units.js';
+import { plannedDaysLabel } from '../pulse.js';
 
 const DAY_INITIAL = { mon: 'M', tue: 'T', wed: 'W', thu: 'T', fri: 'F', sat: 'S', sun: 'S' };
 
@@ -124,7 +125,7 @@ export function renderPulse(model, options = {}) {
       + (model.streakBestWeeks > model.streakWeeks ? ` · best ${model.streakBestWeeks}` : '')
     : 'No streak yet';
   const adherence = model.adherencePct != null
-    ? ` · ${model.completedPlannedDays} of ${model.plannedDaysElapsed} planned ${model.plannedDaysElapsed === 1 ? 'day' : 'days'}`
+    ? ` · ${plannedDaysLabel(model)}`
     : '';
 
   const volume = model.week.days.reduce((total, day) => total + day.volumeKg, 0);

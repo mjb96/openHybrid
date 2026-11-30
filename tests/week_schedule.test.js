@@ -142,3 +142,15 @@ test('a moved-away day reports that its weekday is now rest', () => {
   assert.equal(isMovedAway(s, 'wed', WEEK), true);
   assert.equal(isMovedAway(s, 'thu', WEEK), false);
 });
+
+test('the planned-session classifier treats rest, recovery and walk labels honestly', () => {
+  const day = (runs) => ({ lifts: [], runs });
+  assert.equal(hasPlan({ days: { mon: day('Rest') } }, 'mon'), false);
+  assert.equal(hasPlan({ days: { mon: day('No structured run') } }, 'mon'), false);
+  assert.equal(hasPlan({ days: { mon: day('No run today') } }, 'mon'), false);
+  assert.equal(hasPlan({ days: { mon: day('Recovery walk') } }, 'mon'), false);
+  assert.equal(hasPlan({ days: { mon: day('Easy walk 30 min') } }, 'mon'), false);
+  assert.equal(hasPlan({ days: { mon: day('Recovery run 20 min') } }, 'mon'), true);
+  assert.equal(hasPlan({ days: { mon: day('Run/walk intervals') } }, 'mon'), true);
+  assert.equal(hasPlan({ days: { mon: day('Easy 5 km') } }, 'mon'), true);
+});
