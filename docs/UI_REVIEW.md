@@ -7,7 +7,7 @@
 | 1 | Settings clipping + text-fit guard (review #2, F4) | DONE | #443 |
 | 2 | Copy/format quick wins | DONE | #444 |
 | 3 | Rest timer vs toast (review #1) | DONE | #445 |
-| 4 | Home safety card + Today card (review #3) | TODO | — |
+| 4 | Home safety card + Today card (review #3) | DONE | #446 |
 | 5 | One definition of "done this week" (review #4, F5) | TODO | — |
 | 6 | History hierarchy + hybrid titles (review #5, B4) | TODO | — |
 | 7 | Cockpit noise (review #9, P5) | TODO | — |
@@ -254,4 +254,8 @@ Defects found while implementing the slices are recorded here with evidence, and
 
 - **The hybrid balance can contradict its own cards.** A week with a timed but unrated strength session (58 min, no RPE) and a rated run renders **"Strength time missing / 0% Strength / 100% Endurance"** while the Strength card beside it says `525 kg`, `1 working set` and the History row says `58 min`. `dayTrainingLoad` requires `gymRpe > 0` for the strength sRPE, and `buildHybridBalance` chooses the sRPE currency globally when *any* RPE exists, so the timed strength side is dropped instead of falling back to its measured minutes. Evidence: `after-02/390-dark-home-hybrid.png`; `js/metrics/training-load.js` (`dayTrainingLoad`), `js/analytics/hybrid-balance.js` (basis selection). Not fixed in Slice 2.
 - **The selected measurement range paints a second outline.** On the Measures trend, the selected `All` chip shows the chip border plus a larger outer ring (visible in both dark and light). Evidence: `after-02/390-dark-measures.png`, `after-02/390-light-measures.png`; the range bar component/CSS. It reads as a focus state that never clears. Not fixed in Slice 2.
+
+### Slice 4 (Home safety + Today)
+
+- **At 200% text the week rail and bottom navigation collide.** The seven date cells keep their fixed seven-column width while the dates grow, so "30 Nov" / "1 Dec" overlap between cells, the week range truncates ("30 Nov …"), and the four bottom-nav labels run together. Evidence: `after-04/390-dark-2x-warning-collapsed.png`. The Today card and safety banner themselves do not clip; this is the shared rail/nav type behaviour for the type-scale slice (10). Not fixed in Slice 4.
 

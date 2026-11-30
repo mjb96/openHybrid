@@ -6855,3 +6855,37 @@ Older entries: `docs/ROADMAP_ARCHIVE.md`.
     at 390 and 320; both recovery sub-screen checks pass. Theme literals dropped
     from 1,520 to 1,439.
   - Next: the audit programme’s remaining queued work (H5 strength coaching).
+
+- **2026-11-29 — H3 reminders: planned-day only, two slots, and an honest streak.**
+  - **Reported defects:** a rest day was announced as training (the daily path
+    returned from the briefing before its rest branch, the projection line was
+    rest-agnostic, and Android posted a hardcoded daily "Time to train"), while a
+    missed check that ignored the master switch plus an evening streak alert that
+    fired on rest days produced several prompts a day.
+  - **One decision:** `js/notifications/reminder-plan.js` reads the same
+    `buildTodayCardModel` Home renders, so rest / done / in-progress / no-plan are
+    silent and a moved day is prompted on its real date with its own title.
+    `briefingToText` no longer prints the training projection on a rest day or
+    after the session is done.
+  - **Two slots, one owner:** `js/notifications/budget.js` gives the morning
+    reminder and the missed-session catch-up ONE morning slot and the streak alert
+    its own evening slot; the Android delivered date merges into the morning slot
+    and `noteMorningPrompt` tells the OS alarm to skip. The duplicate
+    `checkMissedWorkout()` boot call is gone (source-guarded), and the master
+    switch now gates the missed check.
+  - **Android:** one OS alarm per planned date (`syncTrainingReminders`,
+    `ReminderPlan.kt`), scheduled from the 14-day lookahead, cancelled on
+    finish/discard/move and re-armed after boot; the fixed daily repeating alarm
+    is cancelled. Re-sync fires on `app:training-changed`, `session:finished` and
+    resume.
+  - **Streak:** `computeStreak` counts sessions — a planned rest day is neutral,
+    today is pending until logged, and rest dates resolve through the activation
+    timeline + `scheduledDayForDate`; unknown history stays conservative. The
+    freeze reconciler spends no freeze on a rest day and reads the one rule.
+    `resolveProgramForState` moved to a leaf module so the pure streak model can
+    resolve a historical program.
+  - **Evidence:** `npm test` 3,115 · `typecheck` · `smoke`; Android unit tests via
+    `gradle testDebugUnitTest` (CI) for the date parser/trigger/request codes.
+    The on-device checklist (rest day silent, one alarm, finish-before-time cancel,
+    move, reboot, master off) remains `[You]`.
+  - **Next:** the closed-app rest-timer alert (G5/L-F1 device half).

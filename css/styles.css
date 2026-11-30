@@ -2692,6 +2692,28 @@ html[data-theme="light"] .home-week .home-insight { background: transparent; }
   white-space: nowrap;
 }
 
+/* On a phone the collapsed Today card is a column: the action gets its own row
+   and the title/meta/preview wrap instead of ellipsising. The old two-column
+   collapsed grid left ~145px for the text and clipped "Monday · Hybrid
+   Session · …" and "Bench Press 4×5 · Standin…" even though the card had room
+   below. docs/UI_REVIEW.md #3. */
+@media (max-width: 430px) {
+  .today-card.is-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "head" "actions" "readiness";
+    row-gap: 8px;
+  }
+  .today-card.is-collapsed .today-card__title,
+  .today-card.is-collapsed .today-card__meta,
+  .today-card.is-collapsed .today-card__preview-compact {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .today-card.is-collapsed .today-card__actions { width: 100%; }
+  .today-card.is-collapsed .today-card__primary { width: 100%; }
+}
+
 /* ── Completed session summary + anatomical heat map ─────────────────────── */
 .session-summary {
   margin: 12px 0 0;

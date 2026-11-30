@@ -106,6 +106,33 @@ function fixture({ state = 'ready', theme = 'dark', hideWeekStrip = false, pastW
     week.sessionStatus[otherDay] = 'in_progress';
   }
 
+  // A deterministic HIGH overtraining assessment: the load metrics are
+  // recomputed on boot from the dated timeline (not read from a seeded field),
+  // so seed the dates those EWMAs need — a hard weekend + today, against a
+  // moderate month — and let the product's own recompute produce the warning.
+  const dayOffset = (days) => new Date(Date.parse(`${todayISO}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+  let warningWeeks = {};
+  if (state === 'warning') {
+    // Seed the EWMAs through the weekend (150 minutes at RPE 10 on both days),
+    // not through today: a run/strength session today would make the Today card
+    // in-progress, and the acceptance case is a READY day with a warning.
+    warningWeeks = {
+      'arch:warn:1': {
+        activationId: 'warn', programId: testProgram.id,
+        dates: { sat: dayOffset(-2), sun: dayOffset(-1) },
+        lifts: {}, runSessions: {}, gymRpe: { sat: '10', sun: '10' },
+        gymStats: { sat: { time: '150' }, sun: { time: '150' } },
+      },
+      ...Object.fromEntries([2, 3, 4].map((n) => [`arch:warn:${n}`, {
+        activationId: 'warn', programId: testProgram.id,
+        dates: { mon: dayOffset(-7 * (n - 1) - 1), wed: dayOffset(-7 * (n - 1) - 3), fri: dayOffset(-7 * (n - 1) - 5) },
+        lifts: {}, runSessions: {},
+        gymRpe: { mon: '5', wed: '5', fri: '5' },
+        gymStats: { mon: { time: '60' }, wed: { time: '60' }, fri: { time: '60' } },
+      }])),
+    };
+  }
+
   return {
     schemaVersion: 5,
     currentWeek: '1',
@@ -122,6 +149,7 @@ function fixture({ state = 'ready', theme = 'dark', hideWeekStrip = false, pastW
     customPrograms: [testProgram],
     weeks: {
       '1': week,
+      ...warningWeeks,
       ...(pastWeek || backupNudge ? {
         'arch:old:1': {
           activationId: 'old', programId: testProgram.id,
@@ -156,6 +184,36 @@ async function openState({ state, theme = 'dark', width = 390, height = 844, hid
   if (state === 'no_plan') await page.locator('#view-program.active').waitFor();
   else await page.locator('.today-card').waitFor();
   return { context, page };
+}
+
+/** The Today card's text must be fully readable and its action above the nav. */
+async function todayFit(page, label, { requirePrimary = true } = {}) {
+  const fit = await page.evaluate(() => {
+    const card = document.querySelector('.today-card');
+    if (!card) return { missing: true };
+    const clipped = [...card.querySelectorAll('.today-card__title, .today-card__meta, .today-card__preview-compact, .today-card__readiness')]
+      .filter((el) => {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+      })
+      .map((el) => ({ className: String(el.className), text: (el.textContent || '').trim().slice(0, 60) }));
+    const rect = card.getBoundingClientRect();
+    const nav = document.querySelector('.bottom-nav')?.getBoundingClientRect();
+    const primary = document.querySelector('#homePrimaryCta');
+    const primaryRect = primary?.getBoundingClientRect();
+    return {
+      clipped,
+      bottom: Math.round(rect.bottom),
+      navTop: Math.round(nav?.top || innerHeight),
+      primaryVisible: !!primaryRect && primaryRect.height > 0 && primaryRect.bottom <= (nav?.top || innerHeight),
+    };
+  });
+  ok(!fit.missing, `${label}: Today card exists`);
+  if (fit.missing) return;
+  ok(fit.clipped.length === 0, `${label}: Today text is not clipped (${JSON.stringify(fit.clipped)})`);
+  if (requirePrimary) ok(fit.primaryVisible, `${label}: the primary action is above the bottom nav`);
+  return fit;
 }
 
 try {
@@ -268,6 +326,7 @@ try {
       ok(layout.inFocusCards === 0, `${theme} ${width}px removes the In Focus cards`);
       ok(layout.glanceGrids === 0, `${theme} ${width}px removes the repeated At-a-Glance grid`);
       ok(!layout.overflow, `${theme} ${width}px has no horizontal overflow`);
+      await todayFit(page, `${theme} ${width}px ready`);
 
       await page.locator('.home-week-day.is-today').click();
       const expanded = await page.evaluate(() => {
@@ -287,6 +346,81 @@ try {
       ok(await page.locator('.today-card').evaluate((el) => el.classList.contains('is-collapsed')), `${theme} ${width}px tapping today again collapses it`);
       await context.close();
     }
+  }
+
+  // ---- The safety escalation is ONE row; Today stays in the first screen ----
+  // docs/UI_REVIEW.md #3: the expanded overtraining card was 342px tall at
+  // 390x844, pushing the week strip to 459px and Today to 603px. The evidence,
+  // advice and actions now live in a disclosure; the banner is one row and the
+  // collapsed Today card stacks its action below the text so nothing ellipsises.
+  for (const [width, scale] of [[320, 1], [390, 1], [390, 2]]) {
+    const label = `${width}px ${scale === 2 ? '200%' : 'default'}`;
+    const { context, page } = await openState({ state: 'warning', width, height: scale === 2 ? 1100 : 844 });
+    if (scale === 2) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.waitForFunction(() => {
+      const card = document.getElementById('homeOvertrainingCard');
+      return !!card && card.style.display !== 'none' && card.getBoundingClientRect().height > 0;
+    });
+    await page.waitForTimeout(300);
+    const before = await page.evaluate(() => {
+      const card = document.getElementById('homeOvertrainingCard');
+      const details = document.getElementById('homeOvertrainingDetails');
+      const summary = card?.querySelector('.home-alert-summary');
+      const desc = document.getElementById('homeOvertrainingDesc');
+      const today = document.getElementById('homeTodayCard');
+      const nav = document.querySelector('.bottom-nav');
+      const nodes = [...document.querySelectorAll('#homeOvertrainingCard .home-alert-summary__title, #homeOvertrainingCard .home-alert-summary__sub, .today-card__title, .today-card__meta, .today-card__preview-compact')];
+      const clipped = nodes.filter((el) => {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+      }).map((el) => ({ className: String(el.className), text: (el.textContent || '').trim().slice(0, 50) }));
+      const text = (card?.textContent || '').toLowerCase();
+      return {
+        cardH: Math.round(card.getBoundingClientRect().height),
+        summaryH: Math.round(summary.getBoundingClientRect().height),
+        open: !!details?.open,
+        descVisible: !!desc && desc.getBoundingClientRect().height > 0 && !details?.open === false,
+        todayBottom: Math.round(today.getBoundingClientRect().bottom),
+        navTop: Math.round(nav?.getBoundingClientRect().top || innerHeight),
+        clipped,
+        medicalMentions: (text.match(/medical/g) || []).length,
+        signals: card?.querySelectorAll('.ot-signal').length || 0,
+      };
+    });
+    ok(before.cardH <= (scale === 1 ? 80 : 200), `${label}: the safety banner is one row (${before.cardH}px)`);
+    ok(before.summaryH >= 44, `${label}: the safety summary is a real target (${before.summaryH}px)`);
+    ok(!before.open, `${label}: the evidence starts collapsed`);
+    ok(!before.descVisible, `${label}: the advice is not visible while collapsed`);
+    ok(before.clipped.length === 0, `${label}: banner/Today text is not clipped (${JSON.stringify(before.clipped)})`);
+    ok(before.medicalMentions <= 1, `${label}: the medical disclaimer is stated once (${before.medicalMentions})`);
+    if (scale === 1) ok(before.todayBottom <= before.navTop, `${label}: Today is fully above the nav with a warning (${before.todayBottom} vs ${before.navTop})`);
+
+    await page.click('#homeOvertrainingDetails summary');
+    const opened = await page.evaluate(() => {
+      const card = document.getElementById('homeOvertrainingCard');
+      const details = document.getElementById('homeOvertrainingDetails');
+      const desc = document.getElementById('homeOvertrainingDesc');
+      const deload = document.getElementById('homeOvertrainingDeload');
+      const dismiss = card?.querySelector('.home-alert-dismiss');
+      const filled = [...(card?.querySelectorAll('button') || [])]
+        .filter((b) => b.classList.contains('btn-red') || b.classList.contains('btn-action-block'));
+      const actions = [deload, dismiss].filter(Boolean).map((b) => Math.round(b.getBoundingClientRect().height));
+      return {
+        open: !!details?.open,
+        descVisible: !!desc && desc.getBoundingClientRect().height > 0,
+        signals: card?.querySelectorAll('.ot-signal').length || 0,
+        filled: filled.length,
+        dismissFilled: !!dismiss && dismiss.classList.contains('btn-action-block'),
+        actions,
+      };
+    });
+    ok(opened.open, `${label}: tapping the banner opens the evidence`);
+    ok(opened.descVisible && opened.signals >= 2, `${label}: the opened banner shows the advice and signals`);
+    ok(opened.filled === 1, `${label}: exactly one filled action (${opened.filled})`);
+    ok(!opened.dismissFilled, `${label}: dismiss is the quiet action`);
+    ok(opened.actions.every((h) => h >= 44), `${label}: both actions meet 44px (${opened.actions.join(', ')})`);
+    await context.close();
   }
 
   // ---- Home hierarchy: day headline, week chip, ONE Start -------------------
@@ -340,6 +474,7 @@ try {
     if (state === 'unresolved') {
       ok(await page.locator('#homeChooseWorkout').count() === 0, 'unresolved work does not compete with another-workout action');
     }
+    await todayFit(page, `${state} state`, { requirePrimary: false });
     await context.close();
   }
 
