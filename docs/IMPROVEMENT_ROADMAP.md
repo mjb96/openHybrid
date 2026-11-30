@@ -1515,9 +1515,19 @@ Verify first; sources: openGym, Hevy.
 | G5 | Closed-app rest alerts | `notifications.js`, `js/notifications/reminder-plan.js`, `timers.js`, Android `ReminderScheduler` | Rest-timer alert while backgrounded or closed (Android), plus an optional reminder on planned-but-unlogged days, scheduled per calendar date and cancelled when the day is trained or moved. Native checklist applies; no network surface | PARTIAL | **Reminder half DONE:** `reminder-plan.js` is the one planned-day decision (rest / done / in-progress / no-plan silent, moved days resolve to their real date), the two-slot budget stops duplicate morning/evening prompts, the master switch gates every training prompt, and Android schedules one OS alarm per planned date (`syncTrainingReminders`) with cancel-on-finish/discard/move and a boot re-arm. The **closed-app rest alert** remains: the native rest call still sits inside the JS interval, and a device checklist is `[You]`. |
 | G7 | Favourite exercises | `exercises/favourites.js`; picker/library read it | Star an exercise; favourites sort first in the picker and library | DONE | Every picker row carries a 44px star (`aria-pressed`, Add/Remove <name>), and the unfiltered library leads with ONE **Favourites** section — catalogue and custom together, never duplicated — while a filtered list sorts favourites first. The preference is one id-keyed map (`settings.favouriteExercises`), so a catalogue alias stars the same exercise, toggling is idempotent and the map is bounded at 120; the import sanitizer keeps only `key: true` on a null-prototype object. Tests: `favourites` (alias key, custom key, bound, stable order, star naming, hostile import) and `exercise-picker-browser-check` (star size/state, persisted state, Favourites section, favourite leads). |
 | G9 | Curated exercise core | `exercises/catalog.js` | Choose about 300–500 core exercises and give each reviewed instructions (66 reviewed today against ~5,700 entries). Ship in batches of 25. Do not expand the catalogue | DONE | **The curated core is fixed at 157 entries by owner decision; the 300–500 line is superseded.** All **157/157** now carry authored instructions, a declared difficulty and specific safety notes, shipped in human-reviewed batches of 25. Copy names the setup, the execution and what actually goes wrong under load; the sentence/length and complete-or-not-at-all guards hold, and the ratchet is 157. No catalogue expansion. |
-| G10 | Explained targets | `engine.js`, `templates.js`, `workout/target-why.js` | Every progression target states in one line why today's number is today's number | DONE | The cockpit card now shows one why line under the target: the engine's message for a stall/fatigue hold, the progression rationale behind the suggested load, a baseline line for a first performance, or the program prescription when history exists but no progression applies. It never invents a reason and never duplicates the diagnostic message; `tests/target_why.test.js` pins the cases and the render. |
+| G10 | Explained targets | `engine.js`, `templates.js`, `workout/target-why.js` | Every progression target states in one line why today's number is today's number | DONE | The cockpit card now shows one why line under the target: the engine's message for a stall/fatigue hold, the progression rationale behind the suggested load, a baseline line for a first performance, or the program prescription when history exists but no progression applies. It never invents a reason, never duplicates the diagnostic message, and now suppresses the history line when it is the same sentence (punctuation-insensitive), so a first-time baseline prints once; `tests/target_why.test.js` and `tests/imported_content_rendering.test.js` pin the cases and the render. |
 | LG1 | Set-entry tap audit | `templates.js`, `workout.js`, `set-sheet.js`, `exercise-picker.js`, `scripts/tap-audit-browser-check.mjs` | Count taps and seconds to log a set, add an exercise mid-session, replace an exercise, delete and undo a set. Remove avoidable taps. Never make the common path slower | DONE | `scripts/tap-audit-browser-check.mjs` counts trusted `pointerdown` taps, asserts a budget per flow and reports reach + ms. Measured at 390×844 (agent-traced): **log 1 · add 2 · duplicate add 2 · swap 2 · swap via the library 3 · delete 2 · undo 1** — every flow at its floor, so no common path got slower and none needed a tap removed. The audit's findings were reach and dead ends: the swap sheet promised a "full list below" that did not exist (L-F6 — the library now opens in **swap mode**, so a custom lift with no substitutes went impossible → 3 taps), a duplicate add toasted "Added" without changing state, a no-op swap closed silently, a typed catalogue name became a custom duplicate, and **Add Unplanned Exercise** sat 3.67 screens down (a 44px `+ Add` with the Exercises heading puts it at **0.5 screens**, on screen). Taps are asserted; ms is reported, never asserted (device timings stay `[You]`). |
 | LG2 | Ergonomics | `css/styles.css`, `ui/visible-viewport.js` | One-handed reach, keyboard and numpad behaviour, safe areas, large targets, no control hidden behind the keyboard | DONE | 44px, contrast, safe areas and inputmode pass. The visible viewport is tracked app-wide (`--visible-viewport-height`), the per-set sheet is capped by it instead of 88vh, numeric fields get `enterkeyhint="done"` on focus, and a delegated focus handler scrolls a field clear of the on-screen keyboard (nearest scrollable ancestor first). `scripts/lg2-keyboard-browser-check.mjs` drives the real browser at 390 with a shrunken viewport. |
+
+**Cockpit chrome (UI review #9).** The idle cockpit is one header row (day badge,
+gear, Quick start), one notice card (the move context and live score are stacked
+lines, never two blue cards), an edge-aware day strip, and a primary Start. The
+day strip fades only the side that hides more days (`is-scroll-left/right`);
+`LOG` is plain status text (the tick is the only completion action); the
+ungrouped superset control is a chain-link icon with the accessible name, not
+"SS+". The why line and history line never say the same thing twice.
+`train-landing-browser-check` drives all of it at 320/390/412, a non-today day
+for the merged notice, and both scroll ends for the fade.
 
 G8 (demo size) and G6 (week start) live in H1; G4 (year heatmap) is in §17.2.
 
@@ -1938,6 +1948,38 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-11-30 — The cockpit stops repeating itself (UI review Slice 7).**
+  - **The defects:** the first-time baseline sentence appeared as both the why
+    line and the history line (the dedupe compared the why line only with the
+    diagnostic message); the day strip clipped its edge chips without a fade;
+    the gear and Quick start stacked as separate right-aligned rows; the move
+    context and live score were two blue notice cards; the ungrouped superset
+    control read "SS+"; and `LOG` wore a button background.
+  - **One sentence, once:** `buildExerciseCard` compares the history line with
+    every explanation line actually shown, punctuation- and case-insensitively,
+    and drops the duplicate. Distinct why/history lines still both render.
+  - **One header row:** the day badge, gear and Quick start are one row that
+    wraps as a unit below a wide title. The day strip fades only an edge that
+    hides more days (`is-scroll-left/right` from scroll position, updated by a
+    passive listener), so a centred day no longer looks broken either way.
+  - **One notice card:** `#cockpitNoticeCard` holds the move context and the live
+    score as stacked lines (a divider only when both exist); the active-session
+    CSS hides the card as a whole.
+  - **Plain status:** `LOG` is 0.64rem uppercase text with no background, border
+    or radius; the tick is still the only completion action. The ungrouped
+    superset button is a 44px chain-link icon (`icon('link')`) with the existing
+    "Add this exercise to a superset circuit" name; a grouped circuit keeps its
+    letter/count.
+  - **Guards:** `train-landing-browser-check` asserts the one row, one notice
+    card, plain LOG, icon-only superset control, the start fade and both scroll
+    ends, plus a non-today day that merges both notice lines; template tests
+    pin the dedupe (once / distinct lines / SS+ gone).
+  - **Evidence:** `npm run verify` green (3,192 tests) and all 63 browser checks
+    pass. The local 3-worker run hit two 180 s retries (safe-area,
+    theme-visibility) and passed on retry — container contention, not a product
+    failure. Before/after at 390 dark/light, 320 dark, 200%, a non-today merged
+    notice and a first-time card.
+  - Next: Slice 8 (one visual language).
 - **2026-11-30 — History reads in the right order, and a strength-only day stops claiming its run (UI review Slice 6).**
   - **The defect:** opening a finished workout put a full-width filled
     **"Repeat this workout"** above the date; the back control was an uppercase
@@ -2199,28 +2241,5 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     (40 → 80 → search reset → 320px no overflow) and is in `browser:verify`;
     `npm run verify` green · 3,147 tests.
   - Next: EX1 builds the standalone library screen on the same model.
-
-- **2026-11-29 — N0b/N0c: the app is crawled, and the crawl agrees with the map.**
-  - **The harness:** `scripts/tap-map-browser-check.mjs` drives Chromium from the
-    four tab origins, snapshots every visible control, and taps only what leaves
-    the screen (navigate / sheet / dismiss). Mutation, destructive, outbound and
-    dismiss-with-no-sheet controls are inventoried with the reason — a probe that
-    deletes a session tests the harness, not the app. `--surface=` bounds it.
-  - **The rules:** `js/navigation/tap-map.js` is pure and unit-tested: a tab is
-    judged against the face it lands on (`train/landing`, not `train`), an alias
-    redirect is not a "wrong destination", a sheet must hand back the screen it
-    covered (the `about:blank` dead end is a real defect class), and a control
-    with no accessible name is its own finding (D8).
-  - **Two registry corrections the crawl proved:** `open-activities-day` and
-    `history-calendar-day` open the **day sheet**, not a new screen; and a
-    settings row carries its page in `data-context`, not `data-page`, so
-    `open-settings-page` resolves both.
-  - **Baseline:** 35 origins · 103 taps probed · **0 defects**. Limitations are
-    recorded in §24.4 rather than smoothed over (sheet identity unmapped,
-    settings rows unclickable under the harness, the `training-status` load case
-    absent from the fixture).
-  - **Evidence:** `npm run tap:map` green · 3,141 tests (+14) · typecheck · smoke.
-  - Next: N1 (the screen contract) and EX0/EX1 (the exercise library, and the
-    "500 exercises" cap that claims a 5,712-entry catalogue).
 
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 30 November 2026).

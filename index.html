@@ -681,9 +681,10 @@
         </div>
       </div>
 
-      <div id="cockpitScheduleContext" class="cockpit-schedule-context" role="status" hidden></div>
-
-      <div id="cockpitScoreHook" class="cockpit-hook" style="display:none"></div>
+      <div id="cockpitNoticeCard" class="cockpit-hook" hidden>
+        <div id="cockpitScheduleContext" class="cockpit-notice-line cockpit-notice-line--context" role="status" hidden></div>
+        <div id="cockpitScoreHook" class="cockpit-notice-line"></div>
+      </div>
 
       <nav class="workout-day-selector" id="cockpitDaySelectorBar" aria-label="Day Selector">
         <button class="day-pill active" data-action="set-day" data-day="mon" aria-current="page">Mon (Push)</button>

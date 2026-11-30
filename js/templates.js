@@ -2,6 +2,7 @@
 // ==========================================
 // UPGRADED TEMPLATES — HTML SPATIAL BUILDERS
 // ==========================================
+import { icon } from './ui/icons.js';
 import { DAY_NAMES_FULL } from './constants.js';
 import { escapeHtml } from './util.js';
 import { isBodyweightExercise, resolvedLoadMode } from './workout/load-mode.js';
@@ -175,10 +176,24 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
   const memberCount = Number(ssMemberCount) > 0 ? Math.round(Number(ssMemberCount)) : 0;
   const ssBtnLabel   = groupId
     ? `SS ${escapeHtml(String(groupId))}${memberCount > 1 ? ` · ${memberCount}` : ''}`
-    : 'SS+';
+    : icon('link', { size: 17 });
   const ssBtnAria    = groupId
     ? `Circuit ${escapeHtml(String(groupId))}${memberCount > 1 ? `, ${memberCount} exercises` : ''}${ssOrdinal ? `, exercise ${ssOrdinal.index} of ${ssOrdinal.total}` : ''}. Edit circuit`
     : 'Add this exercise to a superset circuit';
+
+  // One sentence, once. `targetWhy` and the history line can both be the
+  // first-time baseline (one with a full stop); the review found the same
+  // sentence printed twice. Compare punctuation-insensitively against every
+  // explanation line actually shown.
+  const sameLine = (a, b) => {
+    const norm = (value) => String(value || '').trim().replace(/[.!?]+$/, '').toLowerCase();
+    return !!a && !!b && norm(a) === norm(b);
+  };
+  const whyLine = targetWhy && targetWhy !== diagnostic?.message ? targetWhy : '';
+  const historyLine = historicalLineText && ![diagnostic?.message, whyLine]
+    .some((line) => sameLine(line, historicalLineText))
+    ? historicalLineText
+    : '';
 
   return `<div class="cockpit-header">
     <div class="drag-handle-grip">☰</div>
@@ -190,7 +205,7 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
         </div>
         <div class="cockpit-ex-target" style="${targetStyle}" data-target-label="${escapeHtml(String(targetLabel || blueprintLabel))}">${escapeHtml(blueprintLabel)}</div>
         ${diagnostic?.message ? `<div class="cockpit-ex-diagnostic" data-diagnostic-note>${escapeHtml(diagnostic.message)}</div>` : ''}
-        ${targetWhy && targetWhy !== diagnostic?.message ? `<div class="cockpit-ex-diagnostic" data-target-why>${escapeHtml(targetWhy)}</div>` : ''}
+        ${whyLine ? `<div class="cockpit-ex-diagnostic" data-target-why>${escapeHtml(whyLine)}</div>` : ''}
       </div>
       <div class="cockpit-ex-status">${isCompleted ? 'DONE' : 'LOG'}</div>
     </div>
@@ -199,7 +214,7 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
   </div>
   <div class="cockpit-body">
     <div class="local-timer-placeholder"></div>
-    ${historyPanelHTML || `<span class="cockpit-history-line">${historicalLineText}</span>`}
+    ${historyPanelHTML || (historyLine ? `<span class="cockpit-history-line">${historyLine}</span>` : '')}
     ${diagnostic.progression && diagnostic.progression.weight ? `
       <div class="cockpit-coach-target">
         <span class="cct-text"><small>Suggested next · this program run</small><b>${escapeHtml(String(diagnostic.progression.weight))}${escapeHtml(weightUnit)} × ${escapeHtml(String(diagnostic.progression.reps))} reps</b><em>${escapeHtml(String(diagnostic.progression.rationale || ''))}</em><span class="set-plate-hint" data-plate-hint hidden></span></span>
