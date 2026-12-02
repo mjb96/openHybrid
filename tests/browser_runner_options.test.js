@@ -1,14 +1,14 @@
 // =============================================================================
 // BROWSER RUNNER CONCURRENCY
 //
-// The browser suite is 34 independent checks. Running them one at a time made
+// The browser suite is 65 independent checks. Running them one at a time made
 // CI spend ~7 minutes mostly waiting on browser startup; the pool only works if
 // the default leaves a core for Chromium and the overrides stay honest.
 // =============================================================================
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  resolveConcurrency, resolveTimeoutSeconds, resolveRetries,
+  resolveConcurrency, resolveTimeoutSeconds, resolveRetries, resolveShard, resolveReportPath,
   MAX_CONCURRENCY, DEFAULT_CHECK_TIMEOUT_SECONDS, DEFAULT_CHECK_RETRIES,
 } from '../scripts/lib/browser-runner-options.mjs';
 
@@ -67,4 +67,29 @@ test('retries can be disabled or pinned, but not unbounded', () => {
   assert.throws(() => resolveRetries(['--retries=-1']), /integer from 0/);
   assert.throws(() => resolveRetries(['--retries=later']), /integer from 0/);
   assert.throws(() => resolveRetries(['--retries=9']), /integer from 0/);
+});
+
+test('no shard flag means the full local suite', () => {
+  assert.equal(resolveShard([]), null);
+  assert.equal(resolveShard(['--serial']), null);
+});
+
+test('a shard is a valid 1-based index of its total', () => {
+  assert.deepEqual(resolveShard(['--shard=1/3']), { index: 1, total: 3 });
+  assert.deepEqual(resolveShard(['--shard=3/3']), { index: 3, total: 3 });
+});
+
+test('an invalid shard fails loudly instead of running the whole suite', () => {
+  assert.throws(() => resolveShard(['--shard=0/3']), /index from 1/);
+  assert.throws(() => resolveShard(['--shard=4/3']), /index from 1/);
+  assert.throws(() => resolveShard(['--shard=1/0']), /index from 1/);
+  assert.throws(() => resolveShard(['--shard=1']), /INDEX\/TOTAL/);
+  assert.throws(() => resolveShard(['--shard=one/three']), /INDEX\/TOTAL/);
+});
+
+test('a report path is optional and cannot be blank', () => {
+  assert.equal(resolveReportPath([]), null);
+  assert.equal(resolveReportPath(['--report=browser-reports/shard-1.json']), 'browser-reports/shard-1.json');
+  assert.throws(() => resolveReportPath(['--report=']), /file path/);
+  assert.throws(() => resolveReportPath(['--report=  ']), /file path/);
 });

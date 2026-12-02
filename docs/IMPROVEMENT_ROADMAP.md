@@ -18,8 +18,8 @@
 
 ## Current delivery view — 2 December 2026
 
-EX1/EX3 are integrated on `main`. EX2 was built on `ex2/exercise-detail` from
-`c8878ac` and is opened as a PR to `main`; no commit is pushed directly to the
+EX1/EX3 and EX2 are integrated on `main` (EX2: PR #458, `cd264ed`).
+Changes continue through focused PRs; no commit is pushed directly to the
 default branch.
 
 The production PWA is now hosted at `https://openhybrid.app/` on Cloudflare
@@ -33,7 +33,8 @@ the scheduled scan reports the full baseline.
 | --- | --- | --- |
 | 0 | Combine the local WIP with EX1/EX3 and run the combined verification gates | Complete — combined branch verified locally |
 | 1 | EX2: per-exercise detail with best, last performed and a route to Progress | Complete — pushed detail from the library; `npm run verify` and `npm run browser:verify` green |
-| 1a | Finish EX2 review and production branding: browser icons, staged offline assets, preview configuration and date-safe photo preparation | Verified locally — 65 browser checks, full JS verification, no new Semgrep findings; awaiting GitHub checks |
+| 1a | Finish EX2 review and production branding: browser icons, staged offline assets, preview configuration and date-safe photo preparation | Complete — PR #458 merged; production icons, service worker and allowlist verified |
+| 1b | Reduce web verification time without losing coverage | Verified — PR #459: 18m 46s → 7m 30s (60% less elapsed time); all three browser reports and the aggregate gate green |
 | 2 | EX4: close the library count/paging/escaping ratchets; regenerate the complete tap-map audit | Next |
 | 3 | Run the Android/device check | Not run |
 
@@ -2074,6 +2075,27 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-12-02 — CI sharding (Phase 1), PR #459.**
+  - `scripts/lib/browser-check-inventory.mjs` owns the 65 browser checks,
+    their measured duration weights and timeout ceilings. Three independent
+    runners receive deterministic, balanced shards (797.6s / 790.9s / 796.9s
+    predicted check work). Static checks run once; the aggregate `Web verification`
+    gate validates coverage exactly once and requires every shard and static check to pass.
+  - **Measured on GitHub Actions:** PR #458's single web job (run `46809854915`)
+    was 18m 46s including setup. PR #459's run `46815079775` spans 7m 30s from
+    the first web job to aggregate completion (60% less elapsed time, 2.50× speedup).
+    Browser-only shard elapsed times: 396.7s (22 checks), 299.7s (21), and
+    334.4s (22); all passed at concurrency 2 with no timeout retry. The sum is
+    1,030.8s of browser runner time (not elapsed parallel wall clock).
+  - **Runner-time tradeoff:** the three browser jobs used 7m 16s, 5m 32s and
+    6m 7s including setup; static used 1m 37s and aggregate 11s. Their summed web
+    job time is 20m 43s, up 1m 57s (10.4%) from the former 18m 46s web job.
+    Adding Android gives 22m 39s versus the former 20m 50s for required
+    verification. These are measured job durations, not rounded billing data.
+  - The disabled GitHub Pages workflow is retired; Cloudflare still deploys the
+    staged web root. Android, Semgrep and signed release verification remain gated.
+    The private Semgrep scan and Cloudflare preview passed on the measured PR head.
+  - Next: EX4 closeout and the complete tap-map audit.
 - **2026-12-02 — EX2: a library row opens the lift’s own best, last performed and the route to Progress.**
   - **The screen:** a library row now opens `#trainExerciseScreen`
     (`train/exercise`, parent `train/library`), a pushed face reached by the new
@@ -2337,50 +2359,4 @@ reviewed core, Ladders/community.
     pass; before/after at 390 dark, Recovery/VDOT/Muscles/Muscle-load, the light
     body map and tonnage tiles.
   - Next: Slice 10 (type scale floor).
-- **2026-11-30 — One visual language, and the dead settings rows go (UI review Slice 8).**
-  - **The defects:** History rows, Home quick actions, the quick-start sheet,
-    onboarding choices and the plan week used emoji beside the app's stroke
-    icons; Customize rendered a green switch while Settings rendered a cyan one;
-    the Progress gear opened Units; Settings advertised Changelog, Feedback and
-    Strava rows that only said "Not available yet"; Health Connect data toggles
-    stayed live while "Not connected"; resets all wore danger red; the workout
-    picker's full weekday collided with the title; and the reminders permission
-    message was a grey footnote.
-  - **One icon set:** History (run/dumbbell), Home quick actions
-    (heart/dumbbell/history), quick start (dumbbell/run/walk/clock), onboarding
-    goals (dumbbell/bolt/run/seed/trophy), plan day types
-    (dumbbell/run/shuffle/moon), the running timeline and the run card all use
-    `icon()`/`data-icon`. `walk`, `moon`, `shuffle`, `seed`, `link`, `copy`,
-    `folder` and `tag` joined the set. A run copy's leading emoji is stripped by
-    `stripLeadingEmoji`, so the plan shows one icon, not two.
-  - **One switch:** the Customize sheet now renders `.s-switch`, the same cyan
-    control as Settings; the old `.settings-switch` CSS was removed rather than
-    aliased.
-  - **One meaning for a gear:** the Progress shortcut is now a scale icon; it
-    still opens Units (ST4), and the gear convention is intact.
-  - **Honest settings:** the dead About/Strava rows are gone; the Watches page
-    carries the FIT import itself; the step goal reads `10,000`; Health Connect
-    data toggles are disabled with "Connect Health Connect first." until
-    connected (in place after connect/disconnect); permission-blocked reminders
-    render a warning row with an **Allow notifications** action; and page resets
-    are neutral because they are undoable — red stays for delete-all.
-  - **Picker:** three-letter weekday labels replace full names, so the column
-    no longer collides with the session title; the icon-only weekdays are
-    `minmax`-safe.
-  - **Re-measured, already fixed:** the Measures headline/axis unit, the
-    `10,000` grouping (Slice 2), the VDOT `(est.)` (Slice 2) and the day-strip
-    fade (Slice 7) needed no change; the Block Review card renders one heading in
-    the current code.
-  - **Guards:** `settings-nav-browser-check` pins the disabled Health Connect
-    toggles + reasons, the Watches import, no dead rows, the step goal grouping
-    and the permission warning; `customize-browser-check`, `history-browser-check`,
-    `progress-hub-browser-check`, `core-ergonomics-check` and
-    `train-landing-browser-check` cover the switch, icons, scale shortcut and
-    picker; template/unit tests pin the dedupe, emoji strip and permission state.
-  - **Evidence:** `npm run verify` green (3,195 tests) and all 63 browser checks
-    pass. The local 3-worker run hit two 180 s retries (settings-navigation,
-    active-program-edit) and passed on retry — container contention, not a
-    product failure. Before/after at 390 dark/light and 320, plus Settings pages
-    and the onboarding goal step.
-  - Next: Slice 9 (honest analytics + light body map).
-- Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 30 November 2026).
+- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 2 December 2026).

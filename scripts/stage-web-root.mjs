@@ -1,9 +1,9 @@
 // =============================================================================
 // STAGE PRODUCTION WEB ROOT
 // -----------------------------------------------------------------------------
-// The ONLY things that belong in the shipped PWA / Android APK assets. Both the
-// GitHub Pages deploy and the Android release copy from this allowlist so the
-// build can never again ship internal audits, progress notes, SQL admin
+// The ONLY things that belong in the shipped PWA / Android APK assets. The
+// Cloudflare Workers build and the Android release copy from this allowlist so
+// the build can never again ship internal audits, progress notes, SQL admin
 // scripts, repo docs, test fixtures, or dev config.
 //
 //   node scripts/stage-web-root.mjs <destDir>

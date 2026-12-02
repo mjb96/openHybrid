@@ -11,9 +11,12 @@ permissions:
   contents: read
 
 jobs:
-  web:
-    name: Web verification
+  # Fast, non-browser gates run once. They do not need Chromium, so keeping them
+  # out of the browser shards removes a repeated install from every runner.
+  web-static:
+    name: Web static verification
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -31,14 +34,85 @@ jobs:
           find js scripts sw.js -name '*.js' -print0 \
             | xargs -0 -n1 node --check
 
-      - name: Install required Chromium
-        run: npx playwright install --with-deps chromium
-
       - name: Type, precache, workflow, unit, and smoke verification
         run: npm run verify
 
-      - name: Required real-browser checks
-        run: npm run browser:verify
+  # Every required real-browser check comes from the ONE inventory in
+  # scripts/lib/browser-check-inventory.mjs. The three shards are partitioned by
+  # the measured duration weights there, so a slow check cannot pile onto one
+  # runner. `fail-fast: false` preserves the full diagnostic evidence.
+  browser:
+    name: Browser checks (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Install required Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Required real-browser checks (shard ${{ matrix.shard }}/3)
+        env:
+          # Keep the GitHub expression out of the shell snippet: Semgrep's
+          # action-workflow rules parse `run:` as Bash and choke on `${{ }}`.
+          SHARD: ${{ matrix.shard }}
+        run: npm run browser:verify -- --shard=${SHARD}/3 --report=browser-reports/shard-${SHARD}.json
+
+      - name: Upload shard report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: browser-report-${{ matrix.shard }}
+          path: browser-reports/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+
+  # ONE aggregate result. It proves the three reports cover the inventory
+  # exactly once before reporting success, so a matrix that silently skipped a
+  # shard cannot look green.
+  web:
+    name: Web verification
+    if: always()
+    needs: [web-static, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '20'
+
+      - name: Download browser shard reports
+        if: always()
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: browser-report-*
+          path: browser-reports
+          merge-multiple: true
+
+      - name: Verify every browser check ran exactly once
+        if: always()
+        run: npm run browser:reports -- browser-reports/shard-*.json
+
+      - name: Require static and browser verification
+        if: needs.web-static.result != 'success' || needs.browser.result != 'success'
+        run: |
+          echo "::error::Static or browser verification did not pass."
+          exit 1
 
   android:
     name: Android verification

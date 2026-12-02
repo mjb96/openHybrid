@@ -11,6 +11,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  BROWSER_CHECK_INVENTORY, BROWSER_CHECK_TIMEOUT_SECONDS,
+} from '../scripts/lib/browser-check-inventory.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...parts) => readFileSync(path.join(ROOT, ...parts), 'utf8');
@@ -37,8 +40,10 @@ test('the service worker bounds runtime caching and has a network deadline', () 
 });
 
 test('the browser runner has a per-check timeout ceiling for slow checks', () => {
+  assert.ok(BROWSER_CHECK_INVENTORY.some((entry) => entry.script === 'scripts/gym-performance-browser-check.mjs'),
+    'the slowest check must stay in the inventory');
+  assert.equal(BROWSER_CHECK_TIMEOUT_SECONDS['scripts/gym-performance-browser-check.mjs'], 300);
   const runner = read('scripts', 'run-browser-checks.mjs');
-  assert.match(runner, /const CHECK_TIMEOUT_SECONDS = \{/);
-  assert.match(runner, /gym-performance-browser-check\.mjs': 300/);
+  assert.match(runner, /CHECK_TIMEOUT_SECONDS = Object\.fromEntries/);
   assert.match(runner, /runAttempt\(check, attemptTimeout\)/);
 });

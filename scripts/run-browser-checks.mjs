@@ -1,94 +1,22 @@
 import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import os from 'node:os';
-import { resolveConcurrency, resolveTimeoutSeconds, resolveRetries } from './lib/browser-runner-options.mjs';
+import {
+  BROWSER_CHECK_INVENTORY, checkTimeoutSeconds, checksForShard,
+} from './lib/browser-check-inventory.mjs';
+import { buildBrowserCheckReport } from './lib/browser-check-report.mjs';
+import {
+  resolveConcurrency, resolveTimeoutSeconds, resolveRetries, resolveShard, resolveReportPath,
+} from './lib/browser-runner-options.mjs';
 
-// Two checks boot the app repeatedly and legitimately run past the 180 s default
-// on a slow machine (both have hit it and passed on retry). A per-check ceiling
-// keeps a slow machine from failing a correct run without making every failure
-// wait longer.
-const CHECK_TIMEOUT_SECONDS = {
-  'scripts/gym-performance-browser-check.mjs': 300,
-  'scripts/program-editor-browser-check.mjs': 300,
-};
-
-const checks = [
-  // First: it is the only check that publishes a non-zero safe-area inset, so a
-  // regression that hides controls under the status bar surfaces before the
-  // slower feature checks run.
-  'scripts/safe-area-browser-check.mjs',
-  // Theme-wide: proves no rendered text is the same colour as its surface in
-  // either mode before the slower feature checks run.
-  'scripts/theme-visibility-browser-check.mjs',
-  // Theme-wide, and stricter: measures AA against the backdrop actually painted
-  // behind each text run (gradients included) and fails on new regressions.
-  'scripts/contrast-audit.mjs',
-  'scripts/home-today-browser-check.mjs',
-  'scripts/move-day-browser-check.mjs',
-  'scripts/customize-browser-check.mjs',
-  'scripts/settings-nav-browser-check.mjs',
-  'scripts/settings-navigation-browser-check.mjs',
-  'scripts/settings-components-browser-check.mjs',
-  'scripts/settings-scroll-browser-check.mjs',
-  'scripts/settings-interaction-browser-check.mjs',
-  'scripts/settings-contextual-browser-check.mjs',
-  'scripts/progress-hub-browser-check.mjs',
-  'scripts/all-lifts-browser-check.mjs',
-  'scripts/records-browser-check.mjs',
-  'scripts/photo-browser-check.mjs',
-  'scripts/measures-browser-check.mjs',
-  'scripts/module-toggles-browser-check.mjs',
-  'scripts/equipment-profiles-browser-check.mjs',
-  'scripts/volume-guide-browser-check.mjs',
-  'scripts/strength-volume-browser-check.mjs',
-  'scripts/train-landing-browser-check.mjs',
-  'scripts/session-outline-browser-check.mjs',
-  'scripts/set-row-browser-check.mjs',
-  'scripts/tap-audit-browser-check.mjs',
-  'scripts/lg2-keyboard-browser-check.mjs',
-  'scripts/warmup-ramp-browser-check.mjs',
-  'scripts/rest-timer-browser-check.mjs',
-  'scripts/superset-browser-check.mjs',
-  'scripts/finish-review-browser-check.mjs',
-  'scripts/active-run-browser-check.mjs',
-  'scripts/recovery-metric-browser-check.mjs',
-  'scripts/bodyweight-browser-check.mjs',
-  'scripts/weight-unit-browser-check.mjs',
-  'scripts/import-browser-check.mjs',
-  'scripts/backup-import-browser-check.mjs',
-  'scripts/muscle-load-browser-check.mjs',
-  'scripts/running-analytics-check.mjs',
-  'scripts/gym-performance-browser-check.mjs',
-  'scripts/run-performance-browser-check.mjs',
-  'scripts/recovery-performance-browser-check.mjs',
-  'scripts/program-detail-viewport-check.mjs',
-  'scripts/program-editor-browser-check.mjs',
-  'scripts/active-program-edit-browser-check.mjs',
-  'scripts/plan-recommendations-browser-check.mjs',
-  'scripts/plans-browse-browser-check.mjs',
-  'scripts/plans-archive-browser-check.mjs',
-  'scripts/plans-json-browser-check.mjs',
-  'scripts/opengym-plan-browser-check.mjs',
-  'scripts/plans-active-banner-browser-check.mjs',
-  'scripts/program-preview-consistency-browser-check.mjs',
-  'scripts/jt-shed-simplified-browser-check.mjs',
-  'scripts/workout-history-browser-check.mjs',
-  'scripts/history-browser-check.mjs',
-  'scripts/edit-saved-browser-check.mjs',
-  'scripts/routines-browser-check.mjs',
-  'scripts/exercise-picker-browser-check.mjs',
-  'scripts/library-browser-check.mjs',
-  'scripts/exercise-detail-browser-check.mjs',
-  'scripts/copy-program-browser-check.mjs',
-  'scripts/modal-accessibility-check.mjs',
-  'scripts/hybrid-dashboard-browser-check.mjs',
-  'scripts/core-ergonomics-check.mjs',
-  // Last: walks all four destinations, so it is the slowest of the a11y checks
-  // and the most useful to read after the feature checks have had their say.
-  'scripts/touch-target-browser-check.mjs',
-  // Slowest in the suite (~90s: three full app boots, one with five years of
-  // history). Last so it never delays a faster check's failure.
-  'scripts/performance-baseline.mjs',
-];
+// The inventory is the ONE list. A per-check ceiling keeps a slow machine from
+// failing a correct run without making every failure wait longer.
+const CHECK_TIMEOUT_SECONDS = Object.fromEntries(
+  BROWSER_CHECK_INVENTORY
+    .map(({ script }) => [script, checkTimeoutSeconds(script)])
+    .filter(([, seconds]) => seconds),
+);
 
 // Run EVERY check, then fail at the end.
 //
@@ -105,25 +33,44 @@ const checks = [
 // Checks are independent (each binds port 0 and launches its own Playwright
 // context), so they run through a small worker pool instead of one blocking
 // spawnSync at a time. Output is buffered per check and printed as one block
-// when it finishes: the suite is 63 checks and well over 7 minutes serially, mostly
+// when it finishes: the suite is 65 checks and well over 7 minutes serially, mostly
 // browser startup, so overlapping them is the difference between a coffee and
 // a glance. `--serial` restores the sequential loop when debugging.
+//
+// `--shard=INDEX/TOTAL` runs one duration-balanced slice of the inventory. CI
+// uses 1/3, 2/3 and 3/3 on three independent runners; the aggregate job reads
+// each `--report=PATH` file and proves the inventory ran exactly once.
 const args = process.argv.slice(2);
 const bail = args.includes('--bail');
 
 let concurrency;
 let timeoutSeconds;
 let retries;
+let shard;
+let reportPath;
 try {
   concurrency = resolveConcurrency(args, os.availableParallelism?.() ?? os.cpus().length);
   timeoutSeconds = resolveTimeoutSeconds(args);
   retries = resolveRetries(args);
+  shard = resolveShard(args);
+  reportPath = resolveReportPath(args);
 } catch (err) {
   console.error(`browser:verify — ${err instanceof Error ? err.message : String(err)}`);
   process.exit(2);
 }
 
+const checks = shard
+  ? checksForShard(shard.index, shard.total).map((entry) => entry.script)
+  : BROWSER_CHECK_INVENTORY.map((entry) => entry.script);
+if (shard) {
+  const planned = checksForShard(shard.index, shard.total);
+  const seconds = planned.reduce((sum, entry) => sum + entry.seconds, 0);
+  console.log(`browser:verify — shard ${shard.index}/${shard.total}: ${checks.length} of ${BROWSER_CHECK_INVENTORY.length} checks, ${seconds.toFixed(1)}s measured baseline`);
+}
+
 const failed = [];
+/** @type {Array<{script:string,ok:boolean,attempts:number,timedOut:boolean,seconds:number}>} */
+const results = [];
 let ran = 0;
 let retried = 0;
 let nextIndex = 0;
@@ -236,6 +183,13 @@ async function runCheck(index) {
   }
   // One write per check keeps concurrent blocks from interleaving mid-line.
   process.stdout.write(`\n=== ${check} — ${verdict} (${seconds}s) ===\n${result.output}${result.output.endsWith('\n') || !result.output ? '' : '\n'}`);
+  results.push({
+    script: check,
+    ok: result.status === 0,
+    attempts: attemptsUsed + 1,
+    timedOut: result.timedOut,
+    seconds: Number(seconds),
+  });
   if (result.status !== 0) {
     failed.push({ check, status: result.status, index });
     if (bail) bailing = true;
@@ -255,6 +209,19 @@ await Promise.all(Array.from({ length: Math.min(concurrency, checks.length) }, (
 
 const elapsed = ((Date.now() - startedAt) / 1000).toFixed(1);
 const retryNote = retried ? `, ${retried} timeout retr${retried === 1 ? 'y' : 'ies'}` : '';
+if (reportPath) {
+  const report = buildBrowserCheckReport({
+    shard: shard || null,
+    results,
+    startedAt: new Date(startedAt).toISOString(),
+    elapsedSeconds: Number(elapsed),
+    concurrency,
+    retries,
+  });
+  mkdirSync(dirname(reportPath), { recursive: true });
+  writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+  console.log(`\nShard report: ${reportPath}`);
+}
 if (failed.length) {
   // Counts describe what actually RAN. Reporting "N passed" for checks that were
   // never executed (the --bail case) would be the same kind of false reassurance
