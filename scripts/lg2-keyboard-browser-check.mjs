@@ -62,8 +62,10 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(base, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(500);
+  await page.goto(base, { waitUntil: 'domcontentloaded' });
+  // Network-idle and the static nav can precede async state hydration. Wait
+  // for the rendered Home week before trying to enter the real logger.
+  await page.waitForSelector('#homeWeekDays [data-home-date]', { state: 'attached', timeout: 30000 });
   await page.locator('button', { hasText: 'NOT YET' }).click({ timeout: 500 }).catch(() => {});
   await enterCockpit(page);
   await page.waitForTimeout(400);

@@ -132,6 +132,13 @@ await context.addInitScript((state) => {
 }, STATE);
 const page = await context.newPage();
 page.setDefaultTimeout(4000);
+// Keep individual probes bounded, but give a cold app navigation the same
+// budget as the other browser checks. The static Home shell is visible before
+// application state is hydrated, so wait for its actual rendered week rail.
+page.setDefaultNavigationTimeout(30000);
+async function waitForHomeBoot() {
+  await page.waitForSelector('#homeWeekDays [data-home-date]', { state: 'attached', timeout: 30000 });
+}
 const consoleErrors = [];
 page.on('pageerror', (error) => consoleErrors.push(String(error)));
 
@@ -353,8 +360,8 @@ async function openOrigin(originId) {
     return;
   }
   if (originId === 'history/activities' || originId === 'history/detail') {
-    await page.reload();
-    await page.waitForSelector('#view-home.active', { timeout: 15000 });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForHomeBoot();
     await clickVisible('#view-home [data-action="open-activities"]');
     await page.waitForSelector('#activitiesScreen[data-view="list"]:visible', { timeout: 4000 });
     if (originId === 'history/detail') {
@@ -447,8 +454,8 @@ async function openOrigin(originId) {
 
 async function returnTo(originId) {
   if (await ensureOrigin(originId)) return;
-  await page.reload();
-  await page.waitForTimeout(200);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitForHomeBoot();
 }
 
 /** Put the app back on `originId`, closing a sheet or Settings first. */
@@ -519,9 +526,8 @@ async function closeSheet() {
 }
 
 try {
-  await page.goto(BASE);
-  await page.waitForSelector('#view-home.active', { timeout: 15000 });
-  await page.waitForTimeout(400);
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await waitForHomeBoot();
 
   queue.push(...requestedOrigins);
 
