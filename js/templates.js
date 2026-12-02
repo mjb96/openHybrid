@@ -16,6 +16,7 @@ import { formatDistance, formatDuration, setModeOf } from './set-utils.js';
 // model here pulled the exercise catalogue and history scan into every render.
 import { prKindLabel } from './strength/pr-labels.js';
 import { displayWeightString, normalizeWeightUnit } from './metrics/weight-unit.js';
+import { buildExerciseFocus } from './workout/exercise-focus.js';
 
 export function buildEmptyWorkoutCard() {
   return '<div class="card-dark text-xs-muted empty-state-card">No lifting scheduled today.</div>';
@@ -165,7 +166,64 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   </div>`;
 }
 
-export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, weightUnit = 'kg', weightColumnLabel = 'Reps' }) {
+/**
+ * The active card's "what am I doing next?" block. It either presents one
+ * actionable next load (from the engine's own suggestion) or a compact form
+ * guide. The thumbnail is the same reviewed still the full guide uses; it is a
+ * button because the accessible action is opening that guide, not an image.
+ * @param {{ focus: any, mediaThumb: string, safeLiftName: string, displaySafeName: string }} input
+ */
+function exerciseFocusHTML({ focus, mediaThumb, safeLiftName, displaySafeName }) {
+  if (!focus && !mediaThumb) return '';
+  if (!focus) {
+    return `<button type="button" class="cockpit-focus cockpit-focus--guide" data-action="el-info" data-exname="${safeLiftName}" aria-label="Open form guide for ${displaySafeName}">
+      ${mediaThumb}
+      <span class="cockpit-focus__copy">
+        <span class="cockpit-focus__kicker">Form guide</span>
+        <strong class="cockpit-focus__value">Review the movement</strong>
+        <span class="cockpit-focus__why">Reviewed demo and safety notes</span>
+      </span>
+      <span class="cockpit-focus__chev" aria-hidden="true">›</span>
+    </button>`;
+  }
+  const media = mediaThumb
+    ? `<button type="button" class="cockpit-focus__media" data-action="el-info" data-exname="${safeLiftName}" aria-label="Open form guide for ${displaySafeName}">${mediaThumb}<span>Form</span></button>`
+    : '';
+  const previous = focus.previousLine
+    ? `<span class="cockpit-focus__previous">${escapeHtml(focus.previousLine)}</span>`
+    : '';
+  const why = focus.why
+    ? `<span class="cockpit-focus__why">${escapeHtml(focus.why)}</span>`
+    : '';
+  const plateHint = '<span class="set-plate-hint" data-plate-hint hidden></span>';
+  const weightAttr = focus.weight != null ? ` data-suggest-weight="${escapeHtml(String(focus.weight))}"` : '';
+  const repsAttr = focus.reps != null ? ` data-suggest-reps="${escapeHtml(String(focus.reps))}"` : '';
+  const logAll = focus.logAll
+    ? `<button type="button" class="cockpit-focus__logall" data-action="log-all-target" data-liftname="${safeLiftName}">Log all</button>`
+    : '';
+  const actions = (focus.action || logAll)
+    ? `<div class="cockpit-focus__actions">
+      ${focus.action ? `<button type="button" class="cockpit-focus__use" data-action="${escapeHtml(focus.action)}" data-liftname="${safeLiftName}"${weightAttr}${repsAttr}>${escapeHtml(focus.actionLabel)}</button>` : ''}
+      ${logAll}
+    </div>`
+    : '';
+  return `<div class="cockpit-focus" data-focus-kind="${escapeHtml(focus.kind)}">
+    <div class="cockpit-focus__main">
+      ${media}
+      <div class="cockpit-focus__copy">
+        <span class="cockpit-focus__kicker">${escapeHtml(focus.kicker)}</span>
+        <strong class="cockpit-focus__value">${escapeHtml(focus.value)}</strong>
+        ${previous}
+        ${why}
+        ${plateHint}
+      </div>
+    </div>
+    ${actions}
+    <p class="cockpit-focus__status" role="status" hidden></p>
+  </div>`;
+}
+
+export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, weightUnit = 'kg', weightColumnLabel = 'Reps', focus, mediaThumb = '', progress = null }) {
   const stalledBadge = diagnostic.isStalled ? `<span class="badge-stall-indicator">PROGRESS CHECK</span>` : '';
   const targetStyle  = diagnostic.isStalled ? 'color: var(--color-amber); font-weight: 800;' : '';
   const ssBtnClass   = groupId ? 'btn-ss-link ss-active' : 'btn-ss-link';
@@ -189,11 +247,23 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
     const norm = (value) => String(value || '').trim().replace(/[.!?]+$/, '').toLowerCase();
     return !!a && !!b && norm(a) === norm(b);
   };
-  const whyLine = targetWhy && targetWhy !== diagnostic?.message ? targetWhy : '';
+  // Direct template callers (tests, and any future preview) may omit the
+  // prebuilt focus object; derive the same presenter from the diagnostic rather
+  // than reintroducing a second markup path. Production always passes `focus`
+  // explicitly (including null for a completed card).
+  const resolvedFocus = focus === undefined
+    ? buildExerciseFocus({ progression: diagnostic?.progression, unit: weightUnit })
+    : focus;
+  const whyLine = targetWhy && targetWhy !== diagnostic?.message && !sameLine(targetWhy, resolvedFocus?.why)
+    ? targetWhy
+    : '';
   const historyLine = historicalLineText && ![diagnostic?.message, whyLine]
     .some((line) => sameLine(line, historicalLineText))
     ? historicalLineText
     : '';
+  const totalSets = Math.max(0, Number(progress?.total) || 0);
+  const doneSets = Math.min(totalSets, Math.max(0, Number(progress?.done) || 0));
+  const progressPct = totalSets ? Math.round((doneSets / totalSets) * 100) : 0;
 
   return `<div class="cockpit-header">
     <div class="drag-handle-grip">☰</div>
@@ -207,20 +277,19 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
         ${diagnostic?.message ? `<div class="cockpit-ex-diagnostic" data-diagnostic-note>${escapeHtml(diagnostic.message)}</div>` : ''}
         ${whyLine ? `<div class="cockpit-ex-diagnostic" data-target-why>${escapeHtml(whyLine)}</div>` : ''}
       </div>
-      <div class="cockpit-ex-status">${isCompleted ? 'DONE' : 'LOG'}</div>
+      <div class="cockpit-ex-head-status">
+        ${totalSets ? `<span class="cockpit-ex-progress-count" aria-hidden="true">${doneSets}/${totalSets}</span>` : ''}
+        <div class="cockpit-ex-status">${isCompleted ? 'DONE' : 'LOG'}</div>
+      </div>
     </div>
     <button class="${ssBtnClass}" ${ssBtnStyle} data-action="show-ss-panel" data-liftname="${safeLiftName}" aria-label="${ssBtnAria}" title="${ssBtnAria}">${ssBtnLabel}</button>
     <button type="button" class="btn-ex-config tactile-scale" data-action="open-exercise-options" data-liftname="${safeLiftName}" aria-label="Settings for ${displaySafeName}" title="Exercise settings">⚙</button>
   </div>
   <div class="cockpit-body">
+    ${totalSets ? `<div class="cockpit-ex-progress-bar" role="progressbar" aria-label="${displaySafeName} set progress" aria-valuemin="0" aria-valuemax="${totalSets}" aria-valuenow="${doneSets}"><span class="cockpit-ex-progress-bar__fill" style="width:${progressPct}%"></span></div>` : ''}
+    ${exerciseFocusHTML({ focus: resolvedFocus, mediaThumb, safeLiftName, displaySafeName })}
     <div class="local-timer-placeholder"></div>
     ${historyPanelHTML || (historyLine ? `<span class="cockpit-history-line">${historyLine}</span>` : '')}
-    ${diagnostic.progression && diagnostic.progression.weight ? `
-      <div class="cockpit-coach-target">
-        <span class="cct-text"><small>Suggested next · this program run</small><b>${escapeHtml(String(diagnostic.progression.weight))}${escapeHtml(weightUnit)} × ${escapeHtml(String(diagnostic.progression.reps))} reps</b><em>${escapeHtml(String(diagnostic.progression.rationale || ''))}</em><span class="set-plate-hint" data-plate-hint hidden></span></span>
-        ${isCompleted ? '' : `<button class="cct-logall tactile-scale" data-action="log-all-target">Log all →</button>`}
-      </div>
-    ` : ''}
     ${setsMarkup ? `<div class="set-rows">
       <div class="set-rows-head" aria-hidden="true">
         <span class="srh-lbl">Set</span>

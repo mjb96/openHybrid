@@ -7,7 +7,7 @@ import { existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { CORE_EXERCISES } from '../js/exercises/catalog.js';
-import { EXERCISE_MEDIA, exerciseMediaHTML, mediaForExercise } from '../js/exercises/media.js';
+import { EXERCISE_MEDIA, exerciseMediaHTML, exerciseMediaThumbHTML, mediaForExercise } from '../js/exercises/media.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ids = new Set(CORE_EXERCISES.map((exercise) => exercise.id));
@@ -58,4 +58,14 @@ test('the block is two local images with a fixed ratio and a source caption', ()
   // An exact-name demo needs no caption.
   assert.doesNotMatch(exerciseMediaHTML('Plank'), /exercise-media__caption/);
   assert.equal(exerciseMediaHTML('Nordic Curl'), '', 'unmapped lifts have no demo');
+});
+
+test('the active-workout thumbnail is one lazy local still and stays honest', () => {
+  const html = exerciseMediaThumbHTML('Bench Press');
+  assert.equal((html.match(/<img /g) || []).length, 1, 'one still');
+  assert.match(html, /loading="lazy"/);
+  assert.match(html, /\.\/assets\/exercises\/barbell_bench_press-0\.webp/);
+  assert.match(html, /alt=""/, 'the enclosing button owns the accessible name');
+  assert.doesNotMatch(html, /https?:/);
+  assert.equal(exerciseMediaThumbHTML('Nordic Curl'), '', 'no demo for an unmapped lift');
 });

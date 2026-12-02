@@ -11,7 +11,7 @@
 // =============================================================================
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSessionOutline, outlineSummaryLine } from '../js/workout/session-outline.js';
+import { buildSessionOutline, outlineSummaryLine, shortExerciseName } from '../js/workout/session-outline.js';
 
 const done = (w = 100, r = 5) => ({ c: true, w: String(w), r: String(r) });
 const todo = (w = 100, r = 5) => ({ c: false, w: String(w), r: String(r) });
@@ -141,4 +141,15 @@ test('singular and plural read correctly at every boundary', () => {
   assert.match(outlineSummaryLine(buildSessionOutline({ Bench: [done()] }, ['Bench'])), /All 1 exercise complete/);
   const one = buildSessionOutline({ Bench: [done(), todo()], Squat: [done()] }, ['Bench', 'Squat']);
   assert.match(outlineSummaryLine(one), /1 set left/);
+});
+
+
+test('rail labels drop equipment words but keep the movement identity', () => {
+  assert.equal(shortExerciseName('Barbell Bench Press'), 'Bench Press');
+  assert.equal(shortExerciseName('Barbell Row'), 'Row');
+  assert.equal(shortExerciseName('Incline Dumbbell Press'), 'Incline Press');
+  assert.equal(shortExerciseName('Cable Triceps Pushdown'), 'Triceps Pushdown');
+  assert.equal(shortExerciseName('Standing Barbell OHP'), 'OHP');
+  assert.equal(shortExerciseName('Back Squat'), 'Back Squat');
+  assert.equal(shortExerciseName('  '), '');
 });

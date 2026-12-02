@@ -468,6 +468,7 @@ export const MUTATE_ACTIONS = Object.freeze([
   'ack-overtraining',
   'append-drop-set',
   'append-set',
+  'apply-suggested-load',
   'append-warmup-set',
   'apply-block-deload',
   'b-close-day',

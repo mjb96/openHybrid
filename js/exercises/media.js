@@ -171,6 +171,19 @@ export function mediaForExercise(value) {
 }
 
 /**
+ * The compact still used by the active workout's focus block. It reuses the
+ * same reviewed media map as the full guide and deliberately has no caption:
+ * the enclosing button carries the accessible name. A lift without a defensible
+ * match returns an empty string, so the cockpit never shows a wrong demo.
+ * @param {unknown} value exercise name or id
+ */
+export function exerciseMediaThumbHTML(value) {
+  const media = mediaForExercise(value);
+  if (!media) return '';
+  return `<img class="exercise-media-thumb" src="${media.frames[0]}" alt="" width="96" height="64" loading="lazy" decoding="async">`;
+}
+
+/**
  * The demo block. Two stacked images crossfade; the second is lazy and the
  * figure has a fixed aspect ratio so the modal never shifts when it loads.
  * @param {unknown} value exercise name or id
