@@ -22,6 +22,16 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const inventoryScripts = BROWSER_CHECK_INVENTORY.map((entry) => entry.script);
 
+test('EX4 keeps the picker, library and exercise detail in required web verification', () => {
+  for (const script of [
+    'scripts/exercise-picker-browser-check.mjs',
+    'scripts/library-browser-check.mjs',
+    'scripts/exercise-detail-browser-check.mjs',
+  ]) {
+    assert.equal(inventoryScripts.filter((entry) => entry === script).length, 1, `${script} must stay required`);
+  }
+});
+
 test('the runner reads the inventory instead of keeping a second list', () => {
   const runner = readFileSync(path.join(ROOT, 'scripts', 'run-browser-checks.mjs'), 'utf8');
   assert.match(runner, /BROWSER_CHECK_INVENTORY/);

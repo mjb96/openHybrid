@@ -26,6 +26,24 @@ test('the first page is a 40-row budget, custom entries included', () => {
   assert.equal(model.hasMore, true);
 });
 
+test('more than a page of custom exercises shares the same row budget', () => {
+  const state = { customExercises: Array.from({ length: 43 }, (_, i) => `My custom exercise ${i + 1}`) };
+  const one = buildLibraryModel(state, {});
+  assert.equal(one.shown, 40);
+  assert.equal(one.custom.length, 40);
+  assert.equal(one.items.length, 0);
+  assert.equal(one.customTotal, 43);
+  assert.equal(one.all, countExercises({}) + 43);
+  assert.equal(one.nextPageSize, 40);
+
+  const two = buildLibraryModel(state, { page: 2 });
+  assert.equal(two.shown, 80);
+  assert.equal(two.custom.length, 43);
+  assert.deepEqual(two.custom.slice(0, 40), one.custom);
+  assert.equal(two.items.length, 37);
+  assert.equal(two.all, one.all);
+});
+
 test('the count and the rows come from the same filter', () => {
   const filters = { muscleGroup: 'legs' };
   const model = buildLibraryModel(STATE, filters);

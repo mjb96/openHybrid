@@ -34,9 +34,18 @@ the scheduled scan reports the full baseline.
 | 0 | Combine the local WIP with EX1/EX3 and run the combined verification gates | Complete — combined branch verified locally |
 | 1 | EX2: per-exercise detail with best, last performed and a route to Progress | Complete — pushed detail from the library; `npm run verify` and `npm run browser:verify` green |
 | 1a | Finish EX2 review and production branding: browser icons, staged offline assets, preview configuration and date-safe photo preparation | Complete — PR #458 merged; production icons, service worker and allowlist verified |
-| 1b | Reduce web verification time without losing coverage | Verified — PR #459: 18m 46s → 7m 30s (60% less elapsed time); all three browser reports and the aggregate gate green |
-| 2 | EX4: close the library count/paging/escaping ratchets; regenerate the complete tap-map audit | Next |
+| 1b | Reduce web verification time without losing coverage | Complete — PR #459 merged (`6c0a9d7`): 18m 46s → 7m 30s in the measured run; 6m 34s on the final green head |
+| 2 | EX4: close the library count/paging/escaping ratchets; regenerate the tap-map audit with explicit coverage | Locally verified — 223 probes, zero classified defects; 28/39 origins reached |
+| 2a | N1–N7: close navigation coverage gaps and fix confirmed tap/Back defects | Queued |
+| 2b | Repository and documentation hygiene: dead code, stale routes, duplicate helpers, obsolete docs and unsupported claims | Queued after the navigation audit |
 | 3 | Run the Android/device check | Not run |
+
+**Hygiene gate:** inventory candidates before removing anything; prove each has
+no live caller, lazy import, precache, Android bridge, compatibility/migration,
+or test-fixture dependency. Preserve historical decisions in the archive and
+keep the entry docs aligned with their source owners. Remove only in focused
+batches with `npm run verify` and the relevant real-browser checks; no feature
+redesign, broad dependency upgrade, or speculative deletion in this pass.
 
 ## 1. Product objective
 
@@ -1974,7 +1983,7 @@ when the catalogue holds **5,712** (`js/workout/exercise-picker.js:74,134`, cap 
 | --- | --- | --- |
 | **N0a** ✅ 29 Nov | Destination registry + `data-action` ratchet | `tests/destination_registry.test.js`: every intent declared, every declaration exists, every observed `data-context`/`data-target`/`data-page` resolves, parents declared, owners exist, orphans pinned |
 | **N0b** ✅ 29 Nov | Crawler + pure classifier (`scripts/tap-map-browser-check.mjs`, `js/navigation/tap-map.js`), `--surface=` bounded | 35 origins and 103 taps crawled at 390; destructive/mutual/external actions never probed; sheet return asserted |
-| **N0c** ✅ 29 Nov | Baseline (`docs/audit/tap-map.json` + `.md`) | **0 defects** in the crawled surface; the recorded limitations below are the next audit's work |
+| **N0c** ✅ 29 Nov | Baseline (`docs/audit/tap-map.json` + `.md`), regenerated 2 Dec | 223 probes, zero classified defects; 28 of 39 attempted origins reached, with 11 explicit gaps for N1 |
 | N1 | Screen contract (title+scope, one answer, one primary action, honest empty state, correct Back) as registry data | One assertion per screen; fresh-athlete render; module-off unreachable |
 | N2–N6 | Fixes: Home/nav → cockpit/sheets → Plans (§22) → Progress → History/Settings/overlays | Each fix carries a browser assertion; §19.1 tap counts never regress |
 | N7 | Ratchets in `verify`/`browser:verify` | A new dead tap, silent cap, orphan or undeclared intent fails CI |
@@ -1984,15 +1993,20 @@ typecheck, precache check, workflow check, theme guard, smoke. The registry hold
 100 destinations, 367 intents (31 navigate, 4 dynamic navigate, 47 sheet, 46
 dismiss, 15 destructive, 29 external, 195 mutate) and 11 pinned orphans.
 
-**N0b/N0c evidence (29 Nov 2026):** `npm run tap:map` crawls 35 origins and
-probes 153 taps at 390px. Two findings stand open (they are the audit working,
-not noise):
-- `progress/year-review` → a day cell with no training records a **dead tap**
-  (D1): the calendar invites a tap and nothing answers. Fix in the Year review
-  surface (N2 batch).
-- `progress/strength` → a previous-session row lands on the **History list**
-  rather than the activity it names (D3): the detail view is a mode of the same
-  screen and the row does not select it. Fix with the History work (N6).
+**N0b/N0c evidence (29 Nov 2026):** the original snapshot attempted 35 origins
+and recorded 153 probes at 390px. The Year Review date and previous-session
+row findings were audit misclassifications, not demonstrated product defects.
+
+**EX4 refresh (2 Dec):** `npm run tap:map` reached 28 of 39 attempted origins,
+probed 223 taps and inventoried 68 declared-but-not-probed controls. No defects
+were classified in that scope; this is not a zero-defect claim for the whole
+app. History detail is distinguished from its list; the Year Review date opens
+date-filtered History, and Edit activity opens its existing managed sheet.
+The real crawl confirmed the Train recent-activity and Progress strength rows
+land on History detail. Both exercise-library faces were reached, including
+Back, the form guide and the handoff to Progress. The report now names the 11
+origins it could not reopen; expanding those and the remaining unattempted
+destinations is N1 work.
 
 Recorded limitations, each honest rather than hidden:
 - sheet identity is not mapped to a destination id, so a sheet that opens is
@@ -2001,8 +2015,7 @@ Recorded limitations, each honest rather than hidden:
   detail is `train/exercise`: `current()` recognises both, `openOrigin` opens
   the library from the Train row (and the Bench Press detail from the library),
   and `openOrigin` waits for `#trainLibraryScreen:not([hidden])` /
-  `#trainExerciseScreen:not([hidden])` (the committed crawl is the 29 Nov
-  snapshot; regenerate to add them);
+  `#trainExerciseScreen:not([hidden])` (the 2 Dec refresh reaches both);
 - the Quick Activity full screen is recognised as a sheet and closed with its
   own Cancel, so a GPS start cannot block the rest of a Train crawl;
 - repeated rows are keyed by their exercise/entity identity, not only
@@ -2011,6 +2024,9 @@ Recorded limitations, each honest rather than hidden:
 - the Home `training-status` insight only renders with a load warning, so the
   fixture does not exercise it (it stays a P1 in §24.1 until the load case is
   added to the fixture).
+- Settings detail routes are still partly inventory-only; repeated lists use a
+  bounded per-origin probe budget. Unreached origins and unclickable controls
+  are reported separately, not treated as successful probes.
 The crawler is a local audit tool (`npm run tap:map`), not yet in
 `browser:verify`: N7 adds a bounded subset once the surface list is stable.
 
@@ -2051,7 +2067,7 @@ answering "how is the lift I train going"; the library answers "what can I do".
 | **EX1** ✅ 2 Dec | Library screen (`js/exercises/library-model.js` pure + view): search + live count, muscle/movement/equipment filters, Create-your-own, favourites, 40-row paging, near-miss suggestions | `tests/exercise_library_model.test.js` (row budget, filters, last page, near misses, custom dedupe), `tests/exercise_library_view.test.js` (escaping), `tests/exercise_custom.test.js` (sanitise/catalogue/duplicate) and `scripts/library-browser-check.mjs` (search keeps focus, filters reset, favourites, refusals, paging to the end, 320 + 200%). |
 | **EX2** ✅ 2 Dec | Detail: your best, last performed, "Open in Progress", unreviewed honesty kept | `tests/exercise_library_detail_model.test.js` (all-time best/last, aliases, hold/carry, rescued best, lbs, custom, unreviewed), `tests/exercise_library_detail_view.test.js` (empty/legacy/unreviewed honesty, escaping, units), `tests/exercise_pr_label.test.js` (one converted PR badge) and `scripts/exercise-detail-browser-check.mjs` (stored history → Progress drilldown, Back + focus, empty/legacy/unreviewed states, guide over detail, 320/390, 200% text, light/dark, 44px). Reuses `exerciseStatForName` + the Progress drilldown; no second PR calc. |
 | **EX3** ✅ 2 Dec | Integration: Train entry, in-picker "Browse the whole library" handoff, one favourites owner | The browser check drives BOTH entry points; the star uses one `settings.favouriteExercises` owner (`ex-lib-favourite` updates in place, the picker reorders and repaints); LG1 tap budgets unchanged. |
-| EX4 | Closeout ratchets: catalogue count, row budget, escaping, no new media | Coverage exists; confirm its gates and ownership, then close the slice |
+| **EX4** ✅ locally 2 Dec | Closeout ratchets: catalogue count, row budget, escaping, no new media | `npm run verify` green; model covers more than 40 custom rows, CI inventory pins picker/library/detail checks, existing catalogue/media/escaping guards pass; real tap-map refresh reaches Library and detail. No new media or product UI. |
 
 **CodeQL, resolved 2 Dec:** the eight `js/xss-through-dom` alerts were real
 unescaped sinks, not false positives inside trusted builders. `statCard`, the two
@@ -2075,6 +2091,23 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-12-02 — EX4 closeout and an honest navigation audit.**
+  - Confirmed catalogue count/paging, custom-name and view escaping, detail
+    and media provenance coverage in the existing owners. Added a regression
+    for more than 40 custom exercises and a guard requiring the picker,
+    library and detail browser checks exactly once in the shared inventory.
+  - The crawler now recognises History detail separately from its list,
+    resolves the canonical Bench Press exercise name, closes History before
+    opening another origin, and distinguishes reached from attempted origins.
+    The registry records the existing date-filtered History and Edit sheet
+    behaviour accurately. No athlete-facing behaviour or media was changed.
+  - **Evidence:** `npm run verify` green; the refreshed 390px tap map reached
+    28/39 attempted origins and classified zero defects across 223 probes;
+    68 controls were declared but not probed. Both exercise-library faces
+    were reached. The 11 unreached origins and other limitations remain
+    explicit N1 backlog, not claimed coverage.
+  - Next: navigation coverage/fixes, then dead code and documentation hygiene
+    as its own gated pass, followed by real Android device testing.
 - **2026-12-02 — CI sharding (Phase 1), PR #459.**
   - `scripts/lib/browser-check-inventory.mjs` owns the 65 browser checks,
     their measured duration weights and timeout ceilings. Three independent
@@ -2095,6 +2128,8 @@ reviewed core, Ladders/community.
   - The disabled GitHub Pages workflow is retired; Cloudflare still deploys the
     staged web root. Android, Semgrep and signed release verification remain gated.
     The private Semgrep scan and Cloudflare preview passed on the measured PR head.
+  - The final PR head (`be13018`, run `46816400319`) passed all required checks
+    again in 6m 34s web elapsed time. Squash-merged as `6c0a9d7`.
   - Next: EX4 closeout and the complete tap-map audit.
 - **2026-12-02 — EX2: a library row opens the lift’s own best, last performed and the route to Progress.**
   - **The screen:** a library row now opens `#trainExerciseScreen`
@@ -2327,36 +2362,4 @@ reviewed core, Ladders/community.
     are the review's explicit exemption; plan-card metadata should migrate to
     `--text-xs`/`--text-sm` in a later pass.
   - Next: Slice 11 (logging speed).
-- **2026-11-30 — Analytics stops speaking in acronyms and the light map becomes visible (UI review Slice 9).**
-  - **The defects:** derived running scores (VDOT was fixed earlier; threshold
-    HR, economy, endurance score and race projections were not) read as measured;
-    Recovery led with **Form (TSB)** / **Load ratio (ACWR)** and repeated the
-    readiness status as a 28px headline under a ring that already said it; muscle
-    volume read **"30.7 credited sets"** and **"4.0 credits"**; tonnage compacted
-    to **"3.4t"**; and the light body map was pale blue on white with white
-    seams.
-  - **Labels:** every derived running metric label ends `(est.)` (one test pins
-    the five). Recovery's cards are **Training stress balance** and **Recent
-    load ratio**, with `TSB · …` / `ACWR · …` as the sub-labels. The duplicate
-    status headline is gone; the ring carries `role="img"` and an
-    "Readiness N out of 100 · status" label, and its SVG is aria-hidden.
-  - **Units:** `formatVolume` now always returns grouped kilograms
-    (`14,650 kg`), never `t`; the tests and browser checks that pinned `14.7t` /
-    `1.0t` were updated. Muscle volume displays rounded **weighted sets**, and
-    the Progress info disclosure explains the 1.0 / 0.5 / 0.25 credits.
-  - **Light map:** the light heat ramp is a solid `#fdba74 → #c2410c` ramp on a
-    `#bfcad8` base (1.54:1 on surface-2) with a `#334155` seam; the dark ramp is
-    unchanged. `theme_contrast` checks the token contrast and ramp direction,
-    and `progress-hub-browser-check` reads the real computed fill/stroke in light
-    mode.
-  - **Guards:** `recovery-metric-browser-check` asserts the plain labels, the
-    abbreviation sub-labels, exactly zero duplicate status headlines and the
-    ring's accessible label; `running_metric_detail` pins the five `(est.)`
-    labels; `muscles_view` pins weighted sets; `volume_format`, `pulse_view`,
-    `weekly_review_view`, `progress_share_card` and the Progress hub carry the
-    kilogram values.
-  - **Evidence:** `npm run verify` green (3,197 tests) and all 63 browser checks
-    pass; before/after at 390 dark, Recovery/VDOT/Muscles/Muscle-load, the light
-    body map and tonnage tiles.
-  - Next: Slice 10 (type scale floor).
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 2 December 2026).

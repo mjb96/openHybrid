@@ -7274,3 +7274,35 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     product failure. Before/after at 390 dark/light and 320, plus Settings pages
     and the onboarding goal step.
   - Next: Slice 9 (honest analytics + light body map).
+- **2026-11-30 — Analytics stops speaking in acronyms and the light map becomes visible (UI review Slice 9).**
+  - **The defects:** derived running scores (VDOT was fixed earlier; threshold
+    HR, economy, endurance score and race projections were not) read as measured;
+    Recovery led with **Form (TSB)** / **Load ratio (ACWR)** and repeated the
+    readiness status as a 28px headline under a ring that already said it; muscle
+    volume read **"30.7 credited sets"** and **"4.0 credits"**; tonnage compacted
+    to **"3.4t"**; and the light body map was pale blue on white with white
+    seams.
+  - **Labels:** every derived running metric label ends `(est.)` (one test pins
+    the five). Recovery's cards are **Training stress balance** and **Recent
+    load ratio**, with `TSB · …` / `ACWR · …` as the sub-labels. The duplicate
+    status headline is gone; the ring carries `role="img"` and an
+    "Readiness N out of 100 · status" label, and its SVG is aria-hidden.
+  - **Units:** `formatVolume` now always returns grouped kilograms
+    (`14,650 kg`), never `t`; the tests and browser checks that pinned `14.7t` /
+    `1.0t` were updated. Muscle volume displays rounded **weighted sets**, and
+    the Progress info disclosure explains the 1.0 / 0.5 / 0.25 credits.
+  - **Light map:** the light heat ramp is a solid `#fdba74 → #c2410c` ramp on a
+    `#bfcad8` base (1.54:1 on surface-2) with a `#334155` seam; the dark ramp is
+    unchanged. `theme_contrast` checks the token contrast and ramp direction,
+    and `progress-hub-browser-check` reads the real computed fill/stroke in light
+    mode.
+  - **Guards:** `recovery-metric-browser-check` asserts the plain labels, the
+    abbreviation sub-labels, exactly zero duplicate status headlines and the
+    ring's accessible label; `running_metric_detail` pins the five `(est.)`
+    labels; `muscles_view` pins weighted sets; `volume_format`, `pulse_view`,
+    `weekly_review_view`, `progress_share_card` and the Progress hub carry the
+    kilogram values.
+  - **Evidence:** `npm run verify` green (3,197 tests) and all 63 browser checks
+    pass; before/after at 390 dark, Recovery/VDOT/Muscles/Muscle-load, the light
+    body map and tonnage tiles.
+  - Next: Slice 10 (type scale floor).

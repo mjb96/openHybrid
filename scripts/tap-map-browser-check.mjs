@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
 import { categoryOf, expectedDestination, judgeTap, judgeReturn, summarise } from '../js/navigation/tap-map.js';
 import { destinationById } from '../js/navigation/destinations.js';
+import { resolveExercise } from '../js/exercises/catalog.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = process.argv.includes('--required');
@@ -121,6 +122,7 @@ await context.addInitScript((state) => {
   window.localStorage.setItem('hybrid_engine_v2_state', JSON.stringify(state));
 }, STATE);
 const page = await context.newPage();
+page.setDefaultTimeout(4000);
 const consoleErrors = [];
 page.on('pageerror', (error) => consoleErrors.push(String(error)));
 
@@ -156,7 +158,7 @@ function probeLocation() {
   // History and Quick Activity are full screens that open over the active tab.
   const activities = document.getElementById('activitiesScreen');
   if (activities && getComputedStyle(activities).display !== 'none' && activities.getBoundingClientRect().height > 0) {
-    return { kind: 'screen', id: 'history/activities', label: '' };
+    return { kind: 'screen', id: activities.dataset.view === 'detail' ? 'history/detail' : 'history/activities', label: '' };
   }
   const quickActivity = document.getElementById('activityScreen');
   if (quickActivity && getComputedStyle(quickActivity).display !== 'none' && quickActivity.getBoundingClientRect().height > 0) {
@@ -211,7 +213,10 @@ function snapshotControls() {
   const selector = 'button, [role="button"], a[href], [data-action]';
   const out = [];
   let index = 0;
-  for (const el of document.querySelectorAll(selector)) {
+  const history = document.getElementById('activitiesScreen');
+  const scope = history && getComputedStyle(history).display !== 'none' && history.getBoundingClientRect().height > 0
+    ? history : document;
+  for (const el of scope.querySelectorAll(selector)) {
     const box = el.getBoundingClientRect();
     if (box.width < 2 || box.height < 2) continue;
     const style = getComputedStyle(el);
@@ -256,6 +261,7 @@ function snapshotControls() {
 
 const results = [];
 const visited = new Set();
+const reached = new Set();
 const queue = [];
 const seenActions = new Set();
 
@@ -286,12 +292,25 @@ async function openOrigin(originId) {
   // A previous origin may have left a sheet or Settings covering the nav bar;
   // clear it first or the tab click lands on the overlay.
   if ((await current()).kind === 'sheet') await closeSheet();
+  if (!originId.startsWith('history/')) await closeHistoryTo(originId);
   if ((await current()).id.startsWith('settings') && !originId.startsWith('settings')) {
     await page.evaluate(() => { location.hash = ''; });
     await page.waitForTimeout(120);
     const close = page.locator('[data-action="close-settings"]').first();
     if (await close.count()) await close.click({ timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(150);
+  }
+  if (originId === 'history/activities' || originId === 'history/detail') {
+    await page.reload();
+    await page.waitForSelector('#view-home.active', { timeout: 15000 });
+    await openOrigin('home');
+    await page.locator('#view-home [data-action="open-activities"]').first().click();
+    await page.waitForSelector('#activitiesScreen[data-view="list"]:visible', { timeout: 4000 });
+    if (originId === 'history/detail') {
+      await page.locator('#activitiesScreen [data-action="open-activity-detail"]').first().click();
+      await page.waitForSelector('#activitiesScreen[data-view="detail"]:visible', { timeout: 4000 });
+    }
+    return;
   }
   // Tabs first: a click is how an athlete arrives.
   const tab = originId === 'home' ? 'home'
@@ -311,7 +330,9 @@ async function openOrigin(originId) {
       // Progress route the crawl needs to inventory.
       await page.fill('#exLibSearch', 'Bench Press');
       await page.waitForTimeout(220);
-      await page.locator('#exLibList [data-action="open-exercise-detail"][data-exname="Bench Press"]').first().click();
+      const benchName = resolveExercise('Bench Press')?.name;
+      if (!benchName) throw new Error('Bench Press fixture no longer resolves');
+      await page.locator(`#exLibList [data-action="open-exercise-detail"][data-exname="${benchName}"]`).first().click();
       await page.waitForSelector('#trainExerciseScreen:not([hidden])', { timeout: 3000 });
       await page.waitForTimeout(200);
     }
@@ -361,14 +382,7 @@ async function ensureOrigin(originId) {
     }
     now = await current();
   }
-  if (now.id === 'history/activities' && originId !== 'history/activities') {
-    const close = page.locator('[data-action="close-activities"]').first();
-    if (await close.count()) {
-      await close.click({ timeout: 2000 }).catch(() => {});
-      await page.waitForTimeout(150);
-      now = await current();
-    }
-  }
+  now = await closeHistoryTo(originId);
   if (now.id === originId) return true;
   try {
     await openOrigin(originId);
@@ -377,6 +391,19 @@ async function ensureOrigin(originId) {
   }
   const after = await current();
   return after.id === originId;
+}
+
+async function closeHistoryTo(originId) {
+  let now = await current();
+  for (let count = 0; count < 2 && now.id.startsWith('history/') && now.id !== originId; count += 1) {
+    const close = page.locator('[data-action="close-activities"]').first();
+    if (await close.count()) {
+      await close.click({ timeout: 2000 }).catch(() => {});
+      await page.waitForTimeout(150);
+      now = await current();
+    }
+  }
+  return now;
 }
 
 /** Escape closes a managed modal; fall back to its own close control. */
@@ -436,6 +463,7 @@ try {
       });
       continue;
     }
+    reached.add(originId);
 
     // Each iteration re-snapshots: returning to the origin re-renders it, which
     // replaces the tagged nodes. Iterating a stale NodeList silently skipped
@@ -551,11 +579,13 @@ try {
       ['modules', 'settings/once.modules'], ['data', 'settings/data.backup'], ['about', 'settings/about'],
     ];
     for (const [route, originId] of routes) {
-      if (visited.has(originId)) continue;
+      if (reached.has(originId)) continue;
       visited.add(originId);
       await page.evaluate((hash) => { location.hash = hash; }, `#/settings${route ? `/${route}` : ''}`);
       await page.waitForTimeout(220);
       const before = await current();
+      if (before.id !== originId) continue;
+      reached.add(originId);
       const controls = await page.evaluate(snapshotControls);
       for (const control of controls) {
         const category = categoryOf(control.action);
@@ -572,12 +602,15 @@ try {
 } finally {
   const counts = summarise(results);
   const defects = results.filter((result) => result.code);
-  const coverage = [...visited];
+  const coverage = [...reached];
+  const unavailable = [...visited].filter((origin) => !reached.has(origin));
   const report = {
     generatedAt: new Date().toISOString(),
     surface: surface || 'all',
     originsVisited: coverage.length,
     origins: coverage,
+    originsAttempted: visited.size,
+    unreachableOrigins: unavailable,
     counts,
     defects,
     results,
@@ -590,7 +623,7 @@ try {
     '',
     '> Generated by `npm run tap:map`. Do not hand-edit; regenerate after a UI change.',
     '',
-    `- Origins visited: **${coverage.length}**`,
+    `- Origins reached: **${coverage.length}** of **${visited.size}** attempted`,
     `- Taps probed: **${counts.probed}** · declared not probed: **${counts.declared}**`,
     `- Defects: **${defects.length}**`,
     '',
@@ -604,10 +637,11 @@ try {
       lines.push(`| ${defect.code} | \`${defect.destination}\` | ${defect.name || defect.action} | \`${defect.expected || '—'}\` | \`${defect.landed}\` | ${defect.note || ''} |`);
     }
   }
-  lines.push('', '## Origins', '', ...coverage.map((origin) => `- \`${origin}\``), '');
+  lines.push('', '## Origins reached', '', ...coverage.map((origin) => `- \`${origin}\``), '');
+  lines.push('## Origins not reached by this fixture', '', ...unavailable.map((origin) => `- \`${origin}\``), '');
   await writeFile(path.join(ROOT, 'docs/audit/tap-map.md'), lines.join('\n'));
 
-  console.log(`tap map: ${coverage.length} origins · ${counts.probed} probed · ${counts.declared} declared · ${defects.length} defects`);
+  console.log(`tap map: ${coverage.length}/${visited.size} origins reached · ${counts.probed} probed · ${counts.declared} declared · ${defects.length} defects`);
   for (const defect of defects.slice(0, 25)) {
     console.log(`  ${defect.code}  ${defect.destination}  ${defect.action}  "${defect.name}"  → ${defect.landed}`);
   }

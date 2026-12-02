@@ -179,7 +179,7 @@ export const DESTINATIONS = Object.freeze([
   { id: 'history/activities', kind: 'screen', label: 'History', owner: 'js/activities.js', parent: null, module: null, status: 'live', note: 'Returns to the surface that opened it.' },
   { id: 'history/day', kind: 'sheet', label: 'Day', owner: 'js/activities/calendar.js', parent: 'history/activities', module: null, status: 'live' },
   { id: 'history/detail', kind: 'screen', label: 'Activity', owner: 'js/activities.js', parent: 'history/activities', module: null, status: 'live' },
-  { id: 'history/edit', kind: 'screen', label: 'Edit activity', owner: 'js/workout/edit-saved.js', parent: 'history/detail', module: null, status: 'live' },
+  { id: 'history/edit', kind: 'sheet', label: 'Edit activity', owner: 'js/workout/edit-saved.js', parent: 'history/detail', module: null, status: 'live' },
 
   // ── Overlays (sheets, modals, panels) ─────────────────────────────────────
   { id: 'sheet/exercise-detail', kind: 'sheet', label: 'Exercise guide', owner: 'js/exercises/detail.js', parent: null, module: null, status: 'live' },
@@ -258,9 +258,9 @@ export const NAVIGATE = Object.freeze({
   'open-profile': 'profile',
   'back-to-settings': 'settings',
   'open-activities': 'history/activities',
+  'open-activities-day': 'history/activities',
   'open-activity-detail': 'history/detail',
   'open-session-detail': 'history/detail',
-  'edit-activity': 'history/edit',
   'history-day-full': 'history/activities',
   'home-open-day-activity': 'history/detail',
   'view-activation-activities': 'history/activities',
@@ -334,8 +334,8 @@ export const SHEET_ACTIONS = Object.freeze({
   'open-run-logger': 'sheet/run-logger',
   'open-compare': 'sheet/compare',
   'open-today-summary': 'sheet/today-summary',
+  'edit-activity': 'history/edit',
   'rate-program': 'sheet/rating',
-  'open-activities-day': 'history/day',
   'history-calendar-day': 'history/day',
 });
 

@@ -44,6 +44,12 @@ test('the expected destination resolves attributes, not just the action', () => 
   assert.equal(expectedDestination('open-settings-page', { page: 'once.units' }), 'settings/once.units');
   assert.equal(expectedDestination('open-settings', { page: 'once.look' }), 'settings/once.look');
   assert.equal(expectedDestination('open-activities'), 'history/activities');
+  assert.equal(categoryOf('open-activities-day'), 'navigate');
+  assert.equal(expectedDestination('open-activities-day'), 'history/activities');
+  assert.equal(categoryOf('history-calendar-day'), 'sheet');
+  assert.equal(expectedDestination('history-calendar-day'), 'history/day');
+  assert.equal(categoryOf('edit-activity'), 'sheet');
+  assert.equal(expectedDestination('edit-activity'), 'history/edit');
   assert.equal(expectedDestination('set-unit'), null);
 });
 
