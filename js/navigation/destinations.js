@@ -108,6 +108,7 @@ export const DESTINATIONS = Object.freeze([
   // ── Train faces ────────────────────────────────────────────────────────────
   { id: 'train/landing', kind: 'face', label: 'Train', owner: 'js/train/view-train-landing.js', parent: 'train', module: null, status: 'live', root: true },
   { id: 'train/library', kind: 'face', label: 'Exercises', owner: 'js/exercises/view-library.js', parent: 'train/landing', module: null, status: 'live' },
+  { id: 'train/exercise', kind: 'face', label: 'Exercise', owner: 'js/exercises/view-library-detail.js', parent: 'train/library', module: null, status: 'live' },
   { id: 'train/cockpit', kind: 'face', label: 'Active workout', owner: 'js/workout.js', parent: 'train/landing', module: null, status: 'live' },
 
   // ── Progress: the hub and its 24 real screens ──────────────────────────────
@@ -271,6 +272,8 @@ export const NAVIGATE = Object.freeze({
   'close-builder': 'plans/detail',
   'back-to-train-landing': 'train/landing',
   'open-exercise-library': 'train/library',
+  'open-exercise-detail': 'train/exercise',
+  'back-to-exercise-library': 'train/library',
   'open-train-cockpit': 'train/cockpit',
   'start-today-workout': 'train/cockpit',
   'start-empty-workout': 'train/cockpit',

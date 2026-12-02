@@ -302,7 +302,10 @@ export function setCockpitActiveDay(dayKey) {
 let _trainFace = 'landing';
 
 export function setTrainFace(face) {
-  _trainFace = face === 'cockpit' ? 'cockpit' : face === 'library' ? 'library' : 'landing';
+  _trainFace = face === 'cockpit' ? 'cockpit'
+    : face === 'library' ? 'library'
+      : face === 'exercise' ? 'exercise'
+        : 'landing';
   applyTrainFace();
 }
 
@@ -316,10 +319,19 @@ export function getTrainFace() { return _trainFace; }
 // `emptyLibraryFilters()` returns; the view validates what it is given.
 let _libraryFilters = { query: '', category: '', equipment: '', muscleGroup: '', page: 1 };
 let _libraryModule = null;
+// The pushed detail face. Its name survives a repaint (Back to Exercises, or a
+// tab re-entry) so the screen can be rebuilt without a second navigation.
+let _libraryDetailName = '';
+let _libraryDetailModule = null;
 
 async function libraryModule() {
   _libraryModule ||= await import('./exercises/view-library.js');
   return _libraryModule;
+}
+
+async function libraryDetailModule() {
+  _libraryDetailModule ||= await import('./exercises/view-library-detail.js');
+  return _libraryDetailModule;
 }
 
 function resetLibraryFilters() {
@@ -364,6 +376,53 @@ export async function openExerciseLibrary() {
   }
 }
 
+async function renderTrainExerciseDetail() {
+  const screen = document.getElementById('trainExerciseScreen');
+  if (!screen || !_libraryDetailName) return;
+  const { paintLibraryDetail } = await libraryDetailModule();
+  paintLibraryDetail(screen, appState, _libraryDetailName);
+}
+
+/**
+ * Open the pushed exercise detail from a library row. The library's filters and
+ * page stay exactly as they were, so Back returns to the list the athlete left
+ * rather than to a fresh screen.
+ * @param {string} name
+ */
+export async function openLibraryExerciseDetail(name) {
+  const wanted = String(name || '').trim();
+  if (!wanted) return;
+  _libraryDetailName = wanted;
+  switchGlobalAppTab('workout');
+  setTrainFace('exercise');
+  try {
+    await renderTrainExerciseDetail();
+    window.scrollTo(0, 0);
+    document.querySelector('#trainExerciseScreen [data-action="back-to-exercise-library"]')
+      ?.focus({ preventScroll: true });
+  } catch (error) {
+    console.warn('Could not open the exercise detail.', error);
+    showToast('Could not open that exercise', true);
+  }
+}
+
+/** Back from the detail to the list, with focus on the row that was opened. */
+async function backToExerciseLibrary() {
+  const name = _libraryDetailName;
+  setTrainFace('library');
+  try {
+    await renderTrainLibrary();
+    const screen = document.getElementById('trainLibraryScreen');
+    const row = screen && [...screen.querySelectorAll('[data-action="open-exercise-detail"][data-exname]')]
+      .find((node) => node.getAttribute('data-exname') === name);
+    if (row instanceof HTMLElement) row.focus({ preventScroll: true });
+    else document.getElementById('exLibSearch')?.focus({ preventScroll: true });
+  } catch (error) {
+    console.warn('Could not return to the exercise library.', error);
+    showToast('Could not return to the exercise library', true);
+  }
+}
+
 /** Create the exercise typed into the library's own input. */
 async function createLibraryExercise() {
   const input = /** @type {HTMLInputElement|null} */ (document.getElementById('exLibNewName'));
@@ -381,7 +440,7 @@ async function createLibraryExercise() {
   if (hadFilters) {
     await renderTrainLibrary();
     const screen = document.getElementById('trainLibraryScreen');
-    const row = screen && [...screen.querySelectorAll('[data-action="el-info"][data-exname]')]
+    const row = screen && [...screen.querySelectorAll('[data-action="open-exercise-detail"][data-exname]')]
       .find((node) => node.getAttribute('data-exname') === plan.name);
     row?.focus();
   } else {
@@ -394,10 +453,12 @@ function applyTrainFace() {
   const landing = document.getElementById('trainLanding');
   const cockpit = document.getElementById('trainCockpit');
   const library = document.getElementById('trainLibraryScreen');
+  const exercise = document.getElementById('trainExerciseScreen');
   if (!landing || !cockpit) return;
   landing.hidden = _trainFace !== 'landing';
   cockpit.hidden = _trainFace !== 'cockpit';
   if (library) library.hidden = _trainFace !== 'library';
+  if (exercise) exercise.hidden = _trainFace !== 'exercise';
 }
 
 function renderTrainLandingView() {
@@ -1212,6 +1273,13 @@ export function hydrateCurrentView() {
     safeRenderExecution(renderTrainLandingView, "Train Landing Render");
     safeRenderExecution(renderWorkout, "Workout Cockpit Render");
     applyTrainFace();
+    // A state change (finishing a session elsewhere) must not leave the pushed
+    // detail showing yesterday's best. It is loaded on demand, so the refresh is
+    // async and failure must not blank Train.
+    if (_trainFace === 'exercise' && _libraryDetailName) {
+      void renderTrainExerciseDetail()
+        .catch((error) => console.warn('Exercise detail refresh failed.', error));
+    }
     onWorkoutTabActivated();
   }
   else if (activeTab === 'analytics') safeRenderExecution(renderAnalytics, "Performance Matrix Render");
@@ -1587,6 +1655,8 @@ document.addEventListener('click', (e) => {
     closeSwapModal();
     void openExerciseLibrary();
   }
+  else if (action === 'open-exercise-detail') void openLibraryExerciseDetail(target.getAttribute('data-exname') || '');
+  else if (action === 'back-to-exercise-library') void backToExerciseLibrary();
   else if (action === 'ex-lib-more') {
     _libraryFilters = { ..._libraryFilters, page: _libraryFilters.page + 1 };
     void updateTrainLibrary({ focusSelector: '[data-action="ex-lib-more"]' });

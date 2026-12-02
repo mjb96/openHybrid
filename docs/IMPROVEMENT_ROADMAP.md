@@ -18,15 +18,23 @@
 
 ## Current delivery view — 2 December 2026
 
-GitHub work is paused; this roadmap tracks local work only. EX1/EX3 and the
-saved local WIP are integrated on `codex/local-ex1-integration`; main and the
-original OpenCode worktrees remain untouched. No push or PR is planned.
+EX1/EX3 are integrated on `main`. EX2 was built on `ex2/exercise-detail` from
+`c8878ac` and is opened as a PR to `main`; no commit is pushed directly to the
+default branch.
+
+The production PWA is now hosted at `https://openhybrid.app/` on Cloudflare
+Workers. `www` redirects to the root domain. Both production and PR previews
+use `scripts/stage-web-root.mjs` rather than serving the repository itself.
+The private GitHub repository uses a Semgrep security gate with no telemetry;
+CodeQL remains the public-repository check. PRs report only new findings and
+the scheduled scan reports the full baseline.
 
 | Order | Work | Status |
 | --- | --- | --- |
-| 0 | Combine the local WIP with EX1/EX3 and run the combined verification gates | Complete — verified locally (3,287 tests; 64/64 browser checks) |
-| 1 | EX2: per-exercise detail with best, last performed and a route to Progress | Next |
-| 2 | EX4: close the library count/paging/escaping ratchets; regenerate the complete tap-map audit | Open |
+| 0 | Combine the local WIP with EX1/EX3 and run the combined verification gates | Complete — combined branch verified locally |
+| 1 | EX2: per-exercise detail with best, last performed and a route to Progress | Complete — pushed detail from the library; `npm run verify` and `npm run browser:verify` green |
+| 1a | Finish EX2 review and production branding: browser icons, staged offline assets, preview configuration and date-safe photo preparation | Verified locally — 65 browser checks, full JS verification, no new Semgrep findings; awaiting GitHub checks |
+| 2 | EX4: close the library count/paging/escaping ratchets; regenerate the complete tap-map audit | Next |
 | 3 | Run the Android/device check | Not run |
 
 ## 1. Product objective
@@ -1915,7 +1923,8 @@ surface.
 The app reached **100 destination states** and **367 distinct tap intents**
 (`data-action` literals plus handler literals) with no single declaration of
 where a tap goes *(measured 27 Nov 2026; the local integration branch now has
-99 destinations and 373 intents, including `train/library`).* Three defect classes shipped as a result:
+100 destinations and 375 intents, including `train/library` and
+`train/exercise`).* Three defect classes shipped as a result:
 
 | Finding | Evidence | Severity |
 | --- | --- | --- |
@@ -1987,10 +1996,12 @@ not noise):
 Recorded limitations, each honest rather than hidden:
 - sheet identity is not mapped to a destination id, so a sheet that opens is
   clean by definition (N1 maps the roots);
-- the Exercise library is now a crawler origin (`train/library`): `current()`
-  recognises the lazy screen, `openOrigin` opens it from the Train row, and
-  `openOrigin` waits for `#trainLibraryScreen:not([hidden])` (the committed
-  crawl is the 29 Nov snapshot; regenerate to add it);
+- the Exercise library is now a crawler origin (`train/library`) and its pushed
+  detail is `train/exercise`: `current()` recognises both, `openOrigin` opens
+  the library from the Train row (and the Bench Press detail from the library),
+  and `openOrigin` waits for `#trainLibraryScreen:not([hidden])` /
+  `#trainExerciseScreen:not([hidden])` (the committed crawl is the 29 Nov
+  snapshot; regenerate to add them);
 - the Quick Activity full screen is recognised as a sheet and closed with its
   own Cancel, so a GPS start cannot block the rest of a Train crawl;
 - repeated rows are keyed by their exercise/entity identity, not only
@@ -2010,10 +2021,23 @@ favourites, sanitized custom exercises, 40-row paging, and near-match
 suggestions. The picker keeps add/swap; Progress's Main exercises keeps
 answering "how is the lift I train going"; the library answers "what can I do?"
 
-The owner-directed Filters sheet, body-part strip, equipment-profile facet and
-per-exercise personal-best detail were not part of the shipped first screen.
-EX2 owns the detail route; the remaining filter presentation is deferred until
-usage evidence shows the native selects need another surface.
+The owner-directed Filters sheet, body-part strip and equipment-profile facet
+were not part of the shipped first screen. EX2 now owns the detail route; the
+remaining filter presentation is deferred until usage evidence shows the native
+selects need another surface.
+
+**EX2 detail (2 Dec):** a library row opens `#trainExerciseScreen`
+(`train/exercise`, a pushed face whose Back returns to `train/library`). It
+states the best working set and the last performed session from
+`buildExerciseDetailModel(state, name, { range: 'all' })` — the Progress model,
+so there is no second PR rule — and hands the full story to the existing
+`progress/exercise` drilldown through **Open in Progress**. A rescued
+pre-catalogue `exerciseStatForName` maximum is labelled **Best estimated 1RM**
+with no invented last-performed date or dead drilldown link; an unreviewed
+catalogue entry says its form guide is not reviewed yet and offers none; a
+custom name is sanitised and says it has no catalogue guide. `pr-label.js` is
+the one PR badge for the library and picker, converting canonical kilograms
+before naming the athlete's unit.
 
 Decisions: **one screen**, pushed inside Train (same pattern as Plans Browse),
 reachable from a Train row and from the picker's "Browse all". The picker keeps
@@ -2024,7 +2048,7 @@ answering "how is the lift I train going"; the library answers "what can I do".
 | --- | --- | --- |
 | **EX0** ✅ 29 Nov | Decisions + registry entry + **kill the silent 500 cap** | The picker states both numbers and pages; D9 closed there (`scripts/library-browser-check.mjs`) |
 | **EX1** ✅ 2 Dec | Library screen (`js/exercises/library-model.js` pure + view): search + live count, muscle/movement/equipment filters, Create-your-own, favourites, 40-row paging, near-miss suggestions | `tests/exercise_library_model.test.js` (row budget, filters, last page, near misses, custom dedupe), `tests/exercise_library_view.test.js` (escaping), `tests/exercise_custom.test.js` (sanitise/catalogue/duplicate) and `scripts/library-browser-check.mjs` (search keeps focus, filters reset, favourites, refusals, paging to the end, 320 + 200%). |
-| EX2 | Detail: your best, last performed, "Open in Progress", unreviewed honesty kept | Reuses `exerciseStatForName` + the Progress drilldown; no second PR calc |
+| **EX2** ✅ 2 Dec | Detail: your best, last performed, "Open in Progress", unreviewed honesty kept | `tests/exercise_library_detail_model.test.js` (all-time best/last, aliases, hold/carry, rescued best, lbs, custom, unreviewed), `tests/exercise_library_detail_view.test.js` (empty/legacy/unreviewed honesty, escaping, units), `tests/exercise_pr_label.test.js` (one converted PR badge) and `scripts/exercise-detail-browser-check.mjs` (stored history → Progress drilldown, Back + focus, empty/legacy/unreviewed states, guide over detail, 320/390, 200% text, light/dark, 44px). Reuses `exerciseStatForName` + the Progress drilldown; no second PR calc. |
 | **EX3** ✅ 2 Dec | Integration: Train entry, in-picker "Browse the whole library" handoff, one favourites owner | The browser check drives BOTH entry points; the star uses one `settings.favouriteExercises` owner (`ex-lib-favourite` updates in place, the picker reorders and repaints); LG1 tap budgets unchanged. |
 | EX4 | Closeout ratchets: catalogue count, row budget, escaping, no new media | Coverage exists; confirm its gates and ownership, then close the slice |
 
@@ -2050,6 +2074,39 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-12-02 — EX2: a library row opens the lift’s own best, last performed and the route to Progress.**
+  - **The screen:** a library row now opens `#trainExerciseScreen`
+    (`train/exercise`, parent `train/library`), a pushed face reached by the new
+    `open-exercise-detail` intent. Back to Exercises repaints the list with its
+    search, filters and page intact and returns focus to the row that was
+    opened. The detail shows the all-time best working set and last performed
+    session from `buildExerciseDetailModel(..., { range: 'all' })` — the
+    Progress model, not a second PR rule — then a single **Open in Progress**
+    action into the existing `progress/exercise` drilldown.
+  - **Honest edges:** a rescued pre-catalogue `exerciseStatForName` maximum is
+    **Best estimated 1RM**, says its individual sets are not stored, and gets no
+    invented last date or dead Progress link. No history says "No completed sets
+    yet" (no `0 kg` best, no PR). An unreviewed catalogue entry says its form
+    guide is not reviewed yet and offers none; a custom name is sanitised, says
+    it has no catalogue guide, and still uses its exact-name history.
+  - **One badge, one boundary:** `js/exercises/pr-label.js` is now the only PR
+    badge for the library and the picker. It converts canonical kilograms before
+    naming the unit (a 100 kg maximum read "100lbs" at 2.2 lb/kg). The Progress
+    drilldown's top-set text is rounded at the display boundary, so a 100 kg set
+    reads `220.5lbs × 5`, not `220.46226218487757lbs × 5`.
+  - **Evidence:** `tests/exercise_library_detail_model.test.js` (best/last,
+    aliases, hold/carry, rescued best, lbs, custom, unreviewed),
+    `tests/exercise_library_detail_view.test.js` (empty/legacy/unreviewed
+    honesty, escaping, units, no duplicate facts), `tests/exercise_pr_label.test.js`
+    (one converted badge) and `scripts/exercise-detail-browser-check.mjs`
+    (stored history → Progress, Back + focus, empty/legacy/unreviewed states,
+    guide over detail, 320/390, 200% text, light/dark, 44px). `npm run verify`
+    passed and all 65 real-Chromium checks passed; two checks (home-today and
+    move-day) hit the 180 s ceiling and passed on retry — container contention,
+    not a product failure. Visual review covered the detail at 390 dark, 390/320
+    light, empty, legacy and 320 at 200%.
+  - Next: EX4 (closeout ratchets), regenerate the tap-map audit (its script now
+    recognises `train/exercise`), then the Android/device check.
 - **2026-12-02 — Local integration: safety, polish, hybrid balance and the Exercise Library.**
   - **Backup safety:** reserved object keys are refused at any nesting depth;
     newer export-envelope versions are refused before preview; malformed GPS
@@ -2326,36 +2383,4 @@ reviewed core, Ladders/community.
     product failure. Before/after at 390 dark/light and 320, plus Settings pages
     and the onboarding goal step.
   - Next: Slice 9 (honest analytics + light body map).
-- **2026-11-30 — The cockpit stops repeating itself (UI review Slice 7).**
-  - **The defects:** the first-time baseline sentence appeared as both the why
-    line and the history line (the dedupe compared the why line only with the
-    diagnostic message); the day strip clipped its edge chips without a fade;
-    the gear and Quick start stacked as separate right-aligned rows; the move
-    context and live score were two blue notice cards; the ungrouped superset
-    control read "SS+"; and `LOG` wore a button background.
-  - **One sentence, once:** `buildExerciseCard` compares the history line with
-    every explanation line actually shown, punctuation- and case-insensitively,
-    and drops the duplicate. Distinct why/history lines still both render.
-  - **One header row:** the day badge, gear and Quick start are one row that
-    wraps as a unit below a wide title. The day strip fades only an edge that
-    hides more days (`is-scroll-left/right` from scroll position, updated by a
-    passive listener), so a centred day no longer looks broken either way.
-  - **One notice card:** `#cockpitNoticeCard` holds the move context and the live
-    score as stacked lines (a divider only when both exist); the active-session
-    CSS hides the card as a whole.
-  - **Plain status:** `LOG` is 0.64rem uppercase text with no background, border
-    or radius; the tick is still the only completion action. The ungrouped
-    superset button is a 44px chain-link icon (`icon('link')`) with the existing
-    "Add this exercise to a superset circuit" name; a grouped circuit keeps its
-    letter/count.
-  - **Guards:** `train-landing-browser-check` asserts the one row, one notice
-    card, plain LOG, icon-only superset control, the start fade and both scroll
-    ends, plus a non-today day that merges both notice lines; template tests
-    pin the dedupe (once / distinct lines / SS+ gone).
-  - **Evidence:** `npm run verify` green (3,192 tests) and all 63 browser checks
-    pass. The local 3-worker run hit two 180 s retries (safe-area,
-    theme-visibility) and passed on retry — container contention, not a product
-    failure. Before/after at 390 dark/light, 320 dark, 200%, a non-today merged
-    notice and a first-time card.
-  - Next: Slice 8 (one visual language).
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (moved 30 November 2026).

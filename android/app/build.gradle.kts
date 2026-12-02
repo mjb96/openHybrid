@@ -70,6 +70,11 @@ android {
 tasks.register<Copy>("copyWebAssets") {
     from(rootProject.projectDir.parentFile) {
         include("index.html", "sw.js", "manifest.json", "icon-192.png", "icon-512.png", "icon-maskable-512.png")
+        // Tab icons declared by index.html. The WebView renders no browser chrome,
+        // so they are only here to keep the packaged web root identical to the
+        // staged one (scripts/stage-web-root.mjs) — a difference between the two
+        // is how a 404 reaches production while a local run looks fine.
+        include("favicon.ico", "favicon.svg", "favicon-32.png", "apple-touch-icon.png", "robots.txt")
         include("css/**")
         include("js/**")
         // The exercise stills and brand assets are precached REQUIRED_ASSETS; a

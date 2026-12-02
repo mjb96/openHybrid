@@ -1,4 +1,6 @@
 node_modules/
+_site/
+.wrangler/
 .claude/
 .DS_Store
 

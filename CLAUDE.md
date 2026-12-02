@@ -18,7 +18,7 @@ session.
 - `npm run typecheck` — tsc over jsconfig
 - `npm run smoke` — scripts/smoke.mjs (jsdom import + home render)
 - `npm run icons:gen` — regenerate PWA/Android icons from `assets/brand/icon.svg`
-- `npm run browser:verify` — 64 real-Chromium product checks through a parallel
+- `npm run browser:verify` — 65 real-Chromium product checks through a parallel
   worker pool (3 workers by default; `-- --serial` for one-at-a-time debugging,
   `-- --concurrency=N` to pin workers, `-- --timeout=N` for the 180 s per-check
   kill, `-- --retries=N` for the default single retry after a timeout)
@@ -148,7 +148,7 @@ session.
   parent, module gate, alias, root/flow) and of every tap intent by category —
   navigate / sheet / dismiss / destructive / external / mutate.
   `tests/destination_registry.test.js` reads shipped source in both directions, so
-  an undeclared `data-action` fails (there are 373 today), as does a stale
+  an undeclared `data-action` fails (there are 375 today), as does a stale
   declaration, an unresolvable `data-context`/`data-target`/`data-page`, a missing
   owner file, a parent that is not a declared destination, or a destination no
   control reaches. Unreachable screens are pinned in `DECLARED_ORPHANS` (11) and
@@ -176,6 +176,13 @@ session.
   custom names as names (never `mergeById`). The picker keeps add/swap; the
   library answers "what can I do?", Progress's Main exercises answers "how is my
   lift going?". Never add a second search index or a second count.
+  A row opens the pushed detail `#trainExerciseScreen` (`train/exercise`, parent
+  `train/library`) through `open-exercise-detail`: the best working set and the
+  last performed session come from `buildExerciseDetailModel(..., {range:'all'})`,
+  a rescued `exerciseStatForName` maximum is labelled estimated 1RM without a
+  fake last-performed date, and "Open in Progress" enters the existing Progress
+  drilldown. `js/exercises/library-detail-model.js` is pure; `pr-label.js` is
+  the one PR badge (canonical kilograms converted before the unit is named).
 - Settings components (§14.12, Phase 3): `js/settings/components.js` is the ONE
   builder set for pages/groups/rows and every control (toggle, segmented,
   stepper, slider, time, text, select list, picker, danger). Rows are 64px with

@@ -15,6 +15,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { reachableModules, ROOT } from '../scripts/module-graph.mjs';
 import { computeRequiredAssets, computeAssetHash, cacheNameFor } from '../scripts/gen-precache.mjs';
+import { WEB_ROOT_ALLOWLIST } from '../scripts/stage-web-root.mjs';
 
 const SW_SRC = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
@@ -104,6 +105,13 @@ test('no precached asset points at a missing file', () => {
     const p = resolve(ROOT, asset.replace(/^\.\//, ''));
     assert.ok(existsSync(p), `Precached asset does not exist on disk: ${asset}`);
   }
+});
+
+test('every precached asset is in the production staging allowlist', () => {
+  const staged = new Set(WEB_ROOT_ALLOWLIST);
+  const missing = requiredAssetsInSw().filter(asset => asset !== './')
+    .filter(asset => !staged.has(asset.replace(/^\.\//, '').split('/')[0]));
+  assert.deepEqual(missing, [], `precached but not staged: ${missing.join(', ')}`);
 });
 
 // ── Cache busting ────────────────────────────────────────────────────────────

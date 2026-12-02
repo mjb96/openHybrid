@@ -36,29 +36,32 @@
 //   it was plausible, and it was wrong.
 // =============================================================================
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { resolveChromium, pinClock } from './browser-runtime.mjs';
+import { stageWebRoot } from './stage-web-root.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = process.argv.includes('--required');
 const runtime = await resolveChromium();
 if (!runtime) process.exit(required ? 1 : 0);
 const { chromium, executablePath } = runtime;
+// Exercise the actual deployed allowlist, not files the dev server can see.
+const ROOT = stageWebRoot(await mkdtemp(path.join(tmpdir(), 'openhybrid-perf-')));
 
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon', '.webp': 'image/webp', '.md': 'text/plain', '.txt': 'text/plain',
 };
 const server = createServer(async (req, res) => {
   try {
-    if ((req.url || '').split('?')[0] === '/favicon.ico') { res.writeHead(204); res.end(); return; }
     const rel = (req.url || '/') === '/' ? 'index.html' : decodeURIComponent((req.url || '').split('?')[0]).replace(/^\//, '');
     const file = path.resolve(ROOT, rel);
     if (!file.startsWith(`${ROOT}${path.sep}`) && file !== path.join(ROOT, 'index.html')) throw new Error('unsafe path');
+    const contents = await readFile(file);
     res.writeHead(200, { 'content-type': MIME[path.extname(rel)] || 'application/octet-stream' });
-    res.end(await readFile(file));
+    res.end(contents);
   } catch { res.writeHead(404); res.end('not found'); }
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -205,6 +208,12 @@ try {
       fail(`${label}: the exercise picker never opened, so filtering 155 exercises is unmeasured`);
     }
 
+    if (opts.offline) {
+      // A real offline reload must be served by the installed Worker, rather
+      // than succeeding because the local fixture server still answers.
+      await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 30000 });
+      await ctx.setOffline(true);
+    }
     const warmStart = Date.now();
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.view-container.active', { timeout: 60000 });
@@ -268,6 +277,7 @@ try {
 } finally {
   await browser.close();
   server.close();
+  await rm(ROOT, { recursive: true, force: true });
 }
 
 if (failures.length) {

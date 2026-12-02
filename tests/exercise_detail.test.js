@@ -145,3 +145,14 @@ test('relative strength is limited to the big three', () => {
   state.bodyWeightLog = [{ date: addDaysISO(TODAY, -3), weight: 80 }];
   assert.equal(buildExerciseDetailModel(state, 'Barbell Row', { now: NOW, range: '4w' }).relative, null);
 });
+
+test('a pound athlete reads a converted, rounded top set (ST6)', () => {
+  const state = stateWith([
+    { date: TODAY, exercise: 'Back Squat', sets: [set(100, 5)] },
+  ]);
+  state.settings = { weightUnit: 'lbs' };
+  const model = buildExerciseDetailModel(state, 'Back Squat', { now: NOW, range: 'all' });
+  assert.equal(model.bestText, '220.5lbs × 5');
+  assert.equal(model.latest.top.text, '220.5lbs × 5');
+  assert.doesNotMatch(model.bestText, /\d{5,}/);
+});

@@ -126,6 +126,51 @@ try {
       return canvas.toDataURL('image/png');
     });
     const buffer = Buffer.from(dataUrl.split(',')[1], 'base64');
+
+    // Force a decode to finish after Save has started and the athlete changes
+    // the date. A stale photo or stale Save must not cross into the new draft.
+    if (width === 390) {
+      await page.evaluate(() => {
+        const decode = window.createImageBitmap.bind(window);
+        const toBlob = HTMLCanvasElement.prototype.toBlob;
+        window.__photoDecodeDone = false;
+        window.createImageBitmap = async (...args) => {
+          await new Promise(resolve => { window.__releasePhotoDecode = resolve; });
+          return decode(...args);
+        };
+        HTMLCanvasElement.prototype.toBlob = function (callback, ...args) {
+          return toBlob.call(this, blob => {
+            callback(blob);
+            window.__photoDecodeDone = true;
+          }, ...args);
+        };
+        window.__restorePhotoDecode = () => {
+          window.createImageBitmap = decode;
+          HTMLCanvasElement.prototype.toBlob = toBlob;
+        };
+      });
+      await page.click('#analytics-measures [data-action="open-ms-sheet"]');
+      await page.waitForSelector('#measurementsSheet.active');
+      const [delayedChooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.click('#msSheetPhoto [data-ms-photo-pick="library"]'),
+      ]);
+      await delayedChooser.setFiles({ name: 'delayed.png', mimeType: 'image/png', buffer });
+      await page.waitForFunction(() => typeof window.__releasePhotoDecode === 'function');
+      await page.click('[data-action="save-measurements-sheet"]');
+      await page.locator('#msSheetDate').fill(addDays(today, -1));
+      await page.evaluate(() => window.__releasePhotoDecode());
+      await page.waitForFunction(() => window.__photoDecodeDone);
+      const stale = await page.evaluate((key) => ({
+        active: document.getElementById('measurementsSheet')?.classList.contains('active'),
+        staged: Boolean(document.querySelector('#msSheetPhotoPreview canvas')),
+        photos: (JSON.parse(localStorage.getItem(key) || '{}').progressPhotos || []).length,
+      }), STORAGE_KEY);
+      ok(stale.active && !stale.staged && stale.photos === 0, 'date change during photo preparation must discard the old pick and Save');
+      await page.evaluate(() => window.__restorePhotoDecode());
+      await page.click('#measurementsSheet [data-action="close-measurements-sheet"]');
+    }
+
     await page.click('#analytics-measures [data-action="open-ms-sheet"]');
     await page.waitForSelector('#measurementsSheet.active', { timeout: 10000 });
     const [chooser] = await Promise.all([
@@ -133,7 +178,9 @@ try {
       page.click('#msSheetPhoto [data-ms-photo-pick="library"]'),
     ]);
     await chooser.setFiles({ name: 'progress.png', mimeType: 'image/png', buffer });
-    // A picture on its own is a valid entry: Save with no numbers typed.
+    // A picture on its own is a valid entry: Save with no numbers typed. Tap it
+    // immediately — preparation is async, and the sheet must wait for the
+    // staged blob instead of treating the entry as empty.
     await page.click('[data-action="save-measurements-sheet"]');
     // Save closes the sheet only after the IndexedDB put resolves. A loaded CI
     // runner can take longer than 8 s for that transaction, and the script used
@@ -141,20 +188,32 @@ try {
     const sheetClosed = await page.waitForFunction(
       () => !document.getElementById('measurementsSheet')?.classList.contains('active'),
       null,
-      { timeout: 20000 },
+      { timeout: 30000 },
     ).then(() => true).catch(() => false);
     ok(sheetClosed, `${width}px: the entry sheet stayed open after Save (the photo write did not settle)`);
+    if (!sheetClosed) {
+      // Do not crash on the next locator: report the real failure above, then
+      // move to the next width. The sheet is still covering the tile.
+      if (errors.length) failures.push(`${width}px: browser errors — ${errors.join(' | ')}`);
+      await context.close();
+      continue;
+    }
 
     // The thumbnail must hydrate from IndexedDB, not just exist.
     const hydrated = await page.waitForFunction(() => {
       const img = document.querySelector('#analytics-measures .pg-photo__img');
       return img && img.getAttribute('src') && img.naturalWidth > 0;
-    }, null, { timeout: 20000 }).then(() => true).catch(() => false);
+    }, null, { timeout: 30000 }).then(() => true).catch(() => false);
     ok(hydrated, `${width}px: the photo was saved but its thumbnail never loaded`);
     // The tile must be a VIEW control. This was collected and never asserted,
     // so removing `data-photo-view` entirely would have passed.
     const viewButtons = await page.$$eval('#analytics-measures [data-photo-view]', (nodes) => nodes.length);
     ok(viewButtons === 1, `${width}px: expected one photo tile that opens the viewer, got ${viewButtons}`);
+    if (!hydrated || viewButtons !== 1) {
+      if (errors.length) failures.push(`${width}px: browser errors — ${errors.join(' | ')}`);
+      await context.close();
+      continue;
+    }
 
     const stored = await page.evaluate((key) => {
       const state = JSON.parse(localStorage.getItem(key) || '{}');

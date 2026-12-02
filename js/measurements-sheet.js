@@ -45,6 +45,13 @@ let _previewCanvas = null;
 let _removePhoto = false;
 /** The date the photo slot currently describes. */
 let _photoDate = '';
+// A picked picture is decoded and downscaled asynchronously. Save must wait for
+// that work: on a slow device the athlete can tap Save before the change handler
+// has staged the blob, and the entry would otherwise look empty and stay open.
+let _photoPreparing = null;
+// Date changes, dismissal, removal and new picks invalidate pending work. This
+// is separate from the thumbnail token, which changes on every repaint.
+let _photoSelection = 0;
 /** A token so a slow thumbnail never paints over a newer choice. */
 let _photoToken = 0;
 
@@ -76,6 +83,8 @@ export function initMeasurementsSheet(render) {
       return;
     }
     if (!target?.closest('[data-action="ms-sheet-photo-remove"]')) return;
+    _photoSelection += 1;
+    _photoPreparing = null;
     _pendingPrepared = null;
     _previewCanvas = null;
     // Only a SAVED picture can be removed; clearing a staged pick is just a
@@ -100,16 +109,26 @@ async function onPhotoInputChange(event) {
     showToast('That file is not an image.', true);
     return;
   }
+  const selection = ++_photoSelection;
+  _pendingPrepared = null;
+  _previewCanvas = null;
+  paintPhotoSlot();
   try {
     // Decode + downscale NOW, once: the preview then shows exactly what will be
-    // stored, and Save does not encode the same picture a second time.
-    const prepared = await preparePhoto(file);
+    // stored, and Save does not encode the same picture a second time. The
+    // in-flight promise is published so Save can wait instead of racing it.
+    const preparing = preparePhoto(file);
+    _photoPreparing = preparing;
+    const prepared = await preparing;
+    if (selection !== _photoSelection) return;
     _pendingPrepared = { blob: prepared.blob, width: prepared.width, height: prepared.height };
     _previewCanvas = prepared.canvas;
     _removePhoto = false;
     paintPhotoSlot();
   } catch (error) {
-    showToast(error instanceof Error ? error.message : 'That picture could not be read.', true);
+    if (selection === _photoSelection) showToast(error instanceof Error ? error.message : 'That picture could not be read.', true);
+  } finally {
+    if (selection === _photoSelection) _photoPreparing = null;
   }
 }
 
@@ -130,6 +149,8 @@ function inputFor(key) {
 
 /** Revoke the staged preview URL and forget the staged picture. */
 function resetPhotoStage() {
+  _photoSelection += 1;
+  _photoPreparing = null;
   _pendingPrepared = null;
   _previewCanvas = null;
   _removePhoto = false;
@@ -413,6 +434,19 @@ export async function saveMeasurementsSheet() {
     showToast('Choose today or an earlier date');
     return;
   }
+  // A picture picked a moment ago may still be decoding. Save waits for the
+  // picker to stage it, but only while the same draft and selection are open.
+  const selection = _photoSelection;
+  if (_photoPreparing) {
+    try {
+      await _photoPreparing;
+    } catch {
+      // `onPhotoInputChange` already explained the read failure.
+    }
+  }
+  // A Save started on an old draft cannot read a newer date's form or adopt
+  // a new selection. The picker stages the result before its await resumes.
+  if (selection !== _photoSelection) return;
   const unit = measurementUnit(appState);
   const existing = measureEntryFor(appState, date);
   /** @type {Record<string, string>} */

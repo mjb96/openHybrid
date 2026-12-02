@@ -13,9 +13,6 @@
 // cockpit: workout.js registers its own renderWorkout with the context and this
 // module asks for a redraw without owning how one happens.
 //
-// `weightUnitLabel` moved to ./units.js for the same reason: workout.js reads it
-// too, so neither side can own it.
-//
 // WHAT STAYED BEHIND
 // `renderExerciseLibraryList` is exported because workout.js's `change` router
 // re-renders the list when a filter select changes. That router is the next thing
@@ -24,11 +21,11 @@
 // =============================================================================
 import { getProgramById, saveNewCustomExerciseToLibrary, showToast } from '../state.js';
 import { escapeHtml } from '../util.js';
-import { isE1rmExercise } from '../strength/e1rm.js';
 import {
-  browseExercises, countExercises, equipmentLabel, exerciseStatForName, EXERCISE_CATEGORY_LABELS,
+  browseExercises, countExercises, equipmentLabel, EXERCISE_CATEGORY_LABELS,
   resolveExercise, sanitizeExerciseName,
 } from '../exercises/catalog.js';
+import { bestE1rmLabel } from '../exercises/pr-label.js';
 import { activeWorkoutDay, activeWorkoutWeekKey, oneOffBlueprint } from './one-off-session.js';
 import { applyExerciseSwap } from '../workout-order.js';
 import { getSubstitutions } from './substitutions.js';
@@ -40,7 +37,6 @@ import {
   focusExerciseCard,
 } from './context.js';
 import { closeManagedModal, openManagedModal, replaceManagedModal } from '../ui/modal-stack.js';
-import { weightUnitLabel } from './units.js';
 import { MAX_FAVOURITES, favouriteStarHTML, isFavourite, setFavourite, sortFavouritesFirst } from '../exercises/favourites.js';
 
 /**
@@ -52,19 +48,9 @@ const LIBRARY_PAGE_SIZE = 40;
 let _libraryPage = LIBRARY_PAGE_SIZE;
 
 
-/**
- * Best estimated 1RM on record for a lift. `allTimeMax` is derived from the
- * stored sets (so edits and deletions propagate); `legacyMax` is rescued
- * pre-catalogue history whose source sets are not in state.weeks.
- */
-function _bestKnownE1rm(appState, name) {
-  const stat = exerciseStatForName(appState?.exerciseStats, name);
-  return Math.max(Number(stat?.allTimeMax) || 0, Number(stat?.legacyMax) || 0);
-}
-
 function _exChip(item, appState) {
-  const pr = isE1rmExercise(item.name) ? _bestKnownE1rm(appState, item.name) : 0;
-  const prStr = pr ? `<span class="el-pr">${Math.round(pr)}${weightUnitLabel(appState)} PR</span>` : '';
+  const prText = bestE1rmLabel(appState, item.name);
+  const prStr = prText ? `<span class="el-pr">${escapeHtml(prText)}</span>` : '';
   const meta = `${item.movement.replaceAll('_', ' ')} · ${item.equipment.map(equipmentLabel).join(', ')}`;
   return `<div class="el-exercise-row">
     <button class="el-chip tactile-scale" data-action="el-pick" data-exname="${escapeHtml(item.name)}">
@@ -76,8 +62,8 @@ function _exChip(item, appState) {
 }
 
 function _customExChip(name, appState) {
-  const pr = isE1rmExercise(name) ? _bestKnownE1rm(appState, name) : 0;
-  const prStr = pr ? `<span class="el-pr">${Math.round(pr)}${weightUnitLabel(appState)} PR</span>` : '';
+  const prText = bestE1rmLabel(appState, name);
+  const prStr = prText ? `<span class="el-pr">${escapeHtml(prText)}</span>` : '';
   return `<div class="el-exercise-row el-exercise-row--custom"><button class="el-chip tactile-scale" data-action="el-pick" data-exname="${escapeHtml(name)}"><span class="el-chip-copy"><strong>${escapeHtml(name)}</strong><small>Custom exercise</small></span>${prStr}</button>${favouriteStarHTML(appState, name)}</div>`;
 }
 
