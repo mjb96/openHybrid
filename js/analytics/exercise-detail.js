@@ -21,7 +21,7 @@ import { resolveExercise } from '../exercises/catalog.js';
 import {
   SET_MODE, formatDistance, formatDuration, isRepSet, setModeOf, setVolume,
 } from '../set-utils.js';
-import { fromCanonicalWeight } from '../metrics/weight-unit.js';
+import { displayWeightString, fromCanonicalWeight } from '../metrics/weight-unit.js';
 
 const RANGE_DAYS = { '4w': 28, '12w': 84, '6m': 183, '1y': 365, all: null };
 const fmtd = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -36,7 +36,9 @@ function topForShape(shape, sets, exerciseName, unit) {
   for (const set of sets || []) {
     // ST6: this is a VIEW model, so the top set is assembled in display units.
     // The PR baseline and record detection stay canonical (separate path).
-    const weight = fromCanonicalWeight(parseFloat(set?.w) || 0, unit) || 0;
+    // Display rounding is part of that boundary: a raw division rendered
+    // "220.46226218487757lbs × 5" for a 100 kg set.
+    const weight = Number(displayWeightString(parseFloat(set?.w) || 0, unit)) || 0;
     const reps = parseInt(set?.r, 10) || 0;
     const sec = Number(set?.sec) || 0;
     const dist = Number(set?.dist) || 0;

@@ -165,6 +165,8 @@ function probeLocation() {
   if (document.getElementById('view-home')?.classList.contains('active')) return { kind: 'screen', id: 'home', label: '' };
   if (document.getElementById('view-profile')?.classList.contains('active')) return { kind: 'screen', id: 'profile', label: '' };
   if (document.getElementById('view-workout')?.classList.contains('active')) {
+    const exercise = document.getElementById('trainExerciseScreen');
+    if (exercise && !exercise.hidden) return { kind: 'screen', id: 'train/exercise', label: '' };
     const library = document.getElementById('trainLibraryScreen');
     if (library && !library.hidden) return { kind: 'screen', id: 'train/library', label: '' };
     const cockpit = document.getElementById('trainCockpit');
@@ -293,14 +295,24 @@ async function openOrigin(originId) {
   }
   // Tabs first: a click is how an athlete arrives.
   const tab = originId === 'home' ? 'home'
-    : originId === 'train/landing' || originId === 'train/cockpit' || originId === 'train/library' ? 'workout'
+    : originId === 'train/landing' || originId === 'train/cockpit' || originId === 'train/library'
+      || originId === 'train/exercise' ? 'workout'
       : originId === 'progress/hub' ? 'analytics' : originId === 'plans/home' ? 'program' : null;
   if (tab) {
     await page.locator(`.bottom-nav [data-action="switch-tab"][data-target="${tab}"]`).first().click();
     await page.waitForTimeout(120);
-    if (originId === 'train/library') {
+    if (originId === 'train/library' || originId === 'train/exercise') {
       await page.locator('#trainLanding [data-action="open-exercise-library"]').first().click();
       await page.waitForSelector('#trainLibraryScreen:not([hidden])', { timeout: 3000 });
+      await page.waitForTimeout(200);
+    }
+    if (originId === 'train/exercise') {
+      // The fixture has Bench Press history, so the pushed face also has the
+      // Progress route the crawl needs to inventory.
+      await page.fill('#exLibSearch', 'Bench Press');
+      await page.waitForTimeout(220);
+      await page.locator('#exLibList [data-action="open-exercise-detail"][data-exname="Bench Press"]').first().click();
+      await page.waitForSelector('#trainExerciseScreen:not([hidden])', { timeout: 3000 });
       await page.waitForTimeout(200);
     }
     return;

@@ -17,11 +17,10 @@
 // destroyed the input's focus and caret.
 // =============================================================================
 import { escapeHtml } from '../util.js';
-import { equipmentLabel, exerciseStatForName, countExercises } from './catalog.js';
-import { isE1rmExercise } from '../strength/e1rm.js';
+import { equipmentLabel, countExercises } from './catalog.js';
 import { favouriteStarHTML } from './favourites.js';
 import { buildLibraryModel, LIBRARY_FILTERS } from './library-model.js';
-import { weightUnitLabel } from '../workout/units.js';
+import { bestE1rmLabel } from './pr-label.js';
 
 /**
  * @typedef {Object} LibraryFilters
@@ -48,15 +47,14 @@ function optionsHTML(entries, selected) {
 }
 
 function bestLabel(state, name) {
-  if (!isE1rmExercise(name)) return '';
-  const stat = exerciseStatForName(state?.exerciseStats, name);
-  const best = Math.max(Number(stat?.allTimeMax) || 0, Number(stat?.legacyMax) || 0);
-  return best ? `<span class="el-pr">${Math.round(best)}${escapeHtml(weightUnitLabel(state))} PR</span>` : '';
+  const text = bestE1rmLabel(state, name);
+  return text ? `<span class="el-pr">${escapeHtml(text)}</span>` : '';
 }
 
 /**
- * One row. The name is the row's action (open the guide); the star and the
- * badges are siblings, so a tap cannot land on two things.
+ * One row. The name is the row's action (open the detail); the star is a
+ * sibling, so a tap cannot land on two things. The form guide lives inside the
+ * detail, where it sits beside the athlete's own history.
  */
 function rowHTML(state, item) {
   const name = item.name || item;
@@ -64,7 +62,7 @@ function rowHTML(state, item) {
     ? 'Custom exercise'
     : `${equipmentLabel(item.equipment?.[0] || '') || '—'} · ${(item.movement || '').replaceAll('_', ' ')}`;
   return `<div class="el-exercise-row">
-    <button type="button" class="el-chip tactile-scale" data-action="el-info" data-exname="${escapeHtml(name)}">
+    <button type="button" class="el-chip tactile-scale" data-action="open-exercise-detail" data-exname="${escapeHtml(name)}">
       <span class="el-chip-copy"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(meta)}</small></span>${bestLabel(state, name)}
     </button>
     ${favouriteStarHTML(state, name, { action: 'ex-lib-favourite' })}
@@ -188,7 +186,7 @@ export function updateLibrary(container, state, filters, options = {}) {
 
   if (options.focusName) {
     const wanted = options.focusName;
-    const row = [...container.querySelectorAll('[data-action="el-info"][data-exname]')]
+    const row = [...container.querySelectorAll('[data-action="open-exercise-detail"][data-exname]')]
       .find((node) => node.getAttribute('data-exname') === wanted);
     if (row instanceof HTMLElement) row.focus();
   } else if (options.focusSelector) {

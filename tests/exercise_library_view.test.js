@@ -29,10 +29,21 @@ test('a hostile search query cannot break out of the input value', () => {
   assert.match(html, /&quot;&gt;&lt;script&gt;/);
 });
 
-test('the library star uses its own declared action', () => {
+test('the library star and detail row use their own declared actions', () => {
   const html = libraryScreenHTML({ customExercises: [] }, emptyLibraryFilters());
   assert.match(html, /data-action="ex-lib-favourite"/);
   assert.match(html, /data-action="ex-lib-more"/);
+  assert.match(html, /data-action="open-exercise-detail"/);
+});
+
+test('a pound athlete’s PR badge converts the stored kilogram maximum', () => {
+  const html = libraryScreenHTML({
+    customExercises: [],
+    settings: { weightUnit: 'lbs' },
+    exerciseStats: { barbell_bench_press: { allTimeMax: 100, derived: true } },
+  }, { ...emptyLibraryFilters(), query: 'Bench Press' });
+  assert.match(html, /220lbs PR/);
+  assert.doesNotMatch(html, /100lbs PR/);
 });
 
 test('page one is forty rows and offers the next page by its real size', () => {
