@@ -84,8 +84,6 @@ export const PROGRESS_ORDER_ALIASES = Object.freeze({ reports: 'reviews' });
 export const MIN_VISIBLE_PROGRESS_CARDS = 1;
 
 const CARDS = Object.freeze({ home: HOME_CARDS, progress: PROGRESS_CARDS });
-/** @type {Array<'home'|'progress'>} */
-const SURFACES = ['home', 'progress'];
 
 /** Every id a preference may name, including band detail. */
 function idsFor(surface) {

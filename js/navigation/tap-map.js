@@ -10,7 +10,7 @@
 // hand-written expectation. That is what makes "where should this go?" a fact
 // rather than an opinion.
 // =============================================================================
-import { ACTION_INTENTS, DESTINATIONS, TAB_LANDING, destinationById, resolveAction } from './destinations.js';
+import { ACTION_INTENTS, TAB_LANDING, resolveAction } from './destinations.js';
 
 /**
  * @typedef {'D1'|'D3'|'D4'|'D5'|'D8'} DefectCode
@@ -108,8 +108,8 @@ export function judgeTap(input) {
       return result;
     }
     result.outcome = 'redirected';
-    result.code = aliasOf ? null : 'D3';
-    result.note = aliasOf ? `alias redirects to ${landed}` : `expected ${target}, landed ${landed}`;
+    result.code = 'D3';
+    result.note = `expected ${target}, landed ${landed}`;
     return result;
   }
 
@@ -188,9 +188,12 @@ export function duplicateControls(controls) {
  */
 export function summarise(results) {
   /** @type {Record<string, number>} */
-  const counts = { ok: 0, probed: 0, declared: 0 };
+  const counts = { ok: 0, probed: 0, declared: 0, disabled: 0, unclickable: 0, originFailures: 0 };
   for (const result of results) {
     if (result.outcome === 'declared-not-probed') counts.declared += 1;
+    else if (result.outcome === 'disabled') counts.disabled += 1;
+    else if (result.outcome === 'unclickable') counts.unclickable += 1;
+    else if (result.outcome === 'origin-unreachable' || result.outcome === 'origin-lost') counts.originFailures += 1;
     else {
       counts.probed += 1;
       if (result.code) counts[result.code] = (counts[result.code] || 0) + 1;
@@ -198,15 +201,4 @@ export function summarise(results) {
     }
   }
   return counts;
-}
-
-/** Every declared destination an origin can reach, for coverage reporting. */
-export function navigableDestinations() {
-  return DESTINATIONS.filter((destination) => destination.status !== 'orphan'
-    && destination.open && destination.open.kind !== 'hash');
-}
-
-/** Destination record for a crawl entry, or null. */
-export function destinationFor(id) {
-  return destinationById(id);
 }

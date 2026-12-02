@@ -143,7 +143,7 @@ export const DESTINATIONS = Object.freeze([
   // labelled for where it lands — the tap-map audit (roadmap §24 / N0c) records
   // the mismatch, and the fix lives in the surface that owns the link.
   { id: 'progress/recovery-score', kind: 'screen', label: 'Recovery · Stats', owner: 'js/analytics.js', parent: 'progress/hub', module: 'recovery', status: 'alias', aliasOf: { destination: 'progress/recovery', tab: 'stats' }, note: 'Home readiness row and check-in land here.' },
-  { id: 'progress/training-status', kind: 'screen', label: 'Recovery · Stats', owner: 'js/analytics.js', parent: 'progress/hub', module: 'recovery', status: 'alias', aliasOf: { destination: 'progress/recovery', tab: 'stats' }, note: 'Entered by the Home load insight; silently changes screen.' },
+  { id: 'progress/training-status', kind: 'screen', label: 'Recovery · Stats', owner: 'js/analytics.js', parent: 'progress/hub', module: 'recovery', status: 'alias', aliasOf: { destination: 'progress/recovery', tab: 'stats' }, note: 'Home load insight explicitly names Recovery & load stats.' },
   { id: 'progress/load-focus', kind: 'screen', label: 'Recovery · Stats', owner: 'js/analytics.js', parent: 'progress/hub', module: 'recovery', status: 'orphan', aliasOf: { destination: 'progress/recovery', tab: 'stats' }, note: 'No control reaches it; deep link only.' },
   { id: 'progress/stress-balance', kind: 'screen', label: 'Recovery · Stats', owner: 'js/analytics.js', parent: 'progress/hub', module: 'recovery', status: 'orphan', aliasOf: { destination: 'progress/recovery', tab: 'stats' }, note: 'No control reaches it; deep link only.' },
   { id: 'progress/progress', kind: 'screen', label: 'Review · Week', owner: 'js/analytics.js', parent: 'progress/hub', module: null, status: 'alias', aliasOf: { destination: 'progress/weekly-review', tab: 'week' } },
@@ -173,7 +173,7 @@ export const DESTINATIONS = Object.freeze([
   { id: 'plans/home', kind: 'face', label: 'Plans', owner: 'js/programs/library.js', parent: 'plans', module: null, status: 'live', root: true },
   { id: 'plans/browse', kind: 'screen', label: 'Browse', owner: 'js/programs/library.js', parent: 'plans/home', module: null, status: 'live' },
   { id: 'plans/detail', kind: 'screen', label: 'Plan', owner: 'js/programs/detail.js', parent: 'plans/home', module: null, status: 'live' },
-  { id: 'plans/editor', kind: 'screen', label: 'Edit plan', owner: 'js/program_builder.js', parent: 'plans/detail', module: null, status: 'live' },
+  { id: 'plans/editor', kind: 'screen', label: 'Edit plan', owner: 'js/program_builder.js', parent: 'plans/home', module: null, status: 'live' },
 
   // ── History ───────────────────────────────────────────────────────────────
   { id: 'history/activities', kind: 'screen', label: 'History', owner: 'js/activities.js', parent: null, module: null, status: 'live', note: 'Returns to the surface that opened it.' },
@@ -206,7 +206,6 @@ export const DESTINATIONS = Object.freeze([
   { id: 'sheet/routine-category', kind: 'sheet', label: 'Category', owner: 'js/app.js', parent: 'plans/home', module: null, status: 'live' },
   { id: 'sheet/past-session', kind: 'sheet', label: 'Log past session', owner: 'js/workout/backdated-session.js', parent: 'history/activities', module: null, status: 'live' },
   { id: 'sheet/quick-run', kind: 'sheet', label: 'Run', owner: 'js/gps-tracker.js', parent: null, module: 'running', status: 'live' },
-  { id: 'sheet/quick-fast', kind: 'sheet', label: 'Fast', owner: 'js/fasting.js', parent: null, module: 'fasting', status: 'live' },
   { id: 'sheet/workout-settings', kind: 'sheet', label: 'Workout settings', owner: 'js/app.js', parent: 'train/cockpit', module: null, status: 'live' },
   { id: 'sheet/reset', kind: 'sheet', label: 'Reset data', owner: 'js/app.js', parent: 'settings/data.backup', module: null, status: 'live' },
   { id: 'sheet/fasting-detail', kind: 'sheet', label: 'Fast', owner: 'js/fasting.js', parent: null, module: 'fasting', status: 'live' },
@@ -219,6 +218,28 @@ export const DESTINATIONS = Object.freeze([
 
 /** @type {Readonly<Record<string, Destination>>} */
 const BY_ID = Object.freeze(Object.fromEntries(DESTINATIONS.map((d) => [d.id, d])));
+
+// Browser observation contract for the existing managed roots. Selectors are
+// unique to a destination, not one generic dialog treated as every sheet.
+export const SHEET_ROOTS = Object.freeze({
+  'history/day': '#historyDaySheet', 'history/edit': '#editSavedSheet',
+  'sheet/exercise-detail': '#exerciseDetailModal', 'sheet/add-exercise': '#addExerciseModal',
+  'sheet/swap': '#swapExerciseModal', 'sheet/set': '#setSheet', 'sheet/plate': '#plateSheet',
+  'sheet/exercise-options': '.exercise-config-overlay', 'sheet/weigh-in': '#bwSheet',
+  'sheet/measurements': '#measurementsSheet', 'sheet/photo': '#photoViewer',
+  'sheet/customize': '#customizeSheet', 'sheet/move-day': '[aria-labelledby="moveSheetTitle"]',
+  'sheet/licenses': '#licensesSheet', 'sheet/records': '[aria-labelledby="recordsTitle"]',
+  'sheet/all-lifts': '[aria-labelledby="allLiftsTitle"]', 'sheet/quick-start': '#quickStartSheet',
+  'sheet/finish': '#summaryModal', 'sheet/program-workout-picker': '#programWorkoutPicker',
+  'sheet/create-plan': '#plansStartSheet', 'sheet/plan-filters': '#plansFilterSheet',
+  'sheet/action-menu': '.action-menu, [role="menu"]', 'sheet/routine-folder': '#routineFolderSheet',
+  'sheet/routine-category': '#routineCategorySheet', 'sheet/past-session': '[aria-label="Log a past session"]',
+  'sheet/quick-run': '#activityScreen', 'sheet/workout-settings': '#workoutSettingsSheet',
+  'sheet/reset': '#confirmResetModal', 'sheet/fasting-detail': '#fastingSheet',
+  'sheet/run-logger': '#runLoggerModal', 'sheet/session-recap': '#sessionRecapScreen',
+  'sheet/today-summary': '#todaySummaryModal', 'sheet/rating': '#programRatingModal',
+  'sheet/compare': '#programCompareModal',
+});
 
 /** Destinations no control reaches today. This list may only shrink. */
 export const DECLARED_ORPHANS = Object.freeze([
@@ -269,7 +290,7 @@ export const NAVIGATE = Object.freeze({
   'close-browse': 'plans/home',
   'close-program-detail': 'plans/home',
   'open-builder': 'plans/editor',
-  'close-builder': 'plans/detail',
+  'close-builder': 'plans/home',
   'back-to-train-landing': 'train/landing',
   'open-exercise-library': 'train/library',
   'open-exercise-detail': 'train/exercise',
@@ -311,13 +332,13 @@ export const SHEET_ACTIONS = Object.freeze({
   'qs-run': 'sheet/quick-run',
   'qs-walk': 'sheet/quick-run',
   'quick-activity': 'sheet/quick-run',
-  'qs-fast': 'sheet/quick-fast',
+  'qs-fast': 'sheet/fasting-detail',
   'open-finish-modal': 'sheet/finish',
   'open-program-workout-picker': 'sheet/program-workout-picker',
   'show-program-workouts': 'sheet/program-workout-picker',
   'show-copy-workouts': 'sheet/program-workout-picker',
   'open-create-program': 'sheet/create-plan',
-  'open-plans-create-menu': 'sheet/create-plan',
+  'open-plans-create-menu': 'sheet/action-menu',
   'open-plan-filters': 'sheet/plan-filters',
   'open-program-menu': 'sheet/action-menu',
   'open-routine-menu': 'sheet/action-menu',
@@ -634,7 +655,6 @@ export const MUTATE_ACTIONS = Object.freeze([
   'swap-pick',
   'toggle-accordion',
   'toggle-activity-menu',
-  'toggle-bookmark',
   'toggle-load-basis',
   'toggle-plan-day',
   'toggle-set-failure',

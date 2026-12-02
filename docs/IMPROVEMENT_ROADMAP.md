@@ -2,14 +2,12 @@
 
 > Product and engineering source of truth. **Last reconciled: 2026-12-02.**
 >
-> **Roadmap v2 adopted 24 November 2026.** The active programme is §13:
-> **H0 verify → H1 Settings and Profile → H2 Home → H3 workout logging →
-> H4 Progress and strength analytics.** Strength first; running is deferred.
-> Sections before §13 are the delivered capability/experience programme and
-> remain the evidence base.
+> **Roadmap v2 adopted 24 November 2026.** The current delivery view below is
+> the active queue. The experience programme (§13 onward) remains the gated
+> capability backlog and records delivered Settings, Home, Logging and
+> Progress work. Strength first; running expansion is deferred.
 >
-> Restructured on **22 November 2026** into a **gated capability backlog** (header
-> refreshed 30 November 2026; §13–§24 are the current programme): the
+> Restructured on **22 November 2026** into a **gated capability backlog**: the
 > experience programme keeps its rules and its bar, and capability work is
 > sequenced underneath them. Each phase must pass the experience gates before
 > the next starts.
@@ -35,10 +33,10 @@ the scheduled scan reports the full baseline.
 | 1 | EX2: per-exercise detail with best, last performed and a route to Progress | Complete — pushed detail from the library; `npm run verify` and `npm run browser:verify` green |
 | 1a | Finish EX2 review and production branding: browser icons, staged offline assets, preview configuration and date-safe photo preparation | Complete — PR #458 merged; production icons, service worker and allowlist verified |
 | 1b | Reduce web verification time without losing coverage | Complete — PR #459 merged (`6c0a9d7`): 18m 46s → 7m 30s in the measured run; 6m 34s on the final green head |
-| 2 | EX4: close the library count/paging/escaping ratchets; regenerate the tap-map audit with explicit coverage | Locally verified — 223 probes, zero classified defects; 28/39 origins reached |
-| 2a | N1–N7: close navigation coverage gaps and fix confirmed tap/Back defects | Queued |
-| 2b | Repository and documentation hygiene: dead code, stale routes, duplicate helpers, obsolete docs and unsupported claims | Queued after the navigation audit |
-| 3 | Run the Android/device check | Not run |
+| 2 | EX4: close the library count/paging/escaping ratchets | Locally verified — picker, library and detail are required checks |
+| 2a | N1–N7: close navigation coverage gaps and fix confirmed tap/Back defects | Locally verified — 47/47 live screens, 348 actual taps, zero classified defects/unreachable/unclickable controls |
+| 2b | Repository and documentation hygiene: dead code, stale routes, duplicate helpers, obsolete docs and unsupported claims | Locally complete — `npm run verify` and all 66 required browser checks green |
+| 3 | Run the Android/device check | Human/device gate — not run |
 
 **Hygiene gate:** inventory candidates before removing anything; prove each has
 no live caller, lazy import, precache, Android bridge, compatibility/migration,
@@ -46,6 +44,25 @@ or test-fixture dependency. Preserve historical decisions in the archive and
 keep the entry docs aligned with their source owners. Remove only in focused
 batches with `npm run verify` and the relevant real-browser checks; no feature
 redesign, broad dependency upgrade, or speculative deletion in this pass.
+
+### Real-device gate
+
+**Owner:** athlete/device tester. The browser suite verifies the shared app;
+no desktop run is evidence of a real Android sensor, permission or OS alarm.
+Use a synthetic athlete or a backed-up test profile and the following existing
+checklists before release:
+
+- [Accessibility and system Back](android-accessibility-device-checklist.md)
+  and [logging ergonomics](android-ergonomics-device-checklist.md).
+- [Program editor and plan flows](android-program-editor-checklist.md).
+- [Export, restore and file-provider behaviour](android-export-device-checklist.md).
+- [GPS, backgrounding and permission denial](android-gps-device-checklist.md).
+- [Health Connect permission and data handling](android-health-connect-device-checklist.md).
+
+Also exercise offline cold start, force-stop/relaunch with logged history,
+state-mirror recovery and reminder delivery/cancellation. Record Android
+version, phone model, build/commit and pass/fail per item. The closed-app rest
+alert remains an explicit implementation backlog item, not a passed check.
 
 ## 1. Product objective
 
@@ -1922,7 +1939,7 @@ fixture. PL4/PL5 measurements are included; PL6–PL8 fill the rest as they land
 
 ## 24. Tap map (N0–N7) and the Exercise library (EX0–EX4)
 
-**Status: ACTIVE (opened 29 Nov 2026).** Owner-directed: review every tappable
+**Status: local consolidation (opened 29 Nov 2026).** Owner-directed: review every tappable
 screen and improve where a tap goes and what it shows. Runs alongside Plans
 (§22); the audit slices (N0/N1) change no product behaviour, and each fix is
 routed to the phase that owns the surface so there is still one active phase per
@@ -1932,15 +1949,15 @@ surface.
 
 The app reached **100 destination states** and **367 distinct tap intents**
 (`data-action` literals plus handler literals) with no single declaration of
-where a tap goes *(measured 27 Nov 2026; the local integration branch now has
-100 destinations and 375 intents, including `train/library` and
-`train/exercise`).* Three defect classes shipped as a result:
+where a tap goes *(measured 27 Nov 2026).* The 2 Dec consolidation registry
+holds 99 destinations and 374 intents after removing a retired action and a
+duplicate fasting-sheet identity. Three defect classes shipped as a result:
 
 | Finding | Evidence | Severity |
 | --- | --- | --- |
-| A Home insight labelled "Load spiking…" opens `training-status`, which silently switches to **Recovery → Stats** — a different screen, no title change | `js/home/dashboard-model.js:347`, `js/analytics.js:1097` | **P1** |
-| **11 destinations** are reached by no control: `hybrid-score`, `load-focus`, `stress-balance`, `goal-progress`, `run-crossref`, `vdot`, `avg-pace`, `weekly-volume`, `strength-volume-trends`, `gym-performance`, `weekly-summary` | `js/navigation/destinations.js` `DECLARED_ORPHANS`, pinned by `tests/destination_registry.test.js` | P2 |
-| The retired Hybrid Score screen still renders live `open-analytics` links **to itself** | `js/brain/hybrid-score/ui.js:76,103` | P2 |
+| Home load-warning link did not name the Recovery Stats destination and bypassed the Recovery module gate | `js/home.js`; `scripts/module-toggles-browser-check.mjs` drives the warning and disables Recovery | Fixed locally |
+| **11 compatibility destinations** are reached by no ordinary control: `hybrid-score`, `load-focus`, `stress-balance`, `goal-progress`, `run-crossref`, `vdot`, `avg-pace`, `weekly-volume`, `strength-volume-trends`, `gym-performance`, `weekly-summary` | `js/navigation/destinations.js` `DECLARED_ORPHANS`, pinned by `tests/destination_registry.test.js`; preserve compatibility until its omission is deliberately proven safe | Retained |
+| Retired Hybrid Score hero still contained self-link markup despite no runtime caller | Retired hero removed; compatibility detail and score/history retained, with no self link | Fixed locally |
 
 `tap-audit-browser-check.mjs` counts taps in five flows, `touch-target-browser-check.mjs`
 measures 44px on twelve surfaces, and `progress-sections.js` proves a destination
@@ -1973,20 +1990,20 @@ does the destination say".
 | D8 | Unknown affordance — no styling/copy saying what a tap does | crawler + review |
 | D9 | Silent truncation — a list claims to be complete but is capped with no continuation | unit + crawler |
 
-D9 is not hypothetical: the in-workout exercise picker prints **"500 exercises"**
-when the catalogue holds **5,712** (`js/workout/exercise-picker.js:74,134`, cap in
-`browseExercises`), and offers no way to see the rest except guessing a filter.
+D9 was the exercise picker's silent 500-row cap against a catalogue of 5,712.
+EX0 closed it with a real total and continuation; EX4 pins the row budget and
+browser checks so the same problem cannot come back.
 
 ### 24.4 Phases
 
 | # | Slice | Gate |
 | --- | --- | --- |
 | **N0a** ✅ 29 Nov | Destination registry + `data-action` ratchet | `tests/destination_registry.test.js`: every intent declared, every declaration exists, every observed `data-context`/`data-target`/`data-page` resolves, parents declared, owners exist, orphans pinned |
-| **N0b** ✅ 29 Nov | Crawler + pure classifier (`scripts/tap-map-browser-check.mjs`, `js/navigation/tap-map.js`), `--surface=` bounded | 35 origins and 103 taps crawled at 390; destructive/mutual/external actions never probed; sheet return asserted |
-| **N0c** ✅ 29 Nov | Baseline (`docs/audit/tap-map.json` + `.md`), regenerated 2 Dec | 223 probes, zero classified defects; 28 of 39 attempted origins reached, with 11 explicit gaps for N1 |
-| N1 | Screen contract (title+scope, one answer, one primary action, honest empty state, correct Back) as registry data | One assertion per screen; fresh-athlete render; module-off unreachable |
-| N2–N6 | Fixes: Home/nav → cockpit/sheets → Plans (§22) → Progress → History/Settings/overlays | Each fix carries a browser assertion; §19.1 tap counts never regress |
-| N7 | Ratchets in `verify`/`browser:verify` | A new dead tap, silent cap, orphan or undeclared intent fails CI |
+| **N0b** ✅ 29 Nov | Crawler + pure classifier (`scripts/tap-map-browser-check.mjs`, `js/navigation/tap-map.js`), `--surface=` bounded | Local fixture only; destructive/mutate/external actions never probed; sheet return asserted |
+| **N0c** ✅ 29 Nov | Baseline (`docs/audit/tap-map.json` + `.md`), regenerated 2 Dec | EX4 snapshot reached 28/39 origins; current crawl supersedes it |
+| N1 ✅ locally | Screen contract (title+scope, one answer, one primary action, honest empty state, correct Back) | All 47 live screens opened, 34 managed overlay identities mapped. Detailed empty-state/metric/module contracts remain in their feature-specific checks. |
+| N2–N6 ✅ locally | Fixes: Home/nav → cockpit/sheets → Plans (§22) → Progress → History/Settings/overlays | Home recovery link, contextual Settings Back, Plans tab reset and import return fixed with browser assertions; no classified defects in the complete bounded fixture. |
+| N7 ✅ locally | Ratchets in `verify`/`browser:verify` | Added bounded required live-origin gate plus existing intent, paging, module and tap-budget ratchets. All 66 browser checks passed; full crawl remains local. |
 
 **N0a evidence (29 Nov 2026):** `npm run verify` green — 3,126 tests (+11),
 typecheck, precache check, workflow check, theme guard, smoke. The registry holds
@@ -1997,8 +2014,10 @@ dismiss, 15 destructive, 29 external, 195 mutate) and 11 pinned orphans.
 and recorded 153 probes at 390px. The Year Review date and previous-session
 row findings were audit misclassifications, not demonstrated product defects.
 
-**EX4 refresh (2 Dec):** `npm run tap:map` reached 28 of 39 attempted origins,
-probed 223 taps and inventoried 68 declared-but-not-probed controls. No defects
+**EX4 refresh (2 Dec):** the initial `npm run tap:map` reached 28 of 39 attempted origins,
+probed 181 actual taps and inventoried 68 declared-but-not-probed controls.
+The initial 223 count included 42 disabled, unclickable or origin-failure
+outcomes; the corrected classifier reports these separately. No defects
 were classified in that scope; this is not a zero-defect claim for the whole
 app. History detail is distinguished from its list; the Year Review date opens
 date-filtered History, and Edit activity opens its existing managed sheet.
@@ -2008,9 +2027,18 @@ Back, the form guide and the handoff to Progress. The report now names the 11
 origins it could not reopen; expanding those and the remaining unattempted
 destinations is N1 work.
 
+**Consolidated crawl (2 Dec):** all 47 requested live screen/face origins
+reached; 348 actual tap verdicts, 102 declared-but-unprobed controls, two
+legitimately disabled controls, zero unclickable controls, zero origin failures,
+and zero classified defects. It observed 37 sheet openings across 19 distinct
+overlay identities and checked their return. The registry declares 34 managed
+roots; the remaining sheet states are covered where applicable by individual
+feature checks, not automatically claimed as crawled. See the generated
+`docs/audit/tap-map.json` and `docs/audit/tap-map.md` for the actual sample.
+
 Recorded limitations, each honest rather than hidden:
-- sheet identity is not mapped to a destination id, so a sheet that opens is
-  clean by definition (N1 maps the roots);
+- managed sheet identity is mapped by the registry; a mismatched or
+  unidentified sheet no longer passes simply because an overlay opened;
 - the Exercise library is now a crawler origin (`train/library`) and its pushed
   detail is `train/exercise`: `current()` recognises both, `openOrigin` opens
   the library from the Train row (and the Bench Press detail from the library),
@@ -2021,14 +2049,13 @@ Recorded limitations, each honest rather than hidden:
 - repeated rows are keyed by their exercise/entity identity, not only
   action/context — without that the crawler probed the first row and skipped
   every sibling;
-- the Home `training-status` insight only renders with a load warning, so the
-  fixture does not exercise it (it stays a P1 in §24.1 until the load case is
-  added to the fixture).
-- Settings detail routes are still partly inventory-only; repeated lists use a
-  bounded per-origin probe budget. Unreached origins and unclickable controls
-  are reported separately, not treated as successful probes.
-The crawler is a local audit tool (`npm run tap:map`), not yet in
-`browser:verify`: N7 adds a bounded subset once the surface list is stable.
+- the general fixture does not produce a Home load warning; the required
+  module-toggle browser check now renders and taps that exact warning;
+- repeated lists use a bounded per-origin probe budget. Destructive, external
+  and in-place mutations are not automatically performed. Disabled, unclickable
+  and origin-failure outcomes are not counted as successful probes.
+The full crawler remains a local audit tool; `browser:verify` runs the bounded
+origin gate, alongside the feature-specific and tap-budget checks.
 
 ### 24.5 Exercise library (EX0–EX4) — §25
 
@@ -2091,6 +2118,36 @@ openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
+- **2026-12-02 — Navigation and repository consolidation.**
+  - The full crawl now reconstructs all 47 live origins via the actual
+    navigation controls, distinguishes Strength Stats and muscle/exercise
+    detail, maps managed sheet roots, and does not count disabled/unreachable
+    controls as successful taps. Required browser verification includes the
+    bounded origin check; it reached all 47 in 36.4s locally. The complete
+    local crawl returned 348 actual taps, zero classified defects, zero
+    unclickable controls and zero origin failures; 102 declared controls and
+    two disabled controls were not probed.
+  - Confirmed and fixed: the Home load-warning destination is named and gated;
+    Settings Back names the real previous page and uses per-document history
+    (fresh links return to Settings); Plans tab always returns to its index
+    while detail Back preserves Browse filters; successful import leaves
+    Settings closed over History. Browser checks cover the changed paths.
+  - **Hygiene:** removed the unreachable Plans cover-card and retired Hybrid
+    Score hero renderers, their unused CSS, stale Plans intents, one obsolete
+    touch-target exemption and unused helpers. The live text-first row carries
+    the escaping/facts tests; the score's compatibility detail and calculations
+    are retained. The first-party runtime graph has an explicit build/test-only
+    allowlist; no persistence, migration, Android bridge or legacy route
+    was deleted. Reconciled the entry docs instead of rewriting historical
+    audits, tightened theme ceilings and linked the existing device checklists.
+  - **Evidence:** `npm run verify` green on the consolidated tree; all 66
+    required browser checks passed in 687.5s at concurrency 2 (the existing
+    volume-guide check timed out once and passed on retry). The new required
+    origin gate passed in 44.5s within that run. The final CSS contrast rerun
+    measured 1,127 text runs across five themes with no findings; the offline
+    performance and tap-budget checks passed. Android hardware still requires
+    the device owner; no hardware result is claimed. Next: review/merge this
+    local branch and run the linked real-device gate before expanding features.
 - **2026-12-02 — EX4 closeout and an honest navigation audit.**
   - Confirmed catalogue count/paging, custom-name and view escaping, detail
     and media provenance coverage in the existing owners. Added a regression
@@ -2102,7 +2159,8 @@ reviewed core, Ladders/community.
     The registry records the existing date-filtered History and Edit sheet
     behaviour accurately. No athlete-facing behaviour or media was changed.
   - **Evidence:** `npm run verify` green; the refreshed 390px tap map reached
-    28/39 attempted origins and classified zero defects across 223 probes;
+    28/39 attempted origins and classified zero defects across 181 actual
+    probes (the original count of 223 included non-probe outcomes);
     68 controls were declared but not probed. Both exercise-library faces
     were reached. The 11 unreached origins and other limitations remain
     explicit N1 backlog, not claimed coverage.
@@ -2333,33 +2391,4 @@ reviewed core, Ladders/community.
   - **Discovered:** cross-exercise auto-advance is not done; it would need the
     completed card's RPE pad to move or a separate "next exercise" action.
   - Next: Slice 12 (plate math in the weight field).
-- **2026-11-30 — The type scale gets a floor, and 200% text stops colliding (UI review Slice 10).**
-  - **The defects:** the app's reading text bottomed at 9.6–12.2px. The Home
-    greeting was 10.6px, Progress band eyebrows 9.9px, range chips 10.9px,
-    Settings values 12.2px and History dates 10.6px. At 200% text the seven rail
-    dates collided, the range truncated and the four bottom-nav labels
-    overlapped.
-  - **Floor:** `--text-xxs`/`--text-xs` are 12px and `--text-sm` 13px. The named
-    surfaces now use the floor: Home greeting/rail/Today/quick actions, Progress
-    band eyebrow/sub/range/legend/summary, Settings group labels/values/
-    footnotes, History rows/metrics/dates, cockpit target/status/column headers.
-    Uppercase tracking on small labels dropped from 0.09–0.11em to 0.06em.
-  - **200% layout:** the four nav labels are fixed at 12px (a 4-up tab bar cannot
-    carry 24px labels without overlap); page text and controls still scale. The
-    Home rail is an `em` container query: at large text the head wraps its
-    badges over the range, the seven cells become a horizontal scroller with
-    4.5rem cells and an edge fade, and `ResizeObserver` re-centres today when
-    the text size changes. The range no longer truncates.
-  - **Guards:** `tests/type_scale.test.js` pins the named selectors and the three
-    type tokens; `home-today-browser-check` adds a real 200% Home pass (rail
-    scrolls, no cell overlap, today visible, range unclipped, nav labels ≥12px
-    and non-overlapping, no horizontal overflow). Settings/History/Progress
-    200% checks still pass.
-  - **Evidence:** `npm run verify` green (3,199 tests) and all 63 browser checks
-    pass (one 180 s retry on theme-visibility, container contention). Before/
-    after at 390/320 and 200%, plus 390 light.
-  - **Discovered:** the remaining ~500 badge/chart-tick declarations at 10–12px
-    are the review's explicit exemption; plan-card metadata should migrate to
-    `--text-xs`/`--text-sm` in a later pass.
-  - Next: Slice 11 (logging speed).
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 2 December 2026).

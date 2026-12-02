@@ -7306,3 +7306,32 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     pass; before/after at 390 dark, Recovery/VDOT/Muscles/Muscle-load, the light
     body map and tonnage tiles.
   - Next: Slice 10 (type scale floor).
+- **2026-11-30 — The type scale gets a floor, and 200% text stops colliding (UI review Slice 10).**
+  - **The defects:** the app's reading text bottomed at 9.6–12.2px. The Home
+    greeting was 10.6px, Progress band eyebrows 9.9px, range chips 10.9px,
+    Settings values 12.2px and History dates 10.6px. At 200% text the seven rail
+    dates collided, the range truncated and the four bottom-nav labels
+    overlapped.
+  - **Floor:** `--text-xxs`/`--text-xs` are 12px and `--text-sm` 13px. The named
+    surfaces now use the floor: Home greeting/rail/Today/quick actions, Progress
+    band eyebrow/sub/range/legend/summary, Settings group labels/values/
+    footnotes, History rows/metrics/dates, cockpit target/status/column headers.
+    Uppercase tracking on small labels dropped from 0.09–0.11em to 0.06em.
+  - **200% layout:** the four nav labels are fixed at 12px (a 4-up tab bar cannot
+    carry 24px labels without overlap); page text and controls still scale. The
+    Home rail is an `em` container query: at large text the head wraps its
+    badges over the range, the seven cells become a horizontal scroller with
+    4.5rem cells and an edge fade, and `ResizeObserver` re-centres today when
+    the text size changes. The range no longer truncates.
+  - **Guards:** `tests/type_scale.test.js` pins the named selectors and the three
+    type tokens; `home-today-browser-check` adds a real 200% Home pass (rail
+    scrolls, no cell overlap, today visible, range unclipped, nav labels ≥12px
+    and non-overlapping, no horizontal overflow). Settings/History/Progress
+    200% checks still pass.
+  - **Evidence:** `npm run verify` green (3,199 tests) and all 63 browser checks
+    pass (one 180 s retry on theme-visibility, container contention). Before/
+    after at 390/320 and 200%, plus 390 light.
+  - **Discovered:** the remaining ~500 badge/chart-tick declarations at 10–12px
+    are the review's explicit exemption; plan-card metadata should migrate to
+    `--text-xs`/`--text-sm` in a later pass.
+  - Next: Slice 11 (logging speed).

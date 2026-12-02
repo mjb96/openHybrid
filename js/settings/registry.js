@@ -352,14 +352,8 @@ function titleCase(value) {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
 }
 
-function numberUnit(value, unit) {
-  const number = Number(value);
-  return Number.isFinite(number) && number > 0 ? `${number} ${unit}` : '';
-}
-
 /**
  * ST6: a stored KILOGRAM value summarised in the athlete's display unit.
- * Kept separate from `numberUnit` because most numbers are not weights.
  */
 function weightUnitText(value, unit) {
   const stored = Number(value);

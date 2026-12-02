@@ -11986,7 +11986,6 @@ html[data-theme="dark"] .tl-today__primary {
 .tl-recent__row:hover {
   border-color: var(--border-strong);
 }
-.prog-card-bookmark .ic.is-saved { fill: currentColor; }
 .lib-empty-icon { color: var(--text-muted); display: flex; justify-content: center; }
 
 /* A settings search opens the exact control, not just the card that holds it. */

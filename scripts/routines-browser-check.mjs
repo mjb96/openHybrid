@@ -255,7 +255,7 @@ try {
   await openPlansMyPlans(page);
   const card = page.locator('#progLibraryContent .routine-card').first();
   ok(await page.locator('#progLibraryContent .routine-card').count() === 2, 'Your plans lists both routines');
-  ok(await page.locator('#progLibraryContent .prog-card[data-routine-id]').count() === 0, 'a routine never renders as a program card');
+  ok(await page.locator('#progLibraryContent .plan-row[data-routine-id]').count() === 0, 'a routine never renders as a plan row');
   ok((await card.getAttribute('data-routine-id') || '').startsWith('rtn_'), 'the card carries the routine id');
   ok((await card.locator('.routine-card__name').innerText()) === 'Push day', 'the card shows the routine name');
   const cardSummary = await card.locator('.routine-card__meta').innerText();

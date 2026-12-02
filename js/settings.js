@@ -96,11 +96,10 @@ import { DEFAULT_REST_TIERS } from './workout/rest-duration.js';
 let _getState;
 let _autoBackupUiRequest = 0;
 let _settingsGroup = 'profile';
-let _settingsRoutePushed = false;
-let _settingsProfilePushed = false;
 let _settingsHashBound = false;
 let _settingsPreviousFocus = null;
 let _settingsReturnScroll = 0;
+const _settingsHistorySession = `${Date.now()}-${Math.random()}`;
 
 function _applyResetEffects(page) {
   const state = _getState?.();
@@ -385,7 +384,7 @@ export function initSettings(getStateFn) {
     document.addEventListener('keydown', (event) => {
       const overlay = document.getElementById('settingsOverlay');
       if (!overlay?.classList.contains('active')) return;
-      if (event.key === 'Escape') { event.preventDefault(); closeSettings(); return; }
+      if (event.key === 'Escape') { event.preventDefault(); backSettingsRoute(); return; }
       if (event.key !== 'Tab') return;
       const panel = document.querySelector('#settingsProfilePanel.active, #settingsPanel.active');
       if (!panel) return;
@@ -516,6 +515,30 @@ function _homeUrl() {
   return `${location.pathname}${location.search}`;
 }
 
+function settingsReturnLabel() {
+  const route = _settingsRouteFromHash(location.hash);
+  if (route) return route.page === 'profile' ? 'Profile' : (settingsPageForRoute(route.page)?.label || 'Settings');
+  const active = document.querySelector('.view-container.active')?.id;
+  return ({ 'view-home': 'Home', 'view-workout': 'Train', 'view-analytics': 'Progress', 'view-program': 'Plans' })[active] || 'Home';
+}
+
+function settingsHistoryMarker() {
+  const marker = history.state?.openhybridSettings;
+  // A reload rebuilds the underlying app view; an old entry must not claim
+  // the old contextual return surface is still alive in this document.
+  return marker?.session === _settingsHistorySession ? marker : null;
+}
+
+function paintSettingsBackLabel(panel, fallback) {
+  const back = panel?.querySelector('[data-action="back-to-settings"], [data-action="close-settings"]:not([hidden])');
+  if (!back) return;
+  const marker = settingsHistoryMarker();
+  const label = typeof marker?.returnLabel === 'string' ? marker.returnLabel : fallback;
+  back.setAttribute('aria-label', `Back to ${label}`);
+  const text = back.querySelector('span:last-child');
+  if (text) text.textContent = label;
+}
+
 function _showSettings(page, anchor = '', options = {}) {
   const overlay = document.getElementById('settingsOverlay');
   const panel = document.getElementById('settingsPanel');
@@ -550,6 +573,7 @@ function _showSettings(page, anchor = '', options = {}) {
     if (profileHost && profileState) {
       profileHost.insertAdjacentHTML('afterbegin', profileSettingsHTML(profileState, settingsStore()));
     }
+    paintSettingsBackLabel(profilePanel, 'Settings');
     requestAnimationFrame(() => {
       profilePanel.querySelector('[data-action="back-to-settings"]')?.focus?.();
     });
@@ -565,6 +589,7 @@ function _showSettings(page, anchor = '', options = {}) {
       if (page) renderSettingsPage(host, page, state, store);
       else renderSettingsHome(host, state, store, document.getElementById('settingsSearch')?.value || '');
     }
+    paintSettingsBackLabel(page ? host : panel, page ? 'Settings' : 'Home');
     if (host) host.scrollTop = preservePosition ? previousScroll : 0;
     _syncSettingsUI();
     _setupSettingsNavigation();
@@ -637,10 +662,9 @@ export function openSettings(page = '', anchor = '') {
   const target = isProfile ? 'profile' : (settingsPageById(page)?.route || page);
   const baseRoute = settingsHashForPage(target);
   const route = anchor ? `${baseRoute}/${anchor}` : baseRoute;
-  if (isProfile) _settingsProfilePushed = true;
-  _settingsRoutePushed = true;
   if (location.hash !== route) {
-    try { history.pushState(null, '', route); } catch { location.hash = route; }
+    const returnLabel = settingsReturnLabel();
+    try { history.pushState({ openhybridSettings: { session: _settingsHistorySession, returnLabel } }, '', route); } catch { location.hash = route; }
   }
   _showSettings(isProfile ? 'profile' : target, anchor);
 }
@@ -652,7 +676,7 @@ export function openSettings(page = '', anchor = '') {
 export function closeSettings(options = {}) {
   const overlay = document.getElementById('settingsOverlay');
   if (!overlay) return;
-  if (options.replaceHash || !_settingsRoutePushed) {
+  if (options.replaceHash || !settingsHistoryMarker()) {
     try { history.replaceState(null, '', _homeUrl()); } catch { /* best effort */ }
     _hideSettings();
     return;
@@ -663,13 +687,18 @@ export function closeSettings(options = {}) {
 
 export function backToSettings() {
   if (location.hash === SETTINGS_HASH) return;
-  if (_settingsRoutePushed) {
-    _settingsProfilePushed = false;
+  if (settingsHistoryMarker()) {
     try { history.back(); } catch { /* best effort */ }
     return;
   }
   try { history.replaceState(null, '', SETTINGS_HASH); } catch { /* best effort */ }
   _showSettings('');
+}
+
+/** Keyboard and Android Back pop the same level as the visible chevron. */
+export function backSettingsRoute() {
+  if (location.hash === SETTINGS_HASH) closeSettings();
+  else backToSettings();
 }
 
 // ==========================================
@@ -1705,7 +1734,9 @@ export function triggerExternalCsvImport() {
 
 /** Close Settings, refresh the live views, and optionally show imported history. */
 function _finishImport({ history = false } = {}) {
-  closeSettings();
+  // An import exits the whole route, rather than popping to its parent page
+  // after History has already opened. No asynchronous Back may cover it again.
+  closeSettings({ replaceHash: true });
   document.dispatchEvent(new Event('app:storage-loaded'));
   if (history) document.dispatchEvent(new CustomEvent('app:open-activities'));
 }

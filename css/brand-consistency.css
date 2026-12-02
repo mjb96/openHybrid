@@ -180,8 +180,7 @@ body { background-image: none; }
   box-shadow: 0 4px 16px rgba(var(--brand-cobalt-rgb), 0.28) !important;
 }
 .home-phase-label { color: var(--brand-ice); }
-.home-week-progress__fill,
-.hs-confidence__fill { background: var(--brand-gradient); }
+.home-week-progress__fill { background: var(--brand-gradient); }
 
 /* Burnt orange is deliberately rare: it answers "which day is today?" only. */
 .day-pill--today:not(.active) { border-color: var(--brand-burnt-orange) !important; }
@@ -203,16 +202,6 @@ body { background-image: none; }
   border-color: rgba(var(--brand-cobalt-rgb), 0.28) !important;
 }
 
-.hs-hero {
-  border-radius: 18px;
-  border-color: rgba(var(--brand-cobalt-rgb), 0.20);
-  box-shadow: 0 12px 38px rgba(0,0,0,0.38);
-}
-.hs-level {
-  color: var(--brand-ice-soft);
-  background: rgba(var(--brand-cobalt-rgb), 0.12);
-  border: 1px solid rgba(var(--brand-cobalt-rgb), 0.22);
-}
 .mbrief {
   border-radius: 14px;
   background: linear-gradient(160deg, rgba(16,27,42,0.98), rgba(7,17,31,0.98));
@@ -238,8 +227,6 @@ select:focus {
 
 /* Program chrome keeps its successful layout but joins the approved palette. */
 .plan-row { background: var(--surface-1); }
-.prog-card--small .prog-card-info,
-.prog-card--large .prog-card-info { background: var(--surface-1); }
 
 html[data-theme="light"] body { background-image: none; }
 

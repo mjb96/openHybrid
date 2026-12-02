@@ -2,9 +2,8 @@
 // =============================================================================
 // HYBRID SCORE — UI BUILDERS (js/brain/hybrid-score/ui.js)
 //
-// Pure HTML-string builders (no DOM ops) shared by the Home hero card and the
-// Insights detail view, so the gauge/markup is defined once. The engine stays
-// DOM-free; these turn a score result into premium markup.
+// Pure HTML-string builders for the retained compatibility detail. The Home
+// hero is retired; the score calculation and history stay intact.
 // =============================================================================
 import { PILLAR_META } from './config.js';
 import { dailySeries, bucketedTrend } from './history.js';
@@ -57,69 +56,6 @@ function deltaChip(delta) {
 function momentumChip(m) {
   const icon = m.dir === 'up' ? '↗' : m.dir === 'down' ? '↘' : '→';
   return `<span class="hs-momentum hs-momentum--${m.dir}">${icon} ${esc(m.label)}</span>`;
-}
-
-// ---- HOME HERO -------------------------------------------------------------
-// `showAction:false` suppresses the bottom action row — used on Home, where the
-// Morning Briefing directly below owns the day's single action (one voice).
-// The Insights detail keeps its own "Do this next" row.
-/** @param {{showAction?:boolean}} [opts] */
-export function heroHTML(r, opts = {}) {
-  const showAction = opts.showAction !== false;
-  const color = r.band.color;
-  const gauge = gaugeSVG(r.score, color);
-  const goalLabel = esc(r.goalLabel || 'Hybrid focus');
-
-  if (!r.hasData) {
-    return `
-    <article class="hs-hero hs-hero--calibrating" role="button" tabindex="0"
-             data-action="open-analytics" data-context="hybrid-score"
-             aria-label="Hybrid Score is calibrating — tap to learn more">
-      <div class="hs-hero__head"><div class="hs-brand"><span class="hs-brand__mark">◇</span> Hybrid Score</div><div class="hs-level">${goalLabel}</div></div>
-      <div class="hs-hero__body">
-        <div class="hs-gauge">${gauge}</div>
-        <div class="hs-hero__side">
-          <div class="hs-status" style="color:${color}">Calibrating</div>
-          <p class="hs-calib">Log a few sessions and a wellness check-in to unlock your Hybrid Score.</p>
-        </div>
-      </div>
-    </article>`;
-  }
-
-  const contributor = r.topContributor
-    ? `<div class="hs-contrib"><span class="hs-contrib__k">Biggest driver</span><span class="hs-contrib__v">${esc(r.topContributor.label)} <b style="color:var(--color-green)">+${r.topContributor.points}</b></span></div>`
-    : '';
-
-  const actionRow = showAction
-    ? `<div class="hs-action">
-      <span class="hs-action__k">Today</span>
-      <span class="hs-action__v">${esc(r.recommendation)}</span>
-      <span class="hs-action__chev">›</span>
-    </div>`
-    : '';
-
-  return `
-  <article class="hs-hero${showAction ? '' : ' hs-hero--noaction'}" role="button" tabindex="0" style="--hs-accent:${color}"
-           data-action="open-analytics" data-context="hybrid-score"
-           aria-label="Hybrid Score ${r.score}, ${esc(r.band.status)} — tap for the full breakdown">
-    <div class="hs-hero__head">
-      <div class="hs-brand"><span class="hs-brand__mark">◇</span> Hybrid Score</div>
-      <div class="hs-level">${goalLabel}</div>
-    </div>
-    <div class="hs-hero__body">
-      <div class="hs-gauge">${gauge}<div class="hs-status" style="color:${color}">${esc(r.band.status)}</div></div>
-      <div class="hs-hero__side">
-        <div class="hs-chips">${r.confidence < 50 ? '<span class="hs-provisional" title="Still calibrating — your score sharpens as you log more sessions and check-ins">Provisional</span>' : ''}${deltaChip(r.delta)} ${momentumChip(r.momentum)}</div>
-        <div class="hs-confidence" title="How much of the model your data currently covers">
-          <div class="hs-confidence__row"><span>Confidence</span><span>${r.confidence}%</span></div>
-          <div class="hs-confidence__track"><div class="hs-confidence__fill" style="width:${r.confidence}%"></div></div>
-        </div>
-        ${contributor}
-      </div>
-    </div>
-    ${dialsRow(r)}
-    ${actionRow}
-  </article>`;
 }
 
 // ---- INSIGHTS DETAIL -------------------------------------------------------

@@ -212,6 +212,12 @@ try {
   check(returned.browseVisible, 'Back from a plan returns to Browse');
   check(returned.rows === beforeOpen.rows, `Back keeps the applied facet (${beforeOpen.rows} → ${returned.rows})`);
 
+  await page.click('#browseResults .browse-row');
+  await page.waitForSelector('#programDetailScreen .detail-title');
+  await page.click('.bottom-nav [data-target="program"]');
+  await page.waitForSelector('#plansHome:visible');
+  check(!(await page.locator('#programDetailScreen').isVisible()), 'the top-level Plans tab returns to the Plans index, even from its detail');
+
   check(errors.length === 0, `no browser errors (${errors.join(' | ') || 'none'})`);
   await context.close();
 } finally {

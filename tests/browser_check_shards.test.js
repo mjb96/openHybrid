@@ -32,6 +32,10 @@ test('EX4 keeps the picker, library and exercise detail in required web verifica
   }
 });
 
+test('the live navigation origin check stays in required web verification', () => {
+  assert.equal(inventoryScripts.filter((entry) => entry === 'scripts/navigation-origins-browser-check.mjs').length, 1);
+});
+
 test('the runner reads the inventory instead of keeping a second list', () => {
   const runner = readFileSync(path.join(ROOT, 'scripts', 'run-browser-checks.mjs'), 'utf8');
   assert.match(runner, /BROWSER_CHECK_INVENTORY/);

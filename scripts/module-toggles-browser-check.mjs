@@ -64,6 +64,21 @@ try {
   await page.goto(base, { waitUntil: 'networkidle' });
   await page.waitForSelector('#homeWeekStrip');
 
+  // A controlled load warning is the compatibility route to Recovery Stats.
+  // Its visible copy must identify that destination and obey the same gate.
+  const renderLoadWarning = () => page.evaluate(async () => {
+    const { appState } = await import('./js/state.js');
+    appState.loadMetrics = { atl: 135, ctl: 100 };
+    (await import('./js/home.js')).renderHome();
+  });
+  await renderLoadWarning();
+  const loadWarning = page.locator('#homeInsightLine[data-context="training-status"]');
+  ok(await loadWarning.isVisible(), 'a load warning has a live recovery destination');
+  ok((await loadWarning.textContent() || '').includes('Recovery & load stats'), 'the warning names its destination');
+  await loadWarning.click();
+  await page.waitForSelector('#analytics-recovery.active [data-an-tab="stats"].an-tab--active');
+  await page.click('.nav-item[data-target="home"]');
+
   // HM5: Run moved out of the Home quick actions (it lives in Train's Quick
   // start), so the module check drives that surface instead.
   ok(await page.locator('#homeQuickActions [data-action="start-empty-workout"]').isVisible(), 'Home offers the empty-workout shortcut');
@@ -74,10 +89,14 @@ try {
   await page.waitForSelector('#settingsPageHost .s-page');
   await page.locator('label.s-switch', { has: page.locator('input[data-setting-key="modules.running"]') }).click();
   await page.waitForFunction(() => document.documentElement.dataset.moduleRunning === 'off');
+  await page.locator('label.s-switch', { has: page.locator('input[data-setting-key="modules.recovery"]') }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.moduleRecovery === 'off');
 
   await page.click('#settingsPageHost .s-back');
   await page.waitForSelector('#settingsPageHost .s-home');
   await page.click('#settingsOverlay [data-action="close-settings"]');
+  await renderLoadWarning();
+  ok(!(await loadWarning.isVisible()), 'turning Recovery off removes the load-warning deep link');
   // The Train quick-start sheet is the running entry point now; turning the
   // module off must remove its Run/Walk offers.
   await page.click('.nav-item[data-target="workout"]');

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { safeCssColor } from '../js/util.js';
 import { celebrationContentHtml } from '../js/ui/celebration.js';
-import { renderProgramCard } from '../js/programs/program-card.js';
+import { planLinkRowHTML } from '../js/programs/plan-link-row.js';
 import { render1RMProgressionChart } from '../js/analytics/charts/strength-charts.js';
 import { buildExerciseCard, buildSetRow } from '../js/templates.js';
 import { liftTarget } from '../js/engine.js';
@@ -65,8 +65,8 @@ test('imported profile copy is escaped before celebration markup is built', () =
   assert.equal(html.includes('&lt;img'), true);
 });
 
-test('imported program card text and attribute values cannot create markup', () => {
-  const html = renderProgramCard({
+test('imported plan link text and attribute values cannot create markup', () => {
+  const html = planLinkRowHTML({
     id: `custom\" onmouseover=\"${HOSTILE}`,
     name: HOSTILE,
     category: HOSTILE,
@@ -78,7 +78,7 @@ test('imported program card text and attribute values cannot create markup', () 
   assert.equal(html.includes('url(https://invalid.example/x)'), false);
   assert.equal(html.includes('javascript:'), false);
   assert.match(html, /data-program-id="custom&quot;/);
-  assert.match(html, /#8b5cf6/);
+  assert.match(html, /var\(--accent-purple\)/);
 });
 
 test('imported lift name is escaped in the empty strength-chart state', () => {

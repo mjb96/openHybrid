@@ -17,7 +17,7 @@
 // destroyed the input's focus and caret.
 // =============================================================================
 import { escapeHtml } from '../util.js';
-import { equipmentLabel, countExercises } from './catalog.js';
+import { equipmentLabel } from './catalog.js';
 import { favouriteStarHTML } from './favourites.js';
 import { buildLibraryModel, LIBRARY_FILTERS } from './library-model.js';
 import { bestE1rmLabel } from './pr-label.js';
@@ -197,9 +197,4 @@ export function updateLibrary(container, state, filters, options = {}) {
       if (search instanceof HTMLElement) search.focus();
     }
   }
-}
-
-/** Export for the browser check's count assertion (same owner, no re-derivation). */
-export function libraryTotal() {
-  return countExercises();
 }

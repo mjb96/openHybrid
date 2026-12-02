@@ -201,10 +201,6 @@ try {
   }
 
   // ── Your plans (the home's own rows; the old My Plans tab is gone) ────────
-  const myTab = '#progLibraryTabs [data-action="lib-tab"][data-tab="my"]';
-  if (await page.evaluate((sel) => !!document.querySelector(sel), myTab)) {
-    await tap(myTab, 400);
-  }
   report.surfaces.myPlans = await measureSurface('#programLibraryScreen');
   report.surfaces.myPlans.detail = await page.evaluate(() => ({
     planRows: document.querySelectorAll('#progLibraryContent .plan-row').length,
@@ -216,8 +212,7 @@ try {
   }));
 
   // ── Plan page (open the active plan's page) ───────────────────────────────
-  await tap('[data-action="open-program-detail"][data-program-id="prog_audit"]', 600)
-    || await tap('.prog-card[data-program-id="prog_audit"]', 600);
+  await tap('[data-action="open-program-detail"][data-program-id="prog_audit"]', 600);
   report.surfaces.planPage = await measureSurface('#programDetailContent');
   report.surfaces.planPage.detail = await page.evaluate(() => {
     const cta = document.querySelector('#programDetailContent .detail-cta-btn');

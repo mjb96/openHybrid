@@ -47,6 +47,38 @@ try {
   ok(await page.$eval('#settingsPageHost .s-page__title', (el) => el.textContent.trim()) === 'Workout', 'deep link opens the Workout page');
   ok(await page.locator('#settingsPageHost [data-setting-key="restTimerEnabled"]').count() >= 1, 'deep link names the rest-timer row');
   ok(await page.evaluate(() => location.hash === '#/settings/workout/rest-timer'), 'deep-link hash is preserved');
+  await page.click('#settingsPageHost .s-back');
+  await page.waitForSelector('#settingsPageHost .s-home');
+  ok(await page.evaluate(() => location.hash === '#/settings'), 'cold deep link Back reaches Settings, not an unrelated history entry');
+  await page.click('#settingsRootHeader [data-action="close-settings"]');
+  await page.waitForFunction(() => !document.getElementById('settingsOverlay')?.classList.contains('active'));
+
+  // A contextual shortcut from Progress is one tap in and one tap out. Its
+  // Back label must match the actual origin in this document.
+  await page.click('.bottom-nav [data-target="analytics"]');
+  await page.click('#analytics-hub [data-action="open-settings"][data-page="once.units"]');
+  await page.waitForSelector('#settingsPageHost .s-page');
+  ok(await page.locator('#settingsPageHost .s-back').getAttribute('aria-label') === 'Back to Progress', 'contextual Settings names its origin');
+  await page.click('#settingsPageHost .s-back');
+  await page.waitForFunction(() => !document.getElementById('settingsOverlay')?.classList.contains('active'));
+  ok(await page.locator('#analytics-hub.active').isVisible(), 'contextual Back returns directly to Progress');
+  await page.click('#analytics-hub [data-action="open-settings"][data-page="once.units"]');
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('#settingsPageHost .s-page');
+  ok(await page.locator('#settingsPageHost .s-back').getAttribute('aria-label') === 'Back to Settings', 'refresh treats a leaf as a fresh deep link');
+  await page.click('#settingsPageHost .s-back');
+  await page.waitForSelector('#settingsPageHost .s-home');
+  await page.click('#settingsRootHeader [data-action="close-settings"]');
+
+  await page.click('.bottom-nav [data-target="home"]');
+  await page.click('#homeSettingsBtn');
+  await page.click('#settingsPageHost [data-action="open-settings-page"][data-context="training.workout"]');
+  await page.click('#settingsPageHost [data-action="open-settings-page"][data-context="training.timers"]');
+  await page.waitForSelector('#settingsPageHost .s-page');
+  ok(await page.locator('#settingsPageHost .s-back').getAttribute('aria-label') === 'Back to Workout', 'nested shortcut names the actual prior Settings page');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => location.hash === '#/settings/workout' && document.querySelector('#settingsPageHost .s-page__title')?.textContent === 'Workout');
+  ok(await page.locator('#settingsPageHost .s-page__title').textContent() === 'Workout', 'keyboard Back pops one Settings level');
 
   // Workout sheet round trip.
   await page.goto(base, { waitUntil: 'networkidle' });

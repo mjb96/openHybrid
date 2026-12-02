@@ -10,11 +10,10 @@
 // same files serve from a GitHub Pages sub-path, the Android asset origin and a
 // custom domain without a rebuild.
 //
-// This module exists for the two things that CANNOT be relative:
-//   • the crawler/social facts in index.html (<link rel="canonical">, og:url,
-//     og:image), which must be absolute, and
-//   • the "we have moved" card, which has to name the destination from the OLD
-//     origin — the one place the app has to know both addresses at once.
+// This build/test metadata owns the crawler/social facts in index.html
+// (<link rel="canonical">, og:url, og:image), which must be absolute. The old
+// Pages deployment is retired; the legacy host list is only a guard against
+// accidentally reintroducing that address into the shipped app.
 //
 // index.html carries the absolute tags as literal text because crawlers do not
 // run JavaScript; `tests/site_origin.test.js` fails if those literals and this
@@ -40,7 +39,7 @@ export const SITE_IMAGE_WIDTH = 1200;
 export const SITE_IMAGE_HEIGHT = 630;
 
 /**
- * Hostnames that serve a PREVIOUS address of this app. A browser keeps
+ * Hostnames that served a PREVIOUS address of this app. A browser keeps
  * localStorage, IndexedDB and the installed-PWA entry per origin, so training
  * logged here does not follow the domain and must be exported before the old
  * address stops answering.
@@ -50,18 +49,3 @@ export const SITE_IMAGE_HEIGHT = 630;
  * @type {ReadonlyArray<string>}
  */
 export const LEGACY_ORIGIN_HOSTS = Object.freeze(['mjb96.github.io']);
-
-/** @param {string} hostname */
-export function isLegacyOriginHost(hostname) {
-  const host = String(hostname || '').trim().toLowerCase();
-  return host !== '' && LEGACY_ORIGIN_HOSTS.includes(host);
-}
-
-/**
- * Absolute URL on the canonical origin.
- * @param {string} [path]
- */
-export function siteUrl(path = '/') {
-  const suffix = String(path || '/');
-  return `${SITE_ORIGIN}${suffix.startsWith('/') ? '' : '/'}${suffix}`;
-}

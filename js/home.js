@@ -497,8 +497,11 @@ function renderHomeInsight(model, state, options = {}) {
   } else {
     const nav = String(insight.nav || 'progress');
     if (nav === 'custom:fasting' && !moduleEnabled(state, 'fasting')) { hide(); return; }
-    if (nav.startsWith('recovery') && !moduleEnabled(state, 'recovery')) { hide(); return; }
-    text.textContent = insight.text;
+    const recoveryLink = nav.startsWith('recovery') || nav === 'training-status';
+    if (recoveryLink && !moduleEnabled(state, 'recovery')) { hide(); return; }
+    // The compatibility context opens Recovery & load → Stats; name the
+    // destination in the visible line so the tap never feels like a redirect.
+    text.textContent = nav === 'training-status' ? `${insight.text} See Recovery & load stats.` : insight.text;
     line.hidden = false;
     if (nav === 'custom:fasting') {
       line.setAttribute('data-action', 'open-fasting-detail');

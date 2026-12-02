@@ -10,7 +10,7 @@
 // written down:
 //   1. index.html's canonical / Open Graph / Twitter facts, because crawlers do
 //      not run JavaScript (so they are literal text, not imported);
-//   2. `js/site.js`, the runtime owner of the same values;
+//   2. `js/site.js`, the build/test owner of the same values;
 //   3. the generated social card.
 //
 // This test is the ratchet between them: the literals in index.html must agree
@@ -32,8 +32,6 @@ import {
   SITE_IMAGE_WIDTH,
   SITE_NAME,
   SITE_ORIGIN,
-  isLegacyOriginHost,
-  siteUrl,
 } from '../js/site.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -77,10 +75,7 @@ test('the canonical origin is a bare https origin', () => {
   assert.ok(SITE_ORIGIN.startsWith('https://'), 'the site must be served over HTTPS');
   assert.doesNotMatch(SITE_ORIGIN, /\/$/, 'SITE_ORIGIN must not carry a trailing slash');
   assert.doesNotMatch(SITE_ORIGIN, /\s/, 'SITE_ORIGIN must not contain whitespace');
-  assert.equal(siteUrl(), `${SITE_ORIGIN}/`);
-  assert.equal(siteUrl('x/y'), `${SITE_ORIGIN}/x/y`);
 });
-
 test('the description is a real description, not a keyword list', () => {
   assert.ok(SITE_DESCRIPTION.length >= 50, 'a description under 50 chars is truncated by search engines');
   assert.ok(SITE_DESCRIPTION.length <= 160, 'a description over 160 chars is truncated by search engines');
@@ -157,8 +152,8 @@ test('no shipped file uses a root-absolute asset URL', () => {
 });
 
 test('no shipped file still names the previous origin', () => {
-  // `js/site.js` is the ONE place allowed to name a retired origin — that is how
-  // the migration card recognises it — and even there a `github.io` string must
+  // `js/site.js` is the ONE place allowed to name a retired origin for the
+  // regression guard; even there a `github.io` string must
   // be a declared LEGACY_ORIGIN_HOSTS entry, never a stray URL.
   const declared = new Set(LEGACY_ORIGIN_HOSTS);
   const offenders = [];
@@ -171,18 +166,4 @@ test('no shipped file still names the previous origin', () => {
     }
   }
   assert.deepEqual(offenders, [], `the retired Pages origin is still referenced in:\n${offenders.join('\n')}`);
-});
-
-test('the legacy-origin guard is exact, case-insensitive and host-only', () => {
-  assert.deepEqual([...LEGACY_ORIGIN_HOSTS], ['mjb96.github.io']);
-  assert.equal(isLegacyOriginHost('mjb96.github.io'), true);
-  assert.equal(isLegacyOriginHost('  MJB96.GitHub.io '), true);
-  // The new origin, the Android asset origin and a local dev server are all
-  // "not legacy": the migration card must never appear there.
-  for (const host of ['openhybrid.app', 'www.openhybrid.app', 'appassets.androidplatform.net', 'localhost', '127.0.0.1', '']) {
-    assert.equal(isLegacyOriginHost(host), false, `${host} must not be treated as a legacy origin`);
-  }
-  // A lookalike host is not the legacy origin; substrings must never match.
-  assert.equal(isLegacyOriginHost('notmjb96.github.io'), false);
-  assert.equal(isLegacyOriginHost('mjb96.github.io.evil.example'), false);
 });

@@ -1,8 +1,9 @@
 # Theme colour audit — Phase A0
 
-**Status:** audit complete, **awaiting approval**. No product code, CSS, HTML or manifest was
-changed. This document is the input to Part A1 (token layer) and must be approved before any
-token, CSS or UI work starts.
+**Historical snapshot:** completed 25 Nov 2026, before the delivered semantic
+token layer. No product code was changed by this audit. Its source locations
+and proposed actions describe that build, not the current app; the current
+verification owns the theme ratchet.
 
 | Field | Value |
 |---|---|

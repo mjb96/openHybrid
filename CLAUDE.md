@@ -18,7 +18,7 @@ session.
 - `npm run typecheck` — tsc over jsconfig
 - `npm run smoke` — scripts/smoke.mjs (jsdom import + home render)
 - `npm run icons:gen` — regenerate PWA/Android icons from `assets/brand/icon.svg`
-- `npm run browser:verify` — 65 real-Chromium product checks from the one
+- `npm run browser:verify` — 66 real-Chromium product checks from the one
   inventory (`scripts/lib/browser-check-inventory.mjs`) through a parallel
   worker pool (3 workers by default; `-- --serial` for one-at-a-time debugging,
   `-- --concurrency=N` to pin workers, `-- --timeout=N` for the 180 s per-check
@@ -153,12 +153,19 @@ session.
   parent, module gate, alias, root/flow) and of every tap intent by category —
   navigate / sheet / dismiss / destructive / external / mutate.
   `tests/destination_registry.test.js` reads shipped source in both directions, so
-  an undeclared `data-action` fails (there are 375 today), as does a stale
+  an undeclared `data-action` fails (there are 374 today), as does a stale
   declaration, an unresolvable `data-context`/`data-target`/`data-page`, a missing
   owner file, a parent that is not a declared destination, or a destination no
   control reaches. Unreachable screens are pinned in `DECLARED_ORPHANS` (11) and
   that list may only shrink; a screen linking to itself is not an entry. A new
   screen declares its destination; a new control declares its intent.
+  `SHEET_ROOTS` observes the actual managed overlay identity. The bounded
+  `scripts/navigation-origins-browser-check.mjs` gate opens every live face
+  and screen; the longer `npm run tap:map` audit reports actual probes, disabled
+  controls, unclickable controls and origin failures separately. Never claim
+  an unprobed control succeeded. `tests/runtime_graph_hygiene.test.js` compares
+  first-party JS with the precache's reachable module graph and explicitly
+  classified build/test metadata, so retired renderers cannot linger unseen.
 - Exercise library (roadmap §25 / EX1): `js/exercises/library-model.js` is the pure
   browse model (count, page, near-miss suggestions) and `js/exercises/view-library.js`
   renders `#trainLibraryScreen`, a pushed face of Train reached from the Train
@@ -196,7 +203,7 @@ session.
   must compose these builders; Phase 4 switches the legacy cards to them.
 - Settings routing (§14.10, Phase 1): the Home header's 48px **gear** opens a
   full-screen Settings route; the avatar is gone. The route token is
-  `#/settings` (the `/settings` path cannot be refreshed on GitHub Pages or the
+  `#/settings` (the `/settings` path cannot be refreshed on a static host or the
   Android WebViewAssetLoader origin without a server rewrite), with
   `#/settings/profile` for Profile. Profile is reached ONLY from the profile
   card at the top of Settings; the old `open-profile` action and `#profile`
@@ -211,6 +218,9 @@ session.
   null. Search opens the exact setting, setting anchors survive refresh, and the
   active workout's gear opens a settings sheet that returns with the session
   intact. The bottom tab bar stays hidden throughout.
+  Settings history is scoped to the current document: its Back label names the
+  actual prior in-app screen/page; a refreshed deep link falls back to the
+  Settings root, and Android/keyboard Back use the same one-level action.
 - Saved activity editing: `js/workout/edit-saved.js` edits a finished strength
   workout through a lossless DRAFT (weights, reps, holds, carries, notes) or a
   run's distance/time/HR/notes. Cancel never touches stored state. Strength can
@@ -265,7 +275,7 @@ session.
   (`buildRoutineFromSession`) and returns a copyable week for
   `createOneOffStrengthSession` (`routineSourceWeek`). A routine is a reusable
   SESSION TEMPLATE, never a program: it must never enter `customPrograms`, resolve
-  through `getProgramById`/`resolveProgramForState`, render as a `.prog-card`, or
+  through `getProgramById`/`resolveProgramForState`, render as a plan row, or
   call `startProgramActivation`/`reseedActiveProgramIntoWeek`; it writes no
   `state.weeks`, `currentWeek` or `activeProgramId`. `prescriptions` is
   authoritative for sets/reps/load/rest while `days[].lifts` stays bare strings.
@@ -276,7 +286,7 @@ session.
   records `basis:'total'` so the pair is not re-read as one bell. Records carry
   `kind:'routine'`; `js/state/import-validate.js` bounds and repairs the library
   on import. History's action menu owns "Save as routine"; Plans → My Plans leads
-  with the routine list (`routine-card`, never `.prog-card`), where Start copies
+  with the routine list (`routine-card`, never `.plan-row`), where Start copies
   `routineSourceWeek` into a one-off `session:` week and Rename/Move/Delete
   (+Undo) live in the `•••` menu. Start is a real start: `startRoutine` marks the
   one-off `in_progress`, binds the session clock and opens the active cockpit

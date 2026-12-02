@@ -290,53 +290,6 @@ html[data-theme="light"] .active-prog-ring-track { stroke: rgba(0,0,0,0.10); }
   color: var(--text-sub);
 }
 
-/* Program card equipment label */
-.prog-card-equip {
-  color: var(--text-faint);
-  font-size: 0.65rem;
-}
-
-.hero-slide-overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to bottom, transparent 30%, rgba(0,0,0,0.75) 100%);
-}
-
-.hero-slide-icon {
-  position: absolute;
-  top: 14px;
-  right: 10px;
-  color: #fff;
-  opacity: 0.85;
-  filter: drop-shadow(0 2px 18px rgba(0,0,0,0.3));
-}
-.hero-slide-icon svg { width: 104px; height: 104px; display: block; }
-
-.hero-slide-content { position: relative; z-index: 1; }
-
-.hero-dot {
-  opacity: 0.4;
-}
-
-/* A 5×5 dot was a 25px² target — the smallest control in the app by an order of
-   magnitude. The dot stays 5px; `.hit-target` (css/styles.css) grows what the
-   finger hits to the full 44px height.
-   Horizontally it expands only to its own pitch (5px dot + 5px gap): three dots
-   sit 10px apart, so a 44px-wide hit area would overlap its neighbours and the
-   last dot would swallow the taps meant for the first two. A reachable 10×44 is
-   worth more than a nominal 44×44 that makes two of the three unhittable. */
-.hero-dot-btn {
-  width: 5px;
-  height: 5px;
-  --hit-w: 10px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--text) 30%, transparent);
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  transition: all 0.2s;
-}
-
 
 /* ── Collection Rows ───────────────────────────────────────────────────────── */
 
@@ -368,152 +321,6 @@ html[data-theme="light"] .active-prog-ring-track { stroke: rgba(0,0,0,0.10); }
   letter-spacing: -0.02em;
 }
 
-
-/* ── Card Scroll Row (horizontal) ──────────────────────────────────────────── */
-
-.card-scroll-row {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  padding-left: 1px;
-}
-
-.card-scroll-row::-webkit-scrollbar { display: none; }
-
-
-/* ── Program Cards ─────────────────────────────────────────────────────────── */
-
-.prog-card {
-  flex-shrink: 0;
-  border-radius: 14px;
-  overflow: hidden;
-  cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.15s;
-  border: 1.5px solid var(--border-subtle);
-}
-
-.prog-card:active { transform: scale(0.97); }
-
-/* Small card — for horizontal scroll rows */
-.prog-card--small {
-  width: 140px;
-}
-
-.prog-card--small .prog-card-cover {
-  height: 130px;
-  position: relative;
-}
-
-.prog-card--small .prog-card-info {
-  padding: 8px 10px;
-  background: var(--surface-1);
-}
-
-.prog-card--small .prog-card-name {
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: var(--text);
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  margin-bottom: 3px;
-}
-
-.prog-card--small .prog-card-meta {
-  font-size: 0.6rem;
-  color: var(--text-faint);
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  margin-bottom: 3px;
-}
-
-.prog-card--small .prog-card-diff {
-  font-size: 0.5rem;
-  letter-spacing: 2px;
-}
-
-/* Three-up recommendation tiles. At 390 the row is 358px wide, so each tile is
-   (358 - 2×8) / 3 ≈ 114px; at 320 it is ≈90px. Columns are minmax(0, 1fr) with
-   no min-width, which is what keeps the third tile inside the viewport. */
-.prog-tile-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  min-width: 0;
-}
-.prog-card--tile {
-  width: 100%;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  border-radius: 12px;
-}
-.prog-card--tile .prog-card-cover {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  flex: 0 0 auto;
-}
-.prog-card--tile .prog-card-info {
-  flex: 1 1 auto;
-  padding: 7px 8px 8px;
-  background: var(--surface-1);
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.prog-card--tile .prog-card-name {
-  font-size: 0.72rem;
-  font-weight: 800;
-  line-height: 1.15;
-  color: var(--text);
-  letter-spacing: -0.02em;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.prog-card--tile .prog-card-reason {
-  font-size: 0.56rem;
-  line-height: 1.25;
-  font-weight: 600;
-  color: var(--color-cyan);
-  margin: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.prog-card--tile .prog-card-glyph {
-  left: 6px;
-  right: auto;
-  bottom: 6px;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  color: color-mix(in srgb, var(--text) 94%, transparent);
-}
-.prog-card--tile .prog-card-glyph__svg { width: 44px; height: 44px; }
-.prog-card--tile .prog-card-bookmark {
-  top: 4px;
-  right: 4px;
-  width: var(--touch-target, 44px);
-  height: var(--touch-target, 44px);
-}
-/* At 320px a tile is ~90px wide; two 44px targets only fit if they sit flush to
-   opposite corners. At 390px the normal 4–6px insets have 26px of clearance. */
-@media (max-width: 340px) {
-  .prog-card--tile .prog-card-glyph { left: 0; bottom: 0; }
-  .prog-card--tile .prog-card-bookmark { top: 0; right: 0; }
-}
 
 /* What the recommendations were actually built on. An upgrading athlete never
    answered these — settings ship with hybrid/intermediate/full-gym and
@@ -570,210 +377,9 @@ html[data-theme="light"] .active-prog-ring-track { stroke: rgba(0,0,0,0.10); }
 }
 .prog-basis__btn:active { opacity: 0.75; }
 
-/* Why THIS athlete is seeing THIS programme. Only ever a true statement about
-   their own goal, level, kit or recent training — never a badge like "Staff
-   Pick", which says nothing about fit. */
-.prog-card-reason {
-  font-size: 0.6rem;
-  line-height: 1.3;
-  font-weight: 600;
-  color: var(--color-cyan);
-  margin-bottom: 4px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/* Large card — for grid views */
-.prog-card--large {
-  width: 100%;
-}
-
-.prog-card--large .prog-card-cover {
-  height: 120px;
-  position: relative;
-}
-
-.prog-card--large .prog-card-info {
-  padding: 10px 14px;
-  background: var(--surface-1);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.prog-card--large .prog-card-name {
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: var(--text);
-  letter-spacing: -0.02em;
-  flex: 1;
-  min-width: 0;
-}
-
-.prog-card--large .prog-card-meta {
-  font-size: 0.62rem;
-  color: var(--text-faint);
-  font-weight: 600;
-  margin-top: 2px;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.prog-card--large .prog-card-diff {
-  font-size: 0.52rem;
-  letter-spacing: 2px;
-  margin-top: 3px;
-}
-
-.prog-card--active {
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-}
-
-/* Card cover area */
-.prog-card-cover {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-/* Cover art: a large modality glyph watermark in the corner, not a centred
-   emoji — so the whole catalogue reads as one designed system. */
-.prog-card-glyph {
-  position: absolute;
-  right: -12px;
-  bottom: -16px;
-  color: color-mix(in srgb, var(--text) 90%, transparent);
-  pointer-events: none;
-  filter: drop-shadow(0 2px 14px rgba(0,0,0,0.28));
-}
-.prog-card-glyph__svg { width: 96px; height: 96px; display: block; }
-.prog-card--small .prog-card-glyph__svg { width: 84px; height: 84px; }
-
-.prog-card-badges {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.prog-badge {
-  font-size: 0.52rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  padding: 3px 7px;
-  border-radius: 4px;
-}
-
-.prog-badge--active {
-  background: color-mix(in srgb, var(--accent) 90%, transparent);
-  color: #fff;
-}
-
-.prog-badge--featured {
-  background: color-mix(in srgb, var(--warning) 90%, transparent);
-  color: #000;
-}
-
-.prog-badge--new {
-  background: color-mix(in srgb, var(--success) 90%, transparent);
-  color: #fff;
-}
-
-.prog-badge--wod {
-  background: rgba(124,58,237,0.9);
-  color: #fff;
-}
-
-.prog-card-rating {
-  position: absolute;
-  bottom: 7px;
-  right: 8px;
-  font-size: 0.6rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  background: rgba(0,0,0,0.4);
-  border-radius: 5px;
-  padding: 2px 6px;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
 .rating-star { color: var(--color-amber); }
 
-.rating-count {
-  font-weight: 500;
-  opacity: 0.75;
-}
-
-/* Coach / author attribution */
-.prog-card-author {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.62rem;
-  color: var(--text-sub);
-  margin-bottom: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.prog-card-author-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-
-/* Social proof row (athletes + completion rate) */
-.prog-card-stats {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.6rem;
-  color: var(--text-muted);
-  margin-bottom: 4px;
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
-
-.prog-card-sep {
-  opacity: 0.3;
-}
-
-.prog-card-category {
-  font-weight: 700;
-  /* The cover accent is chosen for a dark tile; inside the card's info strip a
-     pale programme accent (e.g. Mobility's light green) is unreadable on a
-     white card, so the label uses the semantic accent and the programme colour
-     survives as the decorative dot beside it. */
-  color: var(--accent-text);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.prog-card-cat-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-}
-
-
 /* ── Program Grid (filtered/search views) ──────────────────────────────────── */
-
-.program-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 
 .filtered-grid-header {
   display: flex;
@@ -1614,32 +1220,6 @@ html[data-theme="light"] .active-prog-continue-btn {
 }
 html[data-theme="light"] .active-prog-continue-btn:active {
   background: color-mix(in srgb, var(--accent) 18%, transparent) !important;
-}
-
-/* Program cards */
-html[data-theme="light"] .prog-card {
-  border-color: rgba(0,0,0,0.08) !important;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.07) !important;
-}
-html[data-theme="light"] .prog-card--small .prog-card-info,
-html[data-theme="light"] .prog-card--large .prog-card-info,
-html[data-theme="light"] .prog-card--tile .prog-card-info {
-  background: #ffffff !important;
-}
-html[data-theme="light"] .prog-card--small .prog-card-name,
-html[data-theme="light"] .prog-card--large .prog-card-name,
-html[data-theme="light"] .prog-card--tile .prog-card-name {
-  color: #0f172a !important;
-}
-html[data-theme="light"] .prog-card--small .prog-card-meta,
-html[data-theme="light"] .prog-card--large .prog-card-meta {
-  color: rgba(0,0,0,0.40) !important;
-}
-html[data-theme="light"] .prog-card--tile .prog-card-reason {
-  color: #0e7490;
-}
-html[data-theme="light"] .prog-card--active {
-  border-color: color-mix(in srgb, var(--accent) 35%, transparent) !important;
 }
 
 /* Collection row header */
@@ -2631,53 +2211,6 @@ html[data-theme="light"] .routine-folder-choice.is-current {
 
 
 /* =============================================================================
-   PROGRAM CARD — Bookmark button
-============================================================================= */
-.prog-card-cover { position: relative; }
-
-.prog-card-bookmark {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(0,0,0,0.45);
-  color: #fff;
-  font-size: 0.8rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background 0.15s, transform 0.12s;
-  z-index: 2;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  line-height: 1;
-  padding: 0;
-}
-
-.prog-card-bookmark:active { transform: scale(0.88); }
-.prog-card-bookmark.saved { background: color-mix(in srgb, var(--accent) 85%, transparent); }
-
-/* Completed card tint */
-.prog-card--completed .prog-card-cover::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--success) 12%, transparent);
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-.prog-badge--completed {
-  background: color-mix(in srgb, var(--success) 25%, transparent);
-  color: var(--color-green);
-  border-color: color-mix(in srgb, var(--success) 40%, transparent);
-}
-
-/* =============================================================================
    DETAIL PAGE — Bookmark & Completion
 ============================================================================= */
 .detail-back-actions {
@@ -2774,26 +2307,6 @@ html[data-theme="light"] .detail-bookmark-btn.saved {
 
 
 /* --------------------------------------------------------------------------
-   Program card hover — unified lift system
-   -------------------------------------------------------------------------- */
-
-.prog-card {
-  transition:
-    transform var(--duration-base, 0.22s) ease,
-    box-shadow var(--duration-base, 0.22s) ease;
-}
-
-.prog-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 14px 36px rgba(0,0,0,0.50);
-}
-
-.prog-card:active {
-  transform: scale(0.98);
-}
-
-
-/* --------------------------------------------------------------------------
    Filter chip — premium active state
    -------------------------------------------------------------------------- */
 
@@ -2885,7 +2398,6 @@ html[data-theme="light"] .prog-phase { background: rgba(0,0,0,0.02); }
 
 /* Core program-discovery targets (roadmap R11). Cards already exceed 44px;
    compact chips and icon actions need an explicit minimum target. */
-.prog-search-input-wrap,
 .filter-chip,
 .active-prog-continue-btn,
 .popular-search-chip,
@@ -2895,13 +2407,11 @@ html[data-theme="light"] .prog-phase { background: rgba(0,0,0,0.02); }
 .prog-tab,
 .wag-week-btn,
 .wag-week-reset,
-.wag-row--interactive,
-.prog-card-bookmark {
+.wag-row--interactive {
   min-height: var(--touch-target, 44px);
 }
 
 .detail-bookmark-btn,
-.prog-card-bookmark,
 .wag-week-btn {
   min-width: var(--touch-target, 44px);
   width: var(--touch-target, 44px);
