@@ -241,8 +241,22 @@ try {
   check(overflow <= 1, `the library overflows horizontally by ${overflow}px at 320`);
 
   // The page's bottom padding must clear the fixed nav, or the Create row can
-  // never be scrolled into reach.
-  await page.evaluate(() => { document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight; });
+  // never be scrolled into reach. Wait for the 320px layout before reading
+  // scrollHeight: a stale height scrolls to the old bottom and reads as a 2,000px
+  // miss when the runner is slow. Blur first: the row focused by Create is kept
+  // in view by the browser's resize scroll, which can pull the page back after
+  // the test scrolls.
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  await page.waitForTimeout(80);
+  await page.evaluate(() => new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      const root = document.scrollingElement;
+      root.scrollTop = root.scrollHeight;
+      requestAnimationFrame(resolve);
+    });
+  }));
   await page.waitForTimeout(140);
   const navClearance = await page.evaluate(() => {
     const create = document.querySelector('.el-custom-add-btn')?.getBoundingClientRect();
@@ -267,7 +281,17 @@ try {
   });
   check(zoomOverflow.page <= 1, `200% text: the library overflows horizontally by ${zoomOverflow.page}px`);
   check(zoomOverflow.overflows.length === 0, `200% text: controls leave the viewport (${zoomOverflow.overflows.join(', ')})`);
-  await page.evaluate(() => { document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight; });
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  await page.waitForTimeout(80);
+  await page.evaluate(() => new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      const root = document.scrollingElement;
+      root.scrollTop = root.scrollHeight;
+      requestAnimationFrame(resolve);
+    });
+  }));
   await page.waitForTimeout(140);
   const zoomNavClearance = await page.evaluate(() => {
     const create = document.querySelector('.el-custom-add-btn')?.getBoundingClientRect();
