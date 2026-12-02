@@ -65,7 +65,11 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Required real-browser checks (shard ${{ matrix.shard }}/3)
-        run: npm run browser:verify -- --shard=${{ matrix.shard }}/3 --report=browser-reports/shard-${{ matrix.shard }}.json
+        env:
+          # Keep the GitHub expression out of the shell snippet: Semgrep's
+          # action-workflow rules parse `run:` as Bash and choke on `${{ }}`.
+          SHARD: ${{ matrix.shard }}
+        run: npm run browser:verify -- --shard=${SHARD}/3 --report=browser-reports/shard-${SHARD}.json
 
       - name: Upload shard report
         if: always()
