@@ -45,6 +45,10 @@ let _previewCanvas = null;
 let _removePhoto = false;
 /** The date the photo slot currently describes. */
 let _photoDate = '';
+// A picked picture is decoded and downscaled asynchronously. Save must wait for
+// that work: on a slow device the athlete can tap Save before the change handler
+// has staged the blob, and the entry would otherwise look empty and stay open.
+let _photoPreparing = null;
 /** A token so a slow thumbnail never paints over a newer choice. */
 let _photoToken = 0;
 
@@ -102,14 +106,19 @@ async function onPhotoInputChange(event) {
   }
   try {
     // Decode + downscale NOW, once: the preview then shows exactly what will be
-    // stored, and Save does not encode the same picture a second time.
-    const prepared = await preparePhoto(file);
+    // stored, and Save does not encode the same picture a second time. The
+    // in-flight promise is published so Save can wait instead of racing it.
+    const preparing = preparePhoto(file);
+    _photoPreparing = preparing;
+    const prepared = await preparing;
     _pendingPrepared = { blob: prepared.blob, width: prepared.width, height: prepared.height };
     _previewCanvas = prepared.canvas;
     _removePhoto = false;
     paintPhotoSlot();
   } catch (error) {
     showToast(error instanceof Error ? error.message : 'That picture could not be read.', true);
+  } finally {
+    _photoPreparing = null;
   }
 }
 
@@ -412,6 +421,20 @@ export async function saveMeasurementsSheet() {
   if (date > todayKey()) {
     showToast('Choose today or an earlier date');
     return;
+  }
+  // A picture picked a moment ago may still be decoding. Save waits for it and
+  // adopts the prepared result itself, so it does not depend on which await
+  // continuation runs first.
+  if (_photoPreparing) {
+    try {
+      const prepared = await _photoPreparing;
+      if (prepared && !_pendingPrepared) {
+        _pendingPrepared = { blob: prepared.blob, width: prepared.width, height: prepared.height };
+        _previewCanvas = prepared.canvas;
+      }
+    } catch {
+      // `onPhotoInputChange` already explained the read failure.
+    }
   }
   const unit = measurementUnit(appState);
   const existing = measureEntryFor(appState, date);

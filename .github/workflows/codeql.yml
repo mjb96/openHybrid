@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # the analyzer reads its workflow run for status/telemetry
   security-events: write
 
 jobs:
