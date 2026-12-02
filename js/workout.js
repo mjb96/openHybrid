@@ -30,7 +30,9 @@ import { mountExerciseDragAndDropSystems } from './dragdrop.js';
 import { showToast, saveNewCustomExerciseToLibrary } from './state.js';
 import { escapeHtml, plural } from './util.js';
 import { buildEmptyWorkoutCard, buildSetRow, buildExerciseCard } from './templates.js';
-import { buildSessionOutline, outlineSummaryLine } from './workout/session-outline.js';
+import { buildSessionOutline, outlineSummaryLine, shortExerciseName } from './workout/session-outline.js';
+import { buildExerciseFocus } from './workout/exercise-focus.js';
+import { exerciseMediaThumbHTML } from './exercises/media.js';
 import { explainTarget } from './workout/target-why.js';
 import { plannedSetsForLift } from './workout/set-plan.js';
 import { addWarmupRamp, rampSetsFor } from './workout/warmup-ramp.js';
@@ -461,6 +463,26 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     historicalLineText = `Previous best: ${Math.round(Number(displayWeight(appState, loggerHistory.globalBestEstimated1RM)) || 0)}${wUnit} (estimated 1RM)`;
   }
 
+  // UX1: one focus block answers "what do I do next?" from the models that
+  // already own each answer — the engine's progression, the real previous
+  // session and the program prescription. It never derives a second load.
+  const focus = !isCompleted ? buildExerciseFocus({
+    progression: diagnostic.progression,
+    previous: priorPerformance ? {
+      weight: priorPerformance.weight,
+      reps: priorPerformance.reps,
+      sets: priorPerformance.workingSets?.length || 0,
+      dateLabel: _priorDateLabel(priorPerformance.date),
+    } : null,
+    target,
+    unit: wUnit,
+  }) : null;
+  const mediaThumb = exerciseMediaThumbHTML(displayLiftName);
+  const progress = {
+    done: (setsArr || []).filter(isCompletedSet).length,
+    total: (setsArr || []).length,
+  };
+
   const safeLiftName = escapeHtml(liftName);
   const displaySafeName = escapeHtml(displayLiftName);
 
@@ -571,7 +593,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       ? ({ time: 'Time', distance: 'Distance' }[/** @type {string} */ ([...rowModes][0])] || 'Reps')
       : 'Value';
     const targetWhy = explainTarget(diagnostic, { week: wk, sets: target.sets, reps: target.reps, hasVisibleHistory: !!historyPanelHTML });
-    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, plates, weightUnit: wUnit, weightColumnLabel });
+    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, plates, weightUnit: wUnit, weightColumnLabel, focus, mediaThumb, progress });
     // Free-text note and the private reference link both sit directly under the
     // history line. The note is DOM text (never HTML); the link is a real anchor
     // built through DOM APIs — neither value ever touches innerHTML.
@@ -663,6 +685,7 @@ function renderCockpitExerciseRail(loggedLiftsData, orderedNames, activeLift) {
     const isActive = name === activeLift;
     return `<button type="button" class="cockpit-exercise-rail__item${isActive ? ' is-active' : ''}${isDone ? ' is-done' : ''}" data-action="jump-to-exercise" data-liftname="${escapeHtml(name)}" aria-label="${escapeHtml(name)}: ${done} of ${sets.length} sets done" aria-current="${isActive ? 'step' : 'false'}">
       <span class="cockpit-exercise-rail__num">${index + 1}</span>
+      <span class="cockpit-exercise-rail__name">${escapeHtml(shortExerciseName(name))}</span>
       <span class="cockpit-exercise-rail__count">${done}/${sets.length}</span>
     </button>`;
   }).join('');
@@ -693,6 +716,15 @@ function refreshCockpitActiveStats() {
   const setsEl = document.getElementById('cockpitActiveSets');
   if (volEl) volEl.textContent = `${Math.round(fromCanonicalWeight(volume, unit) || 0).toLocaleString('en-AU')} ${unit}`;
   if (setsEl) setsEl.textContent = `${doneSets}/${totalSets}`;
+  const progress = document.getElementById('cockpitSessionProgress');
+  const progressFill = document.getElementById('cockpitSessionProgressFill');
+  if (progress) {
+    const pct = totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0;
+    progress.setAttribute('aria-valuemax', String(totalSets));
+    progress.setAttribute('aria-valuenow', String(doneSets));
+    progress.setAttribute('aria-valuetext', `${doneSets} of ${totalSets} sets complete`);
+    if (progressFill) progressFill.style.width = `${pct}%`;
+  }
   document.querySelectorAll('#cockpitExerciseRail .cockpit-exercise-rail__item').forEach((item) => {
     const name = item.getAttribute('data-liftname');
     const sets = logged[name] || [];
@@ -711,7 +743,26 @@ function refreshCockpitActiveStats() {
 export function scrollCockpitToActiveExercise() {
   const card = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)')
     || document.querySelector('#cockpitExercisesContainer .cockpit-exercise');
-  card?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  scrollCardUnderSticky(card);
+}
+
+/**
+ * Scroll one card to just below the sticky active-session band. The band grows
+ * when the session starts (stats + rail), and a fixed scroll-margin cut the
+ * exercise name off under it at 412px. Measuring the real band keeps the card
+ * identity visible at every width and text size.
+ * @param {Element|null} card
+ */
+function scrollCardUnderSticky(card) {
+  if (!card) return;
+  const sticky = document.querySelector('.cockpit-active-sticky');
+  const stickyHeight = sticky ? Math.max(0, sticky.getBoundingClientRect().height) : 0;
+  const top = window.scrollY + card.getBoundingClientRect().top - stickyHeight - 8;
+  try {
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  } catch (_) {
+    try { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch {}
+  }
 }
 
 export function renderWorkout() {
@@ -1022,8 +1073,13 @@ export function renderWorkout() {
     } else {
       const isCompleted = setsArr.length > 0 && setsArr.every(isCompletedSet);
       let isCollapsed = true;
-      if (previouslyExpandedLift === liftName) isCollapsed = false;
-      else if (isFirstAccordionField && !isCompleted) { isCollapsed = false; isFirstAccordionField = false; }
+      if (previouslyExpandedLift === liftName) {
+        isCollapsed = false;
+        // The previously open card OWNS the accordion. Without clearing the
+        // flag, a re-render (Start, a tick, a save) also opened the next
+        // uncompleted card — two expanded exercises at once.
+        isFirstAccordionField = false;
+      } else if (isFirstAccordionField && !isCompleted) { isCollapsed = false; isFirstAccordionField = false; }
 
       const card = _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedDay, appState, homeBlueprint, isCollapsed, null, null);
       if (card) exercisesContainer.appendChild(card);
@@ -1039,6 +1095,7 @@ export function renderWorkout() {
   } catch(e) { console.warn(e); }
 
   updateCockpitCoaching(appState, selectedDay, activeProgram);
+  try { refreshCardProgress(); refreshNextSetState(); } catch (e) { console.warn(e); }
 }
 
 // C4c — swipe left/right on the exercise list to move between workout days, a
@@ -1496,6 +1553,51 @@ export function logAllAtTarget(liftName) {
     if (_getState?.()?.settings?.haptics !== false) hapticSuccess();
     showToast(`Logged ${logged} set${logged > 1 ? 's' : ''} at target ✓`);
   }
+}
+
+// UX1: accept the visible suggestion for every still-blank working row. This is
+// deliberately NOT completion and NOT a second progression model: the values
+// come from the focus block the engine already rendered. Existing typed values
+// are never overwritten, so a deliberate override survives.
+export function applySuggestedLoad(liftName) {
+  const card = document.querySelector(`.cockpit-exercise[data-liftname="${(window.CSS && CSS.escape) ? CSS.escape(liftName) : liftName}"]`);
+  if (!card) return;
+  const useButton = card.querySelector('.cockpit-focus__use');
+  const status = card.querySelector('.cockpit-focus__status');
+  const weight = parseFloat(useButton?.getAttribute('data-suggest-weight') || '');
+  const reps = parseInt(useButton?.getAttribute('data-suggest-reps') || '', 10);
+  if (!Number.isFinite(weight) || weight <= 0) return;
+
+  let filled = 0;
+  let firstRow = null;
+  card.querySelectorAll('.cockpit-set-row').forEach((row) => {
+    if (row.classList.contains('is-complete') || row.classList.contains('type-warmup')) return;
+    if (!firstRow) firstRow = row;
+    const weightInput = row.querySelector('.input-weight-node');
+    const valueInput = _setValueInput(row);
+    const rowMode = row.getAttribute('data-set-mode') || SET_MODE.REPS;
+    let changed = false;
+    if (weightInput && !String(weightInput.value || '').trim()) {
+      weightInput.value = String(weight);
+      weightInput.dispatchEvent(new Event('input', { bubbles: true }));
+      changed = true;
+    }
+    if (valueInput && rowMode === SET_MODE.REPS && Number.isFinite(reps) && reps > 0
+      && !String(valueInput.value || '').trim()) {
+      valueInput.value = String(reps);
+      valueInput.dispatchEvent(new Event('input', { bubbles: true }));
+      changed = true;
+    }
+    if (changed) filled += 1;
+  });
+
+  if (status) {
+    status.hidden = false;
+    status.textContent = filled > 0
+      ? `Filled ${filled} ${plural(filled, 'set')} at ${weight}${_getState?.()?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg'}. Adjust anything before ticking.`
+      : 'Those sets already have values.';
+  }
+  firstRow?.querySelector('.input-weight-node')?.focus();
 }
 
 // Bring the latest exact exercise performance into the current draft without
@@ -2073,6 +2175,44 @@ export function refreshContextualRowActions() {
       .some((row) => !row.classList.contains('type-warmup') && row.querySelector('.gym-check')?.checked);
     card.classList.toggle('has-logged-work', logged);
   });
+  refreshCardProgress();
+}
+
+/**
+ * Keep the card's small progress count/bar in step with the tick without a
+ * re-render. Reads the live rows, so it can never disagree with the checkboxes
+ * the athlete sees.
+ */
+export function refreshCardProgress() {
+  document.querySelectorAll('.cockpit-exercise').forEach((card) => {
+    const rows = Array.from(card.querySelectorAll('.cockpit-set-row'));
+    const total = rows.length;
+    const done = rows.filter((row) => row.querySelector('.gym-check')?.checked).length;
+    const count = card.querySelector('.cockpit-ex-progress-count');
+    if (count) count.textContent = `${done}/${total}`;
+    const bar = card.querySelector('.cockpit-ex-progress-bar');
+    if (!bar) return;
+    const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+    bar.setAttribute('aria-valuemax', String(total));
+    bar.setAttribute('aria-valuenow', String(done));
+    const fill = bar.querySelector('.cockpit-ex-progress-bar__fill');
+    if (fill) fill.style.width = `${pct}%`;
+  });
+}
+
+/**
+ * Mark the first uncompleted row on each card as the next set. Purely
+ * presentational; completion remains the tick's decision.
+ */
+export function refreshNextSetState() {
+  document.querySelectorAll('.cockpit-exercise').forEach((card) => {
+    let marked = false;
+    card.querySelectorAll('.cockpit-set-row').forEach((row) => {
+      const isNext = !marked && !row.querySelector('.gym-check')?.checked;
+      row.classList.toggle('is-next', isNext);
+      if (isNext) marked = true;
+    });
+  });
 }
 
 /**
@@ -2104,6 +2244,7 @@ export function evaluateAccordionAutoFlowTransitions() {
   try { refreshSessionOutline(); } catch (e) { console.warn(e); }
   try { refreshContextualRowActions(); } catch (e) { console.warn(e); }
   try { refreshSupersetGroupProgress(); } catch (e) { console.warn(e); }
+  try { refreshNextSetState(); } catch (e) { console.warn(e); }
 
   const expandedCard = document.querySelector('.cockpit-exercise:not(.collapsed)');
   if (!expandedCard) return;
@@ -2311,7 +2452,8 @@ export function jumpToExercise(liftName) {
   card.classList.remove('collapsed');
   try { moveRestTimerToActiveExercise(); } catch (e) { console.warn(e); }
   try { refreshSessionOutline(); } catch (e) { console.warn(e); }
-  try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+  try { refreshNextSetState(); } catch (e) { console.warn(e); }
+  scrollCardUnderSticky(card);
 }
 
 export function toggleAccordionManual(elementNode) {
@@ -2647,6 +2789,7 @@ document.addEventListener('click', (e) => {
 
   if (action === 'log-all-target') logAllAtTarget(liftName);
   else if (action === 'use-previous-values') usePreviousValues(liftName);
+  else if (action === 'apply-suggested-load') applySuggestedLoad(liftName);
   else if (action === 'append-set') appendCustomSetRow(target, liftName);
   else if (action === 'append-warmup-set') appendWarmupSetRow(target, liftName);
   else if (action === 'append-drop-set') appendDropSetRow(target, liftName);

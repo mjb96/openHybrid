@@ -94,3 +94,21 @@ export function outlineSummaryLine(outline) {
   if (outline.setsDone === 0) return `${outline.setsTotal} set${outline.setsTotal === 1 ? '' : 's'} to go.`;
   return `${outline.setsRemaining} set${outline.setsRemaining === 1 ? '' : 's'} left · ${outline.exercisesDone} of ${outline.exercisesTotal} exercises done`;
 }
+
+const EQUIPMENT_WORDS = /^(barbell|dumbbell|dumbbells|cable|machine|band|banded|bodyweight|weighted|ez-bar|kettlebell|standing|seated|lying)$/i;
+
+/**
+ * A short, recognisable rail label. Equipment prefixes are dropped first, so
+ * "Barbell Bench Press" and "Barbell Row" do not both read "Barbell …". The
+ * full stored name stays the accessible name on the rail button; this is only
+ * the visible word.
+ * @param {string} name
+ * @returns {string}
+ */
+export function shortExerciseName(name) {
+  const cleaned = String(name || '').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  const words = cleaned.split(' ');
+  const meaningful = words.filter((word) => !EQUIPMENT_WORDS.test(word));
+  return (meaningful.length ? meaningful : words).slice(0, 3).join(' ');
+}

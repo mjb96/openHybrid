@@ -200,8 +200,9 @@ test('per-side plate breakdown is not rendered in the workout logger', () => {
     plates: '25 + 1.25 / side',
   });
   assert.doesNotMatch(html, /per side|\/ side|cct-plates|🍩/i);
-  assert.match(html, /Suggested next · this program run/);
-  assert.match(html, /<b>72\.5kg × 5 reps<\/b>/);
+  assert.match(html, /Next set/);
+  assert.match(html, /72\.5kg × 5 reps/);
+  assert.match(html, /Use 72\.5kg/);
 });
 
 test('logger uses a neutral progress check instead of branding a plateau', () => {

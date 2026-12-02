@@ -70,6 +70,7 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/strength-volume-browser-check.mjs', seconds: 19.5 },
   { script: 'scripts/train-landing-browser-check.mjs', seconds: 39.5 },
   { script: 'scripts/session-outline-browser-check.mjs', seconds: 26.7 },
+  { script: 'scripts/ux-active-workout-browser-check.mjs', seconds: 52.2 },
   { script: 'scripts/set-row-browser-check.mjs', seconds: 108.3 },
   { script: 'scripts/tap-audit-browser-check.mjs', seconds: 45.7 },
   // New check, measured locally (36.4 s); refresh the weight after its first CI run.
