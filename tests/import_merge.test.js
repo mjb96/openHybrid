@@ -21,6 +21,7 @@ import {
   mergeStates,
   replacementReport,
   runSessionIdentity,
+  withImportDrops,
   weekHasContent,
 } from '../js/state/import-merge.js';
 
@@ -386,6 +387,11 @@ test('result lines never claim success when the file changed nothing', () => {
   assert.match(lines.join(' '), /Nothing changed/);
 });
 
+test('result lines describe repaired records as well as unreadable records', () => {
+  const lines = importResultLines({ totals: { added: 1, updated: 0, skipped: 0, failed: 2 } });
+  assert.match(lines.join(' '), /2 records could not be read or needed repair/);
+});
+
 test('the error log is empty when nothing was dropped and complete when it was', () => {
   assert.equal(buildImportErrorLog({ dropped: [] }), '');
   const log = buildImportErrorLog({
@@ -394,6 +400,17 @@ test('the error log is empty when nothing was dropped and complete when it was',
   assert.match(log, /^# openHybrid import log/);
   assert.match(log, /"routine","rtn_bad","invalid routine shape"/);
   assert.match(log, /# file: x\.json/);
+});
+
+test('route repair summaries contribute their full count and count in the error log', () => {
+  const base = replacementReport({ currentWeek: '1', weeks: {} });
+  const report = withImportDrops(base, [
+    { kind: 'route', id: '', reason: 'Additional GPS route issues omitted from this log', count: 4 },
+  ]);
+  assert.equal(report.totals.failed, 4);
+  const log = buildImportErrorLog(report);
+  assert.match(log, /# records not applied or repaired: 4/);
+  assert.match(log, /Additional GPS route issues omitted from this log \(4 records\)/);
 });
 
 test('replacementReport counts every record the file adopts', () => {

@@ -111,6 +111,7 @@ const readBanner = () => {
     title: card.querySelector('.active-prog-next-title')?.textContent?.trim() || '',
     status: card.querySelector('.active-prog-next-status')?.textContent?.trim() || '',
     ringLabel: card.querySelector('.active-prog-progress-ring')?.getAttribute('aria-label') || '',
+    ringCaption: card.querySelector('.active-prog-progress-caption')?.textContent?.trim() || '',
     action: btn?.getAttribute('data-action') || '',
     actionDay: btn?.getAttribute('data-day') || '',
     actionLabel: btn?.textContent?.trim() || '',
@@ -141,6 +142,7 @@ try {
     if (!/Week 3 of 8/.test(b.meta)) failures.push(`the current week must lead, got "${b.meta}"`);
     if (!/0 of 3 sessions finished this week/.test(b.meta)) failures.push(`this week's real progress is missing, got "${b.meta}"`);
     if (b.pctOccurrences !== 1) failures.push(`the plan percentage is printed ${b.pctOccurrences} times, not once`);
+    if (b.ringCaption !== 'Plan') failures.push(`the ring has no visible plan-scope label: "${b.ringCaption}"`);
     if (!/weeks finished/.test(b.ringLabel)) failures.push(`the progress ring has no stated basis: "${b.ringLabel}"`);
     if (errors.length) failures.push(`untouched: browser errors: ${errors.join(' | ')}`);
     await context.close();
@@ -275,6 +277,47 @@ try {
     if (visible.actionHeight < 44) failures.push(`${width}px/${theme}: action at ${visible.actionHeight}px, under 44px`);
     if (b.pctOccurrences !== 1) failures.push(`${width}px/${theme}: percentage printed ${b.pctOccurrences} times`);
     if (errors.length) failures.push(`${width}px/${theme}: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // The visible scope label stays attached to the ring at the narrowest
+  // viewport when the athlete enlarges app text.
+  {
+    const { context, page, errors } = await plans({}, { width: 320 });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const zoom = await page.evaluate(() => {
+      const card = document.querySelector('.active-prog-card');
+      const left = document.querySelector('.active-prog-left')?.getBoundingClientRect();
+      const wrap = document.querySelector('.active-prog-progress-wrap')?.getBoundingClientRect();
+      const ring = document.querySelector('.active-prog-progress-ring')?.getBoundingClientRect();
+      const captionEl = document.querySelector('.active-prog-progress-caption');
+      const caption = captionEl?.getBoundingClientRect();
+      const arrow = document.querySelector('.active-prog-arrow')?.getBoundingClientRect();
+      return {
+        caption: captionEl?.textContent?.trim() || '',
+        leftRight: left?.right || 0,
+        wrapLeft: wrap?.left || 0,
+        wrapRight: wrap?.right || 0,
+        ringBottom: ring?.bottom || 0,
+        captionTop: caption?.top || 0,
+        captionLeft: caption?.left || 0,
+        captionRight: caption?.right || 0,
+        ringLeft: ring?.left || 0,
+        ringRight: ring?.right || 0,
+        arrowLeft: arrow?.left || 0,
+        cardRight: card?.getBoundingClientRect().right || 0,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    });
+    console.log('320px/200% text:', JSON.stringify(zoom));
+    if (zoom.caption !== 'Plan') failures.push('the 200% card lost its visible Plan label');
+    if (zoom.captionLeft < zoom.ringLeft - 1 || zoom.captionRight > zoom.ringRight + 1 || zoom.captionTop < zoom.ringBottom - 1) {
+      failures.push('the Plan label collides with or escapes the progress ring');
+    }
+    if (zoom.leftRight > zoom.wrapLeft + 1) failures.push('the active-plan text overlaps the plan progress indicator');
+    if (zoom.wrapRight > zoom.cardRight + 1 || zoom.arrowLeft < zoom.wrapRight) failures.push('the progress indicator collides with the card edge or arrow');
+    if (zoom.overflow) failures.push('320px/200% text: horizontal overflow on the Plans landing');
+    if (errors.length) failures.push(`320px/200% text: browser errors: ${errors.join(' | ')}`);
     await context.close();
   }
 } finally {

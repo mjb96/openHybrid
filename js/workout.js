@@ -2739,8 +2739,13 @@ function syncNextRowGhost(row) {
   const rows = Array.from(card.querySelectorAll('.cockpit-set-row'));
   const index = rows.indexOf(row);
   if (index < 0) return;
-  const weight = row.querySelector('.input-weight-node')?.value?.trim() || '';
-  const reps = row.querySelector('.input-reps-node')?.value?.trim() || '';
+  const rawWeight = row.querySelector('.input-weight-node')?.value?.trim() || '';
+  const numericWeight = rawWeight ? Number(rawWeight) : NaN;
+  const weight = Number.isFinite(numericWeight) && numericWeight >= 0 ? rawWeight : '';
+  const rawReps = row.querySelector('.input-reps-node')?.value?.trim() || '';
+  const numericReps = rawReps ? Number(rawReps) : NaN;
+  const reps = Number.isFinite(numericReps) && Number.isInteger(numericReps) && numericReps >= 1
+    ? rawReps : '';
   if (!weight && !reps) return;
   for (let i = index + 1; i < rows.length; i++) {
     const next = rows[i];

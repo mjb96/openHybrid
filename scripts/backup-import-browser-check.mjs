@@ -184,7 +184,49 @@ try {
     await context.close();
   }
 
-  // ── 3. Cancel writes nothing ─────────────────────────────────────────────
+  // ── 3. Route repairs are reported; future envelope formats are refused ───
+  {
+    const { context, page } = await newPage(localState());
+    const backup = {
+      format: 'openhybrid-export',
+      version: 4,
+      schemaVersion: 18,
+      state: localState(),
+      routeRecords: [
+        { id: 'route:bad', sessionId: 'wrong', week: '1', day: 'mon', coordinates: [[1, 2], [3, 4]] },
+      ],
+      routes: { 'invalid key': [[1, 2], [3, 4]] },
+    };
+    await page.setInputFiles('#settingsImportFile', {
+      name: 'routes-needing-repair.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
+    });
+    await page.waitForSelector('#importSheet.active', { timeout: 10000 });
+    ok(/2 records need repair/.test(await page.locator('#importSheetBody').innerText()), 'the preview warns about route repairs before applying the file');
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const outcome = await page.locator('#importSheet').innerText();
+    ok(/2 records could not be read or needed repair/.test(outcome), 'route repair failures are described in the import result');
+    ok(/needed repair/.test(outcome), 'the outcome explains that a record needed repair');
+    ok(await page.locator('#importErrorLogBtn').count() === 1, 'route repairs offer the error log');
+    ok((await readStored(page)).settings.name === 'Local Athlete', 'route repair leaves current settings intact in Merge mode');
+    await context.close();
+  }
+  {
+    const { context, page } = await newPage(localState());
+    const future = {
+      format: 'openhybrid-export', version: 99, schemaVersion: 18,
+      state: localState(), routeRecords: [], routes: {},
+    };
+    await page.setInputFiles('#settingsImportFile', {
+      name: 'future-format.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(future)),
+    });
+    await page.waitForFunction(() => /newer export format/i.test(document.getElementById('sysToast')?.innerText || ''));
+    ok(await page.locator('#importSheet.active').count() === 0, 'an unknown newer envelope opens no import sheet');
+    ok((await readStored(page)).settings.name === 'Local Athlete', 'refusing a newer envelope preserves stored data');
+    await context.close();
+  }
+
+  // ── 4. Cancel writes nothing ─────────────────────────────────────────────
   {
     const { context, page } = await newPage(localState());
     const before = JSON.stringify(await readStored(page));
@@ -197,7 +239,7 @@ try {
     await context.close();
   }
 
-  // ── 4. Replace is guarded and adopts the file ─────────────────────────────
+  // ── 5. Replace is guarded and adopts the file ─────────────────────────────
   {
     const { context, page } = await newPage(localState('light'));
     await page.setInputFiles('#settingsImportFile', SAMPLE);
@@ -216,7 +258,7 @@ try {
     await context.close();
   }
 
-  // ── 5. Corrupt JSON is refused with a message and no sheet ────────────────
+  // ── 6. Corrupt JSON is refused with a message and no sheet ────────────────
   {
     const { context, page } = await newPage(localState());
     await page.setInputFiles('#settingsImportFile', {
@@ -229,7 +271,7 @@ try {
     await context.close();
   }
 
-  // ── 6. Layout at 320 in light mode, 44px controls ─────────────────────────
+  // ── 7. Layout at 320 in light mode, 44px controls ─────────────────────────
   {
     const { context, page } = await newPage(localState('light'), { width: 320, theme: 'light' });
     await page.setInputFiles('#settingsImportFile', SAMPLE);

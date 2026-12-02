@@ -341,9 +341,10 @@ session.
   `dailyLoadBreakdownTimeline` (the one dated reader in
   `js/metrics/training-load.js`) into Monday-based calendar weeks and classifies
   the strength/endurance share (balanced 40–60%, `status` + `trend`). The
-  currency is sRPE when the athlete records RPE, and TRAINING MINUTES when they
-  do not — logging never forces an RPE, so a normal lifter would otherwise see
-  "no load". `basis` is `'srpe' | 'minutes' | 'none'` and the card says "Split by
+  currency is sRPE only when every timed non-walk session in the comparison
+  window (five weeks by default) has RPE; if any is unrated, the whole window
+  uses TRAINING MINUTES so the split cannot silently drop a session. `basis` is
+  `'srpe' | 'minutes' | 'none'` and the card says "Split by
   training time" for the fallback; minutes are measured (`gymStats.time` + run
   durations), never invented effort. Working sets with neither RPE nor a
   duration return `unmeasured-strength`, never `no-data`. The trend is
@@ -1200,8 +1201,9 @@ server works.
   `data-action="download-import-backup"`), which wraps the rolling
   `…_state_backup` key into the current envelope.
   Validation has TWO jobs, deliberately separate. It REFUSES only what cannot be
-  a backup or must never be adopted: a non-object, a reserved (`__proto__`) key,
-  no `currentWeek`, no `weeks` map, a newer schema, an oversized file.
+  a backup or must never be adopted: a non-object, a reserved (`__proto__`,
+  `constructor`, `prototype`) key at any nesting depth, no `currentWeek`, no
+  `weeks` map, a newer schema or export-envelope version, an oversized file.
   Everything else is REPAIRED record by record and reported
   (`repairImportedState`): a week that is not an object, a day that is not a lift
   map, a lift whose sets are not a list, a set that is not an object, a
@@ -1211,7 +1213,11 @@ server works.
   drop is counted as `failed`, listed in the error log, and the rest of the file
   imports — an athlete's only backup must not be refused because one row
   predates today's writer. An EMPTY `weeks` map is a valid state (a fresh
-  device's export) and no longer refused as unrecognised.
+  device's export) and no longer refused as unrecognised. Route sanitization is
+  also repairable: malformed route records/points are omitted with bounded
+  issue details, and their weighted count appears in the preview, result and
+  downloadable error log. A future export-envelope version is refused before
+  the import sheet opens, with an update message.
   The picker is deliberately WIDE: `accept=".json,application/json,
   application/octet-stream,text/plain"` in `js/settings/render.js`,
   `index.html` and Android `FileChooserTypes.kt`, because OEM document providers

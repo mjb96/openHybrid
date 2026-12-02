@@ -421,13 +421,24 @@ try {
     const hero = await p.evaluate(() => {
       const toggle = document.querySelector('.history-view-toggle')?.getBoundingClientRect();
       const hero = document.querySelector('.activity-history-hero')?.getBoundingClientRect();
+      const search = document.getElementById('historySearchInput');
+      const searchStyle = search ? getComputedStyle(search) : null;
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      if (context && searchStyle) context.font = searchStyle.font;
+      const placeholderWidth = context && search ? context.measureText(search.placeholder).width : Infinity;
       return {
         toggleRight: toggle?.right || 0,
         heroRight: hero?.right || 0,
+        placeholder: search?.placeholder || '',
+        placeholderWidth,
+        searchWidth: search?.clientWidth || 0,
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     });
     check(hero.toggleRight <= hero.heroRight + 1, '200% view toggle escapes the hero card');
+    check(hero.placeholder === 'Search history', '200% History uses the shortened search hint');
+    check(hero.placeholderWidth < hero.searchWidth, `200% search hint does not fit (${hero.placeholderWidth.toFixed(1)}px in ${hero.searchWidth}px)`);
     check(!hero.overflow, '200% History has horizontal page overflow');
     await p.click('.activity-history-row:has-text("Push A")');
     await p.waitForSelector('.recap-actions');

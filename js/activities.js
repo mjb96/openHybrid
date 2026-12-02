@@ -365,7 +365,7 @@ function renderList() {
 
   const search = `<label class="history-search">
     <span aria-hidden="true">⌕</span>
-    <input id="historySearchInput" type="search" value="${esc(_search)}" placeholder="Search workouts, runs, exercises" autocomplete="off">
+    <input id="historySearchInput" type="search" value="${esc(_search)}" placeholder="Search history" autocomplete="off">
   </label>`;
 
   const body = _view === 'calendar'

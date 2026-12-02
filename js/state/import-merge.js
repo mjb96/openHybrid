@@ -752,17 +752,21 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
  * sheet must count as failed and the error log must list.
  *
  * @param {any} report
- * @param {Array<{kind:string,id:string,reason:string}>} extra
+ * @param {Array<{kind:string,id:string,reason:string,count?:number}>} extra
  */
 export function withImportDrops(report, extra) {
   const list = Array.isArray(extra) ? extra.filter(Boolean) : [];
   if (!list.length) return report;
+  const failed = list.reduce((sum, entry) => {
+    const count = Number(entry.count);
+    return sum + (Number.isInteger(count) && count > 0 ? count : 1);
+  }, 0);
   return {
     ...report,
     dropped: [...list, ...(Array.isArray(report?.dropped) ? report.dropped : [])],
     totals: {
       ...(report?.totals || { added: 0, updated: 0, skipped: 0 }),
-      failed: (Number(report?.totals?.failed) || 0) + list.length,
+      failed: (Number(report?.totals?.failed) || 0) + failed,
     },
   };
 }
@@ -858,7 +862,7 @@ export function importResultLines(report) {
   const t = report?.totals || { added: 0, updated: 0, skipped: 0, failed: 0 };
   const lines = [
     `${plural(t.added, 'record added', 'records added')} · ${plural(t.updated, 'updated', 'updated')}`,
-    `${plural(t.skipped, 'already present', 'already present')} · ${plural(t.failed, 'could not be read', 'could not be read')}`,
+    `${plural(t.skipped, 'already present', 'already present')} · ${plural(t.failed, 'record could not be read or needed repair', 'records could not be read or needed repair')}`,
   ];
   if (t.added === 0 && t.updated === 0) {
     lines.push('Nothing changed — this file is already in your data.');
@@ -868,20 +872,28 @@ export function importResultLines(report) {
 
 /**
  * A downloadable plain-text error log. Empty string when nothing failed.
- * @param {{ dropped: Array<{ kind:string,id:string,reason:string }> }} report
+ * @param {{ dropped: Array<{ kind:string,id:string,reason:string,count?:number }> }} report
  * @param {{ fileName?: string, at?: string }} [meta]
  */
 export function buildImportErrorLog(report, meta = {}) {
   const dropped = Array.isArray(report?.dropped) ? report.dropped : [];
   if (!dropped.length) return '';
+  const count = dropped.reduce((sum, entry) => {
+    const entryCount = Number(entry.count);
+    return sum + (Number.isInteger(entryCount) && entryCount > 0 ? entryCount : 1);
+  }, 0);
   const header = [
     '# openHybrid import log',
     `# date: ${meta.at || new Date().toISOString()}`,
     meta.fileName ? `# file: ${meta.fileName}` : '',
-    `# records not applied: ${dropped.length}`,
+    `# records not applied or repaired: ${count}`,
     'kind,id,reason',
   ].filter(Boolean);
-  const rows = dropped.map((entry) => [entry.kind, entry.id, entry.reason]
+  const rows = dropped.map((entry) => [
+    entry.kind,
+    entry.id,
+    Number(entry.count) > 1 ? `${entry.reason} (${entry.count} records)` : entry.reason,
+  ]
     .map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(','));
   return `${header.join('\n')}\n${rows.join('\n')}\n`;
 }

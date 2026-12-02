@@ -157,7 +157,10 @@ Method disclosure
 
 Hevy's centrepiece is *sets per muscle*. Ours has to be **Balance**, because a strength-only chart cannot describe a hybrid athlete:
 
-- Strength load and endurance load on the same axis, using the existing `buildHybridBalance` currency — **sRPE when the athlete records RPE, training minutes when they do not** — labelled with which one it is.
+- Strength load and endurance load on the same axis, using the existing
+  `buildHybridBalance` currency — **sRPE when every timed non-walk session in
+  the comparison window has RPE; training minutes if any timed session is
+  unrated** — labelled with which one it is.
 - The 5-week pace-matched trend, so "this week looks light" is answered against the same weekdays, not a full week.
 - Muscle distribution underneath, so "the mix" means both *between modalities* and *across muscles*.
 

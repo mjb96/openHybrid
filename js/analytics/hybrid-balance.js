@@ -6,9 +6,11 @@
 //
 // A hybrid athlete needs one answer Home cannot currently give: is this week's
 // work split across both disciplines? Tonnage (kg) and distance (km) cannot be
-// added, so the only honest cross-modal currency is sRPE — RPE × minutes. That
-// day formula already has ONE owner (js/metrics/training-load.js); this module
-// only buckets it into the athlete's calendar weeks and classifies the split.
+// added, so the cross-modal currency is sRPE — RPE × minutes — when all timed
+// sessions in the comparison window have RPE. If any timed training lacks RPE,
+// the whole window uses measured training minutes so no session disappears.
+// The day formula already has ONE owner (js/metrics/training-load.js); this
+// module only buckets it into the athlete's calendar weeks and classifies it.
 //
 // It never reads `state.currentWeek`: a training WEEK is not a calendar week.
 // Archived activations and one-off sessions count through the canonical dated
@@ -151,12 +153,11 @@ export function buildHybridBalance(state, options = {}) {
   const timeline = dailyLoadBreakdownTimeline(state, { throughDate: today, tz, index });
 
   /**
-   * Two currencies, one decision. sRPE is the physiological currency, but it
-   * needs an RPE — optional when logging — so a lifter who never rates effort
-   * has real sessions with ZERO load. Minutes are the fallback: the time they
-   * actually trained. The chosen basis is reported so the card can say which.
+   * Track both currencies and the timed sessions missing RPE. RPE is optional
+   * when logging, so mixing rated sRPE with zero-load unrated sessions would
+   * undercount one side. Minutes are a comparable basis for the whole window.
    *
-   * @type {Map<string, {loadS:number[], loadE:number[], minS:number[], minE:number[]}>}
+   * @type {Map<string, {loadS:number[], loadE:number[], minS:number[], minE:number[], unratedS:number[], unratedE:number[]}>}
    */
   const buckets = new Map();
   for (const row of timeline) {
@@ -169,6 +170,8 @@ export function buildHybridBalance(state, options = {}) {
       loadE: new Array(DAYS_PER_WEEK).fill(0),
       minS: new Array(DAYS_PER_WEEK).fill(0),
       minE: new Array(DAYS_PER_WEEK).fill(0),
+      unratedS: new Array(DAYS_PER_WEEK).fill(0),
+      unratedE: new Array(DAYS_PER_WEEK).fill(0),
     };
     bucket.loadS[offset] += row.strength;
     // Walks are excluded from the split (§7.2): on the minutes fallback an
@@ -177,6 +180,8 @@ export function buildHybridBalance(state, options = {}) {
     bucket.loadE[offset] += Math.max(0, row.endurance - (row.walkLoad || 0));
     bucket.minS[offset] += row.strengthMin || 0;
     bucket.minE[offset] += Math.max(0, (row.enduranceMin || 0) - (row.walkMin || 0));
+    bucket.unratedS[offset] += row.unratedStrengthMin || 0;
+    bucket.unratedE[offset] += row.unratedEnduranceMin || 0;
     buckets.set(start, bucket);
   }
 
@@ -185,11 +190,13 @@ export function buildHybridBalance(state, options = {}) {
   const raw = [];
   for (let i = 0; i < windowWeeks; i++) {
     const weekStart = addDaysISO(firstWeekStart, i * DAYS_PER_WEEK);
-    const bucket = buckets.get(weekStart) || { loadS: [], loadE: [], minS: [], minE: [] };
+    const bucket = buckets.get(weekStart) || { loadS: [], loadE: [], minS: [], minE: [], unratedS: [], unratedE: [] };
     const strengthLoad = sum(bucket.loadS);
     const enduranceLoad = sum(bucket.loadE);
     const strengthMin = sum(bucket.minS);
     const enduranceMin = sum(bucket.minE);
+    const unratedStrengthMin = sum(bucket.unratedS);
+    const unratedEnduranceMin = sum(bucket.unratedE);
     raw.push({
       weekStart,
       weekEnd: addDaysISO(weekStart, DAYS_PER_WEEK - 1),
@@ -198,6 +205,8 @@ export function buildHybridBalance(state, options = {}) {
       enduranceLoad,
       strengthMin,
       enduranceMin,
+      unratedStrengthMin,
+      unratedEnduranceMin,
       loadByDay: new Array(DAYS_PER_WEEK).fill(0)
         .map((_, day) => (bucket.loadS[day] || 0) + (bucket.loadE[day] || 0)),
       minByDay: new Array(DAYS_PER_WEEK).fill(0)
@@ -210,7 +219,10 @@ export function buildHybridBalance(state, options = {}) {
 
   const weekTotal = (week, key) => week.strengthLoad + week.enduranceLoad;
   let basis = 'none';
-  if (weekTotal(current) > 0) basis = 'srpe';
+  // Keep one currency for every week and the trend. A timed session without
+  // usable RPE would otherwise silently contribute zero to an sRPE split.
+  if (raw.some((week) => week.unratedStrengthMin + week.unratedEnduranceMin > 0)) basis = 'minutes';
+  else if (weekTotal(current) > 0) basis = 'srpe';
   else if (current.strengthMin + current.enduranceMin > 0) basis = 'minutes';
   else if (raw.some((week) => weekTotal(week) > 0)) basis = 'srpe';
   else if (raw.some((week) => week.strengthMin + week.enduranceMin > 0)) basis = 'minutes';

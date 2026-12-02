@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   wrapExport, parseImport, sanitizeRoutes, sanitizeRouteRecords,
-  EXPORT_FORMAT, EXPORT_VERSION, ROUTE_LIMITS,
+  isUnsupportedExportVersion, EXPORT_FORMAT, EXPORT_VERSION, ROUTE_LIMITS,
 } from '../js/state/route-portability.js';
 
 const sampleState = () => ({ currentWeek: '3', weeks: { 1: { lifts: {} }, 3: { runs: {} } } });
@@ -125,6 +125,24 @@ test('malformed points/routes are dropped, valid ones kept', () => {
   assert.ok(dropped >= 4);
 });
 
+test('route sanitizers retain bounded issue details for the import error log', () => {
+  const legacy = sanitizeRoutes({
+    '1_mon': [[51.5, -0.1], ['bad', 2], [51.6, -0.2]],
+    'bad key': [[1, 2], [3, 4]],
+  });
+  assert.equal(legacy.dropped, 2, 'a partially repaired route and a rejected route are both reported');
+  assert.equal(legacy.issues.length, 2);
+  assert.match(legacy.issues[0].reason, /invalid GPS point/);
+  assert.equal(legacy.issues[1].id, 'bad key');
+
+  const records = sanitizeRouteRecords([
+    { id: 'route:ok', sessionId: 'ok', week: '1', day: 'mon', coordinates: [[1, 2], [3, 4]] },
+    { id: 'route:bad', sessionId: 'wrong', week: '1', day: 'tue', coordinates: [[1, 2], [3, 4]] },
+  ]);
+  assert.equal(records.dropped, 1);
+  assert.equal(records.issues[0].id, 'route:bad');
+});
+
 test('out-of-range coordinates are rejected', () => {
   const { routes } = sanitizeRoutes({ '1_mon': [[91, 0], [0, 181], [45, 45]] });
   // Only [45,45] is valid → route has <2 points → dropped entirely.
@@ -187,6 +205,29 @@ test('an envelope without schemaVersion still imports and reports null', () => {
   const parsed = parseImport(stripped);
   assert.ok(parsed);
   assert.equal(parsed.meta.schemaVersion, null);
+});
+
+test('parseImport carries route sanitizer drops to the caller', () => {
+  const parsed = parseImport({
+    format: EXPORT_FORMAT,
+    version: EXPORT_VERSION,
+    schemaVersion: 18,
+    state: sampleState(),
+    routeRecords: [
+      { id: 'route:bad', sessionId: 'wrong', week: '1', day: 'mon', coordinates: [[1, 2], [3, 4]] },
+    ],
+    routes: { 'invalid key': [[1, 2], [3, 4]] },
+  });
+  assert.equal(parsed.routeDropCount, 2);
+  assert.equal(parsed.routeDrops.length, 2);
+  assert.ok(parsed.routeDrops.every((entry) => entry.kind === 'route'));
+});
+
+test('an unsupported future envelope version is refused before route repair', () => {
+  const future = { ...wrapExport(sampleState(), {}), version: EXPORT_VERSION + 1 };
+  assert.equal(isUnsupportedExportVersion(future), true);
+  assert.equal(parseImport(future), null);
+  assert.equal(isUnsupportedExportVersion({ format: 'other', version: 99 }), false);
 });
 
 test('a legacy raw state whose currentWeek is 0 is a valid backup', () => {

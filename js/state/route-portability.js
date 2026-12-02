@@ -7,9 +7,8 @@
 // them and import never restored them. This module makes routes portable:
 //
 //   • wrapExport(state, records) → versioned envelope { format, version, … }
-//   • parseImport(parsed)        → { state, routeRecords, routes } for the new
-//                                   envelope AND every legacy export shape
-//   • sanitizeRoutes(raw)        → validated, size-capped { key: [[lat,lng],…] }
+//   • parseImport(parsed)        → state, routes and bounded route repair details
+//   • sanitizeRoutes(raw)        → validated, size-capped routes + issue details
 //
 // Everything here is pure (no IndexedDB / DOM) so it is fully unit-tested. The
 // IndexedDB read/write lives in js/db.js.
@@ -30,6 +29,7 @@ export const ROUTE_LIMITS = {
 };
 
 const KEY_RE = /^\d+_[A-Za-z0-9]+$/; // "week_day", e.g. "12_mon"
+const MAX_REPORTED_ROUTE_ISSUES = 1000;
 
 function isFiniteNum(n) { return typeof n === 'number' && Number.isFinite(n); }
 
@@ -43,41 +43,99 @@ function validPoint(p) {
   return /** @type {[number, number]} */ ([lat, lng]);
 }
 
+/** Keep an import log bounded even when a small file contains many bad keys. */
+function addRouteIssue(issues, issue) {
+  if (issues.length < MAX_REPORTED_ROUTE_ISSUES) {
+    issues.push(issue);
+    return;
+  }
+  const summary = issues[MAX_REPORTED_ROUTE_ISSUES];
+  if (summary) summary.count = (Number(summary.count) || 1) + 1;
+  else issues.push({
+    kind: 'route',
+    id: '',
+    reason: 'Additional GPS route issues omitted from this log',
+    count: 1,
+  });
+}
+
 function sanitizePoints(raw, limits) {
-  if (!Array.isArray(raw) || raw.length < 2) return null;
+  if (!Array.isArray(raw) || raw.length < 2) {
+    return { points: null, invalid: 0, omitted: 0 };
+  }
   const pts = [];
-  for (const p of raw) {
-    if (pts.length >= limits.maxPointsPerRoute) break;
+  let invalid = 0;
+  let omitted = 0;
+  for (let i = 0; i < raw.length; i++) {
+    if (pts.length >= limits.maxPointsPerRoute) {
+      omitted = raw.length - i;
+      break;
+    }
+    const p = raw[i];
     const norm = validPoint(p);
     if (norm) pts.push(norm);
+    else invalid++;
   }
-  return pts.length >= 2 ? pts : null;
+  return {
+    points: pts.length >= 2 ? pts : null,
+    invalid,
+    omitted,
+  };
 }
 
 /**
  * Validate + normalise a raw routes object into safe, size-capped data.
  * Silently drops anything malformed (a bad file must never crash import) and
- * enforces hard caps. Returns { routes, dropped } so callers can report.
+ * enforces hard caps. Returns the sanitized routes and bounded issue details.
  * @param {any} raw
  * @param {typeof ROUTE_LIMITS} [limits]
- * @returns {{ routes: Record<string, [number,number][]>, dropped: number }}
+ * @returns {{ routes: Record<string, [number,number][]>, dropped: number, issues: Array<{kind:string,id:string,reason:string,count?:number}> }}
  */
 export function sanitizeRoutes(raw, limits = ROUTE_LIMITS) {
   /** @type {Record<string, [number,number][]>} */
   const routes = {};
+  /** @type {Array<{kind:string,id:string,reason:string,count?:number}>} */
+  const issues = [];
   let dropped = 0;
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { routes, dropped };
+  if (raw == null) return { routes, dropped, issues };
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    addRouteIssue(issues, { kind: 'route', id: '', reason: 'GPS routes are not a route map' });
+    return { routes, dropped: 1, issues };
+  }
 
   let count = 0;
   for (const key of Object.keys(raw)) {
-    if (count >= limits.maxRoutes) { dropped++; continue; }
-    if (typeof key !== 'string' || key.length > limits.maxKeyLength || !KEY_RE.test(key)) { dropped++; continue; }
-    const pts = sanitizePoints(raw[key], limits);
-    if (!pts) { dropped++; continue; }
-    routes[key] = pts;
+    if (count >= limits.maxRoutes) {
+      dropped++;
+      addRouteIssue(issues, { kind: 'route', id: key.slice(0, 128), reason: 'GPS route limit exceeded' });
+      continue;
+    }
+    if (key.length > limits.maxKeyLength || !KEY_RE.test(key)) {
+      dropped++;
+      addRouteIssue(issues, { kind: 'route', id: key.slice(0, 128), reason: 'Invalid GPS route key' });
+      continue;
+    }
+    const clean = sanitizePoints(raw[key], limits);
+    if (!clean.points) {
+      dropped++;
+      addRouteIssue(issues, { kind: 'route', id: key, reason: 'GPS route has fewer than two valid points' });
+      continue;
+    }
+    routes[key] = clean.points;
     count++;
+    if (clean.invalid || clean.omitted) {
+      dropped++;
+      addRouteIssue(issues, {
+        kind: 'route',
+        id: key,
+        reason: [
+          clean.invalid ? `${clean.invalid} invalid GPS point${clean.invalid === 1 ? '' : 's'} ignored` : '',
+          clean.omitted ? `${clean.omitted} point${clean.omitted === 1 ? '' : 's'} omitted at the route limit` : '',
+        ].filter(Boolean).join('; '),
+      });
+    }
   }
-  return { routes, dropped };
+  return { routes, dropped, issues };
 }
 
 function safeMeta(value, maxLength = ROUTE_LIMITS.maxMetaLength) {
@@ -86,29 +144,59 @@ function safeMeta(value, maxLength = ROUTE_LIMITS.maxMetaLength) {
   return value;
 }
 
+/** A bounded label for an import error row; never coerce arbitrary objects. */
+function routeIssueId(value, fallback) {
+  const id = value?.id;
+  return typeof id === 'string' || typeof id === 'number'
+    ? String(id).slice(0, 128)
+    : String(fallback);
+}
+
 /**
  * Validate rich IndexedDB route records without collapsing same-day sessions.
  * Record ids are preserved so importing the same backup is idempotent.
  * @param {any} raw
  * @param {typeof ROUTE_LIMITS} [limits]
+ * @returns {{ routeRecords: any[], dropped: number, issues: Array<{kind:string,id:string,reason:string,count?:number}> }}
  */
 export function sanitizeRouteRecords(raw, limits = ROUTE_LIMITS) {
   const routeRecords = [];
+  /** @type {Array<{kind:string,id:string,reason:string,count?:number}>} */
+  const issues = [];
   let dropped = 0;
-  if (!Array.isArray(raw)) return { routeRecords, dropped };
+  if (raw == null) return { routeRecords, dropped, issues };
+  if (!Array.isArray(raw)) {
+    addRouteIssue(issues, { kind: 'route', id: '', reason: 'GPS route records are not a list' });
+    return { routeRecords, dropped: 1, issues };
+  }
   const seen = new Set();
-  for (const value of raw) {
-    if (routeRecords.length >= limits.maxRoutes) { dropped++; continue; }
-    if (!value || typeof value !== 'object' || Array.isArray(value)) { dropped++; continue; }
+  for (let index = 0; index < raw.length; index++) {
+    const value = raw[index];
+    if (routeRecords.length >= limits.maxRoutes) {
+      dropped++;
+      addRouteIssue(issues, { kind: 'route', id: routeIssueId(value, index), reason: 'GPS route limit exceeded' });
+      continue;
+    }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      dropped++;
+      addRouteIssue(issues, { kind: 'route', id: String(index), reason: 'GPS route record is not an object' });
+      continue;
+    }
     const id = safeMeta(value.id, limits.maxIdLength);
     const week = typeof value.week === 'number' ? String(value.week) : safeMeta(value.week);
     const day = safeMeta(value.day, 16);
-    const coordinates = sanitizePoints(value.coordinates, limits);
-    if (!id || seen.has(id) || !week || !/^\d+$/.test(week) || !day || !/^[A-Za-z0-9]+$/.test(day) || !coordinates) {
-      dropped++; continue;
+    const clean = sanitizePoints(value.coordinates, limits);
+    if (!id || seen.has(id) || !week || !/^\d+$/.test(week) || !day || !/^[A-Za-z0-9]+$/.test(day) || !clean.points) {
+      dropped++;
+      addRouteIssue(issues, { kind: 'route', id: routeIssueId(value, index), reason: 'Invalid or duplicate GPS route record' });
+      continue;
     }
     const sessionId = safeMeta(value.sessionId, limits.maxIdLength);
-    if (sessionId && id !== `route:${sessionId}`) { dropped++; continue; }
+    if (sessionId && id !== `route:${sessionId}`) {
+      dropped++;
+      addRouteIssue(issues, { kind: 'route', id: id.slice(0, 128), reason: 'GPS route session id does not match its record id' });
+      continue;
+    }
     const activationId = safeMeta(value.activationId) || 'legacy';
     const programId = safeMeta(value.programId);
     const localDate = safeMeta(value.localDate, 32);
@@ -126,11 +214,29 @@ export function sanitizeRouteRecords(raw, limits = ROUTE_LIMITS) {
       updatedTs: Number.isFinite(updatedTs) && updatedTs > 0 ? updatedTs : undefined,
       legacyKey: safeMeta(value.legacyKey, limits.maxKeyLength) || undefined,
       quality: sanitizeGpsQuality(value.quality),
-      coordinates,
+      coordinates: clean.points,
     }));
     seen.add(id);
+    if (clean.invalid || clean.omitted) {
+      dropped++;
+      addRouteIssue(issues, {
+        kind: 'route',
+        id: id.slice(0, 128),
+        reason: [
+          clean.invalid ? `${clean.invalid} invalid GPS point${clean.invalid === 1 ? '' : 's'} ignored` : '',
+          clean.omitted ? `${clean.omitted} point${clean.omitted === 1 ? '' : 's'} omitted at the route limit` : '',
+        ].filter(Boolean).join('; '),
+      });
+    }
   }
-  return { routeRecords, dropped };
+  return { routeRecords, dropped, issues };
+}
+
+/** True when an envelope is newer than this app knows how to read. */
+export function isUnsupportedExportVersion(parsed) {
+  return parsed?.format === EXPORT_FORMAT
+    && Number.isInteger(parsed.version)
+    && parsed.version > EXPORT_VERSION;
 }
 
 /**
@@ -166,27 +272,32 @@ export function wrapExport(state, routePayload = {}, meta = {}) {
  *   • v3 envelope: rich routeRecords (same-day sessions preserved)
  *   • v2 envelope: legacy { "week_day": coordinates } route map
  *   • legacy: a raw appState object (has currentWeek + weeks) — no routes
- * Returns null when the payload isn't a recognisable openHybrid export.
+ * Returns null when the payload isn't a recognisable openHybrid export or its
+ * envelope version is newer than this app supports. Route repairs travel with
+ * the parsed state so the import result can report omitted or changed tracks.
  *
  * `meta` carries the envelope's own facts (export date, app and schema version)
  * so the preview can state them without re-reading the file. A missing
  * schemaVersion is not a failure: the state's own version is the authority and
  * `migrateState` upgrades from any earlier one.
  * @param {any} parsed
- * @returns {{ state: any, routeRecords: any[], routes: Record<string, [number,number][]>, legacy: boolean, meta: { schemaVersion: number|null, appVersion: string|null, exportedAt: string|null, formatVersion: number|null } } | null}
+ * @returns {{ state: any, routeRecords: any[], routes: Record<string, [number,number][]>, routeDrops?: Array<{kind:string,id:string,reason:string,count?:number}>, routeDropCount?: number, legacy: boolean, meta: { schemaVersion: number|null, appVersion: string|null, exportedAt: string|null, formatVersion: number|null } } | null}
  */
 export function parseImport(parsed) {
   if (!parsed || typeof parsed !== 'object') return null;
 
   // Versioned envelope. Sanitise both fields so malformed extras never reach DB.
   if (parsed.format === EXPORT_FORMAT && parsed.state && typeof parsed.state === 'object') {
+    if (isUnsupportedExportVersion(parsed)) return null;
     if (!isAppState(parsed.state)) return null;
-    const { routes } = sanitizeRoutes(parsed.routes);
-    const { routeRecords } = sanitizeRouteRecords(parsed.routeRecords);
+    const legacyRoutes = sanitizeRoutes(parsed.routes);
+    const records = sanitizeRouteRecords(parsed.routeRecords);
     return {
       state: parsed.state,
-      routeRecords,
-      routes,
+      routeRecords: records.routeRecords,
+      routes: legacyRoutes.routes,
+      routeDrops: [...legacyRoutes.issues, ...records.issues],
+      routeDropCount: legacyRoutes.dropped + records.dropped,
       legacy: false,
       meta: {
         schemaVersion: Number.isInteger(parsed.schemaVersion) ? parsed.schemaVersion : null,

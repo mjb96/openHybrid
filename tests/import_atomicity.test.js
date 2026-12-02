@@ -43,6 +43,20 @@ test('validateImport refuses an own __proto__ / constructor / prototype key', ()
   assert.equal(validateImport({ currentWeek: '1', weeks: { '1': {} }, prototype: {} }).reason, 'reserved-key');
 });
 
+test('validateImport refuses reserved keys at every nested map depth', () => {
+  const states = [
+    JSON.parse('{"currentWeek":"1","weeks":{"__proto__":{"1":{"lifts":{}}}}}'),
+    JSON.parse('{"currentWeek":"1","weeks":{"1":{"lifts":{"__proto__":{"mon":{}}}}}}'),
+    JSON.parse('{"currentWeek":"1","weeks":{"1":{"lifts":{"mon":{"__proto__":[]}}}}}'),
+    JSON.parse('{"currentWeek":"1","weeks":{"1":{}},"settings":{"constructor":{"polluted":true}}}'),
+    JSON.parse('{"currentWeek":"1","weeks":{"1":{}},"customExercises":[{"prototype":{}}]}'),
+  ];
+  for (const state of states) {
+    assert.equal(validateImport(state).reason, 'reserved-key');
+  }
+  assert.equal({}.polluted, undefined, 'the guard never changes Object.prototype');
+});
+
 test('migrating a payload with an own __proto__ does not pollute the state', () => {
   const state = JSON.parse(
     '{"schemaVersion":17,"currentWeek":"1","weeks":{},"settings":{},"__proto__":{"polluted":true}}',

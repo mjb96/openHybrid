@@ -7,7 +7,7 @@ import {
 } from './state.js';
 import { writeMirror, clearMirror } from './state/mirror.js';
 import { putRouteRecords, putRoutes, clearRouteDatabase, saveMapToDB } from './db.js';
-import { parseImport, wrapExport } from './state/route-portability.js';
+import { isUnsupportedExportVersion, parseImport, wrapExport } from './state/route-portability.js';
 import { CURRENT_SCHEMA_VERSION, isStateMigrationError, migrateState } from './state/migrations.js';
 import {
   describeImport, importPreviewLines, mergeStates, replacementReport, withImportDrops,
@@ -2002,6 +2002,11 @@ async function _prepareImport(rawText, { fileName = '', fileSize = 0 } = {}) {
   try { parsed = JSON.parse(rawText); }
   catch { showToast('Import failed: that is not valid JSON.', true); return null; }
 
+  if (isUnsupportedExportVersion(parsed)) {
+    showToast('This backup uses a newer export format. Update openHybrid, then import.', true);
+    return null;
+  }
+
   // Accepts BOTH the versioned envelope (with routes) AND legacy raw-appState
   // exports, and validates the shape before touching stored data.
   const result = parseImport(parsed);
@@ -2043,7 +2048,10 @@ async function _prepareImport(rawText, { fileName = '', fileSize = 0 } = {}) {
     legacy: result.legacy,
     meta,
     shape: describeImport(migratedState, meta),
-    dropped: Array.isArray(checked.dropped) ? checked.dropped : [],
+    dropped: [
+      ...(Array.isArray(checked.dropped) ? checked.dropped : []),
+      ...(Array.isArray(result.routeDrops) ? result.routeDrops : []),
+    ],
     fileName,
     fileSize,
   };
@@ -2076,13 +2084,21 @@ async function _importRawText(rawText, { skipConfirm = false, fileName = '', fil
 
   let mode = 'replace';
   if (!skipConfirm) {
+    const previewLines = importPreviewLines(prepared.shape, {
+      fileName: prepared.fileName,
+      fileSize: prepared.fileSize,
+    });
+    const repairCount = prepared.dropped.reduce((sum, entry) => {
+      const count = Number(entry?.count);
+      return sum + (Number.isInteger(count) && count > 0 ? count : 1);
+    }, 0);
+    if (repairCount) {
+      previewLines.push(`${repairCount} record${repairCount === 1 ? '' : 's'} need repair; details will be in the import result.`);
+    }
     mode = await askImportMode({
       fileName: prepared.fileName,
       photoCount: prepared.shape.photos,
-      previewLines: importPreviewLines(prepared.shape, {
-        fileName: prepared.fileName,
-        fileSize: prepared.fileSize,
-      }),
+      previewLines,
     });
     if (!mode) { closeImportSheet(); return false; }
     setImportBusy(mode === 'replace' ? 'Replacing your data…' : 'Merging your backup…');

@@ -166,6 +166,13 @@
   flex-shrink: 0;
 }
 
+.active-prog-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
 .active-prog-progress-ring {
   position: relative;
   width: 44px;
@@ -184,6 +191,13 @@ html[data-theme="light"] .active-prog-ring-track { stroke: rgba(0,0,0,0.10); }
   font-size: 0.6rem;
   font-weight: 800;
   color: var(--text-strong);
+}
+
+.active-prog-progress-caption {
+  color: var(--text-muted);
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .active-prog-arrow {

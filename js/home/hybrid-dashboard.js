@@ -6,7 +6,7 @@
 // across both disciplines, and is each side actually progressing?
 //
 // Three compact cards, each a presenter over an existing owner:
-//   • Balance   → hybrid-balance.js  (calendar-week sRPE split)
+//   • Balance   → hybrid-balance.js  (calendar-week load/time split)
 //   • Strength  → weekly-aggregate.js + strength-calendar.js (tonnage, e1RM)
 //   • Endurance → weekly-aggregate.js + run-sessions.js (distance, pace)
 //

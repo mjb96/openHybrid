@@ -1062,6 +1062,20 @@ try {
     const idle = await readLine();
     if (!idle?.hidden) fail(`${tag}: the plate line decorated an untouched row with hints off`);
 
+    // Invalid numbers are refused by the tick and must not become the next
+    // set's grey suggestion either.
+    await page.fill(`${firstRow} .input-weight-node`, '-50');
+    await page.fill(`${firstRow} .input-reps-node`, '0');
+    const invalidGhost = await page.evaluate(() => ({
+      weight: document.querySelector('.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="1"] .input-weight-node')?.placeholder || '',
+      reps: document.querySelector('.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="1"] .input-reps-node')?.placeholder || '',
+    }));
+    if (invalidGhost.weight === '-50' || invalidGhost.reps === '0') {
+      fail(`${tag}: invalid input leaked into the next set suggestion (${JSON.stringify(invalidGhost)})`);
+    }
+    await page.fill(`${firstRow} .input-weight-node`, '');
+    await page.fill(`${firstRow} .input-reps-node`, '');
+
     // Typing a total answers with its own build, at the field.
     await page.fill(`${firstRow} .input-weight-node`, '100');
     await page.waitForTimeout(150);

@@ -256,7 +256,8 @@ export function showImportOutcome(options) {
 
   const report = options.report || { totals: {}, dropped: [] };
   const lines = importResultLines(report);
-  const failed = Array.isArray(report.dropped) ? report.dropped.length : 0;
+  const dropped = Array.isArray(report.dropped) ? report.dropped : [];
+  const failed = Number(report?.totals?.failed) || dropped.length;
   const notes = Array.isArray(report.notes) ? report.notes : [];
   const added = Number(report?.totals?.added) || 0;
   const updated = Number(report?.totals?.updated) || 0;
@@ -271,7 +272,7 @@ export function showImportOutcome(options) {
         ${notes.length ? `
           <p class="imp__note"><strong>${notes.length === 1 ? 'One week was' : `${notes.length} weeks were`} kept as history.</strong>
           They belong to a different program run, so they count in your history and never appear in the workout you are on now.</p>` : ''}
-        ${failed ? `<p class="imp__warn">${failed} record${failed === 1 ? '' : 's'} could not be read and ${failed === 1 ? 'was' : 'were'} not applied.</p>` : ''}
+        ${failed ? `<p class="imp__warn">${failed} record${failed === 1 ? '' : 's'} could not be read or needed repair. See the error log for details.</p>` : ''}
       </div>
       ${failed ? '<div class="imp__actions"><button type="button" class="imp__link" id="importErrorLogBtn">Download error log</button></div>' : ''}
       <div class="imp__actions">

@@ -253,7 +253,12 @@ Defects found while implementing the slices are recorded here with evidence, and
 
 ### Slice 2 (copy/format)
 
-- **The hybrid balance can contradict its own cards.** A week with a timed but unrated strength session (58 min, no RPE) and a rated run renders **"Strength time missing / 0% Strength / 100% Endurance"** while the Strength card beside it says `525 kg`, `1 working set` and the History row says `58 min`. `dayTrainingLoad` requires `gymRpe > 0` for the strength sRPE, and `buildHybridBalance` chooses the sRPE currency globally when *any* RPE exists, so the timed strength side is dropped instead of falling back to its measured minutes. Evidence: `after-02/390-dark-home-hybrid.png`; `js/metrics/training-load.js` (`dayTrainingLoad`), `js/analytics/hybrid-balance.js` (basis selection). Not fixed in Slice 2.
+- **Fixed 2026-12-02:** the hybrid balance now uses measured training minutes
+  for the full comparison window if any timed non-walk session lacks RPE. A
+  58-minute unrated strength session beside a rated 40-minute run therefore
+  renders **Balanced · 59% strength · 41% endurance · by time**, matching the
+  neighboring activity cards. The dated load reader reports unrated strength
+  and run minutes per session; the seeded in-app demo shows the corrected split.
 - **The selected measurement range paints a second outline.** On the Measures trend, the selected `All` chip shows the chip border plus a larger outer ring (visible in both dark and light). Evidence: `after-02/390-dark-measures.png`, `after-02/390-light-measures.png`; the range bar component/CSS. It reads as a focus state that never clears. Not fixed in Slice 2.
 
 ### Slice 4 (Home safety + Today)
@@ -262,20 +267,16 @@ Defects found while implementing the slices are recorded here with evidence, and
 
 ### Slice 5 (one weekly-progress rule)
 
-- **The Plans ring and the weekly sentence disagree at a glance.** The active-plan
-  card prints "0%" in the progress ring (whole-plan completion) directly beside
-  "1 of 5 sessions finished this week". The scope is only in the ring's
-  `aria-label` ("0% of the plan complete · 0 of 4 weeks finished"), so a sighted
-  athlete can read the two numbers as one contradictory figure. A visible "Plan"
-  qualifier (or moving the ring to the plan-detail header) belongs with the Plans
-  hierarchy work, not the weekly-progress slice.
+- **Fixed 2026-12-02:** the active-plan progress ring now has a visible "Plan"
+  caption beside the separate "sessions finished this week" text. The
+  `plans-active-banner-browser-check` pins the scope label at 320px/200% text,
+  and keeps the card inside the viewport.
 
 ### Slice 6 (History hierarchy + hybrid titles)
 
-- **At 200% text the History search placeholder ellipsises** ("Search workouts,
-  runs, e"). It is a hint, not a stored value, and typing reveals the field; the
-  real controls and the List | Calendar toggle now wrap and stay inside the
-  card. Left for the type-scale slice with the rest of the 200% pass.
+- **Fixed 2026-12-02:** the History search placeholder was shortened to
+  "Search history" so it fits at 200% text. `scripts/history-browser-check.mjs`
+  verifies the rendered hint at 390px.
 - **A very long imported session name fills most of the first content screen** at
   200% (though never the sticky bar, and never clipped). The title is the
   session's identity, so this is preferred to truncation; the type-scale slice
@@ -347,11 +348,7 @@ Defects found while implementing the slices are recorded here with evidence, and
 
 ### Slice 13 (cockpit set table)
 
-- **An invalid typed weight becomes the next row's ghost.** Setting a set to
-  `-50` is correctly refused by the tick, but `syncNextRowGhost` copies any
-  truthy weight into the next row's placeholder, so the following row suggests
-  `-50` and `5` in grey. The values are only ghosts (nothing is stored), but the
-  suggestion is wrong and invites the same error again. Fix belongs in
-  `syncNextRowGhost` (copy only a finite positive weight / non-negative reps),
-  not in the responsive layout. Evidence: 320px error-state capture from the
-  Slice 13 visual pass.
+- **Fixed 2026-12-02:** `syncNextRowGhost` now copies only values accepted by
+  set validation (finite non-negative weight and integer reps ≥1). Invalid
+  `-50` weight and `0` reps no longer appear as the next row's grey suggestion;
+  `scripts/set-row-browser-check.mjs` covers both at 320px and 390px.

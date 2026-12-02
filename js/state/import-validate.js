@@ -557,6 +557,26 @@ export function repairImportedState(parsed) {
 }
 
 /**
+ * Check every nested record key without recursion. Imported JSON can be deeply
+ * nested, so the guard must not depend on the JavaScript call-stack limit.
+ * @param {any} value
+ */
+function hasUnsafeRecordKey(value) {
+  const pending = [value];
+  const seen = new Set();
+  while (pending.length) {
+    const current = pending.pop();
+    if (!current || typeof current !== 'object' || seen.has(current)) continue;
+    seen.add(current);
+    for (const key of Object.keys(current)) {
+      if (isUnsafeRecordKey(key)) return true;
+      pending.push(current[key]);
+    }
+  }
+  return false;
+}
+
+/**
  * Validate a parsed import BEFORE it may replace live state.
  *
  * Two different jobs, deliberately separated:
@@ -577,11 +597,9 @@ export function repairImportedState(parsed) {
 export function validateImport(parsed, { currentSchemaVersion = Infinity, rawText } = {}) {
   if (rawText != null && byteLength(rawText) > MAX_IMPORT_BYTES) return { ok: false, reason: 'too-large' };
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, reason: 'not-object' };
-  // A JSON object can carry an own `__proto__` key; adopting it would replace
-  // the live state's prototype. Reserved keys are never real state fields.
-  for (const key of Object.keys(parsed)) {
-    if (isUnsafeRecordKey(key)) return { ok: false, reason: 'reserved-key' };
-  }
+  // JSON can carry `__proto__` as data at any depth. Repair rebuilds nested
+  // record maps, where assigning that key would change the map's prototype.
+  if (hasUnsafeRecordKey(parsed)) return { ok: false, reason: 'reserved-key' };
   if (typeof parsed.currentWeek !== 'string' && typeof parsed.currentWeek !== 'number') return { ok: false, reason: 'no-current-week' };
   if (!parsed.weeks || typeof parsed.weeks !== 'object' || Array.isArray(parsed.weeks)) return { ok: false, reason: 'no-weeks' };
   // Future schema: refuse rather than run partial/unknown migrations. (migrateState

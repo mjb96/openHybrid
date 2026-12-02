@@ -117,10 +117,13 @@ export function programWeekLoadBalance(state, days, currentWeek, maxWeek, window
  * @param {any} state
  * @param {{throughDate?:string|Date, tz?:string, index?:any}} [options]
  * @returns {Array<{date:string, strength:number, endurance:number, total:number,
- *   strengthMin:number, enduranceMin:number, walkLoad:number, walkMin:number}>}
+ *   strengthMin:number, enduranceMin:number, walkLoad:number, walkMin:number,
+ *   unratedStrengthMin:number, unratedEnduranceMin:number}>}
  *   `endurance`/`enduranceMin` include walks; `walkLoad`/`walkMin` say how much
  *   of that was walking, so a consumer can exclude it (the hybrid balance split
- *   does — an unrated dog walk must not outvote a hard session).
+ *   does — an unrated dog walk must not outvote a hard session). The unrated
+ *   fields mark timed non-walk sessions without usable RPE, even when another
+ *   session on the same day has load.
  */
 export function dailyLoadBreakdownTimeline(state, options = {}) {
   const throughDate = localDayKey(options.throughDate || todayKey(options.tz), options.tz);
@@ -132,6 +135,7 @@ export function dailyLoadBreakdownTimeline(state, options = {}) {
     if (date > throughDate) continue;
     const entry = byDate.get(date) || {
       strength: 0, endurance: 0, strengthMin: 0, enduranceMin: 0, walkLoad: 0, walkMin: 0,
+      unratedStrengthMin: 0, unratedEnduranceMin: 0,
     };
     for (const slot of slots) {
       const week = state?.weeks?.[slot.weekKey];
@@ -141,14 +145,18 @@ export function dailyLoadBreakdownTimeline(state, options = {}) {
       entry.endurance += load.endurance;
       entry.strengthMin += minutes.strength;
       entry.enduranceMin += minutes.endurance;
+      if (minutes.strength > 0 && load.strength <= 0) entry.unratedStrengthMin += minutes.strength;
       // Walking is measured separately: it is real time on feet, but it must
       // never be presented as running or silently folded into a training split.
       for (const run of runSessionsForDay(week, slot.day)) {
-        if (run?.type !== 'walk') continue;
-        const walkMinutes = parseDurationSeconds(run?.time) / 60;
-        if (!(walkMinutes > 0)) continue;
-        entry.walkMin += walkMinutes;
-        entry.walkLoad += (parseFloat(run?.rpe) || 0) * walkMinutes;
+        const runMinutes = parseDurationSeconds(run?.time) / 60;
+        if (!(runMinutes > 0)) continue;
+        if (run?.type === 'walk') {
+          entry.walkMin += runMinutes;
+          entry.walkLoad += (parseFloat(run?.rpe) || 0) * runMinutes;
+        } else if (!(parseFloat(run?.rpe) > 0)) {
+          entry.unratedEnduranceMin += runMinutes;
+        }
       }
     }
     byDate.set(date, entry);
@@ -160,6 +168,7 @@ export function dailyLoadBreakdownTimeline(state, options = {}) {
   for (let date = dates[0]; date && date <= throughDate; date = addDaysISO(date, 1)) {
     const entry = byDate.get(date) || {
       strength: 0, endurance: 0, strengthMin: 0, enduranceMin: 0, walkLoad: 0, walkMin: 0,
+      unratedStrengthMin: 0, unratedEnduranceMin: 0,
     };
     rows.push({
       date,
@@ -170,6 +179,8 @@ export function dailyLoadBreakdownTimeline(state, options = {}) {
       enduranceMin: entry.enduranceMin,
       walkLoad: entry.walkLoad,
       walkMin: entry.walkMin,
+      unratedStrengthMin: entry.unratedStrengthMin,
+      unratedEnduranceMin: entry.unratedEnduranceMin,
     });
   }
   return rows;
