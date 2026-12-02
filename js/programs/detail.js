@@ -35,7 +35,7 @@ import {
   isJtShedProgram, simplifiedWeekPlan,
 } from './jt-shed-model.js';
 import {
-  isBookmarked, toggleBookmark, isProgramCompleted, markProgramCompleted,
+  toggleBookmark, isProgramCompleted, markProgramCompleted,
   getProgramById, isCustomProgram, saveStateToLocalStorage,
 } from '../state.js';
 import { escapeHtml, safeCssColor, stripLeadingEmoji } from '../util.js';
@@ -106,7 +106,6 @@ export function renderProgramDetail(programId, appState) {
   const isActive = appState?.activeProgramId === programId;
   const isCustom = isCustomProgram(programId);
   const completed = isProgramCompleted(programId);
-  const saved = isBookmarked(programId);
   const wod = program.tags?.includes('hyrox-wod');
   const safeId = escapeHtml(programId || '');
   const diff = DIFFICULTY_LABELS[program.difficulty] || DIFFICULTY_LABELS.intermediate;

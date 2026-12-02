@@ -96,6 +96,7 @@ try {
   // No reload: the old reload raced the assertions on slow CI runners.
   await page.click('.cmodal [data-cm="ok"]');
   await page.waitForSelector('#activitiesScreen .activity-history-row', { timeout: 20000 });
+  ok(!(await page.locator('#settingsOverlay').evaluate((node) => node.classList.contains('active'))), 'successful CSV import leaves Settings closed over History');
 
   await page.waitForFunction((key) => {
     const saved = JSON.parse(localStorage.getItem(key) || '{}');

@@ -20,7 +20,7 @@ openGym’s UI works because it is consistent, not because it is fancy:
 
 We will rebuild those **patterns** with our own HTML/CSS/JS. No openGym CSS, JSX or assets are copied; its code is AGPL and its exercise media is separately licensed.
 
-## Problems in the current UI
+## Problems at the start of this delivered phase (historical)
 
 - Two visual systems coexist: older inline/card styles and the newer Home/Progress surfaces.
 - Colours, radii, spacing and control heights are often defined per screen.

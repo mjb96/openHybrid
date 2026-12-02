@@ -1,5 +1,8 @@
 # openHybrid — UI/UX and feature review
 
+> Delivered review record (30 Nov–2 Dec 2026). The findings and before/after
+> evidence are preserved; the current queue is in `docs/IMPROVEMENT_ROADMAP.md`.
+
 ## Status
 
 | Slice | Scope | Status | PR |

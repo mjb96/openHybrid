@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dialsRow, heroHTML, detailHTML } from '../js/brain/hybrid-score/ui.js';
+import { dialsRow, detailHTML } from '../js/brain/hybrid-score/ui.js';
 
 const P = (score, weight) => ({ score, weight, signals: [] });
 const result = () => ({
@@ -23,13 +23,14 @@ test('V2-2a — dialsRow renders exactly the three dials with their values', () 
   assert.equal((html.match(/hs-dial__val/g) || []).length, 3);
 });
 
-test('V2-2a — the home hero carries the 3 dials when there is data', () => {
-  const html = heroHTML(result(), { showAction: false });
+test('the retained score detail carries the 3 dials but never links to itself', () => {
+  const html = detailHTML(result(), { hybridScore: { history: [] } });
   assert.match(html, /hs-dials/);
   assert.match(html, /TRAIN/);
   assert.match(html, /PROGRESS/);
   assert.match(html, /Hybrid focus/);
   assert.doesNotMatch(html, /◆ Competitor/);
+  assert.doesNotMatch(html, /data-context="hybrid-score"/);
 });
 
 test('V2-2a — a data-less dial shows the calibrating placeholder, not a zero', () => {

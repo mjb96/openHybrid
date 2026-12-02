@@ -93,7 +93,7 @@ import { initGarminRunImport, initGarminGymImport } from './garmin.js';
 import { initRunLogger, openRunLogger, closeRunLogger, saveManualRun } from './run-logger.js';
 import { initOnboarding, shouldShowOnboarding, startOnboarding, handleOnboardingAction } from './onboarding.js';
 import {
-  initSettings, openSettings, closeSettings, backToSettings, applySettingsRouteFromHash,
+  initSettings, openSettings, closeSettings, backToSettings, backSettingsRoute, applySettingsRouteFromHash,
   saveName, saveBodyWeight, setWeightUnit,
   setProgressionIncrement, setPreviousValuesScope, setDistanceUnit, setTheme, setPalette, setReducedMotion, stepCurrentWeek, setAutoAdvanceWeek, applySyncedSettings,
   exportData, exportTrainingContext, triggerImport, handleImportFile, restoreImportBackup, confirmResetAllData,
@@ -1619,6 +1619,9 @@ document.addEventListener('click', (e) => {
     // same reason: a top-level destination should open on its index, not on
     // whatever leaf you happened to be inside last time.
     if (tgt === 'workout') setTrainFace('landing');
+    // Plans is a primary destination too: its tab returns to the index while
+    // the detail Back control still restores the Browse the athlete left.
+    if (tgt === 'program') switchProgramMode('library');
     switchGlobalAppTab(tgt);
   }
   else if (action === 'open-all-lifts') openAllLiftsSheet();
@@ -1848,7 +1851,7 @@ document.addEventListener('click', (e) => {
   else if (action === 'close-compare') closeCompareModal();
 
   // New Program Library actions
-  else if (['open-program-detail', 'prog-filter', 'diff-filter', 'prog-quick-search', 'hero-dot', 'lib-tab', 'toggle-bookmark', 'set-profile-answer', 'prog-show-all', 'open-active-plan-manage', 'clear-routine-filter', 'open-browse', 'close-browse', 'open-plan-filters', 'close-plan-filters', 'browse-facet', 'browse-kind', 'clear-browse-filters', 'open-plans-create-menu', 'open-plan-menu', 'archive-program', 'restore-program'].includes(action)) {
+  else if (['open-program-detail', 'set-profile-answer', 'clear-routine-filter', 'open-browse', 'close-browse', 'open-plan-filters', 'close-plan-filters', 'browse-facet', 'browse-kind', 'clear-browse-filters', 'open-plans-create-menu', 'open-plan-menu', 'archive-program', 'restore-program'].includes(action)) {
     handleLibraryAction(action, target, e);
   }
   else if (['close-program-detail', 'make-active-from-detail', 'mark-program-complete', 'detail-week-step', 'detail-week-current', 'toggle-plan-day', 'toggle-plan-saved', 'save-day-as-routine'].includes(action)) {
@@ -2554,7 +2557,7 @@ if (typeof window !== 'undefined') {
 
     // 3) Settings overlay
     const settingsOverlay = document.getElementById('settingsOverlay');
-    if (settingsOverlay && settingsOverlay.classList.contains('active')) { closeSettings(); return 'handled'; }
+    if (settingsOverlay && settingsOverlay.classList.contains('active')) { backSettingsRoute(); return 'handled'; }
 
     // 4) Program detail / builder stack → back to library
     const detailScreen = document.getElementById('programDetailScreen');

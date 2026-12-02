@@ -28,11 +28,18 @@ import {
   DYNAMIC_NAVIGATE,
   MODULE_GATES,
   SETTINGS_PAGE_DESTINATIONS,
+  SHEET_ROOTS,
   TAB_TARGETS,
   destinationById,
   entryActionsFor,
   resolveAction,
 } from '../js/navigation/destinations.js';
+
+test('every declared live sheet has exactly one observation root', () => {
+  const sheets = DESTINATIONS.filter((d) => d.kind === 'sheet' && d.status === 'live').map((d) => d.id).sort();
+  assert.deepEqual(Object.keys(SHEET_ROOTS).sort(), sheets);
+  assert.equal(new Set(Object.values(SHEET_ROOTS)).size, sheets.length);
+});
 import { SETTINGS_PAGES } from '../js/settings/registry.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

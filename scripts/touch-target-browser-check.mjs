@@ -94,15 +94,6 @@ const fixture = {
 // reachable from this check.
 const EXEMPT = [
   {
-    match: (c) => c.cls.includes('hero-dot-btn'),
-    // Three carousel dots, 5px wide with a 5px gap: a 10px pitch. A 44px-wide
-    // hit area would overlap both neighbours, and the last dot painted would
-    // swallow the taps meant for the other two — strictly worse than a small
-    // target. Expanded to the full 44px HEIGHT and its own pitch in width.
-    why: 'carousel dot pitch is 10px; a 44px width would make neighbours unreachable',
-    minW: 10, minH: 44,
-  },
-  {
     match: (c) => c.cls.includes('wfg-bb'),
     // Seven day bars share the chart's inner width: at 390px that is ~34px per
     // bar and no layout change makes seven 44px columns fit. Each bar is the

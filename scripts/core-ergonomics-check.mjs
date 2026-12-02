@@ -218,7 +218,7 @@ try {
 
     await page.click('.bottom-nav [data-target="program"]');
     await page.waitForSelector('#view-program.active');
-    await inspect(page, `programs ${width}px`, ['#view-program .filter-chip', '#view-program .active-prog-continue-btn', '#view-program .prog-card']);
+    await inspect(page, `programs ${width}px`, ['#view-program .filter-chip', '#view-program .active-prog-continue-btn', '#view-program .plan-row', '#view-program .rec-row']);
 
     await context.close();
   }

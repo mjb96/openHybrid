@@ -12,8 +12,8 @@
 > **Status: pre-release, local-first, open source.** openHybrid is licensed under the
 > GNU Affero General Public License v3.0 (`AGPL-3.0-only`). There is no account
 > system and no cloud sync: training data stays on the device, with JSON/CSV
-> export and Android automatic backups for moving it. The hosted PWA is a
-> preview of the same app.
+> export and Android automatic backups for moving it. The hosted PWA runs on
+> Cloudflare Workers at the canonical domain.
 
 **Web app:** [openhybrid.app](https://openhybrid.app/). Training records are
 stored on the device; export and restore a backup when moving between origins.
@@ -66,13 +66,16 @@ the same training picture.
   programmes, a plan editor and portable plan files. Plans home leads with your
   active plan, recommendations and your plans; Browse is one searchable list
   over the catalogue, your plans and routines.
+- **Exercise library** — browse the searchable catalogue, favourite or create
+  exercises, and open a lift's history and reviewed form guide where available.
+  The workout picker and standalone library use one catalogue and favourite store.
 - **Equipment profiles** — keep separate kits for home and the commercial gym.
   Each profile stores its own bar weight, plate denominations and optional pairs
   owned, dumbbell ladder and machine stacks; the active profile drives program
   fit, exercise swaps and optional per-side plate hints. Hints say when a target
   cannot be built, and suggested loads snap to the weights you record.
-- **Settings that hold** — five destinations (Profile, Training, Health,
-  Appearance, Data) over one validated settings registry, with search, per-page
+- **Settings that hold** — a full-screen Settings route with Profile, 13 pages
+  and one validated settings registry, with search, per-page
   reset and Undo. Units, week start, modules, palettes, reminders and every
   training preference live there; Progress, Plans and Measures link to the page
   that owns the value they show.
@@ -103,15 +106,10 @@ the same training picture.
 
 ## What's next
 
-The active programme is Roadmap v2, sequenced **Settings/Profile → Home →
-Logging → Progress**. H2–H5 and the Progress rebuild are delivered; what remains:
-
-- **Content** — reviewed exercise instructions, in small human-reviewed batches;
-  quality over catalogue breadth.
-- **Native** — closed-app rest alerts on Android (a foreground service plus
-  per-date reminders). Widgets and live activities stay parked.
-- **Running** — intervals, zones and efficiency when running resumes; the
-  read-only running analytics ship today.
+The current delivery queue prioritises navigation coverage, removal of proven
+retired code and documentation drift, then real Android device testing. Feature
+expansion is deferred until the consolidation is verified. Closed-app rest
+alerts and future running improvements remain in the gated backlog.
 
 There is no iOS project and no billing or paywall. The full plan, evidence and
 session log live in [`docs/IMPROVEMENT_ROADMAP.md`](docs/IMPROVEMENT_ROADMAP.md).
@@ -125,7 +123,7 @@ session log live in [`docs/IMPROVEMENT_ROADMAP.md`](docs/IMPROVEMENT_ROADMAP.md)
 | Offline | Service worker + generated precache manifest |
 | Local data | `localStorage` for app state, IndexedDB for GPS routes and photos; Android adds an app-private atomic file mirror |
 | Native | Kotlin Android WebView shell, `minSdk 26`, `targetSdk 36` |
-| Verification | `node --test`, TypeScript checking of JSDoc-annotated JS, 65 Playwright browser checks |
+| Verification | `node --test`, TypeScript checking of JSDoc-annotated JS, 66 Playwright browser checks |
 | Runtime | Node.js 20–22 for tooling (`>=20 <23`) |
 
 ## Architecture
@@ -152,7 +150,7 @@ allowlisted web root, staged by `scripts/stage-web-root.mjs`.
 | --- | --- |
 | `npm test` | Node unit tests |
 | `npm run verify` | Type check, precache check, workflow gates, unit tests, smoke render |
-| `npm run browser:verify` | 65 Playwright product checks (parallel, 180 s per-check kill with one timeout retry; `-- --serial` to debug) |
+| `npm run browser:verify` | 66 Playwright product checks (parallel, 180 s per-check kill with one timeout retry; `-- --serial` to debug) |
 | `npm run browser:reports -- <report…>` | Validate that the sharded CI reports cover every required check exactly once |
 | `npm run perf:baseline` | Boot performance and bounded-DOM baseline |
 | `npm run precache:gen` | Regenerate the service-worker precache manifest |
@@ -195,16 +193,20 @@ gradle testDebugUnitTest lintDebug assembleDebug
 
 ## Documentation
 
-- [Improvement roadmap](docs/IMPROVEMENT_ROADMAP.md) — product direction and session log
+- [Improvement roadmap](docs/IMPROVEMENT_ROADMAP.md) — the current delivery queue, quality gates and session log
+- [Working brief](AGENTS.md) — current architecture invariants and development commands
+- [Roadmap archive](docs/ROADMAP_ARCHIVE.md) — delivered phases and historical evidence; not an active tracker
+- [Progress design](docs/progress-tab-plan.md) and [UI review](docs/UI_REVIEW.md) — delivered design and audit records
 - [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md) — WebView and Android data-safety ADRs
 - [WebView threat model](docs/security/webview-threat-model.md) — trust boundaries and bridge hardening
 - [Versioning and toolchain](docs/versioning.md) — supported versions and release inputs
+- [Android device gate](docs/IMPROVEMENT_ROADMAP.md#real-device-gate) — hardware-only checks and their dedicated checklists
 
 ## Security and privacy
 
 openHybrid handles health and location data. The app is local-first: training data
 stays on the device, and exports/backups are the deliberate way to move it.
-There is no crash reporter and no analytics SDK: errors stay on the device. The
+There is no app crash reporter or analytics SDK: errors stay on the device. The
 Android shell disables platform backups and keeps the privileged WebView on a
 single bundled origin.
 
@@ -214,7 +216,8 @@ data.
 
 ## Known limitations
 
-- The hosted PWA is a preview; Android is the primary offline target.
+- The hosted PWA and Android shell share the local-first app; native Health
+  Connect, background GPS and notification behaviour require Android.
 - There is no account system and no cloud sync. Moving data between devices is
   a JSON export/import or the Android automatic-backup folder.
 - Running analytics are maintained and verified, but new interval, zone and

@@ -3,7 +3,7 @@
 //
 // `scripts/touch-target-browser-check.mjs` measures every visible control in the
 // real app against 44px. A handful cannot reach it for reasons of geometry — a
-// carousel dot whose pitch is 10px, one of seven day columns in a 390px chart —
+// one of seven day columns in a 390px chart —
 // and those carry a documented lower floor instead.
 //
 // An exemption list is the part that rots. Left alone it becomes the place a
@@ -39,9 +39,9 @@ function entries() {
 }
 
 test('the exemption list stays small enough to read', () => {
-  // Not a magic number: two entries today. A third needs a deliberate decision,
+  // Not a magic number: the retired carousel is gone. An addition needs a deliberate decision,
   // and this failing is that decision being made rather than drifted into.
-  assert.ok(entries().length <= 3,
+  assert.ok(entries().length <= 2,
     `${entries().length} exemptions — each one is a control nobody is checking at 44px. `
     + 'Fix the control or argue the case explicitly before raising this bound.');
 });

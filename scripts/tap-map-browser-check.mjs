@@ -12,9 +12,8 @@
 //   session tests the harness, not the app.
 //
 // WHAT IT DOES NOT CLAIM
-//   Sheet identity is not mapped to a destination id yet: any overlay opening is
-//   recorded as `sheet` and the expected id is left null, so the classifier
-//   reports the tap as clean. Mapping sheet roots is N0c work.
+//   Overlays without an observed registry root are reported separately, not
+//   accepted as the expected sheet. Fixture-specific actions stay bounded.
 //
 // USAGE
 //   npm run tap:map                      # all surfaces, writes docs/audit/tap-map.md
@@ -27,13 +26,23 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
 import { categoryOf, expectedDestination, judgeTap, judgeReturn, summarise } from '../js/navigation/tap-map.js';
-import { destinationById } from '../js/navigation/destinations.js';
+import { DESTINATIONS, SHEET_ROOTS, destinationById } from '../js/navigation/destinations.js';
+import { resolveExercise } from '../js/exercises/catalog.js';
+import { enterCockpit } from './cockpit-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = process.argv.includes('--required');
 const surface = (process.argv.find((arg) => arg.startsWith('--surface=')) || '').split('=')[1] || '';
 const debug = process.argv.includes('--debug');
+const originsOnly = process.argv.includes('--origins-only');
+const reportDir = process.argv.find((arg) => arg.startsWith('--report-dir='))?.slice('--report-dir='.length) || path.join(ROOT, 'docs/audit');
 const maxOrigins = Number((process.argv.find((arg) => arg.startsWith('--max-origins=')) || '').split('=')[1]) || 120;
+const settingsRoutes = Object.fromEntries(DESTINATIONS.filter((d) => d.open?.kind === 'hash')
+  .map((d) => [d.open.value.replace(/^\/settings\/?/, ''), d.id]));
+const liveOrigins = DESTINATIONS.filter((d) => d.status === 'live' && (d.id === 'home' || ['screen', 'face'].includes(d.kind))).map((d) => d.id);
+const tabOrigins = ['home', 'train/landing', 'progress/hub', 'plans/home'];
+const inSurface = (id) => !surface || id.startsWith(surface) || (surface === 'settings' && id === 'profile') || (surface === 'tabs' && tabOrigins.includes(id));
+const requestedOrigins = liveOrigins.filter(inSurface);
 
 const runtime = await resolveChromium();
 if (!runtime) {
@@ -105,7 +114,8 @@ const STATE = {
   },
   bodyWeightLog: [{ date: '2026-11-23', kg: 82 }, { date: '2026-11-27', kg: 81.6 }],
   bodyMeasurements: [{ date: '2026-11-23', waist: 84 }],
-  customPrograms: [],
+  customPrograms: [{ id: 'prog_tapmap', name: 'Audit plan', totalWeeks: 1,
+    days: { mon: { title: 'Upper strength', desc: '', runs: 'Rest', lifts: ['Bench Press'] } } }],
   routines: [],
   libraryFolders: [],
   customExercises: [],
@@ -121,46 +131,50 @@ await context.addInitScript((state) => {
   window.localStorage.setItem('hybrid_engine_v2_state', JSON.stringify(state));
 }, STATE);
 const page = await context.newPage();
+page.setDefaultTimeout(4000);
+// Keep individual probes bounded, but give a cold app navigation the same
+// budget as the other browser checks. The static Home shell is visible before
+// application state is hydrated, so wait for its actual rendered week rail.
+page.setDefaultNavigationTimeout(30000);
+async function waitForHomeBoot() {
+  await page.waitForSelector('#homeWeekDays [data-home-date]', { state: 'attached', timeout: 30000 });
+}
 const consoleErrors = [];
 page.on('pageerror', (error) => consoleErrors.push(String(error)));
 
 // ── Location probe ──────────────────────────────────────────────────────────
 /** Runs in the page. Returns the destination id currently on screen. */
-function probeLocation() {
+function probeLocation({ settingsRoutes, sheetRoots }) {
   const visible = (el) => {
-    if (!el) return false;
+    if (!el || el.closest('[inert], [aria-hidden="true"]')) return false;
     const box = el.getBoundingClientRect();
     if (box.width < 2 || box.height < 2) return false;
     const style = getComputedStyle(el);
     return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0.05;
   };
   const dialog = [...document.querySelectorAll('[aria-modal="true"]')].find(visible);
-  if (dialog) return { kind: 'sheet', id: '', label: dialog.getAttribute('aria-label') || '' };
+  if (dialog) {
+    const id = Object.entries(sheetRoots).find(([, selector]) => dialog.matches(selector))?.[0];
+    return { kind: 'sheet', id: id || 'sheet/unidentified', label: dialog.getAttribute('aria-label') || dialog.id || '' };
+  }
   // The action menu is a popover, not a dialog, but it still takes the tap.
   const menu = [...document.querySelectorAll('.action-menu, [role="menu"]')].find(visible);
   if (menu) return { kind: 'sheet', id: 'sheet/action-menu', label: menu.getAttribute('aria-label') || '' };
+  if (visible(document.getElementById('sessionRecapScreen'))) return { kind: 'sheet', id: 'sheet/session-recap', label: 'Session recap' };
 
   const settings = document.getElementById('settingsOverlay');
   if (settings && !settings.hasAttribute('inert') && getComputedStyle(settings).display !== 'none') {
     const route = location.hash.replace(/^#\/settings\/?/, '').replace(/\/$/, '');
-    const pages = {
-      '': 'settings', workout: 'settings/training.workout', 'timer-alerts': 'settings/training.timers',
-      'plan-schedule': 'settings/training.schedule', reminders: 'settings/training.reminders',
-      units: 'settings/once.units', equipment: 'settings/once.equipment', 'look-home': 'settings/once.look',
-      modules: 'settings/once.modules', watches: 'settings/connections.watches',
-      integrations: 'settings/connections.integrations', 'ai-coach': 'settings/connections.coach',
-      data: 'settings/data.backup', about: 'settings/about', profile: 'profile',
-    };
-    return { kind: 'screen', id: pages[route] || 'settings', label: route };
+    return { kind: 'screen', id: settingsRoutes[route] || 'settings', label: route };
   }
   // History and Quick Activity are full screens that open over the active tab.
   const activities = document.getElementById('activitiesScreen');
   if (activities && getComputedStyle(activities).display !== 'none' && activities.getBoundingClientRect().height > 0) {
-    return { kind: 'screen', id: 'history/activities', label: '' };
+    return { kind: 'screen', id: activities.dataset.view === 'detail' ? 'history/detail' : 'history/activities', label: '' };
   }
   const quickActivity = document.getElementById('activityScreen');
   if (quickActivity && getComputedStyle(quickActivity).display !== 'none' && quickActivity.getBoundingClientRect().height > 0) {
-    return { kind: 'sheet', id: 'train/landing', label: 'quick-run' };
+    return { kind: 'sheet', id: 'sheet/quick-run', label: 'quick-run' };
   }
   if (document.getElementById('view-home')?.classList.contains('active')) return { kind: 'screen', id: 'home', label: '' };
   if (document.getElementById('view-profile')?.classList.contains('active')) return { kind: 'screen', id: 'profile', label: '' };
@@ -201,6 +215,8 @@ function probeLocation() {
       const activeTab = section.querySelector('.an-tab--active')?.getAttribute('data-an-tab');
       id = activeTab === 'month' ? 'progress/monthly-report' : activeTab === 'year' ? 'progress/year-review' : 'progress/weekly-review';
     }
+    if (section && section.id === 'analytics-strength' && section.querySelector('[data-an-tab="stats"].an-tab--active')) id = 'progress/strength_pr';
+    if (section && section.id === 'analytics-strength-entity' && section.querySelector('.an-detail-kicker')?.textContent === 'Muscle analytics') id = 'progress/muscle';
     return { kind: 'screen', id, label: section?.id || '' };
   }
   return { kind: 'screen', id: 'unknown', label: '' };
@@ -211,11 +227,15 @@ function snapshotControls() {
   const selector = 'button, [role="button"], a[href], [data-action]';
   const out = [];
   let index = 0;
-  for (const el of document.querySelectorAll(selector)) {
+  const history = document.getElementById('activitiesScreen');
+  const settings = document.getElementById('settingsOverlay');
+  const scope = settings && !settings.hasAttribute('inert') && getComputedStyle(settings).display !== 'none' ? (settings.querySelector('.settings-panel.active') || settings)
+    : history && getComputedStyle(history).display !== 'none' && history.getBoundingClientRect().height > 0 ? history : document;
+  for (const el of scope.querySelectorAll(selector)) {
     const box = el.getBoundingClientRect();
     if (box.width < 2 || box.height < 2) continue;
     const style = getComputedStyle(el);
-    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) <= 0.05 || style.pointerEvents === 'none') continue;
     // No client rects means an ancestor is display:none (a view we are not on).
     if (el.getClientRects().length === 0) continue;
     if (el.closest('[inert]') || el.closest('[aria-hidden="true"]')) continue;
@@ -256,11 +276,37 @@ function snapshotControls() {
 
 const results = [];
 const visited = new Set();
+const reached = new Set();
 const queue = [];
-const seenActions = new Set();
+let completed = false;
 
 async function current() {
-  return page.evaluate(probeLocation);
+  for (let attempt = 0; ; attempt += 1) {
+    try { return await page.evaluate(probeLocation, { settingsRoutes, sheetRoots: SHEET_ROOTS }); }
+    catch (error) {
+      if (attempt >= 3 || !String(error.message).includes('Execution context was destroyed')) throw error;
+      await page.waitForTimeout(100);
+    }
+  }
+}
+
+async function clickVisible(selector) {
+  await page.locator(`${selector}:visible`).first().click();
+}
+
+async function clickTab(target) {
+  await clickVisible(`.bottom-nav [data-action="switch-tab"][data-target="${target}"]`);
+  await page.waitForTimeout(120);
+}
+
+async function openPlansHome() {
+  await clickTab('program');
+  for (const [id, action] of [['plans/editor', 'close-builder'], ['plans/detail', 'close-program-detail'], ['plans/browse', 'close-browse']]) {
+    if ((await current()).id === id) {
+      await clickVisible(`[data-action="${action}"]`);
+      await page.waitForTimeout(120);
+    }
+  }
 }
 
 /**
@@ -286,12 +332,80 @@ async function openOrigin(originId) {
   // A previous origin may have left a sheet or Settings covering the nav bar;
   // clear it first or the tab click lands on the overlay.
   if ((await current()).kind === 'sheet') await closeSheet();
-  if ((await current()).id.startsWith('settings') && !originId.startsWith('settings')) {
+  if (!originId.startsWith('history/')) await closeHistoryTo(originId);
+  const onSettings = (id) => id === 'profile' || id.startsWith('settings');
+  if (onSettings((await current()).id) && !onSettings(originId)) {
     await page.evaluate(() => { location.hash = ''; });
     await page.waitForTimeout(120);
     const close = page.locator('[data-action="close-settings"]').first();
     if (await close.count()) await close.click({ timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(150);
+  }
+  if (originId === 'settings') {
+    if ((await current()).id === 'settings') return;
+    if (onSettings((await current()).id)) {
+      await page.evaluate(() => { location.hash = ''; });
+      await page.waitForTimeout(150);
+    }
+    await clickTab('home');
+    await clickVisible('#homeSettingsBtn');
+    await page.waitForTimeout(240);
+    return;
+  }
+  if (originId === 'profile' || originId.startsWith('settings/')) {
+    await openOrigin('settings');
+    if (originId === 'profile') await clickVisible('#settingsPageHost [data-action="open-settings-profile"]');
+    else await clickVisible(`#settingsPageHost [data-action="open-settings-page"][data-context="${originId.slice('settings/'.length)}"]`);
+    await page.waitForTimeout(240);
+    return;
+  }
+  if (originId === 'history/activities' || originId === 'history/detail') {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForHomeBoot();
+    await clickVisible('#view-home [data-action="open-activities"]');
+    await page.waitForSelector('#activitiesScreen[data-view="list"]:visible', { timeout: 4000 });
+    if (originId === 'history/detail') {
+      await page.locator('#activitiesScreen [data-action="open-activity-detail"]').first().click();
+      await page.waitForSelector('#activitiesScreen[data-view="detail"]:visible', { timeout: 4000 });
+    }
+    return;
+  }
+  if (originId === 'train/cockpit') {
+    await enterCockpit(page, { day: 'thu' });
+    return;
+  }
+  if (originId === 'plans/browse' || originId === 'plans/detail' || originId === 'plans/editor') {
+    await openPlansHome();
+    if (originId === 'plans/browse') await clickVisible('#view-program [data-action="open-browse"]');
+    else {
+      await clickVisible(`#view-program [data-action="open-program-detail"][data-program-id="${originId === 'plans/editor' ? 'prog_tapmap' : STATE.activeProgramId}"]`);
+      if (originId === 'plans/editor') await clickVisible('#programDetailScreen [data-action="open-builder"]');
+    }
+    await page.waitForTimeout(240);
+    return;
+  }
+  if (originId === 'progress/exercise') {
+    await openOrigin('train/exercise');
+    await clickVisible('#trainExerciseScreen [data-action="open-analytics"][data-context="exercise"]');
+    await page.waitForTimeout(240);
+    return;
+  }
+  const progressParents = {
+    'progress/strength_pr': 'progress/strength', 'progress/muscle': 'progress/strength_pr',
+    'progress/strength-metric': 'progress/strength_pr', 'progress/recovery-metric': 'progress/recovery',
+    'progress/recovery-performance': 'progress/recovery', 'progress/running-metric': 'progress/running',
+    'progress/run-performance': 'progress/running',
+  };
+  if (progressParents[originId]) {
+    await openOrigin(progressParents[originId]);
+    if (originId === 'progress/strength_pr') await clickVisible('#analytics-strength [data-an-tab="stats"]');
+    else {
+      if (originId === 'progress/recovery-metric') await clickVisible('#analytics-recovery [data-an-tab="stats"]');
+      const key = originId.slice('progress/'.length);
+      await clickVisible(`#view-analytics .analytics-section.active [data-action="open-analytics"][data-context="${key}"]`);
+    }
+    await page.waitForTimeout(240);
+    return;
   }
   // Tabs first: a click is how an athlete arrives.
   const tab = originId === 'home' ? 'home'
@@ -299,8 +413,8 @@ async function openOrigin(originId) {
       || originId === 'train/exercise' ? 'workout'
       : originId === 'progress/hub' ? 'analytics' : originId === 'plans/home' ? 'program' : null;
   if (tab) {
-    await page.locator(`.bottom-nav [data-action="switch-tab"][data-target="${tab}"]`).first().click();
-    await page.waitForTimeout(120);
+    if (originId === 'plans/home') await openPlansHome();
+    else await clickTab(tab);
     if (originId === 'train/library' || originId === 'train/exercise') {
       await page.locator('#trainLanding [data-action="open-exercise-library"]').first().click();
       await page.waitForSelector('#trainLibraryScreen:not([hidden])', { timeout: 3000 });
@@ -311,27 +425,27 @@ async function openOrigin(originId) {
       // Progress route the crawl needs to inventory.
       await page.fill('#exLibSearch', 'Bench Press');
       await page.waitForTimeout(220);
-      await page.locator('#exLibList [data-action="open-exercise-detail"][data-exname="Bench Press"]').first().click();
+      const benchName = resolveExercise('Bench Press')?.name;
+      if (!benchName) throw new Error('Bench Press fixture no longer resolves');
+      await page.locator(`#exLibList [data-action="open-exercise-detail"][data-exname="${benchName}"]`).first().click();
       await page.waitForSelector('#trainExerciseScreen:not([hidden])', { timeout: 3000 });
       await page.waitForTimeout(200);
     }
     return;
   }
-  if (originId.startsWith('settings')) {
-    await page.evaluate((hash) => { location.hash = hash; }, `#${originId.replace('settings', '/settings')}`);
-    await page.waitForTimeout(200);
-    return;
-  }
   // A deep Progress screen: reload to the fixture, open the hub, then take the
   // control that owns it. Every hub-level destination has one.
-  await page.reload();
-  await page.waitForTimeout(300);
-  await page.locator('.bottom-nav [data-action="switch-tab"][data-target="analytics"]').first().click();
-  await page.waitForTimeout(200);
+  await clickTab('analytics');
   const context = originId.startsWith('progress/') ? originId.slice('progress/'.length) : '';
   const opener = context ? `[data-action="open-analytics"][data-context="${context}"]` : null;
-  if (opener && await page.locator(opener).count()) {
-    await page.locator(opener).first().click();
+  if (opener && await page.locator(`#analytics-hub ${opener}:visible`).count()) {
+    await clickVisible(`#analytics-hub ${opener}`);
+    await page.waitForTimeout(240);
+    return;
+  }
+  if (opener) {
+    await clickTab('home');
+    await clickVisible(`#view-home ${opener}`);
     await page.waitForTimeout(240);
     return;
   }
@@ -340,8 +454,8 @@ async function openOrigin(originId) {
 
 async function returnTo(originId) {
   if (await ensureOrigin(originId)) return;
-  await page.reload();
-  await page.waitForTimeout(200);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitForHomeBoot();
 }
 
 /** Put the app back on `originId`, closing a sheet or Settings first. */
@@ -350,7 +464,7 @@ async function ensureOrigin(originId) {
   if (now.kind === 'sheet') {
     now = await closeSheet();
   }
-  if (now.id.startsWith('settings') && !originId.startsWith('settings')) {
+  if ((now.id === 'profile' || now.id.startsWith('settings')) && originId !== 'profile' && !originId.startsWith('settings')) {
     // Settings is a route over the app; leave it the way an athlete does.
     await page.evaluate(() => { location.hash = ''; });
     await page.waitForTimeout(120);
@@ -361,14 +475,7 @@ async function ensureOrigin(originId) {
     }
     now = await current();
   }
-  if (now.id === 'history/activities' && originId !== 'history/activities') {
-    const close = page.locator('[data-action="close-activities"]').first();
-    if (await close.count()) {
-      await close.click({ timeout: 2000 }).catch(() => {});
-      await page.waitForTimeout(150);
-      now = await current();
-    }
-  }
+  now = await closeHistoryTo(originId);
   if (now.id === originId) return true;
   try {
     await openOrigin(originId);
@@ -377,6 +484,19 @@ async function ensureOrigin(originId) {
   }
   const after = await current();
   return after.id === originId;
+}
+
+async function closeHistoryTo(originId) {
+  let now = await current();
+  for (let count = 0; count < 2 && now.id.startsWith('history/') && now.id !== originId; count += 1) {
+    const close = page.locator('[data-action="close-activities"]').first();
+    if (await close.count()) {
+      await close.click({ timeout: 2000 }).catch(() => {});
+      await page.waitForTimeout(150);
+      now = await current();
+    }
+  }
+  return now;
 }
 
 /** Escape closes a managed modal; fall back to its own close control. */
@@ -406,34 +526,33 @@ async function closeSheet() {
 }
 
 try {
-  await page.goto(BASE);
-  await page.waitForSelector('#view-home.active', { timeout: 15000 });
-  await page.waitForTimeout(400);
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await waitForHomeBoot();
 
-  const tabOrigins = ['home', 'train/landing', 'progress/hub', 'plans/home'];
-  let settingsOriginQueued = false;
-  const seeds = surface === 'progress' ? ['progress/hub']
-    : surface === 'plans' ? ['plans/home']
-      : surface === 'settings' ? ['settings']
-        : surface === 'train' ? ['train/landing']
-          : tabOrigins;
-  queue.push(...seeds);
+  queue.push(...requestedOrigins);
 
   while (queue.length && visited.size < maxOrigins) {
     const originId = queue.shift();
     if (!originId || visited.has(originId)) continue;
-    if (surface && !originId.startsWith(surface) && !(surface === 'tabs' && tabOrigins.includes(originId))) continue;
+    if (!inSurface(originId)) continue;
     visited.add(originId);
 
-    await openOrigin(originId).catch(() => {});
+    let originError = '';
+    await openOrigin(originId).catch((error) => { originError = String(error.message || error).split('\n')[0]; });
     const before = await current();
     if (before.id !== originId) {
       // The origin did not open (a module gate, or a fixture without data).
       results.push({
         destination: originId, action: '', name: '', intent: 'origin',
         expected: originId, landed: before.id, outcome: 'origin-unreachable', code: null,
-        note: `could not open ${originId}`,
+        note: `could not open ${originId}${originError ? `: ${originError}` : ''}`,
       });
+      if (debug) console.log(`[${originId}] UNREACHED (${before.id}): ${originError}`);
+      continue;
+    }
+    reached.add(originId);
+    if (originsOnly) {
+      if (debug) console.log(`[${originId}] reached`);
       continue;
     }
 
@@ -499,7 +618,7 @@ try {
       let afterClose = after;
       if (after.kind === 'sheet') afterClose = await closeSheet();
 
-      const expected = category === 'navigate'
+      const expected = category === 'navigate' || category === 'sheet'
         ? expectedDestination(control.action, control.attributes)
         : null;
       const aliasOf = expected ? (destinationById(expected)?.aliasOf || null) : null;
@@ -508,14 +627,12 @@ try {
         name: control.name,
         expected,
         intent: category,
-        landed: after.kind === 'sheet' ? before.id : after.id,
+        landed: after.id,
         before: before.id,
-        openedSheet: category === 'sheet' && after.kind === 'sheet' ? 'sheet' : null,
+        openedSheet: category === 'sheet' && after.kind === 'sheet' ? after.id : null,
         aliasOf,
       });
-      if (debug) console.log(`  [${originId}] ${control.action} "${control.name}" → ${after.kind === 'sheet' ? 'sheet' : after.id} ${verdict.code || verdict.outcome}`);
-      // A sheet's identity is not mapped yet, so a sheet that opened is clean.
-      if (category === 'sheet' && after.kind === 'sheet') { verdict.code = null; verdict.outcome = 'sheet'; }
+      if (debug) console.log(`  [${originId}] ${control.action} "${control.name}" → ${after.id} ${verdict.code || verdict.outcome}`);
       results.push(verdict);
 
       if (category === 'navigate' && after.kind === 'screen' && after.id !== before.id && !visited.has(after.id)) {
@@ -534,64 +651,39 @@ try {
       if (next.id !== before.id || next.kind === 'sheet') await returnTo(originId);
     }
 
-    // Settings is reachable from several screens but is its own origin.
-    if (!settingsOriginQueued && originId === 'home') {
-      settingsOriginQueued = true;
-      queue.push('settings');
-    }
   }
-
-  // Settings pages are routes; crawl the root and then each page. The origin id
-  // is the registry id (`settings/once.units`), never the route segment.
-  if (!surface || surface === 'settings') {
-    const routes = [
-      ['', 'settings'], ['workout', 'settings/training.workout'], ['timer-alerts', 'settings/training.timers'],
-      ['plan-schedule', 'settings/training.schedule'], ['reminders', 'settings/training.reminders'],
-      ['units', 'settings/once.units'], ['equipment', 'settings/once.equipment'], ['look-home', 'settings/once.look'],
-      ['modules', 'settings/once.modules'], ['data', 'settings/data.backup'], ['about', 'settings/about'],
-    ];
-    for (const [route, originId] of routes) {
-      if (visited.has(originId)) continue;
-      visited.add(originId);
-      await page.evaluate((hash) => { location.hash = hash; }, `#/settings${route ? `/${route}` : ''}`);
-      await page.waitForTimeout(220);
-      const before = await current();
-      const controls = await page.evaluate(snapshotControls);
-      for (const control of controls) {
-        const category = categoryOf(control.action);
-        const expected = category === 'navigate' ? expectedDestination(control.action, control.attributes) : null;
-        results.push({
-          destination: originId, action: control.action, name: control.name, intent: category,
-          expected, landed: before.id,
-          outcome: category === 'navigate' ? 'inventoried' : 'declared-not-probed', code: null,
-          note: category === 'navigate' ? 'settings pages are crawled for inventory only in N0b' : '',
-        });
-      }
-    }
-  }
+  completed = true;
 } finally {
   const counts = summarise(results);
   const defects = results.filter((result) => result.code);
-  const coverage = [...visited];
+  const coverage = [...reached];
+  const unavailable = [...visited].filter((origin) => !reached.has(origin));
+  const unattempted = requestedOrigins.filter((origin) => !visited.has(origin));
   const report = {
     generatedAt: new Date().toISOString(),
     surface: surface || 'all',
+    mode: originsOnly ? 'origins-only' : 'crawl',
+    completed,
     originsVisited: coverage.length,
     origins: coverage,
+    originsAttempted: visited.size,
+    unreachableOrigins: unavailable,
+    unattemptedOrigins: unattempted,
     counts,
     defects,
     results,
   };
-  await mkdir(path.join(ROOT, 'docs/audit'), { recursive: true });
-  await writeFile(path.join(ROOT, 'docs/audit/tap-map.json'), `${JSON.stringify(report, null, 2)}\n`);
+  await mkdir(reportDir, { recursive: true });
+  await writeFile(path.join(reportDir, 'tap-map.json'), `${JSON.stringify(report, null, 2)}\n`);
 
   const lines = [
     '# Tap map — crawled destinations and taps',
     '',
     '> Generated by `npm run tap:map`. Do not hand-edit; regenerate after a UI change.',
     '',
-    `- Origins visited: **${coverage.length}**`,
-    `- Taps probed: **${counts.probed}** · declared not probed: **${counts.declared}**`,
+    `- Origins reached: **${coverage.length}** of **${visited.size}** attempted (${requestedOrigins.length} requested)`,
+    `- Crawl status: **${completed ? 'completed' : 'incomplete'}**`,
+    `- Taps probed: **${counts.probed}** · declared not probed: **${counts.declared}** · disabled: **${counts.disabled}** · unclickable: **${counts.unclickable}** · origin failures: **${counts.originFailures}**`,
     `- Defects: **${defects.length}**`,
     '',
     '## Defects',
@@ -604,10 +696,12 @@ try {
       lines.push(`| ${defect.code} | \`${defect.destination}\` | ${defect.name || defect.action} | \`${defect.expected || '—'}\` | \`${defect.landed}\` | ${defect.note || ''} |`);
     }
   }
-  lines.push('', '## Origins', '', ...coverage.map((origin) => `- \`${origin}\``), '');
-  await writeFile(path.join(ROOT, 'docs/audit/tap-map.md'), lines.join('\n'));
+  lines.push('', '## Origins reached', '', ...coverage.map((origin) => `- \`${origin}\``), '');
+  lines.push('## Origins not reached by this fixture', '', ...(unavailable.length ? unavailable.map((origin) => `- \`${origin}\``) : ['_None._']), '');
+  if (unattempted.length) lines.push('## Requested origins not attempted', '', ...unattempted.map((origin) => `- \`${origin}\``), '');
+  await writeFile(path.join(reportDir, 'tap-map.md'), lines.join('\n'));
 
-  console.log(`tap map: ${coverage.length} origins · ${counts.probed} probed · ${counts.declared} declared · ${defects.length} defects`);
+  console.log(`tap map: ${coverage.length}/${visited.size} origins reached · ${counts.probed} probed · ${counts.declared} declared · ${defects.length} defects`);
   for (const defect of defects.slice(0, 25)) {
     console.log(`  ${defect.code}  ${defect.destination}  ${defect.action}  "${defect.name}"  → ${defect.landed}`);
   }
@@ -617,5 +711,5 @@ try {
   await browser.close();
   server.close();
 
-  if (required && defects.some((defect) => ['D1', 'D3', 'D4', 'D8'].includes(defect.code))) process.exitCode = 1;
+  if (required && (!completed || unavailable.length || unattempted.length || consoleErrors.length || defects.some((defect) => ['D1', 'D3', 'D4', 'D8'].includes(defect.code)))) process.exitCode = 1;
 }

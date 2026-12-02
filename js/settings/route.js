@@ -2,8 +2,8 @@
 // =============================================================================
 // SETTINGS ROUTE (pure)
 //
-// The app is a static PWA: the hosted build lives under a GitHub Pages
-// sub-path and Android serves it from WebViewAssetLoader, so a History-API
+// The app is a static PWA on Cloudflare Workers and Android serves it from
+// WebViewAssetLoader, so a History-API
 // path cannot be refreshed without a server rewrite. The route token is kept
 // in the hash and still reads as `/settings`:
 //

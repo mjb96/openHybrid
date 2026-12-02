@@ -44,6 +44,12 @@ test('the expected destination resolves attributes, not just the action', () => 
   assert.equal(expectedDestination('open-settings-page', { page: 'once.units' }), 'settings/once.units');
   assert.equal(expectedDestination('open-settings', { page: 'once.look' }), 'settings/once.look');
   assert.equal(expectedDestination('open-activities'), 'history/activities');
+  assert.equal(categoryOf('open-activities-day'), 'navigate');
+  assert.equal(expectedDestination('open-activities-day'), 'history/activities');
+  assert.equal(categoryOf('history-calendar-day'), 'sheet');
+  assert.equal(expectedDestination('history-calendar-day'), 'history/day');
+  assert.equal(categoryOf('edit-activity'), 'sheet');
+  assert.equal(expectedDestination('edit-activity'), 'history/edit');
   assert.equal(expectedDestination('set-unit'), null);
 });
 
@@ -82,6 +88,15 @@ test('an alias redirect is recorded as a redirect, not a wrong destination', () 
   });
   assert.equal(result.outcome, 'navigated');
   assert.equal(result.code, null);
+});
+
+test('an alias cannot excuse a landing on any other destination', () => {
+  const result = judgeTap({
+    action: 'open-analytics', name: 'Streak', expected: 'progress/streak',
+    intent: 'navigate', landed: 'progress/strength', before: 'home',
+    aliasOf: { destination: 'progress/weekly-review', tab: 'week' },
+  });
+  assert.equal(result.code, 'D3');
 });
 
 test('a sheet that opens the wrong overlay is reported', () => {
@@ -148,9 +163,15 @@ test('the summary separates probed taps from declared controls', () => {
     { destination: 'home', action: 'a', name: 'A', intent: 'navigate', expected: 'settings', landed: 'settings', outcome: 'navigated', code: null },
     { destination: 'home', action: 'b', name: 'B', intent: 'navigate', expected: 'plans', landed: 'home', outcome: 'no-op', code: 'D1' },
     { destination: 'home', action: 'c', name: 'C', intent: 'mutate', expected: null, landed: 'home', outcome: 'declared-not-probed', code: null },
+    { destination: 'home', action: 'd', name: 'D', intent: 'navigate', expected: null, landed: 'home', outcome: 'unclickable', code: null },
+    { destination: 'home', action: 'e', name: 'E', intent: 'navigate', expected: null, landed: 'home', outcome: 'disabled', code: null },
+    { destination: 'settings', action: '', name: '', intent: 'origin', expected: 'settings', landed: 'home', outcome: 'origin-unreachable', code: null },
   ]);
   assert.equal(counts.probed, 2);
   assert.equal(counts.declared, 1);
   assert.equal(counts.ok, 1);
   assert.equal(counts.D1, 1);
+  assert.equal(counts.disabled, 1);
+  assert.equal(counts.unclickable, 1);
+  assert.equal(counts.originFailures, 1);
 });
