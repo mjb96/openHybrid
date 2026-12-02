@@ -32,7 +32,8 @@ if (shardSeconds.length) {
   for (const shard of shardSeconds) {
     console.log(`  shard ${shard.index}: ${shard.checks} checks in ${shard.seconds.toFixed(1)}s`);
   }
-  console.log(`  measured wall clock across shards: ${totalSeconds.toFixed(1)}s`);
+  console.log(`  sum of shard wall clocks (browser runner time): ${totalSeconds.toFixed(1)}s`);
+  console.log(`  longest shard (browser critical path, excluding setup): ${Math.max(...shardSeconds.map(shard => shard.seconds)).toFixed(1)}s`);
 }
 if (errors.length) {
   console.error(`\nBrowser shard verification FAILED (${errors.length}):`);

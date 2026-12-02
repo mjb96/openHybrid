@@ -7228,3 +7228,49 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     failure. Before/after at 390 dark/light, 320 dark, 200%, a non-today merged
     notice and a first-time card.
   - Next: Slice 8 (one visual language).
+- **2026-11-30 — One visual language, and the dead settings rows go (UI review Slice 8).**
+  - **The defects:** History rows, Home quick actions, the quick-start sheet,
+    onboarding choices and the plan week used emoji beside the app's stroke
+    icons; Customize rendered a green switch while Settings rendered a cyan one;
+    the Progress gear opened Units; Settings advertised Changelog, Feedback and
+    Strava rows that only said "Not available yet"; Health Connect data toggles
+    stayed live while "Not connected"; resets all wore danger red; the workout
+    picker's full weekday collided with the title; and the reminders permission
+    message was a grey footnote.
+  - **One icon set:** History (run/dumbbell), Home quick actions
+    (heart/dumbbell/history), quick start (dumbbell/run/walk/clock), onboarding
+    goals (dumbbell/bolt/run/seed/trophy), plan day types
+    (dumbbell/run/shuffle/moon), the running timeline and the run card all use
+    `icon()`/`data-icon`. `walk`, `moon`, `shuffle`, `seed`, `link`, `copy`,
+    `folder` and `tag` joined the set. A run copy's leading emoji is stripped by
+    `stripLeadingEmoji`, so the plan shows one icon, not two.
+  - **One switch:** the Customize sheet now renders `.s-switch`, the same cyan
+    control as Settings; the old `.settings-switch` CSS was removed rather than
+    aliased.
+  - **One meaning for a gear:** the Progress shortcut is now a scale icon; it
+    still opens Units (ST4), and the gear convention is intact.
+  - **Honest settings:** the dead About/Strava rows are gone; the Watches page
+    carries the FIT import itself; the step goal reads `10,000`; Health Connect
+    data toggles are disabled with "Connect Health Connect first." until
+    connected (in place after connect/disconnect); permission-blocked reminders
+    render a warning row with an **Allow notifications** action; and page resets
+    are neutral because they are undoable — red stays for delete-all.
+  - **Picker:** three-letter weekday labels replace full names, so the column
+    no longer collides with the session title; the icon-only weekdays are
+    `minmax`-safe.
+  - **Re-measured, already fixed:** the Measures headline/axis unit, the
+    `10,000` grouping (Slice 2), the VDOT `(est.)` (Slice 2) and the day-strip
+    fade (Slice 7) needed no change; the Block Review card renders one heading in
+    the current code.
+  - **Guards:** `settings-nav-browser-check` pins the disabled Health Connect
+    toggles + reasons, the Watches import, no dead rows, the step goal grouping
+    and the permission warning; `customize-browser-check`, `history-browser-check`,
+    `progress-hub-browser-check`, `core-ergonomics-check` and
+    `train-landing-browser-check` cover the switch, icons, scale shortcut and
+    picker; template/unit tests pin the dedupe, emoji strip and permission state.
+  - **Evidence:** `npm run verify` green (3,195 tests) and all 63 browser checks
+    pass. The local 3-worker run hit two 180 s retries (settings-navigation,
+    active-program-edit) and passed on retry — container contention, not a
+    product failure. Before/after at 390 dark/light and 320, plus Settings pages
+    and the onboarding goal step.
+  - Next: Slice 9 (honest analytics + light body map).
