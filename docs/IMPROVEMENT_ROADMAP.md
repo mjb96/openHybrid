@@ -19,12 +19,12 @@
 ## Current delivery view — 2 December 2026
 
 GitHub work is paused; this roadmap tracks local work only. EX1/EX3 and the
-saved local WIP are being combined on `codex/local-ex1-integration`; main and
-the original OpenCode worktrees remain untouched. No push or PR is planned.
+saved local WIP are integrated on `codex/local-ex1-integration`; main and the
+original OpenCode worktrees remain untouched. No push or PR is planned.
 
 | Order | Work | Status |
 | --- | --- | --- |
-| 0 | Combine the local WIP with EX1/EX3 and run the combined verification gates | In progress |
+| 0 | Combine the local WIP with EX1/EX3 and run the combined verification gates | Complete — verified locally (3,287 tests; 64/64 browser checks) |
 | 1 | EX2: per-exercise detail with best, last performed and a route to Progress | Next |
 | 2 | EX4: close the library count/paging/escaping ratchets; regenerate the complete tap-map audit | Open |
 | 3 | Run the Android/device check | Not run |
@@ -2067,10 +2067,10 @@ reviewed core, Ladders/community.
   - **CodeQL:** the eight XSS-through-DOM findings were real. Their rendering
     sinks now escape text and attributes and validate colours; local CodeQL
     reports zero findings for that query.
-  - **Evidence before integration:** the EX1 branch reported `npm run verify`
-    green at 3,281 tests and all 64 browser checks passing; the saved local WIP
-    reported 3,256 tests passing. The combined branch still needs its own full
-    verification before the local integration is considered complete.
+  - **Combined-branch verification:** `npm run verify` passed, including
+    typecheck, precache, workflow and theme guards, all 3,287 tests, and smoke.
+    `npm run browser:verify` passed all 64 real-Chromium checks in 480.9s; one
+    Settings check passed on its automatic retry.
   - Next: EX2 (per-exercise detail), EX4 closeout, regenerate the complete
     tap-map audit, then run the Android/device check.
 - **2026-12-01 — The backup that said "failed validation" now imports, and says why when it cannot.**
