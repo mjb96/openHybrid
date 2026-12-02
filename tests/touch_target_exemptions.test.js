@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BROWSER_CHECK_INVENTORY } from '../scripts/lib/browser-check-inventory.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = path.join(ROOT, 'scripts', 'touch-target-browser-check.mjs');
@@ -78,9 +79,8 @@ test('every exemption still enforces a floor', () => {
 
 test('the check is wired into the browser suite', () => {
   // A check nobody runs is a file, not a guard.
-  const runner = readFileSync(path.join(ROOT, 'scripts', 'run-browser-checks.mjs'), 'utf8');
-  assert.ok(runner.includes('scripts/touch-target-browser-check.mjs'),
-    'touch-target-browser-check.mjs is not in run-browser-checks.mjs');
+  assert.ok(BROWSER_CHECK_INVENTORY.some((entry) => entry.script === 'scripts/touch-target-browser-check.mjs'),
+    'touch-target-browser-check.mjs is not in the required browser inventory');
 });
 
 test('the check still asserts the 44px minimum', () => {

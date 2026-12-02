@@ -15,6 +15,7 @@
     "icons:gen": "node scripts/generate-icons.mjs",
     "precache:check": "node scripts/gen-precache.mjs --check",
     "browser:verify": "node scripts/run-browser-checks.mjs",
+    "browser:reports": "node scripts/verify-browser-shard-reports.mjs",
     "tap:map": "node scripts/tap-map-browser-check.mjs",
     "plans:audit": "node scripts/plans-surface-audit.mjs",
     "perf:baseline": "node scripts/performance-baseline.mjs",

@@ -27,6 +27,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { BROWSER_CHECK_INVENTORY } from '../scripts/lib/browser-check-inventory.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = rel => readFileSync(path.join(ROOT, rel), 'utf8');
@@ -221,9 +222,8 @@ test('the Android shell stays edge-to-edge (the reason the inset is needed)', ()
 // ── The check that proves it at runtime must stay wired in ───────────────────
 
 test('the safe-area browser check is registered in the required suite', () => {
-  assert.match(
-    read('scripts/run-browser-checks.mjs'),
-    /scripts\/safe-area-browser-check\.mjs/,
+  assert.ok(
+    BROWSER_CHECK_INVENTORY.some((entry) => entry.script === 'scripts/safe-area-browser-check.mjs'),
     'safe-area-browser-check.mjs must run in the required browser suite — it is the ' +
       'only check that publishes a non-zero inset, so without it this defect class is ' +
       'invisible again',

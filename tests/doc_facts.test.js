@@ -20,19 +20,15 @@ import { fileURLToPath } from 'node:url';
 import { ACTION_INTENTS, DESTINATIONS } from '../js/navigation/destinations.js';
 import { CORE_EXERCISES, EXERCISES } from '../js/exercises/catalog.js';
 import { PROGRAM_CATALOG } from '../js/programs/catalog.js';
+import { BROWSER_CHECK_INVENTORY } from '../scripts/lib/browser-check-inventory.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
 const briefs = ['AGENTS.md', 'CLAUDE.md'];
 
-/** The check list is the owner; the runner spawns exactly these files. */
+/** The inventory is the owner; the runner spawns exactly these files. */
 function browserChecks() {
-  const src = read('scripts/run-browser-checks.mjs');
-  const start = src.indexOf('const checks = [');
-  const end = src.indexOf('\n];', start);
-  assert.ok(start > 0 && end > start, 'run-browser-checks.mjs must still declare `const checks = [`');
-  const block = src.slice(start, end);
-  return [...block.matchAll(/^\s*'([^']+)'/gm)].map((m) => m[1]);
+  return BROWSER_CHECK_INVENTORY.map((entry) => entry.script);
 }
 
 const checks = browserChecks();

@@ -19,40 +19,62 @@ function requireText(errors, source, pattern, message) {
   if (!pattern.test(source)) errors.push(message);
 }
 
-export function validateWorkflowSources({ verify, pages, release, packageJson }) {
+export function validateWorkflowSources({ verify, release, packageJson }) {
   const errors = [];
   let pkg = {};
   try { pkg = JSON.parse(packageJson); }
   catch { errors.push('package.json must remain valid JSON'); }
   const verifyScript = pkg.scripts?.verify || '';
   const browserScript = pkg.scripts?.['browser:verify'] || '';
+  const reportScript = pkg.scripts?.['browser:reports'] || '';
   for (const required of ['typecheck', 'precache:check', 'workflow:check', 'npm test', 'smoke']) {
     if (!verifyScript.includes(required)) errors.push(`npm run verify must include ${required}`);
   }
   if (!browserScript.includes('scripts/run-browser-checks.mjs')) {
     errors.push('browser:verify must run the required browser-check runner');
   }
+  if (!reportScript.includes('scripts/verify-browser-shard-reports.mjs')) {
+    errors.push('browser:reports must run the shard-report verifier');
+  }
   if (!pkg.devDependencies?.playwright || /^[~^]/.test(pkg.devDependencies.playwright)) {
     errors.push('Playwright must be an exact pinned dev dependency');
   }
   requireText(errors, verify, /^\s+workflow_call:\s*$/m, 'verify.yml must be reusable via workflow_call');
 
+  // Static verification runs once, without Chromium. It must keep every JS gate
+  // `npm run verify` owns, including type, precache, workflow and unit tests.
+  const webStatic = jobBlock(verify, 'web-static');
+  requireText(errors, webStatic, /run:\s*npm ci\b/, 'static verification must install the lockfile with npm ci');
+  requireText(errors, webStatic, /run:\s*npm run verify\b/, 'static verification must run the full JS verification');
+
+  // Browser checks run as three duration-balanced shards, each with its own
+  // Chromium install, retry policy and machine-readable report.
+  const browser = jobBlock(verify, 'browser');
+  requireText(errors, browser, /fail-fast:\s*false/, 'browser matrix must not cancel the other shards');
+  requireText(errors, browser, /shard:\s*\[1,\s*2,\s*3\]/, 'browser checks must run on three shards');
+  requireText(errors, browser, /run:\s*npm ci\b/, 'browser shards must install the lockfile with npm ci');
+  requireText(errors, browser, /npx playwright install --with-deps chromium/, 'browser shards must install Chromium');
+  requireText(errors, browser, /npm run browser:verify -- --shard=/, 'browser shards must run the required real-browser suite');
+  requireText(errors, browser, /--report=/, 'browser shards must write a verifiable report');
+  requireText(errors, browser, /actions\/upload-artifact@/, 'browser shards must upload their report');
+
+  // ONE aggregate check. It downloads every report and validates them against
+  // the authoritative inventory before it can pass.
   const web = jobBlock(verify, 'web');
+  requireText(errors, web, /name:\s*Web verification\s*$/m, 'the aggregate job must be named Web verification');
+  requireText(errors, web, /if:\s*always\(\)\s*\n\s*needs:\s*\[web-static,\s*browser\]/,
+    'the aggregate job must run even when a dependency fails');
+  requireText(errors, web, /needs:\s*\[web-static,\s*browser\]/, 'Web verification must aggregate static and browser checks');
+  requireText(errors, web, /actions\/download-artifact@/, 'the aggregate job must download every shard report');
+  requireText(errors, web, /npm run browser:reports/, 'the aggregate job must verify every check ran exactly once');
+  requireText(errors, web, /needs\.web-static\.result != 'success' \|\| needs\.browser\.result != 'success'/,
+    'the aggregate job must fail when either dependency does not pass');
+
   const android = jobBlock(verify, 'android');
-  requireText(errors, web, /run:\s*npm ci\b/, 'web verification must install the lockfile with npm ci');
-  requireText(errors, web, /npx playwright install --with-deps chromium/, 'web verification must install Chromium');
-  requireText(errors, web, /run:\s*npm run verify\b/, 'web verification must run the full JS verification');
-  requireText(errors, web, /run:\s*npm run browser:verify\b/, 'web verification must require real-browser checks');
   requireText(errors, android, /run:\s*npm ci\b/, 'Android verification must install locked web dependencies');
   requireText(errors, android, /testDebugUnitTest/, 'Android verification must run JVM tests');
   requireText(errors, android, /lintDebug/, 'Android verification must run lint');
   requireText(errors, android, /assembleDebug/, 'Android verification must assemble a debug APK');
-
-  const pagesVerify = jobBlock(pages, 'verify');
-  const deploy = jobBlock(pages, 'deploy');
-  requireText(errors, pagesVerify, /uses:\s*\.\/\.github\/workflows\/verify\.yml/, 'Pages must call required verification');
-  requireText(errors, deploy, /needs:\s*verify/, 'Pages deploy must depend on verification');
-  requireText(errors, deploy, /actions\/deploy-pages@/, 'Pages deploy job is missing its publish action');
 
   const releaseVerify = jobBlock(release, 'verify');
   const build = jobBlock(release, 'build');
@@ -65,14 +87,13 @@ export function validateWorkflowSources({ verify, pages, release, packageJson })
 
 export function loadWorkflowSources(root = ROOT) {
   const workflowDir = resolve(root, '.github/workflows');
-  for (const retired of ['test.yml', 'android.yml']) {
+  for (const retired of ['test.yml', 'android.yml', 'pages.yml']) {
     if (existsSync(resolve(workflowDir, retired))) {
-      throw new Error(`${retired} must be retired; verify.yml owns required checks`);
+      throw new Error(`${retired} must be retired; verify.yml owns required checks and Cloudflare Workers owns production`);
     }
   }
   return {
     verify: readFileSync(resolve(workflowDir, 'verify.yml'), 'utf8'),
-    pages: readFileSync(resolve(workflowDir, 'pages.yml'), 'utf8'),
     release: readFileSync(resolve(workflowDir, 'release-aab.yml'), 'utf8'),
     packageJson: readFileSync(resolve(root, 'package.json'), 'utf8'),
   };
@@ -84,7 +105,7 @@ function main() {
     console.error('Workflow gate verification failed:\n- ' + errors.join('\n- '));
     process.exit(1);
   }
-  console.log('Workflow gates verified: Pages and signed releases require web + Android checks.');
+  console.log('Workflow gates verified: sharded browser checks aggregate once, Android and signed releases require verification.');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

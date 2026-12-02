@@ -1,0 +1,200 @@
+// @ts-check
+// =============================================================================
+// BROWSER-CHECK INVENTORY (scripts/lib/browser-check-inventory.mjs)
+//
+// THE ONE authoritative list of required real-browser checks.
+//
+// `scripts/run-browser-checks.mjs` spawns this list, `tests/doc_facts.test.js`
+// derives the documented count from it, the guard tests prove a specific check
+// is still wired in, and the CI shard planner balances it across runners. A
+// check exists here or it does not run; there is no second list to drift.
+//
+// `seconds` is a MEASURED wall-clock baseline from the successful GitHub
+// `ubuntu-latest` web job in run 46803431244 (2 December 2026, the 65-check
+// single-runner suite this sharding replaces). The runner prints a fresh
+// duration for every check on every run, so when a check's cost changes
+// materially, update its weight deliberately. It is a planning weight, never a
+// pass/fail threshold: a slow runner is allowed to take longer.
+//
+// Local runs keep the full inventory in this order. CI partitions the same
+// inventory into three balanced shards with `checksForShard`.
+// =============================================================================
+
+/**
+ * Per-check timeout overrides. Two checks boot the app repeatedly and
+ * legitimately run past the 180 s default on a slow machine. A per-check
+ * ceiling keeps a slow machine from failing a correct run without making every
+ * failure wait longer.
+ * @type {Readonly<Record<string, number>>}
+ */
+export const BROWSER_CHECK_TIMEOUT_SECONDS = Object.freeze({
+  'scripts/gym-performance-browser-check.mjs': 300,
+  'scripts/program-editor-browser-check.mjs': 300,
+});
+
+/**
+ * @typedef {Object} BrowserCheck
+ * @property {string} script repository-relative script path
+ * @property {number} seconds measured wall-clock baseline in seconds
+ */
+
+/** @type {ReadonlyArray<BrowserCheck>} */
+export const BROWSER_CHECK_INVENTORY = Object.freeze([
+  // First: it is the only check that publishes a non-zero safe-area inset, so a
+  // regression that hides controls under the status bar surfaces before the
+  // slower feature checks run.
+  { script: 'scripts/safe-area-browser-check.mjs', seconds: 51.8 },
+  // Theme-wide: proves no rendered text is the same colour as its surface in
+  // either mode before the slower feature checks run.
+  { script: 'scripts/theme-visibility-browser-check.mjs', seconds: 42.6 },
+  // Theme-wide, and stricter: measures AA against the backdrop actually painted
+  // behind each text run (gradients included) and fails on new regressions.
+  { script: 'scripts/contrast-audit.mjs', seconds: 164.9 },
+  { script: 'scripts/home-today-browser-check.mjs', seconds: 151.2 },
+  { script: 'scripts/move-day-browser-check.mjs', seconds: 18.3 },
+  { script: 'scripts/customize-browser-check.mjs', seconds: 13.7 },
+  { script: 'scripts/settings-nav-browser-check.mjs', seconds: 29.5 },
+  { script: 'scripts/settings-navigation-browser-check.mjs', seconds: 22.1 },
+  { script: 'scripts/settings-components-browser-check.mjs', seconds: 69.8 },
+  { script: 'scripts/settings-scroll-browser-check.mjs', seconds: 20.5 },
+  { script: 'scripts/settings-interaction-browser-check.mjs', seconds: 26.6 },
+  { script: 'scripts/settings-contextual-browser-check.mjs', seconds: 12.1 },
+  { script: 'scripts/progress-hub-browser-check.mjs', seconds: 124.0 },
+  { script: 'scripts/all-lifts-browser-check.mjs', seconds: 18.7 },
+  { script: 'scripts/records-browser-check.mjs', seconds: 10.7 },
+  { script: 'scripts/photo-browser-check.mjs', seconds: 20.2 },
+  { script: 'scripts/measures-browser-check.mjs', seconds: 35.2 },
+  { script: 'scripts/module-toggles-browser-check.mjs', seconds: 9.8 },
+  { script: 'scripts/equipment-profiles-browser-check.mjs', seconds: 15.0 },
+  { script: 'scripts/volume-guide-browser-check.mjs', seconds: 20.3 },
+  { script: 'scripts/strength-volume-browser-check.mjs', seconds: 19.5 },
+  { script: 'scripts/train-landing-browser-check.mjs', seconds: 39.5 },
+  { script: 'scripts/session-outline-browser-check.mjs', seconds: 26.7 },
+  { script: 'scripts/set-row-browser-check.mjs', seconds: 108.3 },
+  { script: 'scripts/tap-audit-browser-check.mjs', seconds: 45.7 },
+  { script: 'scripts/lg2-keyboard-browser-check.mjs', seconds: 11.6 },
+  { script: 'scripts/warmup-ramp-browser-check.mjs', seconds: 6.3 },
+  { script: 'scripts/rest-timer-browser-check.mjs', seconds: 76.6 },
+  { script: 'scripts/superset-browser-check.mjs', seconds: 25.1 },
+  { script: 'scripts/finish-review-browser-check.mjs', seconds: 37.3 },
+  { script: 'scripts/active-run-browser-check.mjs', seconds: 63.5 },
+  { script: 'scripts/recovery-metric-browser-check.mjs', seconds: 24.2 },
+  { script: 'scripts/bodyweight-browser-check.mjs', seconds: 42.4 },
+  { script: 'scripts/weight-unit-browser-check.mjs', seconds: 16.4 },
+  { script: 'scripts/import-browser-check.mjs', seconds: 10.4 },
+  { script: 'scripts/backup-import-browser-check.mjs', seconds: 47.3 },
+  { script: 'scripts/muscle-load-browser-check.mjs', seconds: 8.5 },
+  { script: 'scripts/running-analytics-check.mjs', seconds: 66.3 },
+  { script: 'scripts/gym-performance-browser-check.mjs', seconds: 25.5 },
+  { script: 'scripts/run-performance-browser-check.mjs', seconds: 23.2 },
+  { script: 'scripts/recovery-performance-browser-check.mjs', seconds: 18.9 },
+  { script: 'scripts/program-detail-viewport-check.mjs', seconds: 53.5 },
+  { script: 'scripts/program-editor-browser-check.mjs', seconds: 74.2 },
+  { script: 'scripts/active-program-edit-browser-check.mjs', seconds: 48.5 },
+  { script: 'scripts/plan-recommendations-browser-check.mjs', seconds: 51.7 },
+  { script: 'scripts/plans-browse-browser-check.mjs', seconds: 20.6 },
+  { script: 'scripts/plans-archive-browser-check.mjs', seconds: 9.7 },
+  { script: 'scripts/plans-json-browser-check.mjs', seconds: 39.9 },
+  { script: 'scripts/opengym-plan-browser-check.mjs', seconds: 7.9 },
+  { script: 'scripts/plans-active-banner-browser-check.mjs', seconds: 31.1 },
+  { script: 'scripts/program-preview-consistency-browser-check.mjs', seconds: 20.8 },
+  { script: 'scripts/jt-shed-simplified-browser-check.mjs', seconds: 20.3 },
+  { script: 'scripts/workout-history-browser-check.mjs', seconds: 36.1 },
+  { script: 'scripts/history-browser-check.mjs', seconds: 45.4 },
+  { script: 'scripts/edit-saved-browser-check.mjs', seconds: 11.4 },
+  { script: 'scripts/routines-browser-check.mjs', seconds: 50.8 },
+  { script: 'scripts/exercise-picker-browser-check.mjs', seconds: 18.2 },
+  { script: 'scripts/library-browser-check.mjs', seconds: 12.1 },
+  { script: 'scripts/exercise-detail-browser-check.mjs', seconds: 16.4 },
+  { script: 'scripts/copy-program-browser-check.mjs', seconds: 42.4 },
+  { script: 'scripts/modal-accessibility-check.mjs', seconds: 24.7 },
+  { script: 'scripts/hybrid-dashboard-browser-check.mjs', seconds: 17.0 },
+  { script: 'scripts/core-ergonomics-check.mjs', seconds: 46.4 },
+  { script: 'scripts/touch-target-browser-check.mjs', seconds: 30.8 },
+  // Slowest in the suite: three full app boots, one with five years of history.
+  // Last so it never delays a faster check's failure.
+  { script: 'scripts/performance-baseline.mjs', seconds: 35.3 },
+]);
+
+/** CI runs the inventory on three independent runners. */
+export const BROWSER_CHECK_SHARD_COUNT = 3;
+
+/**
+ * The timeout ceiling for one check: its measured override, or null for the
+ * runner's global default.
+ * @param {string} script
+ * @returns {number|null}
+ */
+export function checkTimeoutSeconds(script) {
+  return BROWSER_CHECK_TIMEOUT_SECONDS[script] ?? null;
+}
+
+/** @param {number} value @param {string} name */
+function requirePositiveInteger(value, name) {
+  if (!Number.isInteger(value) || value < 1) {
+    throw new Error(`${name} must be a positive integer, got ${String(value)}`);
+  }
+}
+
+/**
+ * Partition the inventory into duration-balanced shards.
+ *
+ * Longest-processing-time first: sort by measured seconds (descending), then
+ * add each check to the currently lightest shard. Ties break on inventory order
+ * so the same inventory always produces the same plan. Returned shards keep
+ * INVENTORY order, so the safe-area/theme checks still run first inside a shard
+ * when they land there.
+ *
+ * @param {{ shards?: number, inventory?: ReadonlyArray<BrowserCheck> }} [options]
+ * @returns {Array<{ index:number, totalSeconds:number, checks:Array<BrowserCheck> }>}
+ */
+export function partitionBrowserChecks(options = {}) {
+  const inventory = options.inventory ?? BROWSER_CHECK_INVENTORY;
+  const shardCount = options.shards ?? BROWSER_CHECK_SHARD_COUNT;
+  requirePositiveInteger(shardCount, 'shard count');
+  if (shardCount > inventory.length) {
+    throw new Error(`cannot make ${shardCount} non-empty shards from ${inventory.length} checks`);
+  }
+
+  const order = new Map();
+  inventory.forEach((entry, index) => {
+    if (!entry?.script || typeof entry.script !== 'string') throw new Error(`inventory entry ${index} has no script`);
+    if (!Number.isFinite(entry.seconds) || entry.seconds <= 0) throw new Error(`${entry.script} needs a positive weight`);
+    if (order.has(entry.script)) throw new Error(`duplicate browser check: ${entry.script}`);
+    order.set(entry.script, index);
+  });
+
+  const bins = Array.from({ length: shardCount }, (_, index) => ({
+    index: index + 1,
+    totalSeconds: 0,
+    checks: /** @type {Array<BrowserCheck>} */ ([]),
+  }));
+  const sorted = [...inventory].sort((a, b) => b.seconds - a.seconds || order.get(a.script) - order.get(b.script));
+  for (const entry of sorted) {
+    let target = bins[0];
+    for (const bin of bins) {
+      if (bin.totalSeconds < target.totalSeconds) target = bin;
+    }
+    target.checks.push(entry);
+    target.totalSeconds += entry.seconds;
+  }
+
+  return bins.map((bin) => ({
+    index: bin.index,
+    totalSeconds: Number(bin.totalSeconds.toFixed(1)),
+    checks: bin.checks.sort((a, b) => order.get(a.script) - order.get(b.script)),
+  }));
+}
+
+/**
+ * The inventory entries assigned to one shard.
+ * @param {number} index 1-based shard index
+ * @param {number} [total] shard count
+ * @returns {Array<BrowserCheck>}
+ */
+export function checksForShard(index, total = BROWSER_CHECK_SHARD_COUNT) {
+  requirePositiveInteger(index, 'shard index');
+  requirePositiveInteger(total, 'shard total');
+  if (index > total) throw new Error(`shard index ${index} is outside 1..${total}`);
+  return partitionBrowserChecks({ shards: total })[index - 1].checks;
+}

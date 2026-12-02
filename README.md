@@ -153,12 +153,16 @@ allowlisted web root, staged by `scripts/stage-web-root.mjs`.
 | `npm test` | Node unit tests |
 | `npm run verify` | Type check, precache check, workflow gates, unit tests, smoke render |
 | `npm run browser:verify` | 65 Playwright product checks (parallel, 180 s per-check kill with one timeout retry; `-- --serial` to debug) |
+| `npm run browser:reports -- <report…>` | Validate that the sharded CI reports cover every required check exactly once |
 | `npm run perf:baseline` | Boot performance and bounded-DOM baseline |
 | `npm run precache:gen` | Regenerate the service-worker precache manifest |
 
 The browser suite covers navigation, logging, analytics, settings, accessibility,
 touch targets, safe areas, offline starts and performance. It is required in CI
-for every pull request.
+for every pull request. CI splits the same inventory into three
+duration-balanced shards on independent runners; one aggregate **Web
+verification** check validates all three reports, so every required check runs
+exactly once.
 
 ## Android build
 

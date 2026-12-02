@@ -18,6 +18,43 @@ export const DEFAULT_CHECK_RETRIES = 1;
 export const MAX_CHECK_RETRIES = 3;
 
 /**
+ * `--shard=INDEX/TOTAL` selects one duration-balanced slice of the inventory.
+ * Absent means the full local suite. Invalid values fail loudly: a typo that
+ * silently ran the whole suite would hide a broken CI matrix.
+ *
+ * @param {string[]} args
+ * @returns {{index:number,total:number}|null}
+ */
+export function resolveShard(args) {
+  const flag = args.find((arg) => arg.startsWith('--shard='));
+  if (!flag) return null;
+  const raw = flag.slice('--shard='.length);
+  const match = /^(\d+)\/(\d+)$/.exec(raw);
+  if (!match) throw new Error(`--shard must look like INDEX/TOTAL (for example 2/3), got "${raw}"`);
+  const index = Number(match[1]);
+  const total = Number(match[2]);
+  if (!Number.isInteger(index) || !Number.isInteger(total) || total < 1 || index < 1 || index > total) {
+    throw new Error(`--shard must be an index from 1 to its total, got "${raw}"`);
+  }
+  return { index, total };
+}
+
+/**
+ * `--report=PATH` writes the machine-readable shard report the aggregate CI job
+ * validates. Absent means no file (the normal local run).
+ *
+ * @param {string[]} args
+ * @returns {string|null}
+ */
+export function resolveReportPath(args) {
+  const flag = args.find((arg) => arg.startsWith('--report='));
+  if (!flag) return null;
+  const raw = flag.slice('--report='.length).trim();
+  if (!raw) throw new Error('--report needs a file path');
+  return raw;
+}
+
+/**
  * @param {string[]} args
  * @param {number} [cpuCount]
  * @returns {number}
