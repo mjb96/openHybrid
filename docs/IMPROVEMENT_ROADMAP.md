@@ -1,6 +1,6 @@
 # openHybrid Product Improvement Roadmap
 
-> Product and engineering source of truth. **Last reconciled: 2026-12-02.**
+> Product and engineering source of truth. **Last reconciled: 2026-12-03.**
 >
 > **Roadmap v2 adopted 24 November 2026.** The current delivery view below is
 > the active queue. The experience programme (§13 onward) remains the gated
@@ -14,7 +14,13 @@
 >
 > History lives in `docs/ROADMAP_ARCHIVE.md`. It is evidence, not a tracker.
 
-## Current delivery view — 2 December 2026
+## Current delivery view — 3 December 2026
+
+**Direction changed 3 December 2026: experience-first.** Feature expansion pauses
+while the active strength workout is brought to the standard of the best
+dedicated gym trackers. UX0/UX1 are the first slice; the owner review is the
+gate before any UX2 work. Home, Plans, Settings and Progress are not redesigned
+in this slice.
 
 EX1/EX3 and EX2 are integrated on `main` (EX2: PR #458, `cd264ed`).
 Changes continue through focused PRs; no commit is pushed directly to the
@@ -35,8 +41,11 @@ the scheduled scan reports the full baseline.
 | 1b | Reduce web verification time without losing coverage | Complete — PR #459 merged (`6c0a9d7`): 18m 46s → 7m 30s in the measured run; 6m 34s on the final green head |
 | 2 | EX4: close the library count/paging/escaping ratchets | Locally verified — picker, library and detail are required checks |
 | 2a | N1–N7: close navigation coverage gaps and fix confirmed tap/Back defects | Locally verified — 47/47 live screens, 348 actual taps, zero classified defects/unreachable/unclickable controls |
-| 2b | Repository and documentation hygiene: dead code, stale routes, duplicate helpers, obsolete docs and unsupported claims | Locally complete — `npm run verify` and all 66 required browser checks green |
+| 2b | Repository and documentation hygiene: dead code, stale routes, duplicate helpers, obsolete docs and unsupported claims | Locally complete — `npm run verify` and all 67 required browser checks green |
 | 3 | Run the Android/device check | Human/device gate — not run |
+| 4 | UX0: deterministic synthetic training history for repeatable browser work | Complete locally — `scripts/lib/synthetic-athlete.mjs` + `tests/synthetic_athlete.test.js`; progression, PRs, bodyweight and hybrid days are asserted |
+| 5 | UX1: active strength workout experience | Complete locally — owner review pending; `scripts/ux-active-workout-browser-check.mjs` covers 320/390/412, light/dark, 200%, keyboard, resume, offline and hybrid |
+
 
 **Hygiene gate:** inventory candidates before removing anything; prove each has
 no live caller, lazy import, precache, Android bridge, compatibility/migration,
@@ -2117,7 +2126,113 @@ a presentation upgrade for EX4-or-later, not a second search/count path.
 openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
+## 26. Experience-first programme (UX0–UX1)
+
+**Status: UX1 COMPLETE LOCALLY (3 December 2026); owner review is the gate.**
+The product direction changed from feature expansion to experience-first
+development. The benchmark is the openGym demo's **active workout** flow,
+observed as behaviour only; no openGym code, media, assets or wording is used.
+Scope is the active strength workout. Home, Plans, Settings and Progress are
+deliberately unchanged, and there is no backend, dependency or network surface.
+
+### 26.1 UX0 — deterministic synthetic history (DONE)
+
+`scripts/lib/synthetic-athlete.mjs` is a pure, entirely fictional state builder.
+It reads no device, file or network and produces the same bytes for the same
+options. It carries four completed progressive weeks (with the captured `tr`
+target on every set, so the real engine can suggest the next load), a current
+week of empty planned rows, a dated PR, six weigh-ins with a target corridor,
+finished session sidecars/gym stats and hybrid lift+run days.
+
+`tests/synthetic_athlete.test.js` pins determinism, the blank current week, the
+engine's real load-up suggestion, the dated PR, the bodyweight trend and the
+same-date hybrid run. `scripts/ux-active-workout-browser-check.mjs` is the first
+consumer. Real athlete storage is never read or written.
+
+### 26.2 UX1 — the current exercise leads (DONE locally)
+
+The expanded cockpit card now has one **focus block** at the top of its body:
+
+- a reviewed form-guide still (where `js/exercises/media.js` has one) that opens
+  the existing exercise guide — no new media and no guessed demo;
+- the engine's own next-load suggestion, its rationale and the real previous
+  performance in one place;
+- one **Use 82.5kg** action that fills still-blank working rows and focuses the
+  first weight field, and the existing **Log all** path. Neither completes a
+  set; the tick remains the only completion control.
+
+`js/workout/exercise-focus.js` is a presenter over the existing
+`computeDiagnosticForLift` progression, the existing prior-performance reader
+and the program prescription. It calculates no second load. The card also gains
+a set-progress bar/count, the first unticked row is marked as next, and the
+active-session header gains a session progress bar. The numbered rail now shows
+recognisable exercise names (`Bench Press`, `Row`, `Overhead Press`) while the
+full name stays its accessible name.
+
+**Discovered and fixed while driving it:** after Start, a re-render opened two
+exercise cards at once because the previously-open card did not clear the
+"first field" flag. One card now owns the accordion. The card is scrolled to
+just below the measured sticky band, so its name is never cut off at 412px. The
+first browser run also caught a duplicate control: the focus block's "Use last
+weights" repeated the previous-session disclosure's existing "Use previous
+values". The focus block is now read-only for that case and the disclosure owns
+the one explicit copy action.
+
+**Preserved:** the row template, tick, plate line, previous-set sheet, RPE,
+warm-ups, drop sets, supersets, swap, exercise options, rest timer, persistence
+and program-activation isolation. All advanced capabilities stay in the set
+sheet or the exercise settings sheet; the default card only adds the decision.
+
+### 26.3 UX1 evidence
+
+| Item | Evidence |
+| --- | --- |
+| Deterministic fixture | `tests/synthetic_athlete.test.js` — identity, blank current week, real `load-up`, PR, bodyweight, hybrid |
+| Focus presenter | `tests/exercise_focus.test.js` — suggestion vs previous vs prescription, units, honest empty |
+| Media | `tests/exercise_media.test.js` — one lazy local still, no hotlink, no demo for an unmapped lift |
+| Rail labels | `tests/session_outline.test.js` — equipment-prefix trimming keeps the movement name |
+| Real-browser contract | `scripts/ux-active-workout-browser-check.mjs` (47.6 s in the final preflight): 320/390/412 dark, 390 light, 320 at 200% text, form guide, engine suggestion, Use (not complete), tick → next focus/rest/rail/progress, named navigation, options, resume, offline precache and a hybrid day; 44px controls and keyboard weight → value → next row |
+| Before/after | `docs/screenshots/ux1-before-{320,390,412}-dark.png`, `ux1-before-390-light.png` and the matching `ux1-after-*` set, plus `ux1-after-320-dark-200.png`, `ux1-after-hybrid-390-light.png`, `ux1-after-offline-390-dark.png` |
+| Tap counts | Logging a set stays **1 tap** (tick). Accepting the suggestion is **1 tap** then the normal ticks; **Log all** remains 1 tap; exercise navigation is **1 tap** on the rail. No common flow got slower. |
+
+**Limitations, stated honestly:** the reviewed still exists for 142 of the 157
+core lifts; a lift without one gets no picture, never a mismatched demo. The
+suggestion is actionable only when the current activation has stamped history
+or the program carries a starting load; otherwise the block honestly falls back
+to previous performance or the form guide. The focus block is presentation, so
+setting an offered load still requires the athlete's tick. Owner review of the
+screenshots and the real-device gym pass is the next gate.
+
 ## 23. Session log
+- **2026-12-03 — Experience-first UX0/UX1: the active workout leads with the current lift.**
+  - **Direction:** feature expansion pauses; the active strength workout is the
+    first experience slice. The openGym demo was observed as a behavioural
+    benchmark only — no code, assets or media copied.
+  - **UX0:** `scripts/lib/synthetic-athlete.mjs` builds a deterministic, entirely
+    fictional athlete: four progressive weeks with captured rep targets, a
+    current week of blank rows, a dated PR, six weigh-ins and hybrid lift+run
+    days. The real engine reads it and returns a genuine load-up suggestion;
+    `tests/synthetic_athlete.test.js` pins all of it. Real storage is untouched.
+  - **UX1:** the open card gains a focus block — reviewed form still (where one
+    exists), the engine's next-load suggestion and rationale, last performance,
+    one **Use** action that fills blank rows without completing them, the
+    existing **Log all**, a card/session progress bar, a next-set cue, and a
+    named exercise rail. All advanced controls stay in the set/options sheets.
+    `js/workout/exercise-focus.js` is presentation over the existing engine,
+    history and prescription owners.
+  - **Fixed while driving it:** Start/re-render opened two exercise cards at
+    once; the previously-open card now owns the accordion. The active card is
+    scrolled under the measured sticky band, so its name survives at 412px.
+  - **Evidence:** `npm run preflight` passed on the final tree — `npm run verify`
+    green (3,361 tests) and all 67 required browser checks passed in 693.3 s
+    (4 timeout retries, no failures). The new `ux-active-workout-browser-check`
+    passed in 47.6 s within that run at 320/390/412 dark, 390 light, 320 at
+    200% text, covering form guide, suggestion → explicit fill, tick/next
+    focus/rest/rail/progress, named navigation, options, resume, offline
+    precache and a hybrid day. Before/after screenshots are in
+    `docs/screenshots/ux1-*`.
+  - Next: owner review of UX1, then the real-device gym pass. UX2 only on the
+    owner's direction.
 - **2026-12-02 — Navigation and repository consolidation.**
   - The full crawl now reconstructs all 47 live origins via the actual
     navigation controls, distinguishes Strength Stats and muscle/exercise
@@ -2370,25 +2485,4 @@ reviewed core, Ladders/community.
     recorded in `docs/UI_REVIEW.md` for a later slice.
   - Next: the UI review's twelve slices are complete; the remaining P-items are
     recorded in `docs/UI_REVIEW.md`.
-- **2026-11-30 — Logging gets its speed back: the next field is already focused (UI review Slice 11).**
-  - **The defect:** P2's real cost is keystrokes and focus, not taps. After a
-    tick the caret stayed on the checkbox, so every set needed a reach back to
-    the weight field; the numeric keyboard's action did nothing.
-  - **Tick advance:** `focusNextSetRow` focuses the next unticked weight field in
-    the same exercise. It takes the IMMEDIATE next unticked row, so a row with
-    typed numbers but no tick is never skipped; ticked rows are skipped. The
-    completed card stays expanded for the per-set RPE pad, so the advance is
-    deliberately exercise-local.
-  - **Keyboard next:** every weight/value input declares
-    `enterkeyhint="next"`; Enter walks weight → value → the next unticked set,
-    and the last value lands on the tick. No new persisted state.
-  - **Measured:** `tap-audit-browser-check` reports `characters typed` and
-    `fields auto-advanced` for the log flow (3 chars, 1 advance, next row 1) and
-    still holds the 1-tap budget. `lg2-keyboard-browser-check` asserts the next
-    hint and the real weight → value → next-row focus sequence.
-  - **Evidence:** `npm run verify` green (3,199 tests) and all 63 browser checks
-    pass (one 180 s contrast-audit retry, container contention).
-  - **Discovered:** cross-exercise auto-advance is not done; it would need the
-    completed card's RPE pad to move or a separate "next exercise" action.
-  - Next: Slice 12 (plate math in the weight field).
-- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 2 December 2026).
+- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 3 December 2026).

@@ -7335,3 +7335,24 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     are the review's explicit exemption; plan-card metadata should migrate to
     `--text-xs`/`--text-sm` in a later pass.
   - Next: Slice 11 (logging speed).
+- **2026-11-30 — Logging gets its speed back: the next field is already focused (UI review Slice 11).**
+  - **The defect:** P2's real cost is keystrokes and focus, not taps. After a
+    tick the caret stayed on the checkbox, so every set needed a reach back to
+    the weight field; the numeric keyboard's action did nothing.
+  - **Tick advance:** `focusNextSetRow` focuses the next unticked weight field in
+    the same exercise. It takes the IMMEDIATE next unticked row, so a row with
+    typed numbers but no tick is never skipped; ticked rows are skipped. The
+    completed card stays expanded for the per-set RPE pad, so the advance is
+    deliberately exercise-local.
+  - **Keyboard next:** every weight/value input declares
+    `enterkeyhint="next"`; Enter walks weight → value → the next unticked set,
+    and the last value lands on the tick. No new persisted state.
+  - **Measured:** `tap-audit-browser-check` reports `characters typed` and
+    `fields auto-advanced` for the log flow (3 chars, 1 advance, next row 1) and
+    still holds the 1-tap budget. `lg2-keyboard-browser-check` asserts the next
+    hint and the real weight → value → next-row focus sequence.
+  - **Evidence:** `npm run verify` green (3,199 tests) and all 63 browser checks
+    pass (one 180 s contrast-audit retry, container contention).
+  - **Discovered:** cross-exercise auto-advance is not done; it would need the
+    completed card's RPE pad to move or a separate "next exercise" action.
+  - Next: Slice 12 (plate math in the weight field).

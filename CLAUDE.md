@@ -18,7 +18,7 @@ session.
 - `npm run typecheck` — tsc over jsconfig
 - `npm run smoke` — scripts/smoke.mjs (jsdom import + home render)
 - `npm run icons:gen` — regenerate PWA/Android icons from `assets/brand/icon.svg`
-- `npm run browser:verify` — 66 real-Chromium product checks from the one
+- `npm run browser:verify` — 67 real-Chromium product checks from the one
   inventory (`scripts/lib/browser-check-inventory.mjs`) through a parallel
   worker pool (3 workers by default; `-- --serial` for one-at-a-time debugging,
   `-- --concurrency=N` to pin workers, `-- --timeout=N` for the 180 s per-check
@@ -153,7 +153,7 @@ session.
   parent, module gate, alias, root/flow) and of every tap intent by category —
   navigate / sheet / dismiss / destructive / external / mutate.
   `tests/destination_registry.test.js` reads shipped source in both directions, so
-  an undeclared `data-action` fails (there are 374 today), as does a stale
+  an undeclared `data-action` fails (there are 375 today), as does a stale
   declaration, an unresolvable `data-context`/`data-target`/`data-page`, a missing
   owner file, a parent that is not a declared destination, or a destination no
   control reaches. Unreachable screens are pinned in `DECLARED_ORPHANS` (11) and
@@ -1579,6 +1579,21 @@ server works.
   was blocked by the app CSP, so it now uses a blob download or the Android
   binary bridge. Run distance/pace formatting
   lives in `js/workout/run-units.js` so the recap and card cannot drift.
+- Experience-first workout focus (UX1, 3 Dec 2026): the expanded cockpit card
+  leads with one `js/workout/exercise-focus.js` presenter over the EXISTING
+  engine progression, prior-performance reader and prescription. It shows a
+  reviewed `js/exercises/media.js` still where one exists, the next-load
+  suggestion and rationale, and last performance; `apply-suggested-load` fills
+  still-blank working rows and focuses the first weight field WITHOUT completing
+  them. The tick stays the only completion action and `log-all-target` remains.
+  `js/templates.js` adds the focus markup and a card progress bar; `js/workout.js`
+  adds the named exercise rail, session progress, next-set cue and
+  `scrollCardUnderSticky`. A re-render keeps exactly ONE card open (the
+  previously open card previously failed to clear the first-field flag). Never
+  auto-write history from a suggestion; the athlete must tick. Deterministic
+  browser data lives in `scripts/lib/synthetic-athlete.mjs` (progression, PR,
+  bodyweight, hybrid days; no real storage) and the required real-browser check
+  is `scripts/ux-active-workout-browser-check.mjs`.
 - Circuits / supersets: `js/workout/superset.js` is the pure group model — any
   pair or circuit of three or more same-day lifts sharing a non-empty
   `liftMeta[day][lift].groupId`, rendered in `liftOrder`, with A…Z then AA…ZZ
