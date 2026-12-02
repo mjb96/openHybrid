@@ -9,8 +9,39 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>openHybrid</title>
 
+  <!-- Crawler and social facts (roadmap: custom domain). Crawlers never run
+       JavaScript, so these are literal text; `js/site.js` declares the same
+       origin and `tests/site_origin.test.js` fails if the two disagree. Every
+       URL the APP loads stays relative (./…) so the same files keep serving
+       from any origin — a custom domain, GitHub Pages, or the Android asset
+       origin — with no rebuild. -->
+  <meta name="description" content="Offline-first hybrid strength and running tracker. Log lifts and runs, track recovery and keep your training data on your own device.">
+  <!-- Canonical metadata does not fetch or execute a subresource. -->
+  <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity -->
+  <link rel="canonical" href="https://openhybrid.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="openHybrid">
+  <meta property="og:title" content="openHybrid — hybrid strength and running">
+  <meta property="og:description" content="Offline-first hybrid strength and running tracker. Log lifts and runs, track recovery and keep your training data on your own device.">
+  <meta property="og:url" content="https://openhybrid.app/">
+  <meta property="og:image" content="https://openhybrid.app/assets/brand/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="openHybrid — hybrid strength and running">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="openHybrid — hybrid strength and running">
+  <meta name="twitter:description" content="Offline-first hybrid strength and running tracker. Log lifts and runs, track recovery and keep your training data on your own device.">
+  <meta name="twitter:image" content="https://openhybrid.app/assets/brand/og-image.png">
+
   <link rel="manifest" href="./manifest.json">
   <meta name="theme-color" content="#060606">
+  <!-- One vector, three raster fallbacks: current browsers take the SVG, the
+       .ico answers the /favicon.ico request a browser makes on its own, and iOS
+       uses the opaque 180px tile. All rendered from assets/brand/icon.svg by
+       `npm run icons:gen` — never hand-edited. -->
+  <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="./favicon-32.png" type="image/png" sizes="32x32">
 
   <!-- Content-Security-Policy — hardens the privileged Android WebView (and the
        PWA) against arbitrary remote code. script-src is 'self' ONLY: every
@@ -39,7 +70,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="openHybrid">
-  <link rel="apple-touch-icon" href="./icon-512.png">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 
   <!-- Leaflet is loaded on demand (js/ui/leaflet-loader.js) only on map screens,
        so a slow/unreachable CDN can never block app boot. -->
@@ -981,7 +1012,7 @@
           </article>
         </div>
 
-        <h2 class="section-header mt-4">Cardio & Metabolic Strain (Gym)</h2>
+        <h2 class="section-header mt-4">Cardio &amp; Metabolic Strain (Gym)</h2>
         <div class="grid-2-col gap-2 mb-4">
           <article class="card-dark flex-col flex-center p-2" style="border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);">
             <div class="text-xs text-muted mb-1">Avg Gym HR</div>

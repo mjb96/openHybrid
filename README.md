@@ -15,6 +15,9 @@
 > export and Android automatic backups for moving it. The hosted PWA is a
 > preview of the same app.
 
+**Web app:** [openhybrid.app](https://openhybrid.app/). Training records are
+stored on the device; export and restore a backup when moving between origins.
+
 ## What it does
 
 openHybrid is a training app for people who lift and run. It keeps the fast logging

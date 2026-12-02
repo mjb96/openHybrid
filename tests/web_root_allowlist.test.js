@@ -8,7 +8,7 @@
 // ==========================================
 import assert from 'node:assert/strict';
 import { test, after } from 'node:test';
-import { existsSync, rmSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, rmSync, mkdtempSync, readdirSync, statSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { stageWebRoot, WEB_ROOT_FORBIDDEN } from '../scripts/stage-web-root.mjs';
@@ -19,7 +19,12 @@ after(() => { try { rmSync(dest, { recursive: true, force: true }); } catch { /*
 
 test('required runtime assets are staged', () => {
   for (const f of ['index.html', 'manifest.json', 'sw.js', 'css', 'js', 'js/app.js', 'js/vendor/leaflet/leaflet.js',
-    'assets/exercises/back_squat-0.webp', 'assets/exercises/back_squat-1.webp']) {
+    'assets/exercises/back_squat-0.webp', 'assets/exercises/back_squat-1.webp',
+    // Tab/home-screen icons and the crawler files declared by index.html. A file
+    // that is in the repo but not here 404s in production while a dev server
+    // looks fine.
+    'robots.txt', 'favicon.ico', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png',
+    'assets/brand/og-image.png', 'NOTICE.md', 'LICENSES/Apache-2.0.txt']) {
     assert.ok(existsSync(join(dest, f)), `missing required asset in web root: ${f}`);
   }
 });
@@ -30,13 +35,22 @@ test('no internal / dev / sensitive files leak into the shipped root', () => {
   }
 });
 
+test('Cloudflare uses only the staged web root for production and previews', () => {
+  const config = JSON.parse(readFileSync(new URL('../wrangler.json', import.meta.url), 'utf8'));
+  assert.equal(config.name, 'openhybrid');
+  assert.equal(config.assets.directory, './_site');
+  assert.equal(config.build.command, 'node scripts/stage-web-root.mjs _site');
+  assert.deepEqual(config.previews, {});
+  assert.ok(!existsSync(join(dest, 'wrangler.json')));
+});
+
 test('no markdown or SQL files anywhere in the staged root', () => {
   // Walk the staged tree and assert nothing sensitive slipped in via a subdir.
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
       const p = join(dir, name);
       if (statSync(p).isDirectory()) walk(p);
-      else assert.ok(!/\.(md|sql)$/i.test(name), `sensitive file in shipped root: ${p}`);
+      else assert.ok(p === join(dest, 'NOTICE.md') || !/\.(md|sql)$/i.test(name), `sensitive file in shipped root: ${p}`);
     }
   };
   walk(dest);

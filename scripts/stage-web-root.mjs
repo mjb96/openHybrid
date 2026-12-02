@@ -21,10 +21,22 @@ export const WEB_ROOT_ALLOWLIST = [
   'index.html',
   'manifest.json',
   'sw.js',
+  'robots.txt',
   'icon-192.png',
   'icon-512.png',
   'icon-maskable-512.png',
+  // Tab / home-screen icons, all rendered from assets/brand/icon.svg. They are
+  // browser-chrome assets, not app assets, so they are staged but NOT added to
+  // the service-worker precache: `cache.addAll` is atomic, and a missing chrome
+  // file would otherwise reject the whole install.
+  'favicon.ico',
+  'favicon.svg',
+  'favicon-32.png',
+  'apple-touch-icon.png',
   '.nojekyll',
+  // These notices are required by the service worker and by the in-app licences.
+  'NOTICE.md',
+  'LICENSES',
   'css',
   'js',
   // Exercise demonstration stills live here. The staging allowlist is what the

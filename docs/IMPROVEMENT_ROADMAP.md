@@ -22,10 +22,18 @@ EX1/EX3 are integrated on `main`. EX2 was built on `ex2/exercise-detail` from
 `c8878ac` and is opened as a PR to `main`; no commit is pushed directly to the
 default branch.
 
+The production PWA is now hosted at `https://openhybrid.app/` on Cloudflare
+Workers. `www` redirects to the root domain. Both production and PR previews
+use `scripts/stage-web-root.mjs` rather than serving the repository itself.
+The private GitHub repository uses a Semgrep security gate with no telemetry;
+CodeQL remains the public-repository check. PRs report only new findings and
+the scheduled scan reports the full baseline.
+
 | Order | Work | Status |
 | --- | --- | --- |
 | 0 | Combine the local WIP with EX1/EX3 and run the combined verification gates | Complete — combined branch verified locally |
 | 1 | EX2: per-exercise detail with best, last performed and a route to Progress | Complete — pushed detail from the library; `npm run verify` and `npm run browser:verify` green |
+| 1a | Finish EX2 review and production branding: browser icons, staged offline assets, preview configuration and date-safe photo preparation | Verified locally — 65 browser checks, full JS verification, no new Semgrep findings; awaiting GitHub checks |
 | 2 | EX4: close the library count/paging/escaping ratchets; regenerate the complete tap-map audit | Next |
 | 3 | Run the Android/device check | Not run |
 

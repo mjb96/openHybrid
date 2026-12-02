@@ -11,6 +11,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { readIcoDirectory } from '../scripts/lib/ico.mjs';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function pngInfo(file) {
@@ -72,4 +74,38 @@ test('the vector source remains the single icon source', () => {
   assert.match(source, /viewBox="0 0 1024 1024"/);
   assert.match(source, /#a3e635/);
   assert.match(source, /#22d3ee/);
+});
+
+test('the tab and home-screen icons are generated at their declared sizes', () => {
+  for (const [file, size] of [['favicon-32.png', 32], ['apple-touch-icon.png', 180]]) {
+    const info = pngInfo(file);
+    assert.equal(info.width, size, file);
+    assert.equal(info.height, size, file);
+    // iOS composites the touch icon on its own background, so it must be opaque.
+    assert.equal(info.colorType, 2, `${file} must be opaque (no alpha channel)`);
+  }
+  // The vector favicon must carry its own background: a transparent mark
+  // disappears against dark browser chrome.
+  const svg = readFileSync(path.join(ROOT, 'favicon.svg'), 'utf8');
+  assert.match(svg, /viewBox="0 0 1024 1024"/);
+  assert.match(svg, /fill="#070a12"/);
+  assert.match(svg, /#a3e635/);
+  assert.match(svg, /#22d3ee/);
+});
+
+test('favicon.ico is a real ICO carrying all three sizes as PNG', () => {
+  const buffer = readFileSync(path.join(ROOT, 'favicon.ico'));
+  const { count, images } = readIcoDirectory(buffer);
+  assert.equal(count, 3);
+  assert.deepEqual(images.map((image) => image.size), [16, 32, 48]);
+  for (const image of images) {
+    assert.ok(image.isPng, `${image.size}px payload is not a PNG`);
+    assert.ok(image.offset + image.bytes <= buffer.length, `${image.size}px payload runs past the file`);
+  }
+});
+
+test('the social card is a 1200×630 raster', () => {
+  const info = pngInfo('assets/brand/og-image.png');
+  assert.equal(info.width, 1200);
+  assert.equal(info.height, 630);
 });

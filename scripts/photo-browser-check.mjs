@@ -126,6 +126,51 @@ try {
       return canvas.toDataURL('image/png');
     });
     const buffer = Buffer.from(dataUrl.split(',')[1], 'base64');
+
+    // Force a decode to finish after Save has started and the athlete changes
+    // the date. A stale photo or stale Save must not cross into the new draft.
+    if (width === 390) {
+      await page.evaluate(() => {
+        const decode = window.createImageBitmap.bind(window);
+        const toBlob = HTMLCanvasElement.prototype.toBlob;
+        window.__photoDecodeDone = false;
+        window.createImageBitmap = async (...args) => {
+          await new Promise(resolve => { window.__releasePhotoDecode = resolve; });
+          return decode(...args);
+        };
+        HTMLCanvasElement.prototype.toBlob = function (callback, ...args) {
+          return toBlob.call(this, blob => {
+            callback(blob);
+            window.__photoDecodeDone = true;
+          }, ...args);
+        };
+        window.__restorePhotoDecode = () => {
+          window.createImageBitmap = decode;
+          HTMLCanvasElement.prototype.toBlob = toBlob;
+        };
+      });
+      await page.click('#analytics-measures [data-action="open-ms-sheet"]');
+      await page.waitForSelector('#measurementsSheet.active');
+      const [delayedChooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.click('#msSheetPhoto [data-ms-photo-pick="library"]'),
+      ]);
+      await delayedChooser.setFiles({ name: 'delayed.png', mimeType: 'image/png', buffer });
+      await page.waitForFunction(() => typeof window.__releasePhotoDecode === 'function');
+      await page.click('[data-action="save-measurements-sheet"]');
+      await page.locator('#msSheetDate').fill(addDays(today, -1));
+      await page.evaluate(() => window.__releasePhotoDecode());
+      await page.waitForFunction(() => window.__photoDecodeDone);
+      const stale = await page.evaluate((key) => ({
+        active: document.getElementById('measurementsSheet')?.classList.contains('active'),
+        staged: Boolean(document.querySelector('#msSheetPhotoPreview canvas')),
+        photos: (JSON.parse(localStorage.getItem(key) || '{}').progressPhotos || []).length,
+      }), STORAGE_KEY);
+      ok(stale.active && !stale.staged && stale.photos === 0, 'date change during photo preparation must discard the old pick and Save');
+      await page.evaluate(() => window.__restorePhotoDecode());
+      await page.click('#measurementsSheet [data-action="close-measurements-sheet"]');
+    }
+
     await page.click('#analytics-measures [data-action="open-ms-sheet"]');
     await page.waitForSelector('#measurementsSheet.active', { timeout: 10000 });
     const [chooser] = await Promise.all([
