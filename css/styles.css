@@ -5314,6 +5314,9 @@ html[data-theme="light"] .ob-prog-card.active {
   gap: 7px;
   margin: 0 0 7px;
 }
+/* A custom picker row has no info button; the empty third column only stole
+   width from the name. */
+.el-exercise-row--custom { grid-template-columns: minmax(0, 1fr) 44px; }
 .el-chip-copy {
   display: grid;
   min-width: 0;
@@ -5396,7 +5399,9 @@ html[data-theme="light"] .ob-prog-card.active {
 }
 /* The standalone library (roadmap §25 / EX1) is a pushed face of Train. */
 .library-screen {
-  padding: 8px var(--gutter, 16px) calc(24px + var(--safe-bottom));
+  /* The fixed bottom nav floats over the page, so the last row and the Create
+     input clear it. 24px only cleared the home indicator, not the bar. */
+  padding: 8px var(--gutter, 16px) calc(112px + var(--safe-bottom));
 }
 .library-head { padding: 4px 0 10px; }
 .library-title {
@@ -5411,6 +5416,23 @@ html[data-theme="light"] .ob-prog-card.active {
   font-weight: 600;
   color: var(--text-faint);
 }
+/* The screen owns the page gutter. The modal's inner paddings would double it,
+   and `.el-list`'s own scroller would nest inside the page scroller — the exact
+   wheel-swallowing shape the Settings panel had to remove. */
+.library-screen .el-search-wrap,
+.library-screen .el-filter-row,
+.library-screen .el-result-summary { padding-left: 0; padding-right: 0; }
+/* One filter per row. Two columns clipped "All movements" at 320px and at
+   200% text; a select whose label is cut off is not a filter the athlete can
+   trust. The page already scrolls, so the extra two rows are cheap. */
+.library-screen .el-filter-row { grid-template-columns: minmax(0, 1fr); }
+/* The library row is its guide button + the star; there is no third info
+   button, so the empty 44px column would only squeeze the name. */
+.library-screen .el-exercise-row { grid-template-columns: minmax(0, 1fr) 44px; }
+.library-screen .el-list { overflow: visible; padding: 2px 0 12px; }
+.library-screen .el-custom-row { padding: 12px 0 0; }
+.library-screen .el-custom-input { min-width: 0; }
+.library-screen .el-show-more { margin-bottom: 4px; }
 .tl-section__subtle {
   margin: 2px 0 0;
   font-size: 0.72rem;

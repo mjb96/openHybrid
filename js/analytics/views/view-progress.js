@@ -3,6 +3,7 @@
 // ==========================================
 import { formatDist, formatWeight, weightUnitOf } from '../utils.js';
 import { renderConsistencyHeatmap } from '../charts.js';
+import { escapeHtml } from '../../util.js';
 import { getProgramById } from '../../state.js';
 import { streakFreezeInfo } from '../../brain/streak.js';
 import { activeTrainingDates, computeStreak } from '../../home/dashboard-model.js';
@@ -30,10 +31,10 @@ export function renderProgressAnalytics(data, getState) {
     const tr = document.createElement('tr');
     if (isActive) tr.style.background = 'rgba(59,130,246,0.1)';
     tr.innerHTML =
-      `<td class="py-2"><strong style="${isActive ? 'color:#3b82f6;' : 'color:#fff;'}">${weekLabel(week.weekStart)}</strong></td>` +
-      `<td class="py-2" style="color:#fff;">${week.sessions}</td>` +
-      `<td class="py-2" style="color:#fff;">${formatWeight(week.volumeKg, unit)}</td>` +
-      `<td class="py-2" style="color:#fff;">${week.distanceKm > 0 ? formatDist(week.distanceKm, distUnit, 1) : '--'}</td>`;
+      `<td class="py-2"><strong style="${isActive ? 'color:#3b82f6;' : 'color:#fff;'}">${escapeHtml(weekLabel(week.weekStart))}</strong></td>` +
+      `<td class="py-2" style="color:#fff;">${escapeHtml(week.sessions)}</td>` +
+      `<td class="py-2" style="color:#fff;">${escapeHtml(formatWeight(week.volumeKg, unit))}</td>` +
+      `<td class="py-2" style="color:#fff;">${escapeHtml(week.distanceKm > 0 ? formatDist(week.distanceKm, distUnit, 1) : '--')}</td>`;
     tbody.appendChild(tr);
   });
 }
@@ -63,25 +64,27 @@ export function renderStreakDetail(data, getState, getDays) {
     if (activeDates.size === 0) {
       detailEl.innerHTML = '<p style="color:var(--text-muted);font-size:0.75rem;">Complete workouts to build your streak.</p>';
     } else {
-      const streakMsg = streak >= 7
+      const streakMsg = escapeHtml(streak >= 7
         ? `🔥 ${streak}-day streak! Momentum is everything.`
         : streak >= 3
         ? `💪 ${streak} days in a row. Keep it going!`
         : streak === 0
         ? `Start today to begin a new streak.`
-        : `${streak} day streak. Every day counts.`;
+        : `${streak} day streak. Every day counts.`);
 
       const fz = streakFreezeInfo(appState);
-      const freezeIcons = Array.from({ length: fz.max }, (_, i) =>
-        `<span style="opacity:${i < fz.available ? 1 : 0.25};font-size:1.1rem;">🧊</span>`).join(' ');
+      const freezeMax = Math.max(0, Number(fz.max) || 0);
+      const freezeAvailable = Math.max(0, Math.min(freezeMax, Number(fz.available) || 0));
+      const freezeIcons = Array.from({ length: freezeMax }, (_, i) =>
+        `<span style="opacity:${i < freezeAvailable ? 1 : 0.25};font-size:1.1rem;">🧊</span>`).join(' ');
       const freezeCard = `
         <div class="card-dark p-3 mb-3" style="border:1px solid rgba(59,130,246,0.28);background:rgba(59,130,246,0.06);">
           <div class="flex-between" style="align-items:center;">
             <div>
               <div class="font-heavy text-inverse" style="font-size:0.9rem;">Streak freezes ${freezeIcons}</div>
               <div class="text-muted" style="font-size:0.72rem;margin-top:3px;line-height:1.4;">
-                ${fz.available > 0
-                  ? `${fz.available} of ${fz.max} banked — one automatically covers a missed day so your streak survives.`
+                ${freezeAvailable > 0
+                  ? `${freezeAvailable} of ${freezeMax} banked — one automatically covers a missed day so your streak survives.`
                   : `None left — earn one by reaching your next 7-day milestone.`}
               </div>
             </div>
@@ -95,11 +98,11 @@ export function renderStreakDetail(data, getState, getDays) {
         ${freezeCard}
         <div class="flex-between mb-2" style="font-size:0.8rem;">
           <span class="text-muted">Total active days logged</span>
-          <span class="font-heavy text-inverse">${activeDates.size}</span>
+          <span class="font-heavy text-inverse">${Number(activeDates.size) || 0}</span>
         </div>
         <div class="flex-between" style="font-size:0.8rem;">
           <span class="text-muted">Personal best streak</span>
-          <span class="font-heavy text-inverse">${longest} days</span>
+          <span class="font-heavy text-inverse">${Number(longest) || 0} days</span>
         </div>
       `;
     }
@@ -130,7 +133,7 @@ export function renderGoalProgressDetail(data, getState) {
   const activeProgram = getProgramById(appState.activeProgramId);
 
   const wk    = parseInt(appState.currentWeek, 10) || 1;
-  const total = activeProgram.totalWeeks || 12;
+  const total = Number(activeProgram?.totalWeeks) || 12;
   const pct   = Math.round((wk / total) * 100);
 
   const goalEl = document.getElementById('analytics-goal-detail');
@@ -164,7 +167,7 @@ export function renderGoalProgressDetail(data, getState) {
       </div>
       <div class="flex-between" style="font-size:0.8rem;">
         <span class="text-muted">Next milestone</span>
-        <span class="font-heavy text-accent-blue">Wk ${nextMilestone.week} — ${nextMilestone.label}</span>
+        <span class="font-heavy text-accent-blue">Wk ${Number(nextMilestone.week) || 0} — ${escapeHtml(nextMilestone.label)}</span>
       </div>
     </article>
   `;

@@ -304,6 +304,39 @@ test('merging the same file twice adds nothing the second time', () => {
   assert.equal(second.report.totals.failed, 0);
 });
 
+test('custom exercise names are merged as names, sanitised and deduped', () => {
+  const current = currentState({ customExercises: ['Home Sled Drag'] });
+  const imported = importedState({
+    customExercises: [
+      'Home Sled Drag',
+      '<img src=x onerror=alert(1)>',
+      'Bench Press',
+      'Cable Thing',
+    ],
+  });
+  const first = mergeStates(current, imported);
+  assert.deepEqual(first.state.customExercises, [
+    'Home Sled Drag',
+    'img src=x onerror=alert(1)',
+    'Cable Thing',
+  ]);
+  assert.equal(first.report.collections.exercises.added, 2);
+  assert.equal(first.report.collections.exercises.skipped, 2);
+  assert.equal(first.report.totals.failed, 0, 'a name is not an unreadable record');
+  const second = mergeStates(first.state, imported);
+  assert.deepEqual(second.state.customExercises, first.state.customExercises);
+  assert.equal(second.report.collections.exercises.added, 0, 're-import is idempotent');
+});
+
+test('a non-text custom exercise is reported, not stringified into state', () => {
+  const { state, report } = mergeStates(
+    currentState({ customExercises: [] }),
+    importedState({ customExercises: [42, 'Cable Thing'] }),
+  );
+  assert.deepEqual(state.customExercises, ['Cable Thing']);
+  assert.ok(report.dropped.some((entry) => entry.kind === 'exercise' && entry.reason === 'name is not text'));
+});
+
 test('the archived foreign week is stable across repeated imports', () => {
   const current = currentState();
   const imported = importedState();

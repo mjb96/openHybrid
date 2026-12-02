@@ -68,6 +68,21 @@ test('repairs wrong-typed top-level collections and reports each one', () => {
   assert.ok(r.dropped.some((entry) => entry.kind === 'settings'));
 });
 
+test('repairs custom exercise names and reports unreadable entries', () => {
+  const r = validateImport({
+    ...okState(),
+    customExercises: [' Sled  Drag ', '<img src=x onerror=alert(1)>', 'sled drag', 42],
+  });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.state.customExercises, ['Sled Drag', 'img src=x onerror=alert(1)']);
+  assert.deepEqual(r.dropped.filter((entry) => entry.kind === 'exercise').map((entry) => entry.reason), ['name is not text']);
+
+  const wrong = validateImport({ ...okState(), customExercises: 'x' });
+  assert.equal(wrong.ok, true);
+  assert.deepEqual(wrong.state.customExercises, []);
+  assert.ok(wrong.dropped.some((entry) => entry.kind === 'exercise' && !entry.id));
+});
+
 test('repairs malformed nested weeks and custom programs record by record', () => {
   // A day whose value is not a lift map loses that day only.
   const day = validateImport({ ...okState(), weeks: { '1': { lifts: { mon: [] } } } });

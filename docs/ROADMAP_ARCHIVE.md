@@ -7157,3 +7157,42 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     `aria-label`, so the two percentages can be misread as one. Recorded in
     `docs/UI_REVIEW.md`, not fixed here.
   - Next: Slice 6 (History hierarchy + hybrid titles).
+
+<!-- Moved from the ten-entry session log on 2 Dec 2026. -->
+- **2026-11-30 — History reads in the right order, and a strength-only day stops claiming its run (UI review Slice 6).**
+  - **The defect:** opening a finished workout put a full-width filled
+    **"Repeat this workout"** above the date; the back control was an uppercase
+    blue pill; at 320 the session title ran under the `•••` menu; the 326px body
+    map pushed LIFTS below the fold; and a strength-only record of a hybrid day
+    was titled **"Push A + Easy Run"** with no run. The list's metrics were
+    already labelled and plural ("1 set · 525 kg · 58 min") by Slice 2, but at
+    320 the wrapped row read "1 set 525 kg 58 min" with no separators.
+  - **Hierarchy:** the sticky bar now names the destination (History) with a
+    44px chevron; the session title is the first content heading, followed by the
+    date, type badge, exercise summary, a quiet **Repeat · Share · Edit** action
+    row, the tabs, stats, LIFTS and a folded muscle map. `•••` keeps Save as
+    routine and Delete only. Repeat is still one tap.
+  - **Hybrid titles:** `strengthSessionTitle` drops only run-shaped segments
+    ("Intervals + Arms" → "Arms", "Lower A + Cardio" → "Lower A") when the
+    blueprint prescribes a run that the record did not log; a logged run keeps
+    the hybrid title, and a heavy-day "+" title ("Chest + Back") is untouched.
+  - **Layout:** at ≤380px the wrapped metric row gets `·` separators; the hero's
+    List | Calendar toggle wraps instead of escaping the card at 200%; recap stat
+    tiles use a `rem` minimum so 200% text yields fewer, wider tiles; a long
+    imported name lives in the content, never in the sticky bar.
+  - **Guards:** `tests/activities.test.js` pins the title rule (including a walk
+    that must not count as the run), `tests/session_recap.test.js` pins the
+    History options (title/actions/subtitle/folded map vs the finish recap), and
+    `history-browser-check` drives 390/320/200%, the long imported title, the
+    collapsed map, the action row and the metric separators; the share/edit/
+    repeat paths moved to the action row in `edit-saved-browser-check`.
+  - **Evidence:** `npm run verify` green (3,189 tests) and all 63 browser checks
+    pass; each local run had one 180 s timeout retry under the 3-worker pool (a
+    different check each time — finish-review, then theme-visibility). Both run
+    in ~18 s standalone and pass on retry: container contention, not a product
+    failure. Before/after at 390 dark/light, 320 dark, 200% and a long title.
+  - **Discovered:** at 200% the History search placeholder ellipsises (a hint,
+    not a value) and a very long session name occupies most of the first screen
+    in the content; both are honest and scroll, recorded for the type-scale
+    slice.
+  - Next: Slice 7 (cockpit noise).

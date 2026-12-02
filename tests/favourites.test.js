@@ -8,9 +8,11 @@ import {
   favouriteIds,
   favouriteKey,
   favouriteStarHTML,
+  favouriteStarState,
   isFavourite,
   setFavourite,
   sortFavouritesFirst,
+  updateFavouriteStar,
 } from '../js/exercises/favourites.js';
 import { sanitizeImportedState } from '../js/state/import-validate.js';
 
@@ -65,6 +67,36 @@ test('the star is a named, state-bearing control', () => {
   assert.match(on, /aria-pressed="true"/);
   assert.match(on, /Remove Back Squat from favourites/);
   assert.match(on, /is-favourite/);
+});
+
+test('the star can carry a screen-specific action without a second builder', () => {
+  const html = favouriteStarHTML(state(), 'Back Squat', { action: 'ex-lib-favourite' });
+  assert.match(html, /data-action="ex-lib-favourite"/);
+  assert.match(html, /data-exname="Back Squat"/);
+});
+
+test('the in-place update carries the same state as a fresh star', () => {
+  const app = state();
+  setFavourite(app, 'Back Squat', true);
+  assert.deepEqual(favouriteStarState(app, 'Back Squat'), {
+    on: true,
+    glyph: '★',
+    label: 'Remove Back Squat from favourites',
+  });
+
+  const attrs = new Map();
+  const classes = new Set(['el-star']);
+  const glyph = { textContent: '☆' };
+  const button = {
+    classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) },
+    setAttribute: (key, value) => attrs.set(key, value),
+    querySelector: () => glyph,
+  };
+  updateFavouriteStar(button, app, 'Back Squat');
+  assert.equal(attrs.get('aria-pressed'), 'true');
+  assert.equal(attrs.get('aria-label'), 'Remove Back Squat from favourites');
+  assert.equal(glyph.textContent, '★');
+  assert.equal(classes.has('is-favourite'), true);
 });
 
 test('an imported favourites map is bounded and prototype-safe', () => {

@@ -7,6 +7,7 @@ import {
   FASTING_PROTOCOLS, protocolForGoalHours,
 } from '../fasting.js';
 import { fastingRingSVG, ringArcOffset, ringCaption } from '../fasting/fasting-ring.js';
+import { escapeHtml, safeCssColor } from '../util.js';
 
 function _isoToDatetimeLocal(isoString) {
   if (!isoString) return '';
@@ -73,19 +74,19 @@ export function openFastingDetail() {
     const reached  = ctx.hours >= z.hoursStart;
     const current  = ctx.hours >= z.hoursStart && ctx.hours < z.hoursEnd;
     const cls = current ? 'fz-node fz-node--current' : (reached ? 'fz-node fz-node--done' : 'fz-node');
-    return `<div class="${cls}" style="--zone-color:${z.color};">
-      <div class="fz-dot">${z.icon}</div>
-      <div class="fz-label">${z.name}</div>
-      <div class="fz-time">${z.hoursStart}h</div>
+    return `<div class="${cls}" style="--zone-color:${safeCssColor(z.color)};">
+      <div class="fz-dot">${escapeHtml(z.icon)}</div>
+      <div class="fz-label">${escapeHtml(z.name)}</div>
+      <div class="fz-time">${Number(z.hoursStart) || 0}h</div>
     </div>`;
   }).join('');
 
   const phaseInfoHtml = ctx.active && nextZone
     ? `<div class="fz-phase-info">
-        <div class="fz-phase-label">Next: <strong style="color:${nextZone.color};">${nextZone.icon} ${nextZone.name}</strong></div>
-        <div class="fz-phase-time">in ${fmtHoursLabel(nextZone.hoursStart - ctx.hours)}</div>
+        <div class="fz-phase-label">Next: <strong style="color:${safeCssColor(nextZone.color)};">${escapeHtml(nextZone.icon)} ${escapeHtml(nextZone.name)}</strong></div>
+        <div class="fz-phase-time">in ${escapeHtml(fmtHoursLabel(nextZone.hoursStart - ctx.hours))}</div>
         <div class="fz-phase-track">
-          <div class="fz-phase-fill" style="width:${phaseProgress.toFixed(1)}%;background:${ctx.zone.color};"></div>
+          <div class="fz-phase-fill" style="width:${phaseProgress.toFixed(1)}%;background:${safeCssColor(ctx.zone?.color)};"></div>
         </div>
       </div>`
     : '';
@@ -99,9 +100,9 @@ export function openFastingDetail() {
         const zone = _zoneNameForHours(h.durationHours);
         const metGoal = h.durationHours >= (h.goalHours ?? 16);
         return `<div class="fasting-history-row" data-fhr-index="${actualIdx}">
-          <span class="fhr-date">${date}</span>
-          <span class="fhr-dur">${fmtHoursLabel(h.durationHours)}</span>
-          <span class="fhr-zone">${zone}</span>
+          <span class="fhr-date">${escapeHtml(date)}</span>
+          <span class="fhr-dur">${escapeHtml(fmtHoursLabel(h.durationHours))}</span>
+          <span class="fhr-zone">${escapeHtml(zone)}</span>
           <span class="fhr-check">${metGoal ? '✓' : '–'}</span>
           <button class="fhr-edit-btn" data-action="fast-edit-history" data-index="${actualIdx}" aria-label="Edit this fast">✏</button>
         </div>`;
@@ -110,8 +111,8 @@ export function openFastingDetail() {
   const activeCaution = protocolForGoalHours(ctx.goal)?.caution ?? false;
   const protocolChips = FASTING_PROTOCOLS.map(p =>
     `<button class="fasting-chip ${p.fastHours === ctx.goal ? 'fasting-chip--active' : ''}"
-       data-action="fast-set-protocol" data-goal="${p.fastHours}" data-caution="${p.caution ? '1' : '0'}"
-       title="${p.blurb}">${p.label}</button>`
+       data-action="fast-set-protocol" data-goal="${Number(p.fastHours) || 0}" data-caution="${p.caution ? '1' : '0'}"
+       title="${escapeHtml(p.blurb)}">${escapeHtml(p.label)}</button>`
   ).join('');
 
   sheet.innerHTML = `
@@ -123,15 +124,15 @@ export function openFastingDetail() {
 
     <div class="fasting-ring-wrap ${ctx.active ? 'fasting-ring-wrap--active' : ''}">
       ${fastingRingSVG(ctx, 208)}
-      <div class="fasting-ring-caption" id="fastingRingCaption">${ringCaption(ctx)}</div>
-      <div class="fasting-ring-zonedesc">${ctx.zone.description}</div>
+      <div class="fasting-ring-caption" id="fastingRingCaption">${escapeHtml(ringCaption(ctx))}</div>
+      <div class="fasting-ring-zonedesc">${escapeHtml(ctx.zone?.description || '')}</div>
     </div>
 
     <div class="fasting-metrics-grid">
-      <div class="fasting-metric"><div class="fm-value">${ctx.goal}h</div><div class="fm-label">Goal</div></div>
-      <div class="fasting-metric"><div class="fm-value">${ctx.streak}</div><div class="fm-label">Day Streak</div></div>
-      <div class="fasting-metric"><div class="fm-value">${fmtHoursLabel(ctx.weeklyHours)}</div><div class="fm-label">This Week</div></div>
-      <div class="fasting-metric"><div class="fm-value">${ctx.history.length}</div><div class="fm-label">Total Fasts</div></div>
+      <div class="fasting-metric"><div class="fm-value">${Number(ctx.goal) || 0}h</div><div class="fm-label">Goal</div></div>
+      <div class="fasting-metric"><div class="fm-value">${Number(ctx.streak) || 0}</div><div class="fm-label">Day Streak</div></div>
+      <div class="fasting-metric"><div class="fm-value">${escapeHtml(fmtHoursLabel(ctx.weeklyHours))}</div><div class="fm-label">This Week</div></div>
+      <div class="fasting-metric"><div class="fm-value">${Number(ctx.history.length) || 0}</div><div class="fm-label">Total Fasts</div></div>
     </div>
 
     <div class="fasting-zone-timeline">${timelineHtml}</div>
@@ -147,8 +148,8 @@ export function openFastingDetail() {
            <div class="fasting-edit-panel" id="fastingEditStartPanel" style="display:none;">
              <div class="fasting-edit-panel-title">Start time</div>
              <input type="datetime-local" id="fastingStartTimeInput" class="fasting-edit-input"
-               value="${_isoToDatetimeLocal(state.fastingSession.startTime)}"
-               max="${_isoToDatetimeLocal(new Date().toISOString())}">
+               value="${escapeHtml(_isoToDatetimeLocal(state.fastingSession.startTime))}"
+               max="${escapeHtml(_isoToDatetimeLocal(new Date().toISOString()))}">
              <div class="fasting-edit-panel-actions">
                <button class="fasting-edit-cancel" data-action="fast-cancel-edit-start">Cancel</button>
                <button class="fasting-edit-save" data-action="fast-save-start-time">Save</button>
@@ -157,9 +158,9 @@ export function openFastingDetail() {
            <div class="fasting-edit-panel" id="fastingEditEndPanel" style="display:none;">
              <div class="fasting-edit-panel-title">End time</div>
              <input type="datetime-local" id="fastingEndTimeInput" class="fasting-edit-input"
-               value="${_isoToDatetimeLocal(new Date().toISOString())}"
-               min="${_isoToDatetimeLocal(state.fastingSession.startTime)}"
-               max="${_isoToDatetimeLocal(new Date().toISOString())}">
+               value="${escapeHtml(_isoToDatetimeLocal(new Date().toISOString()))}"
+               min="${escapeHtml(_isoToDatetimeLocal(state.fastingSession.startTime))}"
+               max="${escapeHtml(_isoToDatetimeLocal(new Date().toISOString()))}">
              <div class="fasting-edit-panel-actions">
                <button class="fasting-edit-cancel" data-action="fast-cancel-edit-end">Cancel</button>
                <button class="fasting-edit-save" data-action="fast-save-end-time">Save</button>
@@ -168,7 +169,7 @@ export function openFastingDetail() {
         : `<div class="fasting-protocol-picker">
              <div class="fasting-protocol-label">Protocol</div>
              <div class="fasting-chip-row">${protocolChips}</div>
-             <input type="hidden" id="fastingSheetGoalSelect" value="${ctx.goal}">
+             <input type="hidden" id="fastingSheetGoalSelect" value="${Number(ctx.goal) || 0}">
              <div class="fasting-protocol-caution" id="fastingProtocolCaution"
                   style="display:${activeCaution ? '' : 'none'};">
                ⚠ Extended fast — consider medical guidance for 24h+.
@@ -217,13 +218,13 @@ export function openHistoryEditPanel(idx, appState) {
     <div class="fasting-edit-panel-title">Edit Fast</div>
     <label class="fasting-edit-panel-title" style="font-size:0.7rem;margin-bottom:4px;display:block;">Start time</label>
     <input type="datetime-local" id="fhrEditStart" class="fasting-edit-input"
-      value="${_isoToDatetimeLocal(entry.startTime)}"
-      max="${_isoToDatetimeLocal(new Date().toISOString())}">
+      value="${escapeHtml(_isoToDatetimeLocal(entry.startTime))}"
+      max="${escapeHtml(_isoToDatetimeLocal(new Date().toISOString()))}">
     <label class="fasting-edit-panel-title" style="font-size:0.7rem;margin-bottom:4px;display:block;">End time</label>
     <input type="datetime-local" id="fhrEditEnd" class="fasting-edit-input"
-      value="${_isoToDatetimeLocal(entry.endTime)}"
-      min="${_isoToDatetimeLocal(entry.startTime)}"
-      max="${_isoToDatetimeLocal(new Date().toISOString())}">
+      value="${escapeHtml(_isoToDatetimeLocal(entry.endTime))}"
+      min="${escapeHtml(_isoToDatetimeLocal(entry.startTime))}"
+      max="${escapeHtml(_isoToDatetimeLocal(new Date().toISOString()))}">
     <div class="fasting-edit-panel-actions">
       <button class="fasting-edit-cancel" data-action="fast-cancel-history-edit">Cancel</button>
       <button class="fasting-edit-save" data-action="fast-save-history" data-index="${idx}">Save</button>

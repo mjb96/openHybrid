@@ -32,6 +32,7 @@
 // =============================================================================
 import { isValidRoutine, isValidRoutineFolder } from './import-validate.js';
 import { isValidWorkingSet } from '../set-utils.js';
+import { resolveExercise, sanitizeExerciseName } from '../exercises/catalog.js';
 
 const DAY_KEYS = Object.freeze(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
 
@@ -350,6 +351,45 @@ function mergeWeek(current, imported, tallies, dropped) {
 }
 
 /**
+ * Custom exercises are NAMES, not id-keyed records. Treating them as records
+ * with `mergeById` silently dropped every imported name ("missing id") and
+ * counted it against programs. Keep the athlete's current names exactly, and
+ * add imported names only when they are non-empty, not already a catalogue
+ * exercise and not a case-insensitive duplicate.
+ * @param {any[]} current
+ * @param {any[]} imported
+ * @param {{ counts: ReturnType<typeof tally>, dropped: Array<{kind:string,id:string,reason:string}> }} ctx
+ */
+function mergeCustomExercises(current, imported, ctx) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(current) ? current : []) {
+    const name = String(raw ?? '').trim();
+    if (!name) continue;
+    out.push(name);
+    seen.add(name.toLowerCase());
+  }
+  for (const raw of Array.isArray(imported) ? imported : []) {
+    if (typeof raw !== 'string') {
+      ctx.dropped.push({ kind: 'exercise', id: String(raw ?? ''), reason: 'name is not text' });
+      continue;
+    }
+    const name = sanitizeExerciseName(raw);
+    if (!name) {
+      ctx.dropped.push({ kind: 'exercise', id: String(raw ?? ''), reason: 'empty name' });
+      continue;
+    }
+    if (resolveExercise(name)) { ctx.counts.skipped += 1; continue; }
+    const key = name.toLowerCase();
+    if (seen.has(key)) { ctx.counts.skipped += 1; continue; }
+    seen.add(key);
+    out.push(name);
+    ctx.counts.added += 1;
+  }
+  return out;
+}
+
+/**
  * Merge two keyed collections by `id`, newest wins, current wins on a tie.
  * @param {any[]} current
  * @param {any[]} imported
@@ -525,7 +565,7 @@ export function mergeStates(current, imported) {
   const counts = {
     weeks: tally(), lifts: tally(), runSessions: tally(), bodyWeight: tally(),
     measurements: tally(), wellness: tally(), photos: tally(), programs: tally(),
-    routines: tally(), folders: tally(), settings: tally(), preferences: tally(),
+    exercises: tally(), routines: tally(), folders: tally(), settings: tally(), preferences: tally(),
     programLibrary: tally(), fasting: tally(),
   };
   /** @type {Array<{kind:string,id:string,reason:string}>} */
@@ -570,8 +610,8 @@ export function mergeStates(current, imported) {
 
   state.customPrograms = mergeById(current?.customPrograms, imported?.customPrograms,
     { kind: 'program', counts: counts.programs, dropped });
-  state.customExercises = mergeById(current?.customExercises, imported?.customExercises,
-    { kind: 'exercise', counts: counts.programs, dropped });
+  state.customExercises = mergeCustomExercises(current?.customExercises, imported?.customExercises,
+    { counts: counts.exercises, dropped });
 
   const routineCtx = { kind: 'routine', counts: counts.routines, dropped };
   state.routines = mergeById(
@@ -796,6 +836,7 @@ export function countStateRecords(state) {
     wellness: Array.isArray(state?.wellnessLog) ? state.wellnessLog.length : 0,
     photos: Array.isArray(state?.progressPhotos) ? state.progressPhotos.length : 0,
     programs: Array.isArray(state?.customPrograms) ? state.customPrograms.length : 0,
+    exercises: Array.isArray(state?.customExercises) ? state.customExercises.length : 0,
     routines: Array.isArray(state?.routines) ? state.routines.length : 0,
     folders: Array.isArray(state?.libraryFolders) ? state.libraryFolders.length : 0,
   };

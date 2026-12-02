@@ -86,6 +86,7 @@ import {
 
 import { startWorkoutTimer, dismissRestTimer, toggleRestPause, checkActiveTimerOnLoad, restoreRestTimer } from './timers.js';
 import { closeSwapModal, toggleExerciseFavourite } from './workout/exercise-picker.js';
+import { updateFavouriteStar } from './exercises/favourites.js';
 import { releaseWorkoutWakeLock, initWorkoutWakeLock } from './workout/keep-awake.js';
 import { saveMapToDB } from './db.js';
 import { initGarminRunImport, initGarminGymImport } from './garmin.js';
@@ -321,6 +322,10 @@ async function libraryModule() {
   return _libraryModule;
 }
 
+function resetLibraryFilters() {
+  _libraryFilters = { query: '', category: '', equipment: '', muscleGroup: '', page: 1 };
+}
+
 async function renderTrainLibrary() {
   const screen = document.getElementById('trainLibraryScreen');
   if (!screen) return;
@@ -329,11 +334,60 @@ async function renderTrainLibrary() {
   paintIcons(screen);
 }
 
+/**
+ * Repaint only the count/rows/paging. Search and filter controls are left in
+ * place so typing never loses the caret or dismisses the mobile keyboard.
+ * @param {{ focusSelector?: string, focusName?: string }} [options]
+ */
+async function updateTrainLibrary(options = {}) {
+  const screen = document.getElementById('trainLibraryScreen');
+  if (!screen) return;
+  const { updateLibrary } = await libraryModule();
+  updateLibrary(screen, appState, _libraryFilters, options);
+  paintIcons(screen);
+}
+
 export async function openExerciseLibrary() {
-  _libraryFilters = { query: '', category: '', equipment: '', muscleGroup: '', page: 1 };
+  resetLibraryFilters();
   switchGlobalAppTab('workout');
   setTrainFace('library');
-  await renderTrainLibrary();
+  try {
+    await renderTrainLibrary();
+    // The pushed face is a new screen, not where the athlete left the list.
+    // Search is the screen's primary action, so it starts focused without
+    // yanking the page away from the top.
+    window.scrollTo(0, 0);
+    document.getElementById('exLibSearch')?.focus({ preventScroll: true });
+  } catch (error) {
+    console.warn('Could not open the exercise library.', error);
+    showToast('Could not open the exercise library', true);
+  }
+}
+
+/** Create the exercise typed into the library's own input. */
+async function createLibraryExercise() {
+  const input = /** @type {HTMLInputElement|null} */ (document.getElementById('exLibNewName'));
+  const plan = saveNewCustomExerciseToLibrary(input?.value || '');
+  if (!plan.ok) {
+    if (plan.reason === 'empty') showToast('Give the exercise a name', true);
+    else if (plan.reason === 'catalogue') showToast(`“${plan.name}” is already in the library`, true);
+    else if (plan.reason === 'duplicate') showToast(`“${plan.name}” is already in your exercises`, true);
+    return;
+  }
+  if (input) input.value = '';
+  const hadFilters = Boolean(_libraryFilters.query.trim() || _libraryFilters.category
+    || _libraryFilters.equipment || _libraryFilters.muscleGroup);
+  resetLibraryFilters();
+  if (hadFilters) {
+    await renderTrainLibrary();
+    const screen = document.getElementById('trainLibraryScreen');
+    const row = screen && [...screen.querySelectorAll('[data-action="el-info"][data-exname]')]
+      .find((node) => node.getAttribute('data-exname') === plan.name);
+    row?.focus();
+  } else {
+    await updateTrainLibrary({ focusName: plan.name });
+  }
+  showToast(`“${plan.name}” added to your exercises`);
 }
 
 function applyTrainFace() {
@@ -1533,21 +1587,18 @@ document.addEventListener('click', (e) => {
     closeSwapModal();
     void openExerciseLibrary();
   }
-  else if (action === 'ex-lib-more') { _libraryFilters.page += 1; void renderTrainLibrary(); }
-  else if (action === 'ex-lib-favourite') {
-    if (toggleExerciseFavourite(target.getAttribute('data-exname'))) void renderTrainLibrary();
+  else if (action === 'ex-lib-more') {
+    _libraryFilters = { ..._libraryFilters, page: _libraryFilters.page + 1 };
+    void updateTrainLibrary({ focusSelector: '[data-action="ex-lib-more"]' });
   }
-  else if (action === 'ex-lib-create') {
-    const input = /** @type {HTMLInputElement|null} */ (document.getElementById('exLibNewName'));
-    const name = (input?.value || '').trim();
-    if (!name) showToast('Give the exercise a name', true);
-    else {
-      saveNewCustomExerciseToLibrary(name);
-      if (input) input.value = '';
-      void renderTrainLibrary();
-      showToast(`“${name}” added to your exercises`);
+  else if (action === 'ex-lib-favourite') {
+    const name = target.getAttribute('data-exname');
+    if (name && toggleExerciseFavourite(name)) {
+      // No reorder on this surface: update the one star and keep focus/scroll.
+      updateFavouriteStar(target, appState, name);
     }
   }
+  else if (action === 'ex-lib-create') void createLibraryExercise();
   else if (action === 'back-to-train-landing') { setTrainFace('landing'); hydrateCurrentView(); }
   else if (action === 'open-program-workout-picker') openProgramWorkoutPicker();
   else if (action === 'close-program-workout-picker') closeProgramWorkoutPicker();
@@ -2036,7 +2087,7 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'elSearchInput') handleExerciseSearch(e.target.value);
   else if (e.target.id === 'exLibSearch') {
     _libraryFilters = { ..._libraryFilters, query: e.target.value, page: 1 };
-    void renderTrainLibrary();
+    void updateTrainLibrary();
   }
   else if (e.target.id === 'compareSearchInput') handleCompareSearch(e.target.value);
 });
@@ -2051,10 +2102,15 @@ document.addEventListener('change', (e) => {
     equipment: id === 'exLibEquipment' ? e.target.value : _libraryFilters.equipment,
     page: 1,
   };
-  void renderTrainLibrary();
+  void updateTrainLibrary();
 });
 
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.id === 'exLibNewName') {
+    e.preventDefault();
+    void createLibraryExercise();
+    return;
+  }
   if (e.key === 'Enter' && e.target.id === 'prGoalInput') {
     e.preventDefault();
     handleProfileAction('confirm-pr-goal', e.target);

@@ -3,6 +3,7 @@
 // CHART PRIMITIVES — analytics/charts/chart-primitives.js
 // Shared SVG building blocks. No DOM writes — return SVG strings only.
 // ==========================================
+import { escapeHtml, safeCssColor } from '../../util.js';
 
 let _gid = 100;
 export function uid() { return 'cp' + (++_gid); }
@@ -109,18 +110,28 @@ export function deltaBadge(pct, inverse = false) {
 }
 
 // Stat card HTML: primary value + optional delta + sub-label + status.
+// Every text field is escaped here because this builder is shared by analytics
+// views whose numbers can be derived from imported history. The colour is
+// restricted to the values the theme actually uses (a colour is CSS, not text).
 export function statCard({ label, value, unit = '', delta = null, sub = '', color = 'var(--data-1)', status = '', inverseDelta = false, action = '', context = '', entity = '', entityName = '', parentContext = '', preserveWeek = false, metricId = '' }) {
+  const safeLabel = escapeHtml(label);
+  const safeValue = escapeHtml(value);
+  const safeUnit = escapeHtml(unit);
+  const safeSub = escapeHtml(sub);
+  const safeStatus = escapeHtml(status);
+  const safeColor = safeCssColor(color);
+  const safeAction = escapeHtml(action);
   const deltaHtml = delta !== null
-    ? `<div class="mt-1">${deltaBadge(delta, inverseDelta)}<span class="text-xs text-muted ml-1">${sub}</span></div>`
-    : (sub ? `<div class="text-xs text-muted mt-1">${sub}</div>` : '');
-  const statusHtml = status ? `<div class="an-stat__status" style="color:${color};">${status}</div>` : '';
+    ? `<div class="mt-1">${deltaBadge(delta, inverseDelta)}<span class="text-xs text-muted ml-1">${safeSub}</span></div>`
+    : (safeSub ? `<div class="text-xs text-muted mt-1">${safeSub}</div>` : '');
+  const statusHtml = safeStatus ? `<div class="an-stat__status" style="color:${safeColor};">${safeStatus}</div>` : '';
   const tag = action ? 'button' : 'article';
   const actionAttrs = action
-    ? ` type="button" data-action="${action}" aria-label="View ${label} details"${context ? ` data-context="${context}"` : ''}${entity ? ` data-entity="${entity}"` : ''}${entityName ? ` data-entity-name="${entityName}"` : ''}${parentContext ? ` data-parent-context="${parentContext}"` : ''}${preserveWeek ? ' data-preserve-week="true"' : ''}${metricId ? ` data-metric-id="${metricId}"` : ''}`
+    ? ` type="button" data-action="${safeAction}" aria-label="View ${safeLabel} details"${context ? ` data-context="${escapeHtml(context)}"` : ''}${entity ? ` data-entity="${escapeHtml(entity)}"` : ''}${entityName ? ` data-entity-name="${escapeHtml(entityName)}"` : ''}${parentContext ? ` data-parent-context="${escapeHtml(parentContext)}"` : ''}${preserveWeek ? ' data-preserve-week="true"' : ''}${metricId ? ` data-metric-id="${escapeHtml(metricId)}"` : ''}`
     : '';
-  return `<${tag}${actionAttrs} class="card-dark flex-col an-stat ${action ? 'an-stat--action' : ''}" style="border:1px solid ${color}18;border-top:2px solid ${color};">
-    <div class="an-stat__label">${label}</div>
-    <div class="an-stat__value">${value}<span class="an-stat__unit">${unit}</span></div>
+  return `<${tag}${actionAttrs} class="card-dark flex-col an-stat ${action ? 'an-stat--action' : ''}" style="border:1px solid ${safeColor}18;border-top:2px solid ${safeColor};">
+    <div class="an-stat__label">${safeLabel}</div>
+    <div class="an-stat__value">${safeValue}<span class="an-stat__unit">${safeUnit}</span></div>
     ${deltaHtml}
     ${statusHtml}
     ${action ? '<span class="an-stat__drill">View details ›</span>' : ''}

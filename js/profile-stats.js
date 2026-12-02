@@ -4,7 +4,7 @@
 // Extracted from athlete-profile.js. No module state: every function takes
 // the data it needs (state / days) as parameters.
 // =============================================================================
-import { plural } from './util.js';
+import { escapeHtml, plural, safeCssColor } from './util.js';
 import { getCatalogEntry } from './programs/catalog.js';
 import { allLiftsStats } from './metrics/metrics-strength.js';
 import { isValidWorkingSet, setVolume } from './set-utils.js';
@@ -62,7 +62,7 @@ function _heatmapCellStyle(type, level) {
 export function _renderBodyWeightSection(state) {
   const bw = _bodyWeightTrend(state);
   if (!bw.hasData) return '';
-  const unit = state.settings?.weightUnit || 'kg';
+  const unit = escapeHtml(state.settings?.weightUnit || 'kg');
 
   const W = 300, H = 64, pad = 6;
   // ST6: the trend is canonical kilograms; this card is display-only.
@@ -113,9 +113,10 @@ export function _renderHeatmap(rows, days) {
     dayLetters.map(l => `<span class="profile-heatmap-day-label">${l}</span>`).join('');
 
   const bodyCells = rows.map(row =>
-    `<span class="profile-heatmap-rowlabel">${row.label || ''}</span>` +
+    `<span class="profile-heatmap-rowlabel">${_esc(row.label || '')}</span>` +
     row.cells.map(c => {
-      const type = c.type, level = c.level;
+      const type = ['lift', 'run', 'both'].includes(c.type) ? c.type : '';
+      const level = Math.max(0, Math.min(4, Number(c.level) || 0));
       const cls = type && level ? ` profile-heatmap-cell--${type}` : '';
       return `<div class="profile-heatmap-cell${cls}" style="${_heatmapCellStyle(type, level)}"></div>`;
     }).join('')
@@ -140,7 +141,10 @@ export function _renderHeatmap(rows, days) {
 // ── Data computation helpers ──────────────────────────────────────────────────
 
 export function _esc(str) {
-  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // One escaper, shared with the CodeQL-barrier model in js/util.js. The old
+  // local copy missed `'` and was invisible to the analyser, so every helper
+  // that used it still looked like an unescaped sink.
+  return escapeHtml(str);
 }
 
 export function _isSet(s) {
@@ -327,13 +331,13 @@ export function _renderProgressionSection(prog, hybridLevel = null) {
   const earned = prog.milestones.filter(m => m.earned).length;
   const badges = prog.milestones.map(m => `
     <div class="profile-badge${m.earned ? '' : ' profile-badge--locked'}" title="${_esc(m.label)}">
-      <span class="profile-badge-icon">${m.icon}</span>
+      <span class="profile-badge-icon">${_esc(m.icon)}</span>
       <span class="profile-badge-label">${_esc(m.label)}</span>
     </div>
   `).join('');
 
-  const ringLabel = hybridLevel ? _esc(hybridLevel.icon) : prog.level;
-  const title     = hybridLevel ? _esc(hybridLevel.name) : prog.title;
+  const ringLabel = hybridLevel ? _esc(hybridLevel.icon) : _esc(prog.level);
+  const title     = hybridLevel ? _esc(hybridLevel.name) : _esc(prog.title);
   const xpLine    = hybridLevel
     ? (hybridLevel.next
         ? `${hybridLevel.xp.toLocaleString()} XP · ${hybridLevel.next.xpToGo.toLocaleString()} to ${_esc(hybridLevel.next.name)}`
@@ -577,16 +581,16 @@ export function _parseDurationMin(str) {
 // ── Render helpers ────────────────────────────────────────────────────────────
 
 export function _statCard(value, label, icon, accentColor, extra = '', metricId = '') {
-  const style = accentColor ? `style="color: ${accentColor}"` : '';
+  const style = accentColor ? `style="color: ${safeCssColor(accentColor)}"` : '';
   const tag = metricId ? 'button' : 'div';
   const action = metricId
     ? ` type="button" data-action="open-analytics" data-context="running-metric" data-entity="${_esc(metricId)}" data-entity-name="${_esc(label)}" data-metric-id="${_esc(metricId)}" aria-label="View ${_esc(label)} details"`
     : '';
   return `
     <${tag}${action} class="profile-stat-card${metricId ? ' profile-stat-card--action' : ''}">
-      <div class="profile-stat-icon">${icon}</div>
-      <div class="profile-stat-value" ${style}>${value}</div>
-      <div class="profile-stat-label">${label}</div>
+      <div class="profile-stat-icon">${_esc(icon)}</div>
+      <div class="profile-stat-value" ${style}>${_esc(value)}</div>
+      <div class="profile-stat-label">${_esc(label)}</div>
       ${extra}
       ${metricId ? '<span class="profile-stat-drill">View ›</span>' : ''}
     </${tag}>
@@ -600,16 +604,16 @@ export function _relStrengthBand(items, unit) {
   return `
     <div class="profile-rs-band">
       ${items.map(i => {
-        const color = i.tier?.color || '#c4b5fd';
+        const color = safeCssColor(i.tier?.color || '#c4b5fd');
         return `
         <div class="profile-rs-tile" style="border-color:${color}38;background:linear-gradient(160deg, ${color}22, ${color}07);">
-          <div class="profile-rs-ratio">${i.ratio.toFixed(2)}<span class="profile-rs-x">×BW</span><span class="profile-rs-est">est.</span></div>
+          <div class="profile-rs-ratio">${(Number(i.ratio) || 0).toFixed(2)}<span class="profile-rs-x">×BW</span><span class="profile-rs-est">est.</span></div>
           <div class="profile-rs-label">${_esc(i.label)}</div>
-          <div class="profile-rs-sub">${i.tier?.name || ''}</div>
-          <div class="profile-rs-e1rm">${Math.round(fromCanonicalWeight(i.e1rm, unit) ?? 0)}&nbsp;${unit}</div>
+          <div class="profile-rs-sub">${_esc(i.tier?.name || '')}</div>
+          <div class="profile-rs-e1rm">${Math.round(fromCanonicalWeight(i.e1rm, unit) ?? 0)}&nbsp;${_esc(unit)}</div>
         </div>`;
       }).join('')}
-      ${items[0]?.bodyWeightDate ? `<p class="profile-rs-note">Estimate · e1RM divided by the latest weigh-in (${items[0].bodyWeightDate}).</p>` : ''}
+      ${items[0]?.bodyWeightDate ? `<p class="profile-rs-note">Estimate · e1RM divided by the latest weigh-in (${_esc(items[0].bodyWeightDate)}).</p>` : ''}
     </div>
   `;
 }
@@ -618,14 +622,16 @@ export function _prRow(liftName, e1rm, unit, trend, goal) {
   const safeName  = _esc(liftName);
   // ST6: e1RM, its trend delta and the goal are canonical kilograms.
   const show = (stored) => Math.round(fromCanonicalWeight(stored, unit) ?? 0);
+  const trendDir = trend?.dir === 'up' ? 'up' : 'down';
+  const safeUnit = _esc(unit);
   const trendHtml = trend
-    ? `<span class="profile-pr-trend profile-pr-trend--${trend.dir}">${trend.dir === 'up' ? '↑' : '↓'} ${show(trend.diff)}${unit}</span>`
+    ? `<span class="profile-pr-trend profile-pr-trend--${trendDir}">${trendDir === 'up' ? '↑' : '↓'} ${show(trend.diff)}${safeUnit}</span>`
     : '';
 
   const pct = goal ? Math.min(100, Math.round((e1rm / goal) * 100)) : 0;
   const goalHtml = goal ? `
     <div class="profile-pr-goal-bar"><div class="profile-pr-goal-fill" style="width:${pct}%"></div></div>
-    <div class="profile-pr-goal-meta">${pct}% of ${show(goal)}${unit} goal</div>
+    <div class="profile-pr-goal-meta">${pct}% of ${show(goal)}${safeUnit} goal</div>
   ` : '';
 
   return `
@@ -633,8 +639,8 @@ export function _prRow(liftName, e1rm, unit, trend, goal) {
       <div class="profile-pr-row-main">
         <span class="profile-pr-lift">${safeName}</span>
         <div class="profile-pr-row-right">
-          <span class="profile-pr-value">${show(e1rm)}&nbsp;${unit}&nbsp;<span class="profile-pr-tag">e1RM</span>${trendHtml}</span>
-          <button class="profile-pr-set-goal-btn" data-action="set-pr-goal" data-lift="${safeName}" data-unit="${unit}" aria-label="Set goal for ${safeName}">${goal ? '✏' : '＋'}</button>
+          <span class="profile-pr-value">${show(e1rm)}&nbsp;${safeUnit}&nbsp;<span class="profile-pr-tag">e1RM</span>${trendHtml}</span>
+          <button class="profile-pr-set-goal-btn" data-action="set-pr-goal" data-lift="${safeName}" data-unit="${safeUnit}" aria-label="Set goal for ${safeName}">${goal ? '✏' : '＋'}</button>
         </div>
       </div>
       ${goalHtml}
@@ -655,7 +661,7 @@ export function _runPBRow(pb) {
       data-action="open-analytics" data-context="running-metric"
       data-entity="running.personal-bests" data-origin="profile"
       aria-label="View Distance Personal Bests analytics; ${_esc(pb.label)} ${timeFormatted}">
-      <span class="profile-pr-lift">${pb.label}</span>
+      <span class="profile-pr-lift">${_esc(pb.label)}</span>
       <span class="profile-pr-value">${timeFormatted} <span class="profile-pr-tag">${paceFormatted}</span></span>
       <span class="profile-stat-chevron" aria-hidden="true">›</span>
     </button>
@@ -670,11 +676,11 @@ export function _completionRow(completion) {
     : '';
   return `
     <div class="profile-completion-row">
-      <div class="profile-completion-icon" style="background: linear-gradient(135deg, ${catalog.coverGradient?.[0] || '#1a0e2e'}, ${catalog.coverGradient?.[1] || '#2d1a5c'})">
-        ${catalog.icon || '📋'}
+      <div class="profile-completion-icon" style="background: linear-gradient(135deg, ${safeCssColor(catalog.coverGradient?.[0], '#1a0e2e')}, ${safeCssColor(catalog.coverGradient?.[1], '#2d1a5c')})">
+        ${_esc(catalog.icon || '📋')}
       </div>
       <div class="profile-completion-info">
-        <div class="profile-completion-name">${catalog.name}</div>
+        <div class="profile-completion-name">${_esc(catalog.name)}</div>
         <div class="profile-completion-meta">${completion.weeksCompleted ? `${completion.weeksCompleted} ${plural(completion.weeksCompleted, 'week')}` : ''}${date ? ` · ${date}` : ''}</div>
       </div>
       <span class="profile-completion-badge">✓</span>

@@ -7,12 +7,12 @@
 // live ticker in fasting-card.js updates the arc/text by id afterwards.
 // =============================================================================
 import { fmtFastDuration, fmtHoursLabel } from '../fasting.js';
+import { escapeHtml, safeCssColor } from '../util.js';
 
 const RADIUS = 52;
 const CIRC = 2 * Math.PI * RADIUS;
 
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g,
-  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = (s) => escapeHtml(s);
 
 // Arc stroke-dashoffset for a given progress %. Pure so the builder, the live
 // ticker, and tests all agree on the geometry.
@@ -25,7 +25,7 @@ export function ringArcOffset(progressPct) {
 export function fastingRingSVG(ctx, size = 200) {
   const pct    = Math.max(0, Math.min(100, ctx?.progressPct ?? 0));
   const offset = ringArcOffset(pct);
-  const color  = ctx?.zone?.color ?? '#6b7280';
+  const color  = safeCssColor(ctx?.zone?.color ?? '#6b7280');
   const time   = fmtFastDuration(ctx?.hours ?? 0);
   const stage  = ctx?.zone?.name ?? 'Fed State';
   const target = `Target ${ctx?.goal ?? 16}h`;

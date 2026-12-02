@@ -7,6 +7,7 @@
 import { pctChange } from '../calculations/math-utils.js';
 import { isE1rmPr } from '../../strength/e1rm.js';
 import { fromCanonicalWeight } from '../../metrics/weight-unit.js';
+import { escapeHtml } from '../../util.js';
 
 // Format a percentage cleanly.
 function fmtPct(pct, decimals = 0) {
@@ -252,18 +253,22 @@ export function rankInsights(allInsights) {
     .sort((a, b) => (order[a.priority] ?? 3) - (order[b.priority] ?? 3));
 }
 
-// Render insights as HTML for injection into any view.
+// Render insights as HTML for injection into any view. Insight text is
+// generated from training data, so it is escaped at this one boundary rather
+// than trusting every caller (and every future insight) to escape its own copy.
 export function renderInsightsHTML(insights, maxShow = 5) {
   if (!insights || insights.length === 0) return '';
   const shown = insights.slice(0, maxShow);
 
   const iconMap = { alert: '!', good: '↑', info: 'i' };
+  const priorities = new Set(Object.keys(iconMap));
 
   const items = shown.map(i => {
-    const icon = iconMap[i.priority] || '·';
-    return `<div class="an-insight an-insight--${i.priority}">
+    const priority = priorities.has(i.priority) ? i.priority : 'info';
+    const icon = iconMap[priority] || '·';
+    return `<div class="an-insight an-insight--${priority}">
       <div class="an-insight__icon">${icon}</div>
-      <span>${i.text}</span>
+      <span>${escapeHtml(i.text)}</span>
     </div>`;
   }).join('');
 

@@ -4,6 +4,7 @@
 // Pure functions. Generates ranked text insights from analytics data.
 // Follows the same contract as analytics/insights/insight-engine.js
 // ==========================================
+import { escapeHtml } from '../util.js';
 
 function _rank(insights) {
   const order = { alert: 0, good: 1, info: 2 };
@@ -220,12 +221,14 @@ export function generateFastingInsights(calcs) {
 export function renderFastingInsightsHTML(insights, maxShow = 6) {
   if (!insights?.length) return '';
   const iconMap = { alert: '!', good: '↑', info: 'i' };
-  const items = insights.slice(0, maxShow).map(i =>
-    `<div class="an-insight an-insight--${i.priority}">
-      <div class="an-insight__icon">${iconMap[i.priority] || '·'}</div>
-      <span>${i.text}</span>
-    </div>`
-  ).join('');
+  const priorities = new Set(Object.keys(iconMap));
+  const items = insights.slice(0, maxShow).map(i => {
+    const priority = priorities.has(i.priority) ? i.priority : 'info';
+    return `<div class="an-insight an-insight--${priority}">
+      <div class="an-insight__icon">${iconMap[priority] || '·'}</div>
+      <span>${escapeHtml(i.text)}</span>
+    </div>`;
+  }).join('');
   return `<div class="an-insights">
     <div class="an-insights__title">Fasting Insights</div>
     ${items}

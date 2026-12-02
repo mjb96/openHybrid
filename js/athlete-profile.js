@@ -8,6 +8,7 @@ import { showToast } from './state.js';
 import { computeStreak } from './home/dashboard-model.js';
 import { levelFromXp } from './brain/hybrid-score/levels.js';
 import { displayWeightString } from './metrics/weight-unit.js';
+import { escapeHtml, safeCssColor } from './util.js';
 import { isSafeImageDataUrl } from './state/import-validate.js';
 import { screenTabBar, mountScreenTabs } from './analytics/views/screen-kit.js';
 import { buildActivityHistory } from './activities/model.js';
@@ -113,7 +114,7 @@ export function renderAthleteProfile(targetId = 'profileContent') {
   const avatarUrl  = profileAvatarUrl(state);
   const avatarInner = avatarUrl
     ? `<img src="${avatarUrl}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
-    : initials;
+    : escapeHtml(initials);
 
   // Dynamic subtitle: identity + key live facts (bodyweight, current streak).
   const subParts = ['Hybrid Athlete'];
@@ -169,19 +170,19 @@ export function renderAthleteProfile(targetId = 'profileContent') {
         <div class="profile-section-title">Current Program</div>
         <div class="profile-active-program" data-action="switch-tab" data-target="program">
           <div class="profile-active-prog-cover"
-               style="background: linear-gradient(135deg, ${activeCatalog.coverGradient?.[0] || '#1a0e2e'}, ${activeCatalog.coverGradient?.[1] || '#2d1a5c'})">
-            <span class="profile-active-prog-icon">${activeCatalog.icon || '📋'}</span>
+               style="background: linear-gradient(135deg, ${safeCssColor(activeCatalog.coverGradient?.[0], '#1a0e2e')}, ${safeCssColor(activeCatalog.coverGradient?.[1], '#2d1a5c')})">
+            <span class="profile-active-prog-icon">${escapeHtml(activeCatalog.icon || '📋')}</span>
           </div>
           <div class="profile-active-prog-info">
-            <div class="profile-active-prog-name">${activeCatalog.name}</div>
+            <div class="profile-active-prog-name">${escapeHtml(activeCatalog.name)}</div>
             <div class="profile-active-prog-meta">
-              Week ${state.currentWeek || 1} of ${activeCatalog.durationWeeks || 12}
-              · ${DIFFICULTY_LABELS[activeCatalog.difficulty]?.label || 'Intermediate'}
+              Week ${Number(state.currentWeek) || 1} of ${Number(activeCatalog.durationWeeks) || 12}
+              · ${escapeHtml(DIFFICULTY_LABELS[activeCatalog.difficulty]?.label || 'Intermediate')}
             </div>
             <div class="profile-active-prog-bar">
               <div class="profile-active-prog-fill"
-                   style="width: ${Math.min(100, Math.round(((state.currentWeek || 1) / (activeCatalog.durationWeeks || 12)) * 100))}%;
-                          background: ${activeCatalog.accentColor || '#8b5cf6'}">
+                   style="width: ${Math.min(100, Math.round(((Number(state.currentWeek) || 1) / (Number(activeCatalog.durationWeeks) || 12)) * 100))}%;
+                          background: ${safeCssColor(activeCatalog.accentColor, '#8b5cf6')}">
               </div>
             </div>
           </div>

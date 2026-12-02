@@ -26,6 +26,7 @@ import { isFailedSet } from './workout/effort.js';
 import { sessionSetPlan, clearSessionSetPlan, clearDaySetPlans } from './workout/set-plan.js';
 import { ensureEquipmentProfiles, projectActiveEquipmentProfile } from './equipment-profiles.js';
 import { ensureRoutines } from './routines/store.js';
+import { planCustomExercise } from './exercises/custom.js';
 import {
   beginRecoveryGate,
   reconcileRecoveryGate,
@@ -1036,12 +1037,17 @@ settings: { name: '', weightUnit: 'kg', distanceUnit: 'km', progressionIncrement
   }
 }
 
+/**
+ * Add a typed custom exercise through the shared sanitiser/deduplicator.
+ * Returns the decision so a screen can explain a refusal instead of silently
+ * doing nothing (the old function accepted markup and exact-duplicate only).
+ * @param {string} exerciseName
+ */
 export function saveNewCustomExerciseToLibrary(exerciseName) {
-  const cleanedName = exerciseName.trim();
-  if (!cleanedName) return;
-  if (!appState.customExercises) appState.customExercises = [];
-  if (!appState.customExercises.includes(cleanedName)) {
-    appState.customExercises.push(cleanedName);
-    saveStateToLocalStorage(true); 
-  }
+  if (!Array.isArray(appState.customExercises)) appState.customExercises = [];
+  const plan = planCustomExercise(exerciseName, appState.customExercises);
+  if (!plan.ok) return plan;
+  appState.customExercises.push(plan.name);
+  saveStateToLocalStorage(true);
+  return plan;
 }

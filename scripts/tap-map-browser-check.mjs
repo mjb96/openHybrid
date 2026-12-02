@@ -153,14 +153,20 @@ function probeLocation() {
     };
     return { kind: 'screen', id: pages[route] || 'settings', label: route };
   }
-  // History is a full screen that opens over the active tab.
+  // History and Quick Activity are full screens that open over the active tab.
   const activities = document.getElementById('activitiesScreen');
   if (activities && getComputedStyle(activities).display !== 'none' && activities.getBoundingClientRect().height > 0) {
     return { kind: 'screen', id: 'history/activities', label: '' };
   }
+  const quickActivity = document.getElementById('activityScreen');
+  if (quickActivity && getComputedStyle(quickActivity).display !== 'none' && quickActivity.getBoundingClientRect().height > 0) {
+    return { kind: 'sheet', id: 'train/landing', label: 'quick-run' };
+  }
   if (document.getElementById('view-home')?.classList.contains('active')) return { kind: 'screen', id: 'home', label: '' };
   if (document.getElementById('view-profile')?.classList.contains('active')) return { kind: 'screen', id: 'profile', label: '' };
   if (document.getElementById('view-workout')?.classList.contains('active')) {
+    const library = document.getElementById('trainLibraryScreen');
+    if (library && !library.hidden) return { kind: 'screen', id: 'train/library', label: '' };
     const cockpit = document.getElementById('trainCockpit');
     return { kind: 'screen', id: cockpit && !cockpit.hidden ? 'train/cockpit' : 'train/landing', label: '' };
   }
@@ -231,6 +237,12 @@ function snapshotControls() {
         nav: el.getAttribute('data-nav'),
         context: el.getAttribute('data-context'),
         page: el.getAttribute('data-page'),
+        // Repeated rows (a plan list, an exercise list) share an action and
+        // context. Without their own identity the crawler probes the FIRST row
+        // and silently skips the rest.
+        identity: el.getAttribute('data-exname') || el.getAttribute('data-entity-name')
+          || el.getAttribute('data-entity') || el.getAttribute('data-program-id')
+          || el.getAttribute('data-activity-id') || el.getAttribute('data-liftname') || '',
       },
     };
     el.setAttribute('data-tapmap-id', entry.id);
@@ -280,11 +292,17 @@ async function openOrigin(originId) {
     await page.waitForTimeout(150);
   }
   // Tabs first: a click is how an athlete arrives.
-  const tab = originId === 'home' ? 'home' : originId === 'train/landing' || originId === 'train/cockpit' ? 'workout'
-    : originId === 'progress/hub' ? 'analytics' : originId === 'plans/home' ? 'program' : null;
+  const tab = originId === 'home' ? 'home'
+    : originId === 'train/landing' || originId === 'train/cockpit' || originId === 'train/library' ? 'workout'
+      : originId === 'progress/hub' ? 'analytics' : originId === 'plans/home' ? 'program' : null;
   if (tab) {
-    await page.locator(`[data-action="switch-tab"][data-target="${tab}"]`).first().click();
+    await page.locator(`.bottom-nav [data-action="switch-tab"][data-target="${tab}"]`).first().click();
     await page.waitForTimeout(120);
+    if (originId === 'train/library') {
+      await page.locator('#trainLanding [data-action="open-exercise-library"]').first().click();
+      await page.waitForSelector('#trainLibraryScreen:not([hidden])', { timeout: 3000 });
+      await page.waitForTimeout(200);
+    }
     return;
   }
   if (originId.startsWith('settings')) {
@@ -296,7 +314,7 @@ async function openOrigin(originId) {
   // control that owns it. Every hub-level destination has one.
   await page.reload();
   await page.waitForTimeout(300);
-  await page.locator('[data-action="switch-tab"][data-target="analytics"]').first().click();
+  await page.locator('.bottom-nav [data-action="switch-tab"][data-target="analytics"]').first().click();
   await page.waitForTimeout(200);
   const context = originId.startsWith('progress/') ? originId.slice('progress/'.length) : '';
   const opener = context ? `[data-action="open-analytics"][data-context="${context}"]` : null;
@@ -354,6 +372,14 @@ async function closeSheet() {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const now = await current();
     if (now.kind !== 'sheet') return now;
+    // Quick Activity is a full screen, not a managed modal; its own Cancel is
+    // the way out (Escape would not close it).
+    const quickCancel = page.locator('#activityScreen [data-action="cancel-quick-activity"]').first();
+    if (await quickCancel.count() && await quickCancel.isVisible().catch(() => false)) {
+      await quickCancel.click({ timeout: 2000 }).catch(() => {});
+      await page.waitForTimeout(150);
+      continue;
+    }
     await page.keyboard.press('Escape').catch(() => {});
     await page.waitForTimeout(120);
   }
@@ -402,7 +428,10 @@ try {
     // Each iteration re-snapshots: returning to the origin re-renders it, which
     // replaces the tagged nodes. Iterating a stale NodeList silently skipped
     // every control after the first navigation.
-    const controlKey = (control) => [control.action, control.attributes.context, control.attributes.target, control.attributes.page].join('|');
+    const controlKey = (control) => [
+      control.action, control.attributes.context, control.attributes.target,
+      control.attributes.page, control.attributes.identity,
+    ].join('|');
     const tried = new Set();
     let guard = 0;
     while (guard < 40) {

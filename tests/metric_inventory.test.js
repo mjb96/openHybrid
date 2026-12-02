@@ -43,7 +43,7 @@ test('running metric actions carry stable identity, accessible naming and the ex
   const primitives = read('js/analytics/charts/chart-primitives.js');
   const runningView = read('js/analytics/views/view-running.js');
   assert.match(primitives, /data-metric-id/);
-  assert.match(primitives, /aria-label="View \$\{label\} details"/);
+  assert.match(primitives, /aria-label="View \$\{safeLabel\} details"/);
   assert.match(runningView, /data-context="running-metric"/);
   assert.match(runningView, /data-metric-id=/);
 });

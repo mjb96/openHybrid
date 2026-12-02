@@ -24,6 +24,7 @@ import {
 } from '../routines/store.js';
 import { isGroupId } from '../workout/superset.js';
 import { isUnsafeRecordKey, safeExternalHttpUrl } from '../util.js';
+import { sanitizeExerciseName } from '../exercises/catalog.js';
 
 // A whole-file guard: a backup is read into memory as one string, so the limit
 // is a memory contract, not a product tier. 60 MB covers a heavy athlete's
@@ -518,6 +519,32 @@ export function repairImportedState(parsed) {
       if (isValidCustomProgram(program)) return true;
       dropped.push({ kind: 'program', id: String(program?.id ?? index), reason: 'invalid program shape' });
       return false;
+    });
+  }
+
+  // Custom exercises are typed display names, not id-keyed records. Repair the
+  // list record by record so a legacy/hostile entry cannot carry markup into
+  // state, and collapse case-insensitive duplicates (one name is one lift).
+  if (parsed.customExercises != null && !Array.isArray(parsed.customExercises)) {
+    dropped.push({ kind: 'exercise', id: '', reason: 'custom exercises is not a list' });
+    out.customExercises = [];
+  } else if (Array.isArray(parsed.customExercises)) {
+    const seen = new Set();
+    out.customExercises = [];
+    parsed.customExercises.forEach((raw, index) => {
+      if (typeof raw !== 'string') {
+        dropped.push({ kind: 'exercise', id: String(index), reason: 'name is not text' });
+        return;
+      }
+      const name = sanitizeExerciseName(raw);
+      if (!name) {
+        dropped.push({ kind: 'exercise', id: String(index), reason: 'empty name' });
+        return;
+      }
+      const key = name.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.customExercises.push(name);
     });
   }
 

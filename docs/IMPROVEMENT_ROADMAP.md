@@ -1,6 +1,6 @@
 # openHybrid Product Improvement Roadmap
 
-> Product and engineering source of truth. **Last reconciled: 2026-11-30.**
+> Product and engineering source of truth. **Last reconciled: 2026-12-02.**
 >
 > **Roadmap v2 adopted 24 November 2026.** The active programme is §13:
 > **H0 verify → H1 Settings and Profile → H2 Home → H3 workout logging →
@@ -15,6 +15,19 @@
 > the next starts.
 >
 > History lives in `docs/ROADMAP_ARCHIVE.md`. It is evidence, not a tracker.
+
+## Current delivery view — 2 December 2026
+
+GitHub work is paused; this roadmap tracks local work only. EX1/EX3 and the
+saved local WIP are being combined on `codex/local-ex1-integration`; main and
+the original OpenCode worktrees remain untouched. No push or PR is planned.
+
+| Order | Work | Status |
+| --- | --- | --- |
+| 0 | Combine the local WIP with EX1/EX3 and run the combined verification gates | In progress |
+| 1 | EX2: per-exercise detail with best, last performed and a route to Progress | Next |
+| 2 | EX4: close the library count/paging/escaping ratchets; regenerate the complete tap-map audit | Open |
+| 3 | Run the Android/device check | Not run |
 
 ## 1. Product objective
 
@@ -1901,8 +1914,8 @@ surface.
 
 The app reached **100 destination states** and **367 distinct tap intents**
 (`data-action` literals plus handler literals) with no single declaration of
-where a tap goes *(measured 27 Nov 2026; 98 destinations and 369 intents today —
-the Exercise library screen was reverted).* Three defect classes shipped as a result:
+where a tap goes *(measured 27 Nov 2026; the local integration branch now has
+99 destinations and 373 intents, including `train/library`).* Three defect classes shipped as a result:
 
 | Finding | Evidence | Severity |
 | --- | --- | --- |
@@ -1974,9 +1987,15 @@ not noise):
 Recorded limitations, each honest rather than hidden:
 - sheet identity is not mapped to a destination id, so a sheet that opens is
   clean by definition (N1 maps the roots);
-- the Exercise library screen is not on `main` (EX1/EX3 blocked); when it returns
-  it must be added as a crawler origin (the lazy import needs `openOrigin` to wait
-  for it);
+- the Exercise library is now a crawler origin (`train/library`): `current()`
+  recognises the lazy screen, `openOrigin` opens it from the Train row, and
+  `openOrigin` waits for `#trainLibraryScreen:not([hidden])` (the committed
+  crawl is the 29 Nov snapshot; regenerate to add it);
+- the Quick Activity full screen is recognised as a sheet and closed with its
+  own Cancel, so a GPS start cannot block the rest of a Train crawl;
+- repeated rows are keyed by their exercise/entity identity, not only
+  action/context — without that the crawler probed the first row and skipped
+  every sibling;
 - the Home `training-status` insight only renders with a load warning, so the
   fixture does not exercise it (it stays a P1 in §24.1 until the load case is
   added to the fixture).
@@ -1985,13 +2004,16 @@ The crawler is a local audit tool (`npm run tap:map`), not yet in
 
 ### 24.5 Exercise library (EX0–EX4) — §25
 
-Owner-directed: an exercise list like openGym's Library, which is a full
-destination (search + live count, Filters sheet with type/equipment chips, body
-part strip, equipment-profile facet, per-row personal best, "Create your own",
-progressive **Show more**, similar exercises on no match). openHybrid has the
-pieces — `browseExercises` over 5,712 entries, `searchExercises`, favourites,
-equipment profiles, `exerciseStatForName` — but the library exists **only as a
-modal inside a workout**.
+EX1/EX3 now deliver the pushed Train library and the picker handoff. It has
+catalogue/custom search with a live count, muscle/movement/equipment selects,
+favourites, sanitized custom exercises, 40-row paging, and near-match
+suggestions. The picker keeps add/swap; Progress's Main exercises keeps
+answering "how is the lift I train going"; the library answers "what can I do?"
+
+The owner-directed Filters sheet, body-part strip, equipment-profile facet and
+per-exercise personal-best detail were not part of the shipped first screen.
+EX2 owns the detail route; the remaining filter presentation is deferred until
+usage evidence shows the native selects need another surface.
 
 Decisions: **one screen**, pushed inside Train (same pattern as Plans Browse),
 reachable from a Train row and from the picker's "Browse all". The picker keeps
@@ -2001,38 +2023,56 @@ answering "how is the lift I train going"; the library answers "what can I do".
 | # | Slice | Gate |
 | --- | --- | --- |
 | **EX0** ✅ 29 Nov | Decisions + registry entry + **kill the silent 500 cap** | The picker states both numbers and pages; D9 closed there (`scripts/library-browser-check.mjs`) |
-| **EX1** — blocked | Library screen (`js/exercises/library-model.js` pure + view): search + live count, muscle/movement/equipment filters, Create-your-own, favourites, 40-row paging, near-miss suggestions | Built twice (#430, then #435 with the screen loaded on demand). Both hit the **same eight pre-existing CodeQL findings**, so neither could stay on `main`. Blocked on the baseline decision in the session log. Work preserved on `ex1/library-lazy` and in `2bc526b`. |
+| **EX1** ✅ 2 Dec | Library screen (`js/exercises/library-model.js` pure + view): search + live count, muscle/movement/equipment filters, Create-your-own, favourites, 40-row paging, near-miss suggestions | `tests/exercise_library_model.test.js` (row budget, filters, last page, near misses, custom dedupe), `tests/exercise_library_view.test.js` (escaping), `tests/exercise_custom.test.js` (sanitise/catalogue/duplicate) and `scripts/library-browser-check.mjs` (search keeps focus, filters reset, favourites, refusals, paging to the end, 320 + 200%). |
 | EX2 | Detail: your best, last performed, "Open in Progress", unreviewed honesty kept | Reuses `exerciseStatForName` + the Progress drilldown; no second PR calc |
-| **EX3** — blocked with EX1 | Integration: Train entry, in-picker "Browse the whole library" handoff, one favourites owner | Returns with EX1; LG1 tap budgets unchanged |
-| EX4 | Ratchets: count honesty, paging, no new media | Tests pin 5,712 and the reviewed-core count |
+| **EX3** ✅ 2 Dec | Integration: Train entry, in-picker "Browse the whole library" handoff, one favourites owner | The browser check drives BOTH entry points; the star uses one `settings.favouriteExercises` owner (`ex-lib-favourite` updates in place, the picker reorders and repaints); LG1 tap budgets unchanged. |
+| EX4 | Closeout ratchets: catalogue count, row budget, escaping, no new media | Coverage exists; confirm its gates and ownership, then close the slice |
+
+**CodeQL, resolved 2 Dec:** the eight `js/xss-through-dom` alerts were real
+unescaped sinks, not false positives inside trusted builders. `statCard`, the two
+insight renderers, `view-fasting`, `view-progress`, `view-recovery`,
+`athlete-profile`/`profile-stats` and `home/fasting-card`/`fasting-ring` now
+escape their own text (attributes included) and restrict colours with
+`safeCssColor`; the local `_esc` delegates to `escapeHtml` so the analyser can
+see it. Local CodeQL 2.27.6 (`XssThroughDom`) reports **0** results on the tree
+(baseline: 6 on that query version; CI's eight also included `_renderPerformance`
+and `renderInsightsHTML`). No builder was declared a barrier unless it actually
+escapes.
+
+**Shipped filter shape (2 Dec):** three labelled native selects (muscle /
+movement / equipment), full-width so a 200% label cannot clip. They are the
+picker's own vocabulary, ephemeral, reset on entry and never a second index. The
+owner-directed Filters sheet + body-part strip + equipment-profile facet remains
+a presentation upgrade for EX4-or-later, not a second search/count path.
 
 **Out of scope:** animations and any openGym media (Gym-visual licensed), copied
 openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
 ## 23. Session log
-- **2026-12-02 — Safer backup repair and three focused UI fixes.**
-  - **Backup safety:** reserved object keys are refused at any nesting depth,
-    and a backup with a newer export-envelope version is refused with an
-    update message before preview. Malformed GPS route records and points are
-    repaired with bounded issue details; their weighted count is visible in
-    the import preview, result and downloadable error log.
-  - **Workout polish:** History's search hint is short enough to fit at 200%
-    text. The next-set ghost now follows set validation, so a refused negative
-    weight or zero-rep value is never suggested again. The Plans completion
-    ring carries a visible "Plan" caption beside the weekly session count.
-  - **Hybrid balance:** if any timed, non-walk session in the comparison window
-    lacks RPE, the whole window uses measured training minutes. The dated reader
-    tracks missing-RPE minutes per session, including a rated and unrated run on
-    the same day, while excluding walks from the fallback. The seeded app now
-    shows 58 minutes of strength against a 40-minute rated run as Balanced,
-    59%/41%, by time.
-  - **Evidence:** `npm run verify` was green (3,256 tests) for the backup,
-    History, set-entry and Plans changes; focused Chromium checks covered those
-    repairs at 320/390/412 and 320px/200% text. The Hybrid mixed-RPE case was
-    confirmed in the seeded in-app browser, where the 58/40-minute split reads
-    59%/41% by time.
-
+- **2026-12-02 — Local integration: safety, polish, hybrid balance and the Exercise Library.**
+  - **Backup safety:** reserved object keys are refused at any nesting depth;
+    newer export-envelope versions are refused before preview; malformed GPS
+    routes are repaired with bounded issue details visible in the preview,
+    result and error log.
+  - **Workout polish:** History's search hint fits at 200% text; next-set ghosts
+    follow set validation; the Plans ring visibly labels its whole-plan scope.
+  - **Hybrid balance:** any timed non-walk session without RPE switches the
+    comparison window to measured minutes. The 58-minute lift and 40-minute run
+    display Balanced, 59%/41%, by time; walks stay outside the split.
+  - **EX1/EX3:** the pushed Train library, search/count, filters, favourites,
+    custom exercises, 40-row paging, near matches, and both Train/picker entry
+    points are shipped in the local integration branch. Custom exercise imports
+    are repaired and merged by name.
+  - **CodeQL:** the eight XSS-through-DOM findings were real. Their rendering
+    sinks now escape text and attributes and validate colours; local CodeQL
+    reports zero findings for that query.
+  - **Evidence before integration:** the EX1 branch reported `npm run verify`
+    green at 3,281 tests and all 64 browser checks passing; the saved local WIP
+    reported 3,256 tests passing. The combined branch still needs its own full
+    verification before the local integration is considered complete.
+  - Next: EX2 (per-exercise detail), EX4 closeout, regenerate the complete
+    tap-map audit, then run the Android/device check.
 - **2026-12-01 — The backup that said "failed validation" now imports, and says why when it cannot.**
   - **Report:** a real device import ended in "File structure failed validation."
     — the refusal path in `validateImport`, before anything was written.

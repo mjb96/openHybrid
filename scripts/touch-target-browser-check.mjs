@@ -284,6 +284,17 @@ try {
     await snap(surface);
   }
 
+  // The standalone Exercise library is a pushed Train face. Its search, three
+  // filters, 40 rows, stars, Show more and Create row are all real controls.
+  await page.click('.nav-item[data-target="workout"]');
+  await page.waitForTimeout(300);
+  await page.click('#trainLanding [data-action="open-exercise-library"]');
+  await page.waitForSelector('#trainLibraryScreen:not([hidden])', { timeout: 8000 });
+  await page.waitForTimeout(500);
+  await snap('library');
+  await page.click('.nav-item[data-target="home"]');
+  await page.waitForTimeout(250);
+
   // ---- In-session cockpit and the modal surfaces above it -------------------
   // The four nav destinations are where the app STARTS. The cockpit is where an
   // athlete actually spends a session, and it holds the densest controls in the

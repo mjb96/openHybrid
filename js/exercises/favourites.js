@@ -10,6 +10,7 @@
 // The picker/library read this module; nothing else sorts on its own copy.
 // =============================================================================
 import { canonicalExerciseId } from './catalog.js';
+import { escapeHtml } from '../util.js';
 
 /** Bound the map: an import cannot smuggle an unbounded object into state. */
 export const MAX_FAVOURITES = 120;
@@ -76,13 +77,44 @@ export function sortFavouritesFirst(items, state, nameOf = (item) => item?.name)
   return [...favourite, ...rest];
 }
 
-/** The star control. A real 44px button with a state-bearing accessible name. */
-export function favouriteStarHTML(state, name) {
+/** The star's state, shared by the HTML builder and the in-place DOM update. */
+export function favouriteStarState(state, name) {
   const on = isFavourite(state, name);
-  const label = `${on ? 'Remove' : 'Add'} ${name} ${on ? 'from' : 'to'} favourites`;
-  return `<button type="button" class="el-star${on ? ' is-favourite' : ''}"
-    data-action="el-favourite" data-exname="${String(name).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}"
-    aria-pressed="${on}" aria-label="${label.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}">
-    <span aria-hidden="true">${on ? '★' : '☆'}</span>
+  return {
+    on,
+    glyph: on ? '★' : '☆',
+    label: `${on ? 'Remove' : 'Add'} ${String(name)} ${on ? 'from' : 'to'} favourites`,
+  };
+}
+
+/**
+ * The star control. A real 44px button with a state-bearing accessible name.
+ * `action` lets a screen whose delegated router owns a distinct intent use the
+ * same control without duplicating its markup (the library uses this).
+ */
+export function favouriteStarHTML(state, name, { action = 'el-favourite' } = {}) {
+  const star = favouriteStarState(state, name);
+  return `<button type="button" class="el-star${star.on ? ' is-favourite' : ''}"
+    data-action="${escapeHtml(action)}" data-exname="${escapeHtml(name)}"
+    aria-pressed="${star.on}" aria-label="${escapeHtml(star.label)}">
+    <span aria-hidden="true">${star.glyph}</span>
   </button>`;
+}
+
+/**
+ * Update one rendered star after a toggle. The library does not reorder on a
+ * favourite, so repainting the list would only lose the athlete's scroll and
+ * focus; the picker reorders and still repaints its list.
+ * @param {HTMLElement|null|undefined} button
+ * @param {any} state
+ * @param {string} name
+ */
+export function updateFavouriteStar(button, state, name) {
+  if (!button) return;
+  const star = favouriteStarState(state, name);
+  button.classList.toggle('is-favourite', star.on);
+  button.setAttribute('aria-pressed', String(star.on));
+  button.setAttribute('aria-label', star.label);
+  const glyph = button.querySelector('span[aria-hidden="true"]');
+  if (glyph) glyph.textContent = star.glyph;
 }

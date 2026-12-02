@@ -1,6 +1,6 @@
 # openHybrid — Claude Code Working Brief
 
-*Last reconciled: 2026-11-30.*
+*Last reconciled: 2026-12-02.*
 
 openHybrid is a hybrid strength + running PWA (~87k lines of app JS ES modules,
 plus ~11k vendored; ~21k CSS; service-worker PWA). This file is auto-loaded every
@@ -148,7 +148,7 @@ session.
   parent, module gate, alias, root/flow) and of every tap intent by category —
   navigate / sheet / dismiss / destructive / external / mutate.
   `tests/destination_registry.test.js` reads shipped source in both directions, so
-  an undeclared `data-action` fails (there are 369 today), as does a stale
+  an undeclared `data-action` fails (there are 373 today), as does a stale
   declaration, an unresolvable `data-context`/`data-target`/`data-page`, a missing
   owner file, a parent that is not a declared destination, or a destination no
   control reaches. Unreachable screens are pinned in `DECLARED_ORPHANS` (11) and
@@ -157,15 +157,25 @@ session.
 - Exercise library (roadmap §25 / EX1): `js/exercises/library-model.js` is the pure
   browse model (count, page, near-miss suggestions) and `js/exercises/view-library.js`
   renders `#trainLibraryScreen`, a pushed face of Train reached from the Train
-  landing and the in-picker "Browse the whole library" handoff. The screen is
+  landing row and the in-picker "Browse the whole library" handoff. The screen is
   **loaded on demand** (`import()` inside `app.js`), so it is not on the boot path;
   `scripts/module-graph.mjs` follows dynamic imports, so the precache still ships
   it. The count, the rows and "Show more" all read `filterExercises` through
   `countExercises` / `browseExercises`, so a page can never be presented as the
   size of the catalogue (5,712 entries, 157 with a reviewed form guide). The
-  picker keeps add/swap; the library answers "what can I do?", Progress's Main
-  exercises answers "how is my lift going?". Never add a second search index or a
-  second count.
+  **40-row page is a row budget**: the athlete's custom exercises lead it and take
+  slots, so page one is never 41 rows; "Show more" names the rows it actually adds
+  and disappears on the last page. Search and filters repaint only the count/rows
+  (`updateLibrary`), so the focused search field keeps its caret and keyboard;
+  near misses use word COVERAGE, not any-word matching, so "flat barbell benchh"
+  does not surface every barbell lift. Favourites are the one
+  `settings.favouriteExercises` owner: the library's star carries
+  `ex-lib-favourite` and updates in place, while the picker reorders and repaints.
+  "Create your own" goes through `js/exercises/custom.js` `planCustomExercise`
+  (sanitise → refuse a catalogue name → refuse a duplicate), and an import merges
+  custom names as names (never `mergeById`). The picker keeps add/swap; the
+  library answers "what can I do?", Progress's Main exercises answers "how is my
+  lift going?". Never add a second search index or a second count.
 - Settings components (§14.12, Phase 3): `js/settings/components.js` is the ONE
   builder set for pages/groups/rows and every control (toggle, segmented,
   stepper, slider, time, text, select list, picker, danger). Rows are 64px with
@@ -1378,16 +1388,24 @@ server works.
   only on FULL credit — any-involvement returns 21 glute exercises against the 8
   that train them. The picker's other select filters MOVEMENT (push/pull/legs/
   core/conditioning); it spent a long time mislabelled "muscle group".
-- Custom exercise names are DISPLAY TEXT, not markup: a typed name the catalogue
-  does not know goes through `sanitizeExerciseName` (`js/exercises/catalog.js`)
-  before it can enter state — it strips `<>`, the quotes and `&`, collapses
-  whitespace and caps the length. Do not store a raw `input.value` as an
-  exercise/day key. Rendered state still escapes (`escapeHtml`); the two are
-  independent defences. `.github/codeql/extensions/openhybrid-js-models` models
-  BOTH `sanitizeExerciseName` and `escapeHtml` as `html-injection` barriers for
+- Custom exercise names are DISPLAY TEXT, not markup: `js/exercises/custom.js`
+  `planCustomExercise` is the ONE decision before a typed name enters state —
+  `sanitizeExerciseName` strips `<>`, the quotes and `&`, collapses whitespace and
+  caps the length, then a catalogue name/alias is refused and a
+  case-insensitive duplicate is refused. Do not store a raw `input.value` as an
+  exercise/day key. `js/state/import-validate.js` repairs the imported list the
+  same way, and `js/state/import-merge.js` merges custom exercises as NAMES (not
+  `mergeById`, which silently dropped every imported name as "missing id").
+  Rendered state still escapes (`escapeHtml`); the two are independent defences.
+  `.github/codeql/extensions/openhybrid-js-models` models BOTH
+  `sanitizeExerciseName` and `escapeHtml` as `html-injection` barriers for
   CodeQL, which otherwise follows DOM text into every `innerHTML`; adding a row
   there is a security claim, not a silencing switch, and
-  `tests/codeql_model_pack.test.js` pins the pack.
+  `tests/codeql_model_pack.test.js` pins the pack. The eight
+  `js/xss-through-dom` alerts that blocked EX1 were fixed at the five sinks and
+  in the shared `statCard`/insight builders, not dismissed: `statCard` and the
+  insight renderers now escape their own text, and `_esc` delegates to
+  `escapeHtml` so the analyser can see it.
 - Recommendations: `js/programs/recommendation-fit.js` is the fit model — score from what
   the ATHLETE told the app (`fitnessGoal`/`fitnessLevel`/`equipmentTier`/`equipment`/
   `weightGoal` + real recent training frequency), never from catalogue constants.

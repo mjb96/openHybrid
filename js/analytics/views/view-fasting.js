@@ -17,6 +17,7 @@ import {
   renderFastingScoreRing,
 } from '../charts/fasting-charts.js';
 import { FASTING_ZONES, fmtHoursLabel } from '../../fasting.js';
+import { escapeHtml, safeCssColor } from '../../util.js';
 
 const AMBER  = '#f59e0b';
 const ORANGE = '#f97316';
@@ -74,7 +75,7 @@ function _renderFastingScore(el, calcs) {
     ? recentWeeks.reduce((s, w) => s + w.count, 0) / recentWeeks.length : 0;
   const frequencyPct  = Math.min(100, (avgCount / 5) * 100);
 
-  const scoreColor = fastingScoreColor;
+  const scoreColor = safeCssColor(fastingScoreColor);
 
   const componentBar = (value) => {
     const bColor = value >= 70 ? GREEN : value >= 40 ? AMBER : RED;
@@ -93,7 +94,7 @@ function _renderFastingScore(el, calcs) {
   const compRows = components.map(c => `
     <div style="margin-bottom:9px;">
       <div style="display:flex;align-items:center;justify-content:space-between;">
-        <span class="fa-comp-label">${c.label}</span>
+        <span class="fa-comp-label">${escapeHtml(c.label)}</span>
         <span class="fa-comp-value">${c.value.toFixed(0)}%</span>
       </div>
       ${componentBar(c.value)}
@@ -137,6 +138,13 @@ function _renderActiveFast(el, calcs) {
   const gap  = circ - dash;
 
   const nextZone = FASTING_ZONES.find(z => z.hoursStart > currentHours);
+  const zoneColor = safeCssColor(currentZone?.color, AMBER);
+  const zoneDescription = escapeHtml(currentZone?.description || '');
+  const zoneName = escapeHtml(currentZone?.name || '');
+  const zoneIcon = escapeHtml(currentZone?.icon || '');
+  const nextZoneColor = safeCssColor(nextZone?.color, AMBER);
+  const nextZoneName = escapeHtml(nextZone?.name || '');
+  const nextZoneIcon = escapeHtml(nextZone?.icon || '');
   const phaseProgress = currentZone && currentZone.hoursEnd !== Infinity
     ? Math.min(100, ((currentHours - currentZone.hoursStart) / (currentZone.hoursEnd - currentZone.hoursStart)) * 100)
     : 100;
@@ -144,24 +152,24 @@ function _renderActiveFast(el, calcs) {
   const nextPhaseHtml = nextZone
     ? `<div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.06);">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-          <div style="font-size:0.70rem;color:rgba(255,255,255,0.35);">Next: <span style="color:${nextZone.color};font-weight:700;">${nextZone.icon} ${nextZone.name}</span></div>
+          <div style="font-size:0.70rem;color:rgba(255,255,255,0.35);">Next: <span style="color:${nextZoneColor};font-weight:700;">${nextZoneIcon} ${nextZoneName}</span></div>
           <div style="font-size:0.68rem;font-weight:700;color:rgba(255,255,255,0.35);">in ${fmtHoursLabel(Math.max(0, nextZone.hoursStart - currentHours))}</div>
         </div>
         <div style="height:4px;background:rgba(255,255,255,0.07);border-radius:2px;overflow:hidden;">
-          <div id="fa-phase-bar" style="height:100%;width:${phaseProgress.toFixed(1)}%;background:${currentZone.color};border-radius:2px;transition:width 1s linear;"></div>
+          <div id="fa-phase-bar" style="height:100%;width:${phaseProgress.toFixed(1)}%;background:${zoneColor};border-radius:2px;transition:width 1s linear;"></div>
         </div>
-        <div style="font-size:0.67rem;color:rgba(255,255,255,0.28);margin-top:6px;">${currentZone.description}</div>
+        <div style="font-size:0.67rem;color:rgba(255,255,255,0.28);margin-top:6px;">${zoneDescription}</div>
       </div>`
-    : `<div style="margin-top:12px;font-size:0.67rem;color:rgba(255,255,255,0.28);">${currentZone.description}</div>`;
+    : `<div style="margin-top:12px;font-size:0.67rem;color:rgba(255,255,255,0.28);">${zoneDescription}</div>`;
 
   el.innerHTML = `
-    <article class="card-dark p-4 mb-3 fa-active-card" style="border:1px solid ${currentZone.color}28;border-left:3px solid ${currentZone.color};">
+    <article class="card-dark p-4 mb-3 fa-active-card" style="border:1px solid ${zoneColor}28;border-left:3px solid ${zoneColor};">
       <div style="font-size:0.62rem;font-weight:700;letter-spacing:0.10em;text-transform:uppercase;color:rgba(255,255,255,0.30);margin-bottom:12px;">Current Fast</div>
       <div style="display:flex;align-items:center;gap:16px;">
         <div style="flex-shrink:0;">
           <svg viewBox="0 0 140 140" style="width:120px;height:120px;">
             <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="10"/>
-            <circle id="fa-live-ring" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${currentZone.color}" stroke-width="10"
+            <circle id="fa-live-ring" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${zoneColor}" stroke-width="10"
               stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}"
               stroke-linecap="round"
               transform="rotate(-90 ${cx} ${cy})"/>
@@ -169,7 +177,7 @@ function _renderActiveFast(el, calcs) {
           </svg>
         </div>
         <div style="flex:1;min-width:0;">
-          <div style="font-size:1rem;font-weight:800;color:${currentZone.color};margin-bottom:4px;">${currentZone.icon} ${currentZone.name}</div>
+          <div style="font-size:1rem;font-weight:800;color:${zoneColor};margin-bottom:4px;">${zoneIcon} ${zoneName}</div>
           <div style="font-size:0.72rem;color:rgba(255,255,255,0.40);margin-bottom:10px;">${progressPct.toFixed(0)}% of ${goal}h goal</div>
           ${remaining > 0.05
             ? `<div style="font-size:0.70rem;color:rgba(255,255,255,0.35);">
@@ -220,9 +228,11 @@ function _renderAdvancedMetrics(el, calcs) {
   const mColor = (pct) => pct > 5 ? GREEN : pct < -5 ? RED : AMBER;
   const mArrow = (pct) => pct > 0 ? '↑' : pct < 0 ? '↓' : '→';
 
-  const loadColor = fastingLoad.status === 'High' ? RED
+  const loadColor = safeCssColor(fastingLoad.status === 'High' ? RED
     : fastingLoad.status === 'Elevated' ? AMBER
-    : fastingLoad.status === 'Low' ? BLUE : GREEN;
+    : fastingLoad.status === 'Low' ? BLUE : GREEN);
+  const loadStatus = escapeHtml(fastingLoad.status);
+  const commonSchedule = escapeHtml(mostCommonSchedule || '');
 
   const stabilityStatus = routineStabilityScore >= 70 ? 'Consistent'
     : routineStabilityScore >= 40 ? 'Variable' : 'Irregular';
@@ -262,14 +272,14 @@ function _renderAdvancedMetrics(el, calcs) {
           </div>
           <div style="font-size:0.70rem;color:rgba(255,255,255,0.35);margin-top:3px;">
             4-week avg ${fastingLoad.avgLoad}h &middot;
-            <span style="color:${loadColor};font-weight:700;">${fastingLoad.status}</span>
+            <span style="color:${loadColor};font-weight:700;">${loadStatus}</span>
           </div>
         </div>
         <div style="text-align:right;">
           <div style="font-size:0.68rem;color:rgba(255,255,255,0.30);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.07em;">Load Ratio</div>
           <div style="font-size:1.3rem;font-weight:800;color:rgba(255,255,255,0.85);">${fastingLoad.ratio}×</div>
-          ${mostCommonSchedule
-            ? `<div style="font-size:0.68rem;color:rgba(255,255,255,0.30);margin-top:6px;">Pattern: ${mostCommonSchedule}</div>`
+          ${commonSchedule
+            ? `<div style="font-size:0.68rem;color:rgba(255,255,255,0.30);margin-top:6px;">Pattern: ${commonSchedule}</div>`
             : ''
           }
         </div>
@@ -339,7 +349,7 @@ function _renderCalendar(el, calcs, appState) {
   const { days, firstDayOfWeek, year, month } = buildCalendarData(history, calcs.active, startTime, viewYear, viewMonth);
 
   const isCurrentMonth = year === now.getFullYear() && month === now.getMonth();
-  const monthName = new Date(year, month, 1).toLocaleDateString('en', { month: 'long', year: 'numeric' });
+  const monthName = escapeHtml(new Date(year, month, 1).toLocaleDateString('en', { month: 'long', year: 'numeric' }));
   const dayHeaders = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
   const statusStyles = {
@@ -356,10 +366,11 @@ function _renderCalendar(el, calcs, appState) {
 
   days.forEach(d => {
     const s = statusStyles[d.status] || statusStyles.none;
-    const title = d.hours > 0 ? `${fmtHoursLabel(d.hours)} ${d.zoneName ? '· ' + d.zoneName : ''}` : d.status === 'missed' ? 'No fast' : '';
+    const title = escapeHtml(d.hours > 0 ? `${fmtHoursLabel(d.hours)} ${d.zoneName ? '· ' + d.zoneName : ''}` : d.status === 'missed' ? 'No fast' : '');
     const pulse = d.status === 'active' ? 'fa-cal-pulse' : '';
-    const dayLabel = _fmtCalendarDay(d.date) || `Day ${d.day}`;
-    cells.push(`<div class="fa-cal-cell ${pulse}" style="background:${s.bg};border:1px solid ${s.border};" title="${title}" aria-label="${dayLabel}: ${CAL_STATUS_WORDS[d.status] || d.status}">
+    const dayLabel = escapeHtml(_fmtCalendarDay(d.date) || `Day ${d.day}`);
+    const statusWord = escapeHtml(CAL_STATUS_WORDS[d.status] || d.status || '');
+    cells.push(`<div class="fa-cal-cell ${pulse}" style="background:${s.bg};border:1px solid ${s.border};" title="${title}" aria-label="${dayLabel}: ${statusWord}">
       <span style="color:${s.text};font-size:0.72rem;font-weight:${d.goalMet ? '800' : '500'};">${d.day}</span>
       ${d.hours > 0 ? `<span class="fa-cal-dot" style="background:${s.dot};"></span>` : ''}
     </div>`);
@@ -511,10 +522,14 @@ function _renderIntegrations(el, calcs) {
     }
   }
 
-  const items = rows.map(r => `<div class="an-insight an-insight--${r.priority}">
-    <div class="an-insight__icon">${iconMap[r.priority] || '·'}</div>
-    <span>${r.text}</span>
-  </div>`).join('');
+  const priorities = new Set(Object.keys(iconMap));
+  const items = rows.map(r => {
+    const priority = priorities.has(r.priority) ? r.priority : 'info';
+    return `<div class="an-insight an-insight--${priority}">
+    <div class="an-insight__icon">${iconMap[priority] || '·'}</div>
+    <span>${escapeHtml(r.text)}</span>
+  </div>`;
+  }).join('');
 
   el.innerHTML = `
     <div class="an-insights" style="margin-bottom:12px;">
@@ -535,14 +550,15 @@ function _renderAchievements(el, achievements) {
   const tierBg     = { gold: 'rgba(245,158,11,0.08)', silver: 'rgba(148,163,184,0.08)', bronze: 'rgba(180,83,9,0.08)' };
 
   const items = achievements.map(a => {
-    const c  = tierColors[a.tier] || AMBER;
-    const bg = a.unlocked ? (tierBg[a.tier] || '') : 'transparent';
+    const c  = safeCssColor(tierColors[a.tier] || AMBER);
+    const bg = a.unlocked ? safeCssColor(tierBg[a.tier] || '', 'transparent') : 'transparent';
+    const tier = escapeHtml(a.tier || '');
     return `<div class="fa-achievement" style="opacity:${a.unlocked ? 1 : 0.3};background:${bg};border:1px solid ${a.unlocked ? c + '30' : 'rgba(255,255,255,0.06)'};">
-      <div class="fa-achievement__icon">${a.icon}</div>
-      <div class="fa-achievement__label">${a.label}</div>
-      <div class="fa-achievement__desc">${a.description}</div>
+      <div class="fa-achievement__icon">${escapeHtml(a.icon)}</div>
+      <div class="fa-achievement__label">${escapeHtml(a.label)}</div>
+      <div class="fa-achievement__desc">${escapeHtml(a.description)}</div>
       ${a.unlocked
-        ? `<div class="fa-achievement__tier" style="color:${c};">${a.tier}</div>`
+        ? `<div class="fa-achievement__tier" style="color:${c};">${tier}</div>`
         : '<div class="fa-achievement__tier" style="color:rgba(255,255,255,0.2);">locked</div>'}
     </div>`;
   }).join('');
@@ -575,8 +591,8 @@ function _renderPerformance(el, calcs) {
     { label: 'Weekday Adherence',     value: weekdayAdherence.weekdayRate > 0 ? `${weekdayAdherence.weekdayRate.toFixed(0)}%` : '—' },
     { label: 'Weekend Adherence',     value: weekdayAdherence.weekendRate  > 0 ? `${weekdayAdherence.weekendRate.toFixed(0)}%`  : '—' },
   ].map(r => `<div class="an-metric-row">
-    <span class="an-metric-label">${r.label}</span>
-    <span class="an-metric-value">${r.value}</span>
+    <span class="an-metric-label">${escapeHtml(r.label)}</span>
+    <span class="an-metric-value">${escapeHtml(r.value)}</span>
   </div>`).join('');
 
   el.innerHTML = `<article class="card-dark p-4 mb-3">${rows}</article>`;

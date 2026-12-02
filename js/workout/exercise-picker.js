@@ -41,7 +41,7 @@ import {
 } from './context.js';
 import { closeManagedModal, openManagedModal, replaceManagedModal } from '../ui/modal-stack.js';
 import { weightUnitLabel } from './units.js';
-import { favouriteStarHTML, isFavourite, setFavourite, sortFavouritesFirst } from '../exercises/favourites.js';
+import { MAX_FAVOURITES, favouriteStarHTML, isFavourite, setFavourite, sortFavouritesFirst } from '../exercises/favourites.js';
 
 /**
  * How many rows the picker shows at once. The catalogue holds thousands of
@@ -168,9 +168,19 @@ export function handleExerciseSearch(query) {
 export function toggleExerciseFavourite(name) {
   const appState = _getState();
   if (!appState || !name) return false;
-  setFavourite(appState, name);
+  const wasFavourite = isFavourite(appState, name);
+  const nowFavourite = setFavourite(appState, name);
+  if (!wasFavourite && !nowFavourite) {
+    showToast(`Favourites are full (${MAX_FAVOURITES}) — remove one first`, true);
+    return false;
+  }
   _saveState();
-  renderExerciseLibraryList(/** @type {HTMLInputElement|null} */ (document.getElementById('elSearchInput'))?.value || '');
+  // The library uses the same state owner but paints its own star in place;
+  // only repaint the modal's list when that modal is actually open.
+  const modal = document.getElementById('addExerciseModal');
+  if (modal?.classList.contains('active')) {
+    renderExerciseLibraryList(/** @type {HTMLInputElement|null} */ (document.getElementById('elSearchInput'))?.value || '');
+  }
   return true;
 }
 

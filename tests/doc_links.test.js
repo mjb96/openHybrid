@@ -43,7 +43,6 @@ const DELIBERATE = new Map([
   ['view-reports.js', 'retired view, named in the pre-v2 backlog'],
   ['training-context-focus.js', 'retired plan file, named in the pre-v2 backlog'],
   ['collections.js', 'retired module, named in the pre-v2 backlog'],
-  ['js/exercises/library-model.js', 'EX1 is blocked; the file is preserved on a branch, not on main'],
 ]);
 
 const EXCLUDE_DIRS = new Set(['node_modules', '.git', '_archive']);
