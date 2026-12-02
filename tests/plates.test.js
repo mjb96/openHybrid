@@ -8,7 +8,7 @@ import {
   KG_PLATES, LB_PLATES, computePlateBreakdown, formatPlates, nearestBuildableTotal,
   plateHint, platePairs, plateShortfallTotal,
 } from '../js/workout/plates.js';
-import { applyPlateHint, plateLineText, plateLineVisible } from '../js/workout/plate-hint-dom.js';
+import { plateLineText, plateLineVisible, refreshSetPlateLine } from '../js/workout/plate-hint-dom.js';
 import { buildExerciseCard } from '../js/templates.js';
 
 test('breaks a standard kg load into plates per side', () => {
@@ -166,26 +166,38 @@ test('blank or absent counts keep the historical unlimited behaviour', () => {
   assert.equal(computePlateBreakdown(100, 20, [25, 15, 10, 5], null).exact, true);
 });
 
-test('the coach target provides an empty, hidden plate-hint placeholder', () => {
+test('the focus block never repeats the row-owned plate math', () => {
   const html = buildExerciseCard({
     displaySafeName: 'Back Squat', safeLiftName: 'Back Squat', isCompleted: false,
     diagnostic: { progression: { weight: 100, reps: 5, rationale: 'Add load.' } },
     blueprintLabel: '3 × 5', historicalLineText: 'Last: 95 × 5', setsMarkup: '',
   });
-  assert.match(html, /data-plate-hint/);
-  assert.match(html, /hidden/);
+  assert.doesNotMatch(html, /data-plate-hint|set-plate-hint/);
   assert.doesNotMatch(html, /20 \+ 20 \/ side/);
 });
 
-test('plate hint text is applied as text, never parsed as HTML', () => {
-  const node = { textContent: '', hidden: true };
-  const root = { querySelector: (selector) => (selector === '[data-plate-hint]' ? node : null) };
-  const malicious = '<img src=x onerror=alert(1)> / side';
-  assert.equal(applyPlateHint(root, malicious), true);
-  assert.equal(node.textContent, malicious);
-  assert.equal(node.hidden, false);
-  assert.equal(applyPlateHint({ querySelector: () => null }, '20 / side'), false);
-  assert.equal(applyPlateHint(null, '20 / side'), false);
+test('a row plate line is written as text, never parsed as markup', () => {
+  const host = { textContent: '', hidden: true, innerHTML: '' };
+  const input = { value: '100', getAttribute: () => null };
+  const row = {
+    classList: { contains: () => false },
+    getAttribute: (key) => (key === 'data-load-mode' ? 'weighted' : null),
+    parentElement: { querySelectorAll: () => [] },
+    querySelector: (selector) => (
+      selector === '[data-set-plate]' ? host
+        : selector === '.input-weight-node' ? input
+          : null
+    ),
+  };
+  const shown = refreshSetPlateLine(row, {
+    settingOn: true,
+    unit: 'kg',
+    setup: { bar: 20, plates: [25, 15], counts: {} },
+  });
+  assert.equal(shown, true);
+  assert.equal(host.textContent, '25 + 15 / side');
+  assert.equal(host.innerHTML, '', 'the plate line must never write markup');
+  assert.equal(host.hidden, false);
 });
 
 test('per-side plate breakdown is not rendered in the workout logger', () => {
@@ -200,7 +212,7 @@ test('per-side plate breakdown is not rendered in the workout logger', () => {
     plates: '25 + 1.25 / side',
   });
   assert.doesNotMatch(html, /per side|\/ side|cct-plates|🍩/i);
-  assert.match(html, /Next set/);
+  assert.match(html, /Suggested load/);
   assert.match(html, /72\.5kg × 5 reps/);
   assert.match(html, /Use 72\.5kg/);
 });

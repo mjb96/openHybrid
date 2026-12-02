@@ -1579,21 +1579,34 @@ server works.
   was blocked by the app CSP, so it now uses a blob download or the Android
   binary bridge. Run distance/pace formatting
   lives in `js/workout/run-units.js` so the recap and card cannot drift.
-- Experience-first workout focus (UX1, 3 Dec 2026): the expanded cockpit card
-  leads with one `js/workout/exercise-focus.js` presenter over the EXISTING
-  engine progression, prior-performance reader and prescription. It shows a
-  reviewed `js/exercises/media.js` still where one exists, the next-load
-  suggestion and rationale, and last performance; `apply-suggested-load` fills
-  still-blank working rows and focuses the first weight field WITHOUT completing
-  them. The tick stays the only completion action and `log-all-target` remains.
-  `js/templates.js` adds the focus markup and a card progress bar; `js/workout.js`
-  adds the named exercise rail, session progress, next-set cue and
-  `scrollCardUnderSticky`. A re-render keeps exactly ONE card open (the
-  previously open card previously failed to clear the first-field flag). Never
-  auto-write history from a suggestion; the athlete must tick. Deterministic
-  browser data lives in `scripts/lib/synthetic-athlete.mjs` (progression, PR,
-  bodyweight, hybrid days; no real storage) and the required real-browser check
-  is `scripts/ux-active-workout-browser-check.mjs`.
+- Experience-first workout focus (UX1, 3 Dec 2026; corrected after owner review):
+  the expanded cockpit card leads with one `js/workout/exercise-focus.js`
+  presenter over the EXISTING engine progression, the current plan's starting
+  load and the prior-performance reader. Precedence is deliberate: a
+  current-activation engine suggestion, then an explicit plan starting load,
+  then history as an explicit copy-only fallback. It shows a reviewed
+  `js/exercises/media.js` still where one exists, one compact load+rationale
+  row, and one `Use` action. `apply-suggested-load` writes only eligible blank
+  rows (`suggestionRowPolicy`: warm-ups, drop sets, AMRAP/failure, role-specific
+  rows, holds/carries and completed rows keep their own targets; a non-weighted
+  row keeps its load identity and accepts reps only), never overwrites typed
+  values, and persists the DRAFT through `commitWorkoutUIState` so an immediate
+  reload restores it — WITHOUT completing a set, claiming a PR or starting rest.
+  The tick stays the only completion action. The previous-performance disclosure
+  sits BELOW the set rows and is the one history surface; when the focus itself
+  is the previous-only fallback it owns `Use last weights` and the disclosure
+  hides its duplicate copy action. The row's own ghost is the next-set truth and
+  the focus copy is exercise-wide, never “Next set”. Card and header show counts
+  only (no progress bars); the old focus plate line was removed because the row
+  plate line already owns that answer. `renderWorkout` chooses the ONE open
+  exercise (`openLiftName`) before building any card, so jump/add/options/tick
+  cannot open a second. Never auto-write history from a suggestion; the athlete
+  must tick. Deterministic browser data lives in
+  `scripts/lib/synthetic-athlete.mjs` (progression, PR, bodyweight, hybrid days;
+  no real storage) and the required real-browser check is
+  `scripts/ux-active-workout-browser-check.mjs` (kg+lb accept → immediate reload,
+  single-open, withdrawn-set truth, row eligibility, plan-target precedence,
+  ghost copy and 390 geometry).
 - Circuits / supersets: `js/workout/superset.js` is the pure group model — any
   pair or circuit of three or more same-day lifts sharing a non-empty
   `liftMeta[day][lift].groupId`, rendered in `liftOrder`, with A…Z then AA…ZZ

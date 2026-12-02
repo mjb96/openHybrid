@@ -31,7 +31,7 @@ import { showToast, saveNewCustomExerciseToLibrary } from './state.js';
 import { escapeHtml, plural } from './util.js';
 import { buildEmptyWorkoutCard, buildSetRow, buildExerciseCard } from './templates.js';
 import { buildSessionOutline, outlineSummaryLine, shortExerciseName } from './workout/session-outline.js';
-import { buildExerciseFocus } from './workout/exercise-focus.js';
+import { buildExerciseFocus, suggestionRowPolicy } from './workout/exercise-focus.js';
 import { exerciseMediaThumbHTML } from './exercises/media.js';
 import { explainTarget } from './workout/target-why.js';
 import { plannedSetsForLift } from './workout/set-plan.js';
@@ -43,8 +43,7 @@ import {
 } from './workout/superset.js';
 import { activeSessionLiftNames, applyExerciseSwap, neighborDay, pickInheritedSet } from './workout-order.js';
 import { getSubstitutions } from './workout/substitutions.js';
-import { plateHint } from './workout/plates.js';
-import { applyPlateHint, refreshCardSetPlateLines } from './workout/plate-hint-dom.js';
+import { refreshCardSetPlateLines } from './workout/plate-hint-dom.js';
 import { getActivePlateSetup, getActiveDumbbells } from './equipment-profiles.js';
 import { resolveExercise } from './exercises/catalog.js';
 import { deleteMapFromDB } from './db.js';
@@ -303,7 +302,7 @@ function _priorDateLabel(date) {
   });
 }
 
-function _previousSessionPanel(appState, performance, exerciseName, weightUnit) {
+function _previousSessionPanel(appState, performance, exerciseName, weightUnit, options = {}) {
   if (!performance) return '';
   const sourceWeek = appState.weeks?.[performance.weekKey] || {};
   const sourceProgram = getProgramById(performance.programId);
@@ -326,11 +325,21 @@ function _previousSessionPanel(appState, performance, exerciseName, weightUnit) 
       : formatEffort(set, { scale: 'rpe' }));
     return `<div class="previous-session__set"><span>S${index + 1}</span><strong>${weight ? `${escapeHtml(String(weight))}${escapeHtml(weightUnit)} × ` : ''}${escapeHtml(String(reps))}</strong><small>${effortText}</small></div>`;
   }).join('');
+  // When the focus block already states the previous performance (the
+  // previous-only case), the disclosure becomes set-by-set history and does not
+  // repeat the same numbers or the same copy action.
+  const previousOnly = options.focusKind === 'previous';
+  const summary = previousOnly
+    ? `<small>Last performed · ${escapeHtml(_priorDateLabel(performance.date))}</small><strong>Set-by-set history</strong>`
+    : `<small>Last performed · ${escapeHtml(_priorDateLabel(performance.date))}</small><strong>${escapeHtml(top)} · ${sets.length} ${sets.length === 1 ? 'set' : 'sets'}</strong>`;
+  const copyAction = previousOnly
+    ? ''
+    : '<button type="button" data-action="use-previous-values">Use previous values</button>';
   return `<details class="previous-session">
-    <summary><span><small>Last performed · ${escapeHtml(_priorDateLabel(performance.date))}</small><strong>${escapeHtml(top)} · ${sets.length} ${sets.length === 1 ? 'set' : 'sets'}</strong></span><b>Details</b></summary>
+    <summary><span>${summary}</span><b>Details</b></summary>
     <div class="previous-session__context">${escapeHtml(title)}${volume > 0 ? ` · ${volume.toLocaleString()} ${escapeHtml(weightUnit)} volume` : ''}</div>
     <div class="previous-session__sets">${rows}</div>
-    <div class="previous-session__actions"><button type="button" data-action="use-previous-values">Use previous values</button><button type="button" data-action="open-activity-detail" data-activity-id="${escapeHtml(performance.activityId)}">View workout</button></div>
+    <div class="previous-session__actions${previousOnly ? ' previous-session__actions--single' : ''}">${copyAction}<button type="button" data-action="open-activity-detail" data-activity-id="${escapeHtml(performance.activityId)}">View workout</button></div>
   </details>`;
 }
 
@@ -447,6 +456,26 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     scope: appState.settings?.previousValuesScope === 'program' ? 'program' : 'all',
   });
   const priorPerformance = loggerHistory.latest;
+  // UX1: one focus block answers the load question from the models that
+  // already own each answer — the engine's progression, the current plan's
+  // starting load and the real previous session. It never derives a second
+  // load. Historical detail stays in the single disclosure below.
+  const focus = !isCompleted ? buildExerciseFocus({
+    progression: diagnostic.progression,
+    previous: priorPerformance ? {
+      weight: priorPerformance.weight,
+      reps: priorPerformance.reps,
+      sets: priorPerformance.workingSets?.length || 0,
+    } : null,
+    target,
+    unit: wUnit,
+  }) : null;
+  const mediaThumb = exerciseMediaThumbHTML(displayLiftName);
+  const progress = {
+    done: (setsArr || []).filter(isCompletedSet).length,
+    total: (setsArr || []).length,
+  };
+
   let historicalLineText = 'First time logging this — today sets your baseline';
   let historyPanelHTML = '';
   if (priorPerformance) {
@@ -458,30 +487,12 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
         ? `${escapeHtml(weight)}${wUnit} × ${escapeHtml(String(reps))}`
         : `${escapeHtml(String(reps))} ${plural(reps, 'rep')}`;
     }).join(', ') + ' ]';
-    historyPanelHTML = _previousSessionPanel(appState, priorPerformance, displayLiftName, wUnit);
+    historyPanelHTML = _previousSessionPanel(appState, priorPerformance, displayLiftName, wUnit, {
+      focusKind: focus?.kind || null,
+    });
   } else if (loggerHistory.globalBestEstimated1RM > 0) {
     historicalLineText = `Previous best: ${Math.round(Number(displayWeight(appState, loggerHistory.globalBestEstimated1RM)) || 0)}${wUnit} (estimated 1RM)`;
   }
-
-  // UX1: one focus block answers "what do I do next?" from the models that
-  // already own each answer — the engine's progression, the real previous
-  // session and the program prescription. It never derives a second load.
-  const focus = !isCompleted ? buildExerciseFocus({
-    progression: diagnostic.progression,
-    previous: priorPerformance ? {
-      weight: priorPerformance.weight,
-      reps: priorPerformance.reps,
-      sets: priorPerformance.workingSets?.length || 0,
-      dateLabel: _priorDateLabel(priorPerformance.date),
-    } : null,
-    target,
-    unit: wUnit,
-  }) : null;
-  const mediaThumb = exerciseMediaThumbHTML(displayLiftName);
-  const progress = {
-    done: (setsArr || []).filter(isCompletedSet).length,
-    total: (setsArr || []).length,
-  };
 
   const safeLiftName = escapeHtml(liftName);
   const displaySafeName = escapeHtml(displayLiftName);
@@ -564,22 +575,8 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     );
   }).join('');
 
-  // C4b — per-side plate math for the coach's target weight, opt-in from
-  // Settings so the default target line stays uncluttered. Uses the active
-  // equipment profile's bar/plates.
-  let plates = '';
-  const showPlates = appState.settings?.showPlateHints === true;
-  try {
-    // Plate math is only honest for a standard barbell. Dumbbell, EZ-bar,
-    // machine and custom lifts have a different bar (or no bar at all).
-    const isBarbellLift = resolveExercise(displayLiftName)?.equipment?.includes('barbell') === true;
-    const tw = diagnostic.progression && diagnostic.progression.weight;
-    if (showPlates && isBarbellLift && tw && !isNaN(Number(tw)) && Number(tw) > 0) {
-      const unit = appState.settings?.weightUnit || 'kg';
-      plates = plateHint(Number(tw), unit, getActivePlateSetup(appState, unit));
-    }
-  } catch (_) {}
-
+  // The per-side build is answered AT the weight field by the row's own line.
+  // The focus block deliberately does not repeat it: one owner, one line.
   try {
     // The column header names what the value field actually holds. A card whose
     // sets are all holds or all carries says Time / Distance; a mixed card keeps
@@ -593,14 +590,15 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       ? ({ time: 'Time', distance: 'Distance' }[/** @type {string} */ ([...rowModes][0])] || 'Reps')
       : 'Value';
     const targetWhy = explainTarget(diagnostic, { week: wk, sets: target.sets, reps: target.reps, hasVisibleHistory: !!historyPanelHTML });
-    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, plates, weightUnit: wUnit, weightColumnLabel, focus, mediaThumb, progress });
+    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, weightUnit: wUnit, weightColumnLabel, focus, mediaThumb, progress });
     // Free-text note and the private reference link both sit directly under the
     // history line. The note is DOM text (never HTML); the link is a real anchor
     // built through DOM APIs — neither value ever touches innerHTML.
     const insertInBody = (el) => {
-      const history = exCard.querySelector('.cockpit-history-line, .previous-session');
-      if (history) history.insertAdjacentElement('afterend', el);
-      else exCard.querySelector('.cockpit-body')?.prepend(el);
+      const anchor = exCard.querySelector('.local-timer-placeholder')
+        || exCard.querySelector('.cockpit-focus')
+        || exCard.querySelector('.cockpit-body');
+      anchor?.insertAdjacentElement('afterend', el);
     };
     const exerciseNote = getExerciseNote(appState, displayLiftName);
     let noteEl = null;
@@ -618,7 +616,6 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
         else insertInBody(linkEl);
       }
     }
-    if (showPlates && plates) applyPlateHint(exCard, plates);
     // P4: the per-side build is answered AT the weight field. Typing a total
     // shows it even when the persistent "Plate hints" setting is off; that
     // setting keeps the same line on every set (ghost targets included). One
@@ -716,15 +713,6 @@ function refreshCockpitActiveStats() {
   const setsEl = document.getElementById('cockpitActiveSets');
   if (volEl) volEl.textContent = `${Math.round(fromCanonicalWeight(volume, unit) || 0).toLocaleString('en-AU')} ${unit}`;
   if (setsEl) setsEl.textContent = `${doneSets}/${totalSets}`;
-  const progress = document.getElementById('cockpitSessionProgress');
-  const progressFill = document.getElementById('cockpitSessionProgressFill');
-  if (progress) {
-    const pct = totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0;
-    progress.setAttribute('aria-valuemax', String(totalSets));
-    progress.setAttribute('aria-valuenow', String(doneSets));
-    progress.setAttribute('aria-valuetext', `${doneSets} of ${totalSets} sets complete`);
-    if (progressFill) progressFill.style.width = `${pct}%`;
-  }
   document.querySelectorAll('#cockpitExerciseRail .cockpit-exercise-rail__item').forEach((item) => {
     const name = item.getAttribute('data-liftname');
     const sets = logged[name] || [];
@@ -987,14 +975,23 @@ export function renderWorkout() {
 
   const orderedNames = activeSessionLiftNames(weekData, selectedDay, homeBlueprint, { oneOff: !!oneOff });
 
+  // Choose the ONE open exercise BEFORE building any card. The previously open
+  // card owns the accordion; only when there is no valid previous card does the
+  // first unfinished exercise open. Deriving this up front means a later
+  // "previous card" branch can never open a second one.
+  const openLiftName = (previouslyExpandedLift && orderedNames.includes(previouslyExpandedLift))
+    ? previouslyExpandedLift
+    : (orderedNames.find((name) => {
+      const sets = loggedLiftsData[name];
+      return Array.isArray(sets) && !(sets.length > 0 && sets.every(isCompletedSet));
+    }) || null);
+
   // Session outline. Rendered from the SAME ordered names the accordion below
   // uses, so the index can never list an exercise the session does not have.
-  renderSessionOutline(loggedLiftsData, orderedNames, previouslyExpandedLift);
+  renderSessionOutline(loggedLiftsData, orderedNames, openLiftName);
 
   if (sessionActive) {
-    const activeLift = previouslyExpandedLift || orderedNames[0] || null;
-    renderCockpitExerciseRail(loggedLiftsData, orderedNames, activeLift);
-    refreshCockpitActiveStats();
+    renderCockpitExerciseRail(loggedLiftsData, orderedNames, openLiftName);
   }
 
   // Build the circuit map in the session's OWN display order. Iterating
@@ -1013,7 +1010,6 @@ export function renderWorkout() {
   }
 
   const renderedLifts = new Set();
-  let isFirstAccordionField = true;
 
   for (const liftName of orderedNames) {
     if (renderedLifts.has(liftName)) continue;
@@ -1038,20 +1034,7 @@ export function renderWorkout() {
 
       groupMembers.forEach((memberLift, mIdx) => {
         if (!Array.isArray(loggedLiftsData[memberLift])) return;
-        const memberSets = loggedLiftsData[memberLift];
-        const mCompleted = memberSets.length > 0 && memberSets.every(isCompletedSet);
-
-        let mCollapsed = true;
-        if (previouslyExpandedLift === memberLift) {
-          mCollapsed = false;
-          // The explicitly open member owns the accordion. Without clearing the
-          // flag, a later group member matches `previouslyExpandedLift` while
-          // the FIRST member also auto-opens — two cards open at once.
-          isFirstAccordionField = false;
-        } else if (isFirstAccordionField && !mCompleted) {
-          mCollapsed = false;
-          isFirstAccordionField = false;
-        }
+        const mCollapsed = memberLift !== openLiftName;
 
         const card = _buildExerciseCardEl(
           memberLift, loggedLiftsData, weekData, wk, selectedDay, appState, homeBlueprint,
@@ -1071,20 +1054,16 @@ export function renderWorkout() {
 
       exercisesContainer.appendChild(wrapper);
     } else {
-      const isCompleted = setsArr.length > 0 && setsArr.every(isCompletedSet);
-      let isCollapsed = true;
-      if (previouslyExpandedLift === liftName) {
-        isCollapsed = false;
-        // The previously open card OWNS the accordion. Without clearing the
-        // flag, a re-render (Start, a tick, a save) also opened the next
-        // uncompleted card — two expanded exercises at once.
-        isFirstAccordionField = false;
-      } else if (isFirstAccordionField && !isCompleted) { isCollapsed = false; isFirstAccordionField = false; }
+      const isCollapsed = liftName !== openLiftName;
 
       const card = _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedDay, appState, homeBlueprint, isCollapsed, null, null);
       if (card) exercisesContainer.appendChild(card);
       renderedLifts.add(liftName);
     }
+  }
+
+  if (sessionActive) {
+    try { refreshCockpitActiveStats(); } catch (e) { console.warn(e); }
   }
 
   try {
@@ -1555,10 +1534,12 @@ export function logAllAtTarget(liftName) {
   }
 }
 
-// UX1: accept the visible suggestion for every still-blank working row. This is
-// deliberately NOT completion and NOT a second progression model: the values
-// come from the focus block the engine already rendered. Existing typed values
-// are never overwritten, so a deliberate override survives.
+// UX1: accept the visible exercise-wide suggestion for eligible blank rows.
+// This is deliberately NOT completion and NOT a second progression model: the
+// values come from the focus block the engine already rendered. It persists the
+// draft immediately through the one commit path, never overwrites a typed
+// value, and never invents a load for a warm-up, drop, AMRAP, role-specific,
+// hold, carry or non-weighted row.
 export function applySuggestedLoad(liftName) {
   const card = document.querySelector(`.cockpit-exercise[data-liftname="${(window.CSS && CSS.escape) ? CSS.escape(liftName) : liftName}"]`);
   if (!card) return;
@@ -1569,20 +1550,29 @@ export function applySuggestedLoad(liftName) {
   if (!Number.isFinite(weight) || weight <= 0) return;
 
   let filled = 0;
+  let eligible = 0;
   let firstRow = null;
+  let firstWantsWeight = false;
   card.querySelectorAll('.cockpit-set-row').forEach((row) => {
-    if (row.classList.contains('is-complete') || row.classList.contains('type-warmup')) return;
-    if (!firstRow) firstRow = row;
+    const type = row.getAttribute('data-set-type') || (row.classList.contains('type-warmup') ? 'W' : '');
+    const role = row.getAttribute('data-set-role') || '';
+    const mode = row.getAttribute('data-set-mode') || SET_MODE.REPS;
+    const loadMode = row.getAttribute('data-load-mode') || 'weighted';
+    const failure = row.getAttribute('data-failure') === '1';
+    const completed = row.classList.contains('is-complete') || !!row.querySelector('.gym-check')?.checked;
+    const policy = suggestionRowPolicy({ type, role, mode, loadMode, failure, completed });
+    if (!policy.weight && !policy.reps) return;
+    eligible += 1;
+    if (!firstRow) { firstRow = row; firstWantsWeight = policy.weight; }
     const weightInput = row.querySelector('.input-weight-node');
     const valueInput = _setValueInput(row);
-    const rowMode = row.getAttribute('data-set-mode') || SET_MODE.REPS;
     let changed = false;
-    if (weightInput && !String(weightInput.value || '').trim()) {
+    if (policy.weight && weightInput && !String(weightInput.value || '').trim()) {
       weightInput.value = String(weight);
       weightInput.dispatchEvent(new Event('input', { bubbles: true }));
       changed = true;
     }
-    if (valueInput && rowMode === SET_MODE.REPS && Number.isFinite(reps) && reps > 0
+    if (policy.reps && valueInput && mode === SET_MODE.REPS && Number.isFinite(reps) && reps > 0
       && !String(valueInput.value || '').trim()) {
       valueInput.value = String(reps);
       valueInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1591,13 +1581,25 @@ export function applySuggestedLoad(liftName) {
     if (changed) filled += 1;
   });
 
+  if (filled > 0) {
+    // The ONE draft writer: this persists the accepted values immediately, so a
+    // reload before the first tick restores them. It never marks a set complete.
+    commitWorkoutUIState();
+  }
   if (status) {
     status.hidden = false;
     status.textContent = filled > 0
       ? `Filled ${filled} ${plural(filled, 'set')} at ${weight}${_getState?.()?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg'}. Adjust anything before ticking.`
-      : 'Those sets already have values.';
+      : eligible > 0
+        ? 'Those sets already have values.'
+        : 'Prescribed warm-ups, drop sets and role-specific sets keep their own targets.';
   }
-  firstRow?.querySelector('.input-weight-node')?.focus();
+  if (firstRow) {
+    const target = firstWantsWeight
+      ? firstRow.querySelector('.input-weight-node')
+      : firstRow.querySelector('.input-set-value-node');
+    target?.focus();
+  }
 }
 
 // Bring the latest exact exercise performance into the current draft without
@@ -1742,8 +1744,17 @@ export function updateInputState(inputNode) {
       row.classList.remove('is-complete');
       const tick = row.querySelector('.gym-check');
       if (tick) tick.checked = false;
+      // The withdrawn entry also withdraws its comparison and PR claim. The
+      // row is no longer completed evidence, so no trophy may survive it.
+      row.querySelector('.set-cmp')?.remove();
+      clearSetPR(row, setObj);
       setRowMessage(row, primarySetEntryMessage(verdict));
       _saveState(true);
+      // A corrected completed set is no longer completed. Every completion
+      // surface must follow the authoritative state, not the stale check mark:
+      // card count, session count, rail, outline, completed styling and the
+      // next-set cue all come from the same refresh path.
+      try { evaluateAccordionAutoFlowTransitions(); } catch (e) { console.warn(e); }
       return;
     }
     detectSetPR(row, liftName, sIdx, setObj, appState, wk, selectedDay);
@@ -2179,7 +2190,7 @@ export function refreshContextualRowActions() {
 }
 
 /**
- * Keep the card's small progress count/bar in step with the tick without a
+ * Keep the card's small completion count in step with the tick without a
  * re-render. Reads the live rows, so it can never disagree with the checkboxes
  * the athlete sees.
  */
@@ -2190,13 +2201,6 @@ export function refreshCardProgress() {
     const done = rows.filter((row) => row.querySelector('.gym-check')?.checked).length;
     const count = card.querySelector('.cockpit-ex-progress-count');
     if (count) count.textContent = `${done}/${total}`;
-    const bar = card.querySelector('.cockpit-ex-progress-bar');
-    if (!bar) return;
-    const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-    bar.setAttribute('aria-valuemax', String(total));
-    bar.setAttribute('aria-valuenow', String(done));
-    const fill = bar.querySelector('.cockpit-ex-progress-bar__fill');
-    if (fill) fill.style.width = `${pct}%`;
   });
 }
 
@@ -2874,6 +2878,8 @@ document.addEventListener('focusout', (e) => {
  * Keep the NEXT working row's ghost in step with what was just entered here.
  * Presentation only: `data-prescribed` (the adherence baseline) is untouched,
  * so the coach's target is still what a completed set is measured against.
+ * A corrected source (0 reps, blank hold or negative weight) restores that
+ * row's own rendered ghost instead of leaving a stale copy.
  * @param {HTMLElement|null} row
  */
 function syncNextRowGhost(row) {
@@ -2889,14 +2895,17 @@ function syncNextRowGhost(row) {
   const numericReps = rawReps ? Number(rawReps) : NaN;
   const reps = Number.isFinite(numericReps) && Number.isInteger(numericReps) && numericReps >= 1
     ? rawReps : '';
-  if (!weight && !reps) return;
   for (let i = index + 1; i < rows.length; i++) {
     const next = rows[i];
     if (next.classList.contains('type-warmup')) continue;
     const weightInput = next.querySelector('.input-weight-node');
     const repsInput = next.querySelector('.input-reps-node');
-    if (weightInput && !weightInput.value && weight) weightInput.placeholder = weight;
-    if (repsInput && !repsInput.value && reps) repsInput.placeholder = reps;
+    if (weightInput && !weightInput.value) {
+      weightInput.placeholder = weight || weightInput.getAttribute('data-ghost-default') || '';
+    }
+    if (repsInput && !repsInput.value) {
+      repsInput.placeholder = reps || repsInput.getAttribute('data-ghost-default') || '';
+    }
     return;
   }
 }

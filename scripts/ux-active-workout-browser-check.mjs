@@ -4,10 +4,13 @@
 // Drives the REAL cockpit against the deterministic synthetic athlete
 // (scripts/lib/synthetic-athlete.mjs) and asserts the experience contract:
 //   • exercise identity + a reviewed form-guide still where media exists;
-//   • prescribed and previous performance visible before typing;
-//   • the engine's own next-load suggestion, with one explicit "Use" action
-//     that fills blank rows and never completes them;
+//   • one compact, exercise-wide load decision with an explicit precedence
+//     (engine suggestion → plan starting load → previous-only fallback);
+//   • one explicit "Use" action that fills eligible blank rows, persists the
+//     draft immediately (kg AND lb) and never completes a set or starts rest;
 //   • fast logging: tick, next-field focus, completed feedback, rest timer;
+//   • exactly one open exercise after jump/add/options/tick;
+//   • a withdrawn completed set withdraws every count, PR and comparison;
 //   • named exercise navigation and real session progress;
 //   • resume, offline reload and a hybrid (lift + run) day;
 //   • 320/390/412, light/dark, 200% text, 44px controls and keyboard flow.
@@ -63,14 +66,15 @@ async function screenshot(page, name, { fullPage = false } = {}) {
   await page.screenshot({ path: path.join(shotDir, `${name}.png`), fullPage });
 }
 
-async function newPage(browser, { width = 390, height = 844, theme = 'dark', zoom = false } = {}) {
+async function newPage(browser, { width = 390, height = 844, theme = 'dark', zoom = false, weightUnit = 'kg', stateTransform = null } = {}) {
   const context = await createBrowserContext(browser, {
     viewport: { width, height },
     deviceScaleFactor: 2,
     timezoneId: SYNTHETIC_TIMEZONE,
     colorScheme: theme,
   });
-  const state = buildSyntheticAthleteState({ theme });
+  const state = buildSyntheticAthleteState({ theme, weightUnit });
+  if (typeof stateTransform === 'function') stateTransform(state);
   await context.addInitScript(([key, value]) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, value);
   }, [SYNTHETIC_STORAGE_KEY, JSON.stringify(state)]);
@@ -155,6 +159,7 @@ async function runVisualPass(browser, { width, theme, zoom = false }) {
       const media = element.querySelector('.cockpit-focus__media img, .cockpit-focus--guide img');
       const use = element.querySelector('.cockpit-focus__use');
       const mediaButton = element.querySelector('.cockpit-focus__media, .cockpit-focus--guide');
+      const rows = [...element.querySelectorAll('.cockpit-set-row')];
       const rect = (node) => node ? node.getBoundingClientRect() : null;
       const useRect = rect(use);
       return {
@@ -166,26 +171,45 @@ async function runVisualPass(browser, { width, theme, zoom = false }) {
         mediaLoaded: !!media && media.complete && media.naturalWidth > 0,
         mediaLabel: mediaButton?.getAttribute('aria-label') || '',
         useSize: useRect ? { w: Math.round(useRect.width), h: Math.round(useRect.height) } : null,
-        progressNow: element.querySelector('.cockpit-ex-progress-bar')?.getAttribute('aria-valuenow'),
-        progressMax: element.querySelector('.cockpit-ex-progress-bar')?.getAttribute('aria-valuemax'),
+        focusHeight: Math.round(focus?.getBoundingClientRect().height || 0),
+        kicker: focus?.querySelector('.cockpit-focus__kicker')?.textContent?.trim() || '',
+        count: element.querySelector('.cockpit-ex-progress-count')?.textContent?.trim() || '',
+        sessionSets: document.getElementById('cockpitActiveSets')?.textContent?.trim() || '',
+        railLabel: document.querySelector('#cockpitExerciseRail .cockpit-exercise-rail__item')?.getAttribute('aria-label') || '',
+        railText: document.querySelector('#cockpitExerciseRail .cockpit-exercise-rail__item')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         nextRows: element.querySelectorAll('.cockpit-set-row.is-next').length,
         prevText: element.querySelector('.previous-session')?.textContent || '',
         expandedCards: document.querySelectorAll('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)').length,
+        firstSetTop: Math.round(rows[0]?.getBoundingClientRect().top || 0),
       };
     });
 
     check(/Barbell Bench Press/.test(seen.name), `${tag}: current exercise name is not prominent ("${seen.name}")`);
     check(/4 × 5/.test(seen.target), `${tag}: target is missing ("${seen.target}")`);
     check(seen.focusKind === 'suggestion', `${tag}: the engine suggestion is not the focus block (${seen.focusKind})`);
-    check(/Next set/i.test(seen.focusText), `${tag}: focus block does not say what is next`);
+    check(seen.kicker === 'Suggested load', `${tag}: the load decision is mislabelled ("${seen.kicker}")`);
+    check(!/Next set/i.test(seen.focusText), `${tag}: the exercise-wide block still claims to be the next set`);
     check(/82\.5kg × 5/.test(seen.focusText), `${tag}: focus block does not show the engine's 82.5kg × 5 (${seen.focusText})`);
-    check(/Last 80kg × 5/.test(seen.focusText), `${tag}: previous performance is not visible in the focus block`);
     check(seen.useSize && seen.useSize.h >= 44 && seen.useSize.w >= 44,
       `${tag}: Use suggestion is ${seen.useSize?.w}×${seen.useSize?.h}, below 44px`);
-    check(seen.progressNow === '0' && seen.progressMax === '4',
-      `${tag}: card progress should start at 0/4, got ${seen.progressNow}/${seen.progressMax}`);
+    check(seen.count === '0/4', `${tag}: card completion count should start at 0/4, got ${seen.count}`);
+    check(seen.sessionSets === '0/10', `${tag}: session sets should start at 0/10, got ${seen.sessionSets}`);
+    check(/0 of 4 sets done/.test(seen.railLabel) && /0\/4/.test(seen.railText),
+      `${tag}: rail progress is wrong (${seen.railLabel} / ${seen.railText})`);
     check(seen.nextRows === 1, `${tag}: exactly one next-set cue expected, got ${seen.nextRows}`);
     check(seen.expandedCards === 1, `${tag}: expected one open exercise, got ${seen.expandedCards}`);
+    // The load block stays one compact surface. At 320 the action wraps below
+    // the copy, which is a deliberate narrow-screen layout rather than a second
+    // panel; the 390 contract keeps the tighter budget.
+    if (!zoom) {
+      const focusBudget = width < 360 ? 140 : 105;
+      check(seen.focusHeight <= focusBudget,
+        `${tag}: the load block is ${seen.focusHeight}px tall, over its ${focusBudget}px budget`);
+    }
+    if (width === 390 && !zoom) {
+      check(seen.firstSetTop <= 523,
+        `${tag}: the first set starts at ${seen.firstSetTop}px, below the before-UX1 522.5px baseline`);
+    }
 
     check(/Last performed/i.test(seen.prevText) && /80kg × 5/.test(seen.prevText),
       `${tag}: the previous-session disclosure lost its evidence`);
@@ -217,11 +241,24 @@ async function runVisualPass(browser, { width, theme, zoom = false }) {
         cardTop: Math.round(cardTop),
         stickyBottom: Math.round(stickyBottom),
         small,
+        visibleRows: (() => {
+          const nav = document.querySelector('.bottom-nav')?.getBoundingClientRect();
+          const navTop = nav ? nav.top : window.innerHeight;
+          return [...document.querySelectorAll('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed) .cockpit-set-row')]
+            .filter((row) => {
+              const rect = row.getBoundingClientRect();
+              return rect.top >= 0 && rect.bottom <= navTop + 1;
+            }).length;
+        })(),
       };
     });
     check(layout.pageOverflow <= 1, `${tag}: the cockpit overflows horizontally by ${layout.pageOverflow}px`);
     check(!layout.cardClipped, `${tag}: the active card starts under the sticky band (${layout.cardTop} < ${layout.stickyBottom})`);
     check(layout.small.length === 0, `${tag}: controls below 44px: ${layout.small.join(', ')}`);
+    if (width === 390 && !zoom) {
+      check(layout.visibleRows >= 2,
+        `${tag}: only ${layout.visibleRows} complete working-set rows fit above the nav`);
+    }
     check(errors.length === 0, `${tag}: browser errors: ${errors.join(' | ')}`);
 
     await screenshot(page, `ux1-after-${width}-${theme}${zoom ? '-200' : ''}`);
@@ -266,11 +303,10 @@ async function runInteractionPass(browser) {
       return {
         firstComplete: rows[0]?.classList.contains('is-complete'),
         secondNext: rows[1]?.classList.contains('is-next'),
-        progressNow: card.querySelector('.cockpit-ex-progress-bar')?.getAttribute('aria-valuenow'),
         progressText: card.querySelector('.cockpit-ex-progress-count')?.textContent,
-        sessionProgress: document.getElementById('cockpitSessionProgress')?.getAttribute('aria-valuenow'),
-        sessionText: document.getElementById('cockpitSessionProgress')?.getAttribute('aria-valuetext'),
+        sessionSets: document.getElementById('cockpitActiveSets')?.textContent,
         rail: document.querySelector('#cockpitExerciseRail .cockpit-exercise-rail__item')?.getAttribute('aria-label'),
+        railText: document.querySelector('#cockpitExerciseRail .cockpit-exercise-rail__item')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         timerActive: !!timer?.classList.contains('active'),
         timerClock: document.getElementById('cockpitTimerClock')?.textContent?.trim() || '',
         focusedRow: document.activeElement?.closest?.('.cockpit-set-row')?.getAttribute('data-set-index') || '',
@@ -278,11 +314,10 @@ async function runInteractionPass(browser) {
     });
     check(logged.firstComplete, 'ticking S1 did not mark the row complete');
     check(logged.secondNext, 'S2 was not marked as the next set');
-    check(logged.progressNow === '1' && logged.progressText === '1/4',
-      `card progress did not update (${logged.progressNow}, ${logged.progressText})`);
-    check(logged.sessionProgress === '1', `session progress did not update (${logged.sessionProgress})`);
-    check(/1 of 10 sets complete/.test(logged.sessionText || ''), `session progress text is wrong: "${logged.sessionText}"`);
-    check(/1 of 4 sets done/.test(logged.rail || ''), `rail did not update: "${logged.rail}"`);
+    check(logged.progressText === '1/4', `card completion count did not update (${logged.progressText})`);
+    check(logged.sessionSets === '1/10', `session set count did not update (${logged.sessionSets})`);
+    check(/1 of 4 sets done/.test(logged.rail) && /1\/4/.test(logged.railText),
+      `rail did not update (${logged.rail} / ${logged.railText})`);
     check(logged.timerActive, 'ticking a set did not start the rest timer');
     check(/\d+:\d\d/.test(logged.timerClock), `rest timer has no clock: "${logged.timerClock}"`);
     check(logged.focusedRow === '1', `tick should focus the next set, focused row ${logged.focusedRow}`);
@@ -331,6 +366,14 @@ async function runInteractionPass(browser) {
     check(optionsVisible, 'advanced exercise options no longer open from the card');
     await page.click('.exercise-config-overlay [data-cm="cancel"]');
     await page.waitForTimeout(250);
+    const afterOptions = await page.evaluate(() => ({
+      expanded: [...document.querySelectorAll('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)')]
+        .map((card) => card.getAttribute('data-liftname')),
+      rail: document.querySelector('#cockpitExerciseRail .cockpit-exercise-rail__item[aria-current="step"]')?.getAttribute('data-liftname') || '',
+    }));
+    check(afterOptions.expanded.length === 1 && afterOptions.expanded[0] === 'Barbell Row',
+      `options: expected only Barbell Row open (${afterOptions.expanded.join(', ')})`);
+    check(afterOptions.rail === 'Barbell Row', `options: rail selection moved to "${afterOptions.rail}"`);
 
     check(errors.length === 0, `interaction pass browser errors: ${errors.join(' | ')}`);
     await screenshot(page, 'ux1-after-interaction-390-dark');
@@ -359,14 +402,17 @@ async function runResumeAndOfflinePass(browser) {
       return {
         active: !!document.getElementById('cockpitActiveHead') && !document.getElementById('cockpitActiveHead').hidden,
         checked: !!card?.querySelector('.cockpit-set-row .gym-check')?.checked,
-        progress: card?.querySelector('.cockpit-ex-progress-bar')?.getAttribute('aria-valuenow'),
+        count: card?.querySelector('.cockpit-ex-progress-count')?.textContent?.trim() || '',
+        weights: [...(card?.querySelectorAll('.cockpit-set-row .input-weight-node') || [])].map((input) => input.value),
         focus: card?.querySelector('.cockpit-focus')?.getAttribute('data-focus-kind') || '',
       };
     });
     check(resumed.active, 'resume: the active-session head did not come back');
     check(resumed.checked, 'resume: the completed set was lost');
-    check(resumed.progress === '1', `resume: card progress reset (${resumed.progress})`);
-    check(resumed.focus === 'suggestion', 'resume: the next-set suggestion disappeared');
+    check(resumed.count === '1/4', `resume: card completion count reset (${resumed.count})`);
+    check(resumed.weights.every((value) => value === '82.5'),
+      `resume: the accepted suggestion was lost (${resumed.weights.join(',')})`);
+    check(resumed.focus === 'suggestion', 'resume: the suggestion block disappeared');
 
     // Offline: wait for the worker to own the app, then reload with no network.
     await page.evaluate(async () => {
@@ -401,8 +447,349 @@ async function runResumeAndOfflinePass(browser) {
   }
 }
 
-async function runHybridPass(browser) {
-  const { context, page, errors } = await newPage(browser, { width: 390, theme: 'light' });
+// F1 (corrective): accepting the suggestion is a DRAFT write. It must survive an
+// immediate reload in BOTH units, without completing a set or starting a rest.
+async function runPersistencePass(browser, weightUnit) {
+  const tag = `persistence ${weightUnit}`;
+  const { context, page, errors } = await newPage(browser, { width: 390, theme: 'dark', weightUnit });
+  try {
+    await enterCockpit(page);
+    await startOrResume(page);
+    const card = activeCard(page);
+
+    const offered = await card.evaluate((element) => {
+      const focus = element.querySelector('.cockpit-focus');
+      const use = focus?.querySelector('.cockpit-focus__use');
+      return {
+        kind: focus?.getAttribute('data-focus-kind') || '',
+        useLabel: use?.textContent?.trim() || '',
+        weight: use?.getAttribute('data-suggest-weight') || '',
+        reps: use?.getAttribute('data-suggest-reps') || '',
+      };
+    });
+    check(offered.kind === 'suggestion', `${tag}: the engine suggestion is missing (${offered.kind})`);
+    check(offered.useLabel === `Use ${offered.weight}${weightUnit}`,
+      `${tag}: Use action names ${offered.useLabel || 'nothing'}, expected ${offered.weight}${weightUnit}`);
+
+    await card.locator('.cockpit-focus__use').click();
+    await page.waitForTimeout(250);
+
+    const accepted = await page.evaluate((unit) => {
+      const element = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
+      const state = JSON.parse(localStorage.getItem('hybrid_engine_v2_state'));
+      const stored = state.weeks['5']?.lifts?.mon?.['Barbell Bench Press'] || [];
+      return {
+        weights: [...element.querySelectorAll('.input-weight-node')].map((input) => input.value),
+        reps: [...element.querySelectorAll('.input-reps-node')].map((input) => input.value),
+        completed: [...element.querySelectorAll('.cockpit-set-row .gym-check')].map((input) => input.checked),
+        storedWeights: stored.map((row) => Number(row.w)),
+        storedReps: stored.map((row) => Number(row.r)),
+        status: element.querySelector('.cockpit-focus__status')?.textContent || '',
+        timerActive: !!document.getElementById('cockpitTimerBar')?.classList.contains('active'),
+        restSnapshot: localStorage.getItem('hybrid_restTimer_v1') || '',
+        unit,
+      };
+    }, weightUnit);
+
+    check(accepted.weights.slice(0, 4).every((value) => value === offered.weight),
+      `${tag}: Use did not fill the displayed ${offered.weight} (${accepted.weights.join(',')})`);
+    check(accepted.reps.slice(0, 4).every((value) => value === offered.reps),
+      `${tag}: Use did not fill the displayed ${offered.reps} reps (${accepted.reps.join(',')})`);
+    check(accepted.completed.every((value) => value === false), `${tag}: Use completed a set`);
+    check(accepted.storedWeights.slice(0, 4).every((value) => Number.isFinite(value) && value > 0),
+      `${tag}: accepted draft was not persisted to state (${accepted.storedWeights.join(',')})`);
+    check(accepted.storedReps.slice(0, 4).every((value) => value > 0),
+      `${tag}: accepted reps were not persisted to state`);
+    check(accepted.status.includes(`Filled 4 sets at ${offered.weight}${weightUnit}`),
+      `${tag}: status is not honest: "${accepted.status}"`);
+    check(!accepted.timerActive && !accepted.restSnapshot, `${tag}: Use started a rest timer`);
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-home.active', { timeout: 15000 });
+    await enterCockpit(page);
+    await startOrResume(page);
+    const resumed = await page.evaluate((unit) => {
+      const element = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
+      return {
+        weights: [...element.querySelectorAll('.input-weight-node')].map((input) => input.value),
+        reps: [...element.querySelectorAll('.input-reps-node')].map((input) => input.value),
+        completed: [...element.querySelectorAll('.cockpit-set-row .gym-check')].map((input) => input.checked),
+        count: element.querySelector('.cockpit-ex-progress-count')?.textContent?.trim() || '',
+        pr: element.querySelectorAll('.cockpit-set-row.is-pr, .set-pr-badge, .set-cmp').length,
+        timerActive: !!document.getElementById('cockpitTimerBar')?.classList.contains('active'),
+        unit,
+      };
+    }, weightUnit);
+    check(resumed.weights.slice(0, 4).every((value) => value === offered.weight),
+      `${tag}: reload lost the accepted display load (${resumed.weights.join(',')})`);
+    check(resumed.reps.slice(0, 4).every((value) => value === offered.reps),
+      `${tag}: reload lost the accepted reps (${resumed.reps.join(',')})`);
+    check(resumed.completed.every((value) => value === false), `${tag}: reload invented completions`);
+    check(resumed.count === '0/4', `${tag}: reload changed the completion count (${resumed.count})`);
+    check(resumed.pr === 0, `${tag}: reload invented a PR claim`);
+    check(!resumed.timerActive, `${tag}: reload resumed a rest that never started`);
+    await screenshot(page, `ux1-after-persistence-${weightUnit}`);
+    check(errors.length === 0, `${tag}: browser errors: ${errors.join(' | ')}`);
+  } finally {
+    await context.close();
+  }
+}
+
+// F2 (corrective): exactly one exercise may be open, no matter how the athlete
+// moves through jump / append / options / tick. F6: the row ghost is the
+// next-set truth; the load block stays exercise-wide.
+async function runFocusTruthPass(browser) {
+  const { context, page, errors } = await newPage(browser, { width: 390, theme: 'dark' });
+  try {
+    await enterCockpit(page);
+    await startOrResume(page);
+
+    // F2 — jump, then append a set. Both must leave the jumped card open alone.
+    await page.locator('#cockpitExerciseRail .cockpit-exercise-rail__item[data-liftname="Barbell Row"]').click();
+    await page.waitForTimeout(250);
+    await page.locator('.cockpit-exercise:not(.collapsed) [data-action="append-set"]').click();
+    await page.waitForTimeout(300);
+    const opened = await page.evaluate(() => {
+      const expanded = [...document.querySelectorAll('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)')];
+      return {
+        names: expanded.map((card) => card.getAttribute('data-liftname')),
+        rail: document.querySelector('#cockpitExerciseRail .cockpit-exercise-rail__item[aria-current="step"]')?.getAttribute('data-liftname') || '',
+        rowCount: expanded[0]?.querySelectorAll('.cockpit-set-row').length || 0,
+      };
+    });
+    check(opened.names.length === 1, `append: ${opened.names.length} exercises are open (${opened.names.join(', ')})`);
+    check(opened.names[0] === 'Barbell Row', `append: the wrong exercise is open (${opened.names[0]})`);
+    check(opened.rail === 'Barbell Row', `append: rail selection is "${opened.rail}"`);
+    check(opened.rowCount === 4, `append: the new row did not survive the re-render (${opened.rowCount} rows)`);
+
+    // F2 — a tick must not open the next exercise while this one is still the
+    // athlete's focus.
+    const rowCard = activeCard(page);
+    await rowCard.locator('.cockpit-set-row').nth(0).locator('.input-weight-node').fill('80');
+    await rowCard.locator('.cockpit-set-row').nth(0).locator('.input-reps-node').fill('8');
+    await rowCard.locator('.cockpit-set-row').nth(0).locator('.gym-check').click();
+    await page.waitForTimeout(300);
+    const afterTick = await page.evaluate(() => ({
+      expanded: [...document.querySelectorAll('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)')]
+        .map((card) => card.getAttribute('data-liftname')),
+      rail: document.querySelector('#cockpitExerciseRail .cockpit-exercise-rail__item[aria-current="step"]')?.getAttribute('data-liftname') || '',
+    }));
+    check(afterTick.expanded.length === 1 && afterTick.expanded[0] === 'Barbell Row',
+      `tick: expected only Barbell Row open (${afterTick.expanded.join(', ')})`);
+    check(afterTick.rail === 'Barbell Row', `tick: rail selection moved to "${afterTick.rail}"`);
+
+    // F6 — the row ghost is the next-set truth; the block stays exercise-wide.
+    await page.locator('#cockpitExerciseRail .cockpit-exercise-rail__item[data-liftname="Barbell Bench Press"]').click();
+    await page.waitForTimeout(250);
+    const bench = activeCard(page);
+    const first = bench.locator('.cockpit-set-row').nth(0);
+    const sessionBefore = await page.evaluate(() => document.getElementById('cockpitActiveSets')?.textContent?.trim() || '');
+    await first.locator('.input-weight-node').fill('60');
+    await first.locator('.input-reps-node').fill('8');
+    await first.locator('.gym-check').click();
+    await page.waitForTimeout(300);
+    const ghost = await page.evaluate(() => {
+      const element = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
+      const rows = [...element.querySelectorAll('.cockpit-set-row')];
+      const next = rows[1];
+      const focus = element.querySelector('.cockpit-focus');
+      return {
+        weight: next?.querySelector('.input-weight-node')?.placeholder || '',
+        reps: next?.querySelector('.input-reps-node')?.placeholder || '',
+        focusText: focus?.textContent || '',
+        focusKind: focus?.getAttribute('data-focus-kind') || '',
+      };
+    });
+    check(ghost.weight === '60' && ghost.reps === '8',
+      `next-set ghost does not follow S1 (${ghost.weight}×${ghost.reps})`);
+    check(!/Next set/i.test(ghost.focusText), 'the exercise-wide block still claims to be the next set');
+    check(ghost.focusKind === 'suggestion', `the load decision disappeared (${ghost.focusKind})`);
+    await screenshot(page, 'ux1-after-next-set-ghost');
+    check(errors.length === 0, `focus truth browser errors: ${errors.join(' | ')}`);
+  } finally {
+    await context.close();
+  }
+}
+
+// F3 (corrective): correcting a completed set to an invalid value withdraws
+// every completion surface with it: check, count, session total, rail, next
+// cue, comparison, PR claim and the stored flag.
+async function runWithdrawnSetPass(browser) {
+  const { context, page, errors } = await newPage(browser, { width: 390, theme: 'dark' });
+  try {
+    await enterCockpit(page);
+    await startOrResume(page);
+    const card = activeCard(page);
+    const first = card.locator('.cockpit-set-row').nth(0);
+    const sessionBefore = await page.evaluate(() => document.getElementById('cockpitActiveSets')?.textContent?.trim() || '');
+    await first.locator('.input-weight-node').fill('60');
+    await first.locator('.input-reps-node').fill('8');
+    await first.locator('.gym-check').click();
+    await page.waitForTimeout(300);
+
+    await page.evaluate(() => {
+      const row = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed) .cockpit-set-row');
+      const reps = row.querySelector('.input-reps-node');
+      reps.value = '0';
+      reps.dispatchEvent(new Event('input', { bubbles: true }));
+      reps.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await page.waitForTimeout(350);
+    const withdrawn = await page.evaluate(() => {
+      const element = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
+      const row = element.querySelector('.cockpit-set-row');
+      const state = JSON.parse(localStorage.getItem('hybrid_engine_v2_state'));
+      const stored = state.weeks['5']?.lifts?.mon?.['Barbell Bench Press']?.[0];
+      return {
+        complete: row.classList.contains('is-complete'),
+        next: row.classList.contains('is-next'),
+        tick: !!row.querySelector('.gym-check')?.checked,
+        count: element.querySelector('.cockpit-ex-progress-count')?.textContent?.trim() || '',
+        session: document.getElementById('cockpitActiveSets')?.textContent?.trim() || '',
+        rail: document.querySelector('#cockpitExerciseRail .cockpit-exercise-rail__item')?.getAttribute('aria-label') || '',
+        cmp: !!row.querySelector('.set-cmp'),
+        pr: row.classList.contains('is-pr'),
+        nextWeight: element.querySelectorAll('.cockpit-set-row')[1]?.querySelector('.input-weight-node')?.placeholder || '',
+        nextReps: element.querySelectorAll('.cockpit-set-row')[1]?.querySelector('.input-reps-node')?.placeholder || '',
+        storedComplete: !!stored?.c,
+        storedReps: String(stored?.r ?? ''),
+      };
+    });
+    check(!withdrawn.complete && !withdrawn.tick, 'invalidated set still looks complete');
+    check(withdrawn.next, 'the invalidated set was not restored as the next action');
+    check(withdrawn.count === '0/4', `card count kept the withdrawn set (${withdrawn.count})`);
+    check(withdrawn.session === sessionBefore, `session count kept the withdrawn set (${withdrawn.session}, expected ${sessionBefore})`);
+    check(/0 of 4 sets done/.test(withdrawn.rail), `rail kept the withdrawn set (${withdrawn.rail})`);
+    check(!withdrawn.cmp && !withdrawn.pr, 'the withdrawn set kept its comparison/PR claim');
+    check(withdrawn.nextWeight === '60' && withdrawn.nextReps === '5',
+      `the withdrawn set left a stale next-set ghost (${withdrawn.nextWeight}×${withdrawn.nextReps})`);
+    check(!withdrawn.storedComplete && withdrawn.storedReps === '0', 'storage kept the withdrawn completion');
+    await screenshot(page, 'ux1-after-invalidated-set');
+    check(errors.length === 0, `withdrawn set browser errors: ${errors.join(' | ')}`);
+  } finally {
+    await context.close();
+  }
+}
+
+// F4 (corrective): the exercise-wide load is written only into eligible blank
+// rows. A warm-up, drop set and AMRAP row keep their own targets, while a
+// cleared ordinary row is still eligible.
+async function runSuggestionEligibilityPass(browser) {
+  const { context, page, errors } = await newPage(browser, { width: 390, theme: 'dark' });
+  try {
+    await enterCockpit(page);
+    await startOrResume(page);
+    const card = activeCard(page);
+
+    await card.locator('[data-action="append-warmup-set"]').click();
+    await page.waitForTimeout(250);
+    const rows = card.locator('.cockpit-set-row');
+    check(await rows.count() === 5, `eligibility: warm-up did not add one row (${await rows.count()})`);
+
+    await rows.nth(1).locator('.input-weight-node').fill('60');
+    await rows.nth(1).locator('.input-reps-node').fill('8');
+    // The drop affordance appears once real work is logged; tick, add the drop,
+    // then withdraw the tick so the source row is an ordinary blank again.
+    await rows.nth(1).locator('.gym-check').click();
+    await page.waitForTimeout(250);
+    await card.locator('[data-action="append-drop-set"]').click();
+    await page.waitForTimeout(300);
+    check(await rows.count() === 6, `eligibility: drop did not add one row (${await rows.count()})`);
+
+    await rows.nth(1).locator('.gym-check').click();
+    await rows.nth(1).locator('.input-weight-node').fill('');
+    await rows.nth(1).locator('.input-reps-node').fill('');
+
+    await rows.nth(2).locator('.set-num-lbl').click();
+    await page.waitForSelector('#setSheet.active');
+    await page.click('#setSheetType [data-action="set-sheet-type"][data-type="F"]');
+    await page.click('#setSheet [data-action="close-set-sheet"]');
+    await page.waitForTimeout(250);
+
+    await card.locator('.cockpit-focus__use').click();
+    await page.waitForTimeout(300);
+    const filled = await page.evaluate(() => {
+      const element = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
+      return {
+        rows: [...element.querySelectorAll('.cockpit-set-row')].map((row) => ({
+          type: row.getAttribute('data-set-type') || '',
+          weight: row.querySelector('.input-weight-node')?.value ?? '',
+          reps: row.querySelector('.input-reps-node')?.value ?? '',
+          complete: !!row.querySelector('.gym-check')?.checked,
+        })),
+        status: element.querySelector('.cockpit-focus__status')?.textContent || '',
+      };
+    });
+    const byIndex = filled.rows;
+    check(byIndex[0]?.type === 'W' && byIndex[0]?.weight === '' && byIndex[0]?.reps === '',
+      `eligibility: warm-up was filled (${byIndex[0]?.weight}×${byIndex[0]?.reps})`);
+    check(byIndex[2]?.type === 'F' && byIndex[2]?.weight === '' && byIndex[2]?.reps === '',
+      `eligibility: AMRAP was filled (${byIndex[2]?.weight}×${byIndex[2]?.reps})`);
+    check(byIndex[5]?.type === 'D' && byIndex[5]?.weight === '47.5' && byIndex[5]?.reps === '8',
+      `eligibility: drop was rewritten (${byIndex[5]?.weight}×${byIndex[5]?.reps})`);
+    for (const index of [1, 3, 4]) {
+      check(byIndex[index]?.weight === '82.5' && byIndex[index]?.reps === '5',
+        `eligibility: ordinary row ${index} was not filled (${byIndex[index]?.weight}×${byIndex[index]?.reps})`);
+    }
+    check(filled.rows.every((row) => row.complete === false), 'eligibility: Use completed a set');
+    check(/Filled 3 sets at 82\.5kg/.test(filled.status),
+      `eligibility: status is not honest: "${filled.status}"`);
+    await screenshot(page, 'ux1-after-suggestion-eligibility');
+    check(errors.length === 0, `suggestion eligibility browser errors: ${errors.join(' | ')}`);
+  } finally {
+    await context.close();
+  }
+}
+
+// F5 (corrective): a current-plan starting load outranks history, while the
+// archived previous performance stays visible in its own disclosure.
+async function runPlanPrecedencePass(browser) {
+  const { context, page, errors } = await newPage(browser, {
+    width: 390,
+    theme: 'dark',
+    stateTransform: (state) => {
+      // Archive the four completed weeks under another activation. Progression
+      // is activation-scoped, so the engine has no current suggestion, but the
+      // date-stamped workouts remain visible as history.
+      for (const week of ['1', '2', '3', '4']) {
+        const source = state.weeks[week];
+        if (!source) continue;
+        state.weeks[`arch:old:${week}`] = { ...source, activationId: 'act_archived_history' };
+        delete state.weeks[week];
+      }
+      const program = state.customPrograms.find((row) => row.id === state.activeProgramId);
+      if (program?.prescriptions?.mon?.['Barbell Bench Press']) {
+        program.prescriptions.mon['Barbell Bench Press'].weight = 60;
+      }
+    },
+  });
+  try {
+    await enterCockpit(page);
+    await startOrResume(page);
+    const seen = await page.evaluate(() => {
+      const element = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
+      const focus = element.querySelector('.cockpit-focus');
+      return {
+        kind: focus?.getAttribute('data-focus-kind') || '',
+        kicker: focus?.querySelector('.cockpit-focus__kicker')?.textContent?.trim() || '',
+        value: focus?.querySelector('.cockpit-focus__value')?.textContent?.trim() || '',
+        use: focus?.querySelector('.cockpit-focus__use')?.textContent?.trim() || '',
+        history: element.querySelector('.previous-session')?.textContent || '',
+      };
+    });
+    check(seen.kind === 'target', `plan target: focus is "${seen.kind}", not the plan target`);
+    check(seen.kicker === 'Plan target', `plan target: mislabelled "${seen.kicker}"`);
+    check(/^60kg × 5/.test(seen.value), `plan target: shows "${seen.value}"`);
+    check(seen.use === 'Use 60kg', `plan target: Use action is "${seen.use}"`);
+    check(/Last performed/i.test(seen.history) && /80kg × 5/.test(seen.history),
+      'plan target: the historical performance disappeared from the disclosure');
+    check(errors.length === 0, `plan precedence browser errors: ${errors.join(' | ')}`);
+  } finally {
+    await context.close();
+  }
+}
+
+async function runHybridPass(browser) {  const { context, page, errors } = await newPage(browser, { width: 390, theme: 'light' });
   try {
     await enterCockpit(page);
     await page.click('#cockpitDaySelectorBar .day-pill[data-day="thu"]');
@@ -437,6 +824,12 @@ try {
   }
   await runVisualPass(browser, { width: 320, theme: 'dark', zoom: true });
   await runInteractionPass(browser);
+  await runPersistencePass(browser, 'kg');
+  await runPersistencePass(browser, 'lbs');
+  await runFocusTruthPass(browser);
+  await runWithdrawnSetPass(browser);
+  await runSuggestionEligibilityPass(browser);
+  await runPlanPrecedencePass(browser);
   await runResumeAndOfflinePass(browser);
   await runHybridPass(browser);
 } finally {

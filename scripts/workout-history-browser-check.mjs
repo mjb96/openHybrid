@@ -1,5 +1,6 @@
 // Real-browser regression for new-program progression isolation and the compact
-// read-only Last performed disclosure.
+// read-only Last performed disclosure. The previous-only focus owns the one
+// explicit copy action; the disclosure below the rows keeps only its evidence.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -135,11 +136,14 @@ try {
       const collapsed = await card.evaluate((element) => {
         const panel = element.querySelector('.previous-session');
         const summary = panel?.querySelector('summary');
+        const focus = element.querySelector('.cockpit-focus');
         const inputs = [...element.querySelectorAll('.cockpit-set-row input[type="number"]')];
         const rect = panel?.getBoundingClientRect();
         const summaryStyle = summary ? getComputedStyle(summary) : null;
         return {
           text: panel?.textContent || '',
+          focusText: focus?.textContent || '',
+          focusKind: focus?.getAttribute('data-focus-kind') || '',
           open: !!panel?.open,
           values: inputs.map((input) => input.value),
           placeholders: inputs.map((input) => input.placeholder),
@@ -156,6 +160,11 @@ try {
 
       check(/Last performed/i.test(collapsed.text), `${theme} ${width}px: missing Last performed label`);
       check(/100kg × 5/i.test(collapsed.text), `${theme} ${width}px: prior performance summary is inaccurate`);
+      check(collapsed.focusKind === 'previous', `${theme} ${width}px: history is not the focus fallback (${collapsed.focusKind})`);
+      check(/Last time/i.test(collapsed.focusText) && /100kg × 5/.test(collapsed.focusText),
+        `${theme} ${width}px: previous-only focus does not state the prior performance`);
+      check(/Use last weights/i.test(collapsed.focusText),
+        `${theme} ${width}px: previous-only focus lost its explicit copy action`);
       check(collapsed.open === false, `${theme} ${width}px: history should start collapsed`);
       check(collapsed.values.every((value) => value === ''), `${theme} ${width}px: new-program inputs are not blank`);
       check(!collapsed.placeholders.includes('100'), `${theme} ${width}px: old load leaked into an input placeholder`);
@@ -179,11 +188,12 @@ try {
       });
       check(expanded.open, `${theme} ${width}px: history did not expand`);
       check(expanded.rows === 3, `${theme} ${width}px: expected three prior set rows`);
-      check(expanded.buttons.includes('Use previous values'), `${theme} ${width}px: explicit copy action missing`);
+      check(!expanded.buttons.includes('Use previous values'),
+        `${theme} ${width}px: the disclosure duplicates the focus copy action`);
       check(expanded.buttons.includes('View workout'), `${theme} ${width}px: previous workout action missing`);
       check(expanded.right <= expanded.viewport + 0.5, `${theme} ${width}px: expanded history clips horizontally`);
 
-      await card.locator('[data-action="use-previous-values"]').click();
+      await card.locator('.cockpit-focus__use').click();
       const copied = await card.evaluate((element) => ({
         weights: [...element.querySelectorAll('.input-weight-node')].map((input) => input.value),
         reps: [...element.querySelectorAll('.input-reps-node')].map((input) => input.value),

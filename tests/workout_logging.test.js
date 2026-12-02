@@ -359,7 +359,8 @@ test('workout card carries prior sets across program archives and exercise alias
   const benchCard = created.find((el) => /cockpit-ex-name">Bench Press</.test(el.innerHTML || ''));
   assert.ok(benchCard, 'current program Bench Press card renders');
   assert.match(benchCard.innerHTML, /Last performed/);
-  assert.match(benchCard.innerHTML, /top 80kg × 5 · 1 set/);
+  assert.match(benchCard.innerHTML, /Set-by-set history/);
+  assert.match(benchCard.innerHTML, /cockpit-focus__value">80kg × 5/);
   assert.match(benchCard.innerHTML, /data-action="use-previous-values"/);
   assert.match(benchCard.innerHTML, /data-action="open-activity-detail"/);
   assert.doesNotMatch(benchCard.innerHTML, /placeholder="80"/);
@@ -392,7 +393,8 @@ test('resuming a current workout renders its own entries separately from prior h
   assert.match(benchCard.innerHTML, /value="85"/);
   assert.match(benchCard.innerHTML, /value="6"/);
   assert.match(benchCard.innerHTML, /Last performed/);
-  assert.match(benchCard.innerHTML, /top 80kg × 5/);
+  assert.match(benchCard.innerHTML, /cockpit-focus__value">80kg × 5/);
+  assert.match(benchCard.innerHTML, /Set-by-set history/);
   assert.doesNotMatch(benchCard.innerHTML, /Suggested next/);
 });
 

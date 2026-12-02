@@ -44,7 +44,7 @@ the scheduled scan reports the full baseline.
 | 2b | Repository and documentation hygiene: dead code, stale routes, duplicate helpers, obsolete docs and unsupported claims | Locally complete — `npm run verify` and all 67 required browser checks green |
 | 3 | Run the Android/device check | Human/device gate — not run |
 | 4 | UX0: deterministic synthetic training history for repeatable browser work | Complete locally — `scripts/lib/synthetic-athlete.mjs` + `tests/synthetic_athlete.test.js`; progression, PRs, bodyweight and hybrid days are asserted |
-| 5 | UX1: active strength workout experience | Complete locally — owner review pending; `scripts/ux-active-workout-browser-check.mjs` covers 320/390/412, light/dark, 200%, keyboard, resume, offline and hybrid |
+| 5 | UX1: active strength workout experience | Corrective pass complete locally — owner review pending; `scripts/ux-active-workout-browser-check.mjs` covers 320/390/412, light/dark, 200%, keyboard, resume, offline, hybrid and the six review findings |
 
 
 **Hygiene gate:** inventory candidates before removing anything; prove each has
@@ -2128,7 +2128,8 @@ reviewed core, Ladders/community.
 
 ## 26. Experience-first programme (UX0–UX1)
 
-**Status: UX1 COMPLETE LOCALLY (3 December 2026); owner review is the gate.**
+**Status: UX1 COMPLETE LOCALLY WITH CORRECTIVE PASS (3 December 2026); owner
+review is the gate.**
 The product direction changed from feature expansion to experience-first
 development. The benchmark is the openGym demo's **active workout** flow,
 observed as behaviour only; no openGym code, media, assets or wording is used.
@@ -2149,34 +2150,47 @@ engine's real load-up suggestion, the dated PR, the bodyweight trend and the
 same-date hybrid run. `scripts/ux-active-workout-browser-check.mjs` is the first
 consumer. Real athlete storage is never read or written.
 
-### 26.2 UX1 — the current exercise leads (DONE locally)
+### 26.2 UX1 — the current exercise leads (DONE locally, corrective pass 3 Dec)
 
-The expanded cockpit card now has one **focus block** at the top of its body:
+The expanded cockpit card now has one compact **focus block** at the top:
 
 - a reviewed form-guide still (where `js/exercises/media.js` has one) that opens
   the existing exercise guide — no new media and no guessed demo;
-- the engine's own next-load suggestion, its rationale and the real previous
-  performance in one place;
-- one **Use 82.5kg** action that fills still-blank working rows and focuses the
-  first weight field, and the existing **Log all** path. Neither completes a
-  set; the tick remains the only completion control.
+- one exercise-wide load decision in an explicit precedence: a
+  current-activation **engine suggestion**, then the current plan's **starting
+  load**, then **previous performance** as an explicit copy-only fallback. The
+  kicker names which one (`Suggested load`, `Plan target`, `Last time`), and a
+  suggestion never claims to be the next set;
+- one **Use** action that writes only eligible blank rows, focuses the first
+  field it filled and persists the draft immediately through
+  `commitWorkoutUIState`. It never completes a set, claims a PR or starts rest;
+  the tick remains the only completion control.
 
 `js/workout/exercise-focus.js` is a presenter over the existing
-`computeDiagnosticForLift` progression, the existing prior-performance reader
-and the program prescription. It calculates no second load. The card also gains
-a set-progress bar/count, the first unticked row is marked as next, and the
-active-session header gains a session progress bar. The numbered rail now shows
-recognisable exercise names (`Bench Press`, `Row`, `Overhead Press`) while the
-full name stays its accessible name.
+`computeDiagnosticForLift` progression, the current plan's starting load and
+the existing prior-performance reader. It calculates no second load.
+`suggestionRowPolicy` is the one row-eligibility rule: warm-ups, drop sets,
+AMRAP/failure rows, role-specific rows, holds/carries and completed rows keep
+their own targets; a non-weighted row keeps its load identity and accepts reps
+only. `+ Log all at target` moved below the set rows as a secondary action.
+
+The previous-performance disclosure now sits **below the set rows** and is the
+one history evidence surface. When the focus itself is the previous-only
+fallback it owns `Use last weights`, and the disclosure hides its duplicate
+copy action. Card and header counts are the only progress indicators — the
+card/session progress bars are gone — and the focus no longer repeats the row's
+per-side plate line.
 
 **Discovered and fixed while driving it:** after Start, a re-render opened two
 exercise cards at once because the previously-open card did not clear the
-"first field" flag. One card now owns the accordion. The card is scrolled to
-just below the measured sticky band, so its name is never cut off at 412px. The
-first browser run also caught a duplicate control: the focus block's "Use last
-weights" repeated the previous-session disclosure's existing "Use previous
-values". The focus block is now read-only for that case and the disclosure owns
-the one explicit copy action.
+"first field" flag. `renderWorkout` now chooses the ONE open exercise
+(`openLiftName`) before it builds any card, so jump / add set / options / tick
+cannot open a second. Correcting a completed set to an invalid value now
+withdraws its check, comparison, PR claim, card count, session count, rail
+count and next-set cue through one refresh path; `setSetType` also keeps the
+row's `data-set-type` in step with the stored type so an AMRAP row is never
+treated as ordinary blank work. The row's own ghost is the next-set truth, and
+the focus copy stays exercise-wide.
 
 **Preserved:** the row template, tick, plate line, previous-set sheet, RPE,
 warm-ups, drop sets, supersets, swap, exercise options, rest timer, persistence
@@ -2188,22 +2202,60 @@ sheet or the exercise settings sheet; the default card only adds the decision.
 | Item | Evidence |
 | --- | --- |
 | Deterministic fixture | `tests/synthetic_athlete.test.js` — identity, blank current week, real `load-up`, PR, bodyweight, hybrid |
-| Focus presenter | `tests/exercise_focus.test.js` — suggestion vs previous vs prescription, units, honest empty |
+| Focus presenter | `tests/exercise_focus.test.js` — engine → plan → history precedence, units, previous-only action, row eligibility, honest empty |
 | Media | `tests/exercise_media.test.js` — one lazy local still, no hotlink, no demo for an unmapped lift |
 | Rail labels | `tests/session_outline.test.js` — equipment-prefix trimming keeps the movement name |
-| Real-browser contract | `scripts/ux-active-workout-browser-check.mjs` (47.6 s in the final preflight): 320/390/412 dark, 390 light, 320 at 200% text, form guide, engine suggestion, Use (not complete), tick → next focus/rest/rail/progress, named navigation, options, resume, offline precache and a hybrid day; 44px controls and keyboard weight → value → next row |
-| Before/after | `docs/screenshots/ux1-before-{320,390,412}-dark.png`, `ux1-before-390-light.png` and the matching `ux1-after-*` set, plus `ux1-after-320-dark-200.png`, `ux1-after-hybrid-390-light.png`, `ux1-after-offline-390-dark.png` |
+| Real-browser contract | `scripts/ux-active-workout-browser-check.mjs`: 320/390/412 dark, 390 light, 320 at 200% text; form guide; engine suggestion; Use fills only and never completes; tick → next focus/rest/rail/counts; named navigation; options; resume; offline precache; hybrid day; 44px controls; keyboard weight → value → next row. The corrective passes add kg AND lb accept → immediate reload, single-open after jump/add/options/tick, withdrawn-set truth, warm-up/drop/AMRAP eligibility, plan-target precedence over archived history, next-set ghost copy, and the 390 first-set geometry/no-lower-than-baseline gate |
+| Before/after | `docs/screenshots/ux1-before-{320,390,412}-dark.png`, `ux1-before-390-light.png` and the updated matching `ux1-after-*` set, plus `ux1-after-320-dark-200.png`, `ux1-after-hybrid-390-light.png`, `ux1-after-offline-390-dark.png` and the corrective `ux1-after-persistence-*` and `ux1-after-invalidated-set.png` |
+| Geometry | At 390×844 the first set starts at **393 px** (pre-UX1 baseline **522.5 px**, initial UX1 **615.9 px**) with **4** complete working-set rows above the nav; the compact focus block is ~80 px at 390 (320 keeps the action wrapped below the copy) |
 | Tap counts | Logging a set stays **1 tap** (tick). Accepting the suggestion is **1 tap** then the normal ticks; **Log all** remains 1 tap; exercise navigation is **1 tap** on the rail. No common flow got slower. |
 
 **Limitations, stated honestly:** the reviewed still exists for 142 of the 157
 core lifts; a lift without one gets no picture, never a mismatched demo. The
 suggestion is actionable only when the current activation has stamped history
 or the program carries a starting load; otherwise the block honestly falls back
-to previous performance or the form guide. The focus block is presentation, so
-setting an offered load still requires the athlete's tick. Owner review of the
-screenshots and the real-device gym pass is the next gate.
+to previous performance or the form guide. At 320 px the focus action wraps
+below the copy rather than shrinking the load into a word column. The focus
+block is presentation, so setting an offered load still requires the athlete's
+tick. Owner review of the screenshots and the real-device gym pass is the next
+gate.
 
 ## 23. Session log
+- **2026-12-03 — UX1 corrective pass: the six owner-review findings are closed.**
+  - **F1 — suggestion persistence:** `apply-suggested-load` now writes the
+    accepted draft through the existing `commitWorkoutUIState` path. An
+    immediate reload restores the values in both kg and lb, with no completion,
+    PR claim or rest timer started.
+  - **F2 — exactly one open exercise:** `renderWorkout` chooses `openLiftName`
+    before it builds any card. Jump, append-set, options and tick can no longer
+    open a second card or desynchronise the numbered rail.
+  - **F3 — progress truth:** correcting a completed set to an invalid value now
+    withdraws its tick, comparison, PR badge, card count, session count, rail
+    count, next-set cue and stored completion. `setSetType` also keeps the row's
+    `data-set-type` in step, so an AMRAP row is never treated as ordinary work.
+  - **F4 — row-specific eligibility:** `suggestionRowPolicy` writes only
+    eligible blank rows. Warm-ups, drop sets, AMRAP/failure rows, role-specific
+    rows, holds/carries and completed rows keep their own targets; a
+    non-weighted row receives reps only and keeps its load identity.
+  - **F5 — plan precedence:** the focus is engine progression → the current
+    plan's starting load → history as a copy-only fallback, so an explicit plan
+    target is no longer overridden by an older performance.
+  - **F6 — truthful next-set copy:** the focus is exercise-wide
+    (`Suggested load` / `Plan target` / `Last time`), while the row's own ghost
+    is the next-set truth. A withdrawn source restores the next row's rendered
+    ghost instead of leaving a stale copied target.
+  - **Visual correction:** one compact focus row, the previous-session
+    disclosure below the set rows, no card/session progress bars, no duplicate
+    focus plate line, and `Log all at target` moved below the sets as a
+    secondary action. At 390×844 the first set starts at 393 px (pre-UX1
+    baseline 522.5 px; initial UX1 615.9 px) and four complete working-set rows
+    fit above the nav.
+  - **Evidence:** `npm run preflight` passed on the final tree: `npm run
+    verify` green (3,366 tests) and all 67 required browser checks passed in
+    431.6 s (concurrency 3, no retries, no failures). The UX1 browser check
+    covers the new kg/lb persistence, single-open, withdrawn-set, eligibility,
+    precedence, ghost and 390-geometry passes.
+  - Next: owner review of the corrected screenshots; UX2 only on direction.
 - **2026-12-03 — Experience-first UX0/UX1: the active workout leads with the current lift.**
   - **Direction:** feature expansion pauses; the active strength workout is the
     first experience slice. The openGym demo was observed as a behavioural
@@ -2455,34 +2507,4 @@ screenshots and the real-device gym pass is the next gate.
     correctly refuses it, but the suggestion is wrong. Recorded in
     `docs/UI_REVIEW.md`, not fixed here.
   - Next: the remaining P-items recorded in `docs/UI_REVIEW.md`.
-- **2026-11-30 — Plate math answers at the weight field (UI review Slice 12).**
-  - **The defect:** the per-side build existed only as an optional line
-    (`showPlateHints`, default off) and the plate sheet, so the common question
-    ("I want 100 total — what goes on each side?") required leaving the field.
-  - **One line, two modes:** typing a total now fills the row's `.set-plate-line`
-    immediately. `settings.showPlateHints` keeps that same one line visible on
-    every set (ghost targets included) instead of being the only way to see it.
-    `plateLineVisible` owns the matrix: an entered total answers until the set is
-    ticked, a ghost target answers on focus, and a completed set is history
-    unless the persistent setting is on. A focus move within the row
-    (weight → reps) keeps the answer; leaving the row hides the transient one.
-  - **Honest scope:** only a standard barbell carrying a weighted load. EZ-bar,
-    dumbbell, machine and custom lifts are excluded by the catalogue equipment,
-    and a bodyweight/assisted/banded row is excluded by `data-load-mode`, so a
-    banded set never borrows bar math. The active profile's bar/plates/counts
-    are the only source; a capped rack still reports its shortfall.
-  - **Readable at 320:** the line starts under the WEIGHT track and runs to the
-    end of the row, wraps (`overflow-wrap: anywhere`) and is 12px (the old
-    0.64rem clip is gone). `.set-entry small` (back-off and per-side hints) now
-    wraps too instead of ellipsizing its tail.
-  - **Evidence:** `npm run verify` green (3,204 tests) and the full 63-check
-    browser suite; `set-row-browser-check` drives real typed/ghost/ticked states
-    at 320/390 and measures font size, clipping and row overflow. Visual pass at
-    320/390, default/200% text, dark/light, idle/typed/shortfall/ghost/persistent.
-  - **Discovered:** the cockpit's 5-column header labels run together at 320
-    ("PREVIOUSWEIGHTVALUE") and collide at 200% text; the PREVIOUS value also
-    clips at 200%. That is a row-wide text-scaling defect, not plate math, and is
-    recorded in `docs/UI_REVIEW.md` for a later slice.
-  - Next: the UI review's twelve slices are complete; the remaining P-items are
-    recorded in `docs/UI_REVIEW.md`.
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 3 December 2026).
