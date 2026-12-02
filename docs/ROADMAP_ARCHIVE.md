@@ -7196,3 +7196,35 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     in the content; both are honest and scroll, recorded for the type-scale
     slice.
   - Next: Slice 7 (cockpit noise).
+- **2026-11-30 — The cockpit stops repeating itself (UI review Slice 7).**
+  - **The defects:** the first-time baseline sentence appeared as both the why
+    line and the history line (the dedupe compared the why line only with the
+    diagnostic message); the day strip clipped its edge chips without a fade;
+    the gear and Quick start stacked as separate right-aligned rows; the move
+    context and live score were two blue notice cards; the ungrouped superset
+    control read "SS+"; and `LOG` wore a button background.
+  - **One sentence, once:** `buildExerciseCard` compares the history line with
+    every explanation line actually shown, punctuation- and case-insensitively,
+    and drops the duplicate. Distinct why/history lines still both render.
+  - **One header row:** the day badge, gear and Quick start are one row that
+    wraps as a unit below a wide title. The day strip fades only an edge that
+    hides more days (`is-scroll-left/right` from scroll position, updated by a
+    passive listener), so a centred day no longer looks broken either way.
+  - **One notice card:** `#cockpitNoticeCard` holds the move context and the live
+    score as stacked lines (a divider only when both exist); the active-session
+    CSS hides the card as a whole.
+  - **Plain status:** `LOG` is 0.64rem uppercase text with no background, border
+    or radius; the tick is still the only completion action. The ungrouped
+    superset button is a 44px chain-link icon (`icon('link')`) with the existing
+    "Add this exercise to a superset circuit" name; a grouped circuit keeps its
+    letter/count.
+  - **Guards:** `train-landing-browser-check` asserts the one row, one notice
+    card, plain LOG, icon-only superset control, the start fade and both scroll
+    ends, plus a non-today day that merges both notice lines; template tests
+    pin the dedupe (once / distinct lines / SS+ gone).
+  - **Evidence:** `npm run verify` green (3,192 tests) and all 63 browser checks
+    pass. The local 3-worker run hit two 180 s retries (safe-area,
+    theme-visibility) and passed on retry — container contention, not a product
+    failure. Before/after at 390 dark/light, 320 dark, 200%, a non-today merged
+    notice and a first-time card.
+  - Next: Slice 8 (one visual language).
