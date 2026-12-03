@@ -150,7 +150,7 @@ allowlisted web root, staged by `scripts/stage-web-root.mjs`.
 | --- | --- |
 | `npm test` | Node unit tests |
 | `npm run verify` | Type check, precache check, workflow gates, unit tests, smoke render |
-| `npm run browser:verify` | 67 Playwright product checks (parallel, 180 s per-check kill with one timeout retry; `-- --serial` to debug) |
+| `npm run browser:verify` | 67 Playwright product checks (parallel, 180 s default per-check kill, bounded exceptions in the inventory, one timeout retry; `-- --serial` to debug) |
 | `npm run browser:reports -- <report…>` | Validate that the sharded CI reports cover every required check exactly once |
 | `npm run perf:baseline` | Boot performance and bounded-DOM baseline |
 | `npm run precache:gen` | Regenerate the service-worker precache manifest |

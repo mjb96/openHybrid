@@ -2265,6 +2265,12 @@ gate.
 - Gate: `npm run preflight` passed (all 67 required browser checks, 630.3s
   with two successful timeout retries); the Train preview, contextual Settings,
   active-program edit and UX1 workout regression checks are green.
+- CI reliability: the expanded UX1 check passed in 134.1s on Linux but two
+  duplicate verification runs exhausted the 180s ceiling twice. Use its measured
+  134.1s shard weight and a bounded 300s ceiling; the assertions and inventory
+  are unchanged. A separate job spent 13 minutes installing Chromium and was
+  cancelled by the 20-minute job cap, so the shard job has a 30-minute outer cap.
+  The aggregate still requires every distinct successful browser result.
 - **Device gate:** Android hardware remains untested. Owner review precedes UX3.
 
 ## 23. Session log

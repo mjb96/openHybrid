@@ -21,7 +21,7 @@
 // =============================================================================
 
 /**
- * Per-check timeout overrides. Two checks boot the app repeatedly and
+ * Per-check timeout overrides. These checks boot the app repeatedly and
  * legitimately run past the 180 s default on a slow machine. A per-check
  * ceiling keeps a slow machine from failing a correct run without making every
  * failure wait longer.
@@ -30,6 +30,10 @@
 export const BROWSER_CHECK_TIMEOUT_SECONDS = Object.freeze({
   'scripts/gym-performance-browser-check.mjs': 300,
   'scripts/program-editor-browser-check.mjs': 300,
+  // UX1 expanded from a visual pass into the full logging/persistence matrix.
+  // A Linux runner finished it in 134.1 s; slower duplicate CI runs exhausted
+  // both 180 s attempts. Keep every assertion and a finite per-check ceiling.
+  'scripts/ux-active-workout-browser-check.mjs': 300,
 });
 
 /**
@@ -70,7 +74,7 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/strength-volume-browser-check.mjs', seconds: 19.5 },
   { script: 'scripts/train-landing-browser-check.mjs', seconds: 39.5 },
   { script: 'scripts/session-outline-browser-check.mjs', seconds: 26.7 },
-  { script: 'scripts/ux-active-workout-browser-check.mjs', seconds: 52.2 },
+  { script: 'scripts/ux-active-workout-browser-check.mjs', seconds: 134.1 },
   { script: 'scripts/set-row-browser-check.mjs', seconds: 108.3 },
   { script: 'scripts/tap-audit-browser-check.mjs', seconds: 45.7 },
   // New check, measured locally (36.4 s); refresh the weight after its first CI run.
