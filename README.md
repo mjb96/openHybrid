@@ -24,10 +24,10 @@ openHybrid is a training app for people who lift and run. It keeps the fast logg
 workflow of a strength app while treating running, recovery and load as part of
 the same training picture.
 
-- **Decision-first Home** — a seven-day "This week" rail followed by one Today
-  card (Start / Resume / Review), a compact bodyweight card with one-tap
-  logging, a coach insight and quick actions. Training balance, strength and
-  endurance sit below it; deep charts live in Progress.
+- **Decision-first Home** — one Today card (one-tap strength Start / Resume /
+  Review), followed by the seven-day calendar, a coach insight and quick actions.
+  Strength, endurance, training balance and bodyweight sit below the decision;
+  deep charts live in Progress.
 - **Strength logging** — routines, set types, RIR/RPE per set, rest timers with
   group rest for supersets and circuits, exercise swaps, per-side plate math,
   estimated 1RM and PRs. Every target says *why* (the engine's stall/fatigue
@@ -150,7 +150,7 @@ allowlisted web root, staged by `scripts/stage-web-root.mjs`.
 | --- | --- |
 | `npm test` | Node unit tests |
 | `npm run verify` | Type check, precache check, workflow gates, unit tests, smoke render |
-| `npm run browser:verify` | 67 Playwright product checks (parallel, 180 s per-check kill with one timeout retry; `-- --serial` to debug) |
+| `npm run browser:verify` | 67 Playwright product checks (parallel, 180 s default per-check kill, bounded exceptions in the inventory, one timeout retry; `-- --serial` to debug) |
 | `npm run browser:reports -- <report…>` | Validate that the sharded CI reports cover every required check exactly once |
 | `npm run perf:baseline` | Boot performance and bounded-DOM baseline |
 | `npm run precache:gen` | Regenerate the service-worker precache manifest |

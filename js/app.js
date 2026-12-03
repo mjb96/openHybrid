@@ -553,6 +553,27 @@ export function selectProgramWorkout(day) {
   launchActiveWorkoutCockpit();
 }
 
+/** Home's explicit Start enters the same live strength session as the cockpit
+ * Start button, without a second confirmation or a new timer owner. No day is
+ * supplied when resuming a one-off; never clear that session or its clock. */
+export function startHomeWorkout(day) {
+  if (!day || activeOneOffSession(appState)) {
+    launchActiveWorkoutCockpit();
+    return;
+  }
+  selectProgramWorkout(day);
+  const week = appState.weeks?.[appState.currentWeek];
+  const blueprint = getProgramById(appState.activeProgramId)?.days?.[day];
+  const date = todayKey();
+  // A frozen past slot or a run-only day must not be stamped or started as
+  // today's strength work. Its existing cockpit remains available to inspect.
+  if (!blueprint?.lifts?.length || !week || (week.dates?.[day] && week.dates[day] !== date)) return;
+  if (!markSessionInProgress(week, day)) return;
+  (week.dates ||= {})[day] = date;
+  saveStateToLocalStorage(true);
+  beginActiveWorkoutSession();
+}
+
 export function startEmptyWorkout() {
   const session = createOneOffStrengthSession(appState);
   setSelectedDay(session.day);
@@ -1651,7 +1672,7 @@ document.addEventListener('click', (e) => {
   else if (action === 'share-year-review') shareYearReview();
   else if (action === 'tile-nav') document.dispatchEvent(new CustomEvent('app:navigate', { detail: { target: target.getAttribute('data-nav') } }));
   else if (action === 'set-day') setCockpitActiveDay(target.getAttribute('data-day'));
-  else if (action === 'start-today-workout') launchActiveWorkoutCockpit();
+  else if (action === 'start-today-workout') startHomeWorkout(target.getAttribute('data-day'));
   else if (action === 'open-train-cockpit') setTrainFace('cockpit');
   else if (action === 'open-exercise-library') {
     closeAddExerciseModal();

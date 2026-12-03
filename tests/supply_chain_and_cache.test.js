@@ -43,6 +43,8 @@ test('the browser runner has a per-check timeout ceiling for slow checks', () =>
   assert.ok(BROWSER_CHECK_INVENTORY.some((entry) => entry.script === 'scripts/gym-performance-browser-check.mjs'),
     'the slowest check must stay in the inventory');
   assert.equal(BROWSER_CHECK_TIMEOUT_SECONDS['scripts/gym-performance-browser-check.mjs'], 300);
+  assert.equal(BROWSER_CHECK_TIMEOUT_SECONDS['scripts/ux-active-workout-browser-check.mjs'], 300,
+    'the expanded UX1 matrix must keep its bounded Linux timeout headroom');
   const runner = read('scripts', 'run-browser-checks.mjs');
   assert.match(runner, /CHECK_TIMEOUT_SECONDS = Object\.fromEntries/);
   assert.match(runner, /runAttempt\(check, attemptTimeout\)/);

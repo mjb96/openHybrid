@@ -4,12 +4,13 @@ import { readFile } from 'node:fs/promises';
 
 const indexHTML = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 
-test('This week leads Home, then the compact Today card', () => {
+test('Today leads the week surface, before the week rail and secondary analytics', () => {
   const weekAt = indexHTML.indexOf('id="homeWeekStrip"');
   const todayAt = indexHTML.indexOf('id="homeTodayCard"');
   const weekEnd = indexHTML.indexOf('</section>', weekAt);
   assert.ok(weekAt > 0, 'Home renders the week strip');
-  assert.ok(todayAt > weekAt, 'Today follows the week strip');
+  assert.ok(todayAt > weekAt, 'Today is inside the week surface');
+  assert.ok(todayAt < indexHTML.indexOf('class="home-week__rail"'), 'Today leads the calendar rail');
   assert.ok(todayAt < weekEnd, 'Today is part of the same week surface');
   const insightAt = indexHTML.indexOf('id="homeInsightCard"');
   assert.ok(insightAt > todayAt && insightAt < weekEnd, 'the coach line is part of Today\'s surface');
@@ -17,6 +18,8 @@ test('This week leads Home, then the compact Today card', () => {
   assert.match(indexHTML, /class="home-week__rail" data-home-card="weekStrip"/);
   assert.match(indexHTML, /Pinned: the strip may be hidden in Customize/);
   assert.match(indexHTML, /id="homeQuickActions"/);
+  assert.ok(indexHTML.indexOf('id="homeQuickActions"') < indexHTML.indexOf('id="homeHybridSection"'), 'quick actions precede analytics');
+  assert.ok(indexHTML.indexOf('id="homeRestPill"') < todayAt, 'a live rest precedes the decision');
   assert.doesNotMatch(indexHTML, /id="strengthBarChart"/);
   assert.doesNotMatch(indexHTML, /id="runBarChart"/);
   assert.doesNotMatch(indexHTML, />In Focus</);

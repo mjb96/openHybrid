@@ -666,16 +666,24 @@ server works.
   stored `r`, history and 1RM keep the total — display only, no schema change,
   and the plan's prescription is never re-interpreted.
 - Home decision surface: `index.html` renders ONE week surface
-  (`#homeWeekStrip`) containing the optional seven-day rail
-  (`js/home/week-strip.js` → `#homeWeekDays`, `data-home-card="weekStrip"`) and
-  the pinned Today decision (`#homeTodayCard`, rendered by
-  `js/home/today-card.js`). A fresh `ready` day collapses Today to one compact
-  row but KEEPS `#homePrimaryCta` visible; tapping today's date cell or the row
+  (`#homeWeekStrip`) led by the pinned Today decision (`#homeTodayCard`, rendered
+  by `js/home/today-card.js`), then the optional seven-day rail
+  (`js/home/week-strip.js` → `#homeWeekDays`, `data-home-card="weekStrip"`).
+  A fresh `ready` day collapses Today to one compact
+  row but KEEPS the 48px `#homePrimaryCta` above the calendar; tapping today's date cell or the row
   expands the guidance, and `isTodayCardCollapsible` keeps in-progress/
-  completed/rest/no-plan/unresolved states fully open.
+  completed/rest/no-plan/unresolved states fully open. Browsing a different
+  date or past week moves the same rail before that recap, in DOM/focus order.
+  A fresh strength Start uses `startHomeWorkout` in `app.js` to open the correct
+  day, mark it in progress on the real date without completing a set, and call
+  `beginActiveWorkoutSession` (one tap, the existing clock). Resume preserves
+  that date and clock; a run-only day opens its own panel without starting the
+  strength clock. An earlier dated slot is opened for inspection, not restamped.
+  Train's shared Today presenter retains the pre-session cockpit and day/setup
+  controls; an active session keeps workout-wide Settings beside the exercise rail.
   States stay honest: a no-history athlete gets a `First session` state, the
   offline note sits in the visible head, and a one-signal readiness read says
-  `Limited signal`. **Readiness has its own visible row** under the head
+  `Limited signal`. **Readiness has its own visible row** below the primary action
   (`card.readiness`, a 44px button): score + confidence-aware status, the one
   limiting signal when two or more signals contributed, and the signal list in
   the expanded detail. It links to `recovery-score` only while the Recovery
@@ -688,7 +696,8 @@ server works.
   (`6 lifts · 18 sets`, summed from the same `liftTarget`; lifts only, never an
   invented duration). The rail prints **Next up: <date> · <title>**
   (`strip.nextPlanned`, the first planned date AFTER today) or an honest "no
-  more planned sessions" line; a past week shows none. Hiding "This week" in
+  more planned sessions" line; a past week shows none. The weekly count leads
+  with finished; the logged count is also shown when the two differ. Hiding "This week" in
   Customize hides only the rail, never Today. Completed days add the session
   summary and anatomical heat map (`js/home/session-summary.js` /
   `js/home/body-heatmap.js`: the static path geometry is Apache-2.0 Body
@@ -708,9 +717,10 @@ server works.
   `movableDay` reads the week that owns the planned date, not
   `state.currentWeek`. `buildDayRecap`/`summariseSlots` resolve the stored
   program-day title. The card deliberately omits the state pill, score row and
-  evidence drawer. Directly below the week surface sits the optional hybrid
-  section (`#homeHybridSection`, `js/home/hybrid-dashboard.js`): a Training
-  balance card with a 5-week split trend, then Strength and Endurance week cards.
+  evidence drawer. Quick actions precede the optional hybrid section
+  (`#homeHybridSection`, `js/home/hybrid-dashboard.js`): Strength and Endurance
+  week cards, then a Training balance card with a 5-week split trend. An
+  unlogged week has no comparison badge or fabricated percentage split.
   The balance and endurance cards carry `data-hybrid` (hidden by the Hybrid
   training switch) and the endurance card also carries `data-module="running"`;
   the strength card is never removed by either, so strength-only mode keeps it.
@@ -747,8 +757,9 @@ server works.
   hidden by `data-module="recovery"`), and the old Weight tile only duplicated
   the bodyweight card. Keep `#homePrimaryCta`, `.btn-log`/`#qaCheckin` and
   `.btn-history-link` in the Home DOM — browser checks measure them. A rest that
-  outlived a tab switch shows a 44px `#homeRestPill` ("Resting 1:12 · Back to
-  workout") from the pure `readRestSnapshot()` (`js/timers.js`); it is a
+  outlived a tab switch shows a 44px `#homeRestPill` above Today ("Resting 1:12 · Back to
+  workout") from the pure `readRestSnapshot()` (`js/timers.js`), returning directly
+  to the cockpit; it is a
   presenter over the ONE cockpit timer, never a second clock. On browser/PWA
   builds only, `#homeBackupNudge` asks for a JSON export when the backup is
   14+ days stale (or missing after three weeks of use); it is dismissible for 30
@@ -1345,8 +1356,9 @@ server works.
   query-string URL is never stored; network fetches have a 4 s deadline, so a
   stalled connection falls back to cache instead of blocking boot.
 - CI supply chain: every external GitHub Action is pinned to a full commit SHA
-  (`tests/supply_chain_and_cache.test.js`); the two slow browser checks get a
-  300 s ceiling via `CHECK_TIMEOUT_SECONDS` while the default stays 180 s.
+  (`tests/supply_chain_and_cache.test.js`); explicitly listed slow browser checks
+  get a 300 s ceiling via `BROWSER_CHECK_TIMEOUT_SECONDS` while the default stays
+  180 s. The browser shard has a bounded 30-minute job cap including setup.
 - Imported activities: FIT files are dated from the activity's own start
   (`sessionStartTs`, `js/garmin.js`) — a session `timestamp` is the END of the activity,
   so the duration is subtracted. That timestamp is persisted as `startTs` and is the

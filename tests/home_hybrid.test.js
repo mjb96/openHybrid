@@ -166,8 +166,25 @@ test('an empty week is an honest empty state, not a zero-filled ratio', () => {
   const html = balanceCardHTML(model);
   assert.match(html, /No training load logged this calendar week/);
   assert.match(html, /No load logged/);
+  assert.doesNotMatch(html, /home-hy__split|0%/);
   assert.match(strengthCardHTML(model), /No working sets yet this week/);
   assert.match(enduranceCardHTML(model), /No runs logged this week/);
+});
+
+test('last week’s work never creates a negative comparison badge on an unlogged week', () => {
+  const state = { settings: {}, weeks: { '1': {
+    dates: { mon: PRIOR_MONDAY },
+    lifts: { mon: { Squat: [{ c: true, w: '100', r: '5' }] } },
+    gymStats: { mon: { time: '45' } },
+    runSessions: { mon: [{ sessionId: 'past', dist: 5, time: '30:00', type: 'run' }] },
+  } } };
+  const model = buildHomeHybrid(state, { today: MONDAY });
+  assert.equal(model.strength.hasWork, false);
+  assert.equal(model.endurance.hasWork, false);
+  assert.equal(model.strength.deltaPct, -100);
+  assert.equal(model.endurance.deltaPct, -100);
+  assert.doesNotMatch(strengthCardHTML(model), /home-hy__delta/);
+  assert.doesNotMatch(enduranceCardHTML(model), /home-hy__delta/);
 });
 
 test('a split measured in training time says so on the card', () => {

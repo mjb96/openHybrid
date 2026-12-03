@@ -14,13 +14,13 @@
 >
 > History lives in `docs/ROADMAP_ARCHIVE.md`. It is evidence, not a tracker.
 
-## Current delivery view — 3 December 2026
+## Current delivery view — 4 December 2026
 
 **Direction changed 3 December 2026: experience-first.** Feature expansion pauses
 while the active strength workout is brought to the standard of the best
-dedicated gym trackers. UX0/UX1 are the first slice; the owner review is the
-gate before any UX2 work. Home, Plans, Settings and Progress are not redesigned
-in this slice.
+dedicated gym trackers. UX0/UX1 are integrated; following owner review, UX2
+focuses on the Home decision and one-tap strength start. Plans, Settings and
+Progress remain unchanged in this slice.
 
 EX1/EX3 and EX2 are integrated on `main` (EX2: PR #458, `cd264ed`).
 Changes continue through focused PRs; no commit is pushed directly to the
@@ -44,7 +44,8 @@ the scheduled scan reports the full baseline.
 | 2b | Repository and documentation hygiene: dead code, stale routes, duplicate helpers, obsolete docs and unsupported claims | Locally complete — `npm run verify` and all 67 required browser checks green |
 | 3 | Run the Android/device check | Human/device gate — not run |
 | 4 | UX0: deterministic synthetic training history for repeatable browser work | Complete locally — `scripts/lib/synthetic-athlete.mjs` + `tests/synthetic_athlete.test.js`; progression, PRs, bodyweight and hybrid days are asserted |
-| 5 | UX1: active strength workout experience | PR #461 integrated (`39c73b5`); corrective review covers the six findings plus weight-only range drafts, truthful bulk completion and heading/rail synchronization. Android device pass remains outstanding. |
+| 5 | UX1: active strength workout experience | PR #461 integrated (`39c73b5`); corrective pass merged in PR #462 (`05bae31`). Android device pass remains outstanding. |
+| 6 | UX2: Home decision and one-tap start | Locally verified — all 67 required browser checks green; see §26.4. |
 
 
 **Hygiene gate:** inventory candidates before removing anything; prove each has
@@ -127,8 +128,8 @@ app back into a list of features.
 The Home → Train → History → Progress → Plans surface overhaul and the Logger
 upgrade have landed:
 
-- **Home** is one week surface: an optional seven-day rail plus the pinned Today
-  decision, a collapsible fresh-day row, inline completed-day recaps with the
+- **Home** is one week surface: the pinned Today decision, then an optional
+  seven-day rail, a collapsible fresh-day card, inline completed-day recaps with the
   muscle heat map, bodyweight, one coach insight and quick actions.
 - **Train** is a session preview (week rail, today's prescriptions, one
   Start/Resume), not a second Home.
@@ -935,7 +936,7 @@ inventories and incident post-mortems are in `docs/ROADMAP_ARCHIVE.md`.
 | Area | Current capability |
 | --- | --- |
 | Navigation | Four intent-led destinations — Home, Train, Progress, Plans — with stable legacy route IDs and origin-aware drilldown Back behaviour |
-| Home | One week surface: optional rail, pinned Today decision, inline day recaps with heat map, bodyweight, one insight, quick actions |
+| Home | One week surface: pinned Today decision before optional rail, inline day recaps with heat map, one insight, quick actions, then weekly metrics and bodyweight |
 | Training | Planned/one-off strength, running, set logging, timers, swaps, supersets, bodyweight modes, session completion, focused live-run surface |
 | History | Calendar \| List, search, provenance, source filter, day sheet, exact detail, lossless edit, delete/undo, repeat, share, save as routine |
 | Plans | 58-program catalogue, active plan first with one primary action and one search, fit-based recommendations with reasons, compare, details, timeline, editable copies, builder, routine list with Start and folders |
@@ -1386,7 +1387,7 @@ first.
 
 | ID | Item | Owner | Target behaviour | Status | Evidence / gap |
 | --- | --- | --- | --- | --- | --- |
-| HM1 | One-tap start with preview | `home/today-card.js`, `workout/session-preview.js`, `train/train-landing.js` | Today card shows the planned lifts with target and last-time numbers; one Start/Resume/Review action; start from cold open in 2 taps or fewer | DONE | `sessionExercisePreview` resolves the same `liftTarget` and dated history the cockpit uses; Home renders up to three rows plus a compact collapsed line. `home-today-browser-check` asserts the target and last-time numbers at 320/390/412 px light/dark. Cold start remains 2 taps. |
+| HM1 | One-tap start with preview | `home/today-card.js`, `workout/session-preview.js`, `train/train-landing.js` | Today card shows the planned lifts with target and last-time numbers; one Start/Resume/Review action; start a fresh strength session from cold open in one tap | DONE | `sessionExercisePreview` resolves the same `liftTarget` and dated history the cockpit uses. UX2 brings Start above the week rail and opens the live cockpit in one tap (was two); `home-today-browser-check` verifies the clock, durable in-progress status, reload/Resume, correct day and the 320/390/412 px light/dark layout. Run-only retains explicit tracking/logging. |
 | HM2 | Move a day (G1) | `schedule/week.js`, `home/week-strip.js`, `home/move-day-sheet.js` | Reschedule a planned workout from the day cell without editing the plan; attribution uses the real date; Undo | DONE | Free dates only in the current calendar week: `state.weekSchedule[weekStart][day] = date` moves the plan; Home/Train/cockpit resolve the scheduled day for a date; the old weekday reads rest, occupied/past dates are disabled with a reason, and the shared undo bar restores the override. Logged work keeps its stamped date. Logic and UI are covered by `tests/week_schedule.test.js` and `scripts/move-day-browser-check.mjs` (390/320). Replace/keep-both for an occupied target stays with G3. |
 | HM3 | Strength this week | `home/hybrid-dashboard.js` | Sessions, sets and volume vs the same weekdays last week, plus this week's PRs; one line each; links to the owning Progress surface | DONE | Sessions, sets, elapsed volume delta, top e1RM change and PR count render on separate lines. The card now opens the Progress hub scrolled to the Main exercises band (`data-scroll-target`), whose “All N lifts” sheet is the PG5 index — no route to the legacy Strength screen. The browser check asserts the landing. |
 | HM4 | One strength insight | `home/strength-insight.js`, `home.js` | A single "because" recommendation from strength data (stalled lift, under-trained muscle, deload cue), never contradicting the plan or a recovery warning | DONE | One line: a planned deload week, else the first stalled planned lift (decision owned by `computeDiagnosticForLift`, the same rule as the cockpit badge), else the previous generic insight. It never replaces a warning/caution line and is suppressed while the overtraining escalation is on screen; `tests/home_strength_insight.test.js` pins the precedence and the engine-driven stall. Under-trained-muscle wording stays with A2's volume guide. |
@@ -1414,7 +1415,7 @@ satisfies a run day and a run never satisfies a lifting-only day; that activity
 stays real in History/Today. `logged` means required work exists; `finished`
 means the strength session was explicitly Finished (or a run-only day has its
 saved run). The vocabulary is fixed: Home shows "N of M logged" and "N of M
-finished", Plans reports "N of M sessions finished this week", Pulse reports "N
+finished" (the former is shown only when the counts differ), Plans reports "N of M sessions finished this week", Pulse reports "N
 of M planned days logged" against the planned days that have elapsed, and Week
 in Review's **Planned days logged** fraction and percentage share the elapsed
 denominator. Home's Today card keeps the planned session startable when only
@@ -1819,7 +1820,7 @@ never assumed.
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Change the weight unit | pending | — | pending | pending | — |
 | 2 | Find a setting by name | pending | — | pending | pending | — |
-| 3 | Start today's planned workout from cold open | pending | — | pending | pending | — |
+| 3 | Start today's planned workout from cold open | 2 taps (browser) | 1 tap, fresh strength (browser, 390 px) | pending | pending | 2026-12-04 |
 | 4 | Log a working set with previous values shown | pending | 1 tap (agent-traced, 390 px) | pending | pending | 2026-11-28 |
 | 5 | Add an exercise mid-session | pending | 2 taps (agent-traced, 390 px) | pending | pending | 2026-11-28 |
 | 6 | Review one lift's progress | 3 taps | 2 taps | pending | pending | 2026-11-25 (agent-traced) |
@@ -2126,15 +2127,15 @@ a presentation upgrade for EX4-or-later, not a second search/count path.
 openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
-## 26. Experience-first programme (UX0–UX1)
+## 26. Experience-first programme (UX0–UX2)
 
-**Status: UX1 COMPLETE LOCALLY WITH CORRECTIVE PASS (3 December 2026); owner
-review is the gate.**
+**Status: UX1 integrated; UX2 implemented following owner direction (4 December 2026).**
 The product direction changed from feature expansion to experience-first
 development. The benchmark is the openGym demo's **active workout** flow,
 observed as behaviour only; no openGym code, media, assets or wording is used.
-Scope is the active strength workout. Home, Plans, Settings and Progress are
-deliberately unchanged, and there is no backend, dependency or network surface.
+UX1 scope is the active strength workout; UX2 is the Home decision surface.
+Plans, Settings and Progress remain unchanged, and there is no backend,
+dependency or network surface.
 
 ### 26.1 UX0 — deterministic synthetic history (DONE)
 
@@ -2226,7 +2227,64 @@ block is presentation, so setting an offered load still requires the athlete's
 tick. Owner review of the screenshots and the real-device gym pass is the next
 gate.
 
+### 26.4 UX2 — Home makes today's workout the immediate decision
+
+- Today comes before the week rail (and after any real safety banner or live
+  rest). Its 48px primary action follows the title and compact preview, with
+  readiness and expanded details below. Completed, rest, unresolved and
+  offline states keep their distinct information and actions. When browsing
+  a different date or a previous week, the same rail is placed before its
+  recap in DOM order; back restores the Today-first layout.
+- A fresh planned strength Start calls the existing session clock flow directly
+  and persists `in_progress` on the actual date, with no completed sets or
+  extra confirmation. Returning Home before the first set offers Resume, and
+  reloading and resuming preserves the same clock/key. A run-only day opens
+  its panel without starting the strength timer or tracking; an old dated slot
+  opens for inspection without changing its date. A Recovery-off rest day offers
+  a workout picker instead of a hidden wellness destination.
+- Train still offers its own pre-session day/setup preview: its presenter maps
+  the Home-only direct strength start to the existing select-day action. An
+  active session's workout-wide Settings has a 44px gear beside the exercise
+  rail, preserving access after bypassing the preview; the rail itself scrolls.
+- Week completion leads with finished; show logged as well only when the counts
+  differ, retaining the one existing plan-progress owner. Quick actions now
+  precede the weekly summaries. Strength/endurance lead the optional hybrid
+  cards; empty weeks have no negative delta badge or fabricated percentage
+  split. The athlete's customization, calendar moves, overtraining alerts,
+  bodyweight chart, local history and module switches are unchanged.
+- **Browser trace, synthetic athlete, 390×844:** Start moved from 347–391px
+  to 205–253px; quick actions moved from 1063–1148px to 598–684px (nav starts
+  at 754px). Fresh strength start: 2 → 1 tap. The expanded existing Home gate
+  asserts the same clock and status after reload, run-only safety, calendar
+  selection order, visible count basis, 48px Start, dark/light at 320/390/412,
+  200% text, and the direct rest-to-cockpit path. No new browser inventory item.
+- Visual comparison: `docs/screenshots/ux2-before-390-dark.png` and
+  `docs/screenshots/ux2-after-390-dark.png`, with matching light-theme images,
+  plus `docs/screenshots/ux2-after-one-tap-390-dark.png` showing the live
+  cockpit reached from Home without a second Start.
+- Gate: `npm run preflight` passed (all 67 required browser checks, 630.3s
+  with two successful timeout retries); the Train preview, contextual Settings,
+  active-program edit and UX1 workout regression checks are green.
+- CI reliability: the expanded UX1 check passed in 134.1s on Linux but two
+  duplicate verification runs exhausted the 180s ceiling twice. Use its measured
+  134.1s shard weight and a bounded 300s ceiling; the assertions and inventory
+  are unchanged. A separate job spent 13 minutes installing Chromium and was
+  cancelled by the 20-minute job cap, so the shard job has a 30-minute outer cap.
+  The aggregate still requires every distinct successful browser result.
+- **Device gate:** Android hardware remains untested. Owner review precedes UX3.
+
 ## 23. Session log
+- **2026-12-04 — UX2: Today leads Home and a planned strength start is one tap.**
+  - The decision precedes the calendar; safety and live rest keep priority.
+    Quick actions appear before secondary metrics and empty comparisons are
+    honest. Run-only tracking is not auto-started; saved data is not rewritten.
+  - Before/after at 390×844: Start 347px → 205px; quick actions 1063px →
+    598px; fresh strength Start 2 → 1 tap. Focused Home browser gate passes.
+  - Wider preflight exposed the Train/shared-model regression; preserved the
+    Train preview and put a workout-wide Settings entry beside the active rail.
+    Final `npm run preflight` passed, including all 67 browser checks (two
+    successful timeout retries). Next: integration, owner review and the
+    real-device gate before UX3.
 - **2026-12-03 — UX1 corrective pass: the six owner-review findings are closed.**
   - **F1 — suggestion persistence:** `apply-suggested-load` now writes the
     accepted draft through the existing `commitWorkoutUIState` path. An
@@ -2493,33 +2551,4 @@ gate.
   - Next: IM1 Body band (EMA trend line, All weigh-ins, Structural balance,
     Journal, Tools) — §17.4.
 
-- **2026-12-01 — The cockpit set table breathes at 320 and 200% text (Slice 12 discovered fix).**
-  - **The defect:** the five-column header labels ran together at 320
-    ("PREVIOUSWEIGHTVALUE") and collided at 200%, and "62.5×8" clipped in the
-    60px PREVIOUS track.
-  - **The shape:** `.set-rows` is one container; at ≤18em (320, or any 200% text)
-    the same five cells stack into SET + PREV + DONE / WEIGHT + VALUE, with the
-    tick in the one DONE column. 390/412 default keep the single-line table. The
-    caption is a fixed 12px legend (`PREV`, `DIST`) while the inputs scale; a role
-    chip gets its own line only when present.
-  - **Why stacking:** the weight track was 48px at 320, and a 200% PREVIOUS value
-    needs ~90px. The two-line shape gives the weight 132px at 320 and 158px at
-    390 (200%) without adding a sixth column.
-  - **The 200% pass also exposed three adjacent overflows, now fixed:** the idle
-    cockpit's Back to Train pill (324px under wide Linux metrics) caps at 100%
-    and wraps its label; the run card's title/type badge wraps; and the exercise
-    card header lets its name/status wrap via a `cockpitCard` query (≤14em) so
-    the link/gear stay inside the clipped card. The 320/200 page is 320px wide
-    under DejaVu metrics (was 340).
-  - **Evidence:** 3,205 tests and all 63 browser checks; `set-row-browser-check`
-    now drives 320/390/412 at default and 320/390/768 at 200% and asserts no caption
-    collision or clipping, no row overflow, an unclipped PREVIOUS/weight/value,
-    the stacked/single-line `grid-template-areas`, and 27.2px data under a 12px
-    caption. Visual pass at 320/390, dark/light, default/200%, and
-    empty/filled/PR/error/role/distance states.
-  - **Discovered:** an invalid typed weight (e.g. -50) is copied into the next
-    row's ghost because `syncNextRowGhost` accepts any truthy value; the tick
-    correctly refuses it, but the suggestion is wrong. Recorded in
-    `docs/UI_REVIEW.md`, not fixed here.
-  - Next: the remaining P-items recorded in `docs/UI_REVIEW.md`.
-- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 3 December 2026).
+- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 4 December 2026).

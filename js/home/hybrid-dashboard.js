@@ -173,7 +173,7 @@ export function balanceCardHTML(model) {
   const hasSplit = b.hasData && status !== 'unmeasured-strength';
   const strengthWidth = b.strengthPct == null ? 0 : b.strengthPct;
   const enduranceWidth = b.endurancePct == null ? 0 : b.endurancePct;
-  const trend = b.trend && b.trend.dir !== 'holding'
+  const trend = hasSplit && b.trend && b.trend.dir !== 'holding'
     ? `<span class="home-hy__trend">${b.trend.dir === 'building' ? 'Building' : 'Easing'} ${b.trend.pct > 0 ? '+' : ''}${b.trend.pct}% vs the same point in recent weeks</span>`
     : '';
   // sRPE needs an RPE, which is optional when logging. Say when the split is
@@ -185,9 +185,15 @@ export function balanceCardHTML(model) {
   const basisTag = b.basis === 'minutes' && b.hasData
     ? '<span class="home-hy__basis">by time</span>'
     : '';
-  const aria = hasSplit
-    ? `Training balance this week: ${strengthWidth} percent strength, ${enduranceWidth} percent endurance`
-    : 'Training balance: no measured split yet';
+  const aria = `Training balance this week: ${strengthWidth} percent strength, ${enduranceWidth} percent endurance`;
+  const split = hasSplit ? `<span class="home-hy__split" role="img" aria-label="${aria}">
+        <span class="home-hy__seg home-hy__seg--strength" style="width:${strengthWidth}%"></span>
+        <span class="home-hy__seg home-hy__seg--endurance" style="width:${enduranceWidth}%"></span>
+      </span>
+      <span class="home-hy__legend">
+        <span><b>${strengthWidth}%</b> Strength</span>
+        <span><b>${enduranceWidth}%</b> Endurance</span>
+      </span>` : '<span class="home-hy__sub">View training balance ›</span>';
 
   return `<article class="card-dark home-hy home-hy--balance">
     <div class="home-hy__head">
@@ -195,14 +201,7 @@ export function balanceCardHTML(model) {
       <span class="home-hy__status home-hy__status--${status}">${escapeHtml(b.statusLabel)}</span>
     </div>
     <button type="button" class="home-hy__body" data-action="open-analytics" data-context="${model.balanceContext}">
-      <span class="home-hy__split" role="img" aria-label="${aria}">
-        <span class="home-hy__seg home-hy__seg--strength" style="width:${strengthWidth}%"></span>
-        <span class="home-hy__seg home-hy__seg--endurance" style="width:${enduranceWidth}%"></span>
-      </span>
-      <span class="home-hy__legend">
-        <span><b>${strengthWidth}%</b> Strength</span>
-        <span><b>${enduranceWidth}%</b> Endurance</span>
-      </span>
+      ${split}
     </button>
     <p class="home-hy__note">${escapeHtml(BALANCE_COPY[status] || BALANCE_COPY['no-data'])}</p>
     ${trend}
@@ -228,7 +227,7 @@ export function strengthCardHTML(model) {
     <button type="button" class="home-hy__mini-body" data-action="open-analytics" data-context="hub" data-scroll-target="band-exercises">
       <span class="home-hy__eyebrow">Strength</span>
       <span class="home-hy__value">${volume}</span>
-      ${deltaChip(s.deltaPct)}
+      ${s.hasWork ? deltaChip(s.deltaPct) : ''}
       <span class="home-hy__sub">${escapeHtml(count)}</span>
       ${detail ? `<span class="home-hy__sub">${escapeHtml(detail)}</span>` : ''}
       ${prLine ? `<span class="home-hy__sub">${escapeHtml(prLine)}</span>` : ''}
@@ -255,7 +254,7 @@ export function enduranceCardHTML(model) {
     <button type="button" class="home-hy__mini-body" data-action="open-analytics" data-context="running">
       <span class="home-hy__eyebrow">Endurance</span>
       <span class="home-hy__value">${distance}</span>
-      ${deltaChip(e.deltaPct)}
+      ${e.hasWork ? deltaChip(e.deltaPct) : ''}
       <span class="home-hy__sub">${escapeHtml(sub)}</span>
       ${aerobic}
     </button>

@@ -48,7 +48,12 @@ function exerciseListHTML(exercises) {
 }
 
 function todayCardHTML(today, exercises, resumable) {
-  const primary = today.primary;
+  // Home's Start bypasses the pre-session cockpit; Train deliberately keeps
+  // its preview entry (day selector and setup controls). Both still use the
+  // same Today identity, state and day, and one-off Resume is untouched.
+  const primary = today.state === 'ready' && today.primary?.action === 'start-today-workout' && today.primary?.day
+    ? { ...today.primary, action: 'select-program-workout', label: 'Open workout' }
+    : today.primary;
   const secondary = today.secondary;
   const primaryAttrs = primary
     ? `data-action="${esc(primary.action)}"${primary.target ? ` data-target="${esc(primary.target)}"` : ''}${primary.day ? ` data-day="${esc(primary.day)}"` : ''}`
