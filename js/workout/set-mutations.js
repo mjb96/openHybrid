@@ -303,6 +303,7 @@ export function setSetType(liftName, setIndex, type) {
   const exerciseCard = document.querySelector(`.cockpit-exercise[data-liftname="${CSS.escape(liftName)}"]`);
   const row = exerciseCard?.querySelectorAll('.cockpit-set-row')?.[setIndex];
   if (row) {
+    row.setAttribute('data-set-type', next);
     row.classList.remove('type-warmup', 'type-dropset', 'type-amrap');
     if (next === 'W') row.classList.add('type-warmup');
     else if (next === 'D') row.classList.add('type-dropset');

@@ -151,7 +151,7 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
         ? `<input type="text" inputmode="text" autocapitalize="off" spellcheck="false" class="input-time-node input-set-value-node" enterkeyhint="next" aria-label="Time for set ${sIdx + 1} (MM:SS)" placeholder="0:00" value="${sData.sec ? escapeHtml(formatDuration(sData.sec)) : ''}">`
         : mode === 'distance'
           ? `<input type="number" inputmode="decimal" class="input-dist-node input-set-value-node" enterkeyhint="next" aria-label="Distance for set ${sIdx + 1} (metres)" placeholder="m" value="${sData.dist ? escapeHtml(formatDistance(sData.dist)) : ''}">`
-          : `<input type="number" inputmode="numeric" class="input-reps-node input-set-value-node" enterkeyhint="next" aria-label="Reps for set ${sIdx + 1}" data-target-reps="${escapeHtml(String(prescribedRepGoal || ''))}" placeholder="${escapeHtml(String(ghostReps))}" value="${escapeHtml(String(sData.r || ''))}">
+          : `<input type="number" inputmode="numeric" class="input-reps-node input-set-value-node" enterkeyhint="next" aria-label="Reps for set ${sIdx + 1}" data-target-reps="${escapeHtml(String(prescribedRepGoal || ''))}" data-ghost-default="${escapeHtml(String(ghostReps))}" placeholder="${escapeHtml(String(ghostReps))}" value="${escapeHtml(String(sData.r || ''))}">
             ${unilateral ? `<small class="set-per-side" data-per-side aria-live="polite">${escapeHtml(perSideRepsLabel(sData.r) || 'total reps')}</small>` : ''}`}
     </div>
     <div class="gym-check-container">
@@ -181,7 +181,6 @@ function exerciseFocusHTML({ focus, mediaThumb, safeLiftName, displaySafeName })
       <span class="cockpit-focus__copy">
         <span class="cockpit-focus__kicker">Form guide</span>
         <strong class="cockpit-focus__value">Review the movement</strong>
-        <span class="cockpit-focus__why">Reviewed demo and safety notes</span>
       </span>
       <span class="cockpit-focus__chev" aria-hidden="true">›</span>
     </button>`;
@@ -189,23 +188,13 @@ function exerciseFocusHTML({ focus, mediaThumb, safeLiftName, displaySafeName })
   const media = mediaThumb
     ? `<button type="button" class="cockpit-focus__media" data-action="el-info" data-exname="${safeLiftName}" aria-label="Open form guide for ${displaySafeName}">${mediaThumb}<span>Form</span></button>`
     : '';
-  const previous = focus.previousLine
-    ? `<span class="cockpit-focus__previous">${escapeHtml(focus.previousLine)}</span>`
-    : '';
   const why = focus.why
     ? `<span class="cockpit-focus__why">${escapeHtml(focus.why)}</span>`
     : '';
-  const plateHint = '<span class="set-plate-hint" data-plate-hint hidden></span>';
   const weightAttr = focus.weight != null ? ` data-suggest-weight="${escapeHtml(String(focus.weight))}"` : '';
   const repsAttr = focus.reps != null ? ` data-suggest-reps="${escapeHtml(String(focus.reps))}"` : '';
-  const logAll = focus.logAll
-    ? `<button type="button" class="cockpit-focus__logall" data-action="log-all-target" data-liftname="${safeLiftName}">Log all</button>`
-    : '';
-  const actions = (focus.action || logAll)
-    ? `<div class="cockpit-focus__actions">
-      ${focus.action ? `<button type="button" class="cockpit-focus__use" data-action="${escapeHtml(focus.action)}" data-liftname="${safeLiftName}"${weightAttr}${repsAttr}>${escapeHtml(focus.actionLabel)}</button>` : ''}
-      ${logAll}
-    </div>`
+  const action = focus.action
+    ? `<button type="button" class="cockpit-focus__use" data-action="${escapeHtml(focus.action)}" data-liftname="${safeLiftName}"${weightAttr}${repsAttr}>${escapeHtml(focus.actionLabel)}</button>`
     : '';
   return `<div class="cockpit-focus" data-focus-kind="${escapeHtml(focus.kind)}">
     <div class="cockpit-focus__main">
@@ -213,12 +202,10 @@ function exerciseFocusHTML({ focus, mediaThumb, safeLiftName, displaySafeName })
       <div class="cockpit-focus__copy">
         <span class="cockpit-focus__kicker">${escapeHtml(focus.kicker)}</span>
         <strong class="cockpit-focus__value">${escapeHtml(focus.value)}</strong>
-        ${previous}
         ${why}
-        ${plateHint}
       </div>
+      ${action}
     </div>
-    ${actions}
     <p class="cockpit-focus__status" role="status" hidden></p>
   </div>`;
 }
@@ -263,7 +250,6 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
     : '';
   const totalSets = Math.max(0, Number(progress?.total) || 0);
   const doneSets = Math.min(totalSets, Math.max(0, Number(progress?.done) || 0));
-  const progressPct = totalSets ? Math.round((doneSets / totalSets) * 100) : 0;
 
   return `<div class="cockpit-header">
     <div class="drag-handle-grip">☰</div>
@@ -286,10 +272,9 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
     <button type="button" class="btn-ex-config tactile-scale" data-action="open-exercise-options" data-liftname="${safeLiftName}" aria-label="Settings for ${displaySafeName}" title="Exercise settings">⚙</button>
   </div>
   <div class="cockpit-body">
-    ${totalSets ? `<div class="cockpit-ex-progress-bar" role="progressbar" aria-label="${displaySafeName} set progress" aria-valuemin="0" aria-valuemax="${totalSets}" aria-valuenow="${doneSets}"><span class="cockpit-ex-progress-bar__fill" style="width:${progressPct}%"></span></div>` : ''}
     ${exerciseFocusHTML({ focus: resolvedFocus, mediaThumb, safeLiftName, displaySafeName })}
     <div class="local-timer-placeholder"></div>
-    ${historyPanelHTML || (historyLine ? `<span class="cockpit-history-line">${historyLine}</span>` : '')}
+    ${!historyPanelHTML && historyLine ? `<span class="cockpit-history-line">${historyLine}</span>` : ''}
     ${setsMarkup ? `<div class="set-rows">
       <div class="set-rows-head" aria-hidden="true">
         <span class="srh-lbl">Set</span>
@@ -300,6 +285,7 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
       </div>
       <div class="set-rows-list">${setsMarkup}</div>
     </div>` : ''}
+    ${historyPanelHTML}
     <!-- Roadmap 2A, "make add/swap/… contextual instead of equally prominent".
          Adding a WARM-UP stops making sense once working sets are logged — you
          do not warm up after your work, so the has-logged-work class on the
@@ -314,6 +300,7 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
         <button class="btn-pad-link tactile-scale btn-append-warmup" data-action="append-warmup-set" data-liftname="${safeLiftName}">+ Warm-up</button>
         <button class="btn-pad-link tactile-scale btn-append-drop" data-action="append-drop-set" data-liftname="${safeLiftName}" aria-label="Add a drop set, 20 percent lighter than the last set">+ Drop</button>
         <button class="btn-pad-link tactile-scale" data-action="swap-exercise" data-liftname="${safeLiftName}">⇄ Swap</button>
+        <button class="btn-pad-link tactile-scale btn-append-logall" data-action="log-all-target" data-liftname="${safeLiftName}" aria-label="Log every remaining set at the suggested target">Log all at target</button>
       </div>
     </div>
   </div>`;

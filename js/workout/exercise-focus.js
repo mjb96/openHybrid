@@ -2,13 +2,18 @@
 // =============================================================================
 // EXERCISE FOCUS (js/workout/exercise-focus.js)
 //
-// The one presentation model behind the active card's "what am I doing next?"
-// block. It reads the ENGINE's progression suggestion, the athlete's previous
-// performance and the program's prescription — it never calculates a load of
-// its own. The view decides how to draw it; the action names are the existing
-// workout actions (`apply-suggested-load` writes the suggestion into blank
-// rows without completing them, `use-previous-values` is the existing explicit
-// copy path).
+// The one presentation model behind the active card's load decision. It reads
+// the ENGINE's progression suggestion, the current plan's starting load and the
+// athlete's previous performance — it never calculates a load of its own.
+//
+// Precedence is deliberate and honest:
+//   1. a current-activation engine suggestion (the programme supports one);
+//   2. the current plan's explicit starting load;
+//   3. historical performance, as an explicit copy-only fallback.
+//
+// The action names are the existing workout actions. `apply-suggested-load`
+// writes the offered load into eligible blank rows WITHOUT completing them;
+// `use-previous-values` remains the explicit copy path.
 // =============================================================================
 
 import { displayWeightString, normalizeWeightUnit } from '../metrics/weight-unit.js';
@@ -19,18 +24,16 @@ import { displayWeightString, normalizeWeightUnit } from '../metrics/weight-unit
  * @property {string} kicker
  * @property {string} value
  * @property {string} why
- * @property {string} previousLine
  * @property {string} action
  * @property {string} actionLabel
  * @property {number|null} weight display units, for `apply-suggested-load`
  * @property {number|null} reps
- * @property {boolean} logAll
  */
 
 /**
  * @param {{
  *   progression?: { weight?: number|string, reps?: number|string, rationale?: string }|null,
- *   previous?: { weight?: number|string, reps?: number|string, sets?: number, dateLabel?: string }|null,
+ *   previous?: { weight?: number|string, reps?: number|string, sets?: number }|null,
  *   target?: { weight?: number|string, reps?: number|string }|null,
  *   unit?: string,
  * }} input
@@ -43,27 +46,43 @@ export function buildExerciseFocus(input = {}) {
   const target = input.target || null;
 
   // The engine's suggestion already speaks DISPLAY units (the cockpit puts it
-  // straight in the field), so it is not converted here.
+  // straight in the field), so it is not converted here. "Suggested load" is
+  // exercise-wide; the row's own ghost remains the next-set truth.
   const progressionWeight = Number(progression?.weight);
   if (Number.isFinite(progressionWeight) && progressionWeight > 0) {
     const reps = Number(progression?.reps) || 0;
     return {
       kind: 'suggestion',
-      kicker: 'Next set',
+      kicker: 'Suggested load',
       value: `${progressionWeight}${unit}${reps > 0 ? ` × ${reps} reps` : ''}`,
       why: String(progression?.rationale || '').trim(),
-      previousLine: previousLine(previous, unit),
       action: 'apply-suggested-load',
       actionLabel: `Use ${progressionWeight}${unit}`,
       weight: progressionWeight,
       reps: reps > 0 ? reps : null,
-      logAll: true,
     };
   }
 
-  // No current-activation progression (a new programme, an archived history or
-  // a genuine hold): previous performance is still useful, but copying it is an
-  // explicit choice, exactly like the existing disclosure.
+  // A prescribed starting load is an explicit plan decision. It outranks
+  // historical performance, which is evidence, not today's instruction.
+  const targetWeight = Number(target?.weight);
+  if (Number.isFinite(targetWeight) && targetWeight > 0) {
+    const display = displayWeightString(targetWeight, unit);
+    const reps = Number(target?.reps) || 0;
+    return {
+      kind: 'target',
+      kicker: 'Plan target',
+      value: `${display}${unit}${reps > 0 ? ` × ${reps} reps` : ''}`,
+      why: 'Starting load from the plan.',
+      action: 'apply-suggested-load',
+      actionLabel: `Use ${display}${unit}`,
+      weight: Number(display),
+      reps: reps > 0 ? reps : null,
+    };
+  }
+
+  // No current-plan instruction: history is still useful, but copying it is an
+  // explicit choice. The previous-session disclosure never auto-imports.
   if (previous) {
     const previousWeight = displayWeightString(previous.weight, unit);
     const reps = parseInt(String(previous.reps ?? ''), 10) || 0;
@@ -72,51 +91,41 @@ export function buildExerciseFocus(input = {}) {
         kind: 'previous',
         kicker: 'Last time',
         value: `${previousWeight}${unit} × ${reps}${previous.sets > 1 ? ` · ${previous.sets} sets` : ''}`,
-        why: 'Open Details below to copy the same loads.',
-        previousLine: '',
-        // The previous-session disclosure already owns the explicit copy
-        // action. Rendering the same action here would put two controls with
-        // one job on the same card (and the browser harness is right to refuse
-        // the ambiguity).
-        action: '',
-        actionLabel: '',
+        why: 'Copy these loads only if they still fit today.',
+        action: 'use-previous-values',
+        actionLabel: 'Use last weights',
         weight: null,
         reps: null,
-        logAll: false,
       };
     }
-  }
-
-  // A prescribed starting load is actionable even on a first session. It is
-  // labelled as the prescription, never as a progression suggestion.
-  const targetWeight = Number(target?.weight);
-  if (Number.isFinite(targetWeight) && targetWeight > 0) {
-    const display = displayWeightString(targetWeight, unit);
-    const reps = Number(target?.reps) || 0;
-    return {
-      kind: 'target',
-      kicker: 'Program target',
-      value: `${display}${unit}${reps > 0 ? ` × ${reps} reps` : ''}`,
-      why: 'Starting load from the plan.',
-      previousLine: '',
-      action: 'apply-suggested-load',
-      actionLabel: `Use ${display}${unit}`,
-      weight: Number(display),
-      reps: reps > 0 ? reps : null,
-      logAll: true,
-    };
   }
 
   return null;
 }
 
-/** @param {{ weight?: number|string, reps?: number|string, sets?: number, dateLabel?: string }|null} previous @param {string} unit */
-function previousLine(previous, unit) {
-  if (!previous) return '';
-  const weight = displayWeightString(previous.weight, unit);
-  const reps = parseInt(String(previous.reps ?? ''), 10) || 0;
-  if (!weight || reps <= 0) return '';
-  const sets = Number(previous.sets) || 1;
-  const date = String(previous.dateLabel || '').trim();
-  return `Last ${weight}${unit} × ${reps}${sets > 1 ? ` · ${sets} sets` : ''}${date ? ` · ${date}` : ''}`;
+/**
+ * Whether an exercise-wide suggestion may be written into ONE row.
+ *
+ * An exercise-wide load is not a prescription for every set. Warm-ups, drop
+ * sets, AMRAP/failure rows, role-specific top/back-off/MRS rows and holds or
+ * carries keep their own targets. A non-weighted row keeps its load identity;
+ * only its rep target may be offered.
+ *
+ * Pure so the UI and the tests share exactly one policy.
+ *
+ * @param {{
+ *   type?: string, role?: string, mode?: string, loadMode?: string,
+ *   failure?: boolean, completed?: boolean,
+ * }} row
+ * @returns {{ weight: boolean, reps: boolean }}
+ */
+export function suggestionRowPolicy(row = {}) {
+  const type = String(row.type || '');
+  const mode = String(row.mode || 'reps');
+  const loadMode = String(row.loadMode || 'weighted');
+  if (row.completed || row.failure) return { weight: false, reps: false };
+  if (type === 'W' || type === 'D' || type === 'F') return { weight: false, reps: false };
+  if (row.role) return { weight: false, reps: false };
+  if (mode !== 'reps') return { weight: false, reps: false };
+  return { weight: loadMode === 'weighted', reps: true };
 }

@@ -7356,3 +7356,33 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
   - **Discovered:** cross-exercise auto-advance is not done; it would need the
     completed card's RPE pad to move or a separate "next exercise" action.
   - Next: Slice 12 (plate math in the weight field).
+- **2026-11-30 — Plate math answers at the weight field (UI review Slice 12).**
+  - **The defect:** the per-side build existed only as an optional line
+    (`showPlateHints`, default off) and the plate sheet, so the common question
+    ("I want 100 total — what goes on each side?") required leaving the field.
+  - **One line, two modes:** typing a total now fills the row's `.set-plate-line`
+    immediately. `settings.showPlateHints` keeps that same one line visible on
+    every set (ghost targets included) instead of being the only way to see it.
+    `plateLineVisible` owns the matrix: an entered total answers until the set is
+    ticked, a ghost target answers on focus, and a completed set is history
+    unless the persistent setting is on. A focus move within the row
+    (weight → reps) keeps the answer; leaving the row hides the transient one.
+  - **Honest scope:** only a standard barbell carrying a weighted load. EZ-bar,
+    dumbbell, machine and custom lifts are excluded by the catalogue equipment,
+    and a bodyweight/assisted/banded row is excluded by `data-load-mode`, so a
+    banded set never borrows bar math. The active profile's bar/plates/counts
+    are the only source; a capped rack still reports its shortfall.
+  - **Readable at 320:** the line starts under the WEIGHT track and runs to the
+    end of the row, wraps (`overflow-wrap: anywhere`) and is 12px (the old
+    0.64rem clip is gone). `.set-entry small` (back-off and per-side hints) now
+    wraps too instead of ellipsizing its tail.
+  - **Evidence:** `npm run verify` green (3,204 tests) and the full 63-check
+    browser suite; `set-row-browser-check` drives real typed/ghost/ticked states
+    at 320/390 and measures font size, clipping and row overflow. Visual pass at
+    320/390, default/200% text, dark/light, idle/typed/shortfall/ghost/persistent.
+  - **Discovered:** the cockpit's 5-column header labels run together at 320
+    ("PREVIOUSWEIGHTVALUE") and collide at 200% text; the PREVIOUS value also
+    clips at 200%. That is a row-wide text-scaling defect, not plate math, and is
+    recorded in `docs/UI_REVIEW.md` for a later slice.
+  - Next: the UI review's twelve slices are complete; the remaining P-items are
+    recorded in `docs/UI_REVIEW.md`.

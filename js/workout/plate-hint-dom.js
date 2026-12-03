@@ -4,8 +4,10 @@
 //
 // The per-side hint is athlete-configured text. It must never be interpolated
 // into an HTML string, even escaped, because that keeps a DOM-text → innerHTML
-// path alive for static analysis. buildExerciseCard renders an empty
-// `[data-plate-hint]` placeholder; this helper fills it with textContent.
+// path alive for static analysis. buildSetRow renders an empty
+// `.set-plate-line[data-set-plate]` host; this helper fills it with textContent.
+// The exercise focus block deliberately does not own a second copy of the line,
+// so the question has one answer per card.
 //
 // TWO jobs share one line:
 //   • typing a target total answers "what goes on each end?" at the field
@@ -147,19 +149,4 @@ export function refreshCardSetPlateLines(root, options = {}) {
     if (refreshSetPlateLine(row, { ...options, focused })) shown++;
   });
   return shown;
-}
-
-/**
- * @param {any} root element that contains the placeholder (the exercise card)
- * @param {string} text per-side hint, e.g. "20 + 20 / side"
- * @returns {boolean} true when a placeholder was filled
- */
-export function applyPlateHint(root, text) {
-  if (!root || typeof root.querySelector !== 'function') return false;
-  const node = root.querySelector('[data-plate-hint]');
-  if (!node) return false;
-  const value = String(text == null ? '' : text);
-  node.textContent = value;
-  node.hidden = value === '';
-  return value !== '';
 }
