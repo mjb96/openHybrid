@@ -984,7 +984,7 @@ export function renderWorkout() {
     : (orderedNames.find((name) => {
       const sets = loggedLiftsData[name];
       return Array.isArray(sets) && !(sets.length > 0 && sets.every(isCompletedSet));
-    }) || null);
+    }) || (sessionActive ? orderedNames[0] : null) || null);
 
   // Session outline. Rendered from the SAME ordered names the accordion below
   // uses, so the index can never list an exercise the session does not have.
@@ -1332,18 +1332,19 @@ function _startRestAfterTickedSet(appState, weekKey, day, liftName, setIndex, se
 }
 
 export function executeOneTapQuickLog(labelNode, liftName, sIdx, options = {}) {
-  if (!labelNode) return;
+  if (!labelNode) return false;
   const appState = _getState();
   const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
   const wk = activeWorkoutWeekKey(appState);
   
   const parentRow = labelNode.closest('.cockpit-set-row');
-  if (!parentRow) return;
+  if (!parentRow) return false;
 
   const wInput = parentRow.querySelector('.input-weight-node');
   const valueInput = _setValueInput(parentRow);
   const checkbox = parentRow.querySelector('.gym-check');
   const setShape = parentRow.getAttribute('data-set-mode') || SET_MODE.REPS;
+  if (!wInput || !valueInput || !checkbox || checkbox.checked) return false;
 
   let targetW = wInput.value;
   let targetV = valueInput?.value || '';
@@ -1390,7 +1391,19 @@ export function executeOneTapQuickLog(labelNode, liftName, sIdx, options = {}) {
       : setShape === SET_MODE.DISTANCE ? 'distance' : 'reps';
     showToast(`Enter weight & ${wanted} first`, true);
     (!targetW ? wInput : valueInput)?.focus();
-    return;
+    return false;
+  }
+
+  // Bulk and individual quick logging must obey the same entry verdict as
+  // the manual tick. A nonempty but invalid value is not completed work.
+  const verdict = validateSetEntry({
+    weight: targetW, value: targetV, mode: setShape,
+    loadMode: parentRow.dataset?.loadMode || 'weighted',
+  });
+  setRowMessage(parentRow, primarySetEntryMessage(verdict));
+  if (!verdict.ok) {
+    (verdict.firstErrorField === 'weight' ? wInput : valueInput)?.focus();
+    return false;
   }
 
   wInput.value = targetW;
@@ -1464,6 +1477,7 @@ export function executeOneTapQuickLog(labelNode, liftName, sIdx, options = {}) {
 
   _saveState(true);
   evaluateAccordionAutoFlowTransitions();
+  return true;
 }
 
 // T1 Block-2 (weeks 7–11) live back-off recalculation. When the day's top-set
@@ -1501,6 +1515,7 @@ export function logAllAtTarget(liftName) {
   const card = document.querySelector(`.cockpit-exercise[data-liftname="${(window.CSS && CSS.escape) ? CSS.escape(liftName) : liftName}"]`);
   if (!card) return;
   let logged = 0;
+  let rejected = 0;
   // A batch must not start and restart a group's rest on every row. Log quietly,
   // then start at most ONE rest from the last rest-worthy row (skip drop rows:
   // they never start a rest and must not hide the group rest for the working
@@ -1510,9 +1525,10 @@ export function logAllAtTarget(liftName) {
     if (row.classList.contains('is-complete') || row.classList.contains('type-warmup')) return;
     const sIdx = parseInt(row.getAttribute('data-set-index'), 10);
     if (!isNaN(sIdx)) {
-      executeOneTapQuickLog(row, liftName, sIdx, { suppressRest: true });
-      logged++;
-      if (!row.classList.contains('type-dropset')) lastRestIndex = sIdx;
+      if (executeOneTapQuickLog(row, liftName, sIdx, { suppressRest: true })) {
+        logged++;
+        if (!row.classList.contains('type-dropset')) lastRestIndex = sIdx;
+      } else rejected++;
     }
   });
   if (logged > 0) {
@@ -1530,8 +1546,10 @@ export function logAllAtTarget(liftName) {
       );
     }
     if (_getState?.()?.settings?.haptics !== false) hapticSuccess();
-    showToast(`Logged ${logged} set${logged > 1 ? 's' : ''} at target ✓`);
-  }
+    showToast(rejected
+      ? `Logged ${logged} ${plural(logged, 'set')} · ${rejected} ${plural(rejected, 'set')} ${rejected === 1 ? 'needs' : 'need'} valid values`
+      : `Logged ${logged} ${plural(logged, 'set')} ✓`);
+  } else if (rejected) showToast('No sets logged — enter valid set values first.', true);
 }
 
 // UX1: accept the visible exercise-wide suggestion for eligible blank rows.
@@ -1827,10 +1845,16 @@ export function commitWorkoutUIState() {
           const hasValue = String(valueIn?.value ?? '').trim() !== '';
           const hasStoredWeight = String(storedSet.w ?? '').trim() !== '';
           const isTicked = !!cIn?.checked;
-          if (wIn && (isTicked || hasValue || hasStoredWeight)) {
+          const displayed = wIn?.getAttribute('data-display-value');
+          const enteredWeight = String(wIn?.value ?? '').trim();
+          // A deliberately entered load is a draft even when reps are blank
+          // (for example accepting 60 kg for an 8–12 rep range). The unedited
+          // bodyweight/assisted display prefill is not an entered load.
+          const hasEditedWeight = enteredWeight !== '' && enteredWeight !== String(displayed ?? '').trim();
+          const hasDraft = isTicked || hasValue || hasStoredWeight || hasEditedWeight;
+          if (wIn && hasDraft) {
             // An untouched field still shows the stored value; re-parsing that
             // display string would rewrite e.g. 100 kg as 100.02 kg on every tick.
-            const displayed = wIn.getAttribute('data-display-value');
             if (shouldCommitEnteredWeight({ entered: wIn.value, displayed, hasStoredWeight })) {
               storedSet.w = storedWeightFromInput(appState, wIn.value);
             }
@@ -1846,22 +1870,22 @@ export function commitWorkoutUIState() {
             } else {
               storedSet.r = valueIn.value;
             }
-            // Persist the shape only once there is real user data, so a blank
-            // scaffold row stays untouched for the prescription reconciler.
-            if (isTicked || hasValue) storedSet.mode = mode;
           }
+          // Persist the shape only once there is real user data, so a blank
+          // scaffold row stays untouched for the prescription reconciler.
+          if (isTicked || hasValue || hasEditedWeight) storedSet.mode = mode;
           if (cIn) storedSet.c = cIn.checked;
           // Stamp the dumbbell basis only once there is real user data. A blank
           // scaffold row must not gain `basis` and stop being recognised as
           // untouched by the prescription reconciler.
           const rowBasis = row.getAttribute('data-load-basis');
-          if (rowBasis && (isTicked || hasValue || hasStoredWeight)) storedSet.basis = rowBasis;
+          if (rowBasis && hasDraft) storedSet.basis = rowBasis;
           // Stamp a non-weighted default only once real work exists. The row's
           // effective load already reflects it; this keeps the set's stored
           // meaning explicit instead of re-inferring it on every reader.
           const rowLoadMode = row.getAttribute('data-load-mode');
           if (rowLoadMode && rowLoadMode !== 'weighted' && !storedSet.loadMode
-            && !storedSet.bw && !storedSet.band && (isTicked || hasValue || hasStoredWeight)) {
+            && !storedSet.bw && !storedSet.band && hasDraft) {
             storedSet.loadMode = rowLoadMode;
             if (rowLoadMode === 'bodyweight') storedSet.bw = true;
             else storedSet.band = storedSet.band || 'M';
@@ -2441,42 +2465,34 @@ function _nextIncompleteCard(fromCard) {
   return null;
 }
 
-/**
- * Open one exercise from the session outline and bring it into view.
- * Reuses the accordion's own single-open invariant rather than manipulating
- * classes directly, so outline navigation and header taps cannot drift apart.
- * @param {string} liftName
- */
-export function jumpToExercise(liftName) {
-  if (!liftName) return;
-  const escape = (window.CSS && CSS.escape) ? CSS.escape(liftName) : liftName;
-  const card = document.querySelector(`.cockpit-exercise[data-liftname="${escape}"]`);
-  if (!card) return;
+/** One selection path for the outline, rail and exercise headings. */
+function selectCockpitExercise(card, { scroll = true } = {}) {
   document.querySelectorAll('.cockpit-exercise').forEach((c) => c.classList.add('collapsed'));
   card.classList.remove('collapsed');
   try { moveRestTimerToActiveExercise(); } catch (e) { console.warn(e); }
   try { refreshSessionOutline(); } catch (e) { console.warn(e); }
   try { refreshNextSetState(); } catch (e) { console.warn(e); }
-  scrollCardUnderSticky(card);
+  if (scroll) scrollCardUnderSticky(card);
+}
+
+/** @param {string} liftName */
+export function jumpToExercise(liftName) {
+  if (!liftName) return;
+  const escape = (window.CSS && CSS.escape) ? CSS.escape(liftName) : liftName;
+  const card = document.querySelector(`.cockpit-exercise[data-liftname="${escape}"]`);
+  if (card) selectCockpitExercise(card);
 }
 
 export function toggleAccordionManual(elementNode) {
   if (!elementNode) return;
   const wasCollapsed = elementNode.classList.contains('collapsed');
   const wasCompleted = elementNode.classList.contains('completed');
-  document.querySelectorAll('.cockpit-exercise').forEach(card => card.classList.add('collapsed'));
-
-  if (wasCollapsed) {
-    elementNode.classList.remove('collapsed');
-  } else if (wasCompleted) {
-    // #5 single-focus auto-advance: collapsing a finished exercise moves focus to
-    // the next unfinished one rather than leaving the cockpit with nothing open.
-    // (We only advance on a deliberate collapse, never on the final set tick — the
-    // per-set RPE pad must stay reachable the moment an exercise is completed.)
-    const next = _nextIncompleteCard(elementNode);
-    if (next) next.classList.remove('collapsed');
-  }
-  try { moveRestTimerToActiveExercise(); } catch(e) { console.warn(e); }
+  // Heading and rail use the same selection path. Tapping an open unfinished
+  // card leaves it open; a deliberate tap on a completed card can still move
+  // to the next unfinished exercise. If none remain, keep the completed card.
+  const next = !wasCollapsed && wasCompleted ? _nextIncompleteCard(elementNode) : null;
+  const target = next || elementNode;
+  selectCockpitExercise(target, { scroll: wasCollapsed || target !== elementNode });
 }
 
 /** Weights are stored in the configured unit and never converted — label, don't assume. */

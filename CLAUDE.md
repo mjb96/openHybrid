@@ -1592,7 +1592,11 @@ server works.
   row keeps its load identity and accepts reps only), never overwrites typed
   values, and persists the DRAFT through `commitWorkoutUIState` so an immediate
   reload restores it — WITHOUT completing a set, claiming a PR or starting rest.
-  The tick stays the only completion action. The previous-performance disclosure
+  Accepting a weight-only rep-range draft persists the edited load even with
+  blank reps, while untouched derived display loads are not treated as edits.
+  The tick completes an individual set; `Log all at target` is a separate
+  completion action that uses the same set-entry verdict, counts only accepted
+  sets, and never starts rest if the batch completes none. The previous-performance disclosure
   sits BELOW the set rows and is the one history surface; when the focus itself
   is the previous-only fallback it owns `Use last weights` and the disclosure
   hides its duplicate copy action. The row's own ghost is the next-set truth and
@@ -1600,13 +1604,16 @@ server works.
   only (no progress bars); the old focus plate line was removed because the row
   plate line already owns that answer. `renderWorkout` chooses the ONE open
   exercise (`openLiftName`) before building any card, so jump/add/options/tick
-  cannot open a second. Never auto-write history from a suggestion; the athlete
-  must tick. Deterministic browser data lives in
+  cannot open a second. The rail and exercise headings share the same selection
+  path; tapping the open unfinished card does not collapse the whole workout.
+  Never auto-write history from a suggestion; the athlete explicitly logs work.
+  Deterministic browser data lives in
   `scripts/lib/synthetic-athlete.mjs` (progression, PR, bodyweight, hybrid days;
   no real storage) and the required real-browser check is
   `scripts/ux-active-workout-browser-check.mjs` (kg+lb accept → immediate reload,
-  single-open, withdrawn-set truth, row eligibility, plan-target precedence,
-  ghost copy and 390 geometry).
+  weight-only ranges, truthful bulk completion, heading/rail single-open,
+  withdrawn-set truth, row eligibility, plan-target precedence, ghost copy and
+  390 geometry).
 - Circuits / supersets: `js/workout/superset.js` is the pure group model — any
   pair or circuit of three or more same-day lifts sharing a non-empty
   `liftMeta[day][lift].groupId`, rendered in `liftOrder`, with A…Z then AA…ZZ

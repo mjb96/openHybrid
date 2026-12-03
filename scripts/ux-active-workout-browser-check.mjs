@@ -87,8 +87,8 @@ async function newPage(browser, { width = 390, height = 844, theme = 'dark', zoo
       errors.push(message.text());
     }
   });
-  await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('#view-home.active', { timeout: 15000 });
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#homeWeekDays [data-home-date]', { state: 'attached', timeout: 30000 });
   if (zoom) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   return { context, page, errors };
 }
@@ -449,9 +449,23 @@ async function runResumeAndOfflinePass(browser) {
 
 // F1 (corrective): accepting the suggestion is a DRAFT write. It must survive an
 // immediate reload in BOTH units, without completing a set or starting a rest.
-async function runPersistencePass(browser, weightUnit) {
-  const tag = `persistence ${weightUnit}`;
-  const { context, page, errors } = await newPage(browser, { width: 390, theme: 'dark', weightUnit });
+async function runPersistencePass(browser, weightUnit, { range = false } = {}) {
+  const tag = `persistence ${weightUnit}${range ? ' rep range' : ''}`;
+  const { context, page, errors } = await newPage(browser, {
+    width: 390, theme: 'dark', weightUnit,
+    stateTransform: range ? (state) => {
+      // No current-activation progression: this plan offers an actual starting
+      // load but a rep range, not a fabricated exact rep count.
+      for (const week of ['1', '2', '3', '4']) {
+        const source = state.weeks[week];
+        state.weeks[`arch:old:${week}`] = { ...source, activationId: 'act_archived_history' };
+        delete state.weeks[week];
+      }
+      const target = state.customPrograms.find((row) => row.id === state.activeProgramId).prescriptions.mon['Barbell Bench Press'];
+      target.weight = 60;
+      target.reps = '8–12';
+    } : null,
+  });
   try {
     await enterCockpit(page);
     await startOrResume(page);
@@ -467,12 +481,12 @@ async function runPersistencePass(browser, weightUnit) {
         reps: use?.getAttribute('data-suggest-reps') || '',
       };
     });
-    check(offered.kind === 'suggestion', `${tag}: the engine suggestion is missing (${offered.kind})`);
+    check(offered.kind === (range ? 'target' : 'suggestion'), `${tag}: unexpected load decision (${offered.kind})`);
+    if (range) check(offered.reps === '', `${tag}: rep range was converted to a made-up exact count`);
     check(offered.useLabel === `Use ${offered.weight}${weightUnit}`,
       `${tag}: Use action names ${offered.useLabel || 'nothing'}, expected ${offered.weight}${weightUnit}`);
 
     await card.locator('.cockpit-focus__use').click();
-    await page.waitForTimeout(250);
 
     const accepted = await page.evaluate((unit) => {
       const element = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
@@ -483,7 +497,7 @@ async function runPersistencePass(browser, weightUnit) {
         reps: [...element.querySelectorAll('.input-reps-node')].map((input) => input.value),
         completed: [...element.querySelectorAll('.cockpit-set-row .gym-check')].map((input) => input.checked),
         storedWeights: stored.map((row) => Number(row.w)),
-        storedReps: stored.map((row) => Number(row.r)),
+        storedReps: stored.map((row) => String(row.r ?? '')),
         status: element.querySelector('.cockpit-focus__status')?.textContent || '',
         timerActive: !!document.getElementById('cockpitTimerBar')?.classList.contains('active'),
         restSnapshot: localStorage.getItem('hybrid_restTimer_v1') || '',
@@ -498,14 +512,16 @@ async function runPersistencePass(browser, weightUnit) {
     check(accepted.completed.every((value) => value === false), `${tag}: Use completed a set`);
     check(accepted.storedWeights.slice(0, 4).every((value) => Number.isFinite(value) && value > 0),
       `${tag}: accepted draft was not persisted to state (${accepted.storedWeights.join(',')})`);
-    check(accepted.storedReps.slice(0, 4).every((value) => value > 0),
+    if (range) check(accepted.storedWeights.slice(0, 4).every((value) => Math.abs(value - 60) <= 0.03),
+      `${tag}: accepted plan load is not represented in canonical kg (${accepted.storedWeights.join(',')})`);
+    check(accepted.storedReps.slice(0, 4).every((value) => value === offered.reps),
       `${tag}: accepted reps were not persisted to state`);
     check(accepted.status.includes(`Filled 4 sets at ${offered.weight}${weightUnit}`),
       `${tag}: status is not honest: "${accepted.status}"`);
     check(!accepted.timerActive && !accepted.restSnapshot, `${tag}: Use started a rest timer`);
 
-    await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector('#view-home.active', { timeout: 15000 });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#homeWeekDays [data-home-date]', { state: 'attached', timeout: 30000 });
     await enterCockpit(page);
     await startOrResume(page);
     const resumed = await page.evaluate((unit) => {
@@ -528,7 +544,7 @@ async function runPersistencePass(browser, weightUnit) {
     check(resumed.count === '0/4', `${tag}: reload changed the completion count (${resumed.count})`);
     check(resumed.pr === 0, `${tag}: reload invented a PR claim`);
     check(!resumed.timerActive, `${tag}: reload resumed a rest that never started`);
-    await screenshot(page, `ux1-after-persistence-${weightUnit}`);
+    await screenshot(page, `ux1-after-persistence-${weightUnit}${range ? '-range' : ''}`);
     check(errors.length === 0, `${tag}: browser errors: ${errors.join(' | ')}`);
   } finally {
     await context.close();
@@ -543,6 +559,18 @@ async function runFocusTruthPass(browser) {
   try {
     await enterCockpit(page);
     await startOrResume(page);
+
+    const heading = page.locator('.cockpit-exercise[data-liftname="Barbell Row"] [data-action="toggle-accordion"]');
+    // The exercise heading is another entry to the same selection state.
+    for (const action of ['open heading', 'tap open heading']) {
+      await heading.click();
+      const selection = await page.evaluate(() => ({
+        open: [...document.querySelectorAll('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)')].map((card) => card.getAttribute('data-liftname')),
+        rail: [...document.querySelectorAll('#cockpitExerciseRail [aria-current="step"]')].map((item) => item.getAttribute('data-liftname')),
+      }));
+      check(selection.open.length === 1 && selection.open[0] === 'Barbell Row', `${action}: open cards ${selection.open.join(', ')}`);
+      check(selection.rail.length === 1 && selection.rail[0] === 'Barbell Row', `${action}: rail selection ${selection.rail.join(', ')}`);
+    }
 
     // F2 — jump, then append a set. Both must leave the jumped card open alone.
     await page.locator('#cockpitExerciseRail .cockpit-exercise-rail__item[data-liftname="Barbell Row"]').click();
@@ -789,6 +817,66 @@ async function runPlanPrecedencePass(browser) {
   }
 }
 
+// Bulk logging can report a completion and start rest ONLY for sets that the
+// same manual-entry validator actually accepts. Exercise-wide actions are
+// available even for a first-time lift with no numeric load.
+async function runBulkLogTruthPass(browser) {
+  const { context, page, errors } = await newPage(browser, {
+    width: 390, theme: 'dark',
+    stateTransform: (state) => {
+      for (const week of ['1', '2', '3', '4']) delete state.weeks[week];
+      state.exerciseStats = {};
+    },
+  });
+  try {
+    await enterCockpit(page);
+    await startOrResume(page);
+    const card = activeCard(page);
+    const bulk = card.locator('[data-action="log-all-target"]');
+    const snap = () => card.evaluate((element) => {
+      const state = JSON.parse(localStorage.getItem('hybrid_engine_v2_state'));
+      const stored = state.weeks['5']?.lifts?.mon?.['Barbell Bench Press'] || [];
+      return {
+        checked: [...element.querySelectorAll('.gym-check')].map((row) => row.checked),
+        stored: stored.map((row) => !!row.c),
+        count: element.querySelector('.cockpit-ex-progress-count')?.textContent?.trim() || '',
+        toast: document.getElementById('sysToast')?.textContent || '',
+        rest: !!document.getElementById('cockpitTimerBar')?.classList.contains('active'),
+      };
+    });
+
+    await bulk.click();
+    const empty = await snap();
+    check(empty.checked.length === 4 && empty.checked.every((done) => !done) && empty.stored.every((done) => !done),
+      'bulk: a first-time exercise with no load logged a set');
+    check(empty.count === '0/4' && !empty.rest && /No sets logged/.test(empty.toast),
+      `bulk: false success for an empty exercise (${empty.count}, rest=${empty.rest}, ${empty.toast})`);
+
+    const rows = card.locator('.cockpit-set-row');
+    for (let index = 0; index < 4; index++) {
+      await rows.nth(index).locator('.input-weight-node').fill('60');
+      await rows.nth(index).locator('.input-reps-node').fill(index === 1 ? '0' : '5');
+    }
+    await bulk.click();
+    const mixed = await snap();
+    const expected = [true, false, true, true];
+    check(JSON.stringify(mixed.checked) === JSON.stringify(expected) && JSON.stringify(mixed.stored) === JSON.stringify(expected),
+      `bulk: the mixed batch committed invalid or missed valid sets (${mixed.checked}, ${mixed.stored})`);
+    check(mixed.count === '3/4' && mixed.rest && /Logged 3 sets · 1 set needs valid values/.test(mixed.toast),
+      `bulk: mixed batch count/rest/feedback disagree (${mixed.count}, rest=${mixed.rest}, ${mixed.toast})`);
+
+    await rows.nth(1).locator('.input-reps-node').fill('5');
+    await bulk.click();
+    const finished = await snap();
+    check(finished.checked.every(Boolean) && finished.stored.every(Boolean) && finished.count === '4/4',
+      'bulk: the repaired final set was not completed');
+    check(/Logged 1 set ✓/.test(finished.toast), `bulk: final count is not honest (${finished.toast})`);
+    check(errors.length === 0, `bulk: browser errors: ${errors.join(' | ')}`);
+  } finally {
+    await context.close();
+  }
+}
+
 async function runHybridPass(browser) {  const { context, page, errors } = await newPage(browser, { width: 390, theme: 'light' });
   try {
     await enterCockpit(page);
@@ -826,10 +914,13 @@ try {
   await runInteractionPass(browser);
   await runPersistencePass(browser, 'kg');
   await runPersistencePass(browser, 'lbs');
+  await runPersistencePass(browser, 'kg', { range: true });
+  await runPersistencePass(browser, 'lbs', { range: true });
   await runFocusTruthPass(browser);
   await runWithdrawnSetPass(browser);
   await runSuggestionEligibilityPass(browser);
   await runPlanPrecedencePass(browser);
+  await runBulkLogTruthPass(browser);
   await runResumeAndOfflinePass(browser);
   await runHybridPass(browser);
 } finally {
