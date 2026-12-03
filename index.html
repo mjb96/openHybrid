@@ -552,7 +552,18 @@
         </article>
       </div>
 
+      <!-- A live rest is time-critical and returns directly to the workout. -->
+      <div id="homeRestPill" class="home-rest-pill" hidden>
+        <button type="button" class="home-rest-pill__btn" data-action="start-today-workout">
+          <span class="home-rest-pill__label" id="homeRestPillLabel">Resting</span>
+          <span class="home-rest-pill__clock" id="homeRestPillClock">0:00</span>
+          <span class="home-rest-pill__go" aria-hidden="true">Back to workout ›</span>
+        </button>
+      </div>
+
       <section class="home-week" id="homeWeekStrip" aria-label="This week">
+        <!-- Pinned: the strip may be hidden in Customize; the decision cannot. -->
+        <div id="homeTodayCard"></div>
         <div class="home-week__rail" data-home-card="weekStrip">
           <div class="home-week__head">
             <div class="home-week__nav">
@@ -564,15 +575,13 @@
               <button type="button" class="home-week__nav-btn" data-action="home-week-next" aria-label="Show next week">›</button>
             </div>
             <span class="home-week__counts">
-              <span class="home-week__count" id="homeWeekCount">—</span>
-              <span class="home-week__count home-week__count--quiet" id="homeWeekFinished">—</span>
+              <span class="home-week__count" id="homeWeekFinished">—</span>
+              <span class="home-week__count home-week__count--quiet" id="homeWeekCount">—</span>
             </span>
           </div>
           <div class="home-week__days" id="homeWeekDays"></div>
           <p class="home-week__next" id="homeWeekNext" hidden></p>
         </div>
-        <!-- Pinned: the strip may be hidden in Customize; the decision cannot. -->
-        <div id="homeTodayCard"></div>
         <!-- One coach line lives inside Today's surface: it follows the settled
              day/week selection and never competes as a separate card. The chips
              are the ask-the-coach entry: deterministic answers from the same
@@ -590,28 +599,6 @@
           <p class="home-insight__answer" id="coachAnswer" aria-live="polite" hidden></p>
         </div>
       </section>
-
-      <!-- Hybrid section: only the metrics Home does not already show. The
-           balance and endurance cards disappear with Hybrid training off; the
-           strength week card stays, because strength is never optional. -->
-      <section class="home-hybrid" id="homeHybridSection" aria-label="Hybrid training">
-        <div id="homeBalanceCard" data-home-card="hybridBalance" data-hybrid></div>
-        <div class="home-hybrid__pair">
-          <div id="homeStrengthWeekCard" data-home-card="strengthWeek"></div>
-          <div id="homeEnduranceWeekCard" data-home-card="enduranceWeek" data-hybrid data-module="running"></div>
-        </div>
-      </section>
-
-      <div id="homeBodyweightCard" data-home-card="bodyweight"></div>
-
-      <!-- A rest that survived a tab switch: one tap back to the session. -->
-      <div id="homeRestPill" class="home-rest-pill" hidden>
-        <button type="button" class="home-rest-pill__btn" data-action="switch-tab" data-target="workout">
-          <span class="home-rest-pill__label" id="homeRestPillLabel">Resting</span>
-          <span class="home-rest-pill__clock" id="homeRestPillClock">0:00</span>
-          <span class="home-rest-pill__go" aria-hidden="true">Back to workout ›</span>
-        </button>
-      </div>
 
       <!-- A true first run: no training and no weigh-in yet. One honest start
            beat four cards of dashes; any real data restores them. -->
@@ -650,6 +637,18 @@
           <span>History</span>
         </button>
       </div>
+
+      <!-- Weekly analytics support the decision rather than precede it. Keep
+           all the existing per-card customization and module gates. -->
+      <section class="home-hybrid" id="homeHybridSection" aria-label="Hybrid training">
+        <div class="home-hybrid__pair">
+          <div id="homeStrengthWeekCard" data-home-card="strengthWeek"></div>
+          <div id="homeEnduranceWeekCard" data-home-card="enduranceWeek" data-hybrid data-module="running"></div>
+        </div>
+        <div id="homeBalanceCard" data-home-card="hybridBalance" data-hybrid></div>
+      </section>
+
+      <div id="homeBodyweightCard" data-home-card="bodyweight"></div>
 
       <div data-home-card="volumeGuide">
         <button id="homeVolumeGuideCard" class="card-dark home-volume-guide mb-4" data-action="open-analytics" data-context="strength_pr" aria-label="Open Volume Guide" style="display:none;">
@@ -696,7 +695,12 @@
           <button type="button" class="cockpit-active-head__finish" data-action="open-finish-modal">Finish</button>
         </div>
         </div>
-        <div class="cockpit-exercise-rail" id="cockpitExerciseRail" role="group" aria-label="Exercise rail" hidden></div>
+        <div class="cockpit-active-rail-row">
+          <div class="cockpit-exercise-rail" id="cockpitExerciseRail" role="group" aria-label="Exercise rail" hidden></div>
+          <button type="button" class="home-settings-btn cockpit-active-settings" data-action="open-workout-settings" aria-label="Workout settings" title="Workout settings">
+            <span data-icon="gear" aria-hidden="true"></span>
+          </button>
+        </div>
       </div>
 
       <div class="workout-cockpit-header">

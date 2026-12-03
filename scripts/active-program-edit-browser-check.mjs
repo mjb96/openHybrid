@@ -6,8 +6,8 @@
 // storage reload, that no duplicate program is created, and that a workout
 // already started (with a logged set) keeps its own snapshot.
 //
-// The "next-workout display" is the workout cockpit — the real prescription
-// surface reached from Home in one tap (start-today-workout). Exercise names are
+// The "next-workout display" is the workout cockpit — inspect it from Train
+// before starting; Home's Start genuinely begins a session. Exercise names are
 // asserted from specific elements (.cockpit-ex-name, .wpm-exercise-item span),
 // never broad page text.
 // =============================================================================
@@ -121,6 +121,15 @@ async function openCockpitFromHome(page) {
   await page.waitForTimeout(150);
 }
 
+async function openUnstartedCockpitPreview(page) {
+  await page.click('.nav-item[data-target="workout"]');
+  await page.locator('#trainLanding .tl-today__primary').click();
+  await page.waitForSelector('#view-workout .cockpit-ex-name', { timeout: 8000 });
+  if (!await page.locator('#startWorkoutBtn').isVisible()) fail('A1 preview already started the workout');
+  const status = await page.evaluate(day => JSON.parse(localStorage.getItem('hybrid_engine_v2_state')).weeks['1'].sessionStatus?.[day], todayKey);
+  if (status) fail(`A1 preview persisted a session status (${status})`);
+}
+
 async function openDetailById(page, id) {
   await page.click('.nav-item[data-target="program"]');
   await page.waitForTimeout(300);
@@ -169,7 +178,9 @@ try {
   {
     const { ctx, page, errors } = await newPage(browser);
 
-    await openCockpitFromHome(page);
+    // Editing an unstarted prescription must not use the genuine Home Start,
+    // which now protects the session snapshot even before a set is completed.
+    await openUnstartedCockpitPreview(page);
     eq(await cockpitNames(page), ['Bench Press', 'Barbell Row'], 'A1 cockpit before edit');
 
     await openDetail(page);

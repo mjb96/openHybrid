@@ -368,8 +368,7 @@ export function buildTodayCardModel(options) {
     card.eyebrow = 'Recovery day';
     card.meta = `${card.dayLabel} · Week ${weekKey}`;
     card.guidance = firstSentence(model?.rec?.advice, 'Your workout moved to another day. Recover now, or choose another workout.');
-    card.primary = { action: 'open-wellness-checkin', label: 'Log wellness check-in' };
-    card.secondary = { action: 'open-program-workout-picker', label: 'Choose another workout' };
+    restDayActions(card, state);
     return card;
   }
 
@@ -379,8 +378,7 @@ export function buildTodayCardModel(options) {
     card.eyebrow = 'Recovery day';
     card.meta = `${card.dayLabel} · Week ${weekKey}`;
     card.guidance = firstSentence(model?.rec?.advice, 'Planned recovery. Move easy if you like, then let the work absorb.');
-    card.primary = { action: 'open-wellness-checkin', label: 'Log wellness check-in' };
-    card.secondary = { action: 'open-program-workout-picker', label: 'Choose another workout' };
+    restDayActions(card, state);
     return card;
   }
 
@@ -399,9 +397,26 @@ export function buildTodayCardModel(options) {
     card.meta += ` · ${liftCount} lift${liftCount === 1 ? '' : 's'}`;
     if (setCount > 0) card.meta += ` · ${setCount} ${plural(setCount, 'set')}`;
   }
-  card.primary = { action: 'select-program-workout', day: card.day, label: 'Start workout' };
+  // Strength can start its existing session clock immediately. A run must
+  // still open its own panel so tracking or manual logging is an explicit tap.
+  card.primary = !liftCount
+    ? { action: 'select-program-workout', day: card.day, label: 'Open run session' }
+    : !todaySlotIsToday
+      ? { action: 'select-program-workout', day: card.day, label: 'Open workout' }
+      : { action: 'start-today-workout', day: card.day, label: 'Start workout' };
   card.secondary = { action: 'open-program-workout-picker', label: 'Choose another workout' };
   return card;
+}
+
+function restDayActions(card, state) {
+  const choose = { action: 'open-program-workout-picker', label: 'Choose another workout' };
+  if (moduleEnabled(state, 'recovery')) {
+    card.primary = { action: 'open-wellness-checkin', label: 'Log wellness check-in' };
+    card.secondary = choose;
+  } else {
+    card.primary = { ...choose, label: 'Choose a workout' };
+    card.secondary = null;
+  }
 }
 
 function actionAttrs(action) {
@@ -447,7 +462,7 @@ const READINESS_CONFIDENCE_LABEL = Object.freeze({
 });
 
 /**
- * The visible readiness row. It sits between the head and the actions so the
+ * The visible readiness row. It sits directly below the primary action so the
  * collapsed ready card never hides the day's read behind the chevron, and it is
  * a link to the recovery detail only when that module is on.
  *
@@ -532,8 +547,11 @@ export function todayCardHTML(card, options = {}) {
       ${previewCompact}
       ${toggle}
     </div>
-    ${readiness}
     ${offline}
+    <div class="today-card__actions">
+      <button id="homePrimaryCta" class="today-card__primary btn-action-block btn-green" ${actionAttrs(card.primary)}>${esc(card.primary?.label || 'Continue')}</button>
+    </div>
+    ${readiness}
     ${summary}
     <div class="today-card__detail" id="homeTodayCardDetail">
       ${preview ? `<ul class="today-card__preview" aria-label="Today's lifts">${preview}</ul>` : ''}
@@ -541,9 +559,6 @@ export function todayCardHTML(card, options = {}) {
       ${evidence}
       ${move}
     </div>
-    <div class="today-card__actions">
-      <button id="homePrimaryCta" class="today-card__primary btn-action-block btn-green" ${actionAttrs(card.primary)}>${esc(card.primary?.label || 'Continue')}</button>
-      ${secondary}
-    </div>
+    ${secondary}
   </article>`;
 }

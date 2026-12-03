@@ -7386,3 +7386,33 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     recorded in `docs/UI_REVIEW.md` for a later slice.
   - Next: the UI review's twelve slices are complete; the remaining P-items are
     recorded in `docs/UI_REVIEW.md`.
+
+- **2026-12-01 — The cockpit set table breathes at 320 and 200% text (Slice 12 discovered fix).**
+  - **The defect:** the five-column header labels ran together at 320
+    ("PREVIOUSWEIGHTVALUE") and collided at 200%, and "62.5×8" clipped in the
+    60px PREVIOUS track.
+  - **The shape:** `.set-rows` is one container; at ≤18em (320, or any 200% text)
+    the same five cells stack into SET + PREV + DONE / WEIGHT + VALUE, with the
+    tick in the one DONE column. 390/412 default keep the single-line table. The
+    caption is a fixed 12px legend (`PREV`, `DIST`) while the inputs scale; a role
+    chip gets its own line only when present.
+  - **Why stacking:** the weight track was 48px at 320, and a 200% PREVIOUS value
+    needs ~90px. The two-line shape gives the weight 132px at 320 and 158px at
+    390 (200%) without adding a sixth column.
+  - **The 200% pass also exposed three adjacent overflows, now fixed:** the idle
+    cockpit's Back to Train pill (324px under wide Linux metrics) caps at 100%
+    and wraps its label; the run card's title/type badge wraps; and the exercise
+    card header lets its name/status wrap via a `cockpitCard` query (≤14em) so
+    the link/gear stay inside the clipped card. The 320/200 page is 320px wide
+    under DejaVu metrics (was 340).
+  - **Evidence:** 3,205 tests and all 63 browser checks; `set-row-browser-check`
+    now drives 320/390/412 at default and 320/390/768 at 200% and asserts no caption
+    collision or clipping, no row overflow, an unclipped PREVIOUS/weight/value,
+    the stacked/single-line `grid-template-areas`, and 27.2px data under a 12px
+    caption. Visual pass at 320/390, dark/light, default/200%, and
+    empty/filled/PR/error/role/distance states.
+  - **Discovered:** an invalid typed weight (e.g. -50) is copied into the next
+    row's ghost because `syncNextRowGhost` accepts any truthy value; the tick
+    correctly refuses it, but the suggestion is wrong. Recorded in
+    `docs/UI_REVIEW.md`, not fixed here.
+  - Next: the remaining P-items recorded in `docs/UI_REVIEW.md`.

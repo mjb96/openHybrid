@@ -47,7 +47,7 @@ test('ready state uses the real calendar day and exposes one primary action', ()
   assert.equal(card.state, 'ready');
   assert.equal(card.day, 'mon');
   assert.equal(card.title, 'Push Strength');
-  assert.deepEqual(card.primary, { action: 'select-program-workout', day: 'mon', label: 'Start workout' });
+  assert.deepEqual(card.primary, { action: 'start-today-workout', day: 'mon', label: 'Start workout' });
   const html = todayCardHTML(card);
   assert.equal((html.match(/id="homePrimaryCta"/g) || []).length, 1);
   assert.match(html, /data-day="mon"/);
@@ -127,6 +127,16 @@ test('rest day recommends recovery instead of a workout', () => {
   assert.equal(card.state, 'rest');
   assert.equal(card.primary.action, 'open-wellness-checkin');
   assert.equal(card.primary.label, 'Log wellness check-in');
+});
+
+test('a rest day does not offer the disabled Recovery module', () => {
+  const s = state();
+  s.settings = { modules: { recovery: false } };
+  const sunday = new Date('2026-08-09T09:00:00+10:00');
+  const card = buildTodayCardModel({ state: s, program: PROGRAM, model, now: sunday, tz: DISPLAY_TZ });
+  assert.equal(card.state, 'rest');
+  assert.deepEqual(card.primary, { action: 'open-program-workout-picker', label: 'Choose a workout' });
+  assert.equal(card.secondary, null);
 });
 
 test('missing plan has a safe, useful recovery state', () => {
@@ -246,7 +256,7 @@ test('an off-plan lift in the active slot does not fake an imported completion',
     state: s, program: PROGRAM, model, now: MONDAY, tz: DISPLAY_TZ,
   });
   assert.equal(card.state, 'ready');
-  assert.deepEqual(card.primary, { action: 'select-program-workout', day: 'mon', label: 'Start workout' });
+  assert.deepEqual(card.primary, { action: 'start-today-workout', day: 'mon', label: 'Start workout' });
 });
 
 test('an imported archived session today is the completed Today card', () => {
@@ -300,7 +310,7 @@ test('a finished session from a frozen program week is not “completed today”
     state: s, program: PROGRAM, model, now: MONDAY, tz: DISPLAY_TZ,
   });
   assert.equal(card.state, 'ready');
-  assert.equal(card.primary.label, 'Start workout');
+  assert.deepEqual(card.primary, { action: 'select-program-workout', day: 'mon', label: 'Open workout' });
 });
 
 test('a ready card previews the planned lifts with target and last time', () => {
@@ -345,7 +355,7 @@ test('a brand-new athlete gets an explicit first-session state', () => {
   assert.equal(card.state, 'ready');
   assert.equal(card.eyebrow, 'First session');
   assert.match(card.guidance, /sets your baseline/);
-  assert.deepEqual(card.primary, { action: 'select-program-workout', day: 'mon', label: 'Start workout' });
+  assert.deepEqual(card.primary, { action: 'start-today-workout', day: 'mon', label: 'Start workout' });
 });
 
 test('one completed set removes the first-session label', () => {
@@ -462,7 +472,7 @@ test('a walk on a planned run day does not complete the day', () => {
     now: new Date('2026-08-04T09:00:00+10:00'), tz: DISPLAY_TZ,
   });
   assert.equal(card.state, 'ready');
-  assert.equal(card.primary.label, 'Start workout');
+  assert.deepEqual(card.primary, { action: 'select-program-workout', day: 'tue', label: 'Open run session' });
   assert.match(card.meta, /walk already logged today/);
 });
 
@@ -483,6 +493,7 @@ test('a lift on a planned run day does not complete the day', () => {
   });
   assert.equal(card.state, 'ready');
   assert.match(card.meta, /strength work already logged today/);
+  assert.deepEqual(card.primary, { action: 'select-program-workout', day: 'tue', label: 'Open run session' });
 });
 
 test('a run on a hybrid day completes it, because either component logs the day', () => {

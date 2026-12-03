@@ -2255,13 +2255,21 @@ body.sheet-scroll-locked {
   font-weight: 750;
   white-space: nowrap;
 }
-/* The second line names the basis; it is quieter than the logged count. */
+/* Logged is meaningful as a second count only when it differs from finished. */
 .home-week__count--quiet {
   padding: 0 4px;
   border-color: transparent;
   background: transparent;
   color: var(--text-muted);
   font-weight: 650;
+}
+.home-week__count[hidden] { display: none; }
+.home-week__count--quiet:only-child,
+.home-week__count[hidden] + .home-week__count--quiet {
+  padding: 4px 8px;
+  border-color: var(--border-default);
+  color: var(--text-secondary);
+  font-weight: 750;
 }
 /* At 320 the two basis badges plus the range cannot share one row: the range
    truncated to "23 Nov – …". Stack the badges under the nav so the week range
@@ -2780,7 +2788,7 @@ button.today-card__readiness:active { transform: scale(.995); }
   margin-top: 10px;
 }
 .today-card__primary {
-  min-height: 44px;
+  min-height: 48px;
   padding: 10px 14px;
   border-radius: 11px;
   font-size: .78rem;
@@ -2798,14 +2806,15 @@ button.today-card__readiness:active { transform: scale(.995); }
   font-size: .75rem;
   font-weight: 750;
   cursor: pointer;
+  margin-top: 4px;
 }
 .today-card__secondary:active { transform: scale(.98); }
 
-/* ── Today inside the week surface ─────────────────────────────────────────
-   The seven-day rail is the header; today's decision is the body. The Today
-   card keeps its own state classes so every state consumer is unchanged, but
-   it no longer draws a second card boundary. */
-.home-week #homeTodayCard { border-top: 1px solid var(--border-default); }
+/* ── One decision-first week surface ───────────────────────────────────────
+   Today leads; browsing a date puts the rail first. Use adjacent dividers so
+   the actual DOM order, visual order and keyboard order agree. */
+.home-week #homeTodayCard + .home-week__rail,
+.home-week .home-week__rail + #homeTodayCard { border-top: 1px solid var(--border-default); }
 .home-week .today-card {
   margin: 0;
   padding: 13px 14px;
@@ -2816,7 +2825,7 @@ button.today-card__readiness:active { transform: scale(.995); }
   overflow: visible;
 }
 .home-week .today-card::after { display: none; }
-.home-week--strip-hidden #homeTodayCard { border-top: 0; }
+.home-week--strip-hidden .home-week__rail + #homeTodayCard { border-top: 0; }
 .home-week--strip-hidden .today-card { padding-top: 15px; }
 
 /* The coach line is part of Today's surface, not a card of its own: it sits
@@ -2868,65 +2877,17 @@ html[data-theme="light"] .home-week .home-insight { background: transparent; }
   transform: rotate(225deg);
 }
 
-/* Collapsed: one compact row, but the primary action never hides. */
-.today-card.is-collapsed {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "head actions" "readiness readiness";
-  align-items: center;
-  column-gap: 10px;
-}
-.today-card.is-collapsed .today-card__head { grid-area: head; min-width: 0; }
-.today-card.is-collapsed .today-card__readiness { grid-area: readiness; align-self: start; }
-.today-card.is-collapsed .today-card__title {
-  font-size: 1rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.today-card.is-collapsed .today-card__meta {
-  margin-top: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Compact by hiding optional details, not by squeezing the workout title
+   beside the action. The primary remains full width on every screen size. */
+.today-card.is-collapsed .today-card__head { min-width: 0; }
+.today-card.is-collapsed .today-card__meta { margin-top: 2px; }
+.today-card.is-collapsed .today-card__preview-compact {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 .today-card.is-collapsed .today-card__detail,
 .today-card.is-collapsed .today-card__secondary { display: none; }
-.today-card.is-collapsed .today-card__actions {
-  grid-area: actions;
-  display: block;
-  margin: 0;
-}
-.today-card.is-collapsed .today-card__primary {
-  width: auto;
-  min-height: 44px;
-  padding: 0 15px;
-  border-radius: 12px;
-  font-size: .72rem;
-  white-space: nowrap;
-}
-
-/* On a phone the collapsed Today card is a column: the action gets its own row
-   and the title/meta/preview wrap instead of ellipsising. The old two-column
-   collapsed grid left ~145px for the text and clipped "Monday · Hybrid
-   Session · …" and "Bench Press 4×5 · Standin…" even though the card had room
-   below. docs/UI_REVIEW.md #3. */
-@media (max-width: 430px) {
-  .today-card.is-collapsed {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "head" "actions" "readiness";
-    row-gap: 8px;
-  }
-  .today-card.is-collapsed .today-card__title,
-  .today-card.is-collapsed .today-card__meta,
-  .today-card.is-collapsed .today-card__preview-compact {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-  }
-  .today-card.is-collapsed .today-card__actions { width: 100%; }
-  .today-card.is-collapsed .today-card__primary { width: 100%; }
-}
 
 /* ── Completed session summary + anatomical heat map ─────────────────────── */
 .session-summary {
@@ -10899,6 +10860,15 @@ input[type="checkbox"].gym-check {
   scrollbar-width: none;
 }
 .cockpit-exercise-rail[hidden] { display: none; }
+.cockpit-active-rail-row { display: none; }
+.cockpit-session-active .cockpit-active-rail-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.cockpit-active-rail-row .cockpit-exercise-rail { flex: 1; min-width: 0; margin-bottom: 0; }
+.cockpit-active-rail-row .cockpit-active-settings { flex: 0 0 auto; width: 44px; height: 44px; }
 .cockpit-exercise-rail::-webkit-scrollbar { display: none; }
 .cockpit-exercise-rail__item {
   flex: 0 0 auto;

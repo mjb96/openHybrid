@@ -24,10 +24,10 @@ openHybrid is a training app for people who lift and run. It keeps the fast logg
 workflow of a strength app while treating running, recovery and load as part of
 the same training picture.
 
-- **Decision-first Home** — a seven-day "This week" rail followed by one Today
-  card (Start / Resume / Review), a compact bodyweight card with one-tap
-  logging, a coach insight and quick actions. Training balance, strength and
-  endurance sit below it; deep charts live in Progress.
+- **Decision-first Home** — one Today card (one-tap strength Start / Resume /
+  Review), followed by the seven-day calendar, a coach insight and quick actions.
+  Strength, endurance, training balance and bodyweight sit below the decision;
+  deep charts live in Progress.
 - **Strength logging** — routines, set types, RIR/RPE per set, rest timers with
   group rest for supersets and circuits, exercise swaps, per-side plate math,
   estimated 1RM and PRs. Every target says *why* (the engine's stall/fatigue

@@ -40,7 +40,7 @@ let _getSelectedDay;
 let _getDays;
 
 // Today's expansion is presentation-only, so it deliberately stays out of
-// appState: a fresh app open returns to the compact week-first layout, and the
+// appState: a fresh app open returns to the compact decision-first layout, and the
 // state never enters an export or sync surface.
 let _todayCardExpanded = false;
 let _todayCardExpandedDate = null;
@@ -419,6 +419,7 @@ function renderHomeWeek(appState, activeProgram) {
   }
   if (countEl) {
     if (pastView) {
+      countEl.hidden = false;
       countEl.textContent = pastView.doneCount
         ? `${pastView.doneCount} day${pastView.doneCount === 1 ? '' : 's'}`
         : 'No training';
@@ -426,6 +427,9 @@ function renderHomeWeek(appState, activeProgram) {
     } else {
       const labels = weekProgressLabels(strip);
       countEl.textContent = labels.logged;
+      // Equal counts communicate the same number. Preserve both bases when a
+      // logged day is only partially finished, otherwise lead with finished.
+      countEl.hidden = !!labels.finished && strip.loggedCount === strip.finishedCount;
       if (finishedEl) {
         finishedEl.textContent = labels.finished;
         finishedEl.hidden = !labels.finished;
@@ -820,6 +824,15 @@ export function renderHome() {
       const canMove = !!weekStart && movableDay(appState, activeProgram, homeDay, weekStart).ok;
       setHTML(todayMount, todayCardHTML(card, { expanded, canMove, moveDay: homeDay }));
       _syncTodayCardToggle(card, expanded);
+    }
+    // Keep Today physically (and in keyboard order) first in the default
+    // view. When exploring a selected date/past week, the rail precedes its
+    // recap. Move only the mount so the focused week navigation button stays.
+    const rail = todayMount.parentElement?.querySelector('.home-week__rail');
+    if (rail) {
+      const browsing = !!(selectedRecap?.hasData || selectedPlan || _homeWeekOffset < 0);
+      if (browsing && rail.nextElementSibling !== todayMount) rail.after(todayMount);
+      if (!browsing && todayMount.nextElementSibling !== rail) rail.before(todayMount);
     }
   }
   // After the Today mount: a selected date with no recap is cleared above, so

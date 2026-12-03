@@ -78,6 +78,7 @@ function program(restToday = false) {
 
 function fixture({ state = 'ready', theme = 'dark', hideWeekStrip = false, pastWeek = false, backupNudge = false } = {}) {
   const testProgram = program(state === 'rest');
+  if (state === 'run_only') testProgram.days[todayDay] = { title: 'Easy Run', lifts: [], runs: 'Easy 5 km', desc: '' };
   const lifts = Object.fromEntries(DAY_KEYS.map((day) => [
     day,
     testProgram.days[day].lifts.length
@@ -177,7 +178,9 @@ function fixture({ state = 'ready', theme = 'dark', hideWeekStrip = false, pastW
 async function openState({ state, theme = 'dark', width = 390, height = 844, hideWeekStrip = false, pastWeek = false, backupNudge = false }) {
   const context = await createBrowserContext(browser, { viewport: { width, height }, timezoneId: TZ });
   const seed = fixture({ state, theme, hideWeekStrip, pastWeek, backupNudge });
-  await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(seed)]);
+  await context.addInitScript(([key, value]) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+  }, [STORAGE_KEY, JSON.stringify(seed)]);
   await context.addInitScript(pinClock, CLOCK);
   const page = await context.newPage();
   await page.goto(BASE, { waitUntil: 'networkidle' });
@@ -245,6 +248,8 @@ try {
           headerFits: !!chipRect && !!metaRect && chipRect.left >= 0
             && chipRect.right <= metaRect.right + 0.5 && metaRect.right <= innerWidth,
           primaryHeight: primary?.getBoundingClientRect().height || 0,
+          primaryBeforeRail: primary?.getBoundingClientRect().bottom <= document.getElementById('homeWeekDays').getBoundingClientRect().top,
+          actionsBeforeMetrics: document.getElementById('homeQuickActions').compareDocumentPosition(document.getElementById('homeHybridSection')) & Node.DOCUMENT_POSITION_FOLLOWING,
           secondaryHeight: secondary?.getBoundingClientRect().height || 0,
           inFocusCards: document.querySelectorAll('#strengthBarChart, #runBarChart, #homeInFocus').length,
           glanceGrids: document.querySelectorAll('#glanceGrid').length,
@@ -279,6 +284,8 @@ try {
           metaText: card?.querySelector('.today-card__meta')?.textContent?.trim() || '',
           weekLogged: document.getElementById('homeWeekCount')?.textContent?.trim() || '',
           weekFinished: document.getElementById('homeWeekFinished')?.textContent?.trim() || '',
+          weekLoggedHidden: document.getElementById('homeWeekCount').hidden,
+          weekFinishedVisible: !document.getElementById('homeWeekFinished').hidden,
           // The range used to ellipsize to "23 Nov – …" at 320 once the two
           // basis badges shared its row.
           weekRangeClipped: (() => {
@@ -293,6 +300,8 @@ try {
       ok(!/^Week \d/.test(layout.headline), `${theme} ${width}px headline never claims a program week`);
       ok(layout.headerFits, `${theme} ${width}px keeps the week chip inside the header`);
       ok(layout.insideWeek, `${theme} ${width}px keeps Today inside the week surface`);
+      ok(layout.primaryBeforeRail, `${theme} ${width}px puts the primary action before the calendar`);
+      ok(layout.actionsBeforeMetrics, `${theme} ${width}px keeps quick actions before secondary metrics`);
       ok(layout.insightInsideWeek && layout.insightAfterToday, `${theme} ${width}px keeps the coach line inside Today's surface`);
       ok(layout.insightVisible && layout.insightHeight >= 44, `${theme} ${width}px renders the coach line at 44px or taller`);
       ok(layout.insightChips.count === 2 && layout.insightChips.insideGroup, `${theme} ${width}px offers both ask-the-coach chips in one named group`);
@@ -315,7 +324,7 @@ try {
       ok(answered.live === 'polite', `${theme} ${width}px announces the coach answer`);
       ok(layout.collapsed, `${theme} ${width}px starts the ready day compact`);
       ok(layout.primaryCount === 1, `${theme} ${width}px has exactly one Today primary action`);
-      ok(layout.primaryHeight >= 44, `${theme} ${width}px Start meets 44px touch target while collapsed`);
+      ok(layout.primaryHeight >= 48, `${theme} ${width}px Start meets 48px touch target while collapsed`);
       ok(layout.previewRows === 1, `${theme} ${width}px previews today's one lift`);
       ok(/EZ-Bar Curl/.test(layout.previewText) && /2×8/.test(layout.previewText), `${theme} ${width}px preview shows the lift and target (${layout.previewText})`);
       ok(layout.compactPreviewVisible && /EZ-Bar Curl 2×8/.test(layout.compactPreview), `${theme} ${width}px keeps a compact preview in the collapsed row (${layout.compactPreview})`);
@@ -336,6 +345,7 @@ try {
       ok(!layout.overflow, `${theme} ${width}px has no horizontal overflow`);
       ok(/^\d+ of \d+ logged$/.test(layout.weekLogged), `${theme} ${width}px rail names the logged basis ("${layout.weekLogged}")`);
       ok(/^\d+ of \d+ finished$/.test(layout.weekFinished), `${theme} ${width}px rail names the finished basis ("${layout.weekFinished}")`);
+      ok(layout.weekLoggedHidden && layout.weekFinishedVisible, `${theme} ${width}px equal weekly counts show finished only`);
       ok(!layout.weekRangeClipped, `${theme} ${width}px shows the whole week range`);
       await todayFit(page, `${theme} ${width}px ready`);
 
@@ -521,14 +531,16 @@ try {
     if (state === 'unresolved') {
       ok(await page.locator('#homeChooseWorkout').count() === 0, 'unresolved work does not compete with another-workout action');
     }
-    await todayFit(page, `${state} state`, { requirePrimary: false });
+    await todayFit(page, `${state} state`);
     if (state === 'in_progress') {
       const rail = await page.evaluate(() => ({
         logged: document.getElementById('homeWeekCount')?.textContent?.trim() || '',
         finished: document.getElementById('homeWeekFinished')?.textContent?.trim() || '',
+        bothVisible: !document.getElementById('homeWeekCount').hidden && !document.getElementById('homeWeekFinished').hidden,
       }));
       ok(/^1 of \d+ logged$/.test(rail.logged), `in-progress rail is logged, not done ("${rail.logged}")`);
       ok(/^0 of \d+ finished$/.test(rail.finished), `in-progress rail has 0 finished ("${rail.finished}")`);
+      ok(rail.bothVisible, 'partial work displays both logged and finished counts');
     }
     await context.close();
   }
@@ -538,6 +550,7 @@ try {
     await page.locator('[data-action="home-week-prev"]').click();
     ok((await page.locator('#homeWeekLabel').textContent())?.trim() === 'Last week', 'previous-week control moves the rail back one week');
     ok(await page.locator('.week-recap').count() === 1, 'a past week renders a recap, not a Today decision');
+    ok(await page.locator('.home-week__rail + #homeTodayCard').count() === 1, 'browsing places the rail before its recap');
     ok(await page.locator('#homeInsightCard').isHidden(), 'a past week hides the coach line');
     ok(await page.locator('#homePrimaryCta').count() === 0, 'a past week does not offer a start action');
     const arrow = await page.locator('[data-action="home-week-prev"]').boundingBox();
@@ -545,6 +558,7 @@ try {
     await page.locator('[data-action="home-week-today"]').click();
     ok((await page.locator('#homeWeekLabel').textContent())?.trim() === 'This week', 'Back to this week returns to the decision');
     ok(await page.locator('#homePrimaryCta').isVisible(), 'returning to this week restores the primary action');
+    ok(await page.locator('#homeTodayCard + .home-week__rail').count() === 1, 'returning restores the decision-first order');
     ok(await page.locator('#homeInsightCard').isVisible(), 'returning to this week restores the coach line');
     for (let i = 0; i < 4; i++) await page.locator('[data-action="home-week-prev"]').click();
     ok(await page.locator('[data-action="home-week-prev"]').isDisabled(), 'week history is bounded at four previous weeks');
@@ -556,6 +570,37 @@ try {
     await page.locator('#homePrimaryCta').click();
     ok(await page.locator('#view-workout').evaluate((el) => el.classList.contains('active')), 'Start workout opens Train');
     ok(await page.locator('#cockpitDaySelectorBar .day-pill.active').getAttribute('data-day') === todayDay, 'Start workout selects the calendar day');
+    ok(await page.locator('#cockpitActiveHead').isVisible(), 'one Home tap opens the active workout header');
+    ok(await page.locator('#startWorkoutBtn').isHidden(), 'one Home tap removes the second Start gate');
+    const record = await page.evaluate(([key, day]) => {
+      const s = JSON.parse(localStorage.getItem(key));
+      const week = s.weeks[s.currentWeek];
+      return { status: week.sessionStatus[day], date: week.dates[day], start: localStorage.getItem('hybrid_workoutStartTime'), key: localStorage.getItem('hybrid_workoutSessionKey'), completed: Object.values(week.lifts[day]).flat().filter(set => set.c).length };
+    }, [STORAGE_KEY, todayDay]);
+    ok(record.status === 'in_progress' && record.date === todayISO && record.completed === 0, 'Start persists an unfinished session on the real date without fabricating a logged set');
+    ok(!!record.start && !!record.key, 'Start binds the existing session clock');
+    const activeSettings = page.locator('.cockpit-active-settings');
+    ok(await activeSettings.isVisible() && (await activeSettings.boundingBox()).height >= 44, 'a direct Home start still exposes workout-wide Settings');
+    await activeSettings.click();
+    await page.locator('#workoutSettingsSheet.active').waitFor();
+    await page.locator('#workoutSettingsSheet [data-action="close-workout-settings"]').click();
+    ok(await page.locator('#cockpitActiveHead').isVisible(), 'closing workout Settings returns to the same active session');
+    await page.locator('.nav-item[data-target="home"]').click();
+    ok((await page.locator('#homePrimaryCta').textContent())?.trim() === 'Resume workout', 'returning Home offers Resume even before the first set');
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('#homePrimaryCta').click();
+    ok(await page.locator('#cockpitActiveHead').isVisible() && await page.locator('#startWorkoutBtn').isHidden(), 'one-tap Resume works after reload');
+    const resumed = await page.evaluate(() => ({ start: localStorage.getItem('hybrid_workoutStartTime'), key: localStorage.getItem('hybrid_workoutSessionKey') }));
+    ok(resumed.start === record.start && resumed.key === record.key, 'Resume retains the original clock and session key');
+    await context.close();
+  }
+
+  {
+    const { context, page } = await openState({ state: 'run_only' });
+    ok((await page.locator('#homePrimaryCta').textContent())?.trim() === 'Open run session', 'a run-only day offers the run panel, not a gym timer');
+    await page.locator('#homePrimaryCta').click();
+    ok(await page.locator('#trainCockpit').isVisible() && await page.locator('#startWorkoutBtn').isHidden(), 'run-only opens the cockpit without a strength start');
+    ok(await page.evaluate(() => !localStorage.getItem('hybrid_workoutStartTime')), 'opening a run does not start the strength clock');
     await context.close();
   }
 
@@ -678,6 +723,7 @@ try {
     await page.locator('.nav-item[data-target="home"]').click();
     await page.waitForSelector('#view-home.active');
     ok(await page.locator('#homeRestPill').isVisible(), 'a rest that outlived a tab switch shows on Home');
+    ok((await page.locator('#homeRestPill').boundingBox()).y < (await page.locator('#homeTodayCard').boundingBox()).y, 'a live rest is above Today');
     const clock1 = (await page.locator('#homeRestPillClock').textContent())?.trim() || '';
     ok(/^1:[0-5]\d$/.test(clock1), `the pill states the remaining rest (${clock1})`);
     const pillBtn = page.locator('#homeRestPill .home-rest-pill__btn');
@@ -685,6 +731,7 @@ try {
     ok((await pillBtn.boundingBox()).height >= 44, 'the rest pill meets 44px');
     await pillBtn.click();
     ok(await page.locator('#view-workout').evaluate((el) => el.classList.contains('active')), 'the pill returns to the workout');
+    ok(await page.locator('#trainCockpit').isVisible(), 'the pill returns directly to the cockpit, not Train landing');
     await context.close();
   }
 
