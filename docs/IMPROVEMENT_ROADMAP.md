@@ -1,6 +1,6 @@
 # openHybrid Product Improvement Roadmap
 
-> Product and engineering source of truth. **Last reconciled: 2026-12-03.**
+> Product and engineering source of truth. **Last reconciled: 2026-12-04.**
 >
 > **Roadmap v2 adopted 24 November 2026.** The current delivery view below is
 > the active queue. The experience programme (§13 onward) remains the gated
@@ -2311,6 +2311,16 @@ and light mode remain supported. Shared appearance lives in
   `docs/screenshots/studio-light-full-workout-expanded.png`. The full repeat
   of `npm run preflight` passed: all required browser checks in 509.5s,
   with one successful timeout retry.
+- PR #465's initial Linux browser check exposed a 320px/200% text overflow
+  in the Progress focus controls (system-font widths differ from macOS).
+  Let the controls wrap rather than clipping the last option; the existing
+  Progress gate also forces narrower available width to verify all three
+  real controls remain readable on either platform. The same 200% pass showed
+  the period-totals values and labels painting over the next cell, so its
+  track minimum is now `em`-based (four cells become two wider pairs at 200%)
+  and the gate asserts every value stays inside its own cell. The History gate
+  now waits for the rendered decision and boot marker before its real tap
+  instead of racing startup.
 - Next owner direction: replace the old photographic form-guide presentation
   with a compact looping movement demo. Select a rights-cleared source first;
   never copy openGym's separately licensed artwork. The Studio/Home PR does
@@ -2324,6 +2334,15 @@ and light mode remain supported. Shared appearance lives in
     Train, Plans, Settings and the cockpit share the same material and type.
   - Preserve the existing persistence, workout, module and routing contracts.
     Full local preflight and contrast audit passed. Owner review before publication.
+  - PR #465's first Linux browser run failed two gates. The 320px/200% Progress
+    focus row let `Endurance` leave the viewport under wider system-font
+    metrics; the row now wraps (`gap: 6px 18px`) and the gate forces a narrow
+    width as well as measuring the real platform. That pass also exposed the
+    period-totals values/labels overlapping the next cell at 200%; the grid
+    now sizes its tracks in `em`, so four cells become two wider pairs, and the
+    gate asserts each value sits inside its own cell. The History gate now waits
+    for the rendered Home decision and boot marker before its one real tap
+    instead of clicking while hydration was still running.
 - **2026-12-04 — UX2: Today leads Home and a planned strength start is one tap.**
   - The decision precedes the calendar; safety and live rest keep priority.
     Quick actions appear before secondary metrics and empty comparisons are

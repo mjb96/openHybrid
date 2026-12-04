@@ -1042,6 +1042,50 @@ try {
     });
     if (zoom.overflow) failures.push(`200% text: horizontal overflow — ${zoom.overflowers.join(' ; ')}`);
     if (zoom.actionsRight > zoom.vw + 1) failures.push(`200% text: header actions leave the viewport (${zoom.actionsRight}/${zoom.vw})`);
+    // Linux's wider system font pushed Endurance out of the 320px viewport
+    // while the same text happened to fit on macOS. Force the focus group to
+    // a narrower available width as well, so this regression is deterministic
+    // on either runner. Keep the real buttons and text size, not a mock.
+    const focusFit = await page.evaluate(() => {
+      const group = document.querySelector('#analytics-hub .pg-focus');
+      if (!(group instanceof HTMLElement)) return null;
+      group.style.maxWidth = '220px';
+      const bounds = group.getBoundingClientRect();
+      const buttons = [...group.querySelectorAll('button')];
+      const rows = new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top)));
+      return {
+        count: buttons.length,
+        wrapped: rows.size > 1,
+        clipped: buttons.some((button) => {
+          const rect = button.getBoundingClientRect();
+          return rect.left < bounds.left - 1 || rect.right > bounds.right + 1
+            || rect.height < 44 || button.scrollWidth > button.clientWidth + 1;
+        }),
+      };
+    });
+    if (!focusFit || focusFit.count !== 3 || !focusFit.wrapped || focusFit.clipped) {
+      failures.push(`200% text: training focus must wrap without clipping — ${JSON.stringify(focusFit)}`);
+    }
+    // The period totals row is four cells at 100% text. At 200% each value and
+    // label must stay inside its own cell: centring an over-wide value made
+    // "2,050 kg" and "Sessions" paint over the neighbouring cells on both
+    // macOS and Linux.
+    const summaryFit = await page.evaluate(() => {
+      const cells = [...document.querySelectorAll('#analytics-hub .pg-summary__cell')];
+      return {
+        count: cells.length,
+        overflowing: cells.flatMap((cell) => {
+          const box = cell.getBoundingClientRect();
+          return [...cell.querySelectorAll('b, span')].filter((el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.left < box.left - 1 || rect.right > box.right + 1;
+          }).map((el) => el.textContent.trim());
+        }),
+      };
+    });
+    if (summaryFit.count !== 4 || summaryFit.overflowing.length) {
+      failures.push(`200% text: period totals must stay inside their cells — ${JSON.stringify(summaryFit)}`);
+    }
     if (errors.length) failures.push(`200% text: browser errors: ${errors.join(' | ')}`);
     await context.close();
   }

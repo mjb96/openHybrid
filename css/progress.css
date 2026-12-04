@@ -483,7 +483,10 @@ html[data-theme="light"] .pg-state--error { background: color-mix(in srgb, var(-
    is named under the row instead of being counted as zero. */
 .pg-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* The track minimum is in em, so it grows with the athlete's text size: four
+     cells at 100% text become two wider pairs at 200% instead of each value
+     overlapping the cell beside it. */
+  grid-template-columns: repeat(auto-fit, minmax(4em, 1fr));
   gap: 4px;
   margin: 0 0 12px;
   padding: 8px 6px;
@@ -505,17 +508,22 @@ html[data-theme="light"] .pg-state--error { background: color-mix(in srgb, var(-
   font: inherit;
 }
 .pg-summary__cell b {
+  max-width: 100%;
   font-size: 0.86rem;
   font-weight: 800;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .pg-summary__cell span {
+  max-width: 100%;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  text-align: center;
+  overflow-wrap: anywhere;
   color: var(--text-secondary);
 }
 .pg-summary__cell--action { min-height: 44px; border-radius: 8px; cursor: pointer; }
@@ -582,12 +590,17 @@ html[data-theme="light"] .pg-muscle-meta { color: var(--text-3); }
    a 390px screen read as two competing navigations. */
 .pg-focus {
   display: flex;
-  gap: 18px;
+  /* Labels scale with the athlete's text preference and system font metrics.
+     Keep every choice reachable if they no longer fit on one line. */
+  flex-wrap: wrap;
+  gap: 6px 18px;
   margin: 12px 4px 0;
 }
 
 .pg-focus__chip {
   min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 0 0 4px;
   border: 0;
   border-bottom: 2px solid transparent;
