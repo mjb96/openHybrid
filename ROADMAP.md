@@ -37,11 +37,13 @@ for no-regression checks and bug fixes on existing behavior. See
    approved, bounded implementation specs; Codex reviews cross-cutting changes.
    Complete this with doc-link/contract tests and a reviewed handoff, not a new
    feature or UI rewrite.
-2. **Release confidence / known-risk check.** UX3 local full browser run had a
-   single legacy installed-PWA offline-launch timeout; two unchanged isolated
-   performance runs and both full GitHub browser aggregates passed. Treat it as
-   an observed intermittent, not a known reproducible regression or a solved root
-   cause; see the bounded diagnostic task in `HANDOFF.md`.
+2. **Release confidence / known-risk check — fixed locally, pending integration.**
+   The legacy installed-PWA offline launch is a real failure: the cached shell
+   loaded and the module graph aborted, and network-first modules could mix
+   releases. `opencode/r-pwa-diag` serves versioned modules from their own cache
+   and passes 40/40 launches, 8/8 update lifecycles and a full preflight. See
+   [HANDOFF.md](HANDOFF.md) and §26.8 of the canonical ledger; merge that branch
+   before re-running this branch's gate.
 3. **Real Android hardware gate (human/device, outstanding).** Existing
    [device checklist set](docs/IMPROVEMENT_ROADMAP.md#real-device-gate), native
    Back/keyboard, export/restore/mirror, offline cold launch/relaunch, GPS,

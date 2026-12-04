@@ -21,7 +21,7 @@ read shim, not a competing brief.
 | Last product feature head | `94c724f753497fb55aba2b63d1b13b345e68e798` (`codex/ux3-studio-recap`, now merged). Do not cherry-pick it again onto main. |
 | Documentation work | `codex/agent-handoff` — this documentation/test-guard slice, separate from the UX3 PR. The target base is the merged `e125ed8`. Read `git log -1` for the actual documentation commit (a document cannot predict its own commit hash). Local, not a claim of a second merged PR. |
 | Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. After deployment the root returned 200, live `js/session-recap.js` and `sw.js` exact SHA-256 matched `e125ed8` contents; the old bench press photo URL returned 404. |
-| Toolchain | Declared Node `>=20 <23`, use Node 20–22. GitHub runs Node 20. The local shell observed Node 24.16.0, outside the declared range; use supported Node on the next agent's machine. Do not alter `engines` to accommodate a local version. Android JDK 17 / Gradle 8.13 in CI. |
+| Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
 | Worktree | Documentation branch is the expected handoff workspace. At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
 
 Other local worktrees were observed but not edited or claimed clean:
@@ -121,67 +121,73 @@ agent-entrypoint, design-token/schema/Settings fact, relative-link and PR
 template contracts; staged-root tests assert internal Markdown/docs stay out of
 production. The active-workout Chromium check passed with fresh screenshots;
 each referenced visual was inspected. No app/runtime changes relative to the
-merged product baseline. The complete product browser inventory passed in the
-UX3 GitHub run; a separate docs-only full browser run/CI is not claimed and
-must be executed before a documentation PR is opened under the normal gate.
+merged product baseline.
+
+On 2026-12-05 the slice was re-verified on the supported Node 22.23.5 toolchain:
+`npm run verify` green (complete Node suite, no failures, smoke OK) and
+`npm run preflight` reported **66 of 67** browser checks passing in 665.7 s. The
+one failure is
+`scripts/performance-baseline.mjs` (legacy installed launch, offline) and it is
+identical to the UX3 observation, so the docs slice is not the cause and the
+gate must not be reported as green. The other two browser timeouts
+(`muscle-load`, `modal-accessibility`, 180 s ceiling) passed on the automatic
+retry and are treated as machine contention, not defects.
 
 | Item | Status / next owner |
 | --- | --- |
 | Agent workflow docs | This local slice: review exact file/links/guard tests, approve before publishing. No runtime/UI edits in this documentation branch. |
-| Installed legacy offline launch | Observed intermittent timeout locally once; no reproduction in two isolated runs and both CI aggregates green. Diagnostic below is the recommended first bounded OpenCode task; do not invent a fix. |
+| Installed legacy offline launch | **Fixed on `opencode/r-pwa-diag` (local, not merged).** Versioned modules are served from their own cache, so the cached shell can never mix releases and the offline launch hydrates. 40/40 launches and 8/8 update lifecycles green; full preflight green there. This docs branch predates the fix, so its own gate stays red until integration. |
 | Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | Earlier production CSP noise from an injected Web Analytics script (blocked by `script-src 'self'`); the Dec 5 plain HTTP fetch did not contain the beacon marker, so current dashboard status is unconfirmed. Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
 | Next UI/feature | Lead reviews the actual new flow and prioritises one measured friction point. New running/platform/feature expansion is not authorized. |
 
-### Recommended next OpenCode task — R-PWA-DIAG (proposed, not started)
+### R-PWA-FIX-1 — outcome (implemented 2026-12-05, not merged)
 
-**Objective:** determine whether the observed one-off legacy installed-PWA
-offline-launch timeout is repeatable. Protect the UX3 deployment and the
-previous installed-launch fix; gather actionable evidence for Codex. No feature
-work and no speculative cache rewrite.
+**Status:** fixed on `opencode/r-pwa-diag` in three local commits from `e125ed8`
+— regression test (`5ec1f60`), worker fix (`686bde4`), roadmap evidence
+(`cfd59d4`). Not pushed, merged or opened as a PR. The evidence and rejected
+alternatives are in [`docs/IMPROVEMENT_ROADMAP.md` §26.8](docs/IMPROVEMENT_ROADMAP.md).
 
-**Scope / non-goals:** isolated local staged-web test with authored fake data,
-unchanged manifest/worker first. No actual athlete storage, production settings,
-new analytics, styling, package upgrades, timeout increases or weakened checks.
-No product code change unless a concrete reproduced failure is agreed with
-the lead; do not mix other defects or movement-demo work into this task.
+**Selected solution:** a module listed in `REQUIRED_ASSETS` is immutable for its
+release, so it is served cache-first from the same `CACHE_NAME` as the shell and
+CSS. Modules outside the precache keep network-first plus the runtime cache. No
+dependency, schema, UI or storage change; `CACHE_NAME`, install/activate,
+`skipWaiting`, `clients.claim`, the canonical redirect and app identity are
+untouched. Updates still arrive because any asset edit changes the content hash
+in `CACHE_NAME`, so `sw.js` bytes change, the new worker installs atomically,
+claims the client and `js/sw-reload.js` reloads it.
 
-**Relevant files / owners:** `scripts/performance-baseline.mjs` (existing
-production-like canonical redirect and direct-file server),
-`scripts/browser-runtime.mjs`, `scripts/stage-web-root.mjs`, `manifest.json`,
-`sw.js` and `js/sw-reload.js`, existing PWA contracts in
-`docs/ENGINEERING_CONTRACTS.md`. Exact product baseline e125ed8, use approved
-handoff branch or latest merged docs after review. Start with `npm run verify`.
+**Rejected:** an isolated/cloned request for the network-first fetch (does not
+fix release consistency: the blocked-update assertion fails by construction);
+stale-while-revalidate (background revalidation writes next-release modules into
+the active versioned cache, producing a mixed graph on the next document); a
+`navigator.onLine` short-circuit (4/6 failures, and the worker still reports
+online under emulation; an explicitly rejected sole signal).
 
-**Required layout/interaction:** unchanged. Fresh install root, root boot after
-controller, existing `/index.html` shortcut resolves to canonical root on
-redirecting host; direct-file host keeps path. Both entry URLs display and
-hydrate normally online/offline without user action, and the same stored
-fictional weeks are intact. No extra screens, prompts or generic error copy.
+**Verification on the fix branch:** the repeated launch guard (five launches per
+run, both hydration markers) failed in every pre-fix run, including against the
+final harness, and passes 40/40 launches across eight runs. Update lifecycle
+8/8 — blocked update stays self-consistent, interrupted install keeps the working
+cache complete, offline remains usable, completed upgrade retires the old cache
+with training intact. `npm run preflight` green: all 67 browser checks (496.2 s)
+plus the full Node suite. Startup medians 114→104 ms first paint, 668→693 ms
+cold start, 320→325 ms open workout — within run-to-run variance, identical DOM
+and heap. No physical-device test was performed.
 
-**Technical / edge cases:** repeat unchanged `node scripts/performance-baseline.mjs --required`
-on supported Node, preferably three independent isolated runs; record context,
-response status/final URL, controller/cache name, JS/request failure and boot
-marker **if** a failure recurs. Preserve old computed app ID `/index.html`,
-manifest `./`, direct host behavior, real offline and installed update. Do not
-replace a real test with simulated DOM/programmatic success. If failure cannot
-be reproduced, report no reproduction and stop; a guessed "fix" is not progress.
-If repeatable, supply minimal reproduction and narrow candidate owner to Codex
-for approval before implementation.
+**Remaining risks:** a deploy that lands between a document load and the first
+worker install can still pair that document with the newer installed cache — the
+pre-existing update window, not made worse by this change. The exact reason
+Chromium cancelled the worker-served module is removed rather than explained.
+The upgrade guard drives the local fixture server, not a Cloudflare deployment.
 
-**Acceptance:** unchanged performance gate passes all its existing assertions
-on repeated runs or provides a precise repeatable failure trace; no known
-product behavior/verification gate weakened, no state loss. Document actual
-commands/results, environment/limitations and no-op where appropriate. Any
-approved fix subsequently requires unit/targeted browser tests plus full
-`npm run preflight` and all GitHub checks. Use
-[ACCEPTANCE_CRITERIA.md](ACCEPTANCE_CRITERIA.md) report format.
+**Integration order:** `opencode/r-pwa-diag` first (or together with this docs
+slice), then re-run preflight on the merged tree and the GitHub checks. This
+documentation branch alone is still red.
 
-This is deliberately a diagnostic, not permission to change UX. If the owner
-supplies a different approved task, implement that task's spec instead. When
-the device gate and this risk are addressed, Codex specifies the next smallest
-experience slice using measured friction, precise layout and explicit tests.
+This was a diagnostic, not permission to change UX. When the device gate and
+this risk are addressed, Codex specifies the next smallest experience slice
+using measured friction, precise layout and explicit tests.
 
 ## 6. Start and finish each handoff
 

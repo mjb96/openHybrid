@@ -2444,6 +2444,26 @@ path could also put a newer release's module beside the cached shell.
   - `performance-baseline.mjs` gains a repeated installed-launch guard when the
     fix is approved; HANDOFF and the delivery view record the open decision.
 
+
+- **2026-12-05 — Verify the agent-ready documentation slice on the supported toolchain.**
+  - The workstation now selects Node 22.23.5 (`node@22` keg-only, npm 10.9.9,
+    `npm ci` clean); the pre-existing system Node 24.16.0 stays installed and
+    untouched, and `engines` is unchanged.
+  - Static gate on this docs-only branch: `npm run verify` green (3,375 tests,
+    typecheck, generated precache up to date, workflow/theme guards, smoke). No
+    runtime, UI, schema or precache content changed relative to `e125ed8`.
+  - `npm run preflight` ran the complete 67-check inventory and **failed one**:
+    `scripts/performance-baseline.mjs`, "legacy launch (offline)" 30 s wait, in
+    665.7 s at concurrency 3. Isolated reruns of the unchanged gate failed 2 of
+    3. Manifest launch online/offline, legacy launch online and the direct
+    `index.html` host offline pass in every run.
+  - This is the UX3 intermittent, now frequent enough to block a green local
+    gate. The slice did not cause it (zero shipped-file changes) and no fix is
+    claimed. Two 180 s browser timeouts passed on automatic retry; treat them as
+    machine contention, not defects.
+  - Next: R-PWA-DIAG on `opencode/r-pwa-diag`; the documentation PR must state
+    the red local preflight rather than claim a green one.
+  - Superseded: the runtime fix merged in PR #468 (`4886f8b`); the rebased branch now runs the full green gate.
 - **2026-12-05 — Prepare an agent-ready repository for Codex lead / OpenCode implementation.**
   - Consolidate the identical long agent briefs: the short `AGENTS.md` is the
     sole entrypoint, with the detailed module/behaviour contracts in
@@ -2584,34 +2604,4 @@ path could also put a newer release's module beside the cached shell.
     `docs/screenshots/ux1-*`.
   - Next: owner review of UX1, then the real-device gym pass. UX2 only on the
     owner's direction.
-- **2026-12-02 — Navigation and repository consolidation.**
-  - The full crawl now reconstructs all 47 live origins via the actual
-    navigation controls, distinguishes Strength Stats and muscle/exercise
-    detail, maps managed sheet roots, and does not count disabled/unreachable
-    controls as successful taps. Required browser verification includes the
-    bounded origin check; it reached all 47 in 36.4s locally. The complete
-    local crawl returned 348 actual taps, zero classified defects, zero
-    unclickable controls and zero origin failures; 102 declared controls and
-    two disabled controls were not probed.
-  - Confirmed and fixed: the Home load-warning destination is named and gated;
-    Settings Back names the real previous page and uses per-document history
-    (fresh links return to Settings); Plans tab always returns to its index
-    while detail Back preserves Browse filters; successful import leaves
-    Settings closed over History. Browser checks cover the changed paths.
-  - **Hygiene:** removed the unreachable Plans cover-card and retired Hybrid
-    Score hero renderers, their unused CSS, stale Plans intents, one obsolete
-    touch-target exemption and unused helpers. The live text-first row carries
-    the escaping/facts tests; the score's compatibility detail and calculations
-    are retained. The first-party runtime graph has an explicit build/test-only
-    allowlist; no persistence, migration, Android bridge or legacy route
-    was deleted. Reconciled the entry docs instead of rewriting historical
-    audits, tightened theme ceilings and linked the existing device checklists.
-  - **Evidence:** `npm run verify` green on the consolidated tree; all 66
-    required browser checks passed in 687.5s at concurrency 2 (the existing
-    volume-guide check timed out once and passed on retry). The new required
-    origin gate passed in 44.5s within that run. The final CSS contrast rerun
-    measured 1,127 text runs across five themes with no findings; the offline
-    performance and tap-budget checks passed. Android hardware still requires
-    the device owner; no hardware result is claimed. Next: review/merge this
-    local branch and run the linked real-device gate before expanding features.
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 5 December 2026).
