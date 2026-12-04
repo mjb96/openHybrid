@@ -39,7 +39,7 @@
 //   it was plausible, and it was wrong.
 // =============================================================================
 import { createServer } from 'node:http';
-import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { resolveChromium, pinClock } from './browser-runtime.mjs';
@@ -51,6 +51,24 @@ if (!runtime) process.exit(required ? 1 : 0);
 const { chromium, executablePath } = runtime;
 // Exercise the actual deployed allowlist, not files the dev server can see.
 const ROOT = stageWebRoot(await mkdtemp(path.join(tmpdir(), 'openhybrid-perf-')));
+
+// A second, deliberately different release of the same app. Same file list, one
+// changed module and one changed cache name, so a real installed client can be
+// driven through an update: interrupted, retried and completed.
+const ROOT_NEXT = stageWebRoot(await mkdtemp(path.join(tmpdir(), 'openhybrid-perf-next-')));
+const NEXT_CACHE = 'openhybrid-upgrade-fixture-b';
+const NEXT_MARKER = 'PWA-UPGRADE-RELEASE-B';
+{
+  const datesPath = path.join(ROOT_NEXT, 'js', 'dates.js');
+  await writeFile(datesPath, `${await readFile(datesPath, 'utf8')}\n// ${NEXT_MARKER}\n`);
+  const swPath = path.join(ROOT_NEXT, 'sw.js');
+  const nextSw = (await readFile(swPath, 'utf8')).replace(/const CACHE_NAME = '[^']+';/, `const CACHE_NAME = '${NEXT_CACHE}';`);
+  await writeFile(swPath, nextSw);
+}
+let activeRoot = ROOT;
+let blockedPath = null;
+let blockedSwRequests = 0;
+let blockedAssetRequests = 0;
 
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
@@ -69,9 +87,16 @@ const server = createServer(async (req, res) => {
       res.end();
       return;
     }
+    if (blockedPath && url.pathname === blockedPath) {
+      if (blockedPath === '/sw.js') blockedSwRequests += 1;
+      else blockedAssetRequests += 1;
+      res.writeHead(503, { 'retry-after': '1' });
+      res.end('temporarily unavailable');
+      return;
+    }
     const rel = decodeURIComponent(url.pathname).replace(/^\//, '') || 'index.html';
-    const file = path.resolve(ROOT, rel);
-    if (!file.startsWith(`${ROOT}${path.sep}`) && file !== path.join(ROOT, 'index.html')) throw new Error('unsafe path');
+    const file = path.resolve(activeRoot, rel);
+    if (!file.startsWith(`${activeRoot}${path.sep}`) && file !== path.join(activeRoot, 'index.html')) throw new Error('unsafe path');
     const contents = await readFile(file);
     res.writeHead(200, { 'content-type': MIME[path.extname(rel)] || 'application/octet-stream' });
     res.end(contents);
@@ -153,6 +178,66 @@ const HEAVY = fixture(fiveYearsOfWeeks(), '4');
 
 const failures = [];
 const fail = (m) => { failures.push(m); console.error(`FAIL: ${m}`); };
+
+// The legacy offline launch hydrated the shell but aborted the module graph in
+// roughly one run in three, so one launch was never a reliable assertion.
+// Both markers must appear: the booted app API and a JS-rendered Home control.
+const LEGACY_OFFLINE_LAUNCH_REPEATS = 5;
+
+async function waitForHydration(page, timeout = 30000) {
+  await page.waitForFunction(
+    () => typeof window._hybridGetProgram === 'function'
+      && !!document.querySelector('#homePrimaryCta'), null, { timeout },
+  );
+}
+
+async function waitForSettledRegistration(page, timeout = 30000) {
+  const started = Date.now();
+  while (Date.now() - started < timeout) {
+    const state = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      return { installing: !!registration?.installing, waiting: !!registration?.waiting };
+    }).catch(() => ({ installing: true, waiting: true }));
+    if (!state.installing && !state.waiting) return;
+    await page.waitForTimeout(250);
+  }
+  throw new Error('the service-worker registration never settled');
+}
+
+async function waitForOldCacheRetired(page, oldCache, timeout = 15000) {
+  const started = Date.now();
+  let names = [];
+  while (Date.now() - started < timeout) {
+    names = await page.evaluate(() => caches.keys()).catch(() => names);
+    if (!names.includes(oldCache)) return names;
+    await page.waitForTimeout(250);
+  }
+  return names;
+}
+
+async function waitForUpgradedClient(page, timeout = 60000) {
+  const started = Date.now();
+  while (Date.now() - started < timeout) {
+    try {
+      const state = await page.evaluate(async (name) => {
+        const names = await caches.keys();
+        if (!names.includes(name)) return { pending: true };
+        const module = await (await fetch('./js/dates.js')).text();
+        return {
+          pending: false,
+          controlled: !!navigator.serviceWorker.controller,
+          caches: names,
+          newModule: module.includes('PWA-UPGRADE-RELEASE-B'),
+          hydrated: typeof window._hybridGetProgram === 'function'
+            && !!document.querySelector('#homePrimaryCta'),
+        };
+      }, NEXT_CACHE);
+      if (!state.pending && state.hydrated && state.newModule) return state;
+    } catch { /* the controllerchange reload is in flight */ }
+    await page.waitForTimeout(300);
+  }
+  throw new Error('the installed client never reached the new release');
+}
 
 const METRICS = () => {
   const nav = performance.getEntriesByType('navigation')[0] || {};
@@ -255,6 +340,9 @@ try {
   // through Cloudflare's redirect has Response.redirected === true and cannot
   // be returned directly by a service worker to a navigation request with
   // redirect mode 'manual'. Root-only offline reloads missed that failure.
+  //
+  // The legacy offline launch is repeated because it used to hydrate the cached
+  // shell and abort the module graph (net::ERR_ABORTED) in a third of runs.
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
     try {
@@ -263,7 +351,7 @@ try {
       const page = await ctx.newPage();
       await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
-      await page.waitForFunction(() => typeof window._hybridGetProgram === 'function');
+      await waitForHydration(page);
       const launch = await page.evaluate(async () => {
         const manifest = await fetch('./manifest.json').then((response) => response.json());
         return { start: new URL(manifest.start_url, location.href).href, legacyRedirected: (await caches.match('./index.html'))?.redirected };
@@ -274,18 +362,33 @@ try {
       const { appId } = await cdp.send('Page.getAppId');
       if (appId !== `${BASE}/index.html`) fail(`installed identity changed (${appId})`);
       const before = await page.evaluate(k => JSON.stringify(JSON.parse(localStorage.getItem(k)).weeks), STORAGE_KEY);
-      for (const isOffline of [false, true]) {
+
+      const steps = [
+        [false, launch.start, 'manifest launch (online)'],
+        [false, `${BASE}/index.html`, 'legacy launch (online)'],
+        [true, launch.start, 'manifest launch (offline)'],
+      ];
+      for (const [isOffline, entry, label] of steps) {
         await ctx.setOffline(isOffline);
-        for (const entry of [launch.start, `${BASE}/index.html`]) {
-          const label = `${entry.endsWith('index.html') ? 'legacy launch' : 'manifest launch'} (${isOffline ? 'offline' : 'online'})`;
-          try {
-            const response = await page.goto(entry, { waitUntil: 'domcontentloaded' });
-            await page.waitForFunction(() => typeof window._hybridGetProgram === 'function');
-            const after = await page.evaluate(k => ({ controlled: !!navigator.serviceWorker.controller, weeks: JSON.stringify(JSON.parse(localStorage.getItem(k)).weeks) }), STORAGE_KEY);
-            if (response?.status() !== 200 || page.url() !== `${BASE}/` || !after.controlled || after.weeks !== before) fail(`${label}: app shell, worker or local data changed`);
-            else console.log(`  ok · ${label} boots at the canonical root and retains training`);
-          } catch (error) { fail(`${label}: ${error.message}`); }
-        }
+        try {
+          const response = await page.goto(entry, { waitUntil: 'domcontentloaded' });
+          await waitForHydration(page);
+          const after = await page.evaluate(k => ({ controlled: !!navigator.serviceWorker.controller, weeks: JSON.stringify(JSON.parse(localStorage.getItem(k)).weeks) }), STORAGE_KEY);
+          if (response?.status() !== 200 || page.url() !== `${BASE}/` || !after.controlled || after.weeks !== before) fail(`${label}: app shell, worker or local data changed`);
+          else console.log(`  ok · ${label} boots at the canonical root and retains training`);
+        } catch (error) { fail(`${label}: ${error.message}`); }
+      }
+
+      await ctx.setOffline(true);
+      for (let attempt = 1; attempt <= LEGACY_OFFLINE_LAUNCH_REPEATS; attempt++) {
+        const label = `legacy launch (offline) ${attempt}/${LEGACY_OFFLINE_LAUNCH_REPEATS}`;
+        try {
+          const response = await page.goto(`${BASE}/index.html`, { waitUntil: 'domcontentloaded' });
+          await waitForHydration(page);
+          const after = await page.evaluate(k => ({ controlled: !!navigator.serviceWorker.controller, weeks: JSON.stringify(JSON.parse(localStorage.getItem(k)).weeks) }), STORAGE_KEY);
+          if (response?.status() !== 200 || page.url() !== `${BASE}/` || !after.controlled || after.weeks !== before) fail(`${label}: app shell, worker or local data changed`);
+          else console.log(`  ok · ${label} hydrates with both markers`);
+        } catch (error) { fail(`${label}: ${error.message}`); break; }
       }
     } finally { await ctx.close(); }
   }
@@ -308,6 +411,87 @@ try {
       if (redirected !== false || response?.status() !== 200 || page.url() !== `${BASE}/index.html`) fail('direct index.html hosting must retain its path and offline launch');
       else console.log('  ok · direct index.html host keeps its own path offline');
     } finally { await ctx.close(); }
+  }
+
+  // ---- Installed-client update lifecycle -----------------------------------
+  // A release is atomic: the shell and every module come from one versioned
+  // cache. A published release whose worker cannot be fetched must not leak its
+  // modules into the installed one, an interrupted install must keep the working
+  // cache, and the completed upgrade must preserve the athlete's training.
+  {
+    canonicalRedirect = true;
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
+    try {
+      await ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, JSON.stringify(LIGHT)]);
+      await ctx.addInitScript(pinClock, CLOCK);
+      const page = await ctx.newPage();
+      activeRoot = ROOT;
+      blockedPath = null;
+      await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
+      await waitForHydration(page);
+      const installedCaches = await page.evaluate(() => caches.keys());
+      const oldCache = installedCaches.find((name) => name.startsWith('openhybrid-v')) || installedCaches[0];
+      const seededWeeks = await page.evaluate(k => JSON.stringify(JSON.parse(localStorage.getItem(k)).weeks), STORAGE_KEY);
+
+      // Release B is published, but its worker cannot be fetched yet. A plain
+      // reload does not re-check the worker (the browser throttles update
+      // checks), so ask the registration explicitly and prove it was attempted.
+      activeRoot = ROOT_NEXT;
+      blockedPath = '/sw.js';
+      await page.evaluate(() => navigator.serviceWorker.getRegistration().then((registration) => registration?.update?.())).catch(() => {});
+      await waitForSettledRegistration(page);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForHydration(page);
+      const blocked = await page.evaluate(async (k) => ({
+        controlled: !!navigator.serviceWorker.controller,
+        module: await (await fetch('./js/dates.js')).text(),
+        caches: await caches.keys(),
+        weeks: JSON.stringify(JSON.parse(localStorage.getItem(k)).weeks),
+      }), STORAGE_KEY);
+      if (blocked.module.includes(NEXT_MARKER)) fail('a blocked update served a module from the new release beside the cached shell (mixed-version graph)');
+      else console.log('  ok · a blocked update keeps the installed release self-consistent');
+      if (!blocked.controlled || !blocked.caches.includes(oldCache)) fail('blocked update: the installed worker or its cache was lost');
+      if (blocked.weeks !== seededWeeks) fail('blocked update: stored training changed');
+      if (!blockedSwRequests) fail('blocked update: the update was never attempted, so consistency was not exercised');
+
+      // An interrupted install: one required asset is unavailable.
+      blockedPath = '/css/tokens.css';
+      await page.evaluate(() => navigator.serviceWorker.getRegistration().then((registration) => registration?.update?.()));
+      await waitForSettledRegistration(page);
+      const installedAssetSurvives = await page.evaluate(async (name) => {
+        const cache = await caches.open(name);
+        return Boolean(await cache.match('./index.html')) && Boolean(await cache.match('./js/dates.js'));
+      }, oldCache).catch(() => false);
+      if (!installedAssetSurvives) fail('an interrupted install damaged the working cache');
+      else console.log('  ok · an interrupted install keeps the working cache complete');
+      if (!blockedAssetRequests) fail('interrupted install: the failing asset was never requested, so the install was not exercised');
+
+      await ctx.setOffline(true);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForHydration(page);
+      await ctx.setOffline(false);
+      console.log('  ok · the installed app stays usable offline while an update is outstanding');
+
+      // The same client completes the update.
+      blockedPath = null;
+      await page.evaluate(() => navigator.serviceWorker.getRegistration().then((registration) => registration?.update?.()));
+      const upgraded = await waitForUpgradedClient(page);
+      const finalCaches = await waitForOldCacheRetired(page, oldCache);
+      const upgradedWeeks = await page.evaluate(k => JSON.stringify(JSON.parse(localStorage.getItem(k)).weeks), STORAGE_KEY);
+      if (!upgraded.controlled) fail('upgrade: the page is not controlled by a worker');
+      if (!upgraded.newModule) fail('upgrade: the new release did not serve its own module');
+      if (!finalCaches.includes(NEXT_CACHE)) fail('upgrade: the new versioned cache is missing');
+      if (finalCaches.includes(oldCache)) fail(`upgrade: the previous cache was not retired (${finalCaches.join(', ')})`);
+      if (upgradedWeeks !== seededWeeks) fail('upgrade: stored training changed');
+      if (upgraded.controlled && upgraded.newModule && finalCaches.includes(NEXT_CACHE) && !finalCaches.includes(oldCache) && upgradedWeeks === seededWeeks) {
+        console.log('  ok · installed client upgrades with consistent modules and intact training');
+      }
+    } finally {
+      activeRoot = ROOT;
+      blockedPath = null;
+      await ctx.close();
+    }
   }
 
   console.log('\n  ── asserted ──');
@@ -350,6 +534,7 @@ try {
   await browser.close();
   server.close();
   await rm(ROOT, { recursive: true, force: true });
+  await rm(ROOT_NEXT, { recursive: true, force: true });
 }
 
 if (failures.length) {

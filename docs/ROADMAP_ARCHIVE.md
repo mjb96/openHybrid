@@ -7506,3 +7506,61 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     Settings check passed on its automatic retry.
   - Next: EX2 (per-exercise detail), EX4 closeout, regenerate the complete
     tap-map audit, then run the Android/device check.
+
+- **2026-12-02 — EX2: a library row opens the lift’s own best, last performed and the route to Progress.**
+  - **The screen:** a library row now opens `#trainExerciseScreen`
+    (`train/exercise`, parent `train/library`), a pushed face reached by the new
+    `open-exercise-detail` intent. Back to Exercises repaints the list with its
+    search, filters and page intact and returns focus to the row that was
+    opened. The detail shows the all-time best working set and last performed
+    session from `buildExerciseDetailModel(..., { range: 'all' })` — the
+    Progress model, not a second PR rule — then a single **Open in Progress**
+    action into the existing `progress/exercise` drilldown.
+  - **Honest edges:** a rescued pre-catalogue `exerciseStatForName` maximum is
+    **Best estimated 1RM**, says its individual sets are not stored, and gets no
+    invented last date or dead Progress link. No history says "No completed sets
+    yet" (no `0 kg` best, no PR). An unreviewed catalogue entry says its form
+    guide is not reviewed yet and offers none; a custom name is sanitised, says
+    it has no catalogue guide, and still uses its exact-name history.
+  - **One badge, one boundary:** `js/exercises/pr-label.js` is now the only PR
+    badge for the library and the picker. It converts canonical kilograms before
+    naming the unit (a 100 kg maximum read "100lbs" at 2.2 lb/kg). The Progress
+    drilldown's top-set text is rounded at the display boundary, so a 100 kg set
+    reads `220.5lbs × 5`, not `220.46226218487757lbs × 5`.
+  - **Evidence:** `tests/exercise_library_detail_model.test.js` (best/last,
+    aliases, hold/carry, rescued best, lbs, custom, unreviewed),
+    `tests/exercise_library_detail_view.test.js` (empty/legacy/unreviewed
+    honesty, escaping, units, no duplicate facts), `tests/exercise_pr_label.test.js`
+    (one converted badge) and `scripts/exercise-detail-browser-check.mjs`
+    (stored history → Progress, Back + focus, empty/legacy/unreviewed states,
+    guide over detail, 320/390, 200% text, light/dark, 44px). `npm run verify`
+    passed and all 65 real-Chromium checks passed; two checks (home-today and
+    move-day) hit the 180 s ceiling and passed on retry — container contention,
+    not a product failure. Visual review covered the detail at 390 dark, 390/320
+    light, empty, legacy and 320 at 200%.
+  - Next: EX4 (closeout ratchets), regenerate the tap-map audit (its script now
+    recognises `train/exercise`), then the Android/device check.
+
+- **2026-12-02 — CI sharding (Phase 1), PR #459.**
+  - `scripts/lib/browser-check-inventory.mjs` owns the 65 browser checks,
+    their measured duration weights and timeout ceilings. Three independent
+    runners receive deterministic, balanced shards (797.6s / 790.9s / 796.9s
+    predicted check work). Static checks run once; the aggregate `Web verification`
+    gate validates coverage exactly once and requires every shard and static check to pass.
+  - **Measured on GitHub Actions:** PR #458's single web job (run `46809854915`)
+    was 18m 46s including setup. PR #459's run `46815079775` spans 7m 30s from
+    the first web job to aggregate completion (60% less elapsed time, 2.50× speedup).
+    Browser-only shard elapsed times: 396.7s (22 checks), 299.7s (21), and
+    334.4s (22); all passed at concurrency 2 with no timeout retry. The sum is
+    1,030.8s of browser runner time (not elapsed parallel wall clock).
+  - **Runner-time tradeoff:** the three browser jobs used 7m 16s, 5m 32s and
+    6m 7s including setup; static used 1m 37s and aggregate 11s. Their summed web
+    job time is 20m 43s, up 1m 57s (10.4%) from the former 18m 46s web job.
+    Adding Android gives 22m 39s versus the former 20m 50s for required
+    verification. These are measured job durations, not rounded billing data.
+  - The disabled GitHub Pages workflow is retired; Cloudflare still deploys the
+    staged web root. Android, Semgrep and signed release verification remain gated.
+    The private Semgrep scan and Cloudflare preview passed on the measured PR head.
+  - The final PR head (`be13018`, run `46816400319`) passed all required checks
+    again in 6m 34s web elapsed time. Squash-merged as `6c0a9d7`.
+  - Next: EX4 closeout and the complete tap-map audit.

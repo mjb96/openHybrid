@@ -496,13 +496,36 @@ async function pruneRuntimeCache(cache) {
   }
 }
 
-// Network-first for JS modules so bug fixes reach users immediately; fall back
-// to cache only when offline or the network stalls; re-throw if cache is empty.
+// JS delivery is split by ownership, not by guesswork:
+//  - A module in the versioned precache is immutable for that release. Serve it
+//    from the SAME cache as the shell/CSS, so a document can never mix releases.
+//    Fetching it network-first let a newer deploy's module run beside the
+//    cached shell, and a network-first attempt inside the worker also aborted
+//    the renderer's module fetch on some offline launches, leaving the cached
+//    shell unhydrated.
+//  - A module outside the precache (runtime-only) keeps network-first, with the
+//    runtime cache as its offline fallback.
+// Updates are unaffected: any asset edit changes the content hash in CACHE_NAME,
+// so sw.js bytes change, the new worker installs atomically, claims the client
+// and js/sw-reload.js reloads it onto the new release.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
   const isJSModule = url.pathname.startsWith('/js/') || url.pathname.endsWith('.js');
+  const isVersionedModule = isJSModule && !url.search && precachePaths().has(url.pathname);
+
+  if (isVersionedModule) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        // The install validates the whole required set before activating, so a
+        // missing entry means a damaged cache: prefer the network over failing.
+        return fetchWithTimeout(event.request);
+      })
+    );
+    return;
+  }
 
   if (isJSModule) {
     event.respondWith(
