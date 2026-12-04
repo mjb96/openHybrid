@@ -19,6 +19,17 @@ import { WEB_ROOT_ALLOWLIST } from '../scripts/stage-web-root.mjs';
 
 const SW_SRC = readFileSync(resolve(ROOT, 'sw.js'), 'utf8');
 
+test('installed launch uses the canonical root without changing the existing app ID', () => {
+  const manifest = JSON.parse(readFileSync(resolve(ROOT, 'manifest.json'), 'utf8'));
+  const origin = 'https://openhybrid.app/';
+  const manifestURL = new URL('manifest.json', origin);
+  const launch = new URL(manifest.start_url, manifestURL);
+  const oldAppId = new URL('index.html', manifestURL).href;
+  assert.equal(launch.href, origin);
+  assert.equal(new URL(manifest.id, launch.origin).href, oldAppId);
+  assert.equal(new URL(manifest.scope, manifestURL).href, origin);
+});
+
 // Pull the entries out of the REQUIRED_ASSETS array literal in sw.js.
 function requiredAssetsInSw() {
   const start = SW_SRC.indexOf('const REQUIRED_ASSETS = [');

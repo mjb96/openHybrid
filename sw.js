@@ -16,7 +16,7 @@
 // (a node --test), so a newly-added, offline-reachable module can never again
 // be silently omitted from the cache.
 // ==========================================
-const CACHE_NAME = 'openhybrid-v122-hb1929af1b291';
+const CACHE_NAME = 'openhybrid-v122-h2e37b5a4b05a';
 
 // GENERATED — do not hand-edit. Run: node scripts/gen-precache.mjs
 const REQUIRED_ASSETS = [
@@ -810,6 +810,21 @@ self.addEventListener('fetch', (event) => {
     // Cache-first for everything else (HTML, CSS, icons, fonts, approved assets).
     event.respondWith(
       caches.match(event.request).then((cachedResponse) => {
+        // Cloudflare canonicalizes index.html to the directory root.
+        // cache.addAll() follows that redirect, but Chromium rejects replaying
+        // its redirected Response to a navigation (redirect mode: manual).
+        // Repair only that cached redirect. Hosts serving index.html directly
+        // (including local/packaged asset hosts) retain their original path.
+        if (event.request.mode === 'navigate' && cachedResponse?.redirected) {
+          const legacy = new URL('./index.html', self.location.href);
+          const canonical = new URL('./', self.location.href);
+          const destination = new URL(cachedResponse.url);
+          if (url.origin === legacy.origin && url.pathname === legacy.pathname
+              && destination.origin === canonical.origin && destination.pathname === canonical.pathname) {
+            canonical.search = url.search;
+            return Response.redirect(canonical.href, 302);
+          }
+        }
         const fetchPromise = fetchWithTimeout(event.request).then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic'
             && !new URL(event.request.url).search) {

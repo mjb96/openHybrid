@@ -47,7 +47,8 @@ the scheduled scan reports the full baseline.
 | 4 | UX0: deterministic synthetic training history for repeatable browser work | Complete locally — `scripts/lib/synthetic-athlete.mjs` + `tests/synthetic_athlete.test.js`; progression, PRs, bodyweight and hybrid days are asserted |
 | 5 | UX1: active strength workout experience | PR #461 integrated (`39c73b5`); corrective pass merged in PR #462 (`05bae31`). Android device pass remains outstanding. |
 | 6 | UX2: Home decision and one-tap start | PR #463 merged (`24fe240`); all 67 required browser checks green; see §26.4. |
-| 7 | Studio: shared visual system and full-workout disclosure | Owner approved the direction; all 67 required browser checks green; see §26.5. |
+| 7 | Studio: shared visual system and full-workout disclosure | PR #465 merged (`4dbef0e`); production verified; owner approved the direction. |
+| 7a | Installed PWA launch | Fix locally verified — both launch URLs online/offline and an old-install upgrade; all 67 browser checks passed. |
 | 8 | Movement demos: replace the existing form-guide presentation | Owner direction confirmed; choose a rights-cleared motion source before adding media. |
 
 
@@ -2328,7 +2329,34 @@ and light mode remain supported. Shared appearance lives in
   never copy openGym's separately licensed artwork. The Studio/Home PR does
   not contain an unlicensed or unreviewed replacement.
 
+### 26.6 Installed PWA launch — canonical root and legacy shortcut
+
+The owner reported the installed PWA could not reach the site while the web
+root loaded. Reproduced against production with a real controlling Chromium
+service worker: `/index.html` redirects to `/` on Cloudflare; the cached
+response is redirected, and replaying it to a navigation with manual redirect
+mode causes `net::ERR_FAILED` both online and offline. The original manifest
+launch was exactly `/index.html`. The manifest now launches `./` and declares
+the old computed Chrome app ID, `/index.html`. The worker explicitly redirects
+legacy navigations only when the cached response followed the host's canonical
+redirect; direct and bundled hosts keep their original path. The performance gate emulates the
+production redirect and checks both launch URLs online/offline, retained local
+training and unchanged computed Chromium app identity.
+
 ## 23. Session log
+- **2026-12-04 — Installed PWA launch fails while the web root works.**
+  - Reproduced production's exact install URL failure on Chromium, both online
+    and offline. Cloudflare redirects `/index.html` to `/`; the precache held
+    a followed redirect that a navigation cannot replay.
+  - New manifest launch is `./`; the explicit `/index.html` ID preserves the
+    previously computed app identity. Only the redirected legacy response is
+    repaired by the worker; direct asset hosts keep their path.
+  - The performance gate now tests both launches with a production-like
+    redirect, online and offline, and direct-file hosting. An isolated old-to-new
+    worker upgrade reproduced the original failure, updated from the web root,
+    and repaired the existing shortcut without changing saved training.
+  - Full local `npm run preflight` passed (all 67 browser checks in 475.8s;
+    one successful timeout retry).
 - **2026-12-04 — Studio: carry the selected reference into the actual app.**
   - A shared appearance layer and semantic action pair replace visual gradients,
     heavy cards and legacy chrome. Home leads with the workout, a single Start,
@@ -2558,31 +2586,4 @@ and light mode remain supported. Shared appearance lives in
     Settings check passed on its automatic retry.
   - Next: EX2 (per-exercise detail), EX4 closeout, regenerate the complete
     tap-map audit, then run the Android/device check.
-- **2026-12-01 — The backup that said "failed validation" now imports, and says why when it cannot.**
-  - **Report:** a real device import ended in "File structure failed validation."
-    — the refusal path in `validateImport`, before anything was written.
-  - **Cause:** the validator refused the WHOLE file for any record-level shape
-    problem (`bad-week`, `bad-program`, `bad-bodyweight`, `bad-routines`,
-    `bad-settings`, `empty-weeks`), and `importReasonMessage` named none of them.
-    A legitimate older backup was therefore both rejected and undiagnosable —
-    the opposite of §0's "map missing fields to sensible defaults rather than
-    rejecting the file".
-  - **Fix:** the two jobs are now separate. REFUSE only what cannot be a backup
-    or must never be adopted — non-object, reserved `__proto__` key, no
-    `currentWeek`, no `weeks` map, newer schema, oversize. REPAIR everything
-    else record by record (`repairImportedState`): a non-object week, a day that
-    is not a lift map, a lift whose sets are not a list, a non-object set, a
-    non-list `runSessions` day, a notes/gymStats map written as a string, a
-    program with no days, a collection written as an object, an undated
-    weigh-in, `settings` as an array. Every drop is counted as `failed`, listed
-    in the downloadable error log, and the readable rest imports.
-  - **Also:** an empty `weeks` map is a valid state (a fresh device's export) and
-    is no longer "unrecognised"; `importReasonMessage` names each remaining
-    refusal in plain English instead of one generic sentence.
-  - **Evidence:** `npm run verify` green (3,250 tests); the import browser check
-    gained a legacy-shape case — a string-set lift, string `notes`, string
-    `runSessions`, an undated weigh-in and non-list collections — proving the
-    readable records import while the unreadable ones are reported. Full browser
-    suite green (64/64).
-
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 4 December 2026).
