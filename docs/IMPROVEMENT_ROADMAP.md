@@ -51,6 +51,7 @@ the scheduled scan reports the full baseline.
 | 7a | Installed PWA launch | PR #466 merged (`9a197a4`); owner confirmed the installed PWA works. |
 | 8 | UX3: Studio finish and progression | Complete locally — real Finish → receipt → exact History tested; every required browser check passed (see §26.7). |
 | 9 | Movement demos | Retired the former 284 photos and two-frame animation in UX3; written technique remains. Choose a rights-cleared motion source before adding new media. |
+| 10 | R-PWA-FIX-1: reliable installed launch without mixed releases | Implemented on `opencode/r-pwa-diag` (local, not merged) — repeated launch guard 40/40, update lifecycle 8/8, full preflight green. |
 
 
 **Hygiene gate:** inventory candidates before removing anything; prove each has
@@ -2369,7 +2370,76 @@ Local verification: static verification passed. The full browser run passed
 performance gate passed twice in isolation, including both launch URLs and
 retained offline training. Merge remains gated by the complete GitHub check.
 
+### 26.8 R-PWA-FIX-1 — versioned modules come from their own release
+
+**Fixed on `opencode/r-pwa-diag` (local, not merged).** The "one-off" legacy
+installed-launch timeout was a real product failure: the cached shell loaded and
+the ES-module graph aborted, so the app never hydrated. The same network-first
+path could also put a newer release's module beside the cached shell.
+
+- **Symptom:** 31–42% of `performance-baseline.mjs` runs failed "legacy launch
+  (offline)" (5/16 unchanged, 21/50 instrumented), always with the static shell:
+  no `#homePrimaryCta`, 1,451 instead of 2,168 characters of text, the boot
+  marker still undefined after 90 s.
+- **Cause:** the worker fetched every `/js/` module network-first. On some
+  offline launches the renderer cancelled one module with `net::ERR_ABORTED`
+  although the worker had already answered it from cache (348 requests → 348
+  network failures → 348 cache hits), and one failed module aborts the whole
+  graph. The same path wrote a new deploy's module into the active versioned
+  cache.
+- **Selected fix:** a module listed in `REQUIRED_ASSETS` is immutable for its
+  release, so it is served cache-first from the same `CACHE_NAME` as the shell
+  and CSS. Modules outside the precache keep network-first plus the runtime
+  cache. No new dependency, storage or schema; `CACHE_NAME`, install/activate,
+  `skipWaiting`, `clients.claim`, the canonical redirect and app identity are
+  untouched. Updates still arrive because any asset edit changes the content
+  hash in `CACHE_NAME`, so `sw.js` bytes change, the new worker installs
+  atomically, claims the client and `js/sw-reload.js` reloads it.
+- **Rejected:** an isolated/cloned request for the network-first fetch does not
+  fix release consistency — the blocked-update assertion fails by construction,
+  because the network copy is the next release. Stale-while-revalidate writes
+  next-release modules into the active versioned cache, producing a mixed graph
+  on the following document. A `navigator.onLine` short-circuit measured 4/6
+  failures (the worker still reports online under emulation) and is an
+  explicitly rejected sole signal.
+- **Verification:** the repeated launch guard (five launches per run, both
+  hydration markers) failed in every pre-fix run and passes **40/40 launches**
+  across eight post-fix runs. The update-lifecycle assertions pass 8/8: a
+  blocked update keeps the installed release self-consistent, an interrupted
+  install keeps the working cache complete, the app stays usable offline while
+  an update is outstanding, and the completed upgrade retires the previous cache
+  with training intact. Full `npm run preflight` green — all 67 browser checks
+  (496.2 s) and the complete Node suite. Startup medians moved 114→104 ms first
+  paint, 668→693 ms cold start, 320→325 ms open workout: within run-to-run
+  variance, with identical DOM and heap.
+
 ## 23. Session log
+## 23. Session log
+- **2026-12-05 — R-PWA-FIX-1: versioned modules are served from their own release.**
+  - Regression test first: the legacy offline launch is repeated five times and
+    must expose both hydration markers; the same gate drives a blocked update,
+    an interrupted install and a completed upgrade. It failed in every pre-fix
+    run, including the mixed-release assertion.
+  - The worker served every module from cache (348/348) while the renderer
+    cancelled one, and it could also serve the next release's module beside the
+    cached shell. Precached modules now come from their own versioned cache;
+    runtime-only modules keep network-first.
+  - Rejected: an isolated network-first request, stale-while-revalidate and a
+    `navigator.onLine` short-circuit, all for release-consistency or measured
+    reliability reasons.
+  - Evidence: 40/40 launches and 8/8 update lifecycles green; full preflight
+    green (67 checks, 496.2 s); no dependency, schema, UI or startup regression.
+
+- **2026-12-05 — R-PWA-DIAG: the legacy offline launch is a real module-graph failure.**
+  - Reproduced at ~31–37% on the unchanged harness; the failing page is the
+    unhydrated static shell, not merely a missing boot marker.
+  - The worker serves every module from cache (348/348 hits) while the renderer
+    cancels one module with `net::ERR_ABORTED`; the whole graph then fails.
+  - Cache-first module delivery removes it (0/14); network-first reproduces it.
+    Proposed remediation is stale-while-revalidate for `/js/`; no fix is
+    shipped and no threshold was changed.
+  - `performance-baseline.mjs` gains a repeated installed-launch guard when the
+    fix is approved; HANDOFF and the delivery view record the open decision.
 - **2026-12-05 — UX3: a Studio workout receipt and retirement of old exercise media.**
   - Actual Finish shows the saved workout's name, record values, performed
     sets, previous work, prescribed next-time target, and next scheduled day.
@@ -2542,60 +2612,4 @@ retained offline training. Merge remains gated by the complete GitHub check.
     explicit N1 backlog, not claimed coverage.
   - Next: navigation coverage/fixes, then dead code and documentation hygiene
     as its own gated pass, followed by real Android device testing.
-- **2026-12-02 — CI sharding (Phase 1), PR #459.**
-  - `scripts/lib/browser-check-inventory.mjs` owns the 65 browser checks,
-    their measured duration weights and timeout ceilings. Three independent
-    runners receive deterministic, balanced shards (797.6s / 790.9s / 796.9s
-    predicted check work). Static checks run once; the aggregate `Web verification`
-    gate validates coverage exactly once and requires every shard and static check to pass.
-  - **Measured on GitHub Actions:** PR #458's single web job (run `46809854915`)
-    was 18m 46s including setup. PR #459's run `46815079775` spans 7m 30s from
-    the first web job to aggregate completion (60% less elapsed time, 2.50× speedup).
-    Browser-only shard elapsed times: 396.7s (22 checks), 299.7s (21), and
-    334.4s (22); all passed at concurrency 2 with no timeout retry. The sum is
-    1,030.8s of browser runner time (not elapsed parallel wall clock).
-  - **Runner-time tradeoff:** the three browser jobs used 7m 16s, 5m 32s and
-    6m 7s including setup; static used 1m 37s and aggregate 11s. Their summed web
-    job time is 20m 43s, up 1m 57s (10.4%) from the former 18m 46s web job.
-    Adding Android gives 22m 39s versus the former 20m 50s for required
-    verification. These are measured job durations, not rounded billing data.
-  - The disabled GitHub Pages workflow is retired; Cloudflare still deploys the
-    staged web root. Android, Semgrep and signed release verification remain gated.
-    The private Semgrep scan and Cloudflare preview passed on the measured PR head.
-  - The final PR head (`be13018`, run `46816400319`) passed all required checks
-    again in 6m 34s web elapsed time. Squash-merged as `6c0a9d7`.
-  - Next: EX4 closeout and the complete tap-map audit.
-- **2026-12-02 — EX2: a library row opens the lift’s own best, last performed and the route to Progress.**
-  - **The screen:** a library row now opens `#trainExerciseScreen`
-    (`train/exercise`, parent `train/library`), a pushed face reached by the new
-    `open-exercise-detail` intent. Back to Exercises repaints the list with its
-    search, filters and page intact and returns focus to the row that was
-    opened. The detail shows the all-time best working set and last performed
-    session from `buildExerciseDetailModel(..., { range: 'all' })` — the
-    Progress model, not a second PR rule — then a single **Open in Progress**
-    action into the existing `progress/exercise` drilldown.
-  - **Honest edges:** a rescued pre-catalogue `exerciseStatForName` maximum is
-    **Best estimated 1RM**, says its individual sets are not stored, and gets no
-    invented last date or dead Progress link. No history says "No completed sets
-    yet" (no `0 kg` best, no PR). An unreviewed catalogue entry says its form
-    guide is not reviewed yet and offers none; a custom name is sanitised, says
-    it has no catalogue guide, and still uses its exact-name history.
-  - **One badge, one boundary:** `js/exercises/pr-label.js` is now the only PR
-    badge for the library and the picker. It converts canonical kilograms before
-    naming the unit (a 100 kg maximum read "100lbs" at 2.2 lb/kg). The Progress
-    drilldown's top-set text is rounded at the display boundary, so a 100 kg set
-    reads `220.5lbs × 5`, not `220.46226218487757lbs × 5`.
-  - **Evidence:** `tests/exercise_library_detail_model.test.js` (best/last,
-    aliases, hold/carry, rescued best, lbs, custom, unreviewed),
-    `tests/exercise_library_detail_view.test.js` (empty/legacy/unreviewed
-    honesty, escaping, units, no duplicate facts), `tests/exercise_pr_label.test.js`
-    (one converted badge) and `scripts/exercise-detail-browser-check.mjs`
-    (stored history → Progress, Back + focus, empty/legacy/unreviewed states,
-    guide over detail, 320/390, 200% text, light/dark, 44px). `npm run verify`
-    passed and all 65 real-Chromium checks passed; two checks (home-today and
-    move-day) hit the 180 s ceiling and passed on retry — container contention,
-    not a product failure. Visual review covered the detail at 390 dark, 390/320
-    light, empty, legacy and 320 at 200%.
-  - Next: EX4 (closeout ratchets), regenerate the tap-map audit (its script now
-    recognises `train/exercise`), then the Android/device check.
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 5 December 2026).
