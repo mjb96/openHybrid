@@ -205,7 +205,7 @@ test('only a fresh ready day collapses; states with a warning or a result stay o
   }
 });
 
-test('the ready card collapses to one compact row without hiding its primary action', () => {
+test('the ready card keeps a compact workout list and its primary action', () => {
   const card = buildTodayCardModel({
     state: state(), program: PROGRAM, model, now: MONDAY, tz: DISPLAY_TZ,
   });
@@ -214,7 +214,7 @@ test('the ready card collapses to one compact row without hiding its primary act
   assert.match(html, /is-collapsed/);
   assert.match(html, /data-action="toggle-today-card"/);
   assert.match(html, /aria-expanded="false"/);
-  assert.match(html, /aria-controls="homeTodayCardDetail"/);
+  assert.match(html, /aria-controls="homeTodayWorkoutList homeTodayCardDetail"/);
   assert.equal((html.match(/id="homePrimaryCta"/g) || []).length, 1);
   assert.match(html, /id="homeTodayCardDetail"/);
 });
@@ -333,7 +333,28 @@ test('a ready card previews the planned lifts with target and last time', () => 
   assert.match(html, /Bench Press/);
   assert.match(html, /2×5/);
   assert.match(html, /last 100 kg × 5/);
-  assert.match(html, /today-card__preview-compact/);
+  assert.match(html, /id="homeTodayWorkoutList"/);
+  assert.doesNotMatch(html, /today-card__show-all"/);
+});
+
+test('a longer workout renders one complete ordered list and a discoverable disclosure', () => {
+  const names = ['Bench Press', 'Incline Dumbbell Press', 'Cable Fly', 'Overhead Press', 'Lateral Raise', 'Triceps Pushdown'];
+  const program = { ...PROGRAM, days: { ...PROGRAM.days, mon: { ...PROGRAM.days.mon, lifts: names } },
+    prescriptions: { mon: { 'Triceps Pushdown': { sets: 3, reps: 12 } } } };
+  const card = buildTodayCardModel({ state: state(), program, model, now: MONDAY, tz: DISPLAY_TZ });
+  assert.deepEqual(card.preview.map((item) => item.name), names);
+  for (const expanded of [false, true]) {
+    const html = todayCardHTML(card, { expanded });
+    const list = html.match(/<ol[^>]*id="homeTodayWorkoutList"[^>]*>(.*?)<\/ol>/s)?.[1] || '';
+    assert.deepEqual([...list.matchAll(/class="today-card__preview-name">([^<]+)/g)].map((m) => m[1]), names);
+    assert.equal((list.match(/today-card__preview-row--more/g) || []).length, 3);
+    assert.match(list, /Triceps Pushdown<\/span> <span class="today-card__preview-target">3×12/);
+    assert.match(html, new RegExp(`class="today-card__show-all"[^>]+aria-expanded="${expanded}"`));
+    assert.match(html, /Show all 6 exercises/);
+    assert.match(html, /Show fewer exercises/);
+    assert.equal((html.match(/id="homePrimaryCta"/g) || []).length, 1);
+    assert.equal((html.match(/id="homeTodayWorkoutList"/g) || []).length, 1);
+  }
 });
 
 test('a day whose plan moved away is rest, not the old weekday plan', () => {

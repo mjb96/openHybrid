@@ -47,7 +47,8 @@ the scheduled scan reports the full baseline.
 | 4 | UX0: deterministic synthetic training history for repeatable browser work | Complete locally — `scripts/lib/synthetic-athlete.mjs` + `tests/synthetic_athlete.test.js`; progression, PRs, bodyweight and hybrid days are asserted |
 | 5 | UX1: active strength workout experience | PR #461 integrated (`39c73b5`); corrective pass merged in PR #462 (`05bae31`). Android device pass remains outstanding. |
 | 6 | UX2: Home decision and one-tap start | PR #463 merged (`24fe240`); all 67 required browser checks green; see §26.4. |
-| 7 | Studio: shared visual system | Locally verified — all 67 required browser checks green; owner review pending; see §26.5. |
+| 7 | Studio: shared visual system and full-workout disclosure | Owner approved the direction; all 67 required browser checks green; see §26.5. |
+| 8 | Movement demos: replace the existing form-guide presentation | Owner direction confirmed; choose a rights-cleared motion source before adding media. |
 
 
 **Hygiene gate:** inventory candidates before removing anything; prove each has
@@ -2301,6 +2302,19 @@ and light mode remain supported. Shared appearance lives in
   matches the contrast-checked ramp. Final `npm run preflight` passed: every
   required browser check, 443.0s with no timeout retries. Owner review and
   the existing Android hardware gate remain outstanding.
+- Owner follow-up: Home must never stop at three exercises. The compact view
+  remains three numbered rows; “Show all N exercises” expands the single
+  complete list in place, including prescribed targets and available last-time
+  results. The heading and today's date cell stay synchronized with the
+  disclosure. No training data or navigation changes. See the actual local
+  captures `docs/screenshots/studio-light-full-workout-collapsed.png` and
+  `docs/screenshots/studio-light-full-workout-expanded.png`. The full repeat
+  of `npm run preflight` passed: all required browser checks in 509.5s,
+  with one successful timeout retry.
+- Next owner direction: replace the old photographic form-guide presentation
+  with a compact looping movement demo. Select a rights-cleared source first;
+  never copy openGym's separately licensed artwork. The Studio/Home PR does
+  not contain an unlicensed or unreviewed replacement.
 
 ## 23. Session log
 - **2026-12-04 — Studio: carry the selected reference into the actual app.**

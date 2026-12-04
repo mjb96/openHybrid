@@ -2755,18 +2755,8 @@ button.today-card__readiness:active { transform: scale(.995); }
   font-size: .68rem;
   font-variant-numeric: tabular-nums;
 }
-.today-card__preview-compact {
-  display: none;
-  margin: 5px 0 0;
-  color: var(--text-muted);
-  font-size: .7rem;
-  line-height: 1.35;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.today-card.is-collapsed .today-card__preview-compact { display: block; }
-.today-card.is-collapsed .today-card__preview { display: none; }
+.today-card.is-collapsed .today-card__preview-row--more,
+.today-card.is-collapsed .today-card__preview-last { display: none; }
 .today-card__offline {
   display: flex;
   align-items: center;
@@ -2872,7 +2862,8 @@ html[data-theme="light"] .home-week .home-insight { background: transparent; }
   transform: rotate(45deg);
   transition: transform .18s ease, margin .18s ease;
 }
-.today-card__toggle[aria-expanded="true"] .today-card__chevron {
+.today-card__toggle[aria-expanded="true"] .today-card__chevron,
+.today-card__show-all[aria-expanded="true"] .today-card__chevron {
   margin: 4px 3px 0 0;
   transform: rotate(225deg);
 }
@@ -2881,11 +2872,6 @@ html[data-theme="light"] .home-week .home-insight { background: transparent; }
    beside the action. The primary remains full width on every screen size. */
 .today-card.is-collapsed .today-card__head { min-width: 0; }
 .today-card.is-collapsed .today-card__meta { margin-top: 2px; }
-.today-card.is-collapsed .today-card__preview-compact {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-}
 .today-card.is-collapsed .today-card__detail,
 .today-card.is-collapsed .today-card__secondary { display: none; }
 

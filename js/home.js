@@ -532,10 +532,11 @@ function _setTodayCardExpanded(expanded) {
   if (!card) return false;
   _todayCardExpanded = !!expanded;
   card.classList.toggle('is-collapsed', !_todayCardExpanded);
-  const toggle = card.querySelector('[data-action="toggle-today-card"]');
-  if (toggle) {
+  for (const toggle of card.querySelectorAll('[data-action="toggle-today-card"]')) {
     toggle.setAttribute('aria-expanded', String(_todayCardExpanded));
-    toggle.setAttribute('aria-label', `${_todayCardExpanded ? 'Hide' : 'Show'} workout details`);
+    if (toggle.classList.contains('today-card__toggle')) {
+      toggle.setAttribute('aria-label', `${_todayCardExpanded ? 'Hide' : 'Show'} workout details`);
+    }
   }
   document.querySelector('.home-week-day.is-today')
     ?.setAttribute('aria-expanded', String(_todayCardExpanded));
@@ -551,7 +552,7 @@ function _syncTodayCardToggle(card, expanded) {
   if (!cell) return;
   if (isTodayCardCollapsible(card)) {
     cell.setAttribute('aria-expanded', String(expanded));
-    cell.setAttribute('aria-controls', 'homeTodayCardDetail');
+    cell.setAttribute('aria-controls', card.preview?.length ? 'homeTodayWorkoutList homeTodayCardDetail' : 'homeTodayCardDetail');
   } else {
     cell.removeAttribute('aria-expanded');
     cell.removeAttribute('aria-controls');

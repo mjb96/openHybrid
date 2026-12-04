@@ -169,15 +169,26 @@ html[data-theme="light"] .active-prog-continue-btn:not(.active-prog-continue-btn
 .today-card__primary { min-height: 51px; border-radius: var(--radius-md); font-size: 0.95rem; font-weight: 650; }
 #homePrimaryCta.btn-green { display: flex; align-items: center; justify-content: space-between; text-align: left; }
 #homePrimaryCta.btn-green::after { content: '→'; font-size: 1.15em; line-height: 1; }
-.today-card__preview-compact { margin: 12px 0 0; font-size: 0.81rem; }
-.today-card__compact-row {
+.today-card__preview--workout { margin: 12px 0 0; gap: 0; }
+.today-card__preview--workout .today-card__preview-row {
   display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; align-items: baseline; gap: 8px;
-  padding: 7px 0; border-top: 1px solid var(--divider); color: var(--text-2);
+  padding: 7px 0; border-top: 1px solid var(--divider); color: var(--text-2); font-size: 0.81rem;
 }
-.today-card__compact-row > strong { color: var(--text-primary); font-weight: 600; overflow-wrap: anywhere; }
-.today-card__compact-row > span { font-variant-numeric: tabular-nums; }
-.today-card__compact-num { font-size: 0.72rem; color: var(--text-3); }
-.today-card__compact-more { display: block; font-size: 0.75rem; padding-top: 4px; }
+.today-card__preview--workout .today-card__preview-name { color: var(--text-primary); font-weight: 600; }
+.today-card__preview--workout .today-card__preview-target { text-align: end; overflow-wrap: anywhere; }
+.today-card__preview-num { font-size: 0.72rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.today-card__preview--workout .today-card__preview-last { grid-column: 2 / -1; }
+.today-card.is-collapsed .today-card__preview--workout .today-card__preview-row--more { display: none; }
+.today-card__show-all {
+  width: 100%; min-height: 44px; padding: 8px 5px 8px 0; display: flex;
+  align-items: center; justify-content: space-between; gap: 8px;
+  background: transparent; border: 0; border-top: 1px solid var(--divider);
+  color: var(--accent-text); font: inherit; font-size: 0.81rem; font-weight: 650;
+  text-align: start; cursor: pointer;
+}
+.today-card__show-all .today-card__chevron { flex: 0 0 8px; }
+.today-card__show-all[aria-expanded="false"] .today-card__show-less-label,
+.today-card__show-all[aria-expanded="true"] .today-card__show-all-label { display: none; }
 .today-card__readiness { border: 0; border-radius: var(--radius-sm); background: var(--surface-2); }
 .home-week__rail { padding: 13px 0 10px; }
 .home-week__eyebrow, .home-insight__eyebrow, .home-week-day__name {

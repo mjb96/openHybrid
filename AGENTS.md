@@ -677,7 +677,8 @@ server works.
   The Studio header pairs the wordmark and full calendar date with quiet
   program context. A fresh `ready` day collapses the optional Today detail
   but KEEPS the 48px `#homePrimaryCta` above the preview and calendar; tapping today's date cell or the heading
-  expands the guidance, and `isTodayCardCollapsible` keeps in-progress/
+  expands the full workout and guidance; longer workouts also get an explicit
+  44px “Show all N exercises” control. `isTodayCardCollapsible` keeps in-progress/
   completed/rest/no-plan/unresolved states fully open. Browsing a different
   date or past week moves the same rail before that recap, in DOM/focus order.
   A fresh strength Start uses `startHomeWorkout` in `app.js` to open the correct
@@ -696,9 +697,12 @@ server works.
   module is on; with the module off it still states the day's read. Guidance is
   advice only and never repeats the number, so the figure has one owner (HM7) —
   the collapsed card used to hide the score inside the detail block. The ready
-  card previews up to three lifts with the same target and last-time numbers the
-  cockpit resolves through `workout/session-preview.js` (shared with Train), the
-  compact preview shows numbered exercise/target rows, and the meta ends with the exact size
+  card renders ONE ordered list of all planned lifts with the same target and
+  last-time numbers the cockpit resolves through `workout/session-preview.js`
+  (shared with Train). The collapsed list shows the first three numbered rows;
+  opening the full workout reveals every row and available last-time result,
+  and the heading, list disclosure and today cell share one expansion state.
+  The meta ends with the exact size
   (`6 lifts · 18 sets`, summed from the same `liftTarget`; lifts only, never an
   invented duration). The rail prints **Next up: <date> · <title>**
   (`strip.nextPlanned`, the first planned date AFTER today) or an honest "no

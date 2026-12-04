@@ -450,9 +450,11 @@ function previewLast(item, unit) {
 }
 
 function previewListHTML(card) {
-  return (card.preview || []).slice(0, 3).map((item) => {
+  // One ordered list owns both the compact glimpse and the full workout.
+  // Only presentation hides rows 4+; the model never truncates the session.
+  return (card.preview || []).map((item, index) => {
     const last = previewLast(item, card.weightUnit);
-    return `<li class="today-card__preview-row"><span class="today-card__preview-name">${esc(item.name)}</span><span class="today-card__preview-target">${esc(previewTarget(item))}</span>${last ? `<span class="today-card__preview-last">${esc(last)}</span>` : ''}</li>`;
+    return `<li class="today-card__preview-row${index >= 3 ? ' today-card__preview-row--more' : ''}"><span class="today-card__preview-num" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span> <span class="today-card__preview-name">${esc(item.name)}</span> <span class="today-card__preview-target">${esc(previewTarget(item))}</span>${last ? `<span class="today-card__preview-last">${esc(last)}</span>` : ''}</li>`;
   }).join('');
 }
 
@@ -512,11 +514,13 @@ export function todayCardHTML(card, options = {}) {
   const secondary = card.secondary
     ? `<button id="homeChooseWorkout" class="today-card__secondary" ${actionAttrs(card.secondary)}>${esc(card.secondary.label)}</button>`
     : '';
+  const liftCount = card.preview?.length || 0;
+  const controls = liftCount ? 'homeTodayWorkoutList homeTodayCardDetail' : 'homeTodayCardDetail';
   // The overlay makes the whole head a toggle without nesting the heading (or
   // any other block content) inside a button.
   const toggle = collapsible
     ? `<button type="button" class="today-card__toggle" data-action="toggle-today-card"
-        aria-expanded="${expanded}" aria-controls="homeTodayCardDetail"
+        aria-expanded="${expanded}" aria-controls="${controls}"
         aria-label="${expanded ? 'Hide' : 'Show'} workout details">
         <span class="today-card__chevron" aria-hidden="true"></span>
       </button>`
@@ -531,8 +535,8 @@ export function todayCardHTML(card, options = {}) {
   const move = options.canMove && options.moveDay
     ? `<button type="button" class="today-card__link" data-action="move-day" data-day="${esc(options.moveDay)}">Move this workout…</button>`
     : '';
-  const previewCompact = card.preview?.length
-    ? `<div class="today-card__preview-compact">${card.preview.slice(0, 3).map((item, index) => `<div class="today-card__compact-row"><span class="today-card__compact-num" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span><strong>${esc(item.name)}</strong> <span>${esc(previewTarget(item))}</span></div>`).join('')}${card.preview.length > 3 ? `<span class="today-card__compact-more">+${card.preview.length - 3} more</span>` : ''}</div>`
+  const showAll = collapsible && liftCount > 3
+    ? `<button type="button" class="today-card__show-all" data-action="toggle-today-card" aria-expanded="${expanded}" aria-controls="${controls}"><span class="today-card__show-all-label">Show all ${liftCount} exercises</span><span class="today-card__show-less-label">Show fewer exercises</span><span class="today-card__chevron" aria-hidden="true"></span></button>`
     : '';
   const readiness = readinessHTML(card);
   const evidence = card.readiness?.evidence?.length >= 2
@@ -550,11 +554,10 @@ export function todayCardHTML(card, options = {}) {
     <div class="today-card__actions">
       <button id="homePrimaryCta" class="today-card__primary btn-action-block btn-green" ${actionAttrs(card.primary)}>${esc(card.primary?.label || 'Continue')}</button>
     </div>
-    ${previewCompact}
+    ${preview ? `<ol class="today-card__preview today-card__preview--workout" id="homeTodayWorkoutList" aria-label="Today's lifts">${preview}</ol>${showAll}` : ''}
     ${readiness}
     ${summary}
     <div class="today-card__detail" id="homeTodayCardDetail">
-      ${preview ? `<ul class="today-card__preview" aria-label="Today's lifts">${preview}</ul>` : ''}
       <p class="today-card__guidance">${esc(card.guidance)}</p>
       ${evidence}
       ${move}
