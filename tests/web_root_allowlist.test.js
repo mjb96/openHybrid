@@ -19,7 +19,6 @@ after(() => { try { rmSync(dest, { recursive: true, force: true }); } catch { /*
 
 test('required runtime assets are staged', () => {
   for (const f of ['index.html', 'manifest.json', 'sw.js', 'css', 'js', 'js/app.js', 'js/vendor/leaflet/leaflet.js',
-    'assets/exercises/back_squat-0.webp', 'assets/exercises/back_squat-1.webp',
     // Tab/home-screen icons and the crawler files declared by index.html. A file
     // that is in the repo but not here 404s in production while a dev server
     // looks fine.
@@ -27,6 +26,10 @@ test('required runtime assets are staged', () => {
     'assets/brand/og-image.png', 'NOTICE.md', 'LICENSES/Apache-2.0.txt']) {
     assert.ok(existsSync(join(dest, f)), `missing required asset in web root: ${f}`);
   }
+});
+
+test('the retired exercise-photo bundle is not staged', () => {
+  assert.ok(!existsSync(join(dest, 'assets/exercises')));
 });
 
 test('no internal / dev / sensitive files leak into the shipped root', () => {

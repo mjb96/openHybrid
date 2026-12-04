@@ -179,10 +179,11 @@ test('History options add quiet actions and fold the map below LIFTS', () => {
     'the collapsed map comes after LIFTS');
   assert.doesNotMatch(history, /Share workout/, 'History opted out of the recap share row');
 
-  const finish = renderSessionRecapHTML(r, [], null, 'summary', { share: false });
-  assert.ok(finish.indexOf('session-map') < finish.indexOf('recap-section-title">Lifts'),
-    'the finish recap keeps the full-size map before LIFTS');
-  assert.doesNotMatch(finish, /recap-map-fold/);
+  const finish = renderSessionRecapHTML(r, [], null, 'summary', { studio: true, finished: true, share: false });
+  assert.match(finish, /Workout saved/);
+  assert.ok(finish.indexOf('Completed exercises') < finish.indexOf('session-map'),
+    'the Studio receipt puts completed work before the folded map');
+  assert.match(finish, /recap-map-fold/);
 });
 
 test('PR comparison carries canonical exercise aliases across programs', () => {
@@ -286,9 +287,9 @@ test('recap labels weights and distances in the athlete’s units', () => {
   };
   const r = buildSessionRecap(state, '1', 'mon');
   const html = renderSessionRecapHTML(r);
-  // ST6: the stored 100 kg set reads as 221 lb, and its 500 kg tonnage as 1,102 lb.
+  // ST6: preserve the actual converted set load; totals may round to a whole pound.
   assert.match(html, /1,102 lb/);
-  assert.match(html, /220 lbs/);
+  assert.match(html, /220\.46 lbs/);
   assert.match(html, /3\.11 mi/);
   assert.match(html, /8:03 \/mi/);
   assert.doesNotMatch(html, /500 kg|1,102 kg|5\.00 km|5:00 \/km/);
@@ -376,9 +377,41 @@ test('a mixed strength+run day never shows the strength note on the run detail',
 
   const run = buildSessionRecap(state, '1', 'mon', null, 'run');
   assert.equal(run.notes, '', 'a run detail on a mixed date has no strength note');
+  assert.deepEqual(run.types, ['run']);
+  assert.equal(run.gymHR, '');
+  assert.equal(run.duration, '');
+  assert.equal(run.muscleMap.hasData, false);
   assert.doesNotMatch(renderSessionRecapHTML(run), /Workout note/);
   assert.doesNotMatch(renderSessionRecapHTML(run), /Strength cue: pause at the chest/);
   assert.equal(run.run.distKm, 5);
+});
+
+test('Studio receipt shows the actual completed work, comparable records and no invented results', () => {
+  const set = (w, r, extra = {}) => ({ w, r, c: true, ...extra });
+  const state = { settings: { weightUnit: 'kg' }, weeks: {
+    '1': { programId: 'hybrid_engine', dates: { mon: '2026-07-06' }, lifts: { mon: { 'Bench Press': [set(80, 5)] } } },
+    '2': { programId: 'hybrid_engine', sessionTitle: 'Upper day', dates: { mon: '2026-07-13' }, lifts: { mon: { 'Bench Press': [set(82.5, 5, { tr: 5 }), set(82.5, 5, { tr: 5 }), set(20, 8, { type: 'W' }), set(100, 5, { c: false })] } } },
+  } };
+  const recap = buildSessionRecap(state, '2', 'mon');
+  const html = renderSessionRecapHTML(recap, [], null, 'summary', { studio: true, finished: true, schedule: { plannedCount: 3, finishedCount: 1, nextPlanned: { title: 'Lower day', date: '2026-07-15' } } });
+  assert.match(html, /Upper day/);
+  assert.match(html, /825 kg/);
+  assert.match(html, /1 personal record/);
+  assert.match(html, /Previous [\d.]+ kg/);
+  assert.match(html, /82\.5kg × 5/);
+  assert.match(html, /2 sets/);
+  assert.match(html, /80kg × 5/);
+  assert.match(html, /Next time/);
+  assert.doesNotMatch(html, /20kg × 8|100kg × 5/);
+  assert.match(html, /1 of 3 planned days finished/);
+  assert.match(html, /Lower day/);
+  const first = renderSessionRecapHTML(buildSessionRecap(state, '1', 'mon'), [], null, 'summary', { studio: true });
+  assert.doesNotMatch(first, /personal record|Compared with|Next time|Workout saved/);
+  state.settings.weightUnit = 'lbs';
+  const pounds = buildSessionRecap(state, '2', 'mon');
+  const breakdown = renderSessionRecapHTML(pounds, [], null, 'breakdown', { studio: true });
+  assert.doesNotMatch(breakdown, /82\.5lbs/);
+  assert.match(breakdown, /181\.88lbs × 5/);
 });
 
 test('renderSessionRecapHTML escapes lift names and includes stats', () => {

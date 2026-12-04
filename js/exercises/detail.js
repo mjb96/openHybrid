@@ -6,7 +6,6 @@ import {
   EXERCISE_CATEGORY_LABELS, equipmentLabel, resolveExercise,
 } from './catalog.js';
 import { closeManagedModal, openManagedModal } from '../ui/modal-stack.js';
-import { exerciseMediaHTML, mountExerciseMedia } from './media.js';
 
 let obscuredParentModal = null;
 
@@ -38,11 +37,10 @@ export function exerciseDetailHtml(value) {
     ? `<ul class="exercise-detail__safety">${item.safetyNotes.map((note) => `<li>${escapeHtml(note)}</li>`).join('')}</ul>`
     : '<p class="exercise-detail__empty">No exercise-specific safety notes are available.</p>';
   return `<header class="exercise-detail__hero">
-      <p class="exercise-detail__eyebrow">EXERCISE GUIDE</p>
+      <p class="exercise-detail__eyebrow">Exercise technique</p>
       <h2 id="exerciseDetailTitle">${escapeHtml(item.name)}</h2>
       <div class="exercise-detail__chips">${chips.map((chip) => `<span>${escapeHtml(chip)}</span>`).join('')}</div>
     </header>
-    ${exerciseMediaHTML(item.name)}
     <section class="exercise-detail__section">
       <h3>Muscles</h3>
       <dl class="exercise-detail__muscles">
@@ -63,7 +61,6 @@ export function openExerciseDetail(value) {
     : null;
   if (obscuredParentModal === modal) obscuredParentModal = null;
   body.innerHTML = exerciseDetailHtml(value);
-  mountExerciseMedia(body);
   modal.classList.add('active');
   openManagedModal(modal, { initialFocus: '[data-action="close-exercise-detail"]' });
   // Only the topmost dialog is exposed to assistive technology. The shared

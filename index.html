@@ -1604,17 +1604,14 @@
 
   <!-- Session Recap — full-screen review of one day's session (from Finish + calendar tap) -->
   <section id="sessionRecapScreen" style="display:none;" aria-label="Session Recap">
-    <div class="recap-topbar">
-      <button class="subview-back-btn" data-action="close-session-recap">← Done</button>
-    </div>
-    <div id="sessionRecapContent"></div>
-    <!-- A finished workout used to dead-end on "Done". These are the two things
-         an athlete actually wants next: the exact record of what they just did,
-         and whether it moved anything. -->
-    <div class="recap-next">
-      <button class="recap-next__link" data-action="recap-open-history">View this workout in history</button>
-      <button class="recap-next__link" data-action="recap-open-progress">See your progress</button>
-    </div>
+    <div id="sessionRecapScroll" class="recap-scroll"><div id="sessionRecapContent"></div></div>
+    <footer class="recap-footer">
+      <div class="recap-next">
+        <button class="recap-next__link" data-action="recap-open-history">Workout history</button>
+        <button class="recap-next__link" data-action="recap-open-progress">Progress</button>
+      </div>
+      <button class="recap-done" data-action="close-session-recap">Done</button>
+    </footer>
   </section>
 
   <!-- Activities — separate history rows and exact strength/run detail -->

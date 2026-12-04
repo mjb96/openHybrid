@@ -16,7 +16,6 @@ import { renderRunMap } from './workout-map.js';
 import { runDaySummary, runSessionsForDay } from './state/run-sessions.js';
 import { insightsForSession } from './analytics/insights/build-insights.js';
 import { paceZoneColour } from './analytics/utils.js';
-import { confettiBurst } from './ui/celebration.js';
 import { hapticSuccess } from './haptics.js';
 import { jtStoredRoleTag } from './programs/jt-shed-model.js';
 import { formatSessionDuration } from './strength/duration.js';
@@ -27,7 +26,11 @@ import { icon } from './ui/icons.js';
 import { sharePRCard, topPR } from './brain/pr-share.js';
 import { shareWorkoutCard } from './share/workout-share.js';
 import { formatRunDistance, formatRunPace } from './workout/run-units.js';
-import { showToast, getProgramById } from './state.js';
+import { showToast } from './state.js';
+import { resolveProgramForState } from './programs/resolve.js';
+import { strengthSessionTitle } from './workout/planned-session.js';
+import { buildHomeWeekStrip } from './home/week-strip.js';
+import { todayKey } from './dates.js';
 import { suggestProgression } from './engine.js';
 import { sanitizeGpsQuality } from './gps/route-quality.js';
 import { estimatedE1rmForSet } from './strength/e1rm.js';
@@ -38,6 +41,8 @@ import {
 } from './strength/records.js';
 import { exercisePerformanceHistory } from './workout/exercise-history.js';
 import { buildSessionComparison } from './workout/session-comparison.js';
+import { resolvedLoadMode } from './workout/load-mode.js';
+import { hasStrengthActivity } from './activities/model.js';
 
 let _getState = null;
 export function initSessionRecap(getStateFn) { _getState = getStateFn; }
@@ -47,7 +52,7 @@ export function sharePRFromRecap() {
   const state = _getState?.();
   if (!state) return;
   const { week, day, sessionId } = _recapCtx;
-  const recap = buildSessionRecap(state, week, day, sessionId);
+  const recap = buildSessionRecap(state, week, day, sessionId, sessionId ? 'run' : 'all');
   const pr = topPR(recap.lifts);
   if (!pr) { showToast('No PR to share from this session'); return; }
   sharePRCard(pr, state, { showToast });
@@ -59,16 +64,13 @@ export function shareWorkoutFromRecap() {
   const state = _getState?.();
   if (!state) return;
   const { week, day, sessionId } = _recapCtx;
-  const recap = buildSessionRecap(state, week, day, sessionId);
-  const weekData = state.weeks?.[week] || {};
-  const program = getProgramById(weekData.programId || state.activeProgramId);
-  const title = weekData.sessionTitle || program?.days?.[day]?.title || 'Workout';
-  shareWorkoutCard(recap, { title, showToast });
+  const recap = buildSessionRecap(state, week, day, sessionId, sessionId ? 'run' : 'all');
+  shareWorkoutCard(recap, { title: recap.title, showToast });
 }
 
 // V2 — Summary | Breakdown, remembered across a single recap's open lifetime.
 let _recapTab = 'summary';
-let _recapCtx = { week: null, day: null, sessionId: null };
+let _recapCtx = { week: null, day: null, sessionId: null, finished: false };
 
 // Best working-set e1RM for a lift across every OTHER logged session (all
 // weeks/days except the one being recapped). Used for the "Last time" line; the
@@ -117,9 +119,9 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
     ? {}
     : (sessionId ? (exactRun || {}) : runDaySummary(wd, day));
   const run      = Object.keys(runSummary).length ? runSummary : null;
-  const gymStats = wd.gymStats?.[day] || {};
-  const gymRpe   = wd.gymRpe?.[day] || '';
-  const dateISO  = wd.dates?.[day] || null;
+  const gymStats = activityKind === 'run' ? {} : wd.gymStats?.[day] || {};
+  const gymRpe   = activityKind === 'run' ? '' : wd.gymRpe?.[day] || '';
+  const dateISO  = exactRun?.localDate || wd.dates?.[day] || null;
   const weightUnit = state?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg';
   const distanceUnit = state?.settings?.distanceUnit === 'mi' ? 'mi' : 'km';
   // FIT strength files carry duration/HR/calories but no exercise names, so
@@ -132,7 +134,7 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
   // ── Strength ──
   let tonnage = 0, workingSets = 0, totalReps = 0;
   const lifts = [];
-  const program = getProgramById(state?.activeProgramId);
+  const program = resolveProgramForState(state, wd.programId || state?.activeProgramId);
   for (const name in dayLifts) {
     if (activityKind === 'run') break;
     const sets = dayLifts[name];
@@ -170,7 +172,8 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
       .map((s) => ({
         w: parseFloat(s.w) || 0, r: parseInt(s.r, 10) || 0,
         mode: setModeOf(s), sec: Number(s.sec) || 0, dist: Number(s.dist) || 0,
-        warmup: isWarmupSet(s), type: s.type || '', failure: s.failure === true,
+        warmup: isWarmupSet(s), working: isValidWorkingSet(s), type: s.type || '', failure: s.failure === true,
+        bw: s.bw === true, loadMode: s.loadMode,
         note: String(s.note || '').trim(),
         rir: s.rir != null ? s.rir : (s.rpe != null ? 10 - s.rpe : null),
         vol: Math.round(setVolume(s)),
@@ -219,11 +222,13 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
     const prescribedReps = done.map((s) => parseInt(s.tr, 10) || 0).filter((v) => v > 0);
     const repTarget = prescribedReps.length ? Math.min(...prescribedReps) : 0;
     let next = null;
-    if (repTarget > 0) {
+    if (repTarget > 0 && done.every(s => resolvedLoadMode(s, name) === 'weighted')) {
       const suggestion = suggestProgression(done, repTarget, {
         increment: state?.settings?.progressionIncrement,
         style: program?.progressionStyle,
         weightGoal: state?.settings?.weightGoal,
+        unit: weightUnit,
+        show: value => `${displayLoad(value, weightUnit)} ${weightUnit}`,
       });
       if (suggestion && suggestion.action !== 'baseline' && Number(suggestion.weight) > 0) next = suggestion;
     }
@@ -255,16 +260,19 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
   lifts.sort((a, b) => orderIndex(a.name) - orderIndex(b.name));
   // ONE credit owner: the map, the recap bar list and analytics all read the
   // same reducer. It excludes warm-ups and invalid completed sets.
-  const muscleMap = buildSessionMuscles(dayLifts);
+  const muscleMap = buildSessionMuscles(activityKind === 'run' ? {} : dayLifts);
   const muscles = muscleMap.muscles;
 
   // ── Run / walk ──
   let runOut = null;
   const runDist = run ? (parseFloat(run.dist) || 0) : 0;
   if (run && (runDist > 0 || run.time)) {
+    const sessionCount = sessionId ? 1 : runSummary.sessionCount || 1;
     runOut = {
-      sessionId: run.sessionId || null,
+      sessionId: sessionCount === 1 ? run.sessionId || null : null,
+      sessionCount,
       type:    run.type === 'walk' ? 'walk' : 'run',
+      name:    sessionCount > 1 ? (run.type === 'walk' ? 'Walks' : 'Runs and walks') : String(run.name || '').trim(),
       distKm:  runDist,
       time:    run.time || '',
       pace:    pacePerKm(runDist, run.time),
@@ -277,7 +285,7 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
       cals:    run.cals || '',
       te:      run.trainingEffect || run.te || '',
       hrZones: Array.isArray(run.hrZones) ? run.hrZones : null,
-      splits:  Array.isArray(run.splits) ? run.splits : [],
+      splits:  sessionCount === 1 && Array.isArray(run.splits) ? run.splits : [],
       gpsQuality: sanitizeGpsQuality((sessionId || runSummary.sessionCount === 1) ? run.gpsQuality : null),
     };
   }
@@ -286,6 +294,10 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
   const hasStrengthWork = workingSets > 0 || hasGymStats;
   if (hasStrengthWork) types.push('gym');
   if (runOut) types.push(runOut.type);
+  const blueprint = program?.days?.[day];
+  const title = hasStrengthWork
+    ? wd.sessionTitle || strengthSessionTitle(blueprint?.title, blueprint, runOut?.type === 'run') || 'Strength workout'
+    : (!hasStrengthActivity(wd, day) && runOut?.sessionCount === 1 && wd.sessionTitle) || runOut?.name || (runOut?.type === 'walk' ? 'Walk' : 'Run');
 
   // The workout note is stored once, in week.notes[day], and written by both the
   // cockpit and the finish sheet. It is a STRENGTH note: a run-only detail leaves
@@ -312,7 +324,7 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
   // engine (see insightsForSession), so there's one source of truth. This
   // builder only assembles the session's factual summary.
   return {
-    dateISO, types, notes,
+    title, dateISO, types, notes,
     tonnage: Math.round(tonnage), workingSets, totalReps,
     duration: formatSessionDuration(gymStats.time), gymRpe,
     gymHR: gymStats.avgHR || '', gymMaxHR: gymStats.maxHR || '',
@@ -350,6 +362,13 @@ function statTile(label, value) {
 }
 
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function displayLoad(kg, unit) {
+  return Math.round((fromCanonicalWeight(kg, unit) ?? 0) * 100) / 100;
+}
+function recapSet(set, unit) {
+  return setSummary({ ...set, w: displayLoad(set.w, unit) }, unit);
+}
 
 function fmtPace(secs) {
   if (!secs || secs <= 0) return '—';
@@ -401,18 +420,18 @@ function _liftSummaryRows(r) {
   return r.lifts.map((l) => {
     const previous = Array.isArray(l.previous) && l.previous.length
       ? `<div class="recap-lift__prev">Last time: ${l.previous
-        .map((set) => setSummary({ ...set, w: fromCanonicalWeight(set.w, unit) ?? set.w }, unit)).join(' · ')}</div>`
+        .map((set) => recapSet(set, unit)).join(' · ')}</div>`
       : '';
     const next = l.next
-      ? `<div class="recap-lift__next">Next time: <b>${l.next.weight}${unit} × ${l.next.reps}</b>${l.next.rationale ? `<small>${esc(l.next.rationale)}</small>` : ''}</div>`
+      ? `<div class="recap-lift__next">Next time: <b>${displayLoad(l.next.weight, unit)}${unit} × ${l.next.reps}</b>${l.next.rationale ? `<small>${esc(l.next.rationale)}</small>` : ''}</div>`
       : '';
     return `
     <div class="recap-lift">
       <div class="recap-lift__name">${esc(l.name)}${_prBadges(l)}</div>
       <div class="recap-lift__detail">
-        ${l.topSet ? `${Math.round(fromCanonicalWeight(l.topSet.w, unit) ?? 0)} ${unit} × ${l.topSet.r}`
+        ${l.topSet ? `${displayLoad(l.topSet.w, unit)} ${unit} × ${l.topSet.r}`
           : l.topShape
-            ? `${l.topShape.weight > 0 ? `${Math.round(fromCanonicalWeight(l.topShape.weight, unit) ?? 0)} ${unit} · ` : ''}best ${l.topShape.mode === SET_MODE.TIME ? formatDuration(l.topShape.value) : `${formatDistance(l.topShape.value)}m`}`
+            ? `${l.topShape.weight > 0 ? `${displayLoad(l.topShape.weight, unit)} ${unit} · ` : ''}best ${l.topShape.mode === SET_MODE.TIME ? formatDuration(l.topShape.value) : `${formatDistance(l.topShape.value)}m`}`
             : `${l.sets} ${plural(l.sets, 'set')}`}
         ${l.e1rm > 0 ? `<span class="recap-lift__e1rm">est. 1RM ${Math.round(fromCanonicalWeight(l.e1rm, unit) ?? 0)} ${unit}</span>` : ''}
       </div>
@@ -493,7 +512,7 @@ function _liftSetGrid(r) {
           <div class="rc-set${s.warmup ? ' rc-set--warm' : ''}">
             <span class="rc-set__n">${i + 1}</span>
             ${tag ? `<span class="rc-set__role rc-set__role--${esc(tag.role)}" data-set-role="${esc(tag.role)}">${esc(tag.label)}</span>` : ''}
-            <span class="rc-set__wr">${setSummary(s, unit)}</span>
+            <span class="rc-set__wr">${recapSet(s, unit)}</span>
             ${_setTag(s)}
             ${s.rir != null ? `<span class="rc-set__rir">RIR ${s.rir}</span>` : ''}
             ${s.vol > 0 ? `<span class="rc-set__vol">${Math.round(fromCanonicalWeight(s.vol, unit) ?? 0).toLocaleString()} ${unit}</span>` : ''}
@@ -504,7 +523,7 @@ function _liftSetGrid(r) {
     <div class="rc-exercise">
       <div class="rc-exercise__head">
         <span class="rc-exercise__name">${esc(l.name)}${l.pr ? ` 🏆 ${esc(_prPlain(l))}` : ''}</span>
-        <span class="rc-exercise__meta">${l.sets} sets${l.shape === SET_MODE.TIME ? ' · timed holds' : l.shape === SET_MODE.DISTANCE ? ' · carries' : ` · ${l.reps} reps · ${l.volume.toLocaleString()} ${unit}`}</span>
+        <span class="rc-exercise__meta">${l.sets} sets${l.shape === SET_MODE.TIME ? ' · timed holds' : l.shape === SET_MODE.DISTANCE ? ' · carries' : ` · ${l.reps} reps · ${Math.round(fromCanonicalWeight(l.volume, unit) ?? 0).toLocaleString()} ${unit}`}</span>
       </div>
       <div class="rc-sets">${rows}</div>
     </div>`;
@@ -592,6 +611,68 @@ function _gpsQualityAudit(r) {
     </div>`;
 }
 
+// The Studio finish experience is a receipt, not a second analytics engine.
+// History keeps its own navigation and compact version of this same model.
+function _studioMetric(label, value) {
+  return value !== '' && value != null ? `<div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>` : '';
+}
+
+function _studioRecordValue(entry, value, unit) {
+  if (entry.kind === 'hold') return formatDuration(value);
+  if (entry.kind === 'carry') return `${formatDistance(value)} m`;
+  if (entry.kind === 'reps') return `${value} reps at ${displayLoad(entry.load, unit)} ${unit}`;
+  return `${Math.round(displayLoad(value, unit) * 10) / 10} ${unit}`;
+}
+
+function _studioSummary(r, insights, thresholdSec, options) {
+  const unit = r.weightUnit;
+  const strength = r.types.includes('gym');
+  const volume = Math.round(fromCanonicalWeight(r.tonnage, unit) ?? 0).toLocaleString();
+  const distance = r.run?.distKm > 0 ? formatRunDistance(r.run.distKm, r.distanceUnit) : '';
+  const records = r.lifts.flatMap(l => (l.prKinds || []).map(entry => ({ name: l.name, entry })));
+  const hero = r.tonnage > 0 ? ['Training volume', `${volume} ${unit}`]
+    : r.workingSets > 0 ? ['Working sets', r.workingSets]
+    : distance ? ['Distance', distance]
+    : r.duration || r.run?.time ? ['Duration', r.duration || r.run?.time] : ['Session', 'Recorded'];
+  const metrics = [
+    strength && hero[0] !== 'Working sets' && r.workingSets ? _studioMetric('Working sets', r.workingSets) : '',
+    r.duration && hero[0] !== 'Duration' ? _studioMetric('Strength time', r.duration) : '',
+    r.workingSets ? _studioMetric('Exercises', r.lifts.length) : '',
+    r.workingSets ? _studioMetric('Records', records.length) : '',
+    distance && hero[0] !== 'Distance' ? _studioMetric('Distance', distance) : '',
+    r.run?.time && !(hero[0] === 'Duration' && !r.duration) ? _studioMetric('Run time', r.run.time) : '',
+    r.run?.pace ? _studioMetric('Pace', formatRunPace(r.run.pace, r.distanceUnit)) : '',
+  ].join('');
+  const c = r.comparison;
+  const signed = n => `${n > 0 ? '+' : ''}${n}`;
+  const comparison = c ? `<div class="studio-recap-compare"><span>Compared with ${esc(fmtDate(c.previousDate))}</span><strong>${esc(signed(Math.round(fromCanonicalWeight(c.volumeDelta, unit) ?? 0)))} ${esc(unit)} volume${c.volumePct != null ? ` (${esc(signed(c.volumePct))}%)` : ''} · ${esc(signed(c.setsDelta))} ${plural(Math.abs(c.setsDelta), 'set')}</strong></div>` : '';
+  const recordSection = records.length ? `<section class="studio-recap-records"><h3>${records.length} personal ${plural(records.length, 'record')}</h3>${records.map(({ name, entry }) => `<div class="studio-recap-record"><div><strong>${esc(name)}</strong><span>${esc(entry.title)}</span></div><div><strong>${esc(_studioRecordValue(entry, entry.value, unit))}</strong><span>Previous ${esc(_studioRecordValue(entry, entry.previousBest, unit))}</span></div></div>`).join('')}</section>` : '';
+  const lifts = r.lifts.map(l => {
+    const working = l.setList.filter(s => s.working);
+    const previous = l.previous.length ? `<div class="studio-recap-lift__last"><span>Last time</span><span>${esc(l.previous.map(s => recapSet(s, unit)).join(' · '))}</span></div>` : '';
+    const next = l.next ? `<div class="studio-recap-lift__next"><span>Next time</span><strong>${esc(`${displayLoad(l.next.weight, unit)}${unit} × ${l.next.reps}`)}</strong>${l.next.rationale ? `<small>${esc(l.next.rationale)}</small>` : ''}</div>` : '';
+    // Group consecutive identical completed working sets without dropping any.
+    const groups = [];
+    working.forEach(set => {
+      const label = recapSet(set, unit);
+      const last = groups[groups.length - 1];
+      if (last?.label === label) last.count++;
+      else groups.push({ label, count: 1 });
+    });
+    return `<div class="studio-recap-lift"><div class="studio-recap-lift__heading"><h4>${esc(l.name)}</h4><span>${l.sets} ${plural(l.sets, 'set')}</span></div><div class="studio-recap-lift__sets">${groups.map(({ label, count }) => `<span>${esc(label)}${groups.length > 1 && count > 1 ? ` <small>× ${count} sets</small>` : ''}</span>`).join('')}</div>${previous}${next}</div>`;
+  }).join('');
+  const map = r.muscleMap?.hasData ? `<details class="recap-map-fold"><summary>Muscle map<span>${esc((r.muscleMap.top || []).slice(0, 3).map(m => m.label).join(', '))}</span></summary>${muscleHeatmapHTML(r.muscleMap, { label: 'Muscles worked', caption: "Share of this session's work" })}</details>` : '';
+  const run = r.run && r.run.distKm > 0 ? (r.run.sessionCount > 1 ? '<div class="recap-no-route">See each activity in History for its individual route.</div>' : r.run.splits?.length || r.run.gpsQuality ? '<div id="recapMapContainer" class="recap-map"></div>' : '<div class="recap-no-route">No GPS route recorded for this run.</div>') : '';
+  const schedule = options.schedule;
+  const next = schedule?.plannedCount ? `<section class="studio-recap-next"><span>This week · ${schedule.finishedCount} of ${schedule.plannedCount} planned days finished</span><strong>${schedule.nextPlanned ? `Next · ${esc(schedule.nextPlanned.title || 'Planned session')}` : 'No more sessions scheduled this week'}</strong>${schedule.nextPlanned ? `<span>${esc(fmtDate(schedule.nextPlanned.date))}</span>` : ''}</section>` : '';
+  return `<section class="studio-recap-hero"><span>${esc(hero[0])}</span><strong>${esc(hero[1])}</strong><div class="studio-recap-metrics">${metrics}</div></section>
+    ${comparison}${recordSection}
+    ${lifts ? `<section class="studio-recap-lifts"><h3>Completed exercises</h3>${lifts}</section>` : ''}${map}
+    ${run}${r.run?.splits.length ? `<div class="recap-section-title">Pace / km</div>${_paceChart(r, thresholdSec)}` : ''}
+    ${r.notes ? `<div class="recap-note"><span class="recap-note__label">Workout note</span><span class="recap-note__text">${esc(r.notes)}</span></div>` : ''}
+    ${insights.length ? `<details class="recap-map-fold"><summary>Training insights</summary><ul class="recap-insights">${insights.map(i => `<li>${esc(i.text)}</li>`).join('')}</ul></details>` : ''}${next}`;
+}
+
 // V2 — Summary (the story + essentials) | Breakdown (every set · muscle focus ·
 // full run detail). All from data we already capture — the front got leaner, the
 // depth got deeper. `tab` selects which face to render.
@@ -606,7 +687,7 @@ export function renderSessionRecapHTML(r, insights = [], thresholdSec = null, ta
   const showShareRow = options.share !== false;
   // The share card is e1RM-only by design (a 60-second hold has no weight to
   // draw), so only an e1RM record offers "Share your PR". A hold/carry/rep PR
-  // still earns its badge, its confetti and its place in the lift list.
+  // still earns its badge and its place in the lift list.
   const hasShareablePR = (r.lifts || []).some(l => l.e1rmPr === true || (l.pr && l.e1rm > 0 && l.e1rmPr !== false));
   const source = options.provenance
     ? `<div class="activity-detail-source">${esc(options.provenance)}</div>`
@@ -622,7 +703,7 @@ export function renderSessionRecapHTML(r, insights = [], thresholdSec = null, ta
   const title = options.title
     ? `<h2 class="recap-title">${esc(options.title)}</h2>`
     : '';
-  const head = `
+  const head = options.studio ? `<header class="studio-recap-head"><div class="studio-recap-eyebrow">${options.finished ? 'Workout saved' : 'Session recap'}</div><h2>${esc(r.title)}</h2><p>${esc(fmtDate(r.dateISO))} · ${esc(r.types.map(type => type === 'gym' ? 'Strength' : type === 'walk' ? 'Walk' : 'Run').join(' + '))}</p></header>` : `
     <div class="recap-head${options.title ? ' recap-head--titled' : ''}">
       ${title}
       <div class="recap-date">${esc(fmtDate(r.dateISO))}</div>
@@ -637,17 +718,19 @@ export function renderSessionRecapHTML(r, insights = [], thresholdSec = null, ta
     </div>` : ''}`;
   const tabBar = `
     <div class="an-tabbar recap-tabbar">
-      <button class="an-tab ${tab === 'summary' ? 'an-tab--active' : ''}" data-recap-tab="summary">Summary</button>
-      <button class="an-tab ${tab === 'breakdown' ? 'an-tab--active' : ''}" data-recap-tab="breakdown">Breakdown</button>
+      <button class="an-tab ${tab === 'summary' ? 'an-tab--active' : ''}" data-recap-tab="summary" aria-pressed="${tab === 'summary'}">Summary</button>
+      <button class="an-tab ${tab === 'breakdown' ? 'an-tab--active' : ''}" data-recap-tab="breakdown" aria-pressed="${tab === 'breakdown'}">Breakdown</button>
     </div>`;
 
   let body;
   if (tab === 'breakdown') {
     body = `
-      ${r.lifts.length ? `<div class="recap-section-title">Every set</div>${_liftSetGrid(r)}${_sessionTotals(r)}` : ''}
+      ${r.lifts.length ? `<div class="recap-section-title">Every set</div>${_liftSetGrid(r)}` : ''}${r.types.includes('gym') ? `${_sessionTotals(r)}${options.studio && r.gymRpe ? `<div class="recap-stats">${statTile('Gym RPE', esc(`${r.gymRpe}/10`))}</div>` : ''}` : ''}
       ${r.muscles && r.muscles.length ? `<div class="recap-section-title">Muscle focus · weighted sets</div>${_muscleBar(r)}` : ''}
       ${r.run ? `<div class="recap-section-title">Run detail</div>${_runTilesFull(r)}${_hrZoneBar(r)}${_splitTableFull(r, thresholdSec)}${_gpsQualityAudit(r)}` : ''}
     `;
+  } else if (options.studio) {
+    body = _studioSummary(r, insights, thresholdSec, options);
   } else {
     // Imported/manual runs have distance but no GPS route in IndexedDB. An empty
     // map container read as a broken screen; say so explicitly instead.
@@ -655,8 +738,7 @@ export function renderSessionRecapHTML(r, insights = [], thresholdSec = null, ta
     const mapHTML = r.muscleMap?.hasData
       ? muscleHeatmapHTML(r.muscleMap, { label: 'Muscles worked', caption: "Share of this session's work" })
       : '';
-    // History folds the map under LIFTS: the map is ~326px and pushed the work
-    // it describes below the fold. The finish recap keeps it full-size.
+    // History folds the map under LIFTS; the Studio finish does the same.
     const mapFold = mapHTML && options.mapCollapsed
       ? `<details class="recap-map-fold"><summary>Muscle map<span>${esc((r.muscleMap.top || []).slice(0, 3).map((muscle) => muscle.label).join(', '))}</span></summary>${mapHTML}</details>`
       : '';
@@ -678,7 +760,8 @@ export function renderSessionRecapHTML(r, insights = [], thresholdSec = null, ta
       ${r.run && r.run.splits.length ? `<div class="recap-section-title">Pace / km</div>${_paceChart(r, thresholdSec)}` : ''}
     `;
   }
-  return `${head}${tabBar}<div class="recap-tabbody">${body}</div>`;
+  const studioShare = options.studio && showShareRow ? `<div class="studio-recap-share">${hasShareablePR ? '<button data-action="share-pr-card">Share PR</button>' : ''}<button data-action="share-workout-card">Share workout</button></div>` : '';
+  return `${head}${tabBar}<div class="recap-tabbody">${body}</div>${studioShare}`;
 }
 
 // Paint the current recap tab into the panel, wire the Summary|Breakdown tabs,
@@ -686,20 +769,25 @@ export function renderSessionRecapHTML(r, insights = [], thresholdSec = null, ta
 function _paintRecap() {
   const state = _getState?.();
   if (!state) return null;
-  const { week, day, sessionId } = _recapCtx;
-  const recap = buildSessionRecap(state, week, day, sessionId);
+  const { week, day, sessionId, finished } = _recapCtx;
+  const recap = buildSessionRecap(state, week, day, sessionId, sessionId ? 'run' : 'all');
   let insights = [];
   try { insights = insightsForSession(state, recap.types); } catch (_) { insights = []; }
 
   const content = document.getElementById('sessionRecapContent');
   if (!content) return recap;
-  content.innerHTML = renderSessionRecapHTML(recap, insights, state.thresholdPaceSeconds || null, _recapTab);
+  const schedule = finished && recap.dateISO === todayKey()
+    ? buildHomeWeekStrip({ state, program: resolveProgramForState(state, state.activeProgramId), today: todayKey() }) : null;
+  content.innerHTML = renderSessionRecapHTML(recap, insights, state.thresholdPaceSeconds || null, _recapTab, { studio: true, finished, schedule });
   content.querySelectorAll('[data-recap-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => { _recapTab = btn.getAttribute('data-recap-tab'); _paintRecap(); });
+    btn.addEventListener('click', () => {
+      _recapTab = btn.getAttribute('data-recap-tab'); _paintRecap();
+      content.querySelector(`[data-recap-tab="${_recapTab}"]`)?.focus({ preventScroll: true });
+    });
   });
 
   // The map lives on the Summary tab (async — loads coords + Leaflet).
-  if (_recapTab === 'summary' && recap.run && recap.run.distKm > 0) {
+  if (_recapTab === 'summary' && recap.run && recap.run.distKm > 0 && content.querySelector('#recapMapContainer')) {
     try {
       renderRunMap(week, day, recap.run.distKm, {
         containerId: 'recapMapContainer', splits: recap.run.splits, thresholdSec: state.thresholdPaceSeconds,
@@ -711,20 +799,29 @@ function _paintRecap() {
   return recap;
 }
 
-export function openSessionRecap(week, day, sessionId = null) {
+export function recapHistoryDestination() {
+  const state = _getState?.();
+  const { week, day, sessionId } = _recapCtx;
+  const recap = buildSessionRecap(state, week, day, sessionId, sessionId ? 'run' : 'all');
+  if (recap.types.length !== 1 || recap.run?.sessionCount > 1) return { date: recap.dateISO, directIfSingle: true };
+  const kind = recap.types[0] === 'gym' ? 'strength' : 'run';
+  return { date: recap.dateISO, exact: { week: String(week), day, kind, sessionId: sessionId || recap.run?.sessionId || null } };
+}
+
+export function openSessionRecap(week, day, sessionId = null, { finished = false } = {}) {
   const state = _getState?.();
   if (!state) return;
-  _recapCtx = { week, day, sessionId };
+  _recapCtx = { week, day, sessionId, finished };
   _recapTab = 'summary';
-  const recap = _paintRecap();
-
   const screen = document.getElementById('sessionRecapScreen');
-  if (screen) { screen.style.display = 'block'; screen.scrollTop = 0; }
+  if (screen) screen.style.display = 'flex';
+  const recap = _paintRecap();
+  const scroll = document.getElementById('sessionRecapScroll');
+  if (scroll) scroll.scrollTop = 0;
 
-  // A PR deserves a moment: haptic + a short confetti burst over the recap.
-  // (Reduced-motion users get the haptic + the 🏆 badge only.)
-  if (recap && recap.lifts?.some(l => l.pr)) {
-    try { hapticSuccess(); confettiBurst(); } catch (_) { /* best-effort */ }
+  // Celebrate the actual achievement once, without covering the receipt.
+  if (finished && recap && recap.lifts?.some(l => l.pr)) {
+    try { hapticSuccess(); } catch (_) { /* best-effort */ }
   }
 }
 

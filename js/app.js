@@ -69,7 +69,7 @@ import {
   initMeasurementsSheet, openMeasurementsSheet, closeMeasurementsSheet, saveMeasurementsSheet,
   deleteMeasurementEntry, setMeasurementUnit,
 } from './measurements-sheet.js';
-import { initSessionRecap, openSessionRecap, closeSessionRecap, isSessionRecapOpen, sharePRFromRecap, shareWorkoutFromRecap } from './session-recap.js';
+import { initSessionRecap, openSessionRecap, closeSessionRecap, isSessionRecapOpen, sharePRFromRecap, shareWorkoutFromRecap, recapHistoryDestination } from './session-recap.js';
 import { initDragDrop } from './dragdrop.js';
 import {
   initWorkout, renderWorkout, scrollCockpitToActiveExercise,
@@ -1955,7 +1955,7 @@ document.addEventListener('click', (e) => {
   // The recap is a full-screen section, so navigating away from it must close it
   // first — otherwise the destination renders underneath and the athlete is
   // stranded on a recap that no longer matches where they are.
-  else if (action === 'recap-open-history') { closeSessionRecap(); openActivities({}); }
+  else if (action === 'recap-open-history') { const destination = recapHistoryDestination(); closeSessionRecap(); openActivities(destination); }
   else if (action === 'recap-open-progress') { closeSessionRecap(); openAnalyticsView('hub'); }
   else if (action === 'share-pr-card') { sharePRFromRecap(); }
   else if (action === 'share-workout-card') { shareWorkoutFromRecap(); }
@@ -2638,7 +2638,7 @@ async function bootstrapApp() {
     // Recap entry points: after finishing a session, and tapping a logged day.
     document.addEventListener('session:finished', (e) => {
       closeActivityScreen();
-      openSessionRecap(e.detail?.week, e.detail?.day, e.detail?.sessionId);
+      openSessionRecap(e.detail?.week, e.detail?.day, e.detail?.sessionId, { finished: true });
     });
     document.addEventListener('app:open-recap',   (e) => openSessionRecap(e.detail?.week, e.detail?.day));
     document.addEventListener('app:backdate-session', (e) => startBackdatedSession(e.detail?.date));

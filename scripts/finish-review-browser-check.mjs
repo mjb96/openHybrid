@@ -109,6 +109,7 @@ async function session(state, width = 390, theme = 'dark') {
     if (m.type() === 'error' && !/frame-ancestors.*ignored.*meta/i.test(m.text()) && !/net::ERR_/.test(m.text())) errors.push(m.text());
   });
   await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => typeof window._hybridGetProgram === 'function' && !!document.querySelector('#homeTodayCard #homePrimaryCta'));
   return { context, page, errors };
 }
 
@@ -219,22 +220,72 @@ try {
     await context.close();
   }
 
-  // ── A finished workout does not dead-end ──────────────────────────────────
-  {
-    const { context, page } = await session(fixture());
+  // ── Finish actually saves the workout and opens a Studio receipt ───────────
+  for (const [width, theme] of [[320, 'dark'], [390, 'light'], [412, 'dark']]) {
+    const state = fixture({ notes: 'keep this session note' });
+    state.settings.theme = theme;
+    state.weeks['1'].programId = 'hybrid_engine';
+    state.weeks['2'].programId = 'hybrid_engine';
+    state.weeks['2'].lifts[DAY][LIFT].forEach(s => { s.tr = 5; });
+    state.weeks['2'].sessionStatus = { [DAY]: 'in_progress' };
+    const { context, page, errors } = await session(state, width, theme);
+    await page.locator('.bottom-nav .nav-item[data-target="workout"]').click();
+    await page.locator(`#trainLanding .tl-today__primary[data-day="${DAY}"]`).click();
+    await page.locator('#trainCockpit:not([hidden])').waitFor({ state: 'visible' });
+    if (!(await page.locator('#cockpitActiveHead').isVisible())) await page.locator('#startWorkoutBtn').click();
+    await page.locator('#cockpitActiveHead [data-action="open-finish-modal"]').click();
+    await page.locator('#summaryModal.active').waitFor({ state: 'visible' });
+    await page.locator('#summarySaveAction').click();
+    await page.locator('#sessionRecapScreen').waitFor({ state: 'visible' });
     const links = await page.evaluate(() => {
       const next = document.querySelector('.recap-next');
+      const scroll = document.getElementById('sessionRecapScroll');
+      const done = document.querySelector('.recap-done')?.getBoundingClientRect();
       return {
         exists: !!next,
         actions: [...(next?.querySelectorAll('[data-action]') || [])].map((b) => b.getAttribute('data-action')),
-        small: [...(next?.querySelectorAll('button') || [])].filter((b) => b.getBoundingClientRect().height && b.getBoundingClientRect().height < 43).length,
+        small: [...document.querySelectorAll('.recap-footer button')].filter(b => b.getBoundingClientRect().height < 43).length,
+        saved: document.querySelector('.studio-recap-eyebrow')?.textContent,
+        title: document.querySelector('.studio-recap-head h2')?.textContent,
+        hero: document.querySelector('.studio-recap-hero')?.textContent,
+        record: document.querySelector('.studio-recap-records')?.textContent,
+        lifts: document.querySelector('.studio-recap-lifts')?.textContent,
+        mapFold: document.querySelector('.recap-map-fold')?.open === false,
+        nextPlan: document.querySelector('.studio-recap-next')?.textContent,
+        doneVisible: done && done.top >= 0 && done.bottom <= innerHeight && done.height >= 44,
+        overflow: scroll.scrollWidth > scroll.clientWidth + 1,
       };
     });
-    console.log('recap next steps:', JSON.stringify(links));
-    if (!links.exists) failures.push('the recap must offer a next step, not only Done');
+    console.log(`Studio finish ${width}px/${theme}:`, JSON.stringify(links));
+    if (!links.exists || !links.doneVisible || links.small || links.overflow) failures.push(`${width}px: recap must keep all three routes fully reachable without overflow`);
+    if (links.saved !== 'Workout saved' || !links.title || !links.hero?.includes('1,050 kg')) failures.push(`${width}px: recap must name the saved workout and its exact volume`);
+    if (!links.record?.includes(LIFT) || !links.record?.includes('Previous')) failures.push(`${width}px: earned record must show actual lift and previous result`);
+    if (!links.lifts?.includes('105kg × 5') || !links.lifts?.includes('100kg × 5') || !links.lifts?.includes('Next time') || !links.mapFold || !links.nextPlan) failures.push(`${width}px: completed work, previous set, next target, folded muscle map and next planned session required`);
     for (const action of ['recap-open-history', 'recap-open-progress']) {
       if (!links.actions.includes(action)) failures.push(`recap is missing the ${action} route`);
     }
+    await page.locator('#sessionRecapContent [data-recap-tab="breakdown"]').click();
+    if (!(await page.locator('#sessionRecapContent .rc-set__wr').allTextContents()).some(v => v.includes('105kg × 5'))) failures.push(`${width}px: breakdown must retain exact logged sets`);
+    await page.locator('#sessionRecapContent [data-recap-tab="summary"]').click();
+    if (process.env.OPENHYBRID_RECAP_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.OPENHYBRID_RECAP_SCREENSHOT_DIR, `recap-${width}-${theme}.png`) });
+    if (width === 320) {
+      const zoom = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      const access = await page.evaluate(() => {
+        const scroll = document.getElementById('sessionRecapScroll');
+        const done = document.querySelector('.recap-done').getBoundingClientRect();
+        const footer = document.querySelector('.recap-footer');
+        const tabs = document.querySelector('.recap-tabbar');
+        const overflowing = [scroll, footer, tabs].filter(element => element.scrollWidth > element.clientWidth + 1).map(element => ({ root: element.id || element.className, client: element.clientWidth, scroll: element.scrollWidth, offenders: [...element.querySelectorAll('*')].filter(node => node.getBoundingClientRect().right > element.getBoundingClientRect().right + 1).slice(0, 6).map(node => String(node.className)) }));
+        return { overflow: overflowing.length > 0, overflowing, doneVisible: done.top >= 0 && done.bottom <= innerHeight, contentHeight: scroll.clientHeight };
+      });
+      console.log('Studio finish 320px/200%:', JSON.stringify(access));
+      if (access.overflow || !access.doneVisible || access.contentHeight < 100) failures.push('320px/200%: the enlarged receipt and footer must fit and scroll');
+      await zoom.evaluate(node => node.remove());
+    }
+    await page.locator('[data-action="recap-open-history"]').click();
+    await page.locator('#activitiesScreen .recap-title').waitFor({ state: 'visible' });
+    if (!(await page.locator('#activitiesScreen .recap-title').textContent())?.includes(links.title)) failures.push(`${width}px: History must open this exact record`);
+    if (errors.length) failures.push(`${width}px: finish flow browser errors: ${errors.join(' | ')}`);
     await context.close();
   }
 } finally {

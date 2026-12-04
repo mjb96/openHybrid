@@ -77,14 +77,12 @@ test('Settings exposes the AGPL source link for network users', () => {
 
 
 
-test('exercise stills are attributed to Free Exercise DB in NOTICE', () => {
+test('NOTICE retains the attribution and states that the old exercise photos are retired', () => {
   const notice = read('NOTICE.md');
   assert.match(notice, /Free Exercise DB/);
   assert.match(notice, /Unlicense/);
-  assert.match(notice, /assets\/exercises/);
-  // The old sentence claimed no exercise media shipped at all, contradicting
-  // the 284 files the precache delivers.
-  assert.doesNotMatch(notice, /No imported instructional text, descriptions or exercise media/);
+  assert.match(notice, /no\s+longer shipped/);
+  assert.doesNotMatch(read('sw.js'), /\.\/assets\/exercises\//);
 });
 
 test('outward-facing docs do not describe a crash reporter, backend or account system', () => {

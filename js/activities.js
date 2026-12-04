@@ -142,7 +142,11 @@ export function openActivities(options = {}) {
     const [year, month] = _dateFilter.split('-').map(Number);
     if (year && month) _calendar = { year, month: month - 1 };
   }
-  if (options.directIfSingle && _dateFilter) {
+  if (options.exact) {
+    const { week, day, kind, sessionId } = options.exact;
+    const matches = activityRows().filter(row => row.week === week && row.day === day && row.kind === kind && (!sessionId || row.sessionId === sessionId));
+    if (matches.length === 1) _selected = matches[0];
+  } else if (options.directIfSingle && _dateFilter) {
     _selected = activityDestinationForDate(activityRows(), _dateFilter).activity;
   }
   closeHistoryDaySheet();

@@ -3,7 +3,7 @@
 //
 // Drives the REAL cockpit against the deterministic synthetic athlete
 // (scripts/lib/synthetic-athlete.mjs) and asserts the experience contract:
-//   • exercise identity + a reviewed form-guide still where media exists;
+//   • exercise identity + reviewed written technique without the retired photos;
 //   • one compact, exercise-wide load decision with an explicit precedence
 //     (engine suggestion → plan starting load → previous-only fallback);
 //   • one explicit "Use" action that fills eligible blank rows, persists the
@@ -123,13 +123,14 @@ async function startOrResume(page) {
 
 const activeCard = (page) => page.locator('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)').first();
 
-async function openFormGuide(page) {
-  const media = activeCard(page).locator('.cockpit-focus__media, .cockpit-focus--guide').first();
+async function openTechnique(page) {
+  const technique = activeCard(page).locator('.cockpit-technique-link').first();
   const before = await page.evaluate(() => document.activeElement?.className || '');
-  await media.click();
+  await technique.click();
   await page.waitForSelector('#exerciseDetailModal.active');
   await page.waitForTimeout(250);
   const guideText = (await page.locator('#exerciseDetailBody').textContent()) || '';
+  const mediaCount = await page.locator('#exerciseDetailBody img, #exerciseDetailBody video').count();
   const close = page.locator('#exerciseDetailModal [data-action="close-exercise-detail"]');
   const closeSize = await close.evaluate((el) => {
     const rect = el.getBoundingClientRect();
@@ -138,7 +139,7 @@ async function openFormGuide(page) {
   await close.click();
   await page.waitForFunction(() => !document.getElementById('exerciseDetailModal')?.classList.contains('active'));
   const after = await page.evaluate(() => document.activeElement?.className || '');
-  return { guideText, closeSize, before, after };
+  return { guideText, closeSize, before, after, mediaCount };
 }
 
 async function runVisualPass(browser, { width, theme, zoom = false }) {
@@ -149,16 +150,11 @@ async function runVisualPass(browser, { width, theme, zoom = false }) {
     await startOrResume(page);
     const card = activeCard(page);
     await card.waitFor({ state: 'visible' });
-    await page.waitForFunction(() => {
-      const img = document.querySelector('.cockpit-exercise:not(.collapsed) .cockpit-focus img');
-      return !!img && img.complete && img.naturalWidth > 0;
-    }, { timeout: 5000 }).catch(() => {});
 
     const seen = await card.evaluate((element) => {
       const focus = element.querySelector('.cockpit-focus');
-      const media = element.querySelector('.cockpit-focus__media img, .cockpit-focus--guide img');
       const use = element.querySelector('.cockpit-focus__use');
-      const mediaButton = element.querySelector('.cockpit-focus__media, .cockpit-focus--guide');
+      const technique = element.querySelector('.cockpit-technique-link');
       const rows = [...element.querySelectorAll('.cockpit-set-row')];
       const rect = (node) => node ? node.getBoundingClientRect() : null;
       const useRect = rect(use);
@@ -167,9 +163,9 @@ async function runVisualPass(browser, { width, theme, zoom = false }) {
         target: element.querySelector('.cockpit-ex-target')?.textContent?.trim() || '',
         focusText: focus?.textContent || '',
         focusKind: focus?.getAttribute('data-focus-kind') || '',
-        mediaSrc: media?.getAttribute('src') || '',
-        mediaLoaded: !!media && media.complete && media.naturalWidth > 0,
-        mediaLabel: mediaButton?.getAttribute('aria-label') || '',
+        legacyMedia: element.querySelectorAll('.exercise-media-thumb, .cockpit-focus__media, .cockpit-focus--guide').length,
+        techniqueLabel: technique?.getAttribute('aria-label') || '',
+        techniqueHeight: Math.round(technique?.getBoundingClientRect().height || 0),
         useSize: useRect ? { w: Math.round(useRect.width), h: Math.round(useRect.height) } : null,
         focusHeight: Math.round(focus?.getBoundingClientRect().height || 0),
         kicker: focus?.querySelector('.cockpit-focus__kicker')?.textContent?.trim() || '',
@@ -213,13 +209,15 @@ async function runVisualPass(browser, { width, theme, zoom = false }) {
 
     check(/Last performed/i.test(seen.prevText) && /80kg × 5/.test(seen.prevText),
       `${tag}: the previous-session disclosure lost its evidence`);
-    check(!!seen.mediaSrc && seen.mediaLoaded, `${tag}: the reviewed form still did not load (${seen.mediaSrc})`);
-    check(/form guide/i.test(seen.mediaLabel), `${tag}: the media button lacks an accessible form-guide name`);
+    check(seen.legacyMedia === 0, `${tag}: the old exercise photos must not appear in the logger`);
+    check(/written technique/i.test(seen.techniqueLabel) && seen.techniqueHeight >= 44, `${tag}: reviewed written technique must remain reachable at 44px`);
 
-    const guide = await openFormGuide(page);
-    check(/How to perform it/.test(guide.guideText), `${tag}: form guide did not open the reviewed instructions`);
-    check(guide.closeSize && guide.closeSize.height >= 44, `${tag}: form guide close is below 44px`);
-    check(/cockpit-focus/.test(guide.after), `${tag}: closing the guide did not return focus to the card's form control`);
+    const guide = await openTechnique(page);
+    check(/How to perform it/.test(guide.guideText) && /Safety/.test(guide.guideText), `${tag}: written technique did not open the reviewed instructions`);
+    check(guide.mediaCount === 0, `${tag}: the technique sheet still renders retired media`);
+    check(guide.closeSize && guide.closeSize.height >= 44, `${tag}: technique close is below 44px`);
+    check(/cockpit-technique-link/.test(guide.after), `${tag}: closing the guide did not return focus to its written technique control`);
+    await page.evaluate(() => window.scrollTo(0, 0));
 
     const layout = await page.evaluate(() => {
       const root = document.documentElement;
@@ -429,16 +427,19 @@ async function runResumeAndOfflinePass(browser) {
     await startOrResume(page);
     const offline = await page.evaluate(() => {
       const card = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
-      const media = card?.querySelector('.cockpit-focus__media img, .cockpit-focus--guide img');
       return {
         name: card?.querySelector('.cockpit-ex-name')?.textContent?.trim() || '',
         focus: card?.querySelector('.cockpit-focus')?.getAttribute('data-focus-kind') || '',
-        mediaLoaded: !!media && media.complete && media.naturalWidth > 0,
+        technique: !!card?.querySelector('.cockpit-technique-link'),
+        legacyMedia: !!card?.querySelector('.exercise-media-thumb, .cockpit-focus__media'),
       };
     });
     check(/Barbell Bench Press/.test(offline.name), `offline: the cockpit did not restore ("${offline.name}")`);
     check(offline.focus === 'suggestion', 'offline: the suggestion block disappeared');
-    check(offline.mediaLoaded, 'offline: the precached form still did not load');
+    check(offline.technique && !offline.legacyMedia, 'offline: written technique should remain available without legacy media');
+    const guide = await openTechnique(page);
+    check(/How to perform it/.test(guide.guideText) && guide.mediaCount === 0, 'offline: reviewed written technique must open without media');
+    await page.evaluate(() => window.scrollTo(0, 0));
     await screenshot(page, 'ux1-after-offline-390-dark');
     await context.setOffline(false);
     check(errors.length === 0, `resume/offline browser errors: ${errors.join(' | ')}`);

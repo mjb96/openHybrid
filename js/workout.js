@@ -32,7 +32,6 @@ import { escapeHtml, plural } from './util.js';
 import { buildEmptyWorkoutCard, buildSetRow, buildExerciseCard } from './templates.js';
 import { buildSessionOutline, outlineSummaryLine, shortExerciseName } from './workout/session-outline.js';
 import { buildExerciseFocus, suggestionRowPolicy } from './workout/exercise-focus.js';
-import { exerciseMediaThumbHTML } from './exercises/media.js';
 import { explainTarget } from './workout/target-why.js';
 import { plannedSetsForLift } from './workout/set-plan.js';
 import { addWarmupRamp, rampSetsFor } from './workout/warmup-ramp.js';
@@ -470,7 +469,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     target,
     unit: wUnit,
   }) : null;
-  const mediaThumb = exerciseMediaThumbHTML(displayLiftName);
+  const hasTechnique = (resolveExercise(displayLiftName)?.instructions?.length || 0) > 0;
   const progress = {
     done: (setsArr || []).filter(isCompletedSet).length,
     total: (setsArr || []).length,
@@ -590,7 +589,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       ? ({ time: 'Time', distance: 'Distance' }[/** @type {string} */ ([...rowModes][0])] || 'Reps')
       : 'Value';
     const targetWhy = explainTarget(diagnostic, { week: wk, sets: target.sets, reps: target.reps, hasVisibleHistory: !!historyPanelHTML });
-    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, weightUnit: wUnit, weightColumnLabel, focus, mediaThumb, progress });
+    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, weightUnit: wUnit, weightColumnLabel, focus, hasTechnique, progress });
     // Free-text note and the private reference link both sit directly under the
     // history line. The note is DOM text (never HTML); the link is a real anchor
     // built through DOM APIs — neither value ever touches innerHTML.
