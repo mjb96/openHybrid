@@ -167,27 +167,13 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
 }
 
 /**
- * The active card's "what am I doing next?" block. It either presents one
- * actionable next load (from the engine's own suggestion) or a compact form
- * guide. The thumbnail is the same reviewed still the full guide uses; it is a
- * button because the accessible action is opening that guide, not an image.
- * @param {{ focus: any, mediaThumb: string, safeLiftName: string, displaySafeName: string }} input
+ * The active card's "what am I doing next?" block presents one actionable
+ * load from the engine. Written technique remains a separate quiet action
+ * below the sets, not a competing visual in the logging focus.
+ * @param {{ focus: any, safeLiftName: string }} input
  */
-function exerciseFocusHTML({ focus, mediaThumb, safeLiftName, displaySafeName }) {
-  if (!focus && !mediaThumb) return '';
-  if (!focus) {
-    return `<button type="button" class="cockpit-focus cockpit-focus--guide" data-action="el-info" data-exname="${safeLiftName}" aria-label="Open form guide for ${displaySafeName}">
-      ${mediaThumb}
-      <span class="cockpit-focus__copy">
-        <span class="cockpit-focus__kicker">Form guide</span>
-        <strong class="cockpit-focus__value">Review the movement</strong>
-      </span>
-      <span class="cockpit-focus__chev" aria-hidden="true">›</span>
-    </button>`;
-  }
-  const media = mediaThumb
-    ? `<button type="button" class="cockpit-focus__media" data-action="el-info" data-exname="${safeLiftName}" aria-label="Open form guide for ${displaySafeName}">${mediaThumb}<span>Form</span></button>`
-    : '';
+function exerciseFocusHTML({ focus, safeLiftName }) {
+  if (!focus) return '';
   const why = focus.why
     ? `<span class="cockpit-focus__why">${escapeHtml(focus.why)}</span>`
     : '';
@@ -198,7 +184,6 @@ function exerciseFocusHTML({ focus, mediaThumb, safeLiftName, displaySafeName })
     : '';
   return `<div class="cockpit-focus" data-focus-kind="${escapeHtml(focus.kind)}">
     <div class="cockpit-focus__main">
-      ${media}
       <div class="cockpit-focus__copy">
         <span class="cockpit-focus__kicker">${escapeHtml(focus.kicker)}</span>
         <strong class="cockpit-focus__value">${escapeHtml(focus.value)}</strong>
@@ -210,7 +195,7 @@ function exerciseFocusHTML({ focus, mediaThumb, safeLiftName, displaySafeName })
   </div>`;
 }
 
-export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, weightUnit = 'kg', weightColumnLabel = 'Reps', focus, mediaThumb = '', progress = null }) {
+export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, weightUnit = 'kg', weightColumnLabel = 'Reps', focus, hasTechnique = false, progress = null }) {
   const stalledBadge = diagnostic.isStalled ? `<span class="badge-stall-indicator">PROGRESS CHECK</span>` : '';
   const targetStyle  = diagnostic.isStalled ? 'color: var(--color-amber); font-weight: 800;' : '';
   const ssBtnClass   = groupId ? 'btn-ss-link ss-active' : 'btn-ss-link';
@@ -272,7 +257,7 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
     <button type="button" class="btn-ex-config tactile-scale" data-action="open-exercise-options" data-liftname="${safeLiftName}" aria-label="Settings for ${displaySafeName}" title="Exercise settings">⚙</button>
   </div>
   <div class="cockpit-body">
-    ${exerciseFocusHTML({ focus: resolvedFocus, mediaThumb, safeLiftName, displaySafeName })}
+    ${exerciseFocusHTML({ focus: resolvedFocus, safeLiftName })}
     <div class="local-timer-placeholder"></div>
     ${!historyPanelHTML && historyLine ? `<span class="cockpit-history-line">${historyLine}</span>` : ''}
     ${setsMarkup ? `<div class="set-rows">
@@ -286,6 +271,7 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
       <div class="set-rows-list">${setsMarkup}</div>
     </div>` : ''}
     ${historyPanelHTML}
+    ${hasTechnique ? `<button type="button" class="cockpit-technique-link" data-action="el-info" data-exname="${safeLiftName}" aria-label="Open written technique for ${displaySafeName}">Technique &amp; safety <span aria-hidden="true">›</span></button>` : ''}
     <!-- Roadmap 2A, "make add/swap/… contextual instead of equally prominent".
          Adding a WARM-UP stops making sense once working sets are logged — you
          do not warm up after your work, so the has-logged-work class on the

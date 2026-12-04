@@ -1,6 +1,6 @@
 # openHybrid Product Improvement Roadmap
 
-> Product and engineering source of truth. **Last reconciled: 2026-12-04.**
+> Product and engineering source of truth. **Last reconciled: 2026-12-05.**
 >
 > **Roadmap v2 adopted 24 November 2026.** The current delivery view below is
 > the active queue. The experience programme (§13 onward) remains the gated
@@ -14,14 +14,14 @@
 >
 > History lives in `docs/ROADMAP_ARCHIVE.md`. It is evidence, not a tracker.
 
-## Current delivery view — 4 December 2026
+## Current delivery view — 5 December 2026
 
 **Direction changed 3 December 2026: experience-first.** Feature expansion pauses
 while the active strength workout is brought to the standard of the best
 dedicated gym trackers. UX0/UX1/UX2 are integrated. Following owner selection
-of Studio, the next slice applies its visual language across Home, Train,
-Progress, Plans, Settings and the existing workout flow. New feature work
-remains paused while the owner reviews the real running app.
+of Studio, its visual language now applies across Home, Train, Progress, Plans,
+Settings and the existing workout flow. UX3 extends that language to the saved
+workout receipt and its progression signals. New feature work remains paused.
 
 EX1/EX3 and EX2 are integrated on `main` (EX2: PR #458, `cd264ed`).
 Changes continue through focused PRs; no commit is pushed directly to the
@@ -48,8 +48,9 @@ the scheduled scan reports the full baseline.
 | 5 | UX1: active strength workout experience | PR #461 integrated (`39c73b5`); corrective pass merged in PR #462 (`05bae31`). Android device pass remains outstanding. |
 | 6 | UX2: Home decision and one-tap start | PR #463 merged (`24fe240`); all 67 required browser checks green; see §26.4. |
 | 7 | Studio: shared visual system and full-workout disclosure | PR #465 merged (`4dbef0e`); production verified; owner approved the direction. |
-| 7a | Installed PWA launch | Fix locally verified — both launch URLs online/offline and an old-install upgrade; all 67 browser checks passed. |
-| 8 | Movement demos: replace the existing form-guide presentation | Owner direction confirmed; choose a rights-cleared motion source before adding media. |
+| 7a | Installed PWA launch | PR #466 merged (`9a197a4`); owner confirmed the installed PWA works. |
+| 8 | UX3: Studio finish and progression | Complete locally — real Finish → receipt → exact History tested; every required browser check passed (see §26.7). |
+| 9 | Movement demos | Retired the former 284 photos and two-frame animation in UX3; written technique remains. Choose a rights-cleared motion source before adding new media. |
 
 
 **Hygiene gate:** inventory candidates before removing anything; prove each has
@@ -2159,8 +2160,8 @@ consumer. Real athlete storage is never read or written.
 
 The expanded cockpit card now has one compact **focus block** at the top:
 
-- a reviewed form-guide still (where `js/exercises/media.js` has one) that opens
-  the existing exercise guide — no new media and no guessed demo;
+- originally a reviewed form-guide still; UX3 retired the photographs and
+  leaves a quiet written technique action below the logger's sets;
 - one exercise-wide load decision in an explicit precedence: a
   current-activation **engine suggestion**, then the current plan's **starting
   load**, then **previous performance** as an explicit copy-only fallback. The
@@ -2214,18 +2215,18 @@ sheet or the exercise settings sheet; the default card only adds the decision.
 | --- | --- |
 | Deterministic fixture | `tests/synthetic_athlete.test.js` — identity, blank current week, real `load-up`, PR, bodyweight, hybrid |
 | Focus presenter | `tests/exercise_focus.test.js` — engine → plan → history precedence, units, previous-only action, row eligibility, honest empty |
-| Media | `tests/exercise_media.test.js` — one lazy local still, no hotlink, no demo for an unmapped lift |
+| Technique | `tests/exercise_technique.test.js` — no retired photos in the precache or cockpit; reviewed instructions remain accessible |
 | Rail labels | `tests/session_outline.test.js` — equipment-prefix trimming keeps the movement name |
 | Real-browser contract | `scripts/ux-active-workout-browser-check.mjs`: 320/390/412 dark, 390 light, 320 at 200% text; form guide; engine suggestion; Use fills only and never completes; tick → next focus/rest/rail/counts; named navigation; options; resume; offline precache; hybrid day; 44px controls; keyboard weight → value → next row. The corrective passes add kg AND lb accept → immediate reload (both exact reps and a weight-only 8–12 range), single-open after header/jump/add/options/tick, empty/partially rejected/successful bulk completion, withdrawn-set truth, warm-up/drop/AMRAP eligibility, plan-target precedence over archived history, next-set ghost copy, and the 390 first-set geometry/no-lower-than-baseline gate |
 | Before/after | `docs/screenshots/ux1-before-{320,390,412}-dark.png`, `ux1-before-390-light.png` and the updated matching `ux1-after-*` set, plus `ux1-after-320-dark-200.png`, `ux1-after-hybrid-390-light.png`, `ux1-after-offline-390-dark.png` and the corrective `ux1-after-persistence-*` and `ux1-after-invalidated-set.png` |
 | Geometry | At 390×844 the first set starts at **393 px** (pre-UX1 baseline **522.5 px**, initial UX1 **615.9 px**) with **4** complete working-set rows above the nav; the compact focus block is ~80 px at 390 (320 keeps the action wrapped below the copy) |
 | Tap counts | Logging a set stays **1 tap** (tick). Accepting the suggestion is **1 tap** then the normal ticks; **Log all** remains 1 tap; exercise navigation is **1 tap** on the rail. No common flow got slower. |
 
-**Limitations, stated honestly:** the reviewed still exists for 142 of the 157
-core lifts; a lift without one gets no picture, never a mismatched demo. The
-suggestion is actionable only when the current activation has stamped history
-or the program carries a starting load; otherwise the block honestly falls back
-to previous performance or the form guide. At 320 px the focus action wraps
+**Limitations, stated honestly:** UX3 retired the former photographs; motion
+media is deferred until a rights-cleared source is chosen. The suggestion is
+actionable only when the current activation has stamped history or the program
+carries a starting load; otherwise the block honestly falls back to previous
+performance or is omitted. At 320 px the focus action wraps
 below the copy rather than shrinking the load into a word column. The focus
 block is presentation, so setting an offered load still requires the athlete's
 tick. Owner review of the screenshots and the real-device gym pass is the next
@@ -2343,7 +2344,41 @@ redirect; direct and bundled hosts keep their original path. The performance gat
 production redirect and checks both launch URLs online/offline, retained local
 training and unchanged computed Chromium app identity.
 
+### 26.7 UX3 — the saved workout receipt
+
+The finish screen now tells the athlete what was saved, with the real workout
+title, date, training volume or distance/sets/time, earned record values and
+the same-workout comparison. The completed lifts keep their performed order,
+show their recorded sets and the previous work; a next-time load only appears
+when the progression engine has a real prescribed rep target. The next planned
+day and completion count use the existing Home week model. History opens the
+exact saved activity, or the date's list when the receipt combines activities;
+the complete per-set breakdown and folded muscle map remain available. The
+footer keeps Done, History and Progress reachable while the receipt scrolls.
+The old photo animation and its 284 assets are removed; reviewed written
+technique remains at the end of the exercise card. No replacement media or new
+training-data store was added. Actual-device validation remains separate.
+
+The actual saved receipt is captured in `docs/screenshots/recap-390-light.png`
+and `docs/screenshots/recap-412-dark.png`. The required finish-review check
+drives completion, both recap tabs and the exact History destination at
+320/390/412px, plus the 320px/200% text layout.
+
+Local verification: static verification passed. The full browser run passed
+66 checks and hit one legacy PWA offline-launch timeout; the unchanged
+performance gate passed twice in isolation, including both launch URLs and
+retained offline training. Merge remains gated by the complete GitHub check.
+
 ## 23. Session log
+- **2026-12-05 — UX3: a Studio workout receipt and retirement of old exercise media.**
+  - Actual Finish shows the saved workout's name, record values, performed
+    sets, previous work, prescribed next-time target, and next scheduled day.
+  - The exact History record remains editable; run-only receipts on mixed days
+    no longer claim strength metrics. A single run's route is never attributed
+    to a multi-run total. Display units convert canonical loads consistently.
+  - The 284 old exercise photos and the two-frame animation renderer are gone
+    from both the web root and the offline cache; written technique and safety
+    are accessible at a 44px action after the set table.
 - **2026-12-04 — Installed PWA launch fails while the web root works.**
   - Reproduced production's exact install URL failure on Chromium, both online
     and offline. Cloudflare redirects `/index.html` to `/`; the precache held
@@ -2563,27 +2598,4 @@ training and unchanged computed Chromium app identity.
     light, empty, legacy and 320 at 200%.
   - Next: EX4 (closeout ratchets), regenerate the tap-map audit (its script now
     recognises `train/exercise`), then the Android/device check.
-- **2026-12-02 — Local integration: safety, polish, hybrid balance and the Exercise Library.**
-  - **Backup safety:** reserved object keys are refused at any nesting depth;
-    newer export-envelope versions are refused before preview; malformed GPS
-    routes are repaired with bounded issue details visible in the preview,
-    result and error log.
-  - **Workout polish:** History's search hint fits at 200% text; next-set ghosts
-    follow set validation; the Plans ring visibly labels its whole-plan scope.
-  - **Hybrid balance:** any timed non-walk session without RPE switches the
-    comparison window to measured minutes. The 58-minute lift and 40-minute run
-    display Balanced, 59%/41%, by time; walks stay outside the split.
-  - **EX1/EX3:** the pushed Train library, search/count, filters, favourites,
-    custom exercises, 40-row paging, near matches, and both Train/picker entry
-    points are shipped in the local integration branch. Custom exercise imports
-    are repaired and merged by name.
-  - **CodeQL:** the eight XSS-through-DOM findings were real. Their rendering
-    sinks now escape text and attributes and validate colours; local CodeQL
-    reports zero findings for that query.
-  - **Combined-branch verification:** `npm run verify` passed, including
-    typecheck, precache, workflow and theme guards, all 3,287 tests, and smoke.
-    `npm run browser:verify` passed all 64 real-Chromium checks in 480.9s; one
-    Settings check passed on its automatic retry.
-  - Next: EX2 (per-exercise detail), EX4 closeout, regenerate the complete
-    tap-map audit, then run the Android/device check.
-- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 4 December 2026).
+- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 5 December 2026).

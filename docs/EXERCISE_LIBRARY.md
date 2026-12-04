@@ -73,13 +73,12 @@ Media is deliberately out of scope until there is a licence-compatible source. T
 - **wger** — exercise data is Creative Commons per entry; app is AGPL.
 - **openGym media** — must not be copied.
 
-**Rollout (142 of 157 core lifts).** `assets/exercises/*.webp` holds two
-public-domain stills per lift from Free Exercise DB (Unlicense), crossfaded into a slow loop in
-the exercise detail. The mapping is `js/exercises/media.js`; the files are
-precached by discovery (~4.1 MB for 142 lifts, 480 px WebP). Where the source
-exercise has a different name the block says “Demo: <source>”, so a paused or
-EZ-bar variant never pretends to be a different movement. Fifteen lifts have no
-defensible match and show no demo. Attributed in `NOTICE.md`.
+**Retired in UX3.** The earlier 284 photographic stills for 142 core lifts
+and the crossfade renderer have been removed from the repository and shipped
+precache. Their historical attribution remains in `NOTICE.md`. Reviewed
+written instructions and safety are accessible through the existing technique
+sheet (`js/exercises/detail.js`). A replacement motion library requires rights
+clearance, exercise-identity review and a separate product decision.
 
 ## Integrity tests
 

@@ -262,7 +262,7 @@ session.
   (values kept, completion cleared) via `createOneOffStrengthSession`. The `•••`
   menu keeps Save as routine and Delete, the sticky bar names History with a
   44px chevron, and the session title is the first content heading. The body map
-  folds under LIFTS in History (the finish recap keeps it full-size). A
+  folds under completed lifts in History and the Studio finish receipt. A
   strength-only record of a hybrid day never claims its unlogged run
   (`strengthSessionTitle` drops only run-shaped title segments); Home's Today
   card and completed-day recap use the same title rule in both directions (a
@@ -635,11 +635,10 @@ session.
   total; names/ids/muscles/equipment, with no imported instructions,
   descriptions or media) imported by `scripts/import-opengym-catalogue.mjs`. `OPENGYM_ID_NAMES` resolves plan-file ids.
   Never include Gym-visual media; see NOTICE.md and docs/EXERCISE_LIBRARY.md.
-Exercise demos are Free Exercise DB stills (Unlicense) for 142 of the 157 core
-lifts: `assets/exercises/<id>-{0,1}.webp`, mapped in `js/exercises/media.js`,
-precached by discovery, and captioned with the source name when it differs. The
-staging allowlist must include `assets/` or production 404s while a local dev
-server works.
+  The former Free Exercise DB photographs and crossfade renderer were retired
+  in UX3. No exercise demonstration media ships until a rights-cleared source
+  is chosen. Reviewed instructions and safety remain in `js/exercises/detail.js`
+  and a quiet Technique & safety link below the logger's set table.
 - Equipment profiles: `js/equipment-profiles.js` owns
   `settings.equipmentProfiles` (array of
   `{ id, name, equipment, bandWeights, plateSetup }`) plus
@@ -783,7 +782,7 @@ server works.
   warm-ups and invalid completed rows (0 reps, a blank hold) — so the map, the
   recap bar list and analytics cannot disagree. `js/session-recap.js` no longer
   keeps a second credit loop: it consumes `buildSessionMuscles`, and the finish
-  recap / History detail Summary tab renders the map while Breakdown keeps the
+  recap / History detail Summary tab folds the map while Breakdown keeps the
   bar list as the exact text alternative. Intensity is RELATIVE to the
   hardest-trained muscle in that session/week/period (not absolute effort), so
   the copy must say which reference it uses: every site passes a caption
@@ -1616,9 +1615,9 @@ server works.
   presenter over the EXISTING engine progression, the current plan's starting
   load and the prior-performance reader. Precedence is deliberate: a
   current-activation engine suggestion, then an explicit plan starting load,
-  then history as an explicit copy-only fallback. It shows a reviewed
-  `js/exercises/media.js` still where one exists, one compact load+rationale
-  row, and one `Use` action. `apply-suggested-load` writes only eligible blank
+  then history as an explicit copy-only fallback. It shows one compact
+  load+rationale row and one `Use` action; written technique remains separate
+  and no photo competes with logging. `apply-suggested-load` writes only eligible blank
   rows (`suggestionRowPolicy`: warm-ups, drop sets, AMRAP/failure, role-specific
   rows, holds/carries and completed rows keep their own targets; a non-weighted
   row keeps its load identity and accepts reps only), never overwrites typed

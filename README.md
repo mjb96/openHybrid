@@ -67,7 +67,7 @@ the same training picture.
   active plan, recommendations and your plans; Browse is one searchable list
   over the catalogue, your plans and routines.
 - **Exercise library** — browse the searchable catalogue, favourite or create
-  exercises, and open a lift's history and reviewed form guide where available.
+  exercises, and open a lift's history and reviewed written technique where available.
   The workout picker and standalone library use one catalogue and favourite store.
 - **Equipment profiles** — keep separate kits for home and the commercial gym.
   Each profile stores its own bar weight, plate denominations and optional pairs

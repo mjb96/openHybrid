@@ -7482,3 +7482,27 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     `runSessions`, an undated weigh-in and non-list collections — proving the
     readable records import while the unreadable ones are reported. Full browser
     suite green (64/64).
+
+- **2026-12-02 — Local integration: safety, polish, hybrid balance and the Exercise Library.**
+  - **Backup safety:** reserved object keys are refused at any nesting depth;
+    newer export-envelope versions are refused before preview; malformed GPS
+    routes are repaired with bounded issue details visible in the preview,
+    result and error log.
+  - **Workout polish:** History's search hint fits at 200% text; next-set ghosts
+    follow set validation; the Plans ring visibly labels its whole-plan scope.
+  - **Hybrid balance:** any timed non-walk session without RPE switches the
+    comparison window to measured minutes. The 58-minute lift and 40-minute run
+    display Balanced, 59%/41%, by time; walks stay outside the split.
+  - **EX1/EX3:** the pushed Train library, search/count, filters, favourites,
+    custom exercises, 40-row paging, near matches, and both Train/picker entry
+    points are shipped in the local integration branch. Custom exercise imports
+    are repaired and merged by name.
+  - **CodeQL:** the eight XSS-through-DOM findings were real. Their rendering
+    sinks now escape text and attributes and validate colours; local CodeQL
+    reports zero findings for that query.
+  - **Combined-branch verification:** `npm run verify` passed, including
+    typecheck, precache, workflow and theme guards, all 3,287 tests, and smoke.
+    `npm run browser:verify` passed all 64 real-Chromium checks in 480.9s; one
+    Settings check passed on its automatic retry.
+  - Next: EX2 (per-exercise detail), EX4 closeout, regenerate the complete
+    tap-map audit, then run the Android/device check.

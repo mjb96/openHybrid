@@ -109,13 +109,13 @@ animations or Gym-visual stills) are shipped. Form guidance comes only from the
 reviewed core catalogue. openGym's media is separately licensed to Gym visual
 and is not AGPL.
 
-### Free Exercise DB — Unlicense (public domain)
+### Retired exercise photographs (historical attribution)
 
-`assets/exercises/*.webp` contains two demonstration stills for 142 of the 157
-core lifts, from [Free Exercise DB](https://github.com/yuhonas/free-exercise-db)
-by yuhonas, released under the Unlicense (public domain dedication). The mapping
-is `js/exercises/media.js`; the source exercise's name is captioned where it
-differs from ours. These are stills, not animations.
+Earlier versions included demonstration stills from
+[Free Exercise DB](https://github.com/yuhonas/free-exercise-db) by yuhonas,
+released under the Unlicense (public domain dedication). The photographic
+bundle and its crossfade renderer were retired in UX3; those files are no
+longer shipped. Reviewed written technique and safety guidance remain.
 
 ```
 MIT License

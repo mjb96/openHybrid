@@ -686,7 +686,7 @@ try {
   await page.click('.cockpit-active-head__finish');
   await page.waitForSelector('#summaryModal.active');
   await page.click('#summarySaveAction');
-  await page.waitForFunction(() => document.getElementById('sessionRecapScreen')?.style.display === 'block');
+  await page.locator('#sessionRecapScreen').waitFor({ state: 'visible' });
   const finishRecapText = await page.locator('#sessionRecapContent').innerText();
   ok(!/Routine note/i.test(finishRecapText) && !/Updated cue: brace hard/.test(finishRecapText),
     'the finish recap does not show the routine note');
