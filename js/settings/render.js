@@ -176,7 +176,7 @@ function pageSummary(pageId, state, store) {
     case 'training.reminders': return values('notificationsEnabled', 'reminderTime').join(' · ') || 'Off';
     case 'once.units': return values('weightUnit', 'distanceUnit').join(' · ') || 'kg · km';
     case 'once.equipment': return state?.settings?.equipmentProfiles?.find((p) => p.id === state?.settings?.activeEquipmentProfileId)?.name || 'Home';
-    case 'once.look': return values('theme', 'palette').join(' · ') || 'Midnight';
+    case 'once.look': return values('theme', 'palette').join(' · ') || 'Studio';
     case 'once.modules': return `${['running', 'fasting', 'health', 'recovery'].filter((id) => moduleEnabled(state, id)).length} of 4 on`;
     case 'connections.watches': return 'FIT import';
     case 'connections.integrations': return state?.healthConnect?.connected ? 'Health Connect on' : 'Health Connect off';

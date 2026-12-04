@@ -446,9 +446,9 @@ button.pg-row__hit:focus-visible { outline: 2px solid var(--color-blue); outline
 
 /* ------------------------------------------------------- 9. LIGHT OVERRIDES */
 html[data-theme="light"] .pg-band {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.08);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  background: transparent;
+  border-color: var(--divider);
+  box-shadow: none;
 }
 
 html[data-theme="light"] .pg-band__eyebrow,
@@ -459,15 +459,15 @@ html[data-theme="light"] .pg-row__status,
 html[data-theme="light"] .pg-legend__item,
 html[data-theme="light"] .pg-day__label {
   /* 5.35:1 on white — measured, same precedent as the bodyweight chart. */
-  color: #475569;
+  color: var(--text-2);
 }
 
 html[data-theme="light"] .pg-band__value,
 html[data-theme="light"] .pg-row__name,
-html[data-theme="light"] .pg-collapsed__value { color: #0f172a; }
+html[data-theme="light"] .pg-collapsed__value { color: var(--text-primary); }
 
 html[data-theme="light"] .pg-band__action,
-html[data-theme="light"] .pg-collapsed__cue { color: #0e7490; }
+html[data-theme="light"] .pg-collapsed__cue { color: var(--accent-text); }
 
 html[data-theme="light"] .pg-day__mark { background: rgba(15, 23, 42, 0.08); }
 html[data-theme="light"] .pg-day.is-trained .pg-day__mark { background: #0e7490; }

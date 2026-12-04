@@ -18,9 +18,10 @@
 
 **Direction changed 3 December 2026: experience-first.** Feature expansion pauses
 while the active strength workout is brought to the standard of the best
-dedicated gym trackers. UX0/UX1 are integrated; following owner review, UX2
-focuses on the Home decision and one-tap strength start. Plans, Settings and
-Progress remain unchanged in this slice.
+dedicated gym trackers. UX0/UX1/UX2 are integrated. Following owner selection
+of Studio, the next slice applies its visual language across Home, Train,
+Progress, Plans, Settings and the existing workout flow. New feature work
+remains paused while the owner reviews the real running app.
 
 EX1/EX3 and EX2 are integrated on `main` (EX2: PR #458, `cd264ed`).
 Changes continue through focused PRs; no commit is pushed directly to the
@@ -45,7 +46,8 @@ the scheduled scan reports the full baseline.
 | 3 | Run the Android/device check | Human/device gate — not run |
 | 4 | UX0: deterministic synthetic training history for repeatable browser work | Complete locally — `scripts/lib/synthetic-athlete.mjs` + `tests/synthetic_athlete.test.js`; progression, PRs, bodyweight and hybrid days are asserted |
 | 5 | UX1: active strength workout experience | PR #461 integrated (`39c73b5`); corrective pass merged in PR #462 (`05bae31`). Android device pass remains outstanding. |
-| 6 | UX2: Home decision and one-tap start | Locally verified — all 67 required browser checks green; see §26.4. |
+| 6 | UX2: Home decision and one-tap start | PR #463 merged (`24fe240`); all 67 required browser checks green; see §26.4. |
+| 7 | Studio: shared visual system | Locally verified — all 67 required browser checks green; owner review pending; see §26.5. |
 
 
 **Hygiene gate:** inventory candidates before removing anything; prove each has
@@ -2127,9 +2129,9 @@ a presentation upgrade for EX4-or-later, not a second search/count path.
 openGym code (clean-room only, §20), promoting catalogue entries into the 157
 reviewed core, Ladders/community.
 
-## 26. Experience-first programme (UX0–UX2)
+## 26. Experience-first programme (UX0–UX2 and Studio)
 
-**Status: UX1 integrated; UX2 implemented following owner direction (4 December 2026).**
+**Status: UX0/UX1/UX2 integrated; Studio implemented locally following owner direction (4 December 2026).**
 The product direction changed from feature expansion to experience-first
 development. The benchmark is the openGym demo's **active workout** flow,
 observed as behaviour only; no openGym code, media, assets or wording is used.
@@ -2273,7 +2275,41 @@ gate.
   The aggregate still requires every distinct successful browser result.
 - **Device gate:** Android hardware remains untested. Owner review precedes UX3.
 
+### 26.5 Studio — one visual language, not a new feature
+
+The owner selected Studio out of the visual proposals and rejected an initial
+pass that still resembled the old card-heavy app. Match the reference's warm
+paper/charcoal material, editorial typography, teal primary action, restrained
+dividers, flat navigation, and compact calendar and exercise rows. The actual
+Home keeps the readiness signal, safety states, real dates and one-tap start.
+Train, Progress, Plans, Settings and the live cockpit share the same appearance;
+data, existing routes, training targets, module switches and settings IDs do not
+change. Studio retains the stored `midnight` palette ID; alternate dark palettes
+and light mode remain supported. Shared appearance lives in
+`css/brand-consistency.css`, tokens stay in `css/tokens.css` and
+`js/theme/tokens.js`.
+
+- Visual evidence: `docs/screenshots/studio-light-home.png` and the matching
+  dark screenshot, plus Train, Progress, Plans, Settings and the active
+  workout screens in both modes. The `docs/screenshots/studio-light-populated-home.png`
+  and `docs/screenshots/studio-dark-populated-home.png` captures use a fictional current week with
+  two completed sessions; neither touches the athlete's actual storage.
+- Measured contrast: 1,134 real text runs across light and all four dark
+  palettes, no new low-contrast text. The first full pass exposed the header
+  overflow at 320px/200% text and a stale light body-map colour expectation.
+  The corrected wordmark wraps rather than overflowing; the body-map assertion
+  matches the contrast-checked ramp. Final `npm run preflight` passed: every
+  required browser check, 443.0s with no timeout retries. Owner review and
+  the existing Android hardware gate remain outstanding.
+
 ## 23. Session log
+- **2026-12-04 — Studio: carry the selected reference into the actual app.**
+  - A shared appearance layer and semantic action pair replace visual gradients,
+    heavy cards and legacy chrome. Home leads with the workout, a single Start,
+    numbered preview rows, readiness, calendar and secondary actions. Progress,
+    Train, Plans, Settings and the cockpit share the same material and type.
+  - Preserve the existing persistence, workout, module and routing contracts.
+    Full local preflight and contrast audit passed. Owner review before publication.
 - **2026-12-04 — UX2: Today leads Home and a planned strength start is one tap.**
   - The decision precedes the calendar; safety and live rest keep priority.
     Quick actions appear before secondary metrics and empty comparisons are
@@ -2511,44 +2547,5 @@ gate.
     `runSessions`, an undated weigh-in and non-list collections — proving the
     readable records import while the unreadable ones are reported. Full browser
     suite green (64/64).
-
-- **2026-12-01 — Backup import: preview it, merge it, and let the picker see it (Section 0).**
-  - **Diagnosis:** the web chain was not broken — driving the real file input in
-    Chromium showed preview → confirm → write → reload working for a current
-    envelope, a legacy raw state and an old schema. The defect was the PICKER:
-    `accept=".json"` reached Android as `application/json` only, so OEM document
-    providers that label a backup `application/octet-stream` or `text/plain`
-    greyed out the one file a user cannot afford to be unable to open. Replace-only,
-    a 25 MB wall whose message never named the size, and a snapshot that could
-    not leave the device were the rest of the gap.
-  - **Picker:** `.json` now offers `application/json`, `text/plain` and
-    `application/octet-stream` in `render.js`, `index.html` (onboarding and plan
-    import) and Android `FileChooserTypes.kt`; the parser decides what a file is,
-    never the MIME. `MAX_IMPORT_BYTES` is 60 MB and the refusal names the real size.
-  - **Merge:** `js/state/import-merge.js` (pure): logged working sets are never
-    replaced by fewer, a date is an identity (an existing weigh-in/measurement/
-    photo date wins, exactly like the CSV importers), an id is an identity with
-    newest-timestamp-wins and **current-wins on a tie**, settings fill only where
-    the current value is empty (a fresh device adopts the file; a chosen value
-    stands), and a numeric week from another `activationId` is filed as
-    `arch:merge:<tag>:<key>` — deterministic, so a repeated import is a no-op and
-    another run never leaks into today's cockpit. The active week/program/
-    activation are never moved; Health Connect stays a device grant.
-  - **UI:** `js/settings/import-sheet.js` is one managed modal — preview facts,
-    Merge / Replace (typed `REPLACE`), a locked busy state, then added/updated/
-    skipped/failed with a downloadable error log and the downloadable pre-import
-    snapshot. Settings → Data gains **Download previous import backup**. The
-    envelope carries `schemaVersion` beside its own `version`, and a legacy state
-    with `currentWeek: 0` is no longer refused (presence, not truthiness).
-  - **Evidence:** `npm run verify` green (new tests: merge semantics, round-trip
-    and re-export stability, the sample fixture, extended validate/route cases)
-    and all 64 browser checks pass, including the new
-    `backup-import-browser-check` (real file input; merge, no-op re-import,
-    replace, cancel-writes-nothing, corrupt refusal, 44px and 320px light).
-    Visual pass at 390/320, dark/light, default and 200% text.
-  - **Device step `[You]`:** import `tests/fixtures/openhybrid-sample-backup.json`
-    on the phone (and in the installed PWA). Section 1 starts only after it lands.
-  - Next: IM1 Body band (EMA trend line, All weigh-ins, Structural balance,
-    Journal, Tools) — §17.4.
 
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 4 December 2026).

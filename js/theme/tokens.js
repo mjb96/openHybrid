@@ -28,29 +28,31 @@ export const BODY_MAP_STROKE = 'rgba(11, 18, 32, 0.9)';
 
 /** @type {TokenMap} */
 export const MIDNIGHT_TOKENS = Object.freeze({
-  bg: '#060606', 'surface-1': '#1B1B1B', 'surface-2': '#252525', 'surface-3': '#2D2D2D',
+  bg: '#151614', 'surface-1': '#20231F', 'surface-2': '#282C26', 'surface-3': '#323730',
   divider: 'rgba(255,255,255,.08)', 'border-strong': 'rgba(255,255,255,.14)',
-  text: '#F2F2F2', 'text-2': '#B0B0B0', 'text-3': '#969696', 'text-inverse': '#04202A',
-  accent: '#22D3EE', 'accent-pressed': '#06B6D4', 'accent-subtle': 'rgba(34,211,238,.14)',
-  'on-accent': '#04202A', 'accent-text': '#22D3EE',
+  text: '#F3F2ED', 'text-2': '#ACB0A8', 'text-3': '#A0A79D', 'text-inverse': '#10291F',
+  accent: '#9FE4CF', 'accent-pressed': '#77C8AE', 'accent-subtle': 'rgba(159,228,207,.12)',
+  'on-accent': '#10291F', 'accent-text': '#9FE4CF',
+  'action-fill': '#0C7E6D', 'action-ink': '#FFFFFF',
   success: '#34D399', 'success-subtle': 'rgba(52,211,153,.14)',
   warning: '#FBBF24', 'warning-subtle': 'rgba(251,191,36,.14)',
   danger: '#F87171', 'danger-subtle': 'rgba(248,113,113,.14)',
   info: '#60A5FA', 'info-subtle': 'rgba(96,165,250,.14)',
-  'warning-text': '#FBBF24', 'success-text': '#34D399', 'danger-text': '#F87171', 'info-text': '#60A5FA',
+  'warning-text': '#FBBF24', 'success-text': '#34D399', 'danger-text': '#FB8B8B', 'info-text': '#60A5FA',
   'domain-strength': '#7C8CFF', 'domain-endurance': '#FF9F5A', 'domain-recovery': '#34D399',
   'data-1': '#4C8DF6', 'data-2': '#34C77B', 'data-3': '#F59A3D', 'data-4': '#EF5A6F',
   'data-5': '#9B7BF2', 'data-6': '#E873B9', 'data-7': '#2BB8B0', 'data-8': '#8A8A8A',
-  'overlay-scrim': 'rgba(6,6,6,.76)', 'focus-ring': '#22D3EE',
+  'overlay-scrim': 'rgba(21,22,20,.76)', 'focus-ring': '#9FE4CF',
 });
 
 /** @type {TokenMap} */
 export const LIGHT_TOKENS = Object.freeze({
-  bg: '#F0F4F8', 'surface-1': '#FFFFFF', 'surface-2': '#F4F7FB', 'surface-3': '#E4EAF2',
-  divider: 'rgba(15,23,42,.08)', 'border-strong': 'rgba(15,23,42,.16)',
-  text: '#0F172A', 'text-2': '#475569', 'text-3': '#526176', 'text-inverse': '#FFFFFF',
-  accent: '#0E7490', 'accent-pressed': '#155E75', 'accent-subtle': 'rgba(14,116,144,.12)',
-  'on-accent': '#FFFFFF', 'accent-text': '#155E75',
+  bg: '#F8F7F3', 'surface-1': '#FFFFFF', 'surface-2': '#EEEFE8', 'surface-3': '#E6E8DF',
+  divider: 'rgba(34,37,35,.12)', 'border-strong': 'rgba(34,37,35,.18)',
+  text: '#222523', 'text-2': '#5F655E', 'text-3': '#535B53', 'text-inverse': '#FFFFFF',
+  accent: '#087465', 'accent-pressed': '#065D51', 'accent-subtle': 'rgba(8,116,101,.12)',
+  'on-accent': '#FFFFFF', 'accent-text': '#065D51',
+  'action-fill': '#087465', 'action-ink': '#FFFFFF',
   success: '#047857', 'success-subtle': 'rgba(4,120,87,.10)',
   warning: '#B45309', 'warning-subtle': 'rgba(180,83,9,.10)',
   danger: '#B91C1C', 'danger-subtle': 'rgba(185,28,28,.10)',
@@ -59,7 +61,7 @@ export const LIGHT_TOKENS = Object.freeze({
   'domain-strength': '#4338CA', 'domain-endurance': '#C2410C', 'domain-recovery': '#047857',
   'data-1': '#1D4ED8', 'data-2': '#047857', 'data-3': '#B45309', 'data-4': '#B91C1C',
   'data-5': '#6D28D9', 'data-6': '#BE185D', 'data-7': '#0F766E', 'data-8': '#475569',
-  'overlay-scrim': 'rgba(15,23,42,.38)', 'focus-ring': '#0E7490',
+  'overlay-scrim': 'rgba(34,37,35,.38)', 'focus-ring': '#087465',
 });
 
 /** @param {TokenMap} base @param {TokenMap} overrides */
@@ -73,6 +75,8 @@ function palette(base, overrides) {
 export const SLATE_TOKENS = palette(MIDNIGHT_TOKENS, {
   bg: '#0A0F1A', 'surface-1': '#162033', 'surface-2': '#1C2941', 'surface-3': '#21314D',
   text: '#F1F5F9', 'text-2': '#B7C3D5', 'text-3': '#8D9BB1',
+  'text-inverse': '#04202A', 'on-accent': '#04202A',
+  'action-fill': '#38BDF8', 'action-ink': '#04202A',
   accent: '#38BDF8', 'accent-pressed': '#0EA5E9', 'accent-subtle': 'rgba(56,189,248,.14)',
   'accent-text': '#7DD3FC', 'overlay-scrim': 'rgba(10,15,26,.78)', 'focus-ring': '#38BDF8',
 });
@@ -83,6 +87,7 @@ export const FOREST_TOKENS = palette(MIDNIGHT_TOKENS, {
   text: '#EDF7F1', 'text-2': '#B0C7BA', 'text-3': '#88A895', 'text-inverse': '#04231A',
   accent: '#34D399', 'accent-pressed': '#10B981', 'accent-subtle': 'rgba(52,211,153,.14)',
   'on-accent': '#04231A', 'accent-text': '#6EE7B7',
+  'action-fill': '#34D399', 'action-ink': '#04231A',
   'overlay-scrim': 'rgba(5,16,11,.78)', 'focus-ring': '#34D399',
 });
 
@@ -92,6 +97,7 @@ export const EMBER_TOKENS = palette(MIDNIGHT_TOKENS, {
   text: '#F7F0EA', 'text-2': '#CDB9AB', 'text-3': '#AB9282', 'text-inverse': '#2A1204',
   accent: '#FB923C', 'accent-pressed': '#F97316', 'accent-subtle': 'rgba(251,146,60,.14)',
   'on-accent': '#2A1204', 'accent-text': '#FDBA74',
+  'action-fill': '#FB923C', 'action-ink': '#2A1204',
   'overlay-scrim': 'rgba(18,11,8,.78)', 'focus-ring': '#FB923C',
 });
 

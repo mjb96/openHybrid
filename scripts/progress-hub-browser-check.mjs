@@ -601,7 +601,8 @@ try {
     if (!detailMap.map) failures.push(`${width}px: the Muscles detail does not carry the body map`);
     if (!detailMap.rows) failures.push(`${width}px: the Muscles detail does not carry the ranked rows`);
     if (theme === 'light') {
-      if (!/191,\s*202,\s*216/.test(detailMap.baseFill)) failures.push(`${width}px/light: body-map base is not the light ramp (${detailMap.baseFill})`);
+      // Studio's light heat-0 is #b4c2d0, independently pinned for silhouette contrast.
+      if (!/180,\s*194,\s*208/.test(detailMap.baseFill)) failures.push(`${width}px/light: body-map base is not the light ramp (${detailMap.baseFill})`);
       if (!/51,\s*65,\s*85/.test(detailMap.stroke)) failures.push(`${width}px/light: body-map seam is not neutral (${detailMap.stroke})`);
     }
     await page.click('#view-analytics .subview-back-btn');

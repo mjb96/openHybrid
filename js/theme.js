@@ -2,16 +2,16 @@
 // =============================================================================
 // THEME PALETTES (js/theme.js)
 //
-// The icon is the visual anchor: Midnight uses its near-black navy, steel text
-// and cyan/lime accents. Slate keeps the pre-icon dark theme, Forest and Ember
-// are alternate dark moods. Light remains its own palette.
+// Studio is the default visual identity, using warm neutrals and teal. The
+// stored Midnight id is deliberately retained for existing athletes. Slate,
+// Forest and Ember remain available as optional dark palettes.
 //
 // The palette lives on <html data-palette="…">; CSS owns the actual colours.
 // =============================================================================
 import { applyThemeTokens } from './theme/tokens.js';
 
 export const PALETTES = Object.freeze([
-  { id: 'midnight', label: 'Midnight', note: 'Icon palette — navy, steel, cyan' },
+  { id: 'midnight', label: 'Studio', note: 'Warm charcoal, soft mint' },
   { id: 'slate', label: 'Slate', note: 'The original dark blue' },
   { id: 'forest', label: 'Forest', note: 'Deep green with teal' },
   { id: 'ember', label: 'Ember', note: 'Warm charcoal with amber' },

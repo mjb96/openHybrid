@@ -88,6 +88,8 @@ for (const [name, tokens] of PALETTES) {
   test(`${name}: ink on the accent clears AA`, () => {
     const ratio = contrast(resolve(tokens, 'on-accent'), resolve(tokens, 'accent'));
     assert.ok(ratio >= 4.5, `${name}: on-accent on accent is ${ratio.toFixed(2)}:1, expected 4.5:1`);
+    const actionRatio = contrast(resolve(tokens, 'action-ink'), resolve(tokens, 'action-fill'));
+    assert.ok(actionRatio >= 4.5, `${name}: action ink on fill is ${actionRatio.toFixed(2)}:1, expected 4.5:1`);
   });
 }
 

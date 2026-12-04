@@ -596,13 +596,17 @@ session.
   charts/canvas (`useThemeTokens` subscribes to `theme:changed`). Components
   consume semantic tokens (`bg`, `surface-1..3`, `text`, `accent`, `data-*`,
   `tile-*`), never literals; the literal ratchet in `npm run verify` keeps the
-  remaining ones from growing. Midnight is the icon-derived default for
-  dark/system profiles (schema v10 seeds it), with Slate/Forest/Ember
+  remaining ones from growing. Studio is the warm charcoal/mint default for
+  dark/system profiles (the stored id remains `midnight`, seeded by schema
+  v10), with Slate/Forest/Ember
   alternatives. Every palette is a full semantic block in `css/tokens.css`
-  plus an identical JS map (`PALETTE_TOKENS`); only surfaces, text and accent
-  differ — status and data colours stay constant. Light is its own palette and
+  plus an identical JS map (`PALETTE_TOKENS`). Status and data retain
+  semantic roles independent of the UI accent. Light is warm paper/teal and
   ignores the choice (the palette is remembered for dark mode). Settings →
-  Look & Home persists `settings.palette`.
+  Look & Home persists `settings.palette`. The last loaded stylesheet,
+  `css/brand-consistency.css`, owns the shared Studio typography, quiet
+  dividers, flat navigation and action appearance. Legacy brand aliases resolve
+  to semantic tokens; the legacy gradient alias is a solid accent.
   **Contrast is measured, not assumed.** `npm run contrast:audit`
   (`scripts/contrast-audit.mjs`, maths in `scripts/lib/contrast.mjs`) boots the
   real app, walks text nodes and measures each run against the backdrop actually
@@ -615,14 +619,15 @@ session.
   unreadable-on-a-card text shipped: read `docs/audit/ui-contrast-audit.md`
   before touching colour. Rules that came out of it: **a status hue is never the
   text colour on its own tint** (use `--warning-text` / `--success-text` /
-  `--danger-text` / `--info-text`); **a filled button's ink is `--on-accent`**
+  `--danger-text` / `--info-text`); **a filled accent's ink is `--on-accent`**
   (`--text-white` flips dark in light mode); **never dim a label with
   `opacity`** — dim the dot/icon/swatch and keep the text on a text token;
-  placeholders are text, not chrome. `tests/theme_contrast.test.js` now checks
-  every text token against `bg`/`surface-1..3` in all five palettes (45 pairs),
-  which is the guard that lets the surface ladder move: the base card is
-  **borderless** and cards are separated by a 1.17–1.18:1 luminance step, so
-  raising a surface requires lifting the muted text with it.
+  placeholders are text, not chrome. Primary actions use the paired
+  `--action-fill` / `--action-ink` tokens.
+  `tests/theme_contrast.test.js` checks
+  every text token against `bg`/`surface-1..3` in all five palettes and the
+  primary action pair. Flat editorial sections use dividers, while grouped
+  controls and safety/feedback use distinct semantic surfaces.
   `tests/light_override_guard.test.js` ratchets raw colours inside
   `html[data-theme="light"]` rules — that shape caused every light-mode defect.
 - Exercise catalogue: the original 157 are `CORE_EXERCISES`; `js/exercises/opengym-catalogue.js`
@@ -669,8 +674,9 @@ server works.
   (`#homeWeekStrip`) led by the pinned Today decision (`#homeTodayCard`, rendered
   by `js/home/today-card.js`), then the optional seven-day rail
   (`js/home/week-strip.js` → `#homeWeekDays`, `data-home-card="weekStrip"`).
-  A fresh `ready` day collapses Today to one compact
-  row but KEEPS the 48px `#homePrimaryCta` above the calendar; tapping today's date cell or the row
+  The Studio header pairs the wordmark and full calendar date with quiet
+  program context. A fresh `ready` day collapses the optional Today detail
+  but KEEPS the 48px `#homePrimaryCta` above the preview and calendar; tapping today's date cell or the heading
   expands the guidance, and `isTodayCardCollapsible` keeps in-progress/
   completed/rest/no-plan/unresolved states fully open. Browsing a different
   date or past week moves the same rail before that recap, in DOM/focus order.
@@ -692,7 +698,7 @@ server works.
   the collapsed card used to hide the score inside the detail block. The ready
   card previews up to three lifts with the same target and last-time numbers the
   cockpit resolves through `workout/session-preview.js` (shared with Train), the
-  compact row carries a one-line version, and the meta ends with the exact size
+  compact preview shows numbered exercise/target rows, and the meta ends with the exact size
   (`6 lifts · 18 sets`, summed from the same `liftTarget`; lifts only, never an
   invented duration). The rail prints **Next up: <date> · <title>**
   (`strip.nextPlanned`, the first planned date AFTER today) or an honest "no
@@ -734,7 +740,8 @@ server works.
   one-tap prefilled logging and the pure `bodyweightCardText` meta: latest value,
   its age when 7+ days old, the weekly rate, the athlete's own corridor verdict
   (`rateStatusLabel`, shared with Progress) and the goal. No corridor set means
-  no verdict. The coach card (`#homeInsightCard`) carries ONE optional advisory
+  no verdict. Below quick actions and the weekly hybrid summaries, the coach
+  card (`#homeInsightCard`) carries ONE optional advisory
   line plus two 44px **ask-the-coach** chips (`Train today?`, `How recovered am
   I?`) answered deterministically into `#coachAnswer` (`brain/coach-qa.js`,
   `aria-live`). Line precedence: warning → strength stall/deload
@@ -1814,7 +1821,7 @@ Work is judged on completeness and correctness, not speed or token cost. There i
 - Never skip, shorten, defer, batch or simplify required items for efficiency reasons. Do not cite cost, speed or brevity as a reason for anything.
 - Every listed item is mandatory. If one is impossible, stop and report why; do not silently drop it.
 - Fix every instance of a defect pattern, not just the cited one: grep the whole codebase for the same class, formatter, copy string, emoji, toast or clamp.
-- Verify visually at 320px, 390px, 200% text, Midnight dark and Light (plus Slate/Forest/Ember where colour is involved), in empty, populated, warning and error states. View every screenshot; unviewed means unverified.
+- Verify visually at 320px, 390px, 200% text, Studio dark and Light (plus Slate/Forest/Ember where colour is involved), in empty, populated, warning and error states. View every screenshot; unviewed means unverified.
 - Re-measure review claims against current code before acting; do not apply suggested fixes blindly.
 - Add tests for every behaviour changed, including edge cases (0/1/many, long labels, missing data, imperial units, very large numbers).
 - Run the full `npm run verify` and `npm run browser:verify` before every PR. Investigate flaky checks; never dismiss without evidence.

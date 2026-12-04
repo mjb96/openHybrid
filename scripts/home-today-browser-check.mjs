@@ -243,6 +243,7 @@ try {
           previewText: card?.querySelector('.today-card__preview')?.textContent?.replace(/\s+/g, ' ').trim() || '',
           compactPreview: card?.querySelector('.today-card__preview-compact')?.textContent?.trim() || '',
           compactPreviewVisible: (card?.querySelector('.today-card__preview-compact')?.getBoundingClientRect().height || 0) > 0,
+          primaryBeforePreview: primary?.getBoundingClientRect().bottom <= card?.querySelector('.today-card__preview-compact')?.getBoundingClientRect().top,
           cardWithinViewport: !!cardRect && cardRect.left >= 0 && cardRect.right <= innerWidth && cardRect.bottom <= innerHeight,
           headline: document.getElementById('homeWeekBlockIndicator')?.textContent?.trim() || '',
           headerFits: !!chipRect && !!metaRect && chipRect.left >= 0
@@ -253,7 +254,7 @@ try {
           secondaryHeight: secondary?.getBoundingClientRect().height || 0,
           inFocusCards: document.querySelectorAll('#strengthBarChart, #runBarChart, #homeInFocus').length,
           glanceGrids: document.querySelectorAll('#glanceGrid').length,
-          insightInsideWeek: !!insight?.closest('#homeWeekStrip'),
+          insightAfterQuickActions: !!(insight && document.getElementById('homeQuickActions')?.compareDocumentPosition(insight) & Node.DOCUMENT_POSITION_FOLLOWING),
           insightAfterToday: !!(insight && todayMount
             && (todayMount.compareDocumentPosition(insight) & Node.DOCUMENT_POSITION_FOLLOWING)),
           insightVisible: !!insight && !insight.hidden,
@@ -296,13 +297,14 @@ try {
         };
       });
       ok(layout.state === 'ready', `${theme} ${width}px renders ready state`);
-      ok(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}$/.test(layout.headline), `${theme} ${width}px headline is the calendar day (got "${layout.headline}")`);
+      ok(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),? \d{1,2} [A-Z][a-z]+$/.test(layout.headline), `${theme} ${width}px headline is the calendar day (got "${layout.headline}")`);
       ok(!/^Week \d/.test(layout.headline), `${theme} ${width}px headline never claims a program week`);
       ok(layout.headerFits, `${theme} ${width}px keeps the week chip inside the header`);
       ok(layout.insideWeek, `${theme} ${width}px keeps Today inside the week surface`);
       ok(layout.primaryBeforeRail, `${theme} ${width}px puts the primary action before the calendar`);
+      ok(layout.primaryBeforePreview, `${theme} ${width}px puts the primary action before the quiet exercise rows`);
       ok(layout.actionsBeforeMetrics, `${theme} ${width}px keeps quick actions before secondary metrics`);
-      ok(layout.insightInsideWeek && layout.insightAfterToday, `${theme} ${width}px keeps the coach line inside Today's surface`);
+      ok(layout.insightAfterQuickActions && layout.insightAfterToday, `${theme} ${width}px keeps coach advice below the decision and quick actions`);
       ok(layout.insightVisible && layout.insightHeight >= 44, `${theme} ${width}px renders the coach line at 44px or taller`);
       ok(layout.insightChips.count === 2 && layout.insightChips.insideGroup, `${theme} ${width}px offers both ask-the-coach chips in one named group`);
       ok(layout.insightChips.labels.includes('Train today?') && layout.insightChips.labels.includes('How recovered am I?'), `${theme} ${width}px names the coach questions (${layout.insightChips.labels.join(' · ')})`);
@@ -489,11 +491,12 @@ try {
     const header = await page.evaluate(() => ({
       headline: document.getElementById('homeWeekBlockIndicator')?.textContent?.trim() || '',
       chip: document.getElementById('homePhaseLabelTag')?.textContent?.trim() || '',
-      chipPill: (() => {
+      chipLayout: (() => {
         const el = document.getElementById('homePhaseLabelTag');
         if (!el) return null;
         const s = getComputedStyle(el);
-        return { radius: parseFloat(s.borderTopLeftRadius), nowrap: s.whiteSpace, overflowX: s.overflowX };
+        const rect = el.getBoundingClientRect();
+        return { flat: parseFloat(s.borderTopLeftRadius) === 0, fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 && rect.right <= innerWidth, compact: rect.height <= 2 * parseFloat(s.fontSize), wraps: s.whiteSpace === 'normal' };
       })(),
       workoutQuickStarts: document.querySelectorAll('#homeQuickActions [data-action="open-quick-start"]').length,
       quickActions: document.querySelectorAll('#homeQuickActions .home-quick-btn').length,
@@ -501,10 +504,10 @@ try {
       weekDays: document.querySelectorAll('.home-week-day').length,
       overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     }));
-    ok(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}$/.test(header.headline), `Home headline is the calendar day (got "${header.headline}")`);
+    ok(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),? \d{1,2} [A-Z][a-z]+$/.test(header.headline), `Home headline is the calendar day (got "${header.headline}")`);
     ok(!/^Week \d/.test(header.headline), 'Home headline never claims a program week');
     ok(header.chip === 'Week 1 of 4 · Working Sets', `Home chip states week and phase (got "${header.chip}")`);
-    ok(header.chipPill?.radius >= 99 && header.chipPill?.nowrap === 'nowrap' && header.chipPill?.overflowX === 'hidden', 'the week chip is a compact single-line pill');
+    ok(header.chipLayout?.flat && header.chipLayout?.fits && header.chipLayout?.compact && header.chipLayout?.wraps, 'the week context is flat, compact and can wrap without clipping');
     ok(header.workoutQuickStarts === 0, 'Home quick actions no longer offer a second Workout start');
     ok(header.quickActions === 3, 'Home quick actions keep Weight, Run and History');
     ok(header.primaryCtas === 1, 'Home still offers exactly one primary Start');

@@ -532,7 +532,7 @@ export function todayCardHTML(card, options = {}) {
     ? `<button type="button" class="today-card__link" data-action="move-day" data-day="${esc(options.moveDay)}">Move this workout…</button>`
     : '';
   const previewCompact = card.preview?.length
-    ? `<p class="today-card__preview-compact">${esc(card.preview.slice(0, 2).map((item) => `${item.name} ${previewTarget(item)}`).join(' · '))}${card.preview.length > 2 ? ` · +${card.preview.length - 2} more` : ''}</p>`
+    ? `<div class="today-card__preview-compact">${card.preview.slice(0, 3).map((item, index) => `<div class="today-card__compact-row"><span class="today-card__compact-num" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span><strong>${esc(item.name)}</strong> <span>${esc(previewTarget(item))}</span></div>`).join('')}${card.preview.length > 3 ? `<span class="today-card__compact-more">+${card.preview.length - 3} more</span>` : ''}</div>`
     : '';
   const readiness = readinessHTML(card);
   const evidence = card.readiness?.evidence?.length >= 2
@@ -541,16 +541,16 @@ export function todayCardHTML(card, options = {}) {
 
   return `<article class="${classes.join(' ')}" data-today-state="${esc(card.state)}" aria-labelledby="homeTodayTitle">
     <div class="today-card__head">
-      <span class="today-card__eyebrow">${esc(card.eyebrow)}</span>
+      <span class="today-card__eyebrow">${esc(card.eyebrow === 'Today' ? 'Today’s workout' : card.eyebrow)}</span>
       <h2 id="homeTodayTitle" class="today-card__title">${esc(card.title)}</h2>
       <p class="today-card__meta">${esc(card.meta)}</p>
-      ${previewCompact}
       ${toggle}
     </div>
     ${offline}
     <div class="today-card__actions">
       <button id="homePrimaryCta" class="today-card__primary btn-action-block btn-green" ${actionAttrs(card.primary)}>${esc(card.primary?.label || 'Continue')}</button>
     </div>
+    ${previewCompact}
     ${readiness}
     ${summary}
     <div class="today-card__detail" id="homeTodayCardDetail">

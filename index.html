@@ -34,7 +34,7 @@
   <meta name="twitter:image" content="https://openhybrid.app/assets/brand/og-image.png">
 
   <link rel="manifest" href="./manifest.json">
-  <meta name="theme-color" content="#060606">
+  <meta name="theme-color" content="#151614">
   <!-- One vector, three raster fallbacks: current browsers take the SVG, the
        .ico answers the /favicon.ico request a browser makes on its own, and iOS
        uses the opaque 180px tile. All rendered from assets/brand/icon.svg by
@@ -83,11 +83,11 @@
   <link rel="stylesheet" href="./css/programs.css">
   <link rel="stylesheet" href="./css/analytics.css">
   <link rel="stylesheet" href="./css/hybrid-score.css">
-  <link rel="stylesheet" href="./css/brand-consistency.css">
   <link rel="stylesheet" href="./css/progress.css">
   <link rel="stylesheet" href="./css/recovery.css">
   <link rel="stylesheet" href="./css/settings.css">
   <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/brand-consistency.css">
   
   <style>
     .hidden-input { display: none; }
@@ -492,21 +492,22 @@
     <section id="view-home" class="view-container active" aria-label="Home Dashboard">
 
       <header class="home-header">
+        <div class="home-header-brand">
+          <span class="home-wordmark" aria-label="openHybrid">open<span>Hybrid</span></span>
+          <div class="home-header-actions">
+            <button class="home-customize-btn" data-action="open-customize" data-surface="home" aria-label="Customize Home cards">
+              <span data-icon="sliders" aria-hidden="true"></span>
+            </button>
+            <button class="home-settings-btn" id="homeSettingsBtn" data-action="open-settings" aria-label="Open Settings">
+              <span data-icon="gear" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
         <div class="home-header-meta">
-          <span class="home-greeting" id="homeGreeting">Good morning</span>
-          <!-- The headline is the calendar day; the chip underneath carries the
-               program week. The fallback must never claim "Week 1" before the
-               first render, which is why it is a neutral day word. -->
+          <span class="home-greeting sr-only" id="homeGreeting">Good morning</span>
+          <!-- The visible day and program context are separate from the workout. -->
           <h1 id="homeWeekBlockIndicator" class="home-week-label">Today</h1>
           <span class="home-phase-label" id="homePhaseLabelTag"></span>
-        </div>
-        <div class="home-header-actions">
-          <button class="home-customize-btn" data-action="open-customize" data-surface="home" aria-label="Customize Home cards">
-            <span data-icon="sliders" aria-hidden="true"></span>
-          </button>
-          <button class="home-settings-btn" id="homeSettingsBtn" data-action="open-settings" aria-label="Open Settings">
-            <span data-icon="gear" aria-hidden="true"></span>
-          </button>
         </div>
       </header>
 
@@ -582,22 +583,6 @@
           <div class="home-week__days" id="homeWeekDays"></div>
           <p class="home-week__next" id="homeWeekNext" hidden></p>
         </div>
-        <!-- One coach line lives inside Today's surface: it follows the settled
-             day/week selection and never competes as a separate card. The chips
-             are the ask-the-coach entry: deterministic answers from the same
-             model, never a chat surface. -->
-        <div class="home-insight" id="homeInsightCard" data-home-card="insight" hidden>
-          <button type="button" class="home-insight__line" id="homeInsightLine" data-action="open-analytics" data-context="progress">
-            <span class="home-insight__eyebrow">Coach</span>
-            <span class="home-insight__text" id="homeInsightText"></span>
-            <span class="home-insight__arrow" aria-hidden="true">›</span>
-          </button>
-          <div class="home-insight__ask" role="group" aria-label="Ask the coach">
-            <button type="button" class="home-insight__chip" data-action="coach-ask" data-q="train-today">Train today?</button>
-            <button type="button" class="home-insight__chip" data-action="coach-ask" data-q="readiness">How recovered am I?</button>
-          </div>
-          <p class="home-insight__answer" id="coachAnswer" aria-live="polite" hidden></p>
-        </div>
       </section>
 
       <!-- A true first run: no training and no weigh-in yet. One honest start
@@ -647,6 +632,21 @@
         </div>
         <div id="homeBalanceCard" data-home-card="hybridBalance" data-hybrid></div>
       </section>
+
+      <!-- Advice is secondary to the workout, calendar and common actions.
+           The model still follows the settled day/week selection. -->
+      <div class="home-insight" id="homeInsightCard" data-home-card="insight" hidden>
+        <button type="button" class="home-insight__line" id="homeInsightLine" data-action="open-analytics" data-context="progress">
+          <span class="home-insight__eyebrow">Coach</span>
+          <span class="home-insight__text" id="homeInsightText"></span>
+          <span class="home-insight__arrow" aria-hidden="true">›</span>
+        </button>
+        <div class="home-insight__ask" role="group" aria-label="Ask the coach">
+          <button type="button" class="home-insight__chip" data-action="coach-ask" data-q="train-today">Train today?</button>
+          <button type="button" class="home-insight__chip" data-action="coach-ask" data-q="readiness">How recovered am I?</button>
+        </div>
+        <p class="home-insight__answer" id="coachAnswer" aria-live="polite" hidden></p>
+      </div>
 
       <div id="homeBodyweightCard" data-home-card="bodyweight"></div>
 
