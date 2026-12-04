@@ -33,6 +33,29 @@ Do not create parallel progress, audit, or checklist trackers.
 | Codex (lead) | Architectural boundaries, product/design specifications, priority, cross-cutting decisions, senior review, release recommendation | Approve a new feature as delivered merely because code exists |
 | OpenCode / DeepSeek Flash (implementer) | The agreed slice: implementation, maintenance, tests, bug fixes, evidence, self-review and handoff | Redesign screens, invent new product scope, change persistence/metric ownership, bypass checks or merge without authorization |
 
+### Operating model (owner-approved 5 December 2026)
+
+- The **product owner is the ultimate authority** for task and specification
+  approval. An approved specification authorises the work; do not re-request
+  approval for decisions it already covers.
+- **OpenCode is the primary implementation engineer.** Routine implementation,
+  testing, debugging, documentation, Git and CI management do not need Codex
+  involvement. Escalate only the triggers listed above (new product scope,
+  significant UI/visual change, architecture, schema/migration, data or security
+  risk, significant new dependency, change to established principles).
+- **Codex is reserved for** significant product and visual design, architectural
+  decisions and complex cross-cutting reviews. Routine reviews are the
+  implementer's self-review plus the PR evidence.
+- **ChatGPT may assist the owner** with planning, implementation specifications,
+  prioritisation and reviewing engineering reports. It does not authorise scope.
+- **Verification is risk-proportionate.** The repeated-trial requirement (for
+  example 30 launches) applies to material intermittent reliability defects
+  where repetition is the right evidence; ordinary bugs need the existing
+  targeted tests and gates. Never conceal a flaky test, weaken a gate, or claim
+  a check that was not run.
+- **Merging is never automatic.** The owner authorises each merge, and all
+  required checks must be green first.
+
 Agents work from the *same* contracts. The implementation agent may choose
 local implementation details, not layout hierarchy or product semantics that
 the specification leaves unresolved. Ask the lead/owner for a decision when

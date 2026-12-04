@@ -17,10 +17,10 @@ read shim, not a competing brief.
 | Item | State at this handoff |
 | --- | --- |
 | Repository | `mjb96/openHybrid`; private GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
-| Product `main` / latest merged baseline | `e125ed8288cef4229ecb219514914b8d3218301e` (`e125ed8`), PR [#467](https://github.com/mjb96/openHybrid/pull/467), squash-merged 5 December Sydney. |
-| Last product feature head | `94c724f753497fb55aba2b63d1b13b345e68e798` (`codex/ux3-studio-recap`, now merged). Do not cherry-pick it again onto main. |
-| Documentation work | `codex/agent-handoff` — this documentation/test-guard slice, separate from the UX3 PR. The target base is the merged `e125ed8`. Read `git log -1` for the actual documentation commit (a document cannot predict its own commit hash). Local, not a claim of a second merged PR. |
-| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. After deployment the root returned 200, live `js/session-recap.js` and `sw.js` exact SHA-256 matched `e125ed8` contents; the old bench press photo URL returned 404. |
+| Product `main` / latest merged baseline | `4886f8bcf72ca5c3d4a6b4e803898400ada9cef3` (`4886f8b`), PR [#468](https://github.com/mjb96/openHybrid/pull/468), squash-merged 5 December Sydney. Previous product baseline: `e125ed8` (PR #467). |
+| Last product feature head | `opencode/r-pwa-diag` (`68f1fb8`, squash-merged as `4886f8b`). The earlier UX3 head `94c724f` is also merged; do not cherry-pick either again. |
+| Documentation work | `codex/agent-handoff`, rebased onto the merged `4886f8b`. Read `git log -1` for the actual documentation commit (a document cannot predict its own commit hash). Local until its PR merges. |
+| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `4886f8b` the served `sw.js` SHA-256 matched the merged file exactly (`f8ba4c62d9b3…`), `CACHE_NAME` stayed `openhybrid-v122-hf20e064a2a90`, and a fresh Chromium installed the worker, hydrated, then hydrated again on 5/5 offline legacy launches. Root 200, `/index.html` 307 to the root, `www` 301, `manifest.json` 200. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
 | Worktree | Documentation branch is the expected handoff workspace. At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
 
@@ -124,30 +124,30 @@ each referenced visual was inspected. No app/runtime changes relative to the
 merged product baseline.
 
 On 2026-12-05 the slice was re-verified on the supported Node 22.23.5 toolchain:
-`npm run verify` green (complete Node suite, no failures, smoke OK) and
-`npm run preflight` reported **66 of 67** browser checks passing in 665.7 s. The
-one failure is
-`scripts/performance-baseline.mjs` (legacy installed launch, offline) and it is
-identical to the UX3 observation, so the docs slice is not the cause and the
-gate must not be reported as green. The other two browser timeouts
-(`muscle-load`, `modal-accessibility`, 180 s ceiling) passed on the automatic
-retry and are treated as machine contention, not defects.
+`npm run verify` green (complete Node suite, no failures, smoke OK). Its first
+full `npm run preflight` reported **66 of 67** — the single failure was the
+pre-existing installed-launch defect, not this slice, and it was reported as a
+red gate rather than hidden. That defect merged as `4886f8b`; this branch is
+rebased onto it and its own gate is green (see below). The two 180 s timeouts
+in that earlier run (`muscle-load`, `modal-accessibility`) passed on the
+automatic retry and are treated as machine contention, not defects.
 
 | Item | Status / next owner |
 | --- | --- |
-| Agent workflow docs | This local slice: review exact file/links/guard tests, approve before publishing. No runtime/UI edits in this documentation branch. |
-| Installed legacy offline launch | **Fixed on `opencode/r-pwa-diag` (local, not merged).** Versioned modules are served from their own cache, so the cached shell can never mix releases and the offline launch hydrates. 40/40 launches and 8/8 update lifecycles green; full preflight green there. This docs branch predates the fix, so its own gate stays red until integration. |
+| Agent workflow docs | This slice, rebased on `4886f8b`: documentation, contracts, guards and the accepted operating model. No runtime/UI edits; pending its own PR and green CI. |
+| Installed legacy offline launch | **Fixed, merged (`4886f8b`) and verified in production.** Versioned modules are served from their own cache, so the cached shell cannot mix releases and the offline launch hydrates. 40/40 launches and 8/8 update lifecycles in CI; 5/5 production offline launches; served `sw.js` digest matches. |
 | Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
-| Cloudflare injected analytics | Earlier production CSP noise from an injected Web Analytics script (blocked by `script-src 'self'`); the Dec 5 plain HTTP fetch did not contain the beacon marker, so current dashboard status is unconfirmed. Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
+| Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
 | Next UI/feature | Lead reviews the actual new flow and prioritises one measured friction point. New running/platform/feature expansion is not authorized. |
 
-### R-PWA-FIX-1 — outcome (implemented 2026-12-05, not merged)
+### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 
-**Status:** fixed on `opencode/r-pwa-diag` in three local commits from `e125ed8`
-— regression test (`5ec1f60`), worker fix (`686bde4`), roadmap evidence
-(`cfd59d4`). Not pushed, merged or opened as a PR. The evidence and rejected
-alternatives are in [`docs/IMPROVEMENT_ROADMAP.md` §26.8](docs/IMPROVEMENT_ROADMAP.md).
+**Status:** merged in PR [#468](https://github.com/mjb96/openHybrid/pull/468) as
+`4886f8b`, deployed and verified in production. Four commits: regression test
+(`5ec1f60`), worker fix (`686bde4`), roadmap evidence (`cfd59d4`) and a harness
+hardening pass (`68f1fb8`). Evidence and rejected alternatives are in
+[`docs/IMPROVEMENT_ROADMAP.md` §26.8](docs/IMPROVEMENT_ROADMAP.md).
 
 **Selected solution:** a module listed in `REQUIRED_ASSETS` is immutable for its
 release, so it is served cache-first from the same `CACHE_NAME` as the shell and
@@ -181,9 +181,8 @@ pre-existing update window, not made worse by this change. The exact reason
 Chromium cancelled the worker-served module is removed rather than explained.
 The upgrade guard drives the local fixture server, not a Cloudflare deployment.
 
-**Integration order:** `opencode/r-pwa-diag` first (or together with this docs
-slice), then re-run preflight on the merged tree and the GitHub checks. This
-documentation branch alone is still red.
+**Integration:** done — `4886f8b` is `main`. This documentation branch is
+rebased onto it and must run its own green gate before its PR.
 
 This was a diagnostic, not permission to change UX. When the device gate and
 this risk are addressed, Codex specifies the next smallest experience slice

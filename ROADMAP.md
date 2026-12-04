@@ -37,13 +37,12 @@ for no-regression checks and bug fixes on existing behavior. See
    approved, bounded implementation specs; Codex reviews cross-cutting changes.
    Complete this with doc-link/contract tests and a reviewed handoff, not a new
    feature or UI rewrite.
-2. **Release confidence / known-risk check — fixed locally, pending integration.**
-   The legacy installed-PWA offline launch is a real failure: the cached shell
-   loaded and the module graph aborted, and network-first modules could mix
-   releases. `opencode/r-pwa-diag` serves versioned modules from their own cache
-   and passes 40/40 launches, 8/8 update lifecycles and a full preflight. See
-   [HANDOFF.md](HANDOFF.md) and §26.8 of the canonical ledger; merge that branch
-   before re-running this branch's gate.
+2. **Release confidence / known-risk check — resolved and deployed.** The
+   installed legacy launch and the mixed-release window were fixed in PR #468
+   (`4886f8b`): versioned modules now come from their own cache. Verified by
+   40/40 repeated launches, 8/8 update lifecycles, the full preflight and a
+   production smoke that hydrated 5/5 offline legacy launches with a matching
+   `sw.js` digest. Remaining release confidence rests on the device gate below.
 3. **Real Android hardware gate (human/device, outstanding).** Existing
    [device checklist set](docs/IMPROVEMENT_ROADMAP.md#real-device-gate), native
    Back/keyboard, export/restore/mirror, offline cold launch/relaunch, GPS,
