@@ -76,13 +76,16 @@ function program(restToday = false) {
   };
 }
 
-function fixture({ state = 'ready', theme = 'dark', hideWeekStrip = false, pastWeek = false, backupNudge = false } = {}) {
+const LONG_WORKOUT = ['EZ-Bar Curl', 'Barbell Bench Press', 'Barbell Row', 'Overhead Press', 'Back Squat', 'Romanian Deadlift'];
+
+function fixture({ state = 'ready', theme = 'dark', hideWeekStrip = false, pastWeek = false, backupNudge = false, longWorkout = false } = {}) {
   const testProgram = program(state === 'rest');
   if (state === 'run_only') testProgram.days[todayDay] = { title: 'Easy Run', lifts: [], runs: 'Easy 5 km', desc: '' };
+  if (longWorkout) testProgram.days[todayDay].lifts = [...LONG_WORKOUT];
   const lifts = Object.fromEntries(DAY_KEYS.map((day) => [
     day,
     testProgram.days[day].lifts.length
-      ? { 'EZ-Bar Curl': [{ w: '', r: '8', c: false }, { w: '', r: '8', c: false }] }
+      ? Object.fromEntries(testProgram.days[day].lifts.map((name) => [name, [{ w: '', r: '8', c: false }, { w: '', r: '8', c: false }]]))
       : {},
   ]));
   const week = {
@@ -175,9 +178,9 @@ function fixture({ state = 'ready', theme = 'dark', hideWeekStrip = false, pastW
   };
 }
 
-async function openState({ state, theme = 'dark', width = 390, height = 844, hideWeekStrip = false, pastWeek = false, backupNudge = false }) {
+async function openState({ state, theme = 'dark', width = 390, height = 844, hideWeekStrip = false, pastWeek = false, backupNudge = false, longWorkout = false }) {
   const context = await createBrowserContext(browser, { viewport: { width, height }, timezoneId: TZ });
-  const seed = fixture({ state, theme, hideWeekStrip, pastWeek, backupNudge });
+  const seed = fixture({ state, theme, hideWeekStrip, pastWeek, backupNudge, longWorkout });
   await context.addInitScript(([key, value]) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, value);
   }, [STORAGE_KEY, JSON.stringify(seed)]);
@@ -194,10 +197,10 @@ async function todayFit(page, label, { requirePrimary = true } = {}) {
   const fit = await page.evaluate(() => {
     const card = document.querySelector('.today-card');
     if (!card) return { missing: true };
-    const clipped = [...card.querySelectorAll('.today-card__title, .today-card__meta, .today-card__preview-compact, .today-card__readiness')]
+    const clipped = [...card.querySelectorAll('.today-card__title, .today-card__meta, .today-card__preview--workout, .today-card__preview--workout .today-card__preview-name, .today-card__preview--workout .today-card__preview-target, .today-card__readiness, .today-card__show-all')]
       .filter((el) => {
         const cs = getComputedStyle(el);
-        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        if (cs.display === 'none' || cs.visibility === 'hidden' || !el.getClientRects().length) return false;
         return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
       })
       .map((el) => ({ className: String(el.className), text: (el.textContent || '').trim().slice(0, 60) }));
@@ -241,8 +244,9 @@ try {
           primaryCount: card?.querySelectorAll('.today-card__primary').length || 0,
           previewRows: card?.querySelectorAll('.today-card__preview-row').length || 0,
           previewText: card?.querySelector('.today-card__preview')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-          compactPreview: card?.querySelector('.today-card__preview-compact')?.textContent?.trim() || '',
-          compactPreviewVisible: (card?.querySelector('.today-card__preview-compact')?.getBoundingClientRect().height || 0) > 0,
+          compactPreview: card?.querySelector('.today-card__preview--workout')?.innerText?.replace(/\s+/g, ' ').trim() || '',
+          compactPreviewVisible: (card?.querySelector('.today-card__preview--workout')?.getBoundingClientRect().height || 0) > 0,
+          primaryBeforePreview: primary?.getBoundingClientRect().bottom <= card?.querySelector('.today-card__preview--workout')?.getBoundingClientRect().top,
           cardWithinViewport: !!cardRect && cardRect.left >= 0 && cardRect.right <= innerWidth && cardRect.bottom <= innerHeight,
           headline: document.getElementById('homeWeekBlockIndicator')?.textContent?.trim() || '',
           headerFits: !!chipRect && !!metaRect && chipRect.left >= 0
@@ -253,7 +257,7 @@ try {
           secondaryHeight: secondary?.getBoundingClientRect().height || 0,
           inFocusCards: document.querySelectorAll('#strengthBarChart, #runBarChart, #homeInFocus').length,
           glanceGrids: document.querySelectorAll('#glanceGrid').length,
-          insightInsideWeek: !!insight?.closest('#homeWeekStrip'),
+          insightAfterQuickActions: !!(insight && document.getElementById('homeQuickActions')?.compareDocumentPosition(insight) & Node.DOCUMENT_POSITION_FOLLOWING),
           insightAfterToday: !!(insight && todayMount
             && (todayMount.compareDocumentPosition(insight) & Node.DOCUMENT_POSITION_FOLLOWING)),
           insightVisible: !!insight && !insight.hidden,
@@ -296,13 +300,14 @@ try {
         };
       });
       ok(layout.state === 'ready', `${theme} ${width}px renders ready state`);
-      ok(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}$/.test(layout.headline), `${theme} ${width}px headline is the calendar day (got "${layout.headline}")`);
+      ok(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),? \d{1,2} [A-Z][a-z]+$/.test(layout.headline), `${theme} ${width}px headline is the calendar day (got "${layout.headline}")`);
       ok(!/^Week \d/.test(layout.headline), `${theme} ${width}px headline never claims a program week`);
       ok(layout.headerFits, `${theme} ${width}px keeps the week chip inside the header`);
       ok(layout.insideWeek, `${theme} ${width}px keeps Today inside the week surface`);
       ok(layout.primaryBeforeRail, `${theme} ${width}px puts the primary action before the calendar`);
+      ok(layout.primaryBeforePreview, `${theme} ${width}px puts the primary action before the quiet exercise rows`);
       ok(layout.actionsBeforeMetrics, `${theme} ${width}px keeps quick actions before secondary metrics`);
-      ok(layout.insightInsideWeek && layout.insightAfterToday, `${theme} ${width}px keeps the coach line inside Today's surface`);
+      ok(layout.insightAfterQuickActions && layout.insightAfterToday, `${theme} ${width}px keeps coach advice below the decision and quick actions`);
       ok(layout.insightVisible && layout.insightHeight >= 44, `${theme} ${width}px renders the coach line at 44px or taller`);
       ok(layout.insightChips.count === 2 && layout.insightChips.insideGroup, `${theme} ${width}px offers both ask-the-coach chips in one named group`);
       ok(layout.insightChips.labels.includes('Train today?') && layout.insightChips.labels.includes('How recovered am I?'), `${theme} ${width}px names the coach questions (${layout.insightChips.labels.join(' · ')})`);
@@ -369,6 +374,38 @@ try {
     }
   }
 
+  // A long workout must be expandable directly from Home, not truncated in
+  // both the compact and expanded views. Test the same rows at default and
+  // doubled text, and the existing heading/week-cell disclosure controls.
+  for (const [width, theme, scale] of [[390, 'light', 1], [320, 'dark', 2]]) {
+    const label = `${width}px ${theme} ${scale === 2 ? '200%' : 'default'} long workout`;
+    const { context, page } = await openState({ state: 'ready', width, theme, height: scale === 2 ? 1100 : 844, longWorkout: true, pastWeek: true });
+    if (scale === 2) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const rowNames = () => page.locator('#homeTodayWorkoutList .today-card__preview-row:visible .today-card__preview-name').allTextContents();
+    const persisted = () => page.evaluate((key) => JSON.stringify(JSON.parse(localStorage.getItem(key)).weeks), STORAGE_KEY);
+    const before = await persisted();
+    const show = page.getByRole('button', { name: 'Show all 6 exercises', exact: true });
+    ok(JSON.stringify(await rowNames()) === JSON.stringify(LONG_WORKOUT.slice(0, 3)), `${label}: initially shows the first three exercises`);
+    ok(await show.evaluate((el) => el.getBoundingClientRect().height >= 44 && el.getAttribute('aria-expanded') === 'false'), `${label}: an explicit 44px full-workout disclosure`);
+    await show.click();
+    const hide = page.getByRole('button', { name: 'Show fewer exercises', exact: true });
+    ok(JSON.stringify(await rowNames()) === JSON.stringify(LONG_WORKOUT), `${label}: all six exercises appear in plan order`);
+    ok((await page.locator('#homeTodayWorkoutList .today-card__preview-target:visible').allTextContents()).every((target) => target === '2×8'), `${label}: every exercise keeps its real prescription`);
+    ok(await page.locator('#homeTodayWorkoutList .today-card__preview-last:visible').count() > 0, `${label}: expanded view includes available last-time results`);
+    ok(await hide.getAttribute('aria-expanded') === 'true' && await page.locator('.today-card__toggle').getAttribute('aria-expanded') === 'true' && await page.locator('.home-week-day.is-today').getAttribute('aria-expanded') === 'true', `${label}: all disclosure controls stay synchronized`);
+    ok(await page.locator('#view-home.active').count() === 1 && await page.locator('#homePrimaryCta').count() === 1, `${label}: stays on Home with one Start action`);
+    await todayFit(page, label, { requirePrimary: false });
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${label}: no page-level horizontal overflow`);
+    await hide.click();
+    ok((await rowNames()).length === 3 && await show.isVisible(), `${label}: collapses back to three exercises`);
+    await page.locator('.today-card__toggle').click();
+    ok((await rowNames()).length === 6, `${label}: the heading also opens every exercise`);
+    await page.locator('.home-week-day.is-today').click();
+    ok((await rowNames()).length === 3 && await show.isVisible(), `${label}: the calendar cell collapses the same list`);
+    ok(await persisted() === before, `${label}: expanding and collapsing never changes stored training`);
+    await context.close();
+  }
+
   // ---- 200% text on the real Home: the rail scrolls, the range fits ----------
   {
     const { context, page } = await openState({ state: 'ready', width: 390, height: 1100 });
@@ -426,7 +463,7 @@ try {
       const desc = document.getElementById('homeOvertrainingDesc');
       const today = document.getElementById('homeTodayCard');
       const nav = document.querySelector('.bottom-nav');
-      const nodes = [...document.querySelectorAll('#homeOvertrainingCard .home-alert-summary__title, #homeOvertrainingCard .home-alert-summary__sub, .today-card__title, .today-card__meta, .today-card__preview-compact')];
+      const nodes = [...document.querySelectorAll('#homeOvertrainingCard .home-alert-summary__title, #homeOvertrainingCard .home-alert-summary__sub, .today-card__title, .today-card__meta, .today-card__preview--workout')];
       const clipped = nodes.filter((el) => {
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden') return false;
@@ -489,11 +526,12 @@ try {
     const header = await page.evaluate(() => ({
       headline: document.getElementById('homeWeekBlockIndicator')?.textContent?.trim() || '',
       chip: document.getElementById('homePhaseLabelTag')?.textContent?.trim() || '',
-      chipPill: (() => {
+      chipLayout: (() => {
         const el = document.getElementById('homePhaseLabelTag');
         if (!el) return null;
         const s = getComputedStyle(el);
-        return { radius: parseFloat(s.borderTopLeftRadius), nowrap: s.whiteSpace, overflowX: s.overflowX };
+        const rect = el.getBoundingClientRect();
+        return { flat: parseFloat(s.borderTopLeftRadius) === 0, fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 && rect.right <= innerWidth, compact: rect.height <= 2 * parseFloat(s.fontSize), wraps: s.whiteSpace === 'normal' };
       })(),
       workoutQuickStarts: document.querySelectorAll('#homeQuickActions [data-action="open-quick-start"]').length,
       quickActions: document.querySelectorAll('#homeQuickActions .home-quick-btn').length,
@@ -501,10 +539,10 @@ try {
       weekDays: document.querySelectorAll('.home-week-day').length,
       overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     }));
-    ok(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}$/.test(header.headline), `Home headline is the calendar day (got "${header.headline}")`);
+    ok(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),? \d{1,2} [A-Z][a-z]+$/.test(header.headline), `Home headline is the calendar day (got "${header.headline}")`);
     ok(!/^Week \d/.test(header.headline), 'Home headline never claims a program week');
     ok(header.chip === 'Week 1 of 4 · Working Sets', `Home chip states week and phase (got "${header.chip}")`);
-    ok(header.chipPill?.radius >= 99 && header.chipPill?.nowrap === 'nowrap' && header.chipPill?.overflowX === 'hidden', 'the week chip is a compact single-line pill');
+    ok(header.chipLayout?.flat && header.chipLayout?.fits && header.chipLayout?.compact && header.chipLayout?.wraps, 'the week context is flat, compact and can wrap without clipping');
     ok(header.workoutQuickStarts === 0, 'Home quick actions no longer offer a second Workout start');
     ok(header.quickActions === 3, 'Home quick actions keep Weight, Run and History');
     ok(header.primaryCtas === 1, 'Home still offers exactly one primary Start');

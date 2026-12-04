@@ -317,16 +317,15 @@ function shortDate(iso) {
   return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
 }
 
-// The Home headline is the CALENDAR day ("Mon 3 Aug"), never the program week:
+// The Home headline is the CALENDAR day, never the program week:
 // the chip underneath states the week, and a boot flash must never claim
 // "Week 1". Noon UTC keeps the weekday stable whatever the host timezone is
-// doing, and the locale's comma is stripped so the line reads as one phrase.
+// doing. The full date is a quieter editorial line in Studio.
 function formatHomeHeadline(iso) {
   const [y, m, d] = String(iso || '').split('-').map(Number);
   if (!y || !m || !d) return 'Today';
   return new Date(Date.UTC(y, m - 1, d, 12))
-    .toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-    .replace(',', '');
+    .toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
 
 function renderHomeGreeting(appState) {
@@ -387,10 +386,16 @@ function renderHomeWeek(appState, activeProgram) {
       : cell.status === 'today' ? 'today'
       : cell.status === 'planned' ? 'planned'
       : 'rest';
+    // The mark is decorative; the button still announces the complete date
+    // and status. Studio makes today's date and completed days recognizable
+    // without adding another calendar model.
+    const marker = cell.status === 'done' ? '✓' : cell.status === 'missed' ? '×'
+      : (cell.isToday || cell.status === 'planned') && cell.date ? String(Number(cell.date.slice(-2))) : '–';
+    const calendarLabel = cell.isToday ? 'Today' : cell.date ? String(Number(cell.date.slice(-2))) : '';
     return `<button type="button" class="${classes.join(' ')}" data-home-date="${escapeHtml(cell.date || '')}" ${disabled ? 'disabled' : ''} aria-label="${escapeHtml(`${cell.label} ${dateLabel}, ${statusLabel}`)}">
       <span class="home-week-day__name">${escapeHtml(cell.label)}</span>
-      <span class="home-week-day__dot" aria-hidden="true"></span>
-      <span class="home-week-day__date">${escapeHtml(dateLabel)}</span>
+      <span class="home-week-day__dot" aria-hidden="true">${escapeHtml(marker)}</span>
+      <span class="home-week-day__date" aria-hidden="true">${escapeHtml(calendarLabel)}</span>
     </button>`;
   }).join('');
 
@@ -527,10 +532,11 @@ function _setTodayCardExpanded(expanded) {
   if (!card) return false;
   _todayCardExpanded = !!expanded;
   card.classList.toggle('is-collapsed', !_todayCardExpanded);
-  const toggle = card.querySelector('[data-action="toggle-today-card"]');
-  if (toggle) {
+  for (const toggle of card.querySelectorAll('[data-action="toggle-today-card"]')) {
     toggle.setAttribute('aria-expanded', String(_todayCardExpanded));
-    toggle.setAttribute('aria-label', `${_todayCardExpanded ? 'Hide' : 'Show'} workout details`);
+    if (toggle.classList.contains('today-card__toggle')) {
+      toggle.setAttribute('aria-label', `${_todayCardExpanded ? 'Hide' : 'Show'} workout details`);
+    }
   }
   document.querySelector('.home-week-day.is-today')
     ?.setAttribute('aria-expanded', String(_todayCardExpanded));
@@ -546,7 +552,7 @@ function _syncTodayCardToggle(card, expanded) {
   if (!cell) return;
   if (isTodayCardCollapsible(card)) {
     cell.setAttribute('aria-expanded', String(expanded));
-    cell.setAttribute('aria-controls', 'homeTodayCardDetail');
+    cell.setAttribute('aria-controls', card.preview?.length ? 'homeTodayWorkoutList homeTodayCardDetail' : 'homeTodayCardDetail');
   } else {
     cell.removeAttribute('aria-expanded');
     cell.removeAttribute('aria-controls');

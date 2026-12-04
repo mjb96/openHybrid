@@ -7416,3 +7416,42 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     correctly refuses it, but the suggestion is wrong. Recorded in
     `docs/UI_REVIEW.md`, not fixed here.
   - Next: the remaining P-items recorded in `docs/UI_REVIEW.md`.
+
+- **2026-12-01 — Backup import: preview it, merge it, and let the picker see it (Section 0).**
+  - **Diagnosis:** the web chain was not broken — driving the real file input in
+    Chromium showed preview → confirm → write → reload working for a current
+    envelope, a legacy raw state and an old schema. The defect was the PICKER:
+    `accept=".json"` reached Android as `application/json` only, so OEM document
+    providers that label a backup `application/octet-stream` or `text/plain`
+    greyed out the one file a user cannot afford to be unable to open. Replace-only,
+    a 25 MB wall whose message never named the size, and a snapshot that could
+    not leave the device were the rest of the gap.
+  - **Picker:** `.json` now offers `application/json`, `text/plain` and
+    `application/octet-stream` in `render.js`, `index.html` (onboarding and plan
+    import) and Android `FileChooserTypes.kt`; the parser decides what a file is,
+    never the MIME. `MAX_IMPORT_BYTES` is 60 MB and the refusal names the real size.
+  - **Merge:** `js/state/import-merge.js` (pure): logged working sets are never
+    replaced by fewer, a date is an identity (an existing weigh-in/measurement/
+    photo date wins, exactly like the CSV importers), an id is an identity with
+    newest-timestamp-wins and **current-wins on a tie**, settings fill only where
+    the current value is empty (a fresh device adopts the file; a chosen value
+    stands), and a numeric week from another `activationId` is filed as
+    `arch:merge:<tag>:<key>` — deterministic, so a repeated import is a no-op and
+    another run never leaks into today's cockpit. The active week/program/
+    activation are never moved; Health Connect stays a device grant.
+  - **UI:** `js/settings/import-sheet.js` is one managed modal — preview facts,
+    Merge / Replace (typed `REPLACE`), a locked busy state, then added/updated/
+    skipped/failed with a downloadable error log and the downloadable pre-import
+    snapshot. Settings → Data gains **Download previous import backup**. The
+    envelope carries `schemaVersion` beside its own `version`, and a legacy state
+    with `currentWeek: 0` is no longer refused (presence, not truthiness).
+  - **Evidence:** `npm run verify` green (new tests: merge semantics, round-trip
+    and re-export stability, the sample fixture, extended validate/route cases)
+    and all 64 browser checks pass, including the new
+    `backup-import-browser-check` (real file input; merge, no-op re-import,
+    replace, cancel-writes-nothing, corrupt refusal, 44px and 320px light).
+    Visual pass at 390/320, dark/light, default and 200% text.
+  - **Device step `[You]`:** import `tests/fixtures/openhybrid-sample-backup.json`
+    on the phone (and in the installed PWA). Section 1 starts only after it lands.
+  - Next: IM1 Body band (EMA trend line, All weigh-ins, Structural balance,
+    Journal, Tools) — §17.4.

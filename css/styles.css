@@ -125,10 +125,10 @@ html[data-text-size="xlarge"] { font-size: 125%; }
      they flip with the theme automatically. --text-sub / --text-muted were
      used in ~60 places but never defined (text was falling back to inherit). */
   --text-main:    var(--text-primary);
-  --text-sub:     #cfcfcf;
+  --text-sub:     var(--text-2);
   --text-muted:   var(--text-2);
-  --text-strong:  #e6e6e6;
-  --text-faint:   #8f8f8f;
+  --text-strong:  var(--text);
+  --text-faint:   var(--text-3);
   --text-ghost:   var(--text-3);
 
   /* --- Domain colours (analytics sections) --- */
@@ -2755,18 +2755,8 @@ button.today-card__readiness:active { transform: scale(.995); }
   font-size: .68rem;
   font-variant-numeric: tabular-nums;
 }
-.today-card__preview-compact {
-  display: none;
-  margin: 5px 0 0;
-  color: var(--text-muted);
-  font-size: .7rem;
-  line-height: 1.35;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.today-card.is-collapsed .today-card__preview-compact { display: block; }
-.today-card.is-collapsed .today-card__preview { display: none; }
+.today-card.is-collapsed .today-card__preview-row--more,
+.today-card.is-collapsed .today-card__preview-last { display: none; }
 .today-card__offline {
   display: flex;
   align-items: center;
@@ -2872,7 +2862,8 @@ html[data-theme="light"] .home-week .home-insight { background: transparent; }
   transform: rotate(45deg);
   transition: transform .18s ease, margin .18s ease;
 }
-.today-card__toggle[aria-expanded="true"] .today-card__chevron {
+.today-card__toggle[aria-expanded="true"] .today-card__chevron,
+.today-card__show-all[aria-expanded="true"] .today-card__chevron {
   margin: 4px 3px 0 0;
   transform: rotate(225deg);
 }
@@ -2881,11 +2872,6 @@ html[data-theme="light"] .home-week .home-insight { background: transparent; }
    beside the action. The primary remains full width on every screen size. */
 .today-card.is-collapsed .today-card__head { min-width: 0; }
 .today-card.is-collapsed .today-card__meta { margin-top: 2px; }
-.today-card.is-collapsed .today-card__preview-compact {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-}
 .today-card.is-collapsed .today-card__detail,
 .today-card.is-collapsed .today-card__secondary { display: none; }
 
@@ -3809,7 +3795,7 @@ html[data-theme="light"] .cockpit-routine-note__label { color: #5b21b6; }
   padding: 20px 20px 16px; /* fallback: an engine without max() keeps the old padding, never 0 */
   padding: calc(20px + max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px))) 20px 16px;
   border-bottom: 1px solid var(--border-default);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, transparent) 0%, transparent 100%);
+  background: var(--bg);
   flex-shrink: 0;
 }
 .settings-profile-hero {
@@ -4285,14 +4271,14 @@ html[data-theme="light"] {
   --surface-card:   var(--surface-1);
 
   /* Text */
-  --text-primary:   #0f172a;
-  --text-secondary: #475569;
-  --text-tertiary:  #526176;
-  --text-white:     #1e293b;
-  --text-sub:       #475569;
-  --text-muted:     #526176;
-  --text-strong:    #334155;
-  --text-faint:     #526176;
+  --text-primary:   var(--text);
+  --text-secondary: var(--text-2);
+  --text-tertiary:  var(--text-3);
+  --text-white:     var(--text);
+  --text-sub:       var(--text-2);
+  --text-muted:     var(--text-3);
+  --text-strong:    var(--text);
+  --text-faint:     var(--text-3);
   --text-ghost:     var(--text-3);
 
   /* Glass/overlay — flip to dark-on-light */
@@ -4401,8 +4387,8 @@ html[data-theme="light"] .modal-overlay {
 
 /* --- Settings panel --- */
 html[data-theme="light"] .settings-header {
-  border-bottom-color: rgba(0, 0, 0, 0.07);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, transparent) 0%, transparent 100%);
+  border-bottom-color: var(--divider);
+  background: var(--bg);
 }
 html[data-theme="light"] .settings-close-btn {
   background: rgba(0,0,0,0.05);
@@ -4447,7 +4433,7 @@ html[data-theme="light"] .settings-action-btn:not(.settings-action-btn-danger)::
 }
 
 /* --- Grouped inset cards (light) --- */
-html[data-theme="light"] .settings-body { background: #f1f3f7; }
+html[data-theme="light"] .settings-body { background: var(--bg); }
 html[data-theme="light"] .settings-section {
   background: #ffffff;
   border-color: rgba(0,0,0,0.08);
@@ -6267,14 +6253,14 @@ html[data-theme="light"] .home-week-progress__track { background: rgba(0,0,0,0.1
 
 /* --- Modal content upgrade --- */
 .modal-content {
-  background: linear-gradient(160deg, rgba(12,17,35,1) 0%, rgba(8,12,22,1) 100%) !important;
+  background: var(--surface-1) !important;
   border: 1px solid var(--border-default) !important;
   box-shadow: 0 32px 80px rgba(0,0,0,0.75) !important;
 }
 
 /* --- Settings panel upgrade --- */
 .settings-panel {
-  background: linear-gradient(180deg, var(--surface-1) 0%, var(--bg) 100%);
+  background: var(--bg);
 }
 .settings-section-label {
   letter-spacing: 0.10em !important;
@@ -6282,13 +6268,13 @@ html[data-theme="light"] .home-week-progress__track { background: rgba(0,0,0,0.1
 
 /* --- Bottom sheet upgrade --- */
 .bottom-sheet {
-  background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-1) 100%) !important;
+  background: var(--surface-1) !important;
   border-top: 1px solid var(--border-default) !important;
 }
 
 /* --- Onboarding upgrade --- */
 .ob-card {
-  background: linear-gradient(160deg, rgba(12,17,35,0.98) 0%, rgba(8,12,22,0.98) 100%) !important;
+  background: var(--surface-1) !important;
   border: 1px solid var(--border-default) !important;
 }
 .ob-cta {
@@ -6307,38 +6293,31 @@ html[data-theme="light"] .home-week-progress__track { background: rgba(0,0,0,0.1
    Applied only when html[data-theme="light"] is set
    ========================================================================== */
 
-/* --- Body: replace dark gradients with soft pastel washes --- */
+/* Studio uses the semantic page surface in both modes. */
 html[data-theme="light"] body {
-  background-image:
-    radial-gradient(ellipse at 80% 0%,   color-mix(in srgb, var(--accent) 6%, transparent) 0%, transparent 50%),
-    radial-gradient(ellipse at 20% 90%,  color-mix(in srgb, var(--accent-pressed) 4%, transparent)  0%, transparent 45%),
-    radial-gradient(ellipse at 55% 55%,  color-mix(in srgb, var(--data-5) 3%, transparent) 0%, transparent 55%) !important;
+  background-image: none !important;
 }
 
 /* --- Card: override dark gradient → clean white --- */
-html[data-theme="light"] .card-dark {
-  background: linear-gradient(160deg, var(--surface-1) 0%, var(--surface-2) 100%) !important;
-  border: 1px solid rgba(0,0,0,0.07) !important;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.07), inset 0 1px 0 color-mix(in srgb, var(--surface-1) 90%, transparent) !important;
-}
-html[data-theme="light"] .card-dark:hover {
-  border-color: color-mix(in srgb, var(--accent) 25%, transparent) !important;
-  box-shadow: 0 8px 28px rgba(0,0,0,0.10), inset 0 1px 0 color-mix(in srgb, var(--surface-1) 90%, transparent) !important;
+html[data-theme="light"] .card-dark:where(:not(.home-alert-card):not(.home-first-run)) {
+  background: var(--surface-1);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 /* --- Section header text --- */
 
 /* --- App-wide section heading --- */
 html[data-theme="light"] .app-section-heading__title {
-  color: #0f172a !important;
+  color: var(--text-primary) !important;
 }
 
 /* --- Home header --- */
 html[data-theme="light"] .home-week-label {
-  color: #0f172a !important;
+  color: var(--text-primary) !important;
 }
 html[data-theme="light"] .home-phase-label {
-  color: var(--domain-strength) !important;
+  color: var(--accent-text) !important;
 }
 
 /* --- In Focus metric cards: gym (soft indigo) & run (soft cyan) --- */
@@ -6442,12 +6421,12 @@ html[data-theme="light"] #cockpitRunPanel input {
 
 /* --- Activity history button --- */
 html[data-theme="light"] .btn-history-link {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 5%, transparent), color-mix(in srgb, var(--data-5) 5%, transparent)) !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 15%, transparent) !important;
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
 }
 html[data-theme="light"] .btn-history-link:hover {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, transparent), color-mix(in srgb, var(--data-5) 9%, transparent)) !important;
-  border-color: color-mix(in srgb, var(--accent) 22%, transparent) !important;
+  background: var(--surface-3);
+  border-color: var(--divider);
 }
 
 /* --- Analytics back button --- */
@@ -6466,13 +6445,13 @@ html[data-theme="light"] .modal-content {
 
 /* --- Settings panel --- */
 html[data-theme="light"] .settings-panel {
-  background: linear-gradient(180deg, var(--surface-1) 0%, var(--surface-2) 100%) !important;
+  background: var(--bg) !important;
 }
 
 /* --- Bottom sheet --- */
 html[data-theme="light"] .bottom-sheet {
-  background: linear-gradient(180deg, var(--surface-1) 0%, var(--surface-2) 100%) !important;
-  border-top: 1px solid rgba(0,0,0,0.07) !important;
+  background: var(--surface-1) !important;
+  border-top: 1px solid var(--divider) !important;
 }
 
 /* --- Onboarding --- */
@@ -11060,7 +11039,8 @@ html[data-theme="light"] .cockpit-exercise-rail__item { background: rgba(0,0,0,.
 }
 .tl-exercise__target { flex: 0 0 auto; color: var(--text-muted); font-size: .64rem; font-weight: 800; }
 .tl-exercise__note {
-  flex: 1 0 100%;
+  flex: 0 0 calc(100% - 26px);
+  min-width: 0;
   margin: 0 0 6px 26px;
   color: var(--text-secondary);
   font-size: .66rem;
@@ -11110,7 +11090,7 @@ html[data-theme="light"] .cockpit-exercise-rail__item { background: rgba(0,0,0,.
 
 html[data-theme="light"] .tl-today,
 html[data-theme="light"] .tl-quick__item,
-html[data-theme="light"] .tl-week__day { background: rgba(0,0,0,.02); border-color: rgba(0,0,0,.08); }
+html[data-theme="light"] .tl-week__day { background: transparent; border-color: transparent; }
 html[data-theme="light"] .tl-recent__row { border-color: rgba(0,0,0,.08); }
 
 @media (max-width: 340px) {

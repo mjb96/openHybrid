@@ -81,9 +81,9 @@ the same training picture.
   that owns the value they show.
 - **Modules** — hide Running & GPS, Fasting, Health Connect or Recovery & Load
   from Settings → Modules. Hiding a module never deletes its data.
-- **Themes & layout** — Midnight is the default icon-derived palette (navy,
-  steel, cyan, lime); Slate, Forest and Ember are alternatives. Light keeps its
-  own colours. Home and Progress let you hide optional cards and reset to the
+- **Themes & layout** — Studio brings warm paper or charcoal, clear typography,
+  teal actions and quiet dividers to the app; Slate, Forest and Ember remain
+  alternative dark palettes. Home and Progress let you hide optional cards and reset to the
   default without touching the data.
 - **Bring and move your data** — import OpenGym, Strong or Hevy CSV files
   (strength sets, cardio rows as archived runs, weigh-ins), bodyweight and

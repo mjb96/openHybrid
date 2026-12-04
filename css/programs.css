@@ -112,13 +112,6 @@
    response belongs to the row being pressed, not to the whole card. */
 .active-prog-open:active { transform: scale(0.99); }
 
-.active-prog-glow {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: 14px;
-}
-
 .active-prog-inner {
   display: flex;
   align-items: center;
@@ -1195,12 +1188,12 @@ html[data-theme="light"] .filter-chip.active {
 
 /* Active program banner */
 html[data-theme="light"] .active-prog-card {
-  background: #ffffff !important;
-  border-color: color-mix(in srgb, var(--accent) 18%, transparent) !important;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.08) !important;
+  background: var(--surface-1);
+  border-color: var(--divider);
+  box-shadow: none;
 }
 html[data-theme="light"] .active-prog-name {
-  color: #0f172a !important;
+  color: var(--text-primary) !important;
 }
 /* These used white-alpha colours with no light override, so they were
    invisible (white-on-white) on the light card. */

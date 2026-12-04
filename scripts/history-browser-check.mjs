@@ -29,6 +29,16 @@ const server = createServer(async (req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const BASE = `http://127.0.0.1:${server.address().port}/index.html`;
 
+async function openHistoryFromHome(page) {
+  // The static Home quick actions can paint before async state hydration and
+  // bootstrap have finished. Wait for the real rendered decision and boot
+  // marker, then perform exactly one real tap instead of racing startup.
+  await page.waitForFunction(() => typeof window._hybridGetProgram === 'function'
+    && !!document.querySelector('#homeTodayCard #homePrimaryCta'));
+  await page.locator('#homeQuickActions [data-action="open-activities"]').click();
+  await page.waitForSelector('#activitiesScreen', { state: 'visible', timeout: 5000 });
+}
+
 const rest = { title: 'Rest', desc: '', runs: 'Rest', lifts: [] };
 const days = Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day) => [day, { ...rest }]));
 days.mon = { title: 'Lower A', desc: 'Back Squat', runs: 'Rest', lifts: ['Back Squat'] };
@@ -114,9 +124,7 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(BASE, { waitUntil: 'load' });
-  await page.waitForSelector('#homeQuickActions [data-action="open-activities"]');
-  await page.click('#homeQuickActions [data-action="open-activities"]');
-  await page.waitForSelector('#activitiesScreen:not([style*="display: none"])');
+  await openHistoryFromHome(page);
   await page.waitForSelector('.activity-history-row');
 
   check((await page.locator('#activitiesTitle').textContent()) === 'History', 'screen is not titled History');
@@ -254,8 +262,7 @@ try {
     const g3Errors = [];
     p.on('pageerror', (error) => g3Errors.push(error.message));
     await p.goto(BASE, { waitUntil: 'networkidle' });
-    await p.click('#homeQuickActions [data-action="open-activities"]');
-    await p.waitForSelector('#activitiesScreen', { state: 'visible', timeout: 5000 });
+    await openHistoryFromHome(p);
     await p.click('[data-action="log-past-session"]');
     await p.waitForSelector('.cmodal-overlay input[data-cm="input"]', { timeout: 3000 });
     await p.fill('.cmodal-overlay input[data-cm="input"]', '2026-11-10');
@@ -289,8 +296,7 @@ try {
     await g3.addInitScript((seed) => localStorage.setItem('hybrid_engine_v2_state', JSON.stringify(seed)), state);
     const p = await g3.newPage();
     await p.goto(BASE, { waitUntil: 'networkidle' });
-    await p.click('#homeQuickActions [data-action="open-activities"]');
-    await p.waitForSelector('#activitiesScreen', { state: 'visible', timeout: 5000 });
+    await openHistoryFromHome(p);
     const before = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').weeks || {}).filter((key) => key.startsWith('session:')).length);
     await p.click('[data-action="log-past-session"]');
     await p.waitForSelector('.cmodal-overlay input[data-cm="input"]', { timeout: 3000 });
@@ -322,7 +328,7 @@ try {
     const smallErrors = [];
     p.on('pageerror', (error) => smallErrors.push(error.message));
     await p.goto(BASE, { waitUntil: 'networkidle' });
-    await p.click('#homeQuickActions [data-action="open-activities"]');
+    await openHistoryFromHome(p);
     await p.waitForSelector('.activity-history-row');
     const list = await p.evaluate(() => {
       const back = document.getElementById('activitiesBack')?.getBoundingClientRect();
@@ -414,7 +420,7 @@ try {
     const zoomErrors = [];
     p.on('pageerror', (error) => zoomErrors.push(error.message));
     await p.goto(BASE, { waitUntil: 'networkidle' });
-    await p.click('#homeQuickActions [data-action="open-activities"]');
+    await openHistoryFromHome(p);
     await p.waitForSelector('.activity-history-row');
     await p.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     await p.waitForTimeout(300);

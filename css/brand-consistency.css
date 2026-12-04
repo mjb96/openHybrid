@@ -1,41 +1,13 @@
 /* =============================================================================
-   OPENHYBRID BRAND CONSISTENCY
-   Programs is the reference for depth, card rhythm and restraint. This final
-   stylesheet carries that language through the core loop with a more technical
-   palette: midnight navy, gunmetal, cobalt, ice blue and a small burnt-orange
-   "today" accent. Green/amber/red remain reserved for real state and feedback.
-   Loaded last so component-specific styles consume one final brand decision.
+   STUDIO — one visual language for the existing product.
+   Semantic colour is owned by tokens.css and mirrored in js/theme/tokens.js.
+   This layer owns shared appearance, not navigation, state or screen geometry.
+   Quiet surfaces, direct typography, flat navigation and one primary accent.
    ============================================================================= */
 
 :root {
-  --brand-midnight: #060606;
-  --brand-gunmetal: var(--surface-2);
-  --brand-raised: var(--surface-3);
-  --brand-cobalt: #2563eb;
-  --brand-cobalt-strong: #1d4ed8;
-  --brand-cobalt-rgb: 37, 99, 235;
-  --brand-ice: var(--info);
-  --brand-ice-soft: #bfdbfe;
-  --brand-steel: var(--text-2);
-  --brand-burnt-orange: var(--data-3);
-  --brand-gradient: linear-gradient(135deg, var(--brand-cobalt-strong), var(--brand-cobalt));
-
-  --bg-app: var(--bg);
-  --bg-card: var(--surface-1);
-  --bg-input: var(--brand-gunmetal);
-  --bg-input-focus: var(--brand-raised);
-  --bg-deep: var(--brand-midnight);
-  --color-blue: var(--brand-cobalt);
-  --color-indigo: var(--brand-cobalt-strong);
-  --color-orange: var(--brand-burnt-orange);
-  --accent-blue: var(--brand-cobalt);
-  --accent-indigo: var(--brand-cobalt-strong);
-}
-
-/* The brand layer loads last, so it re-declares the legacy aliases from the
-   semantic tokens. One block covers every dark palette; only the palette's
-   semantic values differ, and js/theme/tokens.js mirrors them for canvas. */
-html[data-theme="dark"] {
+  /* Legacy names remain aliases so older chart and program consumers follow
+     the chosen semantic palette without owning a second colour system. */
   --brand-midnight: var(--bg);
   --brand-gunmetal: var(--surface-1);
   --brand-raised: var(--surface-3);
@@ -46,7 +18,7 @@ html[data-theme="dark"] {
   --brand-ice-soft: var(--accent-text);
   --brand-steel: var(--text-2);
   --brand-burnt-orange: var(--data-3);
-  --brand-gradient: linear-gradient(135deg, var(--accent), var(--accent-pressed));
+  --brand-gradient: var(--accent); /* historical alias, solid fill in Studio */
   --bg-app: var(--bg);
   --bg-card: var(--surface-1);
   --bg-input: var(--surface-3);
@@ -58,199 +30,299 @@ html[data-theme="dark"] {
   --accent-blue: var(--accent);
   --accent-indigo: var(--accent-pressed);
 }
-
-/* Midnight keeps its pastel-cyan nav ink and the lime "today" accent. */
-html[data-theme="dark"][data-palette="midnight"] {
-  --brand-ice: #67e8f9;
-  --brand-ice-soft: #cffafe;
-  --brand-burnt-orange: #a3e635;
-  --color-orange: #a3e635;
-}
-
-/* Light mode of the same default palette: cobalt has no place in a cyan/teal
-   brand, so the brand tokens follow the light semantic accent instead. */
 html[data-theme="light"] {
-  --brand-midnight: var(--bg);
-  --brand-gunmetal: var(--surface-1);
-  --brand-raised: var(--surface-3);
-  --brand-cobalt: var(--accent);
-  --brand-cobalt-strong: var(--accent-pressed);
-  --brand-cobalt-rgb: var(--accent-rgb);
-  --brand-ice: var(--accent-text);
-  --brand-ice-soft: var(--accent-text);
-  --brand-steel: var(--text-2);
-  --brand-burnt-orange: var(--data-3);
-  --brand-gradient: linear-gradient(135deg, var(--accent), var(--accent-pressed));
-  --bg-app: var(--bg);
-  --bg-card: var(--surface-1);
-  --bg-input: var(--surface-3);
-  --bg-input-focus: var(--surface-3);
   --bg-deep: var(--surface-2);
-  --color-blue: var(--accent);
-  --color-indigo: var(--accent-pressed);
-  --color-orange: var(--data-3);
-  --accent-blue: var(--accent);
-  --accent-indigo: var(--accent-pressed);
-}
-
-/* Cyan is bright: use dark ink, not white, for the primary CTA and selected
-   pills so the icon palette keeps accessible contrast. */
-html[data-theme="dark"] #homePrimaryCta.btn-green,
-html[data-theme="dark"] #startWorkoutBtn.btn-green,
-html[data-theme="dark"] .ob-cta,
-html[data-theme="dark"] .day-pill.active,
-html[data-theme="dark"] .set-load-choice__btn.active,
-html[data-theme="dark"] .an-tab--active,
-html[data-theme="dark"] .detail-cta-btn:not(.detail-cta-btn--active):not(.detail-cta-btn--completed) {
-  color: var(--on-accent) !important;
-  box-shadow: 0 6px 22px color-mix(in srgb, var(--accent) 22%, transparent) !important;
 }
 
 body { background-image: none; }
-#view-home.active { background-image: var(--bg-image); }
+#view-home.active { background-image: none; }
 
-/* One surface vocabulary across Home, Workout, Insights and Profile. Cards use
-   the semantic surface/divider/elevation tokens; no per-card tint or glow.
-
-   The base card is BORDERLESS on purpose. Separation comes from the surface
-   ladder (card/page is 1.17-1.18:1 in every dark palette, and light mode keeps
-   its own step); a 1px hairline competing with body text was doing the job a
-   luminance step should do. `--divider` still rules INNER rows, where a
-   boundary is genuinely needed. A near-black shadow is invisible on these
-   surfaces, so it is not painted either. */
-.card-dark,
-.glance-card,
-.profile-stat-card,
-.profile-active-program,
-.an-chart,
-.an-insights {
-  border-radius: var(--radius-lg);
+/* Surfaces remain distinguishable; only actual status/alert cards retain
+   their deliberate border and emphasis. A plain article is not a button. */
+.card-dark:where(:not(.home-alert-card):not(.home-first-run)),
+.profile-stat-card, .profile-active-program, .an-chart, .an-insights,
+html[data-theme="light"] .card-dark:where(:not(.home-alert-card):not(.home-first-run)) {
   background: var(--surface-1);
+  border-color: transparent;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+.card-dark:where(:not(.home-alert-card):not(.home-first-run)):hover,
+.card-dark:where(:not(.home-alert-card):not(.home-first-run)):active {
+  background: var(--surface-1);
+  border-color: transparent;
+  box-shadow: none;
+  transform: none;
 }
 
-.card-dark:hover {
-  background: var(--surface-2);
-}
-
-/* Programs-style type hierarchy: compact, sentence-case and confident. */
-#view-home h2.section-header,
-#view-workout h2.section-header,
-#view-profile h2.section-header,
-.profile-section-title,
-.profile-subsection-title {
+/* Plain text, not a wall of capitals. Keep the sizes and 44px control floors
+   that the ergonomic checks depend on. */
+.app-section-heading__title,
+h2.section-header,
+.profile-section-title, .profile-subsection-title,
+.plans-section__title, .pg-band__eyebrow,
+.home-hy__eyebrow, .home-bw__eyebrow,
+.s-group__label, .activity-history-eyebrow,
+.tl-today__eyebrow, .tl-section__title {
   text-transform: none;
-  letter-spacing: -0.015em;
-  color: var(--text-primary);
+  letter-spacing: -0.01em;
+  font-weight: 650;
 }
+.app-section-heading__title, h2.section-header { color: var(--text-primary); }
+.profile-subsection-title { color: var(--text-2); }
 
-#view-home h2.section-header,
-#view-workout h2.section-header,
-#view-profile h2.section-header { font-size: 0.88rem; }
-.profile-section-title { font-size: 0.8rem; }
-.profile-subsection-title { font-size: 0.72rem; color: var(--brand-steel); }
-
-/* Primary brand interaction. Completion and warnings keep semantic colours. */
+/* The shared primary is a single colour, with the palette's measured ink.
+   Successful logging, warnings and destructive actions keep their own colours. */
 #homePrimaryCta.btn-green,
 #startWorkoutBtn.btn-green,
 .ob-cta,
 .day-pill.active,
 .set-load-choice__btn.active,
 .an-tab--active,
-.detail-cta-btn:not(.detail-cta-btn--active):not(.detail-cta-btn--completed) {
-  background: var(--brand-gradient) !important;
+.tl-today__primary,
+.detail-cta-btn:not(.detail-cta-btn--active):not(.detail-cta-btn--completed),
+html[data-theme="dark"] .tl-today__primary,
+.active-prog-continue-btn:not(.active-prog-continue-btn--quiet),
+html[data-theme="dark"] .active-prog-continue-btn:not(.active-prog-continue-btn--quiet),
+html[data-theme="light"] .active-prog-continue-btn:not(.active-prog-continue-btn--quiet) {
+  background: var(--action-fill) !important;
   border-color: transparent !important;
-  color: #fff !important;
-  box-shadow: 0 6px 22px rgba(var(--brand-cobalt-rgb), 0.28) !important;
+  color: var(--action-ink) !important;
+  box-shadow: none !important;
+  text-transform: none;
+  letter-spacing: -0.01em;
 }
 
-.bottom-nav {
-  background: color-mix(in srgb, var(--surface-1) 95%, transparent) !important;
-  border-color: var(--divider) !important;
-  box-shadow: var(--elevation-2) !important;
+/* A fixed, opaque, quiet tab bar. The selected destination gets text + a
+   short top rule instead of the former floating pill, glow and icon bounce. */
+.bottom-nav, html[data-theme="light"] .bottom-nav {
+  left: 0; right: 0;
+  bottom: var(--safe-bottom);
+  width: 100%;
+  max-width: 600px;
+  background: var(--bg) !important;
+  border: 0 !important;
+  border-top: 1px solid var(--divider) !important;
+  border-radius: 0;
+  box-shadow: none !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
-.nav-item.active { color: var(--brand-ice-soft) !important; }
-.nav-item.active::before { background: rgba(var(--brand-cobalt-rgb), 0.14) !important; }
-.nav-item::after { background: var(--brand-cobalt) !important; }
-
-.home-avatar:not(.home-avatar--img),
-.profile-avatar-btn,
-.profile-hero-avatar {
-  background: var(--brand-gradient) !important;
-  border-color: rgba(var(--brand-cobalt-rgb), 0.72) !important;
-  box-shadow: 0 4px 16px rgba(var(--brand-cobalt-rgb), 0.28) !important;
+.nav-item {
+  color: var(--text-2);
+  text-transform: none;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+  gap: 4px;
 }
-.home-phase-label { color: var(--brand-ice); }
-.home-week-progress__fill { background: var(--brand-gradient); }
+.nav-item.active, html[data-theme="light"] .nav-item.active { color: var(--accent-text) !important; }
+.nav-item span.icon, .nav-item:hover span.icon, .nav-item.active span.icon {
+  opacity: 1;
+  transform: none !important;
+}
+.nav-item span.icon { font-size: 1.25rem !important; }
+.nav-item.active::before { display: none; }
+.nav-item::after {
+  top: 0; bottom: auto !important;
+  width: 24px !important; height: 2px !important;
+  border-radius: 1px !important;
+  background: var(--accent) !important;
+}
 
-/* Burnt orange is deliberately rare: it answers "which day is today?" only. */
+.home-avatar:not(.home-avatar--img), .profile-avatar-btn, .profile-hero-avatar {
+  background: var(--accent) !important;
+  color: var(--on-accent);
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.home-week-progress__fill { background: var(--accent); }
 .day-pill--today:not(.active) { border-color: var(--brand-burnt-orange) !important; }
 .day-pill--today::before { background: var(--brand-burnt-orange) !important; }
 
-.cockpit-exercise:not(.collapsed) {
-  border-color: rgba(var(--brand-cobalt-rgb), 0.23) !important;
-  box-shadow: 0 12px 32px rgba(0,0,0,0.48),
-              0 0 0 1px rgba(var(--brand-cobalt-rgb), 0.06) !important;
+/* Home: a typographic workout, a full-width action, then quiet rows. */
+.home-header { display: block; margin-top: 0; margin-bottom: 20px; }
+.home-header-brand { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 12px; }
+.home-header-meta { flex-direction: row; flex-wrap: wrap; gap: 5px 12px; align-items: baseline; }
+.home-wordmark { display: block; min-width: 0; max-width: 100%; color: var(--text-primary); font-size: 1.45rem; line-height: 1.1; font-weight: 760; letter-spacing: -0.07em; margin-bottom: 6px; overflow-wrap: anywhere; }
+.home-wordmark > span { font-weight: 500; }
+.home-header-actions { flex-shrink: 0; margin-inline-start: auto; }
+.home-greeting { font-size: 0.78rem; font-weight: 550; text-transform: none; letter-spacing: 0; }
+.home-week-label, html[data-theme="light"] .home-week-label {
+  color: var(--text-primary); font-size: 1rem; font-weight: 650; letter-spacing: -0.02em;
 }
-.cockpit-exercise:not(.collapsed) .cockpit-header {
-  background: rgba(var(--brand-cobalt-rgb), 0.045) !important;
+.home-phase-label { padding: 0; border: 0; border-radius: 0; color: var(--accent-text); font-size: 0.75rem; letter-spacing: 0; white-space: normal; overflow: visible; align-self: auto; }
+.home-header-actions .home-settings-btn, .home-header-actions .home-customize-btn {
+  border-color: transparent; background: transparent; color: var(--text-2);
+}
+.home-week, html[data-theme="light"] .home-week {
+  background: transparent; border: 0; border-radius: 0; overflow: visible; box-shadow: none;
+}
+.home-week .today-card { padding: 0 0 15px; }
+.home-week--strip-hidden .today-card { padding-top: 0; }
+.home-week .today-card__title {
+  color: var(--text-primary); font-size: clamp(1.75rem, 9vw, 2.25rem); line-height: 1.2;
+  font-weight: 700; letter-spacing: -0.04em; overflow-wrap: anywhere;
+}
+.home-week .today-card__eyebrow { font-size: 0.8rem; font-weight: 650; text-transform: none; letter-spacing: 0; }
+.today-card__meta { font-size: 0.85rem; }
+.today-card__actions { margin-top: 13px; }
+.today-card__primary { min-height: 51px; border-radius: var(--radius-md); font-size: 0.95rem; font-weight: 650; }
+#homePrimaryCta.btn-green { display: flex; align-items: center; justify-content: space-between; text-align: left; }
+#homePrimaryCta.btn-green::after { content: '→'; font-size: 1.15em; line-height: 1; }
+.today-card__preview--workout { margin: 12px 0 0; gap: 0; }
+.today-card__preview--workout .today-card__preview-row {
+  display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; align-items: baseline; gap: 8px;
+  padding: 7px 0; border-top: 1px solid var(--divider); color: var(--text-2); font-size: 0.81rem;
+}
+.today-card__preview--workout .today-card__preview-name { color: var(--text-primary); font-weight: 600; }
+.today-card__preview--workout .today-card__preview-target { text-align: end; overflow-wrap: anywhere; }
+.today-card__preview-num { font-size: 0.72rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.today-card__preview--workout .today-card__preview-last { grid-column: 2 / -1; }
+.today-card.is-collapsed .today-card__preview--workout .today-card__preview-row--more { display: none; }
+.today-card__show-all {
+  width: 100%; min-height: 44px; padding: 8px 5px 8px 0; display: flex;
+  align-items: center; justify-content: space-between; gap: 8px;
+  background: transparent; border: 0; border-top: 1px solid var(--divider);
+  color: var(--accent-text); font: inherit; font-size: 0.81rem; font-weight: 650;
+  text-align: start; cursor: pointer;
+}
+.today-card__show-all .today-card__chevron { flex: 0 0 8px; }
+.today-card__show-all[aria-expanded="false"] .today-card__show-less-label,
+.today-card__show-all[aria-expanded="true"] .today-card__show-all-label { display: none; }
+.today-card__readiness { border: 0; border-radius: var(--radius-sm); background: var(--surface-2); }
+.home-week__rail { padding: 13px 0 10px; }
+.home-week__eyebrow, .home-insight__eyebrow, .home-week-day__name {
+  font-weight: 650; letter-spacing: 0; text-transform: none;
+}
+.home-week__nav-btn { border-color: transparent; background: transparent; }
+.home-week__count { border-color: transparent; padding-inline: 2px; font-weight: 600; }
+.home-week-day { border-color: transparent; border-radius: var(--radius-sm); background: transparent; }
+.home-week-day__dot {
+  width: max(25px, 1.8em); height: max(25px, 1.8em); display: grid; place-items: center;
+  border-radius: 50%; background: transparent; color: var(--text-2);
+  font-size: 0.75rem; font-weight: 650; line-height: 1; box-shadow: none;
+}
+.home-week-day--done .home-week-day__dot { background: var(--surface-2); color: var(--success-text); }
+.home-week-day--planned .home-week-day__dot { background: transparent; border: 1px solid var(--divider); }
+.home-week-day--missed .home-week-day__dot { background: transparent; color: var(--danger-text); }
+.home-week-day--rest .home-week-day__dot { opacity: 1; color: var(--text-3); }
+.home-week-day.is-selected:not(.is-today) { box-shadow: none; border-color: var(--accent); }
+.home-week-day.is-selected.is-today { box-shadow: none; border-color: transparent; }
+.home-week-day.is-today .home-week-day__name { color: var(--accent-text); }
+.home-week-day.is-today .home-week-day__dot { background: var(--action-fill); color: var(--action-ink); border-color: transparent; box-shadow: none; }
+.home-insight, html[data-theme="light"] .home-insight {
+  padding: 0; gap: 0; margin: 0 0 15px; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none;
+}
+.home-insight__chip { border: 0; background: transparent; color: var(--accent-text); border-radius: var(--radius-sm); }
+.home-quick-actions { gap: 0; border-block: 1px solid var(--divider); padding: 4px 0; }
+.home-quick-btn, .home-quick-btn.btn-history-link,
+html[data-theme="light"] .home-quick-btn, html[data-theme="light"] .home-quick-btn.btn-history-link {
+  border: 0 !important; border-radius: 0 !important; background: transparent !important; color: var(--text-primary); box-shadow: none !important;
+  font-size: 0.75rem; font-weight: 600;
+}
+.home-quick-btn + .home-quick-btn { border-left: 1px solid var(--divider) !important; }
+.home-quick-btn--done, .home-quick-btn--done .home-quick-btn__sub { color: var(--success-text); }
+.home-quick-btn__sub { font-size: 0.67rem; font-weight: 500; }
+.home-hybrid .home-hy, #homeBodyweightCard .home-bw {
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  border-top: 1px solid var(--divider);
+}
+.home-hy__status { border: 0; border-radius: 0; padding-inline: 0; }
+.home-hy__status--strength-heavy, .home-hy__status--endurance-heavy { color: var(--warning-text); }
+
+/* Train and active logging: keep the UX1 focus block, row/tick/rail geometry
+   and touch targets. Remove the decorative chrome, not the logging cues. */
+.tl-today, html[data-theme="light"] .tl-today {
+  background: transparent; border: 0; border-radius: 0; box-shadow: none;
+  padding-inline: 0;
+}
+.tl-today__title { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.035em; }
+.tl-title, .hub-title, .plans-home__title { font-size: 2rem; font-weight: 700; letter-spacing: -0.04em; }
+.tl-today__primary { text-align: left; padding-inline: 16px; }
+.tl-quick { gap: 0; border-block: 1px solid var(--divider); }
+.tl-quick__item { border: 0; border-radius: 0; background: transparent; }
+.tl-quick__item + .tl-quick__item { border-left: 1px solid var(--divider); }
+.tl-recent__row { border: 0; border-bottom: 1px solid var(--divider); border-radius: 0; padding-inline: 0; }
+.tl-week__day { background: transparent; border-color: transparent; }
+.tl-week__day.is-today, .tl-week__day--today, html[data-theme="light"] .tl-week__day.is-today { border-color: var(--accent); }
+.tl-week__day--rest { opacity: 1; }
+.tl-exercise__num { background: transparent; border: 0; color: var(--text-3); }
+.cockpit-exercise:not(.collapsed), html[data-theme="light"] .cockpit-exercise:not(.collapsed) { border-color: var(--divider) !important; box-shadow: none !important; }
+.cockpit-exercise:not(.collapsed) .cockpit-header, html[data-theme="light"] .cockpit-exercise:not(.collapsed) .cockpit-header { background: var(--surface-1) !important; border-bottom-color: var(--divider) !important; }
+html[data-theme="light"] .cockpit-body { background: var(--surface-1) !important; }
+.cockpit-active-head { border-radius: var(--radius-md); background: var(--surface-1); }
+.cockpit-active-head__stats small { letter-spacing: 0; text-transform: none; }
+.cockpit-exercise-rail__item { border-color: var(--divider); border-radius: var(--radius-sm); }
+.cockpit-exercise-rail__item.is-active { border-color: var(--accent); }
+.cockpit-focus { border-radius: var(--radius-sm); }
+.cockpit-focus__kicker, .cockpit-ex-status { text-transform: none; letter-spacing: 0; }
+.cockpit-ex-name, html[data-theme="light"] .cockpit-ex-name { font-weight: 700; color: var(--text-primary); }
+.cockpit-exercise .input-weight-node:not(:focus), .cockpit-exercise .input-reps-node:not(:focus) { box-shadow: none; border-radius: var(--radius-sm); }
+.cockpit-session-active .cockpit-active-sticky, html[data-theme="light"] .cockpit-session-active .cockpit-active-sticky { background: var(--bg); box-shadow: none; }
+.subview-back-btn, .week-nav-arrow:not(:disabled) {
+  color: var(--accent-text) !important; background: transparent !important; border-color: var(--divider) !important;
 }
 
-.subview-back-btn,
-.week-nav-arrow:not(:disabled) {
-  color: var(--brand-ice-soft) !important;
-  background: rgba(var(--brand-cobalt-rgb), 0.10) !important;
-  border-color: rgba(var(--brand-cobalt-rgb), 0.28) !important;
+/* Progress: editorial sections separated by rules; charts retain the same
+   semantic series, axes, data and interactions. */
+.pg-band { background: transparent; border: 0; border-top: 1px solid var(--divider); border-radius: 0; padding: 14px 0; margin-bottom: 0; box-shadow: none; }
+.pg-band__eyebrow, html[data-theme="light"] .pg-band__eyebrow { font-size: 1rem; color: var(--text-primary); }
+.pg-band__value { font-size: 1.65rem; font-weight: 700; letter-spacing: -0.035em; }
+.pg-band__chip { border-radius: var(--radius-sm); text-transform: none; letter-spacing: 0; }
+.pg-band__action { color: var(--accent-text); font-weight: 600; }
+.pg-state--empty { margin-top: 7px; padding-block: 0; }
+.hub-head { gap: 6px; margin-bottom: 10px; }
+.hub-head__actions { gap: 2px; }
+.hub-icon-btn, .hub-customize-btn { border-color: transparent; background: transparent; color: var(--text-2); border-radius: var(--radius-sm); }
+.pg-range, html[data-theme="light"] .pg-range { background: var(--surface-2); border: 0; border-radius: var(--radius-md); }
+.pg-range__chip { border-radius: var(--radius-sm); font-weight: 600; }
+.pg-range__chip.is-selected, html[data-theme="light"] .pg-range__chip.is-selected { background: var(--surface-1); color: var(--accent-text); box-shadow: none; }
+.pg-focus { margin-top: 4px; }
+.pg-focus__chip { font-size: 0.75rem; font-weight: 600; }
+.pg-summary { background: transparent; border: 0; border-block: 1px solid var(--divider); border-radius: 0; padding: 12px 0; }
+.pg-summary__cell b { font-size: 0.92rem; font-weight: 700; }
+.pg-summary__cell span { text-transform: none; letter-spacing: 0; font-weight: 550; font-size: 0.75rem; }
+
+/* Plans: one active treatment and a simple list rather than bordered tiles. */
+.plans-home__title { font-weight: 700; }
+.plans-home__gear, .plans-home__add { border-color: transparent; background: transparent; }
+.plans-section__title { font-size: 0.9rem; color: var(--text-primary); }
+.active-prog-card, .active-prog-card:hover, html[data-theme="light"] .active-prog-card { box-shadow: none; background: transparent; border: 0; border-block: 1px solid var(--divider); border-radius: 0; transform: none; }
+.active-prog-inner, .active-prog-next { padding-inline: 0; }
+.active-prog-badge, html[data-theme="light"] .active-prog-badge { border: 0; padding-inline: 0; color: var(--accent-text) !important; background: transparent !important; text-transform: none; letter-spacing: 0; }
+.plan-list { gap: 0; }
+.plan-row { background: transparent; border: 0; border-bottom: 1px solid var(--divider); border-radius: 0; }
+.plan-row--active { border-bottom-color: var(--divider); }
+.plan-row__badge { border: 0; padding-inline: 0; text-transform: none; }
+.rec-list { gap: 0; }
+.rec-row { border: 0; border-bottom: 1px solid var(--divider); border-radius: 0; padding-inline: 0; background: transparent; }
+.rec-row::before { display: none; }
+.plans-browse-entry { background: transparent; border: 0; border-bottom: 1px solid var(--divider); border-radius: 0; padding-inline: 0; }
+
+/* Settings and record/history chrome use the same quiet material, without
+   touching their routing, registry, scrollers or 64px row geometry. */
+.s-home { padding-inline: 16px; max-width: 680px; margin-inline: auto; }
+.s-group__label { font-size: 0.85rem; color: var(--text-primary); text-transform: none; letter-spacing: 0; }
+.settings-avatar-large { background-color: var(--action-fill); background-image: none; color: var(--action-ink); border-color: transparent; box-shadow: none; }
+.s-group__card { border: 0; border-radius: var(--radius-lg); background: var(--surface-1); }
+.s-row__label { font-weight: 600; }
+.s-icon:not(.s-icon--empty) { background: var(--surface-2); color: var(--accent-text); border-radius: var(--radius-sm); }
+.s-row--danger .s-icon { color: var(--danger-text); }
+.s-search { border-color: transparent; border-radius: var(--radius-md); background: var(--surface-2); }
+.activity-history-hero { border-radius: 0; border: 0; background: transparent; box-shadow: none; }
+.activity-history-hero h2 { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.035em; }
+.mbrief, html[data-theme="light"] .mbrief { border-radius: var(--radius-lg); background: var(--surface-1); border-color: var(--divider); }
+.mbrief__mission { background: var(--accent-subtle); border-color: var(--divider); }
+.mbrief__mission-k { color: var(--accent-text); }
+
+input[type="number"]:focus, input[type="text"]:focus, input[type="email"]:focus,
+input[type="password"]:focus, textarea:focus, select:focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px var(--accent-subtle);
 }
-
-.mbrief {
-  border-radius: 14px;
-  background: linear-gradient(160deg, rgba(16,27,42,0.98), rgba(7,17,31,0.98));
-  border-color: color-mix(in srgb, var(--info) 10%, transparent);
-}
-.mbrief__mission {
-  background: rgba(var(--brand-cobalt-rgb), 0.10);
-  border-color: rgba(var(--brand-cobalt-rgb), 0.28);
-}
-.mbrief__mission-k { color: var(--brand-ice); }
-
-input[type="number"]:focus,
-input[type="text"]:focus,
-input[type="email"]:focus,
-input[type="password"]:focus,
-textarea:focus,
-select:focus {
-  border-color: rgba(var(--brand-cobalt-rgb), 0.58) !important;
-  box-shadow: 0 0 0 3px rgba(var(--brand-cobalt-rgb), 0.11);
-}
-
-:focus-visible { outline-color: rgba(var(--brand-cobalt-rgb), 0.78); }
-
-/* Program chrome keeps its successful layout but joins the approved palette. */
-.plan-row { background: var(--surface-1); }
-
-html[data-theme="light"] body { background-image: none; }
-
-html[data-theme="light"] .card-dark,
-html[data-theme="light"] .profile-stat-card,
-html[data-theme="light"] .profile-active-program,
-html[data-theme="light"] .an-chart,
-html[data-theme="light"] .an-insights {
-  background: var(--surface-1);
-  border-color: var(--divider);
-  box-shadow: var(--elevation-1);
-}
-
-html[data-theme="light"] .bottom-nav {
-  background: color-mix(in srgb, var(--surface-1) 96%, transparent) !important;
-  border-color: rgba(var(--brand-cobalt-rgb), 0.30) !important;
-  box-shadow: 0 10px 36px rgba(var(--brand-cobalt-rgb), 0.12) !important;
-}
-
-html[data-theme="light"] .nav-item.active { color: var(--brand-cobalt-strong) !important; }
-html[data-theme="light"] .mbrief { background: linear-gradient(160deg, #ffffff, #f4f7fb); }
+:focus-visible { outline-color: var(--focus-ring); }
 
 @media (prefers-reduced-motion: reduce) {
-  .card-dark,
-  .cockpit-exercise,
-  .day-pill { transition: none !important; }
+  .card-dark, .cockpit-exercise, .day-pill { transition: none !important; }
 }

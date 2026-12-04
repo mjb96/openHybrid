@@ -13,7 +13,7 @@ test('Today leads the week surface, before the week rail and secondary analytics
   assert.ok(todayAt < indexHTML.indexOf('class="home-week__rail"'), 'Today leads the calendar rail');
   assert.ok(todayAt < weekEnd, 'Today is part of the same week surface');
   const insightAt = indexHTML.indexOf('id="homeInsightCard"');
-  assert.ok(insightAt > todayAt && insightAt < weekEnd, 'the coach line is part of Today\'s surface');
+  assert.ok(insightAt > weekEnd && insightAt > indexHTML.indexOf('id="homeQuickActions"'), 'coach advice follows the decision and quick actions');
   assert.match(indexHTML, /id="homeInsightCard" data-home-card="insight"[^>]*hidden/);
   assert.match(indexHTML, /class="home-week__rail" data-home-card="weekStrip"/);
   assert.match(indexHTML, /Pinned: the strip may be hidden in Customize/);

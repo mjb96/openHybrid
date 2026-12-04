@@ -18,6 +18,7 @@ import { plural } from '../util.js';
 import { hybridTrainingEnabled, moduleEnabled } from '../modules.js';
 import { DEFAULT_REST_TIERS } from '../workout/rest-duration.js';
 import { fromCanonicalWeight, normalizeWeightUnit } from '../metrics/weight-unit.js';
+import { PALETTES, normalizePalette } from '../theme.js';
 
 /**
  * @typedef {'text'|'number'|'select'|'toggle'|'time'|'object'|'system'} SettingType
@@ -133,7 +134,7 @@ export const SETTINGS_REGISTRY = freeze([
   // ── Modules / fasting / appearance / data model ───────────────────────────
   { key: 'fastingDefault', label: 'Default fast length', type: 'number', group: 'health', section: 'once', page: 'once.modules', default: 16, choices: [12, 16, 18, 20], min: 1, max: 72, step: 1, keywords: ['fasting', 'hours', 'protocol'], visibleWhen: (s) => moduleOn(s, 'fasting'), summary: (s) => `${s?.settings?.fastingDefault || 16} h` },
   { key: 'theme', label: 'Theme', type: 'select', group: 'appearance', section: 'once', page: 'once.look', default: 'dark', choices: ['dark', 'light', 'system'], keywords: ['light', 'dark', 'system', 'theme'], summary: (s) => titleCase(s?.settings?.theme || 'dark') },
-  { key: 'palette', label: 'Palette', type: 'select', group: 'appearance', section: 'once', page: 'once.look', default: 'midnight', choices: ['midnight', 'slate', 'forest', 'ember'], keywords: ['colour', 'color', 'palette', 'accent'], summary: (s) => titleCase(s?.settings?.palette || 'midnight') },
+  { key: 'palette', label: 'Palette', type: 'select', group: 'appearance', section: 'once', page: 'once.look', default: 'midnight', choices: PALETTES.map(p => p.id), keywords: ['colour', 'color', 'palette', 'accent'], summary: (s) => PALETTES.find(p => p.id === normalizePalette(s?.settings?.palette))?.label || 'Studio' },
   { key: 'reducedMotion', label: 'Motion', type: 'select', group: 'appearance', section: 'once', page: 'once.look', default: 'system', choices: ['system', 'reduce', 'full'], keywords: ['reduced motion', 'animation', 'accessibility'], summary: (s) => titleCase(s?.settings?.reducedMotion || 'system') },
   { key: 'textSize', label: 'Text size', type: 'select', group: 'appearance', section: 'once', page: 'once.look', default: 'default', choices: ['default', 'large', 'xlarge'], keywords: ['text', 'font', 'size', 'larger', 'accessibility'], summary: (s) => { const v = s?.settings?.textSize; return v === 'large' ? 'Large' : v === 'xlarge' ? 'Extra large' : 'Default'; } },
   { key: 'haptics', label: 'Haptics', type: 'toggle', group: 'appearance', section: 'once', page: 'once.look', default: true, keywords: ['vibration', 'haptic', 'buzz', 'feedback'], summary: (s) => s?.settings?.haptics === false ? 'Off' : 'On' },

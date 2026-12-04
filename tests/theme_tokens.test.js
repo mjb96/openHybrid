@@ -20,15 +20,17 @@ const CSS = readFileSync(new URL('../css/tokens.css', import.meta.url), 'utf8');
 // The surface ladder is pinned, not just the base surface: cards are separated
 // by luminance alone (borderless), so a drifted step is a visual regression the
 // contrast checks cannot see.
-test('Midnight matches the approved semantic baseline', () => {
-  assert.equal(MIDNIGHT_TOKENS.bg, '#060606');
-  assert.equal(MIDNIGHT_TOKENS['surface-1'], '#1B1B1B');
-  assert.equal(MIDNIGHT_TOKENS['surface-2'], '#252525');
-  assert.equal(MIDNIGHT_TOKENS['surface-3'], '#2D2D2D');
-  assert.equal(MIDNIGHT_TOKENS['text-3'], '#969696');
-  assert.equal(MIDNIGHT_TOKENS.text, '#F2F2F2');
-  assert.equal(MIDNIGHT_TOKENS.accent, '#22D3EE');
-  assert.equal(MIDNIGHT_TOKENS['on-accent'], '#04202A');
+test('Studio matches the approved semantic baseline, while retaining the Midnight preference id', () => {
+  assert.equal(MIDNIGHT_TOKENS.bg, '#151614');
+  assert.equal(MIDNIGHT_TOKENS['surface-1'], '#20231F');
+  assert.equal(MIDNIGHT_TOKENS['surface-2'], '#282C26');
+  assert.equal(MIDNIGHT_TOKENS['surface-3'], '#323730');
+  assert.equal(MIDNIGHT_TOKENS['text-3'], '#A0A79D');
+  assert.equal(MIDNIGHT_TOKENS.text, '#F3F2ED');
+  assert.equal(MIDNIGHT_TOKENS.accent, '#9FE4CF');
+  assert.equal(MIDNIGHT_TOKENS['on-accent'], '#10291F');
+  assert.equal(LIGHT_TOKENS.bg, '#F8F7F3');
+  assert.equal(LIGHT_TOKENS.accent, '#087465');
   assert.equal(MIDNIGHT_TOKENS['domain-strength'], '#7C8CFF');
   assert.equal(MIDNIGHT_TOKENS['data-8'], '#8A8A8A');
 });
@@ -60,7 +62,7 @@ test('every palette id has tokens and a CSS block, and light ignores palette', (
     root.setAttribute('data-theme', 'light');
     assert.equal(resolveThemeTokens(root)['surface-1'], '#FFFFFF');
   }
-  assert.equal(PALETTE_TOKENS.midnight.bg, '#060606');
+  assert.equal(PALETTE_TOKENS.midnight.bg, '#151614');
   assert.notEqual(PALETTE_TOKENS.slate.bg, PALETTE_TOKENS.forest.bg);
   assert.notEqual(PALETTE_TOKENS.forest.bg, PALETTE_TOKENS.ember.bg);
 });
@@ -74,11 +76,11 @@ test('applyThemeTokens writes the layer and useThemeTokens reacts', () => {
   const unsubscribe = useThemeTokens((tokens, mode) => seen.push({ tokens, mode }), root);
   assert.equal(seen.at(-1).mode, 'dark');
   applyThemeTokens(root);
-  assert.equal(root.style.getPropertyValue('--accent'), '#22D3EE');
+  assert.equal(root.style.getPropertyValue('--accent'), '#9FE4CF');
 
   root.setAttribute('data-theme', 'light');
   applyThemeTokens(root);
-  assert.equal(root.style.getPropertyValue('--accent'), '#0E7490');
+  assert.equal(root.style.getPropertyValue('--accent'), '#087465');
   assert.equal(seen.at(-1).mode, 'light');
   unsubscribe();
   applyThemeTokens(root);

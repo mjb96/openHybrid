@@ -6,17 +6,18 @@ const brand = readFileSync(new URL('../css/brand-consistency.css', import.meta.u
 const programs = readFileSync(new URL('../css/programs.css', import.meta.url), 'utf8');
 const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
-test('approved technical palette is the final loaded visual decision', () => {
-  assert.match(brand, /--brand-midnight:\s*#060606/i);
-  assert.match(brand, /--brand-gunmetal:\s*(#101b2a|var\(--surface-2\))/i);
-  assert.match(brand, /--brand-cobalt:\s*#2563eb/i);
-  assert.match(brand, /--brand-ice:\s*(#60a5fa|var\(--info\))/i);
-  assert.match(brand, /--brand-burnt-orange:\s*(#f97316|var\(--data-3\))/i);
+test('Studio is the final loaded visual decision and legacy brand names resolve to semantic tokens', () => {
+  assert.match(brand, /--brand-midnight:\s*var\(--bg\)/);
+  assert.match(brand, /--brand-gunmetal:\s*var\(--surface-1\)/);
+  assert.match(brand, /--brand-cobalt:\s*var\(--accent\)/);
+  assert.match(brand, /--brand-ice:\s*var\(--accent-text\)/);
+  assert.match(brand, /--brand-burnt-orange:\s*var\(--data-3\)/);
 
   const brandLink = index.indexOf('./css/brand-consistency.css');
   assert.ok(brandLink > index.indexOf('./css/hybrid-score.css'));
   assert.ok(brandLink > index.indexOf('./css/analytics.css'));
   assert.ok(brandLink > index.indexOf('./css/programs.css'));
+  assert.ok(brandLink > index.indexOf('./css/tokens.css'));
 });
 
 test('core screens consume one shared surface and brand interaction language', () => {
@@ -41,7 +42,7 @@ test('Programs chrome no longer establishes violet as the app brand', () => {
 
 test('burnt orange stays a restrained today marker, not a primary action', () => {
   const orangeUses = brand.match(/var\(--brand-burnt-orange\)/g) || [];
-  assert.equal(orangeUses.length, 3); // semantic alias + today's border + today's dot
+  assert.equal(orangeUses.length, 2); // today's border + today's dot
   assert.doesNotMatch(brand, /#homePrimaryCta[\s\S]{0,250}brand-burnt-orange/);
 });
 

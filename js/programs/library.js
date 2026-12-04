@@ -28,7 +28,7 @@ import {
   archiveCustomProgram, restoreCustomProgram,
 } from '../state.js';
 import { showToast } from '../toast.js';
-import { escapeHtml, safeCssColor } from '../util.js';
+import { escapeHtml } from '../util.js';
 import { buildActivePlanBanner } from './active-plan-banner.js';
 import { routineSummary } from '../routines/model.js';
 import {
@@ -146,7 +146,6 @@ export function renderActiveProgramBanner() {
     return;
   }
 
-  const accent = safeCssColor(model.accent, '#8b5cf6');
   const circumference = 113;
   const dashArray = Math.round((model.week.pct / 100) * circumference);
   const dayAttr = model.action.day ? ` data-day="${escapeHtml(model.action.day)}"` : '';
@@ -154,12 +153,11 @@ export function renderActiveProgramBanner() {
   banner.style.display = 'block';
   banner.innerHTML = `
     <div class="active-prog-card" data-plan-state="${escapeHtml(model.session.state)}">
-      <div class="active-prog-glow" style="background: ${accent}22"></div>
       <div class="active-prog-inner active-prog-open" role="button" tabindex="0"
            data-action="open-program-detail" data-program-id="${escapeHtml(activeId)}"
            aria-label="${escapeHtml(`${model.name}. ${model.week.label}. Open plan`)}">
         <div class="active-prog-left">
-          <span class="active-prog-badge">ACTIVE PLAN</span>
+          <span class="active-prog-badge">Active plan</span>
           <div class="active-prog-name">${escapeHtml(model.name)}</div>
           <div class="active-prog-meta">${escapeHtml(model.week.label)}${
             model.thisWeek ? `<span class="active-prog-meta-sep">·</span>${escapeHtml(model.thisWeek.label)}` : ''
@@ -171,7 +169,7 @@ export function renderActiveProgramBanner() {
               <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true" focusable="false">
                 <circle cx="22" cy="22" r="18" fill="none" class="active-prog-ring-track" stroke-width="3"/>
                 <circle cx="22" cy="22" r="18" fill="none"
-                  stroke="${accent}" stroke-width="3"
+                  stroke="var(--accent)" stroke-width="3"
                   stroke-dasharray="${dashArray} ${circumference}"
                   stroke-linecap="round"
                   transform="rotate(-90 22 22)"/>
