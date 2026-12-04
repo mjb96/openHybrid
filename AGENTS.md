@@ -1366,6 +1366,15 @@ server works.
   `npm run precache:gen`. Runtime (non-precache) entries are capped at 100 and a
   query-string URL is never stored; network fetches have a 4 s deadline, so a
   stalled connection falls back to cache instead of blocking boot.
+  The installed manifest starts at the canonical directory root (`./`),
+  but its explicit ID is `/index.html` to preserve the previous Chromium
+  install identity. Production redirects `index.html` to the root; precaching
+  that URL follows the redirect, so replaying its redirected response to a
+  navigation request fails in Chromium. The worker explicitly redirects
+  legacy index.html navigations to the root when the cached response followed
+  that host redirect, even offline; direct/bundled hosts keep their path. The existing
+  performance browser gate emulates the host redirect and drives both launch
+  URLs online and offline without rewriting the athlete's data.
 - CI supply chain: every external GitHub Action is pinned to a full commit SHA
   (`tests/supply_chain_and_cache.test.js`); explicitly listed slow browser checks
   get a 300 s ceiling via `BROWSER_CHECK_TIMEOUT_SECONDS` while the default stays

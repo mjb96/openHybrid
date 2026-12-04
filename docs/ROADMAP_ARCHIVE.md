@@ -7455,3 +7455,30 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     on the phone (and in the installed PWA). Section 1 starts only after it lands.
   - Next: IM1 Body band (EMA trend line, All weigh-ins, Structural balance,
     Journal, Tools) — §17.4.
+
+- **2026-12-01 — The backup that said "failed validation" now imports, and says why when it cannot.**
+  - **Report:** a real device import ended in "File structure failed validation."
+    — the refusal path in `validateImport`, before anything was written.
+  - **Cause:** the validator refused the WHOLE file for any record-level shape
+    problem (`bad-week`, `bad-program`, `bad-bodyweight`, `bad-routines`,
+    `bad-settings`, `empty-weeks`), and `importReasonMessage` named none of them.
+    A legitimate older backup was therefore both rejected and undiagnosable —
+    the opposite of §0's "map missing fields to sensible defaults rather than
+    rejecting the file".
+  - **Fix:** the two jobs are now separate. REFUSE only what cannot be a backup
+    or must never be adopted — non-object, reserved `__proto__` key, no
+    `currentWeek`, no `weeks` map, newer schema, oversize. REPAIR everything
+    else record by record (`repairImportedState`): a non-object week, a day that
+    is not a lift map, a lift whose sets are not a list, a non-object set, a
+    non-list `runSessions` day, a notes/gymStats map written as a string, a
+    program with no days, a collection written as an object, an undated
+    weigh-in, `settings` as an array. Every drop is counted as `failed`, listed
+    in the downloadable error log, and the readable rest imports.
+  - **Also:** an empty `weeks` map is a valid state (a fresh device's export) and
+    is no longer "unrecognised"; `importReasonMessage` names each remaining
+    refusal in plain English instead of one generic sentence.
+  - **Evidence:** `npm run verify` green (3,250 tests); the import browser check
+    gained a legacy-shape case — a string-set lift, string `notes`, string
+    `runSessions`, an undated weigh-in and non-list collections — proving the
+    readable records import while the unreadable ones are reported. Full browser
+    suite green (64/64).

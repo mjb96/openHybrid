@@ -15,6 +15,9 @@
 //       render more nodes than one week does. This is pure structure.
 //     • The app renders with every external host unreachable — the offline
 //       start this PWA promises.
+//     • Both the current installed launch and legacy index.html shortcut
+//       boot with a real controlling worker, including offline and a host
+//       that redirects /index.html to /.
 //
 //   REPORTED ONLY: wall-clock timings. This container is roughly 3× slower than
 //   CI, and neither is a phone. Asserting milliseconds here would either be
@@ -54,9 +57,19 @@ const MIME = {
   '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon', '.webp': 'image/webp', '.md': 'text/plain', '.txt': 'text/plain',
 };
+let canonicalRedirect = true;
 const server = createServer(async (req, res) => {
   try {
-    const rel = (req.url || '/') === '/' ? 'index.html' : decodeURIComponent((req.url || '').split('?')[0]).replace(/^\//, '');
+    const url = new URL(req.url || '/', 'http://127.0.0.1');
+    // Match the actual Cloudflare static-asset canonical redirect. Without
+    // this, the old manifest launch passed on a file-based dev server but
+    // failed in an installed production PWA once its worker controlled it.
+    if (canonicalRedirect && url.pathname === '/index.html') {
+      res.writeHead(308, { Location: `/${url.search}` });
+      res.end();
+      return;
+    }
+    const rel = decodeURIComponent(url.pathname).replace(/^\//, '') || 'index.html';
     const file = path.resolve(ROOT, rel);
     if (!file.startsWith(`${ROOT}${path.sep}`) && file !== path.join(ROOT, 'index.html')) throw new Error('unsafe path');
     const contents = await readFile(file);
@@ -237,6 +250,65 @@ try {
   const light = await measure('new athlete (1 week)', LIGHT);
   const heavy = await measure('5 years of history', HEAVY);
   const offline = await measure('5 years, fully offline', HEAVY, { offline: true });
+
+  // Installed apps formerly started at /index.html. A cache entry fetched
+  // through Cloudflare's redirect has Response.redirected === true and cannot
+  // be returned directly by a service worker to a navigation request with
+  // redirect mode 'manual'. Root-only offline reloads missed that failure.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
+    try {
+      await ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, JSON.stringify(LIGHT)]);
+      await ctx.addInitScript(pinClock, CLOCK);
+      const page = await ctx.newPage();
+      await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
+      await page.waitForFunction(() => typeof window._hybridGetProgram === 'function');
+      const launch = await page.evaluate(async () => {
+        const manifest = await fetch('./manifest.json').then((response) => response.json());
+        return { start: new URL(manifest.start_url, location.href).href, legacyRedirected: (await caches.match('./index.html'))?.redirected };
+      });
+      if (launch.start !== `${BASE}/`) fail(`installed manifest launches ${launch.start} instead of the root`);
+      if (!launch.legacyRedirected) fail('the installed-launch fixture did not reproduce the host redirect in Cache Storage');
+      const cdp = await ctx.newCDPSession(page);
+      const { appId } = await cdp.send('Page.getAppId');
+      if (appId !== `${BASE}/index.html`) fail(`installed identity changed (${appId})`);
+      const before = await page.evaluate(k => JSON.stringify(JSON.parse(localStorage.getItem(k)).weeks), STORAGE_KEY);
+      for (const isOffline of [false, true]) {
+        await ctx.setOffline(isOffline);
+        for (const entry of [launch.start, `${BASE}/index.html`]) {
+          const label = `${entry.endsWith('index.html') ? 'legacy launch' : 'manifest launch'} (${isOffline ? 'offline' : 'online'})`;
+          try {
+            const response = await page.goto(entry, { waitUntil: 'domcontentloaded' });
+            await page.waitForFunction(() => typeof window._hybridGetProgram === 'function');
+            const after = await page.evaluate(k => ({ controlled: !!navigator.serviceWorker.controller, weeks: JSON.stringify(JSON.parse(localStorage.getItem(k)).weeks) }), STORAGE_KEY);
+            if (response?.status() !== 200 || page.url() !== `${BASE}/` || !after.controlled || after.weeks !== before) fail(`${label}: app shell, worker or local data changed`);
+            else console.log(`  ok · ${label} boots at the canonical root and retains training`);
+          } catch (error) { fail(`${label}: ${error.message}`); }
+        }
+      }
+    } finally { await ctx.close(); }
+  }
+
+  // Do not force index.html to a directory on a host that actually serves
+  // the file directly (e.g. a local or bundled asset server).
+  {
+    canonicalRedirect = false;
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: TZ });
+    try {
+      await ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, JSON.stringify(LIGHT)]);
+      await ctx.addInitScript(pinClock, CLOCK);
+      const page = await ctx.newPage();
+      await page.goto(`${BASE}/index.html`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
+      const redirected = await page.evaluate(async () => (await caches.match('./index.html'))?.redirected);
+      await ctx.setOffline(true);
+      const response = await page.goto(`${BASE}/index.html`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => typeof window._hybridGetProgram === 'function');
+      if (redirected !== false || response?.status() !== 200 || page.url() !== `${BASE}/index.html`) fail('direct index.html hosting must retain its path and offline launch');
+      else console.log('  ok · direct index.html host keeps its own path offline');
+    } finally { await ctx.close(); }
+  }
 
   console.log('\n  ── asserted ──');
 
