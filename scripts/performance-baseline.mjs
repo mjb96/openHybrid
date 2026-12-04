@@ -67,6 +67,8 @@ const NEXT_MARKER = 'PWA-UPGRADE-RELEASE-B';
 }
 let activeRoot = ROOT;
 let blockedPath = null;
+let blockedSwRequests = 0;
+let blockedAssetRequests = 0;
 
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
@@ -86,6 +88,8 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (blockedPath && url.pathname === blockedPath) {
+      if (blockedPath === '/sw.js') blockedSwRequests += 1;
+      else blockedAssetRequests += 1;
       res.writeHead(503, { 'retry-after': '1' });
       res.end('temporarily unavailable');
       return;
@@ -430,9 +434,13 @@ try {
       const oldCache = installedCaches.find((name) => name.startsWith('openhybrid-v')) || installedCaches[0];
       const seededWeeks = await page.evaluate(k => JSON.stringify(JSON.parse(localStorage.getItem(k)).weeks), STORAGE_KEY);
 
-      // Release B is published, but its worker cannot be fetched yet.
+      // Release B is published, but its worker cannot be fetched yet. A plain
+      // reload does not re-check the worker (the browser throttles update
+      // checks), so ask the registration explicitly and prove it was attempted.
       activeRoot = ROOT_NEXT;
       blockedPath = '/sw.js';
+      await page.evaluate(() => navigator.serviceWorker.getRegistration().then((registration) => registration?.update?.())).catch(() => {});
+      await waitForSettledRegistration(page);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await waitForHydration(page);
       const blocked = await page.evaluate(async (k) => ({
@@ -445,6 +453,7 @@ try {
       else console.log('  ok · a blocked update keeps the installed release self-consistent');
       if (!blocked.controlled || !blocked.caches.includes(oldCache)) fail('blocked update: the installed worker or its cache was lost');
       if (blocked.weeks !== seededWeeks) fail('blocked update: stored training changed');
+      if (!blockedSwRequests) fail('blocked update: the update was never attempted, so consistency was not exercised');
 
       // An interrupted install: one required asset is unavailable.
       blockedPath = '/css/tokens.css';
@@ -456,6 +465,7 @@ try {
       }, oldCache).catch(() => false);
       if (!installedAssetSurvives) fail('an interrupted install damaged the working cache');
       else console.log('  ok · an interrupted install keeps the working cache complete');
+      if (!blockedAssetRequests) fail('interrupted install: the failing asset was never requested, so the install was not exercised');
 
       await ctx.setOffline(true);
       await page.reload({ waitUntil: 'domcontentloaded' });
