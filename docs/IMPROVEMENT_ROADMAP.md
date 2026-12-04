@@ -2320,7 +2320,9 @@ and light mode remain supported. Shared appearance lives in
   track minimum is now `em`-based (four cells become two wider pairs at 200%)
   and the gate asserts every value stays inside its own cell. The History gate
   now waits for the rendered decision and boot marker before its real tap
-  instead of racing startup.
+  instead of racing startup. A later Linux shard tapped Progress while
+  bootstrap was still running, so the theme-visibility gate now waits for the
+  same boot marker before driving the tab bar.
 - Next owner direction: replace the old photographic form-guide presentation
   with a compact looping movement demo. Select a rights-cleared source first;
   never copy openGym's separately licensed artwork. The Studio/Home PR does
@@ -2342,7 +2344,9 @@ and light mode remain supported. Shared appearance lives in
     now sizes its tracks in `em`, so four cells become two wider pairs, and the
     gate asserts each value sits inside its own cell. The History gate now waits
     for the rendered Home decision and boot marker before its one real tap
-    instead of clicking while hydration was still running.
+    instead of clicking while hydration was still running. A later Linux shard
+    tapped Progress during bootstrap and timed out, so the theme-visibility gate
+    now waits for the same boot marker before driving the tab bar.
 - **2026-12-04 — UX2: Today leads Home and a planned strength start is one tap.**
   - The decision precedes the calendar; safety and live rest keep priority.
     Quick actions appear before secondary metrics and empty comparisons are
