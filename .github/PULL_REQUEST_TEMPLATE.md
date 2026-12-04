@@ -1,46 +1,54 @@
-## Summary
+## Outcome / approved specification
 
-<!-- What user job is easier or clearer? One paragraph, no file list. -->
+<!-- Link the bounded spec from ACCEPTANCE_CRITERIA.md; no independent redesign. -->
 
-## Phase and quality gate
+- Spec ID / roadmap item / owner-approved scope:
+- Base commit / feature head / implementer / lead reviewer:
+- User problem and observable result:
+- Non-goals and out-of-scope findings (reported, not silently implemented):
+- Relevant model / mutation / renderer / route owners and changed files:
 
-- **Phase:** P0 data correctness / P1 History / P2 Progress / P3 Logger / P4 analysis
-- **Gap-matrix rows this closes:**
-- **Parity claim vs the bar** (above openGym, on par with Hevy):
-  - Logging:
-  - Programs:
-  - UI/UX journey:
-- **Reference evidence:** before/after interaction trace or screenshots for every
-  changed surface. "It renders" is not evidence.
+## Acceptance evidence
 
-## Quality gate (all required before merge)
+<!-- Add one row per spec AC. Expand the F/V/D rows as relevant; N/A needs a reason. -->
 
-- [ ] The phase's known parity gaps are closed; no gap this PR was meant to close is left open.
-- [ ] Common-path logging/flow has no extra taps vs the Hevy/openGym reference without a stated reason.
-- [ ] Empty, error, loading, offline and sparse-data states covered where the surface can reach them.
-- [ ] No hidden settings, duplicated surfaces, unreachable controls, or hard-coded units.
-- [ ] Calendar/program attribution is correct: imported, archived and same-day sessions still count once, on their real date.
-- [ ] Mobile checked at 320/390/412 px, light and dark, 44 px targets, no horizontal overflow.
-- [ ] No history rewrite, no destructive action without undo, no new network/account/cloud surface.
-- [ ] Tests and browser checks were added or strengthened — never weakened — to pass.
-- [ ] Clean-room only: no copied Hevy/openGym code, assets, media or visual identity.
+| Spec AC / gate | DONE / BLOCKED / N/A | Actual evidence (test, screenshot, measured trace) |
+| --- | --- | --- |
+| AC1 | | |
+| F1–F6 functional/interaction | | |
+| V1–V6 visual/accessibility | | |
+| D1–D7 data/architecture/regression | | |
 
-## Validation
+- [ ] Existing Studio components and tokens reused; no competing UI, route, setting or metric. No copied Hevy/openGym code/assets/media.
+- [ ] Common-path taps/keystrokes not worse without lead-approved reason; changed surfaces real-tap tested, Back/focus/scroll verified.
+- [ ] Empty/partial/error/loading/offline/sparse and relevant module states checked; units, archive/calendar attribution and exact record identity correct.
+- [ ] 320/390/412px, light/dark, 200% text, 44px measured targets, safe areas and relevant alternate palettes/contrast; screenshots inspected.
+- [ ] No data loss/history rewrite, unauthorized network/permission/account surface or weakened verification. Exact cancel/Undo/restore tested where relevant.
 
-Exact commands and results (copy the summary lines, not just "passed"):
+## Verification
 
-- `npm test` —
-- `npm run typecheck` —
-- `npm run smoke` —
-- `npm run browser:verify` — (or `npm run preflight` for shared UI)
-- Android `Required verification` — (link or note it is pending)
+<!-- Exact commands and real results; report failures/retries and cause/evidence, not simply "passed". -->
 
-## Data safety
+- Targeted unit and real-browser checks:
+- `npm run verify`:
+- `npm run preflight` (complete static + browser inventory before PR):
+- CI: web static, three browser shards + aggregate, Android, Semgrep, Cloudflare preview (links/status):
+- Device-only tests not run / owner checks required:
 
-- Stored-state changes / migration:
-- Export/backup impact:
-- Android mirror impact:
+## Data safety / compatibility
+
+- State/schema, migrations, import/export and Undo impact:
+- Android mirror/bridges, PWA offline assets and update impact:
+- Dependencies, licensing, security or permissions (none or approved):
 
 ## Screenshots / traces
 
-<!-- Before and after, or a numbered tap trace. Link the files or paste them. -->
+<!-- Link current Studio reference from DESIGN_SYSTEM.md; include inspected before/after, actual taps and relevant states. -->
+
+## Handoff / review
+
+- Residual risks, known issues and decisions needed from Codex/owner:
+- Next bounded task; canonical roadmap and HANDOFF.md updated:
+- Clean tree and lead review status:
+
+**Do not merge until every required GitHub check is green, the lead has reviewed the spec/evidence, and the owner has authorized merge.**

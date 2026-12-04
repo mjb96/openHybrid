@@ -26,6 +26,14 @@ const DOCS = [
   'AGENTS.md',
   'CLAUDE.md',
   'README.md',
+  'PRODUCT.md',
+  'DESIGN_SYSTEM.md',
+  'ARCHITECTURE.md',
+  'ROADMAP.md',
+  'HANDOFF.md',
+  'ACCEPTANCE_CRITERIA.md',
+  'docs/ENGINEERING_CONTRACTS.md',
+  '.github/PULL_REQUEST_TEMPLATE.md',
   'docs/ARCHITECTURE_DECISIONS.md',
   'docs/EXERCISE_LIBRARY.md',
   'docs/IMPROVEMENT_ROADMAP.md',
@@ -102,4 +110,18 @@ test('a deliberate exception is still a real reference', () => {
     assert.equal(resolve(reference) || BASENAMES.has(path.basename(reference)), false,
       `${reference} resolves again — remove its exception from DELIBERATE`);
   }
+});
+
+test('root agent documentation links, including visual references, resolve exactly', () => {
+  const rootDocs = ['AGENTS.md', 'CLAUDE.md', 'README.md', 'PRODUCT.md', 'DESIGN_SYSTEM.md', 'ARCHITECTURE.md', 'ROADMAP.md', 'HANDOFF.md', 'ACCEPTANCE_CRITERIA.md'];
+  const missing = [];
+  for (const doc of rootDocs) {
+    const text = readFileSync(path.join(ROOT, doc), 'utf8');
+    for (const match of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+      const target = match[1].split('#')[0];
+      if (!target || /^[a-z]+:/i.test(target) || target.startsWith('//')) continue;
+      if (!exists(path.resolve(ROOT, path.dirname(doc), target))) missing.push(`${doc}: ${target}`);
+    }
+  }
+  assert.deepEqual(missing, [], `missing root-doc links:\n${missing.join('\n')}`);
 });

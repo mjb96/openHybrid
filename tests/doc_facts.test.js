@@ -21,10 +21,14 @@ import { ACTION_INTENTS, DESTINATIONS } from '../js/navigation/destinations.js';
 import { CORE_EXERCISES, EXERCISES } from '../js/exercises/catalog.js';
 import { PROGRAM_CATALOG } from '../js/programs/catalog.js';
 import { BROWSER_CHECK_INVENTORY } from '../scripts/lib/browser-check-inventory.mjs';
+import { MIDNIGHT_TOKENS, LIGHT_TOKENS, PALETTE_TOKENS } from '../js/theme/tokens.js';
+import { CURRENT_SCHEMA_VERSION } from '../js/state/migrations.js';
+import { SETTINGS_PAGES } from '../js/settings/registry.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
-const briefs = ['AGENTS.md', 'CLAUDE.md'];
+// CLAUDE.md is intentionally a mandatory-read shim, not a copy of the facts.
+const briefs = ['AGENTS.md'];
 
 /** The inventory is the owner; the runner spawns exactly these files. */
 function browserChecks() {
@@ -92,4 +96,38 @@ test('the docs do not restate the node-test count', () => {
   // next feature. The roadmap points at `npm test` instead.
   const roadmap = read('docs/IMPROVEMENT_ROADMAP.md');
   assert.equal(/\d[\d,]* node tests/.test(roadmap), false, 'state the suite, not a number that drifts');
+});
+
+test('the design-system reference quotes the resolved Studio and Light tokens', () => {
+  const design = read('DESIGN_SYSTEM.md');
+  const normalize = (value) => value.toLowerCase().replace(/\s/g, '');
+  for (const key of [
+    'bg', 'surface-1', 'surface-2', 'surface-3', 'divider', 'border-strong',
+    'text', 'text-2', 'text-3', 'text-inverse', 'accent', 'accent-pressed',
+    'accent-text', 'accent-subtle', 'on-accent', 'action-fill', 'action-ink',
+    'focus-ring', 'overlay-scrim',
+  ]) {
+    const row = design.split('\n').find(line => line.startsWith(`| \`--${key}\` |`));
+    assert.ok(row, `design guide is missing --${key}`);
+    const [, , dark, light] = row.split('|').map(cell => cell.trim().replace(/`/g, ''));
+    assert.equal(normalize(dark), normalize(MIDNIGHT_TOKENS[key]), `Studio ${key} drifted`);
+    assert.equal(normalize(light), normalize(LIGHT_TOKENS[key]), `Light ${key} drifted`);
+  }
+  for (const [id, palette] of Object.entries(PALETTE_TOKENS)) {
+    if (id === 'midnight') continue; // Studio is the first table.
+    const row = design.split('\n').find(line => line.startsWith(`| \`${id}\` |`));
+    assert.ok(row, `design guide is missing ${id}`);
+    const [, , bg, surface, text, accent, ink] = row.split('|').map(cell => cell.trim().replace(/`/g, ''));
+    assert.deepEqual([bg, surface, text, accent, ink].map(normalize),
+      ['bg', 'surface-1', 'text', 'accent', 'action-ink'].map(key => normalize(palette[key])), id);
+  }
+});
+
+test('architecture and product snapshots use the actual schema and Settings page count', () => {
+  const schema = /CURRENT_SCHEMA_VERSION`\s*\n?is `MIGRATIONS\.length`, currently (\d+)/.exec(read('ARCHITECTURE.md'));
+  assert.ok(schema, 'architecture must identify the schema owner and current version');
+  assert.equal(Number(schema[1]), CURRENT_SCHEMA_VERSION);
+  const pages = /(\d+)-page information architecture/.exec(read('PRODUCT.md'));
+  assert.ok(pages);
+  assert.equal(Number(pages[1]), SETTINGS_PAGES.length);
 });
