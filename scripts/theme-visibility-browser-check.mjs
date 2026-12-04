@@ -202,6 +202,11 @@ try {
     await context.addInitScript(pinClock, Date.parse('2026-11-25T09:00:00+11:00'));
     const page = await context.newPage();
     await page.goto(base, { waitUntil: 'networkidle' });
+    // The static shell paints before bootstrap finishes wiring the tab and
+    // onboarding handlers, and the final switchGlobalAppTab('home') would
+    // silently discard a tap that landed during that window. Wait for the boot
+    // marker before driving the real navigation.
+    await page.waitForFunction(() => typeof window._hybridGetProgram === 'function');
     await page.waitForTimeout(500);
     await page.locator('button', { hasText: 'NOT YET' }).click({ timeout: 500 }).catch(() => {});
     await page.waitForTimeout(250);
