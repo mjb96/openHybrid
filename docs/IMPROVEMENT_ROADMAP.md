@@ -1611,7 +1611,7 @@ Verify first; sources: openGym, Hevy.
 | --- | --- | --- | --- | --- | --- |
 | G2 | Reps per side | `workout/load-basis.js`, `set-utils.js` | Log the total, show the per-side split, step targets so a side never gets a fractional rep; history and 1RM keep meaning the total | DONE (display) | A unilateral row (catalogue `unilateral`) states the split beside the entry as the total is typed (`8 → 4 per side`), and an odd total is shown honestly (`4.5 per side`) rather than rounded. Storage, history and 1RM keep the TOTAL, so there is no schema change and no second truth. Target re-interpretation and even-step progression were deliberately not introduced: the plan's prescription stays what it says. |
 | G3 | Log a past session | `activities.js`, `workout/one-off-session.js`, `ui/confirm-modal.js`, `workout/backdated-session.js` | From History: date, start time, duration, routine or freestyle, then the normal logger; if that day has a session, offer replace, keep both or cancel | DONE | History now offers **Log past**: one date prompt (never a future date), then the normal cockpit as a one-off `session:` week stamped with the chosen date at noon. The active program, current week and activation are never written. If that day already has training, a **Keep both / Cancel** choice names the day; replace is deliberately not offered for programmed or finished history (a photo-style irreversible delete would need its own Undo). Tests: `backdated_session` (validation, occupancy, noon stamp) + a static wiring guard; the History browser check creates a past session and proves the collision Cancel changes nothing. |
-| G5 | Closed-app rest alerts | `notifications.js`, `js/notifications/reminder-plan.js`, `timers.js`, Android `ReminderScheduler` | Rest-timer alert while backgrounded or closed (Android), plus an optional reminder on planned-but-unlogged days, scheduled per calendar date and cancelled when the day is trained or moved. Native checklist applies; no network surface | PARTIAL | **Reminder half DONE:** `reminder-plan.js` is the one planned-day decision (rest / done / in-progress / no-plan silent, moved days resolve to their real date), the two-slot budget stops duplicate morning/evening prompts, the master switch gates every training prompt, and Android schedules one OS alarm per planned date (`syncTrainingReminders`) with cancel-on-finish/discard/move and a boot re-arm. The **closed-app rest alert** remains: the native rest call still sits inside the JS interval, and a device checklist is `[You]`. |
+| G5 | Closed-app rest alerts | `notifications.js`, `js/notifications/reminder-plan.js`, `timers.js`, Android `ReminderScheduler` | Rest-timer alert while backgrounded or closed (Android), plus an optional reminder on planned-but-unlogged days, scheduled per calendar date and cancelled when the day is trained or moved. Native checklist applies; no network surface | PARTIAL | **Reminder half DONE:** `reminder-plan.js` is the one planned-day decision (rest / done / in-progress / no-plan silent, moved days resolve to their real date), the two-slot budget stops duplicate morning/evening prompts, the master switch gates every training prompt, and Android schedules one OS alarm per planned date (`syncTrainingReminders`) with cancel-on-finish/discard/move and a boot re-arm. The **closed-app rest alert** remains: the native rest call still sits inside the JS interval, and device verification remains with the owner. Implement this remaining half after [UX4](design/ux4-workout-rest.md) and before PL9. See [§26.9](#269-studio-athlete-review--proposed-slices). |
 | G7 | Favourite exercises | `exercises/favourites.js`; picker/library read it | Star an exercise; favourites sort first in the picker and library | DONE | Every picker row carries a 44px star (`aria-pressed`, Add/Remove <name>), and the unfiltered library leads with ONE **Favourites** section — catalogue and custom together, never duplicated — while a filtered list sorts favourites first. The preference is one id-keyed map (`settings.favouriteExercises`), so a catalogue alias stars the same exercise, toggling is idempotent and the map is bounded at 120; the import sanitizer keeps only `key: true` on a null-prototype object. Tests: `favourites` (alias key, custom key, bound, stable order, star naming, hostile import) and `exercise-picker-browser-check` (star size/state, persisted state, Favourites section, favourite leads). |
 | G9 | Curated exercise core | `exercises/catalog.js` | Choose about 300–500 core exercises and give each reviewed instructions (66 reviewed today against ~5,700 entries). Ship in batches of 25. Do not expand the catalogue | DONE | **The curated core is fixed at 157 entries by owner decision; the 300–500 line is superseded.** All **157/157** now carry authored instructions, a declared difficulty and specific safety notes, shipped in human-reviewed batches of 25. Copy names the setup, the execution and what actually goes wrong under load; the sentence/length and complete-or-not-at-all guards hold, and the ratchet is 157. No catalogue expansion. |
 | G10 | Explained targets | `engine.js`, `templates.js`, `workout/target-why.js` | Every progression target states in one line why today's number is today's number | DONE | The cockpit card now shows one why line under the target: the engine's message for a stall/fatigue hold, the progression rationale behind the suggested load, a baseline line for a first performance, or the program prescription when history exists but no progression applies. It never invents a reason, never duplicates the diagnostic message, and now suppresses the history line when it is the same sentence (punctuation-insensitive), so a first-time baseline prints once; `tests/target_why.test.js` and `tests/imported_content_rendering.test.js` pin the cases and the render. |
@@ -1691,8 +1691,8 @@ repo's existing owners, never copied.
 | --- | --- | --- | --- | --- | --- |
 | IM0 | Backup import repair | `state/import-merge.js`, `settings/import-sheet.js`, `settings/render.js`, Android `FileChooserTypes.kt` | Diagnose why a JSON backup could not be selected; add preview, Merge/Replace, a downloadable pre-import snapshot, per-record results and an error log; accept old and legacy shapes | DONE | The web chain was proven working end-to-end in real Chromium; the picker was the defect (`application/json` only, so OEM providers greyed the file out) plus a 25 MB wall. Now: wide accept on web and Android, 60 MB with the real size in the message, envelope `schemaVersion`, a pure merge contract with five documented rules, and one sheet for preview → choice → busy → outcome. `tests/import_merge`, `import_roundtrip`, `import_sample_fixture`, extended `import_validate`/`route_portability`, `scripts/backup-import-browser-check.mjs`. Device confirmation is `[You]` — test with `tests/fixtures/openhybrid-sample-backup.json`. |
 | IM1 | Body band completion | `metrics/bodyweight.js`, `views/view-body.js` + new pure models in `js/analytics/` | EMA trend line with %/week and goal line; All weigh-ins; Structural balance, Journal and Tools rows | QUEUED | Starts only after IM0 imports on the owner's device. Measurements, photos and Reviews already exist and are extended, never rebuilt. |
-| IM2 | Lifts band modes | `analytics/muscles.js`, `views/view-muscles.js` + a standards model | Sets/Fatigue/Strength modes, Completed/Planned, Week/Month stepper, target bands + planned marker, Ranges editor, Strength levels | QUEUED | Needs `settings.muscleTargetRanges` (registry + validator + import repair). |
-| IM3 | Effort band | `workout/effort.js`, `analytics/intensity-mix.js` + a new effort band | Average RIR, % at RIR ≤ 3, rated vs estimated, weekly trend, distribution, insight, time per exercise | QUEUED | Time per exercise needs the additive `set.ts` timestamp, so it accrues from install and says so for older sessions. |
+| IM2 | Muscle volume | `analytics/muscles.js`, `analytics/muscle-load.js`, `views/view-muscle-load.js` | Lead with weighted sets for the selected period. Give the diagram and current-week Volume Guide separate, labelled places. | QUEUED | [IM2 specification](design/im2-muscle-volume.md). The original Fatigue/Strength modes, strength levels, week/month stepper, planned overlays and custom target ranges are parked for separate design. |
+| IM3 | Set effort | `workout/effort.js`, `analytics/intensity-mix.js`, `views/view-exercises.js` and Strength Stats | Open rated coverage, RIR distribution and trend from Main exercises in the inherited period. Keep averages secondary. | QUEUED | [IM3 specification](design/im3-set-effort.md). Exercise timing and timestamp schema changes are deferred for separate design. |
 | IM4 | Journal / Tools / structural balance detail screens | — | The three Body drilldowns named in IM1 | QUEUED | Each gets a registered Customize sub-card so it can be hidden. |
 
 **Decisions taken with the owner (1 December 2026):** strength standards are our
@@ -2417,7 +2417,29 @@ path could also put a newer release's module beside the cached shell.
   paint, 668→693 ms cold start, 320→325 ms open workout: within run-to-run
   variance, with identical DOM and heap.
 
+### 26.9 Studio athlete review — proposed slices
+
+**Owner accepted the design direction and order in principle on 5 December 2026.**
+The [athlete walkthrough and visual handoff](design/studio-athlete-review.md)
+covers the core routes in Chromium at mobile widths in Light and Studio dark.
+The four design specs retain proposed implementation status. G5 is the existing
+partially delivered item. The implementation sequence is:
+
+1. [UX4 — Next set clear during rest](design/ux4-workout-rest.md). Fix the reproduced rest and live PR overlap in the active strength cockpit. Preserve the timer state and actions for G5.
+2. [G5 — Background rest alerts](#171-logging-gaps). Finish the existing Android background/closed-app rest alert scope after UX4. The planned-day reminder half is already delivered. Keep native scheduling and real-device evidence in the G5 slice.
+3. [PL9 — Studio plan editor fields](design/pl9-plan-editor.md). Fix the reproduced low contrast in the Light plan identity fields.
+4. [IM3 — Set effort](design/im3-set-effort.md). Show rating coverage and reach existing evidence from Main exercises on the inherited range. Park exercise timing.
+5. [IM2 — Muscle volume](design/im2-muscle-volume.md). Lead with ranked weighted sets for the selected period and isolate the current-week guide. Park extra modes and custom ranges.
+
+OpenCode implements each separately under the existing owner approval and
+acceptance workflow. Shipped assets, data contracts and delivery statuses
+are unchanged by this handoff.
+
 ## 23. Session log
+- **2026-12-05 — Studio athlete review and OpenCode design handoff.**
+  - Walked a synthetic Saturday session through nine sets, rest, receipt and exact History, then exercised Progress, Plans creation/edit, Exercise Library, Measures and Settings. Reviewed Light and Studio dark at 320/390/412px.
+  - Recorded reproducible timer overlap, Light editor contrast and analytics scope friction. Saved four independent proposed specifications with design comparisons, exact copy and implementation acceptance in §26.9.
+  - Owner accepted the design direction in principle and set the sequence UX4 → G5 → PL9 → IM3 → IM2. Saved the UX4/G5 boundary and the local OpenCode handoff in §26.9. Implementation and Android evidence remain to follow.
 - **2026-12-05 — APK release build blocked by a flaky upgrade assertion.**
   - The post-merge release run never reached `build`: browser shard 2's
     `performance-baseline` upgrade assertion timed out after an interrupted
@@ -2568,48 +2590,4 @@ path could also put a newer release's module beside the cached shell.
     Final `npm run preflight` passed, including all 67 browser checks (two
     successful timeout retries). Next: integration, owner review and the
     real-device gate before UX3.
-- **2026-12-03 — UX1 corrective pass: the six owner-review findings are closed.**
-  - **F1 — suggestion persistence:** `apply-suggested-load` now writes the
-    accepted draft through the existing `commitWorkoutUIState` path. An
-    immediate reload restores the values in both kg and lb, with no completion,
-    PR claim or rest timer started.
-  - **F2 — exactly one open exercise:** `renderWorkout` chooses `openLiftName`
-    before it builds any card. Jump, append-set, options and tick can no longer
-    open a second card or desynchronise the numbered rail.
-  - **F3 — progress truth:** correcting a completed set to an invalid value now
-    withdraws its tick, comparison, PR badge, card count, session count, rail
-    count, next-set cue and stored completion. `setSetType` also keeps the row's
-    `data-set-type` in step, so an AMRAP row is never treated as ordinary work.
-  - **F4 — row-specific eligibility:** `suggestionRowPolicy` writes only
-    eligible blank rows. Warm-ups, drop sets, AMRAP/failure rows, role-specific
-    rows, holds/carries and completed rows keep their own targets; a
-    non-weighted row receives reps only and keeps its load identity.
-  - **F5 — plan precedence:** the focus is engine progression → the current
-    plan's starting load → history as a copy-only fallback, so an explicit plan
-    target is no longer overridden by an older performance.
-  - **F6 — truthful next-set copy:** the focus is exercise-wide
-    (`Suggested load` / `Plan target` / `Last time`), while the row's own ghost
-    is the next-set truth. A withdrawn source restores the next row's rendered
-    ghost instead of leaving a stale copied target.
-  - **Visual correction:** one compact focus row, the previous-session
-    disclosure below the set rows, no card/session progress bars, no duplicate
-    focus plate line, and `Log all at target` moved below the sets as a
-    secondary action. At 390×844 the first set starts at 393 px (pre-UX1
-    baseline 522.5 px; initial UX1 615.9 px) and four complete working-set rows
-    fit above the nav.
-  - **Evidence:** `npm run preflight` passed on the final tree: `npm run
-    verify` green (3,366 tests) and all 67 required browser checks passed in
-    431.6 s (concurrency 3, no retries, no failures). The UX1 browser check
-    covers the new kg/lb persistence, single-open, withdrawn-set, eligibility,
-    precedence, ghost and 390-geometry passes.
-  - **Independent follow-up review:** reproduced weight-only range drafts lost
-    on reload, false bulk success/rest with no load, and heading/rail drift.
-    The draft writer now distinguishes an edited load from an untouched
-    display prefill; bulk quick-log validates and reports actual accepted sets;
-    headings and rail share one selection path. The same browser gate exercises
-    these cases in both units, with no change to the approved layout. The
-    follow-up `npm run preflight` passed (3,366 tests; all 67 browser checks in
-    444.3 s, without retries). The expanded UX1 check passed in 92.3 s.
-  - Next: merge the verified corrective PR on owner direction; real Android
-    device testing remains outstanding, and UX2 requires its own direction.
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 5 December 2026).

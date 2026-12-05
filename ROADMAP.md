@@ -32,11 +32,9 @@ for no-regression checks and bug fixes on existing behavior. See
 
 ## In progress / immediate queue
 
-1. **Agent workflow and handoff (this documentation slice).** Keep product,
-   design, architecture and acceptance as stable contracts. OpenCode takes
-   approved, bounded implementation specs; Codex reviews cross-cutting changes.
-   Complete this with doc-link/contract tests and a reviewed handoff, not a new
-   feature or UI rewrite.
+1. **Agent workflow and handoff — merged in PR #469 (`a18260f`).** The
+   product, design, architecture and acceptance documents guide review.
+   OpenCode implements approved, bounded specs and Codex reviews cross-cutting changes.
 2. **Release confidence / known-risk check — resolved and deployed.** The
    installed legacy launch and the mixed-release window were fixed in PR #468
    (`4886f8b`): versioned modules now come from their own cache. Verified by
@@ -49,10 +47,12 @@ for no-regression checks and bug fixes on existing behavior. See
    permission denial, Health Connect, reminders/cancellation. Record model/OS,
    exact build and pass/fail. Desktop/CI isn't a device result. Prioritise this
    before any release; no simulated success.
-4. **Next UX slice requires lead specification.** Review real use of the new
-   receipt, active workout and Progress; isolate the most significant verified
-   friction (e.g. continuation from a saved strength session) before proposing
-   UI changes. No speculative broad polish or unrelated bugs in one PR.
+4. **Studio implementation sequence accepted in principle.** UX4 (foreground
+   rest and next set) → G5 (Android background rest alerts) → PL9 (plan editor)
+   → IM3 (set effort) → IM2 (muscle volume). Four standalone design specs,
+   their visual references, and the existing G5 scope are linked in
+   [canonical §26.9](docs/IMPROVEMENT_ROADMAP.md#269-studio-athlete-review--proposed-slices).
+   OpenCode takes each slice through the existing approval and acceptance workflow.
 
 ## Blocked / decision required
 
@@ -62,8 +62,9 @@ for no-regression checks and bug fixes on existing behavior. See
   visual similarity or use openGym artwork. A source/license evaluation is not
   permission to ship media.
 - Play Store/public beta and platform expansion: paused until product confidence,
-  device evidence and explicit owner release decision. Closed-app rest alert is
-  backlog, not a verified capability. See §18 and §11 in the canonical ledger.
+  device evidence and explicit owner release decision. Background rest delivery
+  is part of the separate [G5 item](docs/IMPROVEMENT_ROADMAP.md#171-logging-gaps)
+  with its own Android verification.
 - Cloudflare analytics-beacon CSP console noise was observed previously; it is
   host configuration, not an app requirement. If still present, decide with the
   owner to disable injection at the dashboard; never relax strict `script-src`
@@ -79,7 +80,7 @@ these are deliberately parked or queued, not promised or active simultaneously:
 | Strength review/analytics | Section 17.4 and H5 follow-ups: only extend one existing model/surface when the evidence and action are clear. Block Review and gated Deload already exist; do not build a second version. |
 | Running H6 | Structured intervals/zones, efficiency and plan adherence only after owner resumes running scope. Live/manual/GPS, best efforts and estimates already exist. |
 | Hybrid intelligence H7 | Evidence-based scheduling/load goals and replanning; one readiness/load owner, labelled estimates, never medical/injury claims or automatic plan changes. |
-| Native H8 | Closed-app rest alerts, ongoing workout controls, widgets, other platform ideas with separate device/security review. No new platform promises. |
+| Native H8 | Ongoing workout controls, widgets and other platform ideas require separate device/security review. For background rest alerts, use the G5 item in the Studio sequence above. |
 | Non-goals | Accounts, cloud sync, ads/social/paywall, remote AI, iOS, watch app, major framework change — require explicit product decision first. |
 
 ## How the queue changes

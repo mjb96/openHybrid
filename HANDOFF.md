@@ -3,6 +3,32 @@
 *Snapshot: 2026-12-05, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## Design review addendum
+
+On 5 December the local repository opened clean on `main` at `a06a7c1`.
+The original documentation PR #469 is already in that history as `a18260f`.
+The product review was performed at `a06a7c1` and saved on
+`codex/product-design-review`. The production and device evidence below
+remains tied to the revisions named there.
+
+Read the [Studio athlete review](docs/design/studio-athlete-review.md) and
+[canonical proposal order](docs/IMPROVEMENT_ROADMAP.md#269-studio-athlete-review--proposed-slices).
+The owner accepted the direction and sequence in principle on 5 December.
+The four standalone specs, [mockup board](docs/mockups/studio-design-review.html)
+and [screenshot gallery](docs/screenshots/design-review-2026-12-05/README.md)
+are available in the checkout. The order is **UX4 → G5 → PL9 → IM3 → IM2**.
+G5 retains its existing roadmap scope and follows UX4 as a separate Android
+implementation and device verification slice.
+
+**OpenCode start:** read [AGENTS.md](AGENTS.md) and its linked contracts.
+Use this design branch as a reference. Create the implementation branch for
+the first authorised slice from current `main` using the repository workflow.
+Use the [UX4 spec](docs/design/ux4-workout-rest.md) for the cockpit layout, copy,
+foreground checks and G5 boundary. Keep only the approved slice in the code
+diff. Use the spec’s acceptance matrix and screenshots to report evidence,
+then take the next item from the canonical queue. The owner authorises each
+merge.
+
 ## 1. Read before implementing
 
 Start with [AGENTS.md](AGENTS.md), then its linked product, design, architecture,
@@ -17,12 +43,12 @@ read shim, not a competing brief.
 | Item | State at this handoff |
 | --- | --- |
 | Repository | `mjb96/openHybrid`; private GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
-| Product `main` / latest merged baseline | `4886f8bcf72ca5c3d4a6b4e803898400ada9cef3` (`4886f8b`), PR [#468](https://github.com/mjb96/openHybrid/pull/468), squash-merged 5 December Sydney. Previous product baseline: `e125ed8` (PR #467). |
+| Production baseline verified in this handoff | `4886f8bcf72ca5c3d4a6b4e803898400ada9cef3` (`4886f8b`), PR [#468](https://github.com/mjb96/openHybrid/pull/468), squash-merged 5 December Sydney. Previous product baseline: `e125ed8` (PR #467). |
 | Last product feature head | `opencode/r-pwa-diag` (`68f1fb8`, squash-merged as `4886f8b`). The earlier UX3 head `94c724f` is also merged; do not cherry-pick either again. |
-| Documentation work | `codex/agent-handoff`, rebased onto the merged `4886f8b`. Read `git log -1` for the actual documentation commit (a document cannot predict its own commit hash). Local until its PR merges. |
+| Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review is local on `codex/product-design-review`, based on `a06a7c1`. |
 | Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `4886f8b` the served `sw.js` SHA-256 matched the merged file exactly (`f8ba4c62d9b3…`), `CACHE_NAME` stayed `openhybrid-v122-hf20e064a2a90`, and a fresh Chromium installed the worker, hydrated, then hydrated again on 5/5 offline legacy launches. Root 200, `/index.html` 307 to the root, `www` 301, `manifest.json` 200. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
-| Worktree | Documentation branch is the expected handoff workspace. At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
+| Worktree | The design handoff is on `codex/product-design-review`. At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
 
 Other local worktrees were observed but not edited or claimed clean:
 `codex/local-ex1-integration` at `c8878ac`, `ex1/library-lazy` at `a19c5f3`,
@@ -123,23 +149,23 @@ production. The active-workout Chromium check passed with fresh screenshots;
 each referenced visual was inspected. No app/runtime changes relative to the
 merged product baseline.
 
-On 2026-12-05 the slice was re-verified on the supported Node 22.23.5 toolchain:
+On 2026-12-05 the agent workflow documentation branch was re-verified on the supported Node 22.23.5 toolchain:
 `npm run verify` green (complete Node suite, no failures, smoke OK). Its first
 full `npm run preflight` reported **66 of 67** — the single failure was the
 pre-existing installed-launch defect, not this slice, and it was reported as a
-red gate rather than hidden. That defect merged as `4886f8b`; this branch is
-rebased onto it and its own gate is green (see below). The two 180 s timeouts
+red gate rather than hidden. That defect merged as `4886f8b`; the workflow documentation branch was
+rebased onto it and merged as `a18260f`. The two 180 s timeouts
 in that earlier run (`muscle-load`, `modal-accessibility`) passed on the
 automatic retry and are treated as machine contention, not defects.
 
 | Item | Status / next owner |
 | --- | --- |
-| Agent workflow docs | This slice, rebased on `4886f8b`: documentation, contracts, guards and the accepted operating model. No runtime/UI edits; pending its own PR and green CI. |
+| Agent workflow docs | Merged as `a18260f` (PR #469). Contracts and accepted operating model guide the proposed Studio slices. |
 | Installed legacy offline launch | **Fixed, merged (`4886f8b`) and verified in production.** Versioned modules are served from their own cache, so the cached shell cannot mix releases and the offline launch hydrates. 40/40 launches and 8/8 update lifecycles in CI; 5/5 production offline launches; served `sw.js` digest matches. |
 | Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
-| Next UI/feature | Lead reviews the actual new flow and prioritises one measured friction point. New running/platform/feature expansion is not authorized. |
+| Next UI/feature | Direction accepted in principle. OpenCode follows UX4 → G5 → PL9 → IM3 → IM2 under the existing per-slice approval workflow. |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 
@@ -181,8 +207,8 @@ pre-existing update window, not made worse by this change. The exact reason
 Chromium cancelled the worker-served module is removed rather than explained.
 The upgrade guard drives the local fixture server, not a Cloudflare deployment.
 
-**Integration:** done — `4886f8b` is `main`. This documentation branch is
-rebased onto it and must run its own green gate before its PR.
+**Integration:** `4886f8b` is in `main`. Subsequent commits include the
+workflow handoff (`a18260f`) and the release gate fix (`a06a7c1`).
 
 This was a diagnostic, not permission to change UX. When the device gate and
 this risk are addressed, Codex specifies the next smallest experience slice
