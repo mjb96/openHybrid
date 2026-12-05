@@ -2430,6 +2430,8 @@ path could also put a newer release's module beside the cached shell.
     and the full gate are green.
   - Lesson: PR verification builds `assembleDebug`; the release build (R8 +
     signing) only runs after a fully green verify on `main`.
+  - `ACCEPTANCE_CRITERIA.md` now states done separately for PR verification,
+    production web deployment, Android APK/AAB generation and physical devices.
 
 - **2026-12-05 — R-PWA-FIX-1: versioned modules are served from their own release.**
   - Regression test first: the legacy offline launch is repeated five times and
