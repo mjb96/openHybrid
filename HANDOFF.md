@@ -1,6 +1,6 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-05, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-06, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
 ## Design review addendum
@@ -20,31 +20,36 @@ are available in the checkout. The order is **UX4 → G5 → PL9 → IM3 → IM2
 G5 retains its existing roadmap scope and follows UX4 as a separate Android
 implementation and device verification slice.
 
-**OpenCode start:** read [AGENTS.md](AGENTS.md) and its linked contracts.
-Use this design branch as a reference. Create the implementation branch for
-the first authorised slice from current `main` using the repository workflow.
-Use the [UX4 spec](docs/design/ux4-workout-rest.md) for the cockpit layout, copy,
-foreground checks and G5 boundary. Keep only the approved slice in the code
-diff. Use the spec’s acceptance matrix and screenshots to report evidence,
-then take the next item from the canonical queue. The owner authorises each
-merge.
+**Next slice:** read [AGENTS.md](AGENTS.md) and its linked contracts. UX4 is
+delivered; G5 remains the next candidate but must not start without separate
+owner authorisation. Use the [UX4 spec](docs/design/ux4-workout-rest.md) as the
+delivered cockpit reference and keep the G5 boundary explicit.
 
-## UX4 implementation addendum
+## UX4 outcome
 
 The design handoff merged on 5 December as `332f51c` (PR #471). The approved
 first slice, [UX4 — next set clear during rest](docs/design/ux4-workout-rest.md),
-is implemented on `opencode/ux4-workout-rest` for owner review. It keeps the
-five set columns, checked-row record badges, timer state machine, pause/adjust/
-skip actions and workout data; only presentation and the live-PR announcement
-path change. G5, PL9, IM3 and IM2 remain unstarted.
+merged as `c9129d9` (PR #472) after all required checks passed on approved head
+`3058fe9`. It keeps the five set columns, checked-row record badges, timer state
+machine, pause/adjust/skip actions and workout data; only presentation and the
+live-PR announcement path changed. G5, PL9, IM3 and IM2 remain unstarted.
 
 Evidence for the slice is in
 [docs/screenshots/ux4-workout-rest](docs/screenshots/ux4-workout-rest/README.md):
 before/after renders at 320/390/412 in Light and Studio dark, 200% text,
 paused/completed states and a published 48px bottom inset. The dock clears the
 nav by 8px and the focused next row by 8px, with four measured 44px controls.
-No schema, migration, dependency, network, permission or Android change is
-part of UX4.
+No schema, migration, dependency, network or permission change is part of UX4.
+
+Post-merge verification and release (run `47561686516`) passed: all browser
+shards, static, Android, CodeQL and Cloudflare preview green; signed APK/AAB
+built at **versionCode 1530 / versionName 1.0.1530**. The APK and AAB carry the
+same signing certificate SHA-256 `170ad09e…8a7af0` as the previous release
+(versionCode 1529). Production `openhybrid.app` serves `sw.js` SHA-256
+`d52f0b8c…34ceed` plus matching `js/timers.js`, `js/workout.js` and
+`css/styles.css`, identical to the merged staged web root. Packaged
+`assets/www` also matches that staged root byte-for-byte. G5 remains the next
+slice only after separate owner authorisation.
 
 ## 1. Read before implementing
 
@@ -59,13 +64,13 @@ read shim, not a competing brief.
 
 | Item | State at this handoff |
 | --- | --- |
-| Repository | `mjb96/openHybrid`; private GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
-| Production baseline verified in this handoff | `4886f8bcf72ca5c3d4a6b4e803898400ada9cef3` (`4886f8b`), PR [#468](https://github.com/mjb96/openHybrid/pull/468), squash-merged 5 December Sydney. Previous product baseline: `e125ed8` (PR #467). |
-| Last product feature head | `opencode/r-pwa-diag` (`68f1fb8`, squash-merged as `4886f8b`). The earlier UX3 head `94c724f` is also merged; do not cherry-pick either again. |
-| Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471), based on `a06a7c1`; UX4 implementation is on `opencode/ux4-workout-rest` for owner review. |
-| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `4886f8b` the served `sw.js` SHA-256 matched the merged file exactly (`f8ba4c62d9b3…`), `CACHE_NAME` stayed `openhybrid-v122-hf20e064a2a90`, and a fresh Chromium installed the worker, hydrated, then hydrated again on 5/5 offline legacy launches. Root 200, `/index.html` 307 to the root, `www` 301, `manifest.json` 200. |
+| Repository | `mjb96/openHybrid`; public GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
+| Production baseline verified in this handoff | `c9129d95957bef48435114efc3d2cbaf70a52dbd` (`c9129d9`), PR [#472](https://github.com/mjb96/openHybrid/pull/472), squash-merged 6 December Sydney. Previous product baseline: `332f51c` (design handoff, PR #471), then `4886f8b` (PR #468). |
+| Last product feature head | `opencode/ux4-workout-rest` (`3058fe9`, squash-merged as `c9129d9`). The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
+| Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471); UX4 merged as `c9129d9` (PR #472) and its signed release is verified in this handoff. |
+| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `c9129d9` the Cloudflare production build passed; served `sw.js` SHA-256 `d52f0b8c…34ceed`, `js/timers.js`, `js/workout.js` and `css/styles.css` match the merged staged root exactly. Root returns 200. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
-| Worktree | The design handoff is on `codex/product-design-review`. At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
+| Worktree | At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
 
 Other local worktrees were observed but not edited or claimed clean:
 `codex/local-ex1-integration` at `c8878ac`, `ex1/library-lazy` at `a19c5f3`,
@@ -182,7 +187,7 @@ automatic retry and are treated as machine contention, not defects.
 | Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
-| Next UI/feature | UX4 implementation is in owner review on `opencode/ux4-workout-rest`. After merge, continue G5 → PL9 → IM3 → IM2 under the existing per-slice approval workflow. |
+| Next UI/feature | UX4 is merged (`c9129d9`), deployed and release-verified. G5 is next only after separate owner authorisation; PL9/IM3/IM2 remain unstarted. |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 

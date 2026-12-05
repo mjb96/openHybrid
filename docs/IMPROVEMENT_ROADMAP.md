@@ -2420,16 +2420,17 @@ path could also put a newer release's module beside the cached shell.
 ### 26.9 Studio athlete review — proposed slices
 
 **Owner accepted the design direction and order on 5 December 2026.** The design
-handoff merged as `332f51c` (PR #471). UX4 implementation is prepared for owner
-review; G5, PL9, IM3 and IM2 remain unstarted. The
+handoff merged as `332f51c` (PR #471). UX4 merged as `c9129d9` (PR #472),
+deployed and release-verified; G5, PL9, IM3 and IM2 remain unstarted. The
 [athlete walkthrough and visual handoff](design/studio-athlete-review.md) covers
 the core routes in Chromium at mobile widths in Light and Studio dark. G5 is the
 existing partially delivered item. The implementation sequence is:
 
-1. [UX4 — Next set clear during rest](design/ux4-workout-rest.md). **Implemented
-   for owner review.** The rest dock clears the nav and focused next row, the
-   completed-row PR badge remains, and one polite live alert replaces the
-   floating PR toast. Timer state/actions and workout data are preserved for G5.
+1. [UX4 — Next set clear during rest](design/ux4-workout-rest.md). **DELIVERED
+   2026-12-06 as `c9129d9` (PR #472).** The rest dock clears the nav and focused
+   next row, the completed-row PR badge remains, and one polite live alert
+   replaces the floating PR toast. Timer state/actions and workout data are
+   preserved for G5.
 2. [G5 — Background rest alerts](#171-logging-gaps). Finish the existing Android background/closed-app rest alert scope after UX4. The planned-day reminder half is already delivered. Keep native scheduling and real-device evidence in the G5 slice.
 3. [PL9 — Studio plan editor fields](design/pl9-plan-editor.md). Fix the reproduced low contrast in the Light plan identity fields.
 4. [IM3 — Set effort](design/im3-set-effort.md). Show rating coverage and reach existing evidence from Main exercises on the inherited range. Park exercise timing.
@@ -2440,10 +2441,11 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
-- **2026-12-05 — UX4: keep the next set clear during rest.**
-  - Merged the design handoff as `332f51c` (PR #471), then implemented the approved first slice on `opencode/ux4-workout-rest`. The dock uses the 16px content gutter, clears the nav by 8px, reserves its measured height in the workout scroller and reveals the focused next row with at most one immediate correction.
+- **2026-12-06 — UX4: keep the next set clear during rest.**
+  - Merged the design handoff as `332f51c` (PR #471), then merged the approved first slice as `c9129d9` (PR #472) at approved head `3058fe9`. The dock uses the 16px content gutter, clears the nav by 8px, reserves its measured height in the workout scroller and reveals the focused next row with at most one immediate correction.
   - Kept the five set columns, row-anchored kind-aware PR badge, timer duration/precedence, pause/resume/±15/Skip, reload persistence and workout data. Live PRs now use one polite per-exercise/kind announcement instead of the floating toast; Settings says **Live PR alerts** while the `livePR` key and legacy search terms remain.
-  - Real-browser evidence covers 320/390/412 in Light and Studio dark, 200% text, a 48px bottom inset, paused/complete states, zero horizontal overflow and four 44px controls. Screenshots and the Codex proposal comparison are in [docs/screenshots/ux4-workout-rest](screenshots/ux4-workout-rest/README.md). G5 and all later slices remain unstarted.
+  - Real-browser evidence covers 320/390/412 in Light and Studio dark, 200% text, a 48px bottom inset, paused/complete states, zero horizontal overflow and four 44px controls. Screenshots and the Codex proposal comparison are in [docs/screenshots/ux4-workout-rest](screenshots/ux4-workout-rest/README.md).
+  - Post-merge run `47561686516` passed all required jobs and built signed **versionCode 1530 / versionName 1.0.1530**. Signing continuity holds (certificate SHA-256 `170ad09e…8a7af0`), packaged `assets/www` matches the merged staged root, and production serves matching `sw.js`, `js/timers.js`, `js/workout.js` and `css/styles.css` hashes. G5 and all later slices remain unstarted.
 - **2026-12-05 — Studio athlete review and OpenCode design handoff.**
   - Walked a synthetic Saturday session through nine sets, rest, receipt and exact History, then exercised Progress, Plans creation/edit, Exercise Library, Measures and Settings. Reviewed Light and Studio dark at 320/390/412px.
   - Recorded reproducible timer overlap, Light editor contrast and analytics scope friction. Saved four independent proposed specifications with design comparisons, exact copy and implementation acceptance in §26.9.
