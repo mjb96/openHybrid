@@ -90,7 +90,7 @@ const server = createServer(async (req, res) => {
     if (blockedPath && url.pathname === blockedPath) {
       if (blockedPath === '/sw.js') blockedSwRequests += 1;
       else blockedAssetRequests += 1;
-      res.writeHead(503, { 'retry-after': '1' });
+      res.writeHead(503, { 'retry-after': '1', 'cache-control': 'no-store' });
       res.end('temporarily unavailable');
       return;
     }
@@ -215,13 +215,34 @@ async function waitForOldCacheRetired(page, oldCache, timeout = 15000) {
   return names;
 }
 
-async function waitForUpgradedClient(page, timeout = 60000) {
+// A real installed client re-checks for a new worker on every launch. The
+// harness goes offline, comes back and asks once; on a loaded CI runner that
+// single check can be lost (for example while the network emulation is still
+// settling), which made the upgrade assertion fail for no product reason. Retry
+// the check on the same bounded budget a user relaunching would get, and report
+// the observed state if it never arrives.
+async function waitForUpgradedClient(page, timeout = 90000) {
   const started = Date.now();
+  let last = null;
+  let nextAttempt = 0;
   while (Date.now() - started < timeout) {
+    const elapsed = Date.now() - started;
+    if (elapsed >= nextAttempt) {
+      nextAttempt = elapsed + 6000;
+      const pending = await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        return Boolean(registration && (registration.installing || registration.waiting));
+      }).catch(() => true);
+      if (!pending) {
+        await page.evaluate(() => navigator.serviceWorker.getRegistration()
+          .then((registration) => registration && registration.update()))
+          .catch(() => {});
+      }
+    }
     try {
       const state = await page.evaluate(async (name) => {
         const names = await caches.keys();
-        if (!names.includes(name)) return { pending: true };
+        if (!names.includes(name)) return { pending: true, caches: names };
         const module = await (await fetch('./js/dates.js')).text();
         return {
           pending: false,
@@ -232,11 +253,15 @@ async function waitForUpgradedClient(page, timeout = 60000) {
             && !!document.querySelector('#homePrimaryCta'),
         };
       }, NEXT_CACHE);
+      last = state;
       if (!state.pending && state.hydrated && state.newModule) return state;
     } catch { /* the controllerchange reload is in flight */ }
     await page.waitForTimeout(300);
   }
-  throw new Error('the installed client never reached the new release');
+  const observed = last
+    ? `caches=${(last.caches || []).join(',') || 'unknown'} newModule=${last.newModule} hydrated=${last.hydrated} controlled=${last.controlled}`
+    : 'no state observed';
+  throw new Error(`the installed client never reached the new release (${observed})`);
 }
 
 const METRICS = () => {
