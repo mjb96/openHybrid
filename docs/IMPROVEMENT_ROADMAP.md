@@ -2441,6 +2441,11 @@ path could also put a newer release's module beside the cached shell.
   - **No coverage lost:** the repeat count (5 launches), both hydration markers,
     cache retirement, module-release, data-integrity and blocked/interrupted
     update assertions are unchanged; the old worker still fails the harness.
+  - **Second gate flake, same run of work:** `home-today-browser-check` was killed
+    at 180 s after reaching **416 of its 432 assertions** (its measured CI weight
+    is 151.2 s), twice. It was progressing, not hung, so it now has the same
+    bounded 300 s ceiling as the other slow checks — no assertion, retry or
+    coverage change.
   - `ACCEPTANCE_CRITERIA.md` now states done separately for PR verification,
     production web deployment, Android APK/AAB generation and physical devices.
 
