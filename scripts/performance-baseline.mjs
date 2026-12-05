@@ -69,6 +69,7 @@ let activeRoot = ROOT;
 let blockedPath = null;
 let blockedSwRequests = 0;
 let blockedAssetRequests = 0;
+let swScriptServed = 0;
 
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
@@ -95,6 +96,7 @@ const server = createServer(async (req, res) => {
       return;
     }
     const rel = decodeURIComponent(url.pathname).replace(/^\//, '') || 'index.html';
+    if (url.pathname === '/sw.js') swScriptServed += 1;
     const file = path.resolve(activeRoot, rel);
     if (!file.startsWith(`${activeRoot}${path.sep}`) && file !== path.join(activeRoot, 'index.html')) throw new Error('unsafe path');
     const contents = await readFile(file);
@@ -261,7 +263,7 @@ async function waitForUpgradedClient(page, timeout = 90000) {
   const observed = last
     ? `caches=${(last.caches || []).join(',') || 'unknown'} newModule=${last.newModule} hydrated=${last.hydrated} controlled=${last.controlled}`
     : 'no state observed';
-  throw new Error(`the installed client never reached the new release (${observed})`);
+  throw new Error(`the installed client never reached the new release (${observed}, sw.js served ${swScriptServed}×)`);
 }
 
 const METRICS = () => {
