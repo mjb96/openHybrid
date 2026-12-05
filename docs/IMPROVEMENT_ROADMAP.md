@@ -2430,6 +2430,17 @@ path could also put a newer release's module beside the cached shell.
     and the full gate are green.
   - Lesson: PR verification builds `assembleDebug`; the release build (R8 +
     signing) only runs after a fully green verify on `main`.
+  - **Verification budget:** the upgrade wait is a retry window raised from 60 s
+    (one wait) to 90 s (repeated triggers), because a real client re-checks on
+    every launch. It is not a longer per-attempt timeout.
+  - **Confirmed vs unconfirmed:** the confirmed failure point is that single
+    update request producing no activation inside the budget. Whether it was
+    rejected while the offline emulation settled, or an install stalled, cannot
+    be proven from the old log, which discarded the rejection; the harness now
+    reports the cache set, controller state and `sw.js` serve count on failure.
+  - **No coverage lost:** the repeat count (5 launches), both hydration markers,
+    cache retirement, module-release, data-integrity and blocked/interrupted
+    update assertions are unchanged; the old worker still fails the harness.
   - `ACCEPTANCE_CRITERIA.md` now states done separately for PR verification,
     production web deployment, Android APK/AAB generation and physical devices.
 

@@ -223,6 +223,13 @@ async function waitForOldCacheRetired(page, oldCache, timeout = 15000) {
 // settling), which made the upgrade assertion fail for no product reason. Retry
 // the check on the same bounded budget a user relaunching would get, and report
 // the observed state if it never arrives.
+//
+// The budget is a RETRY WINDOW, raised from 60 s (one wait) to 90 s (repeated
+// triggers), not a longer per-attempt timeout: every assertion below still has
+// to pass, so a release that genuinely cannot update still fails. The confirmed
+// failure point was the single update request producing no activation; whether
+// that request was rejected or an install stalled is not provable from the old
+// log, which discarded the rejection. The observed state is reported on failure.
 async function waitForUpgradedClient(page, timeout = 90000) {
   const started = Date.now();
   let last = null;
