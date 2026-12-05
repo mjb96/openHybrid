@@ -122,9 +122,11 @@ try {
         scroll: host.scrollTop,
         checked: !!row?.querySelector('input[type="checkbox"]')?.checked,
         key: row?.getAttribute('data-setting-key') || null,
+        label: row?.querySelector('.s-row__label')?.textContent?.trim() || '',
       };
     });
     ok(!!before.key, `${width}px · the live-PR switch is on the Workout page`);
+    ok(before.label === 'Live PR alerts', `${width}px · the setting is labelled "${before.label}", expected Live PR alerts`);
     await page.evaluate(() => {
       const input = document.querySelector('[data-setting-key="livePR"] input[type="checkbox"]');
       input?.focus();
@@ -139,11 +141,14 @@ try {
         scroll: host.scrollTop,
         checked: !!row?.querySelector('input[type="checkbox"]')?.checked,
         activeKey: active?.closest?.('[data-setting-key]')?.getAttribute('data-setting-key') || null,
+        toast: document.getElementById('sysToast')?.textContent?.trim() || '',
       };
     });
     ok(after.checked !== before.checked, `${width}px · the switch changed`);
     ok(Math.abs(after.scroll - before.scroll) <= 4, `${width}px · the page stayed at the same scroll (${before.scroll} → ${after.scroll})`);
     ok(after.activeKey === 'livePR', `${width}px · focus returned to the control (got ${after.activeKey})`);
+    ok(after.toast === (after.checked ? 'Live PR alerts on' : 'Live PR alerts off'),
+      `${width}px · the confirmation says "${after.toast}", expected the Live PR alerts copy`);
 
     // ── 2. A deep link reaches the exact row ───────────────────────────────
     await page.evaluate(() => { location.hash = '#/settings/workout/live-pr'; });

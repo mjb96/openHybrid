@@ -66,13 +66,19 @@ async function screenshot(page, name, { fullPage = false } = {}) {
   await page.screenshot({ path: path.join(shotDir, `${name}.png`), fullPage });
 }
 
-async function newPage(browser, { width = 390, height = 844, theme = 'dark', zoom = false, weightUnit = 'kg', stateTransform = null } = {}) {
+async function newPage(browser, { width = 390, height = 844, theme = 'dark', zoom = false, weightUnit = 'kg', stateTransform = null, safeBottom = 0 } = {}) {
   const context = await createBrowserContext(browser, {
     viewport: { width, height },
     deviceScaleFactor: 2,
     timezoneId: SYNTHETIC_TIMEZONE,
     colorScheme: theme,
   });
+  if (safeBottom > 0) {
+    await context.addInitScript((px) => {
+      const apply = () => document.documentElement?.style?.setProperty('--app-safe-bottom', `${px}px`);
+      if (!apply()) document.addEventListener('DOMContentLoaded', apply, { once: true });
+    }, safeBottom);
+  }
   const state = buildSyntheticAthleteState({ theme, weightUnit });
   if (typeof stateTransform === 'function') stateTransform(state);
   await context.addInitScript(([key, value]) => {
@@ -906,12 +912,164 @@ async function runHybridPass(browser) {  const { context, page, errors } = await
   }
 }
 
+async function runRestLayoutPass(browser, { width, theme, zoom = false, safeBottom = 0 }) {
+  const tag = `UX4 ${width}px ${theme}${zoom ? ' 200%' : ''}${safeBottom ? ` inset ${safeBottom}` : ''}`;
+  const { context, page, errors } = await newPage(browser, { width, theme, zoom, safeBottom });
+  try {
+    await enterCockpit(page);
+    await startOrResume(page);
+    const card = activeCard(page);
+    const use = card.locator('.cockpit-focus__use');
+    if (await use.count()) await use.click();
+    const rows = card.locator('.cockpit-set-row');
+    await rows.nth(0).locator('.gym-check').click();
+    await page.waitForTimeout(220);
+    await rows.nth(1).locator('.gym-check').click();
+    await page.waitForTimeout(500);
+
+    const read = () => page.evaluate(() => {
+      const bar = document.getElementById('cockpitTimerBar');
+      const nav = document.querySelector('.bottom-nav');
+      const sticky = document.querySelector('.cockpit-session-active .cockpit-active-sticky');
+      const view = document.getElementById('view-workout');
+      const nextRow = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed) .cockpit-set-row.is-next')
+        || document.activeElement?.closest?.('.cockpit-set-row');
+      const rect = (node) => {
+        const r = node?.getBoundingClientRect?.();
+        return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height } : null;
+      };
+      const barRect = rect(bar);
+      const navRect = rect(nav);
+      const controls = [...(bar?.querySelectorAll('button') || [])].map((button) => {
+        const r = button.getBoundingClientRect();
+        return { label: button.getAttribute('aria-label') || button.textContent.trim(), width: r.width, height: r.height };
+      });
+      const actionButtons = [...(bar?.querySelectorAll('.rest-pill__actions button') || [])];
+      const gaps = [];
+      for (let index = 1; index < actionButtons.length; index += 1) {
+        gaps.push(actionButtons[index].getBoundingClientRect().left - actionButtons[index - 1].getBoundingClientRect().right);
+      }
+      const style = bar ? getComputedStyle(bar) : null;
+      return {
+        active: !!bar?.classList.contains('active'),
+        status: document.getElementById('restTimerStatus')?.textContent?.trim() || '',
+        clock: document.getElementById('cockpitTimerClock')?.textContent?.trim() || '',
+        bar: barRect,
+        nav: navRect,
+        navInset: navRect ? Math.round(innerHeight - navRect.bottom) : null,
+        stickyBottom: rect(sticky)?.bottom || 0,
+        nextRow: rect(nextRow),
+        gap: barRect && navRect ? navRect.top - barRect.bottom : null,
+        controls,
+        gaps,
+        background: style?.backgroundColor || '',
+        backdrop: style?.backdropFilter || style?.webkitBackdropFilter || '',
+        viewOpen: !!view?.classList.contains('rest-dock-open'),
+        viewPaddingBottom: view ? parseFloat(getComputedStyle(view).paddingBottom) : 0,
+        focusedRow: document.activeElement?.closest?.('.cockpit-set-row')?.getAttribute('data-set-index') ?? '',
+        focusedClass: document.activeElement?.className || '',
+        toastShown: !!document.getElementById('sysToast')?.classList.contains('show'),
+        announcer: document.getElementById('workoutLiveAnnouncer')?.textContent?.trim() || '',
+        prBadges: document.querySelectorAll('#cockpitExercisesContainer .cockpit-set-row.is-pr .pr-badge').length,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+
+    const layout = await read();
+    check(layout.active, `${tag}: ticking a set did not open the rest dock`);
+    check(layout.status === 'Rest', `${tag}: running rest status is "${layout.status}"`);
+    check(/^\d+:\d\d$/.test(layout.clock), `${tag}: running rest clock is "${layout.clock}"`);
+    check(layout.gap != null && Math.abs(layout.gap - 8) <= 1,
+      `${tag}: dock-to-nav gap is ${layout.gap}px, expected 8px`);
+    check(layout.bar && Math.abs(layout.bar.left - 16) <= 1 && Math.abs(layout.bar.right - (width - 16)) <= 1 && layout.bar.width <= 568,
+      `${tag}: dock gutter is not the 16px content gutter (${layout.bar?.left}–${layout.bar?.right})`);
+    check(/^rgb\(\d/.test(layout.background), `${tag}: dock background is not opaque (${layout.background})`);
+    check(layout.backdrop === 'none', `${tag}: dock still uses backdrop blur (${layout.backdrop})`);
+    if (safeBottom) check(layout.navInset === safeBottom, `${tag}: nav inset is ${layout.navInset}px, expected ${safeBottom}px`);
+    check(layout.controls.length === 4, `${tag}: expected four dock controls, got ${layout.controls.length}`);
+    for (const control of layout.controls) {
+      check(control.width >= 44 && control.height >= 44,
+        `${tag}: ${control.label} is ${Math.round(control.width)}×${Math.round(control.height)}px, below 44px`);
+    }
+    check(layout.gaps.length === 2 && layout.gaps.every((gap) => Math.abs(gap - 4) <= 1),
+      `${tag}: dock action gaps are ${layout.gaps.map((gap) => Math.round(gap)).join(',')}px, expected 4px`);
+    check(layout.nextRow && layout.nextRow.bottom <= layout.bar.top - 7,
+      `${tag}: next row bottom ${Math.round(layout.nextRow?.bottom || 0)} does not clear the dock top ${Math.round(layout.bar?.top || 0)}`);
+    check(layout.nextRow && layout.nextRow.top >= layout.stickyBottom - 1,
+      `${tag}: next row top ${Math.round(layout.nextRow?.top || 0)} sits under the sticky header ${Math.round(layout.stickyBottom)}`);
+    check(layout.focusedRow === '2' && /input-weight-node/.test(layout.focusedClass),
+      `${tag}: focus is not on the next weight field (row ${layout.focusedRow}, ${layout.focusedClass})`);
+    check(layout.viewOpen, `${tag}: the workout scroller did not reserve the dock`);
+    check(layout.viewPaddingBottom >= layout.bar.height + 8,
+      `${tag}: reserved padding ${layout.viewPaddingBottom}px is below the ${layout.bar.height + 8}px dock clearance`);
+    check(layout.prBadges >= 2, `${tag}: completed rows lost their record badges (${layout.prBadges})`);
+    check(!layout.toastShown, `${tag}: a transient PR toast still covers the logging surface`);
+    check(/New personal record for Barbell Bench Press/.test(layout.announcer),
+      `${tag}: the live PR announcement is missing ("${layout.announcer}")`);
+    check(layout.overflow <= 1, `${tag}: the dock causes ${layout.overflow}px horizontal overflow`);
+
+    await page.click('#restPauseBtn');
+    await page.waitForTimeout(180);
+    const paused = await read();
+    check(paused.status === 'Paused', `${tag}: paused status is "${paused.status}"`);
+    check(/rest-pill__pause/.test(paused.focusedClass), `${tag}: pause did not retain focus on its control`);
+    await page.click('#restPauseBtn');
+    await page.waitForTimeout(180);
+    check((await read()).status === 'Rest', `${tag}: resume did not restore the Rest status`);
+
+    await rows.nth(2).locator('.gym-check').click();
+    await page.waitForTimeout(260);
+    await rows.nth(3).locator('.gym-check').click();
+    await page.waitForTimeout(450);
+    const finalSet = await page.evaluate(() => ({
+      row: document.activeElement?.closest?.('.cockpit-set-row')?.getAttribute('data-set-index') ?? '',
+      cls: document.activeElement?.className || '',
+      bottom: Math.round(document.activeElement?.closest?.('.cockpit-set-row')?.getBoundingClientRect?.().bottom || 0),
+      dockTop: Math.round(document.getElementById('cockpitTimerBar')?.getBoundingClientRect?.().top || 0),
+    }));
+    check(finalSet.row === '3' && /gym-check/.test(finalSet.cls),
+      `${tag}: the final set did not keep focus (row ${finalSet.row}, ${finalSet.cls})`);
+    check(finalSet.bottom <= finalSet.dockTop - 7,
+      `${tag}: the final set bottom ${finalSet.bottom} does not clear the dock ${finalSet.dockTop}`);
+
+    await page.click('[data-action="dismiss-rest"]');
+    await page.waitForTimeout(300);
+    const skipped = await page.evaluate(() => {
+      const bar = document.getElementById('cockpitTimerBar');
+      const view = document.getElementById('view-workout');
+      return {
+        active: !!bar?.classList.contains('active'),
+        viewOpen: !!view?.classList.contains('rest-dock-open'),
+        status: document.getElementById('restTimerStatus')?.textContent?.trim() || '',
+        row: document.activeElement?.closest?.('.cockpit-set-row')?.getAttribute('data-set-index') ?? '',
+        cls: document.activeElement?.className || '',
+      };
+    });
+    check(!skipped.active && !skipped.viewOpen, `${tag}: Skip left the dock or its clearance behind`);
+    check(skipped.status === 'Rest', `${tag}: hidden dock status is "${skipped.status}"`);
+    check(skipped.row === '3' && /gym-check/.test(skipped.cls),
+      `${tag}: Skip focus did not return to the last completed tick (row ${skipped.row}, ${skipped.cls})`);
+
+    await screenshot(page, `ux4-rest-after-${width}-${theme}${zoom ? '-200' : ''}${safeBottom ? '-inset' : ''}`);
+    check(errors.length === 0, `${tag}: browser errors: ${errors.join(' | ')}`);
+  } finally {
+    await context.close();
+  }
+}
+
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 try {
   for (const [width, theme] of [[320, 'dark'], [390, 'dark'], [412, 'dark'], [390, 'light']]) {
     await runVisualPass(browser, { width, theme });
   }
   await runVisualPass(browser, { width: 320, theme: 'dark', zoom: true });
+  await runRestLayoutPass(browser, { width: 320, theme: 'dark' });
+  await runRestLayoutPass(browser, { width: 320, theme: 'light', zoom: true });
+  await runRestLayoutPass(browser, { width: 390, theme: 'light' });
+  await runRestLayoutPass(browser, { width: 390, theme: 'dark', zoom: true });
+  await runRestLayoutPass(browser, { width: 390, theme: 'dark', safeBottom: 48 });
+  await runRestLayoutPass(browser, { width: 412, theme: 'light' });
+  await runRestLayoutPass(browser, { width: 412, theme: 'dark' });
   await runInteractionPass(browser);
   await runPersistencePass(browser, 'kg');
   await runPersistencePass(browser, 'lbs');

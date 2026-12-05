@@ -64,6 +64,7 @@ beforeEach(() => {
     cockpitTimerClock: makeNode('cockpitTimerClock'),
     restProgressFill: makeNode('restProgressFill'),
     restPauseBtn: makeNode('restPauseBtn'),
+    restTimerStatus: makeNode('restTimerStatus'),
   };
   if (typeof setRestTimerEnabled === 'function') setRestTimerEnabled(true);
   setRestTiers({ warmup: 45, compound: 180, accessory: 120, isolation: 90 });
@@ -90,21 +91,26 @@ test('pause holds the countdown, and pressing again resumes it', () => {
 
 test('the label says which state it is in, and exposes it to assistive tech', () => {
   triggerRestTimerEngine('Back Squat', null, '');
-  // The pill has room for one glyph; the aria-label carries the meaning.
+  // The pill has room for one glyph; the aria-label and the visible status
+  // carry the meaning.
   assert.equal(pauseBtn().textContent, '⏸');
   assert.equal(pauseBtn().getAttribute('aria-pressed'), 'false');
+  assert.equal(nodes.restTimerStatus.textContent, 'Rest');
 
   toggleRestPause();
   assert.equal(pauseBtn().textContent, '▶');
   assert.equal(pauseBtn().getAttribute('aria-pressed'), 'true');
   assert.match(pauseBtn().getAttribute('aria-label'), /resume/i);
+  assert.equal(nodes.restTimerStatus.textContent, 'Paused');
   // A held countdown must not be styled like a running one.
   assert.equal(bar().classList.contains('rest-paused'), true);
 
   toggleRestPause();
   assert.equal(pauseBtn().textContent, '⏸');
   assert.equal(bar().classList.contains('rest-paused'), false);
+  assert.equal(nodes.restTimerStatus.textContent, 'Rest');
   dismissRestTimer();
+  assert.equal(nodes.restTimerStatus.textContent, 'Rest');
 });
 
 // ---- the leaks worth guarding ------------------------------------------------

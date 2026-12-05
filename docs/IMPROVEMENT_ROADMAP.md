@@ -2419,13 +2419,17 @@ path could also put a newer release's module beside the cached shell.
 
 ### 26.9 Studio athlete review — proposed slices
 
-**Owner accepted the design direction and order in principle on 5 December 2026.**
-The [athlete walkthrough and visual handoff](design/studio-athlete-review.md)
-covers the core routes in Chromium at mobile widths in Light and Studio dark.
-The four design specs retain proposed implementation status. G5 is the existing
-partially delivered item. The implementation sequence is:
+**Owner accepted the design direction and order on 5 December 2026.** The design
+handoff merged as `332f51c` (PR #471). UX4 implementation is prepared for owner
+review; G5, PL9, IM3 and IM2 remain unstarted. The
+[athlete walkthrough and visual handoff](design/studio-athlete-review.md) covers
+the core routes in Chromium at mobile widths in Light and Studio dark. G5 is the
+existing partially delivered item. The implementation sequence is:
 
-1. [UX4 — Next set clear during rest](design/ux4-workout-rest.md). Fix the reproduced rest and live PR overlap in the active strength cockpit. Preserve the timer state and actions for G5.
+1. [UX4 — Next set clear during rest](design/ux4-workout-rest.md). **Implemented
+   for owner review.** The rest dock clears the nav and focused next row, the
+   completed-row PR badge remains, and one polite live alert replaces the
+   floating PR toast. Timer state/actions and workout data are preserved for G5.
 2. [G5 — Background rest alerts](#171-logging-gaps). Finish the existing Android background/closed-app rest alert scope after UX4. The planned-day reminder half is already delivered. Keep native scheduling and real-device evidence in the G5 slice.
 3. [PL9 — Studio plan editor fields](design/pl9-plan-editor.md). Fix the reproduced low contrast in the Light plan identity fields.
 4. [IM3 — Set effort](design/im3-set-effort.md). Show rating coverage and reach existing evidence from Main exercises on the inherited range. Park exercise timing.
@@ -2436,6 +2440,10 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
+- **2026-12-05 — UX4: keep the next set clear during rest.**
+  - Merged the design handoff as `332f51c` (PR #471), then implemented the approved first slice on `opencode/ux4-workout-rest`. The dock uses the 16px content gutter, clears the nav by 8px, reserves its measured height in the workout scroller and reveals the focused next row with at most one immediate correction.
+  - Kept the five set columns, row-anchored kind-aware PR badge, timer duration/precedence, pause/resume/±15/Skip, reload persistence and workout data. Live PRs now use one polite per-exercise/kind announcement instead of the floating toast; Settings says **Live PR alerts** while the `livePR` key and legacy search terms remain.
+  - Real-browser evidence covers 320/390/412 in Light and Studio dark, 200% text, a 48px bottom inset, paused/complete states, zero horizontal overflow and four 44px controls. Screenshots and the Codex proposal comparison are in [docs/screenshots/ux4-workout-rest](screenshots/ux4-workout-rest/README.md). G5 and all later slices remain unstarted.
 - **2026-12-05 — Studio athlete review and OpenCode design handoff.**
   - Walked a synthetic Saturday session through nine sets, rest, receipt and exact History, then exercised Progress, Plans creation/edit, Exercise Library, Measures and Settings. Reviewed Light and Studio dark at 320/390/412px.
   - Recorded reproducible timer overlap, Light editor contrast and analytics scope friction. Saved four independent proposed specifications with design comparisons, exact copy and implementation acceptance in §26.9.
@@ -2579,15 +2587,4 @@ are unchanged by this handoff.
     instead of clicking while hydration was still running. A later Linux shard
     tapped Progress during bootstrap and timed out, so the theme-visibility gate
     now waits for the same boot marker before driving the tab bar.
-- **2026-12-04 — UX2: Today leads Home and a planned strength start is one tap.**
-  - The decision precedes the calendar; safety and live rest keep priority.
-    Quick actions appear before secondary metrics and empty comparisons are
-    honest. Run-only tracking is not auto-started; saved data is not rewritten.
-  - Before/after at 390×844: Start 347px → 205px; quick actions 1063px →
-    598px; fresh strength Start 2 → 1 tap. Focused Home browser gate passes.
-  - Wider preflight exposed the Train/shared-model regression; preserved the
-    Train preview and put a workout-wide Settings entry beside the active rail.
-    Final `npm run preflight` passed, including all 67 browser checks (two
-    successful timeout retries). Next: integration, owner review and the
-    real-device gate before UX3.
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 5 December 2026).

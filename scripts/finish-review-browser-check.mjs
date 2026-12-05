@@ -233,10 +233,21 @@ try {
     await page.locator(`#trainLanding .tl-today__primary[data-day="${DAY}"]`).click();
     await page.locator('#trainCockpit:not([hidden])').waitFor({ state: 'visible' });
     if (!(await page.locator('#cockpitActiveHead').isVisible())) await page.locator('#startWorkoutBtn').click();
+    const flagsBefore = await page.evaluate(([key, day, lift]) => {
+      const sets = JSON.parse(localStorage.getItem(key)).weeks['2'].lifts?.[day]?.[lift] || [];
+      return sets.map((row) => ({ c: !!row.c, isPR: !!row.isPR, prKind: row.prKind || '' }));
+    }, [STORAGE_KEY, DAY, LIFT]);
     await page.locator('#cockpitActiveHead [data-action="open-finish-modal"]').click();
     await page.locator('#summaryModal.active').waitFor({ state: 'visible' });
     await page.locator('#summarySaveAction').click();
     await page.locator('#sessionRecapScreen').waitFor({ state: 'visible' });
+    const flagsAfter = await page.evaluate(([key, day, lift]) => {
+      const sets = JSON.parse(localStorage.getItem(key)).weeks['2'].lifts?.[day]?.[lift] || [];
+      return sets.map((row) => ({ c: !!row.c, isPR: !!row.isPR, prKind: row.prKind || '' }));
+    }, [STORAGE_KEY, DAY, LIFT]);
+    if (JSON.stringify(flagsAfter) !== JSON.stringify(flagsBefore)) {
+      failures.push(`${width}px: saving changed the completed-set record flags (${JSON.stringify(flagsBefore)} -> ${JSON.stringify(flagsAfter)})`);
+    }
     const links = await page.evaluate(() => {
       const next = document.querySelector('.recap-next');
       const scroll = document.getElementById('sessionRecapScroll');

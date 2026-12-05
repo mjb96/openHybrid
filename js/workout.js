@@ -170,6 +170,38 @@ function _setRowValue(mode, value) {
   return parseInt(value, 10) || 0;
 }
 
+// UX4: one polite announcement per canonical exercise + record kind in the
+// active workout identity. In-memory on purpose: a reload starts a new life,
+// and no announcement state is ever persisted with training data.
+let _prAnnouncementSession = null;
+const _announcedPRKinds = new Set();
+
+function _resetPRAnnouncements() {
+  _prAnnouncementSession = null;
+  _announcedPRKinds.clear();
+}
+
+function _announceSetPR(liftName, kind, appState, weekKey, day) {
+  const session = workoutSessionKey(appState, weekKey, day)
+    || `${appState?.activeActivationId || 'legacy'}:${weekKey}:${day}`;
+  if (session !== _prAnnouncementSession) {
+    _prAnnouncementSession = session;
+    _announcedPRKinds.clear();
+  }
+  const exercise = resolveExercise(liftName);
+  const key = `${exercise?.id || liftName}\u0000${kind}`;
+  if (_announcedPRKinds.has(key)) return false;
+  _announcedPRKinds.add(key);
+  const region = document.getElementById('workoutLiveAnnouncer');
+  if (region) {
+    region.textContent = '';
+    region.textContent = `New personal record for ${exercise?.name || liftName}`;
+  }
+  return true;
+}
+
+document.addEventListener('session:finished', _resetPRAnnouncements);
+
 function _inheritedSetFromSession(exCard, parentRow) {
   if (!exCard || !parentRow) return null;
   const rows = Array.from(exCard.querySelectorAll('.cockpit-set-row'));
@@ -1266,11 +1298,9 @@ export function detectSetPR(parentRow, liftName, setIndex, candidate, appState, 
     storedSet.isPR = true;
     storedSet.prKind = kind;
   }
-  if (!wasPR && announce) {
-    if (_getState?.()?.settings?.haptics !== false) hapticSuccess();
-    showToast(kind === 'e1rm'
-      ? `🏆 New PR — ${liftName}!`
-      : `🏆 ${prKindLabel(kind)} — ${liftName}!`);
+  if (!wasPR && announce && options.justTicked === true) {
+    const announced = _announceSetPR(liftName, kind, appState, weekKey, day);
+    if (announced && _getState?.()?.settings?.haptics !== false) hapticSuccess();
   }
   return { kind, record };
 }
@@ -1932,6 +1962,122 @@ function focusNextSetRow(row) {
     }
   }
   return null;
+}
+
+// UX4: after Skip hides the dock, focus must land somewhere useful rather than
+// on the body. Prefer the next editable set, then the last completed tick, then
+// Finish — the same order the dock's own controls use.
+export function restoreWorkoutFocusAfterRestDismiss() {
+  const card = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
+  if (card) {
+    const rows = Array.from(card.querySelectorAll('.cockpit-set-row'));
+    for (const row of rows) {
+      const input = row.querySelector('.input-weight-node');
+      if (input && !input.disabled && !row.querySelector('.gym-check')?.checked) {
+        input.focus();
+        try { input.select(); } catch (_) {}
+        return 'next';
+      }
+    }
+    const completed = rows.filter((row) => row.querySelector('.gym-check')?.checked).pop();
+    if (completed) {
+      completed.querySelector('.gym-check')?.focus();
+      return 'completed';
+    }
+  }
+  const finish = document.querySelector('#cockpitActiveHead [data-action="open-finish-modal"]')
+    || document.querySelector('[data-action="open-finish-modal"]');
+  if (finish) {
+    finish.focus();
+    return 'finish';
+  }
+  return null;
+}
+
+// UX4: the rest dock is fixed above the nav, so the browser's default focus
+// scroll can stop behind it. Reveal the complete target row with the smallest
+// scroll correction that works; if the row is taller than the clear area,
+// reveal the focused control instead.
+let _restRevealFrame = null;
+
+function _workoutClearBounds() {
+  const sticky = document.querySelector('.cockpit-session-active .cockpit-active-sticky');
+  const dock = document.getElementById('cockpitTimerBar');
+  const nav = document.querySelector('.bottom-nav');
+  const visual = typeof window !== 'undefined' ? window.visualViewport : null;
+  const viewportBottom = visual && Number.isFinite(visual.height)
+    ? Math.min(window.innerHeight, visual.height + (visual.offsetTop || 0))
+    : window.innerHeight;
+  let top = Math.max(0, sticky?.getBoundingClientRect?.().bottom || 0) + 8;
+  let bottom = viewportBottom;
+  const dockRect = dock?.getBoundingClientRect?.();
+  if (dock?.classList?.contains?.('active') && dockRect?.height > 0) {
+    bottom = Math.min(bottom, dockRect.top - 8);
+  }
+  const navRect = nav?.getBoundingClientRect?.();
+  if (navRect?.height > 0) bottom = Math.min(bottom, navRect.top - 8);
+  return { top, bottom };
+}
+
+function _revealWorkoutTargetAfterRest() {
+  const dock = document.getElementById('cockpitTimerBar');
+  if (!dock?.classList?.contains?.('active')) return;
+  const active = document.activeElement;
+  const card = active?.closest?.('.cockpit-exercise')
+    || document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
+  if (!card) return;
+  const rows = Array.from(card.querySelectorAll('.cockpit-set-row'));
+  let row = active?.closest?.('.cockpit-set-row');
+  if (!row) {
+    row = rows.find((candidate) => !candidate.querySelector('.gym-check')?.checked)
+      || rows.filter((candidate) => candidate.querySelector('.gym-check')?.checked).pop()
+      || rows[0];
+  }
+  if (!row || !row.getBoundingClientRect) return;
+
+  const { top, bottom } = _workoutClearBounds();
+  if (bottom <= top) return;
+  const rowRect = row.getBoundingClientRect();
+  const rowHeight = rowRect.height || 0;
+  let delta = 0;
+  if (rowHeight > 0 && rowHeight <= bottom - top) {
+    if (rowRect.top < top) delta = rowRect.top - top;
+    else if (rowRect.bottom > bottom) delta = rowRect.bottom - bottom;
+  } else {
+    const focus = active?.closest?.('.cockpit-set-row') === row
+      ? active
+      : row.querySelector('.input-weight-node, .input-set-value-node, .gym-check');
+    const focusRect = focus?.getBoundingClientRect?.();
+    if (!focusRect) return;
+    if (focusRect.top < top) delta = focusRect.top - top;
+    else if (focusRect.bottom > bottom) delta = focusRect.bottom - bottom;
+  }
+  if (Math.abs(delta) >= 1 && typeof window !== 'undefined' && typeof window.scrollBy === 'function') {
+    window.scrollBy(0, Math.round(delta));
+  }
+}
+
+function _scheduleWorkoutRestReveal() {
+  if (typeof requestAnimationFrame !== 'function') {
+    _revealWorkoutTargetAfterRest();
+    return;
+  }
+  if (_restRevealFrame != null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(_restRevealFrame);
+  }
+  _restRevealFrame = requestAnimationFrame(() => {
+    _restRevealFrame = null;
+    _revealWorkoutTargetAfterRest();
+  });
+}
+
+document.addEventListener('rest-dock:change', _scheduleWorkoutRestReveal);
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('resize', () => {
+    if (document.getElementById('cockpitTimerBar')?.classList?.contains?.('active')) {
+      _scheduleWorkoutRestReveal();
+    }
+  }, { passive: true });
 }
 
 export function toggleGymCheckLoggingState(checkboxNode) {
@@ -2747,6 +2893,7 @@ export function closeFinishSessionModal() {
   // existing date, so a workout logged on an earlier day keeps that day.
   _ensureWorkoutDateStamp(appState, wk, selectedDay);
   const finishResult = finishSession(appState.weeks[wk], selectedDay, completion);
+  if (finishResult.ok) _resetPRAnnouncements();
   const oneOff = activeOneOffSession(appState);
   if (oneOff?.key === wk) {
     clearActiveOneOffSession(appState);
@@ -2844,7 +2991,7 @@ document.addEventListener('click', (e) => {
   else if (action === 'swap-confirm-custom') confirmCustomSwap();
   else if (action === 'open-reset-modal') openConfirmResetModal();
   else if (action === 'close-reset-modal') closeConfirmResetModal();
-  else if (action === 'execute-reset') executeResetActiveDayMetrics();
+  else if (action === 'execute-reset') { _resetPRAnnouncements(); executeResetActiveDayMetrics(); }
   else if (action === 'open-finish-modal') openFinishSessionModal();
   else if (action === 'close-finish-modal') closeFinishSessionModal();
   else if (action === 'cancel-finish-modal') cancelFinishSessionModal();

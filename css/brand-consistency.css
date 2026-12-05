@@ -368,6 +368,35 @@ html[data-theme="light"] .cockpit-body { background: var(--surface-1) !important
 .mbrief__mission { background: var(--accent-subtle); border-color: var(--divider); }
 .mbrief__mission-k { color: var(--accent-text); }
 
+/* UX4 — the rest dock is opaque Studio chrome above the fixed nav. It owns the
+   measured clearance while visible so the active workout can still scroll its
+   last target row clear of the dock. */
+.global-timer-bar.rest-pill {
+  background: var(--surface-1) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text-primary);
+  box-shadow: none !important;
+}
+html[data-theme="light"] .global-timer-bar.rest-pill {
+  background: var(--surface-1) !important;
+  border-color: var(--border-strong) !important;
+}
+html[data-theme="light"] .rest-pill__pause { color: var(--accent-text); }
+html[data-theme="light"] .rest-pill .rest-adj-btn {
+  background: var(--surface-2) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text-2) !important;
+}
+html[data-theme="light"] .rest-pill .rest-skip-btn {
+  background: transparent !important;
+  border-color: var(--border-strong) !important;
+  color: var(--accent-text) !important;
+}
+html[data-theme="light"] .rest-pill .rest-progress-fill { background: var(--accent) !important; }
+#view-workout.rest-dock-open {
+  padding-bottom: calc(var(--space-5) + var(--safe-bottom) + var(--rest-dock-clearance, 0px));
+}
+
 input[type="number"]:focus, input[type="text"]:focus, input[type="email"]:focus,
 input[type="password"]:focus, textarea:focus, select:focus {
   border-color: var(--accent) !important;
