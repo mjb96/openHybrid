@@ -2446,6 +2446,12 @@ path could also put a newer release's module beside the cached shell.
     is 151.2 s), twice. It was progressing, not hung, so it now has the same
     bounded 300 s ceiling as the other slow checks — no assertion, retry or
     coverage change.
+  - **Third gate flake, found while verifying:** `navigation-origins` reported
+    46/47 (also `progress/muscle` and/or `history/detail`). The crawl judged the
+    first stable location within 900 ms, but those screens are recognised by
+    content that lands just after the route, so it invented unreachable origins.
+    It now settles on the destination the tapped control declares (bounded
+    1.8 s); the 47/47 requirement and every assertion are unchanged. 8/8 local.
   - `ACCEPTANCE_CRITERIA.md` now states done separately for PR verification,
     production web deployment, Android APK/AAB generation and physical devices.
 
