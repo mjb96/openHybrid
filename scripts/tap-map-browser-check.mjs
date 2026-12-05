@@ -314,13 +314,18 @@ async function openPlansHome() {
  * A router that clears the section classes before rendering would otherwise be
  * caught mid-switch and reported as `progress/unknown`.
  */
-async function settleLocation(beforeId, timeout = 1200) {
+async function settleLocation(beforeId, expectedId = null, timeout = 1200) {
   const started = Date.now();
   let previous = null;
   let now = await current();
   while (Date.now() - started < timeout) {
+    // Content-dependent screens (Muscle analytics, History detail) are recognised
+    // by text/state that can land a tick after the route. Settle on the EXPECTED
+    // destination rather than the first stable id, or the crawl judges the
+    // intermediate view and reports the origin as unreachable.
+    if (expectedId && now.id === expectedId) return now;
     const moved = now.id !== beforeId || now.kind === 'sheet';
-    if (moved && previous && previous.id === now.id && previous.kind === now.kind) return now;
+    if (!expectedId && moved && previous && previous.id === now.id && previous.kind === now.kind) return now;
     previous = moved ? now : null;
     await page.waitForTimeout(80);
     now = await current();
@@ -601,11 +606,20 @@ try {
 
       const locator = page.locator(`[data-tapmap-id="${control.id}"]`);
       if (!(await locator.count())) continue;
+      const expected = category === 'navigate' || category === 'sheet'
+        ? expectedDestination(control.action, control.attributes)
+        : null;
       let clicked = true;
       await locator.first().click({ timeout: 1500 }).catch(() => { clicked = false; });
       // A tap may render asynchronously (a lazy screen, a sheet, a route), so
       // wait for the location to actually change instead of trusting a delay.
-      const after = clicked ? await settleLocation(before.id, 900) : await current();
+      // When the tap declares its destination, settle on THAT id: some screens
+      // (Muscle analytics, History detail) are recognised by content that lands
+      // just after the route, and judging the intermediate view invented
+      // unreachable origins.
+      const after = clicked
+        ? await settleLocation(before.id, expected, expected ? 1800 : 900)
+        : await current();
       if (!clicked) {
         results.push({
           destination: originId, action: control.action, name: control.name, intent: category,
@@ -618,9 +632,6 @@ try {
       let afterClose = after;
       if (after.kind === 'sheet') afterClose = await closeSheet();
 
-      const expected = category === 'navigate' || category === 'sheet'
-        ? expectedDestination(control.action, control.attributes)
-        : null;
       const aliasOf = expected ? (destinationById(expected)?.aliasOf || null) : null;
       const verdict = judgeTap({
         action: control.action,

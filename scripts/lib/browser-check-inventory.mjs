@@ -34,6 +34,11 @@ export const BROWSER_CHECK_TIMEOUT_SECONDS = Object.freeze({
   // A Linux runner finished it in 134.1 s; slower duplicate CI runs exhausted
   // both 180 s attempts. Keep every assertion and a finite per-check ceiling.
   'scripts/ux-active-workout-browser-check.mjs': 300,
+  // The Home matrix (every theme × width, 432 assertions) has a measured CI
+  // weight of 151.2 s, so a slower runner can pass 416/432 assertions and still
+  // hit 180 s. Every assertion and the one retry stay; only the kill bound is
+  // sized to the check's real cost.
+  'scripts/home-today-browser-check.mjs': 300,
 });
 
 /**

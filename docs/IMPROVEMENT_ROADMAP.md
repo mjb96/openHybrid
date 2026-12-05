@@ -2418,6 +2418,43 @@ path could also put a newer release's module beside the cached shell.
   variance, with identical DOM and heap.
 
 ## 23. Session log
+- **2026-12-05 — APK release build blocked by a flaky upgrade assertion.**
+  - The post-merge release run never reached `build`: browser shard 2's
+    `performance-baseline` upgrade assertion timed out after an interrupted
+    install, so `verify` failed and the `build` job was skipped. The signed
+    APK/AAB then built on the next commit with the same runtime code, so this was
+    a test-timing defect, not a product or signing failure.
+  - The harness now retries the worker update check on the same bounded budget a
+    relaunching client would get, refuses to let the fixture's refusal be cached,
+    and reports the observed cache/controller state when it fails. 8/8 local runs
+    and the full gate are green.
+  - Lesson: PR verification builds `assembleDebug`; the release build (R8 +
+    signing) only runs after a fully green verify on `main`.
+  - **Verification budget:** the upgrade wait is a retry window raised from 60 s
+    (one wait) to 90 s (repeated triggers), because a real client re-checks on
+    every launch. It is not a longer per-attempt timeout.
+  - **Confirmed vs unconfirmed:** the confirmed failure point is that single
+    update request producing no activation inside the budget. Whether it was
+    rejected while the offline emulation settled, or an install stalled, cannot
+    be proven from the old log, which discarded the rejection; the harness now
+    reports the cache set, controller state and `sw.js` serve count on failure.
+  - **No coverage lost:** the repeat count (5 launches), both hydration markers,
+    cache retirement, module-release, data-integrity and blocked/interrupted
+    update assertions are unchanged; the old worker still fails the harness.
+  - **Second gate flake, same run of work:** `home-today-browser-check` was killed
+    at 180 s after reaching **416 of its 432 assertions** (its measured CI weight
+    is 151.2 s), twice. It was progressing, not hung, so it now has the same
+    bounded 300 s ceiling as the other slow checks — no assertion, retry or
+    coverage change.
+  - **Third gate flake, found while verifying:** `navigation-origins` reported
+    46/47 (also `progress/muscle` and/or `history/detail`). The crawl judged the
+    first stable location within 900 ms, but those screens are recognised by
+    content that lands just after the route, so it invented unreachable origins.
+    It now settles on the destination the tapped control declares (bounded
+    1.8 s); the 47/47 requirement and every assertion are unchanged. 8/8 local.
+  - `ACCEPTANCE_CRITERIA.md` now states done separately for PR verification,
+    production web deployment, Android APK/AAB generation and physical devices.
+
 - **2026-12-05 — R-PWA-FIX-1: versioned modules are served from their own release.**
   - Regression test first: the legacy offline launch is repeated five times and
     must expose both hydration markers; the same gate drives a blocked update,
@@ -2575,33 +2612,4 @@ path could also put a newer release's module beside the cached shell.
     444.3 s, without retries). The expanded UX1 check passed in 92.3 s.
   - Next: merge the verified corrective PR on owner direction; real Android
     device testing remains outstanding, and UX2 requires its own direction.
-- **2026-12-03 — Experience-first UX0/UX1: the active workout leads with the current lift.**
-  - **Direction:** feature expansion pauses; the active strength workout is the
-    first experience slice. The openGym demo was observed as a behavioural
-    benchmark only — no code, assets or media copied.
-  - **UX0:** `scripts/lib/synthetic-athlete.mjs` builds a deterministic, entirely
-    fictional athlete: four progressive weeks with captured rep targets, a
-    current week of blank rows, a dated PR, six weigh-ins and hybrid lift+run
-    days. The real engine reads it and returns a genuine load-up suggestion;
-    `tests/synthetic_athlete.test.js` pins all of it. Real storage is untouched.
-  - **UX1:** the open card gains a focus block — reviewed form still (where one
-    exists), the engine's next-load suggestion and rationale, last performance,
-    one **Use** action that fills blank rows without completing them, the
-    existing **Log all**, a card/session progress bar, a next-set cue, and a
-    named exercise rail. All advanced controls stay in the set/options sheets.
-    `js/workout/exercise-focus.js` is presentation over the existing engine,
-    history and prescription owners.
-  - **Fixed while driving it:** Start/re-render opened two exercise cards at
-    once; the previously-open card now owns the accordion. The active card is
-    scrolled under the measured sticky band, so its name survives at 412px.
-  - **Evidence:** `npm run preflight` passed on the final tree — `npm run verify`
-    green (3,361 tests) and all 67 required browser checks passed in 693.3 s
-    (4 timeout retries, no failures). The new `ux-active-workout-browser-check`
-    passed in 47.6 s within that run at 320/390/412 dark, 390 light, 320 at
-    200% text, covering form guide, suggestion → explicit fill, tick/next
-    focus/rest/rail/progress, named navigation, options, resume, offline
-    precache and a hybrid day. Before/after screenshots are in
-    `docs/screenshots/ux1-*`.
-  - Next: owner review of UX1, then the real-device gym pass. UX2 only on the
-    owner's direction.
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 5 December 2026).

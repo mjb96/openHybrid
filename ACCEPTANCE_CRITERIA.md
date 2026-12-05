@@ -151,7 +151,22 @@ Follow the six existing [device checklists](docs/IMPROVEMENT_ROADMAP.md#real-dev
 record device/OS/build/observed outcome. Do not equate Android CI with hardware
 success. Closed-app rest alert remains backlog; no unearned release claim.
 
-## 6. Implementer handoff / reviewer completeness table
+## 6. Definition of done by surface
+
+These are separate claims; passing one never implies another. State exactly which
+were met.
+
+| Surface | Done means | Evidence that counts |
+| --- | --- | --- |
+| **PR verification** | The code is mergeable. | All required GitHub checks green on the final PR head: web static, three browser shards, aggregate coverage, Android debug verification (`testDebugUnitTest lintDebug assembleDebug`), Semgrep, preview. Local `npm run preflight` is supporting evidence, not a substitute. |
+| **Production web deployment** | The web app at the canonical origin runs the merged revision. | Cloudflare production deploy complete; served `sw.js`/`index.html` digests match the merged tree (compare content, not `CACHE_NAME`); root 200, `/index.html` resolves to the canonical root, `www` redirects, `manifest.json` 200; a fresh Chromium install hydrates and both launch URLs hydrate offline. A PR preview is not production. |
+| **Android APK/AAB generation** | A signed, installable artifact exists for the merged commit. | `Release (AAB + APK)` succeeded on `main` for that commit; both artifacts downloaded; `apksigner verify` passes; certificate SHA-256 matches the previous release; package id unchanged and `versionCode` strictly increased; bundled `assets/www` digests match the merged web root. |
+| **Physical Android release** | The build is proven on hardware. | The owner's device checklist: install/upgrade over an existing build with real data, offline cold launch, permissions, GPS, Health Connect, reminders, export/restore/mirror, Back/keyboard. CI cannot substitute. |
+
+A merge may be claimed once PR verification is green; the web and APK claims
+follow their own evidence, and the hardware claim is the owner's alone.
+
+## 7. Implementer handoff / reviewer completeness table
 
 Every task/PR ends with this report (facts only):
 
