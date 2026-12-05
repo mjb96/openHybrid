@@ -7644,3 +7644,48 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     `docs/screenshots/ux1-*`.
   - Next: owner review of UX1, then the real-device gym pass. UX2 only on the
     owner's direction.
+
+- **2026-12-03 — UX1 corrective pass: the six owner-review findings are closed.**
+  - **F1 — suggestion persistence:** `apply-suggested-load` now writes the
+    accepted draft through the existing `commitWorkoutUIState` path. An
+    immediate reload restores the values in both kg and lb, with no completion,
+    PR claim or rest timer started.
+  - **F2 — exactly one open exercise:** `renderWorkout` chooses `openLiftName`
+    before it builds any card. Jump, append-set, options and tick can no longer
+    open a second card or desynchronise the numbered rail.
+  - **F3 — progress truth:** correcting a completed set to an invalid value now
+    withdraws its tick, comparison, PR badge, card count, session count, rail
+    count, next-set cue and stored completion. `setSetType` also keeps the row's
+    `data-set-type` in step, so an AMRAP row is never treated as ordinary work.
+  - **F4 — row-specific eligibility:** `suggestionRowPolicy` writes only
+    eligible blank rows. Warm-ups, drop sets, AMRAP/failure rows, role-specific
+    rows, holds/carries and completed rows keep their own targets; a
+    non-weighted row receives reps only and keeps its load identity.
+  - **F5 — plan precedence:** the focus is engine progression → the current
+    plan's starting load → history as a copy-only fallback, so an explicit plan
+    target is no longer overridden by an older performance.
+  - **F6 — truthful next-set copy:** the focus is exercise-wide
+    (`Suggested load` / `Plan target` / `Last time`), while the row's own ghost
+    is the next-set truth. A withdrawn source restores the next row's rendered
+    ghost instead of leaving a stale copied target.
+  - **Visual correction:** one compact focus row, the previous-session
+    disclosure below the set rows, no card/session progress bars, no duplicate
+    focus plate line, and `Log all at target` moved below the sets as a
+    secondary action. At 390×844 the first set starts at 393 px (pre-UX1
+    baseline 522.5 px; initial UX1 615.9 px) and four complete working-set rows
+    fit above the nav.
+  - **Evidence:** `npm run preflight` passed on the final tree: `npm run
+    verify` green (3,366 tests) and all 67 required browser checks passed in
+    431.6 s (concurrency 3, no retries, no failures). The UX1 browser check
+    covers the new kg/lb persistence, single-open, withdrawn-set, eligibility,
+    precedence, ghost and 390-geometry passes.
+  - **Independent follow-up review:** reproduced weight-only range drafts lost
+    on reload, false bulk success/rest with no load, and heading/rail drift.
+    The draft writer now distinguishes an edited load from an untouched
+    display prefill; bulk quick-log validates and reports actual accepted sets;
+    headings and rail share one selection path. The same browser gate exercises
+    these cases in both units, with no change to the approved layout. The
+    follow-up `npm run preflight` passed (3,366 tests; all 67 browser checks in
+    444.3 s, without retries). The expanded UX1 check passed in 92.3 s.
+  - Next: merge the verified corrective PR on owner direction; real Android
+    device testing remains outstanding, and UX2 requires its own direction.

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-palette="midnight">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenHybrid · Studio design review</title>
+<link rel="stylesheet" href="../../css/tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font: .875rem/1.45 var(--font-body, system-ui); color:var(--text); background:var(--bg); }
+  button,textarea,input { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  a { color:var(--accent-text); }
+  :focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+  .board { max-width:1700px; margin:auto; padding:24px 16px; }
+  .board h1 { margin:0; font-size:2rem; letter-spacing:-.04em; line-height:1.1; }
+  .board > p { max-width:65ch; color:var(--text-2); margin:8px 0 16px; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:20px; }
+  .control,.btn { border:1px solid var(--border-strong); border-radius:var(--radius-md); padding:8px 12px; min-height:44px; background:var(--surface-2); }
+  .toolbar a { display:inline-flex; align-items:center; min-height:44px; padding-inline:6px; }
+  .gallery { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr)); gap:24px 16px; align-items:start; }
+  figure { margin:0; min-width:0; }
+  figcaption { margin:0 auto 8px; max-width:390px; font-weight:750; }
+  .face { max-width:390px; margin:auto; border:1px solid var(--border-strong); border-radius:var(--radius-lg); overflow:hidden; background:var(--bg); }
+  .frame { padding:16px; }
+  h2 { font-size:2rem; font-weight:800; line-height:1.1; letter-spacing:-.04em; margin:8px 0; }
+  h3 { font-size:1.05rem; font-weight:750; margin:0 0 8px; }
+  p { margin:0 0 8px; }
+  small,.meta { color:var(--text-2); font-size:.8125rem; }
+  .back { display:inline-flex; align-items:center; min-height:44px; font-size:.8125rem; font-weight:700; color:var(--accent-text); }
+  .metric { font-size:2rem; font-weight:800; line-height:1.08; letter-spacing:-.045em; margin:0; font-variant-numeric:tabular-nums; }
+  .section { border-top:1px solid var(--divider); padding-top:16px; margin-top:20px; }
+  details { border-top:1px solid var(--divider); }
+  summary { min-height:44px; padding:12px 0; font-weight:700; cursor:pointer; }
+  .inline { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .split { display:grid; grid-template-columns:minmax(0,1fr) 8rem; gap:12px; }
+  label { display:grid; gap:4px; min-width:0; font-size:.8125rem; font-weight:650; }
+  .field { display:block; min-width:0; width:100%; min-height:44px; background:var(--surface-2); border:1px solid var(--border-strong); border-radius:var(--radius-md); padding:10px 12px; overflow-wrap:anywhere; }
+  .name { resize:none; min-height:48px; font-size:1.125rem; line-height:1.25; font-weight:750; }
+  .length { display:flex; gap:4px; align-items:center; }
+  .accent { color:var(--accent-text); font-weight:700; }
+  .anchor { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:16px; }
+  .anchor .btn { flex:1 0 auto; padding-inline:6px; font-weight:700; }
+  .day { padding:12px 0; border-top:1px solid var(--divider); }
+  .strip { display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px; margin:8px 0 24px; }
+  .strip b { text-align:center; padding:8px 2px; background:var(--surface-2); border-radius:var(--radius-sm); font-size:.75rem; }
+  .strip b:first-child { background:var(--accent-subtle); color:var(--accent-text); }
+  .sets { display:grid; grid-template-columns:38px 55px minmax(0,1fr) minmax(44px,.65fr) 44px; gap:4px; align-items:center; font-variant-numeric:tabular-nums; padding:8px 0; border-top:1px solid var(--divider); }
+  .sets b,.sets > span { text-align:center; min-width:0; }
+  .sets .field,.sets .btn { padding:6px 0; text-align:center; font-weight:750; }
+  .sets .completed { background:var(--accent-subtle); color:var(--accent-text); }
+  .dock { margin:8px 16px; padding:8px; border:1px solid var(--border-strong); border-radius:var(--radius-md); background:var(--surface-1); }
+  .clock { font-size:1.125rem; font-weight:750; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .dock-row { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+  .dock-row button { min-width:44px; padding-inline:5px; }
+  .dock-actions { display:flex; gap:4px; margin-left:auto; }
+  .track { height:4px; background:var(--surface-3); margin-top:4px; }
+  .track span { display:block; height:100%; background:var(--accent); }
+  .rest-track { height:3px; }
+  .nav { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; padding:12px 4px; border-top:1px solid var(--divider); font-size:.75rem; color:var(--text-2); text-align:center; }
+  .nav strong { color:var(--accent-text); }
+  .row { padding:8px 0; min-height:44px; border-bottom:1px solid var(--divider); }
+  .row b { font-variant-numeric:tabular-nums; }
+  .rows { list-style:none; padding:0; margin:0; }
+  .chart { display:grid; grid-template-columns:3rem minmax(0,1fr); gap:4px; font-size:.75rem; }
+  .axis { display:flex; flex-direction:column; justify-content:space-between; align-items:end; height:80px; padding-top:3px; }
+  .chart svg { width:100%; height:80px; color:var(--accent); }
+  .chart svg line { stroke:var(--border-strong); }
+  .chart svg polyline,.chart svg circle { stroke:currentColor; fill:none; stroke-width:2; }
+  .chart-key { display:grid; grid-template-columns:repeat(3,1fr); font-size:.75rem; margin-left:3.25rem; }
+  .chart-key span:nth-child(2) { text-align:center; }
+  .chart-key span:last-child { text-align:right; }
+  @media (max-width:600px) { .board { padding-inline:0; } .board > h1,.board > p,.toolbar,figcaption { padding-inline:12px; } }
+  @media (max-width:22rem) { .split { grid-template-columns:1fr; } .dock-actions { margin-left:0; } }
+</style>
+<main class="board">
+  <h1>Studio design proposals</h1>
+  <p>Four independent slices for owner review. This board uses fictional values and the repository’s Studio tokens. Layout cues and disclosures are illustrative. The linked specifications define interactions and data.</p>
+  <nav class="toolbar" aria-label="Design proposals">
+    <button type="button" class="control" id="theme" aria-pressed="false">Studio dark</button>
+    <a href="#workout">Rest</a> <a href="#plans">Plan editor</a> <a href="#effort">Set effort</a> <a href="#muscles">Muscle load</a>
+  </nav>
+  <div class="gallery">
+    <figure id="workout">
+      <figcaption>UX4 · Clear next set</figcaption>
+      <article class="face">
+        <div class="frame">
+          <div class="inline"><span class="back">‹ Train</span><b>825 kg · 2/9 · 1:37</b><button class="btn">Finish</button></div>
+          <div class="strip"><b>1 Bench Press<br>2/3</b><b>2 Row<br>0/3</b><b>3 Press<br>0/3</b></div>
+          <h3>Barbell Bench Press</h3>
+          <p class="meta">Target · 3 × 5</p>
+          <div class="sets meta"><span>Set</span><span>Prev</span><span>Weight</span><span>Reps</span><span>Done</span></div>
+          <div class="sets"><b>S1</b><span>80×5</span><b>82.5</b><b>5</b><button class="btn completed" aria-label="Set 1 complete">✓</button></div>
+          <div class="sets"><b>S2</b><span>80×5</span><b>82.5</b><b>5</b><button class="btn completed" aria-label="Set 2 complete">✓</button></div>
+          <small class="accent">PR · Set 2</small>
+          <div class="sets"><b>S3</b><span>80×5</span><input class="field" value="82.5" aria-label="Set 3 weight"><input class="field" value="5" aria-label="Set 3 reps"><button class="btn" aria-label="Complete set 3">□</button></div>
+        </div>
+        <div class="dock">
+          <div class="dock-row">
+            <button class="btn" aria-label="Pause rest timer">Ⅱ</button>
+            <span class="clock"><small>Rest</small><br>1:00</span>
+            <div class="dock-actions"><button class="btn" aria-label="Subtract 15 seconds">−15</button><button class="btn" aria-label="Add 15 seconds">+15</button><button class="btn">Skip</button></div>
+          </div>
+          <div class="track rest-track" aria-hidden="true"><span style="width:76%"></span></div>
+        </div>
+        <div class="nav"><span>Home</span><strong>Train</strong><span>Progress</span><span>Plans</span></div>
+      </article>
+    </figure>
+    <figure id="plans">
+      <figcaption>PL9 · Readable plan editor</figcaption>
+      <article class="face frame">
+        <div class="inline"><span class="back">‹ Plans</span><small>Saved on this device</small></div>
+        <h2>Edit plan</h2>
+        <label>Plan name<textarea rows="1" class="field name">Synthetic Hybrid Build</textarea></label>
+        <div class="split" style="margin-top:12px">
+          <label>Focus<input class="field" value="Hybrid strength and running"></label>
+          <label>Length<span class="length"><input type="number" class="field" value="8" min="1" max="52" aria-label="Plan length in weeks"> weeks</span></label>
+        </div>
+        <p class="meta" style="margin-top:12px">4 strength days · 1 run day · 12 exercises</p>
+        <p class="meta" style="margin-top:12px"><span class="accent">Active plan</span><br>Changes apply to workouts you haven’t started.</p>
+        <div class="section">
+          <div class="anchor"><button class="btn">Week</button><button class="btn">Progression</button><button class="btn">Checks</button></div>
+          <h3>Your week</h3>
+          <div class="day"><b>Mon · Upper Strength</b><br><small>3 exercises · 10 sets</small></div>
+          <div class="day"><b>Tue · Lower Strength</b><br><small>3 exercises · 10 sets</small></div>
+        </div>
+      </article>
+    </figure>
+    <figure id="effort">
+      <figcaption>IM3 · Recorded effort with coverage</figcaption>
+      <article class="face frame">
+        <span class="back">‹ Progress</span><h2>Set effort</h2><p class="meta">6 Nov – 5 Dec</p>
+        <p style="margin-top:16px">How close did you train to failure?</p>
+        <p class="metric">88 of 96</p><p class="meta">working sets rated</p>
+        <p><b>93% at 3 or fewer reps left</b><br><small>Of rated working sets</small></p>
+        <p class="meta">8 working sets without a rating</p>
+        <div class="section">
+          <h3>Reps left at the end of a set</h3>
+          <ul class="rows">
+            <li class="row"><div class="inline"><span>0 to 1</span><b>6 · 6.8%</b></div><div class="track"><span style="width:6.8%"></span></div></li>
+            <li class="row"><div class="inline"><span>Over 1 to 3</span><b>76 · 86.4%</b></div><div class="track"><span style="width:86.4%"></span></div></li>
+            <li class="row"><div class="inline"><span>Over 3</span><b>6 · 6.8%</b></div><div class="track"><span style="width:6.8%"></span></div></li>
+          </ul>
+        </div>
+        <div class="section">
+          <h3>Effort over time</h3><p class="meta">Share of rated sets with 3 or fewer reps left</p>
+          <div class="chart" role="img" aria-label="Example weekly shares rise from 86 to 96 percent."><div class="axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
+            <svg viewBox="0 0 240 80" aria-hidden="true"><line x1="0" y1="12" x2="240" y2="12"/><line x1="0" y1="44" x2="240" y2="44"/><line x1="0" y1="76" x2="240" y2="76"/><polyline points="4,21 60,20 120,17 180,17 236,15"/></svg>
+          </div>
+          <div class="chart-key"><span>6 Nov</span><span>16 Nov</span><span>30 Nov</span></div>
+        </div>
+        <details><summary>Show data</summary><p class="meta">6–8 Nov (partial period) · 7 / 8 rated · 86% at 3 or fewer</p></details>
+        <details><summary>How this is calculated</summary><p class="meta">Reps in reserve (RIR) is how many more reps you think you could have done.</p><p class="meta">32 recorded as RIR · 56 estimated from set RPE</p></details>
+      </article>
+    </figure>
+    <figure id="muscles">
+      <figcaption>IM2 · Ranked muscle volume</figcaption>
+      <article class="face frame">
+        <span class="back">‹ Progress</span><h2>Muscle load</h2><p class="meta">6 Nov – 5 Dec</p>
+        <p class="metric" style="margin-top:16px">114</p><p><b>weighted sets</b><br><small>Across 12 muscles</small></p>
+        <div class="section">
+          <h3>Muscles trained</h3>
+          <ul class="rows">
+            <li class="row"><div class="inline"><b>Quads</b><b>16.5</b></div><small>6 training days</small><div class="track"><span style="width:100%"></span></div></li>
+            <li class="row"><div class="inline"><b>Triceps</b><b>14.5</b></div><small>7 training days</small><div class="track"><span style="width:88%"></span></div></li>
+            <li class="row"><div class="inline"><b>Chest</b><b>13</b></div><small>7 training days</small><div class="track"><span style="width:79%"></span></div></li>
+            <li class="row"><div class="inline"><b>Glutes</b><b>12</b></div><small>4 training days</small><div class="track"><span style="width:73%"></span></div></li>
+            <li class="row"><div class="inline"><b>Upper Back</b><b>11.5</b></div><small>5 training days</small><div class="track"><span style="width:70%"></span></div></li>
+            <li class="row"><div class="inline"><b>Hamstrings</b><b>10</b></div><small>4 training days</small><div class="track"><span style="width:61%"></span></div></li>
+          </ul>
+        </div>
+        <details><summary>Show 6 more muscles</summary><p class="meta">The full version continues in descending order.</p></details>
+        <details><summary>Body diagram</summary><p class="meta">Shade shows each region’s share of weighted sets in this period.</p></details>
+        <details><summary>How sets are counted</summary><p class="meta">Exercises can count toward more than one muscle.</p></details>
+        <details><summary>This week’s volume guide<br><small>30 Nov – 6 Dec</small></summary><p class="meta">Guidance uses the current calendar week.</p></details>
+      </article>
+    </figure>
+  </div>
+</main>
+<script>
+  const root = document.documentElement;
+  const button = document.querySelector('#theme');
+  button.addEventListener('click', () => {
+    const dark = root.dataset.theme === 'light';
+    root.dataset.theme = dark ? 'dark' : 'light';
+    button.textContent = dark ? 'Light' : 'Studio dark';
+    button.setAttribute('aria-pressed', String(dark));
+  });
+</script>
+</html>
