@@ -1,0 +1,97 @@
+# openHybrid — roadmap and priorities
+
+*Delivery overview as of 2026-12-05. This is the entrypoint, not a second
+tracker. [docs/IMPROVEMENT_ROADMAP.md](docs/IMPROVEMENT_ROADMAP.md) owns the
+current delivery table, capability matrix, settled choices and last ten
+session-log entries. [docs/ROADMAP_ARCHIVE.md](docs/ROADMAP_ARCHIVE.md) keeps
+older evidence verbatim. Update the canonical ledger and this orientation only
+when the direction/status materially changes.*
+
+## Active direction
+
+Experience-first, strength-first: make the existing app genuinely pleasant to
+use through the complete plan → workout → saved receipt → progress cycle.
+Studio is approved; do not start a redesign, new analytics family or broader
+feature expansion without a reviewed spec. Running work remains deferred except
+for no-regression checks and bug fixes on existing behavior. See
+[PRODUCT.md](PRODUCT.md) and [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+
+## Complete / integrated (selected milestones)
+
+| Milestone | Evidence / source |
+| --- | --- |
+| Settings/Profile rebuild, Home and Progress architecture, logging/data/Plans foundations | Roadmap v2 H0–H5 and delivered-foundations sections. Existing UI, registry, one range, one plan page/routine library and app-wide contracts are the baseline, not pending redesigns. |
+| Exercise library EX1/EX3 and detail EX2; hosted root, new icons/security allowlist | PR #458 `cd264ed`; detailed library contracts in §24–25. |
+| CI browser sharding / aggregate gate | PR #459 `6c0a9d7`; same complete inventory across three reports. |
+| EX4 navigation closeout and repository hygiene | PR #460 `56d74ca`; real navigation/tap audit and tested cleanup. |
+| UX0/UX1 synthetic athlete + active workout | PRs #461 `39c73b5` and #462 `05bae31`; one current exercise, load decision, set ergonomics. |
+| UX2 Today first and one-tap strength start | PR #463 `24fe240`; full browser gate. |
+| Studio across the app and full Today workout disclosure | PR #465 `4dbef0e`; owner approved direction; full-list disclosure. |
+| PWA install launch/canonical redirect | PR #466 `9a197a4`; owner confirmed installed PWA works; legacy/manifest URLs online/offline tested. |
+| UX3 Studio saved receipt + remove old form animation | PR #467 `e125ed8`; merged after full GitHub gates; real finish/History and enlarged-text tests; 284 old assets retired. See §26.7 and [HANDOFF.md](HANDOFF.md) for release evidence. |
+
+## In progress / immediate queue
+
+1. **Agent workflow and handoff (this documentation slice).** Keep product,
+   design, architecture and acceptance as stable contracts. OpenCode takes
+   approved, bounded implementation specs; Codex reviews cross-cutting changes.
+   Complete this with doc-link/contract tests and a reviewed handoff, not a new
+   feature or UI rewrite.
+2. **Release confidence / known-risk check — resolved and deployed.** The
+   installed legacy launch and the mixed-release window were fixed in PR #468
+   (`4886f8b`): versioned modules now come from their own cache. Verified by
+   40/40 repeated launches, 8/8 update lifecycles, the full preflight and a
+   production smoke that hydrated 5/5 offline legacy launches with a matching
+   `sw.js` digest. Remaining release confidence rests on the device gate below.
+3. **Real Android hardware gate (human/device, outstanding).** Existing
+   [device checklist set](docs/IMPROVEMENT_ROADMAP.md#real-device-gate), native
+   Back/keyboard, export/restore/mirror, offline cold launch/relaunch, GPS,
+   permission denial, Health Connect, reminders/cancellation. Record model/OS,
+   exact build and pass/fail. Desktop/CI isn't a device result. Prioritise this
+   before any release; no simulated success.
+4. **Next UX slice requires lead specification.** Review real use of the new
+   receipt, active workout and Progress; isolate the most significant verified
+   friction (e.g. continuation from a saved strength session) before proposing
+   UI changes. No speculative broad polish or unrelated bugs in one PR.
+
+## Blocked / decision required
+
+- Movement demos: old two-frame photos are intentionally removed. Written
+  technique/safety remains. A replacement needs a rights-cleared source and
+  owner-approved motion/design, coverage and offline size; do not implement on
+  visual similarity or use openGym artwork. A source/license evaluation is not
+  permission to ship media.
+- Play Store/public beta and platform expansion: paused until product confidence,
+  device evidence and explicit owner release decision. Closed-app rest alert is
+  backlog, not a verified capability. See §18 and §11 in the canonical ledger.
+- Cloudflare analytics-beacon CSP console noise was observed previously; it is
+  host configuration, not an app requirement. If still present, decide with the
+  owner to disable injection at the dashboard; never relax strict `script-src`
+  or add telemetry to remove an error.
+
+## Future opportunities (not authorized implementation)
+
+The detailed capability and H-phase matrices remain in the canonical ledger;
+these are deliberately parked or queued, not promised or active simultaneously:
+
+| Theme | Examples / why deferred |
+| --- | --- |
+| Strength review/analytics | Section 17.4 and H5 follow-ups: only extend one existing model/surface when the evidence and action are clear. Block Review and gated Deload already exist; do not build a second version. |
+| Running H6 | Structured intervals/zones, efficiency and plan adherence only after owner resumes running scope. Live/manual/GPS, best efforts and estimates already exist. |
+| Hybrid intelligence H7 | Evidence-based scheduling/load goals and replanning; one readiness/load owner, labelled estimates, never medical/injury claims or automatic plan changes. |
+| Native H8 | Closed-app rest alerts, ongoing workout controls, widgets, other platform ideas with separate device/security review. No new platform promises. |
+| Non-goals | Accounts, cloud sync, ads/social/paywall, remote AI, iOS, watch app, major framework change — require explicit product decision first. |
+
+## How the queue changes
+
+- The human owner sets priorities. Codex makes a concrete spec (see
+  [ACCEPTANCE_CRITERIA.md](ACCEPTANCE_CRITERIA.md)); OpenCode implements only
+  the approved task. A defect outside scope is reported, not an excuse to
+  implement all backlog rows.
+- Every status distinguishes **proposed**, **approved**, **local**,
+  **PR/CI**, **merged**, **deployed**, and **device-verified**. Link commit/PR and
+  actual verification where known; say what remains unverified. Do not turn a
+  historic dated finding into a claimed current defect without reproducing it.
+- Each slice records the affected matrix/flow and evidence in the canonical
+  session log; keep the last ten entries and archive earlier entries verbatim.
+  The acceptance gate is full static/browser/CI evidence, not mere implementation.

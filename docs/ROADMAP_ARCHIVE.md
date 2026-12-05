@@ -7564,3 +7564,53 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
   - The final PR head (`be13018`, run `46816400319`) passed all required checks
     again in 6m 34s web elapsed time. Squash-merged as `6c0a9d7`.
   - Next: EX4 closeout and the complete tap-map audit.
+
+- **2026-12-02 — EX4 closeout and an honest navigation audit.**
+  - Confirmed catalogue count/paging, custom-name and view escaping, detail
+    and media provenance coverage in the existing owners. Added a regression
+    for more than 40 custom exercises and a guard requiring the picker,
+    library and detail browser checks exactly once in the shared inventory.
+  - The crawler now recognises History detail separately from its list,
+    resolves the canonical Bench Press exercise name, closes History before
+    opening another origin, and distinguishes reached from attempted origins.
+    The registry records the existing date-filtered History and Edit sheet
+    behaviour accurately. No athlete-facing behaviour or media was changed.
+  - **Evidence:** `npm run verify` green; the refreshed 390px tap map reached
+    28/39 attempted origins and classified zero defects across 181 actual
+    probes (the original count of 223 included non-probe outcomes);
+    68 controls were declared but not probed. Both exercise-library faces
+    were reached. The 11 unreached origins and other limitations remain
+    explicit N1 backlog, not claimed coverage.
+  - Next: navigation coverage/fixes, then dead code and documentation hygiene
+    as its own gated pass, followed by real Android device testing.
+
+- **2026-12-02 — Navigation and repository consolidation.**
+  - The full crawl now reconstructs all 47 live origins via the actual
+    navigation controls, distinguishes Strength Stats and muscle/exercise
+    detail, maps managed sheet roots, and does not count disabled/unreachable
+    controls as successful taps. Required browser verification includes the
+    bounded origin check; it reached all 47 in 36.4s locally. The complete
+    local crawl returned 348 actual taps, zero classified defects, zero
+    unclickable controls and zero origin failures; 102 declared controls and
+    two disabled controls were not probed.
+  - Confirmed and fixed: the Home load-warning destination is named and gated;
+    Settings Back names the real previous page and uses per-document history
+    (fresh links return to Settings); Plans tab always returns to its index
+    while detail Back preserves Browse filters; successful import leaves
+    Settings closed over History. Browser checks cover the changed paths.
+  - **Hygiene:** removed the unreachable Plans cover-card and retired Hybrid
+    Score hero renderers, their unused CSS, stale Plans intents, one obsolete
+    touch-target exemption and unused helpers. The live text-first row carries
+    the escaping/facts tests; the score's compatibility detail and calculations
+    are retained. The first-party runtime graph has an explicit build/test-only
+    allowlist; no persistence, migration, Android bridge or legacy route
+    was deleted. Reconciled the entry docs instead of rewriting historical
+    audits, tightened theme ceilings and linked the existing device checklists.
+  - **Evidence:** `npm run verify` green on the consolidated tree; all 66
+    required browser checks passed in 687.5s at concurrency 2 (the existing
+    volume-guide check timed out once and passed on retry). The new required
+    origin gate passed in 44.5s within that run. The final CSS contrast rerun
+    measured 1,127 text runs across five themes with no findings; the offline
+    performance and tap-budget checks passed. Android hardware still requires
+    the device owner; no hardware result is claimed. Next: review/merge this
+    local branch and run the linked real-device gate before expanding features.

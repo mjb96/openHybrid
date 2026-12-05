@@ -40,18 +40,19 @@ the scheduled scan reports the full baseline.
 | 1 | EX2: per-exercise detail with best, last performed and a route to Progress | Complete — pushed detail from the library; `npm run verify` and `npm run browser:verify` green |
 | 1a | Finish EX2 review and production branding: browser icons, staged offline assets, preview configuration and date-safe photo preparation | Complete — PR #458 merged; production icons, service worker and allowlist verified |
 | 1b | Reduce web verification time without losing coverage | Complete — PR #459 merged (`6c0a9d7`): 18m 46s → 7m 30s in the measured run; 6m 34s on the final green head |
-| 2 | EX4: close the library count/paging/escaping ratchets | Locally verified — picker, library and detail are required checks |
-| 2a | N1–N7: close navigation coverage gaps and fix confirmed tap/Back defects | Locally verified — 47/47 live screens, 348 actual taps, zero classified defects/unreachable/unclickable controls |
-| 2b | Repository and documentation hygiene: dead code, stale routes, duplicate helpers, obsolete docs and unsupported claims | Locally complete — `npm run verify` and all 67 required browser checks green |
+| 2 | EX4: close the library count/paging/escaping ratchets | PR #460 merged (`56d74ca`) — picker, library and detail are required checks |
+| 2a | N1–N7: close navigation coverage gaps and fix confirmed tap/Back defects | PR #460 merged — 47/47 live screens, 348 actual taps, zero classified defects/unreachable/unclickable controls in the measured audit |
+| 2b | Repository and documentation hygiene: dead code, stale routes, duplicate helpers, obsolete docs and unsupported claims | PR #460 merged — static and all 67 required browser checks green |
 | 3 | Run the Android/device check | Human/device gate — not run |
 | 4 | UX0: deterministic synthetic training history for repeatable browser work | Complete locally — `scripts/lib/synthetic-athlete.mjs` + `tests/synthetic_athlete.test.js`; progression, PRs, bodyweight and hybrid days are asserted |
 | 5 | UX1: active strength workout experience | PR #461 integrated (`39c73b5`); corrective pass merged in PR #462 (`05bae31`). Android device pass remains outstanding. |
 | 6 | UX2: Home decision and one-tap start | PR #463 merged (`24fe240`); all 67 required browser checks green; see §26.4. |
 | 7 | Studio: shared visual system and full-workout disclosure | PR #465 merged (`4dbef0e`); production verified; owner approved the direction. |
 | 7a | Installed PWA launch | PR #466 merged (`9a197a4`); owner confirmed the installed PWA works. |
-| 8 | UX3: Studio finish and progression | Complete locally — real Finish → receipt → exact History tested; every required browser check passed (see §26.7). |
+| 8 | UX3: Studio finish and progression | PR #467 merged (`e125ed8`) — both full GitHub browser aggregates, static, Android, private Semgrep and Cloudflare preview green; see §26.7. |
 | 9 | Movement demos | Retired the former 284 photos and two-frame animation in UX3; written technique remains. Choose a rights-cleared motion source before adding new media. |
-| 10 | R-PWA-FIX-1: reliable installed launch without mixed releases | Implemented on `opencode/r-pwa-diag` (local, not merged) — repeated launch guard 40/40, update lifecycle 8/8, full preflight green. |
+| 10 | Sustainable agent workflow (Codex lead, OpenCode implementer) | Documentation consolidation on `codex/agent-handoff`; root `AGENTS.md` routes to the current product, Studio, architecture, roadmap, handoff and acceptance contracts. No application redesign. |
+| 11 | R-PWA-FIX-1: reliable installed launch without mixed releases | PR #468 merged (`4886f8b`), production verified — repeated launch guard 40/40, update lifecycle 8/8, full preflight green. |
 
 
 **Hygiene gate:** inventory candidates before removing anything; prove each has
@@ -2368,7 +2369,10 @@ drives completion, both recap tabs and the exact History destination at
 Local verification: static verification passed. The full browser run passed
 66 checks and hit one legacy PWA offline-launch timeout; the unchanged
 performance gate passed twice in isolation, including both launch URLs and
-retained offline training. Merge remains gated by the complete GitHub check.
+retained offline training. Both GitHub aggregate browser runs passed all 67
+checks, plus static, Android, private Semgrep and Cloudflare preview. PR #467
+merged as `e125ed8` on 5 December (Sydney). The timeout did not reproduce; no
+service-worker behavior was changed to suppress it.
 
 ### 26.8 R-PWA-FIX-1 — versioned modules come from their own release
 
@@ -2414,7 +2418,6 @@ path could also put a newer release's module beside the cached shell.
   variance, with identical DOM and heap.
 
 ## 23. Session log
-## 23. Session log
 - **2026-12-05 — R-PWA-FIX-1: versioned modules are served from their own release.**
   - Regression test first: the legacy offline launch is repeated five times and
     must expose both hydration markers; the same gate drives a blocked update,
@@ -2440,6 +2443,43 @@ path could also put a newer release's module beside the cached shell.
     shipped and no threshold was changed.
   - `performance-baseline.mjs` gains a repeated installed-launch guard when the
     fix is approved; HANDOFF and the delivery view record the open decision.
+
+
+- **2026-12-05 — Verify the agent-ready documentation slice on the supported toolchain.**
+  - The workstation now selects Node 22.23.5 (`node@22` keg-only, npm 10.9.9,
+    `npm ci` clean); the pre-existing system Node 24.16.0 stays installed and
+    untouched, and `engines` is unchanged.
+  - Static gate on this docs-only branch: `npm run verify` green (3,375 tests,
+    typecheck, generated precache up to date, workflow/theme guards, smoke). No
+    runtime, UI, schema or precache content changed relative to `e125ed8`.
+  - `npm run preflight` ran the complete 67-check inventory and **failed one**:
+    `scripts/performance-baseline.mjs`, "legacy launch (offline)" 30 s wait, in
+    665.7 s at concurrency 3. Isolated reruns of the unchanged gate failed 2 of
+    3. Manifest launch online/offline, legacy launch online and the direct
+    `index.html` host offline pass in every run.
+  - This is the UX3 intermittent, now frequent enough to block a green local
+    gate. The slice did not cause it (zero shipped-file changes) and no fix is
+    claimed. Two 180 s browser timeouts passed on automatic retry; treat them as
+    machine contention, not defects.
+  - Next: R-PWA-DIAG on `opencode/r-pwa-diag`; the documentation PR must state
+    the red local preflight rather than claim a green one.
+  - Superseded: the runtime fix merged in PR #468 (`4886f8b`); the rebased branch now runs the full green gate.
+- **2026-12-05 — Prepare an agent-ready repository for Codex lead / OpenCode implementation.**
+  - Consolidate the identical long agent briefs: the short `AGENTS.md` is the
+    sole entrypoint, with the detailed module/behaviour contracts in
+    `docs/ENGINEERING_CONTRACTS.md` and a mandatory-read Claude shim.
+  - Root `PRODUCT.md`, `DESIGN_SYSTEM.md`, `ARCHITECTURE.md`, `ROADMAP.md`,
+    `HANDOFF.md` and `ACCEPTANCE_CRITERIA.md` pin approved product decisions,
+    concrete Studio tokens/components, state and module boundaries, the
+    exact merged/deployed baseline and a bounded specification/review format.
+    The existing GitHub PR template now requests that same evidence.
+  - Refresh active-workout screenshots after removing photo animations;
+    link actual existing Studio and saved-receipt references. Preserve the
+    full delivery ledger and archived evidence. No runtime or UI changes in
+    this separate documentation slice.
+  - New doc guards verify the mandatory reading order and links; next task is
+    the bounded PWA diagnostic or the owner-approved slice, with hardware
+    tests still a human gate. The documentation branch remains local.
 - **2026-12-05 — UX3: a Studio workout receipt and retirement of old exercise media.**
   - Actual Finish shows the saved workout's name, record values, performed
     sets, previous work, prescribed next-time target, and next scheduled day.
@@ -2564,52 +2604,4 @@ path could also put a newer release's module beside the cached shell.
     `docs/screenshots/ux1-*`.
   - Next: owner review of UX1, then the real-device gym pass. UX2 only on the
     owner's direction.
-- **2026-12-02 — Navigation and repository consolidation.**
-  - The full crawl now reconstructs all 47 live origins via the actual
-    navigation controls, distinguishes Strength Stats and muscle/exercise
-    detail, maps managed sheet roots, and does not count disabled/unreachable
-    controls as successful taps. Required browser verification includes the
-    bounded origin check; it reached all 47 in 36.4s locally. The complete
-    local crawl returned 348 actual taps, zero classified defects, zero
-    unclickable controls and zero origin failures; 102 declared controls and
-    two disabled controls were not probed.
-  - Confirmed and fixed: the Home load-warning destination is named and gated;
-    Settings Back names the real previous page and uses per-document history
-    (fresh links return to Settings); Plans tab always returns to its index
-    while detail Back preserves Browse filters; successful import leaves
-    Settings closed over History. Browser checks cover the changed paths.
-  - **Hygiene:** removed the unreachable Plans cover-card and retired Hybrid
-    Score hero renderers, their unused CSS, stale Plans intents, one obsolete
-    touch-target exemption and unused helpers. The live text-first row carries
-    the escaping/facts tests; the score's compatibility detail and calculations
-    are retained. The first-party runtime graph has an explicit build/test-only
-    allowlist; no persistence, migration, Android bridge or legacy route
-    was deleted. Reconciled the entry docs instead of rewriting historical
-    audits, tightened theme ceilings and linked the existing device checklists.
-  - **Evidence:** `npm run verify` green on the consolidated tree; all 66
-    required browser checks passed in 687.5s at concurrency 2 (the existing
-    volume-guide check timed out once and passed on retry). The new required
-    origin gate passed in 44.5s within that run. The final CSS contrast rerun
-    measured 1,127 text runs across five themes with no findings; the offline
-    performance and tap-budget checks passed. Android hardware still requires
-    the device owner; no hardware result is claimed. Next: review/merge this
-    local branch and run the linked real-device gate before expanding features.
-- **2026-12-02 — EX4 closeout and an honest navigation audit.**
-  - Confirmed catalogue count/paging, custom-name and view escaping, detail
-    and media provenance coverage in the existing owners. Added a regression
-    for more than 40 custom exercises and a guard requiring the picker,
-    library and detail browser checks exactly once in the shared inventory.
-  - The crawler now recognises History detail separately from its list,
-    resolves the canonical Bench Press exercise name, closes History before
-    opening another origin, and distinguishes reached from attempted origins.
-    The registry records the existing date-filtered History and Edit sheet
-    behaviour accurately. No athlete-facing behaviour or media was changed.
-  - **Evidence:** `npm run verify` green; the refreshed 390px tap map reached
-    28/39 attempted origins and classified zero defects across 181 actual
-    probes (the original count of 223 included non-probe outcomes);
-    68 controls were declared but not probed. Both exercise-library faces
-    were reached. The 11 unreached origins and other limitations remain
-    explicit N1 backlog, not claimed coverage.
-  - Next: navigation coverage/fixes, then dead code and documentation hygiene
-    as its own gated pass, followed by real Android device testing.
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 5 December 2026).

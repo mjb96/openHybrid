@@ -106,13 +106,16 @@ the same training picture.
 
 ## What's next
 
-The current delivery queue prioritises navigation coverage, removal of proven
-retired code and documentation drift, then real Android device testing. Feature
-expansion is deferred until the consolidation is verified. Closed-app rest
-alerts and future running improvements remain in the gated backlog.
+The current direction is experience-first, strength-first Studio refinement.
+Navigation, exercise library and workout-receipt consolidation are integrated;
+real Android device verification and the remaining known-risk checks come next.
+Replacement movement media needs a rights-cleared source and an approved design.
+New running features, closed-app rest alerts and public release remain in the
+gated backlog, not promises.
 
-There is no iOS project and no billing or paywall. The full plan, evidence and
-session log live in [`docs/IMPROVEMENT_ROADMAP.md`](docs/IMPROVEMENT_ROADMAP.md).
+There is no iOS project and no billing or paywall. Start at
+[`ROADMAP.md`](ROADMAP.md); the full plan, evidence and session log live in
+[`docs/IMPROVEMENT_ROADMAP.md`](docs/IMPROVEMENT_ROADMAP.md).
 
 ## Tech stack
 
@@ -193,8 +196,13 @@ gradle testDebugUnitTest lintDebug assembleDebug
 
 ## Documentation
 
-- [Improvement roadmap](docs/IMPROVEMENT_ROADMAP.md) — the current delivery queue, quality gates and session log
-- [Working brief](AGENTS.md) — current architecture invariants and development commands
+- [Agent instructions](AGENTS.md) — mandatory reading, Codex/OpenCode roles, workflow and release gate
+- [Product direction](PRODUCT.md) — vision, approved user flows and explicit non-goals
+- [Studio design system](DESIGN_SYSTEM.md) — concrete tokens, components, layout and current screenshots
+- [Architecture map](ARCHITECTURE.md) and [engineering contracts](docs/ENGINEERING_CONTRACTS.md) — actual data/module owners and detailed invariants
+- [Roadmap](ROADMAP.md) and [delivery ledger](docs/IMPROVEMENT_ROADMAP.md) — priorities, evidence and session log
+- [Handoff](HANDOFF.md) — exact baseline, outstanding verification and recommended next task
+- [Acceptance and specification template](ACCEPTANCE_CRITERIA.md) — implementer spec, tests, visual/data gates and reviewer checklist
 - [Roadmap archive](docs/ROADMAP_ARCHIVE.md) — delivered phases and historical evidence; not an active tracker
 - [Progress design](docs/progress-tab-plan.md) and [UI review](docs/UI_REVIEW.md) — delivered design and audit records
 - [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md) — WebView and Android data-safety ADRs

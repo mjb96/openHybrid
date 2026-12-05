@@ -342,7 +342,9 @@ Rules already in `AGENTS.md` that apply here:
 - Never commit a red tree; run `npm run verify` before each commit.
 - Short-lived branch per phase (`progress/p1-pulse`), no pushes to the default branch without asking.
 - Update `docs/IMPROVEMENT_ROADMAP.md` status + session log at the end of a session, not mid-task.
-- If `AGENTS.md` gains a new architectural fact (the band contract, the run/walk rule), regenerate `CLAUDE.md` or `tests/agent_brief_sync.test.js` fails.
+- Current workflow (supersedes the old duplicate-brief rule): update the relevant
+  `docs/ENGINEERING_CONTRACTS.md` invariant and `ARCHITECTURE.md` orientation;
+  `AGENTS.md` is authoritative and `CLAUDE.md` is its mandatory-read shim.
 
 ---
 
