@@ -82,6 +82,7 @@ import {
   handleExerciseSearch, addExerciseToDayFromLibrary,
   activeWorkoutSwitchStatus, resolveWorkoutBeforeProgramSwitch,
   activeWorkoutTimerKey,
+  restoreWorkoutFocusAfterRestDismiss,
 } from './workout.js';
 
 import { startWorkoutTimer, dismissRestTimer, toggleRestPause, checkActiveTimerOnLoad, restoreRestTimer } from './timers.js';
@@ -1711,7 +1712,11 @@ document.addEventListener('click', (e) => {
   
   // Timers
   else if (action === 'start-timer') beginActiveWorkoutSession();
-  else if (action === 'dismiss-rest') dismissRestTimer();
+  else if (action === 'dismiss-rest') {
+    const fromDock = !!target.closest('#cockpitTimerBar');
+    dismissRestTimer();
+    if (fromDock) restoreWorkoutFocusAfterRestDismiss();
+  }
   else if (action === 'rest-pause') toggleRestPause();
 
   // Programs & Library

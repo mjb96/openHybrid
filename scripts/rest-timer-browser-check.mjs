@@ -64,10 +64,16 @@ const logSet = (page, index) => page.evaluate((i) => {
 const readTimer = (page) => page.evaluate(() => {
   const bar = document.getElementById('cockpitTimerBar');
   const btn = document.getElementById('restPauseBtn');
+  const nav = document.querySelector('.bottom-nav');
+  const view = document.getElementById('view-workout');
+  const barRect = bar?.getBoundingClientRect();
+  const navRect = nav?.getBoundingClientRect();
   return {
     active: !!bar?.classList.contains('active'),
     paused: !!bar?.classList.contains('rest-paused'),
+    done: !!bar?.classList.contains('rest-done'),
     clock: document.getElementById('cockpitTimerClock')?.textContent?.trim() || '',
+    status: document.getElementById('restTimerStatus')?.textContent?.trim() || '',
     label: btn?.textContent?.trim() || '',
     ariaLabel: btn?.getAttribute('aria-label') || '',
     pressed: btn?.getAttribute('aria-pressed') || '',
@@ -76,6 +82,9 @@ const readTimer = (page) => page.evaluate(() => {
     insideCard: !!bar?.closest('.cockpit-exercise'),
     inWorkoutView: !!bar?.closest('#view-workout'),
     btnHeight: btn ? Math.round(btn.getBoundingClientRect().height) : 0,
+    gapToNav: barRect && navRect ? Math.round(navRect.top - barRect.bottom) : null,
+    viewOpen: !!view?.classList.contains('rest-dock-open'),
+    reserved: view ? parseFloat(getComputedStyle(view).paddingBottom) : 0,
   };
 });
 
@@ -215,6 +224,10 @@ try {
     if (t.label !== '⏸') fail(`${tag}: unexpected rest glyph "${t.label}"`);
     if (!/pause/i.test(t.ariaLabel)) fail(`${tag}: the rest control does not name its action ("${t.ariaLabel}")`);
     if (t.btnHeight < 44) fail(`${tag}: the pause control is ${t.btnHeight}px, below the 44px target`);
+    if (t.status !== 'Rest') fail(`${tag}: running status is "${t.status}", expected Rest`);
+    if (t.gapToNav !== 8) fail(`${tag}: dock sits ${t.gapToNav}px above the nav, expected 8px`);
+    if (!t.viewOpen) fail(`${tag}: the workout scroller did not reserve the rest dock`);
+    if (t.reserved < 77) fail(`${tag}: reserved dock clearance is ${t.reserved}px, too small for the dock`);
 
     if (await warmupVisible()) fail(`${tag}: + Warmup still offered at equal prominence after a working set was logged`);
     if (!await dropVisible()) fail(`${tag}: + Drop missing after a working set was logged`);
@@ -299,6 +312,7 @@ try {
     if (!t.paused) fail(`${tag}: pressing pause did not put the bar in a paused state`);
     if (t.pressed !== 'true') fail(`${tag}: paused but aria-pressed is "${t.pressed}"`);
     if (!/resume/i.test(t.ariaLabel)) fail(`${tag}: paused but the control still says "${t.ariaLabel}"`);
+    if (t.status !== 'Paused') fail(`${tag}: paused status is "${t.status}"`);
 
     const held = t.clock;
     await page.waitForTimeout(1800);
@@ -313,6 +327,7 @@ try {
     console.log(`${tag} resume:`, JSON.stringify({ clock: t.clock, paused: t.paused }));
     if (t.paused) fail(`${tag}: still paused after pressing resume`);
     if (t.clock === stillHeld) fail(`${tag}: the clock did not resume counting (stuck at ${t.clock})`);
+    if (t.status !== 'Rest') fail(`${tag}: resumed status is "${t.status}"`);
 
     // ---- a hold must not leak into the next set ----------------------------
     await page.click('#restPauseBtn');           // hold it again
@@ -327,12 +342,29 @@ try {
     if (t.paused) fail(`${tag}: the next set's rest started already paused`);
     if (movedOn === afterNew) fail(`${tag}: the next set's rest never counted down (stuck at ${afterNew})`);
 
-    // ---- Done ends it -------------------------------------------------------
+    // ---- expiry shows 0:00 / Rest complete, and Skip clears it --------------
+    // Drive the live countdown to zero through its own controls rather than
+    // waiting three minutes. The state machine must keep the dock visible with
+    // a completed label, then remove both the dock and its reserved space.
+    await page.evaluate(() => {
+      for (let index = 0; index < 20; index += 1) {
+        document.querySelector('[data-action="rest-adjust"][data-delta="-15"]')?.click();
+      }
+    });
+    await page.waitForTimeout(500);
+    t = await readTimer(page);
+    console.log(`${tag} expiry:`, JSON.stringify({ clock: t.clock, status: t.status, done: t.done, active: t.active }));
+    if (!t.active) fail(`${tag}: the dock disappeared at expiry instead of showing completion`);
+    if (!t.done) fail(`${tag}: the dock did not enter its completed state`);
+    if (t.clock !== '0:00') fail(`${tag}: expiry clock is "${t.clock}", expected 0:00`);
+    if (t.status !== 'Rest complete') fail(`${tag}: expiry status is "${t.status}"`);
     await page.click('[data-action="dismiss-rest"]');
     await page.waitForTimeout(250);
     t = await readTimer(page);
-    if (t.active) fail(`${tag}: Done did not dismiss the rest timer`);
+    if (t.active) fail(`${tag}: Skip did not dismiss the completed rest`);
     if (t.paused) fail(`${tag}: dismissed but still flagged paused`);
+    if (t.status !== 'Rest') fail(`${tag}: hidden dock status is "${t.status}"`);
+    if (t.viewOpen) fail(`${tag}: Skip left the workout dock clearance behind`);
 
     // ---- + Drop seeds a lighter drop row -----------------------------------
     // The shortcut belongs to the set it follows: it must not appear before
@@ -368,6 +400,7 @@ try {
     await page.waitForTimeout(350);
     let dropState = await readTimer(page);
     if (dropState.active) fail(`${tag}: ticking a drop row started a rest`);
+    if (dropState.viewOpen) fail(`${tag}: a suppressed drop rest reserved dock clearance`);
 
     // Untick so the circuit round test can use the same row from a clean state.
     await dropRow.locator('.gym-check').click();

@@ -44,11 +44,71 @@ let _currentLift = null;       // exercise whose rest is currently running
 let _currentWorking = false;   // is that set a working set (override-eligible)?
 let _onOverridesChange = null; // persistence callback (app layer owns the save)
 let _restPaused = false;       // countdown deliberately held by the athlete
+let _restDockFrame = null;     // one layout correction per tick/resize
 
 const _clampRest = (v, fallback) => {
   const n = parseInt(v, 10);
   return Number.isFinite(n) && n >= 30 && n <= 600 ? n : fallback;
 };
+
+/** The visible status is also the polite state announcement. */
+function _syncRestStatus() {
+  const label = document.getElementById('restTimerStatus');
+  const timerBar = document.getElementById('cockpitTimerBar');
+  if (!label) return;
+  const active = !!timerBar?.classList?.contains?.('active');
+  const next = !active ? 'Rest'
+    : timerBar.classList.contains('rest-done') ? 'Rest complete'
+      : _restPaused ? 'Paused' : 'Rest';
+  if (label.textContent !== next) label.textContent = next;
+}
+
+/**
+ * Reserve the dock's measured height in the workout scroller. The dock is fixed
+ * above the nav, so without this the last row can never be scrolled clear of it.
+ */
+function _syncRestDockClearance() {
+  const timerBar = document.getElementById('cockpitTimerBar');
+  const view = document.getElementById('view-workout');
+  if (!timerBar || !view) return;
+  if (!timerBar.classList.contains('active')) {
+    view.classList.remove('rest-dock-open');
+    view.style?.removeProperty?.('--rest-dock-clearance');
+    return;
+  }
+  const height = Math.ceil(timerBar.getBoundingClientRect?.().height || 0);
+  if (height <= 0) return;
+  view.classList.add('rest-dock-open');
+  view.style?.setProperty?.('--rest-dock-clearance', `${height + 8}px`);
+}
+
+/** Measure once after layout, then ask the cockpit to reveal the next row. */
+function _scheduleRestDockLayout() {
+  if (typeof requestAnimationFrame !== 'function') {
+    _syncRestDockClearance();
+    return;
+  }
+  if (_restDockFrame != null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(_restDockFrame);
+  }
+  _restDockFrame = requestAnimationFrame(() => {
+    _restDockFrame = null;
+    _syncRestDockClearance();
+    try {
+      document.dispatchEvent(new CustomEvent('rest-dock:change'));
+    } catch (_) { /* CustomEvent absent in non-DOM checks */ }
+  });
+}
+
+const _onRestViewportChange = () => {
+  if (document.getElementById('cockpitTimerBar')?.classList?.contains?.('active')) {
+    _scheduleRestDockLayout();
+  }
+};
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('resize', _onRestViewportChange, { passive: true });
+  window.visualViewport?.addEventListener?.('resize', _onRestViewportChange, { passive: true });
+}
 
 export function setRestTiers(t) {
   if (!t || typeof t !== 'object') return;
@@ -235,6 +295,8 @@ function _startRestCountdown() {
       if (timerBar) {
         timerBar.classList.remove('rest-warning');
         timerBar.classList.add('rest-done');
+        _syncRestStatus();
+        _scheduleRestDockLayout();
       }
       // A rest that finished while the athlete was on Home must not leave a
       // pill promising a rest that is over.
@@ -293,6 +355,7 @@ export function triggerRestTimerEngine(liftName, setRpe, setType, planRestSec = 
   moveRestTimerToActiveExercise();
   _persistRestTimer();
   _startRestCountdown();
+  _scheduleRestDockLayout();
 }
 
 /**
@@ -309,8 +372,9 @@ function _syncRestPauseUi() {
   button.setAttribute('aria-label', _restPaused ? 'Resume rest timer' : 'Pause rest timer');
   button.title = _restPaused ? 'Resume rest timer' : 'Pause rest timer';
   // The pill has room for one glyph, not a word: the aria-label carries the
-  // meaning and the amber clock carries the state.
+  // meaning and the status line names the state in text.
   button.textContent = _restPaused ? '▶' : '⏸';
+  _syncRestStatus();
 }
 
 /**
@@ -387,6 +451,7 @@ export function dismissRestTimer() {
   }
   if (progressFill) progressFill.style.width = '100%';
   _syncRestPauseUi();
+  _syncRestDockClearance();
 }
 
 /**
@@ -451,6 +516,7 @@ export function restoreRestTimer() {
   moveRestTimerToActiveExercise();
   _syncRestPauseUi();
   if (!paused) _startRestCountdown();
+  _scheduleRestDockLayout();
   return true;
 }
 

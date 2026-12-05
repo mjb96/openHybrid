@@ -1600,7 +1600,7 @@ export function setLivePR(enabled) {
   const appState = _ensureSettings();
   appState.settings.livePR = !!enabled;
   saveStateToLocalStorage(true);
-  showToast(enabled ? 'Live PR banners on' : 'Live PR banners off');
+  showToast(enabled ? 'Live PR alerts on' : 'Live PR alerts off');
 }
 
 export function resetPlateSetup() {

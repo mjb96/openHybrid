@@ -480,6 +480,11 @@
 
   <div class="toast-system" id="sysToast" role="alert" aria-live="assertive">Session Saved ✓</div>
 
+  <!-- UX4: records are announced politely, once per exercise and kind, without
+       taking over the save/error toast. The rest state has its own visible live
+       status inside the dock. -->
+  <p class="sr-only" id="workoutLiveAnnouncer" role="status" aria-live="polite" aria-atomic="true"></p>
+
   <!-- Persistent offline indicator — reassures that logging still works and data
        is saved on-device while the network is down. Hidden while online. -->
   <div id="offlineIndicator" class="offline-indicator" role="status" aria-live="polite" hidden>
@@ -748,11 +753,14 @@
         <button type="button" class="rest-pill__pause" id="restPauseBtn"
                 data-action="rest-pause" aria-pressed="false"
                 aria-label="Pause rest timer" title="Pause rest timer">⏸</button>
-        <span class="rest-pill__clock" id="cockpitTimerClock" role="timer">1:30</span>
+        <span class="rest-pill__readout">
+          <span class="rest-pill__status" id="restTimerStatus" aria-live="polite" aria-atomic="true">Rest</span>
+          <span class="rest-pill__clock" id="cockpitTimerClock" role="timer">1:30</span>
+        </span>
         <div class="rest-pill__actions">
           <button class="rest-adj-btn" data-action="rest-adjust" data-delta="-15" aria-label="Subtract 15 seconds">−15</button>
           <button class="rest-adj-btn" data-action="rest-adjust" data-delta="15" aria-label="Add 15 seconds">+15</button>
-          <button class="rest-skip-btn" data-action="dismiss-rest">Skip</button>
+          <button class="rest-skip-btn" data-action="dismiss-rest" aria-label="Skip">Skip</button>
         </div>
         <div class="rest-progress-track">
           <div class="rest-progress-fill" id="restProgressFill" style="width:100%"></div>

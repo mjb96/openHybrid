@@ -7689,3 +7689,17 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     444.3 s, without retries). The expanded UX1 check passed in 92.3 s.
   - Next: merge the verified corrective PR on owner direction; real Android
     device testing remains outstanding, and UX2 requires its own direction.
+
+### Session log (moved from the live roadmap, 5 December 2026)
+
+- **2026-12-04 — UX2: Today leads Home and a planned strength start is one tap.**
+  - The decision precedes the calendar; safety and live rest keep priority.
+    Quick actions appear before secondary metrics and empty comparisons are
+    honest. Run-only tracking is not auto-started; saved data is not rewritten.
+  - Before/after at 390×844: Start 347px → 205px; quick actions 1063px →
+    598px; fresh strength Start 2 → 1 tap. Focused Home browser gate passes.
+  - Wider preflight exposed the Train/shared-model regression; preserved the
+    Train preview and put a workout-wide Settings entry beside the active rail.
+    Final `npm run preflight` passed, including all 67 browser checks (two
+    successful timeout retries). Next: integration, owner review and the
+    real-device gate before UX3.

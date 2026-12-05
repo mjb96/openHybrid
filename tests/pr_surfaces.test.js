@@ -149,16 +149,36 @@ test('a bodyweight set never claims a PR in the cockpit', () => {
   assert.equal(state.weeks.cur.lifts.mon['Pull-Up'][0].isPR, undefined);
 });
 
-test('turning live PR banners off silences the announcement, not the record', () => {
-  const state = stateWith({ 'Back Squat': [work(100, 5)] }, { 'Back Squat': [work(100, 5)] });
-  state.settings = { livePR: false };
+test('turning live PR alerts off silences the announcement, not the record', () => {
+  const state = stateWith({ 'Trap Bar Deadlift': [work(100, 5)] }, { 'Trap Bar Deadlift': [work(100, 5)] });
+  state.settings = { livePR: false, haptics: false };
   const row = fakeRow();
-  const decision = workout.detectSetPR(row, 'Back Squat', 0, work(110, 5), state, 'cur', 'mon');
+  const decision = workout.detectSetPR(row, 'Trap Bar Deadlift', 0, work(110, 5), state, 'cur', 'mon', { justTicked: true });
   assert.equal(decision?.kind, 'e1rm');
   assert.equal(row.classList.contains('is-pr'), true);
   assert.equal(row.badge.textContent, 'PR');
-  assert.equal(state.weeks.cur.lifts.mon['Back Squat'][0].isPR, true);
-  assert.equal(state.weeks.cur.lifts.mon['Back Squat'][0].prKind, 'e1rm');
+  assert.equal(state.weeks.cur.lifts.mon['Trap Bar Deadlift'][0].isPR, true);
+  assert.equal(state.weeks.cur.lifts.mon['Trap Bar Deadlift'][0].prKind, 'e1rm');
+  assert.equal(document.getElementById('workoutLiveAnnouncer').textContent, '');
+});
+
+test('a live alert is one polite sentence per exercise and kind, never a toast', () => {
+  const state = stateWith({ 'Front Squat': [work(90, 5)] }, { 'Front Squat': [work(100, 5), work(100, 5)] });
+  state.settings = { livePR: true, haptics: false };
+  const first = fakeRow();
+  const second = fakeRow();
+  const announcer = document.getElementById('workoutLiveAnnouncer');
+  announcer.textContent = '';
+
+  workout.detectSetPR(first, 'Front Squat', 0, work(100, 5), state, 'cur', 'mon', { justTicked: true });
+  assert.equal(announcer.textContent, 'New personal record for Front Squat');
+
+  // A same-session repeat still earns its own row evidence, but not a second
+  // interruption. Clearing the region proves the second call did not rewrite it.
+  announcer.textContent = '';
+  workout.detectSetPR(second, 'Front Squat', 1, work(100, 5), state, 'cur', 'mon', { justTicked: true });
+  assert.equal(second.classList.contains('is-pr'), true);
+  assert.equal(announcer.textContent, '');
 });
 
 test('the row template labels a stored hold/carry record', () => {

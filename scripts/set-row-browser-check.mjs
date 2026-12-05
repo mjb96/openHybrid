@@ -384,6 +384,17 @@ try {
         fail(`${tag}: the PR badge reaches the middle of the value field`);
       }
     }
+    const prFeedback = await page.evaluate(() => ({
+      toastShown: !!document.getElementById('sysToast')?.classList.contains('show'),
+      toast: document.getElementById('sysToast')?.textContent?.trim() || '',
+      announcer: document.getElementById('workoutLiveAnnouncer')?.textContent?.trim() || '',
+    }));
+    if (prFeedback.toastShown && /PR|personal record/i.test(prFeedback.toast)) {
+      fail(`${tag}: correcting a completed row raised a PR toast over the logging surface ("${prFeedback.toast}")`);
+    }
+    if (/New personal record/i.test(prFeedback.announcer)) {
+      fail(`${tag}: an edit re-announced a record instead of reserving the announcement for the tick`);
+    }
 
     // ---- plate calculator sheet: real profile, real shortfall --------------
     // Row 2 is deliberately used here: row 1 is the blank row the exercise

@@ -77,6 +77,7 @@ beforeEach(() => {
     cockpitTimerClock: makeNode('cockpitTimerClock'),
     restProgressFill: makeNode('restProgressFill'),
     restPauseBtn: makeNode('restPauseBtn'),
+    restTimerStatus: makeNode('restTimerStatus'),
   };
   storage = makeStorage();
   globalThis.localStorage = /** @type {any} */ (storage);
@@ -127,6 +128,7 @@ test('a running rest restores from its end time', () => {
   assert.equal(nodes.cockpitTimerBar.classList.contains('active'), true);
   assert.equal(nodes.cockpitTimerClock.textContent, '0:42');
   assert.equal(isRestPaused(), false);
+  assert.equal(nodes.restTimerStatus.textContent, 'Rest');
   dismissRestTimer();
 });
 
@@ -140,6 +142,7 @@ test('a paused rest restores paused with exactly the held time', () => {
   assert.equal(isRestPaused(), true);
   assert.equal(nodes.cockpitTimerClock.textContent, '0:35');
   assert.equal(nodes.cockpitTimerBar.classList.contains('rest-paused'), true);
+  assert.equal(nodes.restTimerStatus.textContent, 'Paused');
   dismissRestTimer();
 });
 

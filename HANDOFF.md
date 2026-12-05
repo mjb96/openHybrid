@@ -29,6 +29,23 @@ diff. Use the spec’s acceptance matrix and screenshots to report evidence,
 then take the next item from the canonical queue. The owner authorises each
 merge.
 
+## UX4 implementation addendum
+
+The design handoff merged on 5 December as `332f51c` (PR #471). The approved
+first slice, [UX4 — next set clear during rest](docs/design/ux4-workout-rest.md),
+is implemented on `opencode/ux4-workout-rest` for owner review. It keeps the
+five set columns, checked-row record badges, timer state machine, pause/adjust/
+skip actions and workout data; only presentation and the live-PR announcement
+path change. G5, PL9, IM3 and IM2 remain unstarted.
+
+Evidence for the slice is in
+[docs/screenshots/ux4-workout-rest](docs/screenshots/ux4-workout-rest/README.md):
+before/after renders at 320/390/412 in Light and Studio dark, 200% text,
+paused/completed states and a published 48px bottom inset. The dock clears the
+nav by 8px and the focused next row by 8px, with four measured 44px controls.
+No schema, migration, dependency, network, permission or Android change is
+part of UX4.
+
 ## 1. Read before implementing
 
 Start with [AGENTS.md](AGENTS.md), then its linked product, design, architecture,
@@ -45,7 +62,7 @@ read shim, not a competing brief.
 | Repository | `mjb96/openHybrid`; private GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
 | Production baseline verified in this handoff | `4886f8bcf72ca5c3d4a6b4e803898400ada9cef3` (`4886f8b`), PR [#468](https://github.com/mjb96/openHybrid/pull/468), squash-merged 5 December Sydney. Previous product baseline: `e125ed8` (PR #467). |
 | Last product feature head | `opencode/r-pwa-diag` (`68f1fb8`, squash-merged as `4886f8b`). The earlier UX3 head `94c724f` is also merged; do not cherry-pick either again. |
-| Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review is local on `codex/product-design-review`, based on `a06a7c1`. |
+| Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471), based on `a06a7c1`; UX4 implementation is on `opencode/ux4-workout-rest` for owner review. |
 | Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `4886f8b` the served `sw.js` SHA-256 matched the merged file exactly (`f8ba4c62d9b3…`), `CACHE_NAME` stayed `openhybrid-v122-hf20e064a2a90`, and a fresh Chromium installed the worker, hydrated, then hydrated again on 5/5 offline legacy launches. Root 200, `/index.html` 307 to the root, `www` 301, `manifest.json` 200. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
 | Worktree | The design handoff is on `codex/product-design-review`. At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
@@ -165,7 +182,7 @@ automatic retry and are treated as machine contention, not defects.
 | Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
-| Next UI/feature | Direction accepted in principle. OpenCode follows UX4 → G5 → PL9 → IM3 → IM2 under the existing per-slice approval workflow. |
+| Next UI/feature | UX4 implementation is in owner review on `opencode/ux4-workout-rest`. After merge, continue G5 → PL9 → IM3 → IM2 under the existing per-slice approval workflow. |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 

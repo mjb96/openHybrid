@@ -1641,26 +1641,33 @@ input[type="checkbox"].gym-check:checked ~ .gym-check-icon { opacity: 1; }
 }
 .global-timer-bar.active  { display: flex; }
 
-/* Compact floating rest pill (cockpit + Quick Activity). Deliberately GLOBAL:
-   it sits above the bottom nav so it survives the active card collapsing, which
-   is exactly when the athlete is waiting for it. The pause control keeps the
-   44px target even though the glyph is small. */
+/* Compact rest dock (cockpit + Quick Activity). Deliberately GLOBAL: it sits
+   above the bottom nav so it survives the active card collapsing, which is
+   exactly when the athlete is waiting for it. UX4 docks it on the content
+   gutter instead of floating over the set rows. The four controls keep 44px
+   targets; the pause glyph is small but its button is not. */
 .global-timer-bar.rest-pill {
   position: fixed;
   z-index: 90;
   left: 16px;
   right: 16px;
-  bottom: calc(100px + env(safe-area-inset-bottom, 0px));
-  bottom: calc(100px + var(--safe-bottom));
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(74px + var(--safe-bottom));
   width: auto;
   max-width: 568px;
   margin: 0 auto;
-  padding: 6px 10px 7px;
-  border-radius: 999px;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 4px;
+  container-type: inline-size;
 }
 .rest-pill__pause {
   display: inline-flex;
@@ -1668,27 +1675,83 @@ input[type="checkbox"].gym-check:checked ~ .gym-check-icon { opacity: 1; }
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
-  margin: -6px 0 -6px -6px;
+  margin: 0;
   padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: #a3e635;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--accent-text);
   font: inherit;
   font-size: 1rem;
   cursor: pointer;
 }
 .rest-pill__pause:active { opacity: 0.7; }
 .global-timer-bar.rest-paused .rest-pill__pause { color: var(--color-amber); }
+.rest-pill__readout {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  min-width: 0;
+  margin-inline: 4px;
+}
+.rest-pill__status {
+  color: var(--text-2);
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
 .rest-pill__clock {
-  color: var(--text-white);
-  font-family: monospace;
-  font-size: 1.15rem;
-  font-weight: 800;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 1.125rem;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
-.rest-pill__actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.rest-pill .rest-progress-track { flex-basis: 100%; height: 3px; margin: 0; }
+.rest-pill__actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.rest-pill__actions .rest-adj-btn,
+.rest-pill__actions .rest-skip-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.rest-pill__actions .rest-adj-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.rest-pill__actions .rest-skip-btn {
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--accent-text);
+}
+.rest-pill .rest-progress-track {
+  flex-basis: 100%;
+  width: 100%;
+  height: 3px;
+  margin: 0;
+  border-radius: 2px;
+  background: var(--surface-3);
+}
+.rest-pill .rest-progress-fill { background: var(--accent); border-radius: 2px; }
+.global-timer-bar.rest-warning .rest-pill__status { color: var(--warning-text); }
+.global-timer-bar.rest-done .rest-pill__status { color: var(--success-text); }
+/* When even the minimum-content row cannot fit, the clock keeps the first row
+   with Pause while the three actions take the second. The em-based container
+   query follows enlarged text as well as narrow screens. */
+@container (max-width: 16em) {
+  .rest-pill__actions {
+    flex: 1 0 100%;
+    margin-left: 0;
+  }
+  .rest-pill__actions .rest-adj-btn,
+  .rest-pill__actions .rest-skip-btn { flex: 1 1 0; }
+}
 
 
 /* --- 6g. Analytics & Drill-Down Views --- */
