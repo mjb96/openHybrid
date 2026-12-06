@@ -71,7 +71,7 @@ pre-start, the evidence disclosure, partial, returning, hard-effort and receipt
 states. The same saved workout advanced to its next Monday slot shows the same
 `107.5 kg × 5` and recorded-evidence sentence in Train and the receipt.
 
-Local gates on 7 December 2026: `npm run verify` green (3,424 tests, typecheck,
+Local gates on 7 December 2026: `npm run verify` green (3,425 tests, typecheck,
 precache, guards, smoke); `npm run preflight` green, **67/67** required browser
 checks in 583.0 s at concurrency 3. Two automatic timeout retries passed
 (including `plans-browse-browser-check.mjs`); no check was reported as a pass
