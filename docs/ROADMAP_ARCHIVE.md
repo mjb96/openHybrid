@@ -7692,6 +7692,26 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
 
 ### Session log (moved from the live roadmap, 5 December 2026)
 
+- **2026-12-04 — Studio: carry the selected reference into the actual app.**
+  - A shared appearance layer and semantic action pair replace visual gradients,
+    heavy cards and legacy chrome. Home leads with the workout, a single Start,
+    numbered preview rows, readiness, calendar and secondary actions. Progress,
+    Train, Plans, Settings and the cockpit share the same material and type.
+  - Preserve the existing persistence, workout, module and routing contracts.
+    Full local preflight and contrast audit passed. Owner review before publication.
+  - PR #465's first Linux browser run failed two gates. The 320px/200% Progress
+    focus row let `Endurance` leave the viewport under wider system-font
+    metrics; the row now wraps (`gap: 6px 18px`) and the gate forces a narrow
+    width as well as measuring the real platform. That pass also exposed the
+    period-totals values/labels overlapping the next cell at 200%; the grid
+    now sizes its tracks in `em`, so four cells become two wider pairs, and the
+    gate asserts each value sits inside its own cell. The History gate now waits
+    for the rendered Home decision and boot marker before its one real tap
+    instead of clicking while hydration was still running. A later Linux shard
+    tapped Progress during bootstrap and timed out, so the theme-visibility gate
+    now waits for the same boot marker before driving the tab bar.
+
+
 - **2026-12-04 — UX2: Today leads Home and a planned strength start is one tap.**
   - The decision precedes the calendar; safety and live rest keep priority.
     Quick actions appear before secondary metrics and empty comparisons are

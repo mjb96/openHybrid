@@ -1,6 +1,6 @@
 # G5 — Closed-app rest alerts
 
-**Status** IMPLEMENTED — OWNER REVIEW · **Base** main `2c4ea0a` · **Date** 6 December 2026 (Sydney)
+**Status** MERGED — AUTOMATED VERIFIED · PHYSICAL DEVICE PENDING · **Merged** main `2908479` (PR [#476](https://github.com/mjb96/openHybrid/pull/476)) · **Base** `2c4ea0a` · **Date** 6 December 2026 (Sydney)
 **Owner** OpenCode · **Reviewer** Codex and product owner · **Roadmap** §17.1 G5, §26.9  
 **Scope** Android native rest-timer alerts only. No new training data, network surface,
 analytics or background service.
@@ -259,6 +259,27 @@ No schema migration, dependency, remote service or new app-storage key.
    notification/alarm dumps in the implementation report. Do not claim device
    success from CI. Use the [physical device matrix](g5-android-device-matrix.md).
 
+## Implementation evidence
+
+- Squash-merged as `2908479` (PR #476) from approved head `d44900d`; the merged
+  tree is identical to the approved head.
+- `npm run verify`: PASS — 3,379 Node tests, typecheck, precache/workflow/theme
+  guards and smoke. `npm run preflight`: PASS — all 67 real-browser checks.
+- Android local `testDebugUnitTest lintDebug assembleDebug`: PASS; PR Android
+  verification, Web static, all three browser shards, CodeQL and Cloudflare
+  preview green.
+- Post-merge run `47590658869` passed verify and built signed
+  **versionCode 1534 / versionName 1.0.1534** with the same certificate SHA-256
+  `170ad09e…8a7af0` as versionCode 1530. Both APK and AAB `assets/www` match
+  the merged staged root byte-for-byte outside host-only `.nojekyll`/`.DS_Store`.
+  Production `openhybrid.app` serves `sw.js` SHA-256
+  `a33d79cd…b262956c` and matching `js/timers.js`, `js/notifications.js` and
+  `js/settings/render.js`.
+- **Physical Android verification is NOT RUN.** The owner deferred it until
+  after merge using the signed APK; CI is not device evidence. Use the
+  [physical device matrix](g5-android-device-matrix.md) and record the exact
+  build before claiming release verification.
+
 ## Rollout and rollback
 
 - Native scheduling is additive and capability-gated. If the bridge or permission
@@ -266,8 +287,9 @@ No schema migration, dependency, remote service or new app-storage key.
   path remain.
 - Rollback is removing the capability call and native alarm registration; no
   stored training data or schema is involved.
-- Do not merge until the owner approves the exact-alarm permission decision and
-  the physical-device matrix is scheduled.
+- The owner approved the exact-alarm permission decision and explicitly deferred
+  the physical-device matrix until after merge; that matrix remains the release
+  gate.
 
 ## Owner decision approved
 

@@ -29,7 +29,8 @@ for no-regression checks and bug fixes on existing behavior. See
 | Studio across the app and full Today workout disclosure | PR #465 `4dbef0e`; owner approved direction; full-list disclosure. |
 | PWA install launch/canonical redirect | PR #466 `9a197a4`; owner confirmed installed PWA works; legacy/manifest URLs online/offline tested. |
 | UX3 Studio saved receipt + remove old form animation | PR #467 `e125ed8`; merged after full GitHub gates; real finish/History and enlarged-text tests; 284 old assets retired. See §26.7 and [HANDOFF.md](HANDOFF.md) for release evidence. |
-| Studio design handoff and UX4 implementation | Design review merged as `332f51c` (PR #471); UX4 merged as `c9129d9` (PR #472), deployed to production and release-verified (versionCode 1530, same signing certificate, packaged assets match the merged staged root). G5/PL9/IM3/IM2 remain unstarted. |
+| Studio design handoff and UX4 implementation | Design review merged as `332f51c` (PR #471); UX4 merged as `c9129d9` (PR #472), deployed to production and release-verified (versionCode 1530, same signing certificate, packaged assets match the merged staged root). |
+| G5 closed-app rest alerts | Merged as `2908479` (PR #476), automated-verified and release-built as versionCode 1534 with the same signing certificate; production serves the merged root. **Physical Android delivery verification is outstanding** (owner/device, deferred after merge). PL9 is authorised separately; IM3/IM2 remain unstarted. |
 
 ## In progress / immediate queue
 
@@ -48,14 +49,15 @@ for no-regression checks and bug fixes on existing behavior. See
    permission denial, Health Connect, reminders/cancellation. Record model/OS,
    exact build and pass/fail. Desktop/CI isn't a device result. Prioritise this
    before any release; no simulated success.
-4. **Studio implementation sequence — UX4 delivered.** The design handoff
-   merged as `332f51c` (PR #471); UX4 (foreground rest and next set) merged as
-   `c9129d9` (PR #472), deployed and release-verified. G5 (Android background
-   rest alerts), PL9 (plan editor), IM3 (set effort) and IM2 (muscle volume)
-   remain unstarted. Four standalone design specs, their visual references, and
-   the existing G5 scope are linked in
+4. **Studio implementation sequence — UX4 and G5 delivered.** The design
+   handoff merged as `332f51c` (PR #471); UX4 (foreground rest and next set)
+   merged as `c9129d9` (PR #472), deployed and release-verified. G5 (Android
+   background rest alerts) merged as `2908479` (PR #476), automated-verified and
+   release-built; its physical Android matrix remains owner/device work. PL9
+   (plan editor) is authorised separately; IM3 (set effort) and IM2 (muscle
+   volume) remain unstarted. Four standalone design specs, their visual
+   references, and the G5 scope are linked in
    [canonical §26.9](docs/IMPROVEMENT_ROADMAP.md#269-studio-athlete-review--proposed-slices).
-   G5 starts only after separate owner authorisation.
 
 ## Blocked / decision required
 
@@ -66,8 +68,9 @@ for no-regression checks and bug fixes on existing behavior. See
   permission to ship media.
 - Play Store/public beta and platform expansion: paused until product confidence,
   device evidence and explicit owner release decision. Background rest delivery
-  is part of the separate [G5 item](docs/IMPROVEMENT_ROADMAP.md#171-logging-gaps)
-  with its own Android verification.
+  is implemented in [G5](docs/design/g5-closed-app-rest-alerts.md); its
+  [physical Android matrix](docs/design/g5-android-device-matrix.md) is still
+  not run and remains the device gate.
 - Cloudflare analytics-beacon CSP console noise was observed previously; it is
   host configuration, not an app requirement. If still present, decide with the
   owner to disable injection at the dashboard; never relax strict `script-src`
