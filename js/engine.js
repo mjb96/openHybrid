@@ -4,21 +4,29 @@
 // ==========================================
 import { CONFIG } from './constants.js';
 import { devWarn } from './debug.js';
-import { isCompletedSet, isWarmupSet } from './set-utils.js';
+import { isCompletedSet, isWarmupSet, setModeOf } from './set-utils.js';
 import { canonicalExerciseId, exerciseStatForName, resolveExercise } from './exercises/catalog.js';
-import { getActiveDumbbells, getActiveMachineStack } from './equipment-profiles.js';
+import { getActiveDumbbells, getActiveMachineStack, getActivePlateSetup } from './equipment-profiles.js';
 import {
   EXERCISE_HISTORY_SCOPE,
   exercisePerformanceHistory,
   latestExercisePerformance,
 } from './workout/exercise-history.js';
 import { estimatedE1rm, estimatedE1rmForSet, isE1rmExercise } from './strength/e1rm.js';
-import { daysBetween } from './dates.js';
+import {
+  addDaysISO, daysBetween, formatDayMonthShort, localDayKey, startOfProgramWeek,
+} from './dates.js';
+import { getWeekModifier } from './schema.js';
 import { isJtShedProgram, jtLiftTarget, jtStoredRolesFor } from './programs/jt-shed-model.js';
 import { isShedPplulProgram, shedPplulLiftTarget } from './programs/shed-pplul-model.js';
+import { resolveProgramForState } from './programs/resolve.js';
 import { getCatalogEntry } from './programs/catalog.js';
 import { DEFAULT_PROGRESSION_STYLE, normalizeProgressionStyle } from './programs/progression-style.js';
-import { effortForSet } from './workout/effort.js';
+import { effortForSet, isFailedSet } from './workout/effort.js';
+import { resolvedLoadMode } from './workout/load-mode.js';
+import { normalizeBasis } from './workout/load-basis.js';
+import { heaviestBuildableWithin } from './workout/plates.js';
+import { SET_ENTRY_LIMITS } from './workout/set-entry.js';
 import {
   displayWeightString, fromCanonicalWeight, toCanonicalWeight,
 } from './metrics/weight-unit.js';
@@ -168,10 +176,737 @@ export function repGoalFromTarget(value) {
 }
 
 // ==========================================
-// DIAGNOSTIC ENGINE
+// TI1 — SHARED PROGRESSION EVIDENCE
+//
+// One scoped evaluation of a recorded barbell prescription. Train, the saved
+// receipt and the Home stall check all come through here; the equipment ladder
+// and the final copy stay in this owner. Pure functions take an explicit state
+// so the receipt can freeze its evidence at the workout it is describing.
 // ==========================================
+
+const PROGRESSION_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const PROGRESSION_RETURN_DAYS = 21;
+const PROGRESSION_MISS_MIN_SPAN = 14;
+const PROGRESSION_MISS_MAX_SPAN = 56;
+const PROGRESSION_MISS_SESSIONS = 3;
+
+export const PROGRESSION_REASON = Object.freeze({
+  LOAD_INCREASE: 'load-increase',
+  REP_INCREASE: 'rep-increase',
+  LINEAR_HOLD: 'linear-hold',
+  HARD_EFFORT: 'hard-effort',
+  REPEATED_MISS: 'repeated-miss',
+  NO_INCREMENT: 'no-increment',
+  PARTIAL: 'partial',
+  RETURNING: 'returning',
+  UNSUPPORTED: 'unsupported',
+  ERROR: 'error',
+});
+
+function progressionNumber(value) {
+  if (value == null || Array.isArray(value) || typeof value === 'boolean') return null;
+  if (typeof value === 'string' && value.trim() === '') return null;
+  try {
+    const n = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+function progressionInteger(value) {
+  const n = progressionNumber(value);
+  return n != null && Number.isInteger(n) ? n : null;
+}
+
+/**
+ * The one numeric reading of a prescribed rep target. Fixed integers and
+ * strictly increasing ranges only; prose, AMRAP, per-side and holds return null.
+ * @param {unknown} value
+ * @returns {{low:number, high:number}|null}
+ */
+export function progressionRepRange(value) {
+  if (typeof value === 'number') {
+    return Number.isInteger(value) && value > 0 ? { low: value, high: value } : null;
+  }
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  if (/^\d+$/.test(raw)) {
+    const fixed = Number(raw);
+    return fixed > 0 ? { low: fixed, high: fixed } : null;
+  }
+  const range = raw.match(/^(\d+)\s*[-–—]\s*(\d+)$/);
+  if (!range) return null;
+  const low = Number(range[1]);
+  const high = Number(range[2]);
+  return low > 0 && high > low ? { low, high } : null;
+}
+
+function isPlannedDeloadLabel(label) {
+  const value = String(label || '').trim();
+  if (/^deload\s+if\b/i.test(value)) return false;
+  return /^deload\b/i.test(value);
+}
+
+function progressionOrigin(week, day, exerciseName) {
+  return week?.liftMeta?.[day]?.[exerciseName]?.origin || null;
+}
+
+/** The raw stored rows + lifecycle for one history occurrence. */
+function progressionRawOccurrence(state, row) {
+  if (!row || !row.date) return { ok: false, reason: PROGRESSION_REASON.UNSUPPORTED };
+  if (Array.isArray(row.storedExerciseNames) && row.storedExerciseNames.length !== 1) {
+    return { ok: false, reason: PROGRESSION_REASON.UNSUPPORTED };
+  }
+  const week = state?.weeks?.[row.weekKey];
+  const name = row.storedExerciseNames?.[0];
+  if (!week || !name) return { ok: false, reason: PROGRESSION_REASON.UNSUPPORTED };
+  const sets = week.lifts?.[row.day]?.[name];
+  if (!Array.isArray(sets)) return { ok: false, reason: PROGRESSION_REASON.UNSUPPORTED };
+  return {
+    ok: true,
+    week,
+    name,
+    sets,
+    meta: week.liftMeta?.[row.day]?.[name] || null,
+    status: week.sessionStatus?.[row.day] || null,
+  };
+}
+
+/**
+ * One set's explicit effort, with the IM3 validation but a stricter failure
+ * conflict rule. A failure flag that contradicts an explicit RIR above 1 is not
+ * a standalone failure; the set contributes neither a rating nor a hold.
+ */
+function progressionEffortReading(set) {
+  const source = set && typeof set === 'object' && !Array.isArray(set) ? set : {};
+  const failed = isFailedSet(source);
+  const hasDirect = Object.prototype.hasOwnProperty.call(source, 'rir')
+    && source.rir != null && source.rir !== '' && !Array.isArray(source.rir)
+    && typeof source.rir !== 'boolean';
+  const direct = progressionNumber(source.rir);
+  if (hasDirect) {
+    if (direct == null || direct < 0 || direct > 10) {
+      return { rated: false, rir: null, failure: false };
+    }
+    const rpe = progressionNumber(source.rpe);
+    if (rpe != null && rpe >= 0 && rpe <= 10) {
+      const fromRpe = Math.round((10 - rpe) * 100) / 100;
+      if (Math.abs(direct - fromRpe) > 0.5) {
+        return { rated: false, rir: null, failure: false };
+      }
+    }
+    if (failed && direct > 1) return { rated: false, rir: null, failure: false };
+    return { rated: true, rir: direct, failure: failed };
+  }
+  const rpe = progressionNumber(source.rpe);
+  if (rpe == null) return { rated: false, rir: null, failure: failed };
+  if (rpe < 0 || rpe > 10) return { rated: false, rir: null, failure: false };
+  const rir = Math.round((10 - rpe) * 100) / 100;
+  if (failed && rir > 1) return { rated: false, rir: null, failure: false };
+  return { rated: true, rir, failure: failed };
+}
+
+/**
+ * The shared hard-effort rule. A valid failure flag, or at least two valid
+ * ratings with at least half of working rows rated and at least two (and half of
+ * rated sets) at RIR <= 1. Missing effort never blocks a clean prescription.
+ */
+function progressionEffortSignal(sets) {
+  let rated = 0;
+  let lowRir = 0;
+  let failure = false;
+  for (const set of sets) {
+    const reading = progressionEffortReading(set);
+    if (reading.failure) failure = true;
+    if (reading.rated) {
+      rated += 1;
+      if (reading.rir <= 1) lowRir += 1;
+    }
+  }
+  const working = sets.length;
+  const ratedHalf = rated >= Math.ceil(working / 2);
+  const lowHalf = lowRir >= 2 && lowRir >= Math.ceil(rated / 2);
+  const hard = failure || (rated >= 2 && ratedHalf && lowHalf);
+  return {
+    hard,
+    failure,
+    rated,
+    lowRir,
+    working,
+    reason: failure ? 'a set marked as failure' : `${lowRir} sets with 1 or fewer reps left`,
+  };
+}
+
+/**
+ * Read one occurrence against the destination. Every required row must be
+ * present, completed, uniformly loaded/weighted, carry the same numeric `tr`
+ * matching the destination ceiling, and share one stored exercise entry.
+ * Returns a suppressed result instead of skipping a recent mismatch.
+ */
+function progressionOccurrence(state, row, destination) {
+  const raw = progressionRawOccurrence(state, row);
+  if (!raw.ok) return { ok: false, reason: raw.reason };
+  if (raw.status !== 'finished') return { ok: false, reason: PROGRESSION_REASON.PARTIAL };
+  if (progressionOrigin(raw.week, row.day, raw.name)) {
+    return { ok: false, reason: PROGRESSION_REASON.UNSUPPORTED };
+  }
+  const workingRows = raw.sets.filter((set) => !isWarmupSet(set));
+  if (!workingRows.length) return { ok: false, reason: PROGRESSION_REASON.PARTIAL };
+  const stampedPlanned = progressionInteger(raw.meta?.plannedSets);
+  const planned = stampedPlanned == null ? workingRows.length : stampedPlanned;
+  if (planned !== destination.sets || workingRows.length !== destination.sets) {
+    return { ok: false, reason: PROGRESSION_REASON.PARTIAL };
+  }
+  let weight = null;
+  let basis = null;
+  const reps = [];
+  for (const set of workingRows) {
+    if (!isCompletedSet(set)) return { ok: false, reason: PROGRESSION_REASON.PARTIAL };
+    if (set?.role) return { ok: false, reason: PROGRESSION_REASON.UNSUPPORTED };
+    if (setModeOf(set) !== 'reps') return { ok: false, reason: PROGRESSION_REASON.UNSUPPORTED };
+    if (resolvedLoadMode(set, destination.exerciseName) !== 'weighted') {
+      return { ok: false, reason: PROGRESSION_REASON.UNSUPPORTED };
+    }
+    const w = progressionNumber(set?.w);
+    const r = progressionInteger(set?.r);
+    const tr = progressionNumber(set?.tr);
+    if (w == null || w <= 0 || r == null || r <= 0) {
+      return { ok: false, reason: PROGRESSION_REASON.PARTIAL };
+    }
+    if (tr == null || tr !== destination.high) {
+      return { ok: false, reason: PROGRESSION_REASON.UNSUPPORTED };
+    }
+    const rowBasis = normalizeBasis(set?.basis);
+    if (weight == null) {
+      weight = w;
+      basis = rowBasis;
+    } else if (weight !== w || basis !== rowBasis) {
+      return { ok: false, reason: PROGRESSION_REASON.UNSUPPORTED };
+    }
+    reps.push(r);
+  }
+  return {
+    ok: true,
+    row,
+    raw,
+    weight,
+    basis,
+    reps,
+    minimum: Math.min(...reps),
+    count: reps.length,
+    effort: progressionEffortSignal(workingRows),
+  };
+}
+
+function progressionDateGroups(rows) {
+  const groups = [];
+  for (const row of rows) {
+    const last = groups[groups.length - 1];
+    if (last && last.date === row.date) last.rows.push(row);
+    else groups.push({ date: row.date, rows: [row] });
+  }
+  return groups;
+}
+
+/**
+ * Resolve a same-date group. An exact activity identity wins when the caller is
+ * describing that saved workout; otherwise a single row, or one unambiguous
+ * persisted start timestamp, is required. An ambiguous day is excluded.
+ */
+function progressionPickRow(group, exactActivity) {
+  if (!group) return { row: null, ambiguous: false, exact: false };
+  if (exactActivity) {
+    const exact = group.rows.find((row) => row.weekKey === exactActivity.weekKey && row.day === exactActivity.day);
+    if (exact) return { row: exact, ambiguous: group.rows.length > 1, exact: true };
+  }
+  if (group.rows.length === 1) return { row: group.rows[0], ambiguous: false, exact: false };
+  const timestamps = group.rows.map((row) => progressionNumber(row.sessionTimestamp));
+  if (timestamps.every((value) => value != null)) {
+    const newest = Math.max(...timestamps);
+    const top = group.rows.filter((row, index) => timestamps[index] === newest);
+    if (top.length === 1) return { row: top[0], ambiguous: false, exact: false };
+  }
+  return { row: null, ambiguous: true, exact: false };
+}
+
+function progressionEvidence(row, occurrence, extra = {}) {
+  if (!row) return null;
+  return {
+    activityId: row.activityId || null,
+    date: row.date || null,
+    weekKey: row.weekKey,
+    day: row.day,
+    weight: occurrence?.weight ?? null,
+    reps: occurrence?.reps ? [...occurrence.reps] : [],
+    threshold: occurrence?.raw ? progressionInteger(row.workingSets?.[0]?.tr) : null,
+    count: occurrence?.count ?? 0,
+    minimum: occurrence?.minimum ?? null,
+    ...extra,
+  };
+}
+
+function progressionWithDisplay(decision, unit) {
+  if (decision.weight == null) return decision;
+  return {
+    ...decision,
+    displayWeightText: Number(displayWeightString(decision.weight, unit)),
+  };
+}
+
+/**
+ * The repeated-miss rule. The three latest DATE groups must each be an explicit
+ * complete occurrence at the same ceiling, within 14–56 days, and the latest
+ * estimated 1RM must not exceed the best of the first two by more than 1%.
+ * @returns {null|{row:any, occurrence:any}}
+ */
+function progressionRepeatedMiss(state, rows, destination, exactActivity) {
+  const groups = progressionDateGroups(rows);
+  if (groups.length < PROGRESSION_MISS_SESSIONS) return null;
+  const picked = [];
+  for (let i = 0; i < PROGRESSION_MISS_SESSIONS; i++) {
+    const pick = progressionPickRow(groups[i], i === 0 ? exactActivity : null);
+    if (!pick.row || pick.ambiguous) return null;
+    const occurrence = progressionOccurrence(state, pick.row, destination);
+    if (!occurrence.ok) return null;
+    if (occurrence.minimum >= destination.high) return null;
+    if (!(progressionNumber(pick.row.e1rm) > 0)) return null;
+    picked.push({ row: pick.row, occurrence });
+  }
+  const span = daysBetween(picked[2].row.date, picked[0].row.date);
+  if (span == null || span < PROGRESSION_MISS_MIN_SPAN || span > PROGRESSION_MISS_MAX_SPAN) return null;
+  const previousBest = Math.max(
+    progressionNumber(picked[1].row.e1rm) || 0,
+    progressionNumber(picked[2].row.e1rm) || 0,
+  );
+  const latest = progressionNumber(picked[0].row.e1rm) || 0;
+  if (latest > previousBest * 1.01) return null;
+  return picked[0];
+}
+
+function progressionReasonFor(decision, unit) {
+  const show = (kg) => displayWeightString(kg, unit);
+  const date = decision.evidence?.date ? formatDayMonthShort(decision.evidence.date) : '';
+  switch (decision.reasonCode) {
+    case PROGRESSION_REASON.LOAD_INCREASE:
+      return `You reached ${decision.evidence.threshold} reps on all ${decision.evidence.count} sets at ${show(decision.evidence.weight)} ${unit} on ${date}.`;
+    case PROGRESSION_REASON.REP_INCREASE:
+      return `Your lowest set was ${decision.evidence.minimum} reps at this weight. Aim for ${decision.reps} next time.`;
+    case PROGRESSION_REASON.LINEAR_HOLD:
+      return `Keep the weight and aim for ${decision.evidence.threshold} reps on each set.`;
+    case PROGRESSION_REASON.HARD_EFFORT:
+      return `Your last session included ${decision.evidence.effortReason}. Keep the weight and repeat the target.`;
+    case PROGRESSION_REASON.REPEATED_MISS:
+      return `You missed ${decision.evidence.threshold} reps in ${PROGRESSION_MISS_SESSIONS} comparable sessions. Review those sets before adding weight.`;
+    case PROGRESSION_REASON.NO_INCREMENT:
+      return `Your equipment has no available increase within ${decision.evidence.step} ${unit}. Keep the weight.`;
+    case PROGRESSION_REASON.PARTIAL:
+      return 'The last workout has no complete matching prescription. Use the plan or choose your load.';
+    case PROGRESSION_REASON.RETURNING:
+      return `Your last comparable workout was ${decision.evidence.days} days ago. Choose your starting load today.`;
+    case PROGRESSION_REASON.ERROR:
+      return 'Suggestion unavailable. Your workout is ready to log.';
+    default:
+      return 'Previous results are available for reference.';
+  }
+}
+
+/**
+ * Evaluate one destination against the recorded occurrences supplied by the
+ * caller (already activation/program/day scoped and ordered newest first).
+ *
+ * @param {any} state
+ * @param {any} destination
+ * @param {{occurrences?:any[], exactActivity?:{weekKey:string,day:string}|null}} [options]
+ * @returns {any}
+ */
+export function evaluateProgressionDecision(state, destination, options = {}) {
+  const unit = destination?.unit === 'lbs' ? 'lbs' : 'kg';
+  const style = normalizeProgressionStyle(destination?.style || DEFAULT_PROGRESSION_STYLE);
+  const increment = progressionNumber(destination?.increment) > 0
+    ? Number(destination.increment)
+    : (CONFIG.weightIncrement || 2.5);
+  const rows = Array.isArray(options.occurrences) ? options.occurrences : [];
+  const base = {
+    action: 'baseline',
+    weight: null,
+    reps: null,
+    reason: '',
+    reasonCode: PROGRESSION_REASON.UNSUPPORTED,
+    evidence: null,
+    isStalled: false,
+    style,
+    destination,
+  };
+  if (!destination || !(destination.high > 0) || !(destination.low > 0) || !(destination.sets > 0)) {
+    return { ...base, reason: progressionReasonFor(base, unit) };
+  }
+  const destinationDate = localDayKey(destination.date);
+  if (!destinationDate) return { ...base, reason: progressionReasonFor(base, unit) };
+
+  const latestGroup = progressionDateGroups(rows)[0] || null;
+  const latestPick = progressionPickRow(latestGroup, options.exactActivity || null);
+  if (!latestPick.row) {
+    if (latestPick.ambiguous) {
+      return { ...base, reasonCode: PROGRESSION_REASON.UNSUPPORTED, reason: progressionReasonFor(base, unit) };
+    }
+    return { ...base, reason: '' };
+  }
+  const latestRow = latestPick.row;
+  const age = daysBetween(latestRow.date, destinationDate);
+  if (age == null || age <= 0) {
+    return { ...base, reason: progressionReasonFor(base, unit) };
+  }
+  if (age > PROGRESSION_RETURN_DAYS) {
+    const returning = {
+      ...base,
+      reasonCode: PROGRESSION_REASON.RETURNING,
+      evidence: { date: latestRow.date, days: age, activityId: latestRow.activityId || null },
+    };
+    return progressionWithDisplay({ ...returning, reason: progressionReasonFor(returning, unit) }, unit);
+  }
+  if (latestPick.ambiguous && !latestPick.exact) {
+    return { ...base, reasonCode: PROGRESSION_REASON.UNSUPPORTED, reason: progressionReasonFor(base, unit) };
+  }
+  const occurrence = progressionOccurrence(state, latestRow, destination);
+  if (!occurrence.ok) {
+    const incomplete = {
+      ...base,
+      reasonCode: occurrence.reason === PROGRESSION_REASON.UNSUPPORTED
+        ? PROGRESSION_REASON.UNSUPPORTED : PROGRESSION_REASON.PARTIAL,
+      evidence: { date: latestRow.date, activityId: latestRow.activityId || null },
+    };
+    return progressionWithDisplay({ ...incomplete, reason: progressionReasonFor(incomplete, unit) }, unit);
+  }
+
+  const W = occurrence.weight;
+  const high = destination.high;
+  const low = destination.low;
+  const m = occurrence.minimum;
+  const evidence = progressionEvidence(latestRow, occurrence, {
+    threshold: high,
+    count: occurrence.count,
+    minimum: m,
+    effort: occurrence.effort,
+  });
+
+  const repeated = progressionRepeatedMiss(state, rows, destination, options.exactActivity || null);
+  if (repeated) {
+    const decision = {
+      ...base,
+      action: 'hold',
+      weight: W,
+      reps: high,
+      reasonCode: PROGRESSION_REASON.REPEATED_MISS,
+      isStalled: true,
+      evidence: {
+        ...progressionEvidence(repeated.row, repeated.occurrence, { threshold: high }),
+        sessions: PROGRESSION_MISS_SESSIONS,
+      },
+    };
+    return progressionWithDisplay({ ...decision, reason: progressionReasonFor(decision, unit) }, unit);
+  }
+
+  if (occurrence.effort.hard) {
+    const holdReps = m >= high ? high : m;
+    const decision = {
+      ...base,
+      action: 'hold',
+      weight: W,
+      reps: holdReps,
+      reasonCode: PROGRESSION_REASON.HARD_EFFORT,
+      evidence: {
+        ...evidence,
+        effortReason: occurrence.effort.reason,
+        rated: occurrence.effort.rated,
+        lowRir: occurrence.effort.lowRir,
+      },
+    };
+    return progressionWithDisplay({ ...decision, reason: progressionReasonFor(decision, unit) }, unit);
+  }
+
+  let styleDecision;
+  try {
+    styleDecision = suggestProgression(occurrence.raw.sets.filter((set) => !isWarmupSet(set)), high, {
+      increment,
+      weightGoal: 'maintain',
+      stalled: false,
+      fatigued: false,
+      hardRpe: Infinity,
+      style,
+      unit,
+      show: (kg) => displayWeightString(kg, unit),
+    });
+  } catch {
+    const error = { ...base, reasonCode: PROGRESSION_REASON.ERROR };
+    return progressionWithDisplay({ ...error, reason: progressionReasonFor(error, unit) }, unit);
+  }
+
+  if (styleDecision.action === 'load-up') {
+    const displayCurrent = fromCanonicalWeight(W, unit) || 0;
+    const displayCeiling = fromCanonicalWeight(W + increment, unit) || 0;
+    const setup = getActivePlateSetup(state, unit);
+    const candidateDisplay = heaviestBuildableWithin(displayCurrent, displayCeiling, setup);
+    const candidate = candidateDisplay == null ? null : toCanonicalWeight(candidateDisplay, unit);
+    const represented = candidate != null
+      && Number.isFinite(candidate)
+      && candidate > W
+      && candidate <= W + increment + 1e-9
+      && displayWeightString(candidate, unit) !== displayWeightString(W, unit);
+    if (!represented) {
+      const decision = {
+        ...base,
+        action: 'hold',
+        weight: W,
+        reps: high,
+        reasonCode: PROGRESSION_REASON.NO_INCREMENT,
+        evidence: { ...evidence, step: displayWeightString(increment, unit) },
+      };
+      return progressionWithDisplay({ ...decision, reason: progressionReasonFor(decision, unit) }, unit);
+    }
+    const reps = style === 'linear' ? high : low;
+    if (!(reps >= 1 && reps <= SET_ENTRY_LIMITS.maxReps)) {
+      const decision = { ...base, reasonCode: PROGRESSION_REASON.UNSUPPORTED, evidence };
+      return progressionWithDisplay({ ...decision, reason: progressionReasonFor(decision, unit) }, unit);
+    }
+    const decision = {
+      ...base,
+      action: 'load-up',
+      weight: candidate,
+      reps,
+      reasonCode: PROGRESSION_REASON.LOAD_INCREASE,
+      evidence,
+    };
+    return progressionWithDisplay({ ...decision, reason: progressionReasonFor(decision, unit) }, unit);
+  }
+
+  if (styleDecision.action === 'rep-up') {
+    let reps;
+    if (style === 'rep-first' && m >= high) {
+      reps = Math.min(high + 2, m + 1);
+    } else if (m < high) {
+      reps = destination.low === destination.high
+        ? Math.min(high, m + 1)
+        : Math.min(high, Math.max(low, m + 1));
+    } else {
+      reps = Math.min(high, m + 1);
+    }
+    if (!Number.isInteger(reps) || reps < 1 || reps > SET_ENTRY_LIMITS.maxReps) {
+      const decision = { ...base, reasonCode: PROGRESSION_REASON.UNSUPPORTED, evidence };
+      return progressionWithDisplay({ ...decision, reason: progressionReasonFor(decision, unit) }, unit);
+    }
+    const decision = {
+      ...base,
+      action: 'rep-up',
+      weight: W,
+      reps,
+      reasonCode: PROGRESSION_REASON.REP_INCREASE,
+      evidence,
+    };
+    return progressionWithDisplay({ ...decision, reason: progressionReasonFor(decision, unit) }, unit);
+  }
+
+  if (styleDecision.action === 'hold') {
+    const decision = {
+      ...base,
+      action: 'hold',
+      weight: W,
+      reps: high,
+      reasonCode: PROGRESSION_REASON.LINEAR_HOLD,
+      evidence,
+    };
+    return progressionWithDisplay({ ...decision, reason: progressionReasonFor(decision, unit) }, unit);
+  }
+
+  return { ...base, evidence, reason: '' };
+}
+
+/**
+ * Resolve the next matching planned slot after a saved workout. Only the same
+ * weekday slot, the same activation/program and the plan's own horizon qualify.
+ * The returned date honours the moved-day schedule and any stored next-week
+ * stamp, without creating a week or writing state.
+ *
+ * @param {any} state
+ * @param {{weekKey:string|number, day:string, exerciseName:string, date:string, program:any, programId?:string, activationId?:string, unit?:string, increment?:number}} input
+ * @returns {any|null}
+ */
+export function resolveNextProgressionSlot(state, input) {
+  const weekNumber = progressionInteger(input?.weekKey);
+  const day = String(input?.day || '');
+  const exerciseName = String(input?.exerciseName || '');
+  const date = localDayKey(input?.date);
+  const program = input?.program;
+  if (weekNumber == null || weekNumber < 1 || !PROGRESSION_DAYS.includes(day) || !exerciseName || !date || !program) return null;
+  const duration = progressionInteger(program.totalWeeks ?? program.durationWeeks);
+  if (duration == null || duration < 1 || weekNumber + 1 > duration) return null;
+  const nextWeekKey = String(weekNumber + 1);
+  const activationId = input.activationId || null;
+  const programId = input.programId || null;
+  const blueprint = program.days?.[day];
+  if (!Array.isArray(blueprint?.lifts) || !blueprint.lifts.includes(exerciseName)) return null;
+  const modifier = getWeekModifier(program, nextWeekKey);
+  if (isPlannedDeloadLabel(modifier?.intensityLabel)) return null;
+  const target = liftTarget(blueprint.desc, exerciseName, modifier, {
+    program, week: nextWeekKey, dayKey: day,
+  });
+  const range = progressionRepRange(target?.reps);
+  const sets = progressionInteger(target?.sets);
+  if (!range || sets == null || sets < 1) return null;
+
+  // A stored next week in the same run is the strongest evidence of the actual
+  // scheduled day. Archived runs keep their own namespaced keys.
+  const storedKeys = Object.keys(state?.weeks || {}).filter((key) => {
+    if (key === nextWeekKey && state.weeks[key]?.activationId === activationId) return true;
+    if (!activationId) return false;
+    return key.startsWith(`arch:${activationId}:${nextWeekKey}`);
+  });
+  const stored = storedKeys.length ? state.weeks[storedKeys[0]] : null;
+  const weekStart = startOfProgramWeek(date);
+  const nextWeekStart = weekStart ? addDaysISO(weekStart, 7) : null;
+  const moved = nextWeekStart ? localDayKey(state?.weekSchedule?.[nextWeekStart]?.[day]) : null;
+  let scheduled = moved || localDayKey(stored?.dates?.[day]);
+  if (!scheduled && nextWeekStart) {
+    const dayIndex = PROGRESSION_DAYS.indexOf(day);
+    scheduled = dayIndex >= 0 ? addDaysISO(nextWeekStart, dayIndex) : null;
+  }
+  if (!scheduled || scheduled <= date) return null;
+  return {
+    weekKey: nextWeekKey,
+    day,
+    exerciseName,
+    date: scheduled,
+    sets,
+    low: range.low,
+    high: range.high,
+    style: normalizeProgressionStyle(program.progressionStyle),
+    unit: input?.unit,
+    increment: input?.increment,
+    programId: programId || stored?.programId || null,
+    activationId: activationId || stored?.activationId || null,
+  };
+}
+
+
+// ==========================================
+// TI1 DIAGNOSTIC ADAPTER
+//
+// Only catalogue-confirmed barbell work inside a resolved programme day takes
+// the strict route. Everything else keeps its previous behaviour: J&T/Shed and
+// other authored models, dumbbells, machines, bodyweight and one-off sessions.
+// A barbell prescription that cannot be evaluated is suppressed with honest
+// copy rather than falling back to a generic historical recommendation.
+// ==========================================
+function computeTi1Diagnostic(appState, currentWeekString, dayKey, liftName, opts) {
+  // The strict path is entered only by a caller that has resolved the programme
+  // and destination (the cockpit). Home/stall analytics keep their existing
+  // bounded stall reading and legacy callers are unchanged.
+  if (!opts?.program) return null;
+  const program = opts.program;
+  const exercise = resolveExercise(liftName);
+  if (!exercise?.equipment?.includes('barbell')) return null;
+  if (isJtShedProgram(program) || isShedPplulProgram(program)) return null;
+  const blueprint = program.days?.[dayKey];
+  if (!blueprint || !Array.isArray(blueprint.lifts)) return null;
+
+  const currentWeek = appState.weeks?.[String(currentWeekString)];
+  const activationId = currentWeek?.activationId || appState.activeActivationId;
+  if (!activationId) return null;
+  const currentUnit = appState.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg';
+  const modifier = getWeekModifier(program, currentWeekString);
+  const target = opts.target || liftTarget(blueprint.desc, liftName, modifier, {
+    program, week: currentWeekString, dayKey,
+  });
+  const range = progressionRepRange(target?.reps);
+  const sets = progressionInteger(target?.sets);
+  const destinationDate = localDayKey(opts.date)
+    || localDayKey(currentWeek?.dates?.[dayKey])
+    || localDayKey(new Date());
+  const programId = currentWeek?.programId || appState.activeProgramId || null;
+
+  /** @type {any} */
+  const base = {
+    suggestedWeight: '', suggestedReps: '', isStalled: false, isFatigueOverload: false,
+    message: '', progression: null, focusNote: '', reasonInFocus: true, ti1Decision: null,
+  };
+
+  const scoped = exercisePerformanceHistory(appState, liftName, {
+    scope: EXERCISE_HISTORY_SCOPE.ACTIVATION,
+    activationId,
+    days: [dayKey],
+    exclude: { weekKey: currentWeekString, day: dayKey },
+  });
+  const scopedRows = scoped.filter((row) => row.programId === programId);
+  const latestContext = scopedRows[0];
+  if (latestContext) {
+    base.suggestedWeight = latestContext.weight
+      ? Number(displayWeightString(latestContext.weight, currentUnit)) : '';
+    base.suggestedReps = latestContext.reps || '';
+  }
+
+  const authored = blueprint.lifts.includes(liftName);
+  const origin = progressionOrigin(currentWeek, dayKey, liftName);
+  const roleRows = Array.isArray(currentWeek?.lifts?.[dayKey]?.[liftName])
+    && currentWeek.lifts[dayKey][liftName].some((set) => set?.role);
+  const barbellUnavailable = appState.settings?.equipment?.barbell === false;
+  if (!authored || !range || sets == null || sets < 1
+    || isPlannedDeloadLabel(modifier?.intensityLabel)
+    || origin || roleRows || barbellUnavailable) {
+    return { ...base, focusNote: 'Previous results are available for reference.' };
+  }
+
+  const destination = {
+    weekKey: currentWeekString,
+    day: dayKey,
+    exerciseName: liftName,
+    sets,
+    low: range.low,
+    high: range.high,
+    date: destinationDate,
+    style: normalizeProgressionStyle(opts.progressionStyle || program.progressionStyle),
+    unit: currentUnit,
+    increment: appState.settings?.progressionIncrement,
+    programId,
+    activationId,
+  };
+  const occurrences = destinationDate
+    ? scopedRows.filter((row) => row.date && row.date < destinationDate)
+    : [];
+  const decision = evaluateProgressionDecision(appState, destination, { occurrences });
+  const actionable = ['load-up', 'rep-up', 'hold'].includes(decision.action) && decision.weight != null;
+  if (actionable) {
+    const display = Number(displayWeightString(decision.weight, currentUnit));
+    base.progression = {
+      action: decision.action,
+      weight: display,
+      reps: decision.reps,
+      rationale: decision.reason,
+      reason: decision.reason,
+      reasonCode: decision.reasonCode,
+      evidence: decision.evidence,
+    };
+    base.suggestedWeight = display;
+    base.suggestedReps = decision.reps;
+  } else {
+    base.focusNote = decision.reason || '';
+  }
+  if (decision.isStalled) {
+    base.isStalled = true;
+    base.message = decision.reason;
+  }
+  base.ti1Decision = decision;
+  return base;
+}
+
+/**
+ * @param {string|number} currentWeekString
+ * @param {string} dayKey
+ * @param {string} liftName
+ * @param {number} [repTarget]
+ * @param {any} [opts]
+ */
 export function computeDiagnosticForLift(currentWeekString, dayKey, liftName, repTarget = 0, opts = {}) {
-  /** @type {{ suggestedWeight: string|number, suggestedReps: string|number, isStalled: boolean, isFatigueOverload: boolean, message: string, progression: null | { action: string, weight: number|'', reps: number|'', rationale: string } }} */
+  /** @type {{ suggestedWeight: string|number, suggestedReps: string|number, isStalled: boolean, isFatigueOverload: boolean, message: string, progression: null | { action: string, weight: number|'', reps: number|'', rationale: string }, focusNote?: string, reasonInFocus?: boolean, ti1Decision?: any }} */
   let result = { suggestedWeight: '', suggestedReps: '', isStalled: false, isFatigueOverload: false, message: '', progression: null };
   
   if (!_getState || !_getDays) {
@@ -181,6 +916,10 @@ export function computeDiagnosticForLift(currentWeekString, dayKey, liftName, re
   
   const appState = _getState();
   if (!appState?.weeks) return result;
+
+  const ti1 = computeTi1Diagnostic(appState, currentWeekString, dayKey, liftName, opts);
+  if (ti1) return ti1;
+
 
   // Progression is active-program state, not global exercise history. A program
   // switch/restart mints a new activation and archives the old numeric weeks;

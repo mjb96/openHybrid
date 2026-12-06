@@ -15,10 +15,10 @@ test('a current-activation progression becomes an exercise-wide suggested load',
     unit: 'kg',
   });
   assert.equal(focus?.kind, 'suggestion');
-  assert.equal(focus?.kicker, 'Suggested load');
-  assert.equal(focus?.value, '85kg × 5 reps');
+  assert.equal(focus?.kicker, 'Suggested next set');
+  assert.equal(focus?.value, '85 kg × 5');
   assert.equal(focus?.action, 'apply-suggested-load');
-  assert.equal(focus?.actionLabel, 'Use 85kg');
+  assert.equal(focus?.actionLabel, 'Use 85 kg');
   assert.equal(focus?.weight, 85);
   assert.equal(focus?.reps, 5);
   assert.match(focus?.why || '', /2.5 kg more/);
@@ -32,8 +32,8 @@ test('a current-activation progression outranks a conflicting plan starting load
     unit: 'kg',
   });
   assert.equal(focus?.kind, 'suggestion');
-  assert.equal(focus?.value, '85kg × 5 reps');
-  assert.equal(focus?.actionLabel, 'Use 85kg');
+  assert.equal(focus?.value, '85 kg × 5');
+  assert.equal(focus?.actionLabel, 'Use 85 kg');
 });
 
 test('an explicit current-plan starting load outranks conflicting history', () => {
@@ -43,8 +43,8 @@ test('an explicit current-plan starting load outranks conflicting history', () =
     unit: 'kg',
   });
   assert.equal(focus?.kind, 'target');
-  assert.equal(focus?.value, '60kg × 8 reps');
-  assert.equal(focus?.actionLabel, 'Use 60kg');
+  assert.equal(focus?.value, '60 kg × 8');
+  assert.equal(focus?.actionLabel, 'Use 60 kg');
   assert.doesNotMatch(focus?.why || '', /progress/i);
 });
 
@@ -54,7 +54,7 @@ test('history is the explicit last resort, with a visible copy action', () => {
     unit: 'kg',
   });
   assert.equal(focus?.kind, 'previous');
-  assert.equal(focus?.value, '100kg × 5 · 3 sets');
+  assert.equal(focus?.value, '100 kg × 5 · 3 sets');
   assert.equal(focus?.action, 'use-previous-values');
   assert.equal(focus?.actionLabel, 'Use last weights');
   assert.equal(focus?.weight, null, 'copying previous is not a calculated load');
@@ -62,9 +62,9 @@ test('history is the explicit last resort, with a visible copy action', () => {
 
 test('converts canonical previous and plan weights to the athlete unit', () => {
   const previous = buildExerciseFocus({ previous: { weight: 100, reps: 5, sets: 1 }, unit: 'lbs' });
-  assert.equal(previous?.value, '220.5lbs × 5');
+  assert.equal(previous?.value, '220.5 lbs × 5');
   const target = buildExerciseFocus({ target: { weight: 60, reps: 8 }, unit: 'lbs' });
-  assert.equal(target?.value, '132.3lbs × 8 reps');
+  assert.equal(target?.value, '132.3 lbs × 8');
 });
 
 test('nothing honest to say produces no block', () => {

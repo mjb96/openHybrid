@@ -196,8 +196,9 @@ function exerciseFocusHTML({ focus, safeLiftName }) {
 }
 
 export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, weightUnit = 'kg', weightColumnLabel = 'Reps', focus, hasTechnique = false, progress = null }) {
-  const stalledBadge = diagnostic.isStalled ? `<span class="badge-stall-indicator">PROGRESS CHECK</span>` : '';
-  const targetStyle  = diagnostic.isStalled ? 'color: var(--color-amber); font-weight: 800;' : '';
+  const foldedIntoFocus = diagnostic?.reasonInFocus === true;
+  const stalledBadge = diagnostic.isStalled && !foldedIntoFocus ? `<span class="badge-stall-indicator">PROGRESS CHECK</span>` : '';
+  const targetStyle  = diagnostic.isStalled && !foldedIntoFocus ? 'color: var(--color-amber); font-weight: 800;' : '';
   const ssBtnClass   = groupId ? 'btn-ss-link ss-active' : 'btn-ss-link';
   const ssBtnStyle   = groupId ? `style="--ss-color:${ssColor};"` : '';
   // The button carries the group size so an athlete can tell a pair from a
@@ -245,7 +246,7 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
           ${stalledBadge}
         </div>
         <div class="cockpit-ex-target" style="${targetStyle}" data-target-label="${escapeHtml(String(targetLabel || blueprintLabel))}">${escapeHtml(blueprintLabel)}</div>
-        ${diagnostic?.message ? `<div class="cockpit-ex-diagnostic" data-diagnostic-note>${escapeHtml(diagnostic.message)}</div>` : ''}
+        ${diagnostic?.message && !foldedIntoFocus ? `<div class="cockpit-ex-diagnostic" data-diagnostic-note>${escapeHtml(diagnostic.message)}</div>` : ''}
         ${whyLine ? `<div class="cockpit-ex-diagnostic" data-target-why>${escapeHtml(whyLine)}</div>` : ''}
       </div>
       <div class="cockpit-ex-head-status">

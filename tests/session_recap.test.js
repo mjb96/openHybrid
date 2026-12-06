@@ -390,16 +390,16 @@ test('Studio receipt shows the actual completed work, comparable records and no 
   const set = (w, r, extra = {}) => ({ w, r, c: true, ...extra });
   const state = { settings: { weightUnit: 'kg' }, weeks: {
     '1': { programId: 'hybrid_engine', dates: { mon: '2026-07-06' }, lifts: { mon: { 'Bench Press': [set(80, 5)] } } },
-    '2': { programId: 'hybrid_engine', sessionTitle: 'Upper day', dates: { mon: '2026-07-13' }, lifts: { mon: { 'Bench Press': [set(82.5, 5, { tr: 5 }), set(82.5, 5, { tr: 5 }), set(20, 8, { type: 'W' }), set(100, 5, { c: false })] } } },
+    '2': { programId: 'hybrid_engine', sessionTitle: 'Upper day', dates: { mon: '2026-07-13' }, sessionStatus: { mon: 'finished' }, lifts: { mon: { 'Bench Press': [set(82.5, 5, { tr: 5 }), set(82.5, 5, { tr: 5 }), set(82.5, 5, { tr: 5 }), set(82.5, 5, { tr: 5 }), set(20, 8, { type: 'W' }), set(100, 5, { type: 'W' })] } } },
   } };
   const recap = buildSessionRecap(state, '2', 'mon');
   const html = renderSessionRecapHTML(recap, [], null, 'summary', { studio: true, finished: true, schedule: { plannedCount: 3, finishedCount: 1, nextPlanned: { title: 'Lower day', date: '2026-07-15' } } });
   assert.match(html, /Upper day/);
-  assert.match(html, /825 kg/);
+  assert.match(html, /1,650 kg/);
   assert.match(html, /1 personal record/);
   assert.match(html, /Previous [\d.]+ kg/);
   assert.match(html, /82\.5kg × 5/);
-  assert.match(html, /2 sets/);
+  assert.match(html, /4 sets/);
   assert.match(html, /80kg × 5/);
   assert.match(html, /Next time/);
   assert.doesNotMatch(html, /20kg × 8|100kg × 5/);

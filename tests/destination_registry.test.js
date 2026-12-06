@@ -45,7 +45,7 @@ import { SETTINGS_PAGES } from '../js/settings/registry.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Handler literals that are values of something other than a tap. */
-const NON_TAP_VALUES = new Set(['load-up']);
+const NON_TAP_VALUES = new Set(['load-up', 'hold', 'rep-up']);
 
 function sourceFiles() {
   const out = [];

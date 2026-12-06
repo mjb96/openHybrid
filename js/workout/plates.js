@@ -292,6 +292,41 @@ export function nearestBuildableTotal(total, setup = null) {
 }
 
 /**
+ * The heaviest load the rack can actually build strictly above `minExclusive`
+ * and at or below `maxInclusive`, in the setup's own unit. Returns null when no
+ * combination lands inside the interval. Used by progression load increases:
+ * the existence of a real buildable rung is the evidence, not a rounded guess.
+ *
+ * @param {number|string} minExclusive
+ * @param {number|string} maxInclusive
+ * @param {{ bar?: number, plates?: number[], counts?: Record<string, number> }|null} [setup]
+ * @returns {number|null}
+ */
+export function heaviestBuildableWithin(minExclusive, maxInclusive, setup = null) {
+  const min = Number(minExclusive);
+  const max = Number(maxInclusive);
+  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return null;
+  const resolved = resolvePlateSetup(setup);
+  const { bar } = resolved;
+  if (max <= bar) return null;
+  const lowerPerSide = Math.max(0, Math.floor(((min - bar) / 2) * UNITS_PER_PLATE) + 1);
+  const upperPerSide = Math.floor(((max - bar) / 2) * UNITS_PER_PLATE + 1e-9);
+  if (upperPerSide < lowerPerSide) return null;
+  const coins = normalizeCoins(resolved.plates, resolved.counts);
+  if (!coins.some((coin) => coin.cap > 0)) return null;
+  const maxPlate = coins.reduce((top, coin) => Math.max(top, coin.units), 0);
+  const upper = upperPerSide + maxPlate;
+  if (upper <= 0 || upper > MAX_SEARCH_UNITS) return null;
+  const search = reachableSums(coins, upper);
+  for (let units = upperPerSide; units >= lowerPerSide; units--) {
+    if (((search.bits >> BigInt(units)) & 1n) !== 1n) continue;
+    const total = round2(bar + (units / UNITS_PER_PLATE) * 2);
+    return total > min + 1e-9 && total <= max + 1e-9 ? total : null;
+  }
+  return null;
+}
+
+/**
  * Every plate on BOTH ends. Per-side counts are the loading instruction; this
  * is the pair you lift off the rack, which is how plates are actually counted.
  * @param {{ perSide?: { plate: number, count: number }[] }|null} breakdown

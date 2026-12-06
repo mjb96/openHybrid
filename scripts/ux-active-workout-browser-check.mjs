@@ -189,9 +189,9 @@ async function runVisualPass(browser, { width, theme, zoom = false }) {
     check(/Barbell Bench Press/.test(seen.name), `${tag}: current exercise name is not prominent ("${seen.name}")`);
     check(/4 × 5/.test(seen.target), `${tag}: target is missing ("${seen.target}")`);
     check(seen.focusKind === 'suggestion', `${tag}: the engine suggestion is not the focus block (${seen.focusKind})`);
-    check(seen.kicker === 'Suggested load', `${tag}: the load decision is mislabelled ("${seen.kicker}")`);
-    check(!/Next set/i.test(seen.focusText), `${tag}: the exercise-wide block still claims to be the next set`);
-    check(/82\.5kg × 5/.test(seen.focusText), `${tag}: focus block does not show the engine's 82.5kg × 5 (${seen.focusText})`);
+    check(seen.kicker === 'Suggested next set', `${tag}: the load decision is mislabelled ("${seen.kicker}")`);
+    check(/82\.5 kg × 5/.test(seen.focusText), `${tag}: focus block does not show the engine's 82.5 kg × 5 (${seen.focusText})`);
+    check(/You reached 5 reps on all 4 sets at 80 kg/.test(seen.focusText), `${tag}: the suggestion does not name its recorded evidence (${seen.focusText})`);
     check(seen.useSize && seen.useSize.h >= 44 && seen.useSize.w >= 44,
       `${tag}: Use suggestion is ${seen.useSize?.w}×${seen.useSize?.h}, below 44px`);
     check(seen.count === '0/4', `${tag}: card completion count should start at 0/4, got ${seen.count}`);
@@ -490,7 +490,7 @@ async function runPersistencePass(browser, weightUnit, { range = false } = {}) {
     });
     check(offered.kind === (range ? 'target' : 'suggestion'), `${tag}: unexpected load decision (${offered.kind})`);
     if (range) check(offered.reps === '', `${tag}: rep range was converted to a made-up exact count`);
-    check(offered.useLabel === `Use ${offered.weight}${weightUnit}`,
+    check(offered.useLabel === `Use ${offered.weight} ${weightUnit}`,
       `${tag}: Use action names ${offered.useLabel || 'nothing'}, expected ${offered.weight}${weightUnit}`);
 
     await card.locator('.cockpit-focus__use').click();
@@ -637,7 +637,7 @@ async function runFocusTruthPass(browser) {
     });
     check(ghost.weight === '60' && ghost.reps === '8',
       `next-set ghost does not follow S1 (${ghost.weight}×${ghost.reps})`);
-    check(!/Next set/i.test(ghost.focusText), 'the exercise-wide block still claims to be the next set');
+    check(/Suggested next set/.test(ghost.focusText), 'the load decision label disappeared');
     check(ghost.focusKind === 'suggestion', `the load decision disappeared (${ghost.focusKind})`);
     await screenshot(page, 'ux1-after-next-set-ghost');
     check(errors.length === 0, `focus truth browser errors: ${errors.join(' | ')}`);
@@ -814,8 +814,8 @@ async function runPlanPrecedencePass(browser) {
     });
     check(seen.kind === 'target', `plan target: focus is "${seen.kind}", not the plan target`);
     check(seen.kicker === 'Plan target', `plan target: mislabelled "${seen.kicker}"`);
-    check(/^60kg × 5/.test(seen.value), `plan target: shows "${seen.value}"`);
-    check(seen.use === 'Use 60kg', `plan target: Use action is "${seen.use}"`);
+    check(/^60 kg × 5/.test(seen.value), `plan target: shows "${seen.value}"`);
+    check(seen.use === 'Use 60 kg', `plan target: Use action is "${seen.use}"`);
     check(/Last performed/i.test(seen.history) && /80kg × 5/.test(seen.history),
       'plan target: the historical performance disappeared from the disclosure');
     check(errors.length === 0, `plan precedence browser errors: ${errors.join(' | ')}`);
@@ -1057,6 +1057,112 @@ async function runRestLayoutPass(browser, { width, theme, zoom = false, safeBott
   }
 }
 
+// TI1 — the cockpit consumes the same recorded evidence as the receipt:
+// incomplete work and a 28-day return suppress the increase; a hard-effort
+// completed prescription maintains the target; the disclosure explains it.
+async function runTi1EvidencePass(browser) {
+  const readFocus = (page) => page.evaluate(() => {
+    const card = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
+    const focus = card?.querySelector('.cockpit-focus');
+    const details = card?.querySelector('.previous-session');
+    return {
+      kind: focus?.getAttribute('data-focus-kind') || '',
+      text: focus?.textContent || '',
+      use: focus?.querySelector('.cockpit-focus__use')?.textContent?.trim() || '',
+      useVisible: !!(focus?.querySelector('.cockpit-focus__use')?.getBoundingClientRect().height),
+      disclosure: details?.textContent || '',
+    };
+  });
+
+  {
+    // Pre-start: the athlete can read the target but cannot write it yet.
+    const { context, page, errors } = await newPage(browser, { width: 390, theme: 'light' });
+    try {
+      await enterCockpit(page);
+      await page.waitForSelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
+      const seen = await readFocus(page);
+      check(/82\.5 kg × 5/.test(seen.text), `TI1 pre-start: the suggestion is not readable (${seen.text})`);
+      check(seen.useVisible === false, 'TI1 pre-start: the write control is visible before Start');
+      check(errors.length === 0, `TI1 pre-start browser errors: ${errors.join(' | ')}`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  {
+    const { context, page, errors } = await newPage(browser, {
+      width: 390, theme: 'light',
+      stateTransform: (state) => {
+        const week = state.weeks['4'];
+        week.lifts.mon['Barbell Bench Press'] = week.lifts.mon['Barbell Bench Press'].slice(0, 2);
+      },
+    });
+    try {
+      await enterCockpit(page);
+      await startOrResume(page);
+      const seen = await readFocus(page);
+      check(seen.kind !== 'suggestion', `TI1 partial: still offered a suggestion (${seen.kind})`);
+      check(/no complete matching prescription/.test(seen.text),
+        `TI1 partial: the suppression reason is missing (${seen.text})`);
+      check(!/Use 82\.5/.test(seen.use), 'TI1 partial: the increase action survived incomplete evidence');
+      check(errors.length === 0, `TI1 partial browser errors: ${errors.join(' | ')}`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  {
+    const { context, page, errors } = await newPage(browser, {
+      width: 390, theme: 'light',
+      stateTransform: (state) => {
+        for (const key of ['1', '2', '3']) delete state.weeks[key].lifts.mon?.['Barbell Bench Press'];
+        state.weeks['4'].dates.mon = '2026-11-02';
+      },
+    });
+    try {
+      await enterCockpit(page);
+      await startOrResume(page);
+      const seen = await readFocus(page);
+      check(seen.kind !== 'suggestion', `TI1 return: stale history still produced a suggestion (${seen.kind})`);
+      check(/28 days ago.*Choose your starting load/.test(seen.text),
+        `TI1 return: the 28-day return copy is missing (${seen.text})`);
+      check(errors.length === 0, `TI1 return browser errors: ${errors.join(' | ')}`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  {
+    const { context, page, errors } = await newPage(browser, {
+      width: 390, theme: 'light',
+      stateTransform: (state) => {
+        const sets = state.weeks['4'].lifts.mon['Barbell Bench Press'];
+        sets[sets.length - 1].failure = true;
+      },
+    });
+    try {
+      await enterCockpit(page);
+      await startOrResume(page);
+      const seen = await readFocus(page);
+      check(seen.kind === 'suggestion', `TI1 hard effort: the maintain target disappeared (${seen.kind})`);
+      check(/80 kg × 5/.test(seen.text), `TI1 hard effort: should hold 80 kg × 5 (${seen.text})`);
+      check(/a set marked as failure/.test(seen.text),
+        `TI1 hard effort: the failure evidence is missing (${seen.text})`);
+      check(/Use 80 kg/.test(seen.use), `TI1 hard effort: the maintain action is missing (${seen.use})`);
+      await page.locator('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed) .previous-session > summary').click();
+      await page.waitForTimeout(150);
+      const disclosed = await readFocus(page);
+      check(/Why this target\?/.test(disclosed.disclosure),
+        'TI1 hard effort: the disclosure does not explain the target');
+      check(/Source:/.test(disclosed.disclosure),
+        'TI1 hard effort: the disclosure does not name the source date and set sequence');
+      check(errors.length === 0, `TI1 hard effort browser errors: ${errors.join(' | ')}`);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 try {
   for (const [width, theme] of [[320, 'dark'], [390, 'dark'], [412, 'dark'], [390, 'light']]) {
@@ -1078,6 +1184,7 @@ try {
   await runFocusTruthPass(browser);
   await runWithdrawnSetPass(browser);
   await runSuggestionEligibilityPass(browser);
+  await runTi1EvidencePass(browser);
   await runPlanPrecedencePass(browser);
   await runBulkLogTruthPass(browser);
   await runResumeAndOfflinePass(browser);
