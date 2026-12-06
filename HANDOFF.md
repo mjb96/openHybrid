@@ -21,11 +21,10 @@ G5 retained its existing roadmap scope and followed UX4 as a separate Android
 implementation; it merged as `2908479`, with physical device verification still
 outstanding.
 
-**Next slice:** read [AGENTS.md](AGENTS.md) and its linked contracts. UX4 and G5
-are delivered. PL9 (plan editor) is authorised on a separate slice; IM3 and IM2
-remain unstarted. Use the [UX4 spec](docs/design/ux4-workout-rest.md) and
-[G5 spec](docs/design/g5-closed-app-rest-alerts.md) as delivered references, and
-keep the G5 physical-device boundary explicit.
+**Next assignment:** the original Studio sequence is complete on `main` at
+`4a9b187`. Codex will set the next product design assignment; do not start
+another slice from the old queue. Read [AGENTS.md](AGENTS.md) and its linked
+contracts, and keep the G5 physical-device boundary explicit.
 
 ## UX4 outcome
 
@@ -34,8 +33,8 @@ first slice, [UX4 — next set clear during rest](docs/design/ux4-workout-rest.m
 merged as `c9129d9` (PR #472) after all required checks passed on approved head
 `3058fe9`. It keeps the five set columns, checked-row record badges, timer state
 machine, pause/adjust/skip actions and workout data; only presentation and the
-live-PR announcement path changed. G5 followed; PL9 is in review, and IM3/IM2
-remain unstarted.
+live-PR announcement path changed. G5, PL9, IM3 and IM2 followed; the Studio
+sequence is complete.
 
 Evidence for the slice is in
 [docs/screenshots/ux4-workout-rest](docs/screenshots/ux4-workout-rest/README.md):
@@ -78,6 +77,25 @@ merge using the signed APK. The
 [device matrix](docs/design/g5-android-device-matrix.md) remains the release gate;
 CI is not device evidence.
 
+## Studio cycle outcome
+
+The approved sequence **UX4 → G5 → PL9 → IM3 → IM2** is complete on `main` at
+`4a9b187`:
+
+| Slice | Merge | Signed release |
+| --- | --- | --- |
+| UX4 foreground rest / next set | `c9129d9` (#472) | versionCode 1530 |
+| G5 closed-app rest alerts | `2908479` (#476) | versionCode 1534; **physical Android matrix NOT RUN** |
+| PL9 plan editor identity | `87b9167` (#477) | versionCode 1536 |
+| IM3 recorded set effort | `d63c680` (#479) | versionCode 1537 |
+| IM2 muscle volume | `4a9b187` (#480) | versionCode 1538 |
+
+Each merge used its approved head and the standard signed APK/AAB build; signing
+continuity and packaged staged-root parity are recorded in the release evidence.
+Production serves the merged roots. G5 physical Android delivery remains the one
+outstanding release gate. The docs-only G5 release aggregation failure and stale
+shard-artifact issue remain deferred technical debt in §5.
+
 ## 1. Read before implementing
 
 Start with [AGENTS.md](AGENTS.md), then its linked product, design, architecture,
@@ -92,10 +110,10 @@ read shim, not a competing brief.
 | Item | State at this handoff |
 | --- | --- |
 | Repository | `mjb96/openHybrid`; public GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
-| Production baseline verified in this handoff | `2908479f53a3a27d31a563f7c99d7d2577044af1` (`2908479`), PR [#476](https://github.com/mjb96/openHybrid/pull/476), squash-merged 6 December Sydney from approved head `d44900d`. Previous product baseline: `c9129d9` (UX4, PR #472), `332f51c` (design handoff, PR #471), then `4886f8b` (PR #468). |
-| Last product feature head | G5 merged from `feat/g5-rest-alerts` (`d44900d`). PL9 is an authorised separate slice; verify its PR state against Git rather than assuming this baseline. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
-| Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471); UX4 merged as `c9129d9` (PR #472); G5 merged as `2908479` (PR #476). This change records the G5 release evidence and outstanding device gate. |
-| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `2908479` the Cloudflare production build passed; served `sw.js` SHA-256 `a33d79cd…b262956c`, with `js/timers.js`, `js/notifications.js` and `js/settings/render.js` matching the merged staged root exactly. Root returns 200. |
+| Production baseline verified in this handoff | `4a9b18785f397478f4171132ec548e642708727f` (`4a9b187`), PR [#480](https://github.com/mjb96/openHybrid/pull/480), squash-merged 6 December Sydney from approved head `c3a28d4`. Previous product baseline: `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
+| Last product feature head | IM2 merged from `feat/im2-muscle-volume` (`c3a28d4`) as `4a9b187`. The Studio sequence is complete; no later product slice is authorised. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
+| Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471); UX4 `c9129d9`, G5 `2908479`, PL9 `87b9167`, IM3 `d63c680` and IM2 `4a9b187`. This change closes the Studio cycle and records the outstanding G5 device gate. |
+| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `4a9b187` the Cloudflare production build passed; served `sw.js` cache `openhybrid-v122-h2f84de1017b5` with `css/progress.css`, `js/analytics/views/view-muscle-load.js`, `js/analytics/views/view-muscles.js`, `js/analytics/muscles.js`, `js/app.js` and `index.html` matching the merged staged root. Root returns 200. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
 | Worktree | At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
 
@@ -218,7 +236,7 @@ automatic retry and are treated as machine contention, not defects.
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
 | Deferred CI technical debt | The docs-only merge `9b40ad6` triggered release run `47597143617`; Web verification failed first on the known `performance-baseline` upgrade flake, then selected the **stale first-attempt shard-2 artifact** after shard 2 passed on rerun. The new shard-2 report with the unchanged shards 1/3 passes 67/67; the signed build was skipped. Deferred; no infrastructure fix in the IM3 cycle. |
-| Next UI/feature | UX4 (`c9129d9`) and G5 (`2908479`) are merged, deployed and automated-verified; G5 physical device work is outstanding. PL9 is authorised separately; IM3/IM2 remain unstarted. |
+| Next UI/feature | The Studio sequence (UX4, G5, PL9, IM3, IM2) is complete and deployed. G5 physical device work remains outstanding. Codex will assign the next product design; no later slice is authorised. |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 

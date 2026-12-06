@@ -1691,8 +1691,8 @@ repo's existing owners, never copied.
 | --- | --- | --- | --- | --- | --- |
 | IM0 | Backup import repair | `state/import-merge.js`, `settings/import-sheet.js`, `settings/render.js`, Android `FileChooserTypes.kt` | Diagnose why a JSON backup could not be selected; add preview, Merge/Replace, a downloadable pre-import snapshot, per-record results and an error log; accept old and legacy shapes | DONE | The web chain was proven working end-to-end in real Chromium; the picker was the defect (`application/json` only, so OEM providers greyed the file out) plus a 25 MB wall. Now: wide accept on web and Android, 60 MB with the real size in the message, envelope `schemaVersion`, a pure merge contract with five documented rules, and one sheet for preview → choice → busy → outcome. `tests/import_merge`, `import_roundtrip`, `import_sample_fixture`, extended `import_validate`/`route_portability`, `scripts/backup-import-browser-check.mjs`. Device confirmation is `[You]` — test with `tests/fixtures/openhybrid-sample-backup.json`. |
 | IM1 | Body band completion | `metrics/bodyweight.js`, `views/view-body.js` + new pure models in `js/analytics/` | EMA trend line with %/week and goal line; All weigh-ins; Structural balance, Journal and Tools rows | QUEUED | Starts only after IM0 imports on the owner's device. Measurements, photos and Reviews already exist and are extended, never rebuilt. |
-| IM2 | Muscle volume | `analytics/muscles.js`, `analytics/muscle-load.js`, `views/view-muscle-load.js`, `views/view-muscles.js` | Lead with weighted sets for the selected period. Give the diagram and current-week Volume Guide separate, labelled places. | IMPLEMENTED — OWNER REVIEW | The period total and ranked credited sets lead; six rows show with a 44px Show more disclosure, the body diagram is closed/lazy with the same period, and the current-week guide is separately dated with existing focus/tracked rows, typical ranges and last-trained text. Hub/detail totals share `model.totalSets` at one-decimal precision; mapped/unmapped counters distinguish no work, no mapping and mixed mapping; All-time averages use the real earliest date. Evidence: [screenshots](screenshots/im2-muscle-volume/README.md), `muscle-load-browser-check.mjs`, model/view tests. Fatigue/Strength modes, strength levels, week/month steppers, planned overlays and custom target ranges remain parked. |
-| IM3 | Set effort | `workout/effort.js`, `analytics/intensity-mix.js`, `views/view-set-effort.js`, Main exercises and Strength Stats | Open rated coverage, RIR distribution and trend from Main exercises in the inherited period. Keep averages secondary. | IMPLEMENTED — OWNER REVIEW | Coverage leads, then the inclusive 0–1 / >1–3 / >3 split, calendar trend and method. Explicit RIR out of domain stays unrated, failure-only sets stay missing, 4 is labelled as a lower bound, and Stats now carries **Rep ranges** plus the same Set effort row instead of a second effort chart. Evidence: [screenshots](screenshots/im3-set-effort/README.md), `progress-hub-browser-check.mjs`, `intensity_mix.test.js`. Exercise timing and timestamp schema changes remain deferred. |
+| IM2 | Muscle volume | `analytics/muscles.js`, `analytics/muscle-load.js`, `views/view-muscle-load.js`, `views/view-muscles.js` | Lead with weighted sets for the selected period. Give the diagram and current-week Volume Guide separate, labelled places. | DONE | The period total and ranked credited sets lead; six rows show with a 44px Show more disclosure, the body diagram is closed/lazy with the same period, and the current-week guide is separately dated with existing focus/tracked rows, typical ranges and last-trained text. Hub/detail totals share `model.totalSets` at one-decimal precision; mapped/unmapped counters distinguish no work, no mapping and mixed mapping; All-time averages use the real earliest date. Evidence: [screenshots](screenshots/im2-muscle-volume/README.md), `muscle-load-browser-check.mjs`, model/view tests. Fatigue/Strength modes, strength levels, week/month steppers, planned overlays and custom target ranges remain parked. |
+| IM3 | Set effort | `workout/effort.js`, `analytics/intensity-mix.js`, `views/view-set-effort.js`, Main exercises and Strength Stats | Open rated coverage, RIR distribution and trend from Main exercises in the inherited period. Keep averages secondary. | DONE | Coverage leads, then the inclusive 0–1 / >1–3 / >3 split, calendar trend and method. Explicit RIR out of domain stays unrated, failure-only sets stay missing, 4 is labelled as a lower bound, and Stats now carries **Rep ranges** plus the same Set effort row instead of a second effort chart. Evidence: [screenshots](screenshots/im3-set-effort/README.md), `progress-hub-browser-check.mjs`, `intensity_mix.test.js`. Exercise timing and timestamp schema changes remain deferred. |
 | IM4 | Journal / Tools / structural balance detail screens | — | The three Body drilldowns named in IM1 | QUEUED | Each gets a registered Customize sub-card so it can be hidden. |
 
 **Decisions taken with the owner (1 December 2026):** strength standards are our
@@ -2420,10 +2420,10 @@ path could also put a newer release's module beside the cached shell.
 ### 26.9 Studio athlete review — proposed slices
 
 **Owner accepted the design direction and order on 5 December 2026.** The design
-handoff merged as `332f51c` (PR #471). UX4 merged as `c9129d9` (PR #472),
-deployed and release-verified. G5 merged as `2908479` (PR #476), automated
-verified with physical Android verification still outstanding; PL9 is the next
-implementation slice, and IM3/IM2 remain unstarted. The
+handoff merged as `332f51c` (PR #471). The sequence is complete: UX4
+`c9129d9`, G5 `2908479`, PL9 `87b9167`, IM3 `d63c680` and IM2 `4a9b187` are
+merged, deployed and release-built. G5 physical Android verification remains
+the one outstanding gate. Codex will set the next product design assignment. The
 [athlete walkthrough and visual handoff](design/studio-athlete-review.md) covers
 the core routes in Chromium at mobile widths in Light and Studio dark. G5 is the
 existing partially delivered item. The implementation sequence is:
@@ -2449,6 +2449,10 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
+- **2026-12-06 — Studio cycle complete: UX4 → G5 → PL9 → IM3 → IM2.**
+  - Merged and release-built each approved slice: UX4 `c9129d9` (1530), G5 `2908479` (1534), PL9 `87b9167` (1536), IM3 `d63c680` (1537) and IM2 `4a9b187` (1538). The signed APKs/AABs kept the same certificate and packaged the merged staged web roots; production serves the matching roots.
+  - IM3 made recorded effort coverage-first with an inclusive RIR split, provenance, lower-bound 4+ mean, calendar trend and explicit empty/error states. IM2 made selected-period credited sets the Muscle load answer, with six rows + Show more, a lazy same-period body diagram, a separate current-week guide, hub/detail total agreement and explicit no-work/no-mapping/mixed states.
+  - **G5 physical Android delivery is still NOT RUN** and remains the one release gate. The docs-only G5 aggregation failure/stale shard artifact remains deferred technical debt. No later product slice is authorised; Codex will set the next design assignment.
 - **2026-12-06 — G5: closed-app rest alerts delivered.**
   - Squash-merged PR #476 as `2908479` from approved head `d44900d`; the merged tree matches the approved head. The rest timer mirrors one validated snapshot to one native `AlarmManager` alarm (`SCHEDULE_EXACT_ALARM`, inexact fallback), suppresses the system notification while the app is resumed, keeps a stable rest identity, cancels on every transition and drops delivery after 120 seconds late.
   - Notification permission and the Rest Timer channel are both reported in one Settings row; boot resumes a future rest, foreground expiry leaves the UX4 dock as the only surface, and no service, wakelock, polling, dependency or network surface was added.
@@ -2571,17 +2575,4 @@ are unchanged by this handoff.
   - The 284 old exercise photos and the two-frame animation renderer are gone
     from both the web root and the offline cache; written technique and safety
     are accessible at a 44px action after the set table.
-- **2026-12-04 — Installed PWA launch fails while the web root works.**
-  - Reproduced production's exact install URL failure on Chromium, both online
-    and offline. Cloudflare redirects `/index.html` to `/`; the precache held
-    a followed redirect that a navigation cannot replay.
-  - New manifest launch is `./`; the explicit `/index.html` ID preserves the
-    previously computed app identity. Only the redirected legacy response is
-    repaired by the worker; direct asset hosts keep their path.
-  - The performance gate now tests both launches with a production-like
-    redirect, online and offline, and direct-file hosting. An isolated old-to-new
-    worker upgrade reproduced the original failure, updated from the web root,
-    and repaired the existing shortcut without changing saved training.
-  - Full local `npm run preflight` passed (all 67 browser checks in 475.8s;
-    one successful timeout retry).
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 6 December 2026).

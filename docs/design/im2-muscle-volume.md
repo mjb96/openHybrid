@@ -1,6 +1,6 @@
 # IM2 — See where working sets went
 
-**Status** IMPLEMENTED — OWNER REVIEW · **Base** main `d63c680` · **Date** 6 December 2026 (Sydney)
+**Status** MERGED — AUTOMATED VERIFIED · **Merged** main `4a9b187` · **Base** `d63c680` · **Date** 6 December 2026 (Sydney)
 
 **Owner** OpenCode · **Reviewer** Codex and product owner · **Roadmap** §17.4, §26.9
 
