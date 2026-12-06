@@ -15,6 +15,10 @@
 
     <!-- Required for local notifications (API 33+). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Rest-timer alerts must survive screen-off/Doze. This is user-granted
+         special access; the app falls back to an inexact alarm when denied.
+         Do NOT add USE_EXACT_ALARM: it is Play-policy restricted. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Re-arm the daily training reminder alarm after a device reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -63,7 +67,9 @@
 
         <!-- Daily reminder alarm target (triggered by our own PendingIntent). -->
         <receiver android:name=".ReminderReceiver" android:exported="false" />
-        <!-- Re-arms the reminder alarm on boot. -->
+        <!-- Single rest-timer alarm target. Never exported. -->
+        <receiver android:name=".RestAlertReceiver" android:exported="false" />
+        <!-- Re-arms the reminder and rest alarms on boot. -->
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

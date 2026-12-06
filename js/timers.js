@@ -45,11 +45,62 @@ let _currentWorking = false;   // is that set a working set (override-eligible)?
 let _onOverridesChange = null; // persistence callback (app layer owns the save)
 let _restPaused = false;       // countdown deliberately held by the athlete
 let _restDockFrame = null;     // one layout correction per tick/resize
+let _restId = null;            // in-memory identity mirrored to the native alarm
 
 const _clampRest = (v, fallback) => {
   const n = parseInt(v, 10);
   return Number.isFinite(n) && n >= 30 && n <= 600 ? n : fallback;
 };
+
+function _newRestId() {
+  return `rest-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function _restAlertBridge() {
+  return typeof window !== 'undefined' ? window.HybridNotifyBridge : null;
+}
+
+function _supportsRestAlerts() {
+  const bridge = _restAlertBridge();
+  return !!bridge && typeof bridge.syncRestAlert === 'function';
+}
+
+/**
+ * Mirror the authoritative foreground rest to Android. The native side never
+ * resolves a duration; it only schedules the absolute end time supplied here.
+ */
+function _syncRestAlert() {
+  const bridge = _restAlertBridge();
+  if (!bridge || typeof bridge.syncRestAlert !== 'function') return;
+  if (!_restId || !_restTimerEnabled) return;
+  try {
+    bridge.syncRestAlert(JSON.stringify({
+      v: 1,
+      id: _restId,
+      endsAt: Date.now() + Math.max(0, Math.round(_restRemaining)) * 1000,
+      totalSec: Math.max(30, Math.min(600, Math.round(_restTotalDuration) || 30)),
+      remainingSec: Math.max(0, Math.min(600, Math.round(_restRemaining) || 0)),
+      paused: _restPaused,
+      silent: !_restAlertSound,
+    }));
+    // Ask once for the Android 13 notification permission. A denial is stored
+    // natively; the Timer alerts row remains the recovery path.
+    if (typeof bridge.restAlertPermissionState === 'function'
+      && typeof bridge.requestRestAlertPermissions === 'function') {
+      const state = bridge.restAlertPermissionState();
+      const parsed = typeof state === 'string' ? JSON.parse(state) : state;
+      if (parsed?.notifications !== 'granted' && parsed?.asked !== true) {
+        bridge.requestRestAlertPermissions();
+      }
+    }
+  } catch (_) { /* older bridge / revoked permission: foreground timer wins */ }
+}
+
+function _cancelRestAlert() {
+  const bridge = _restAlertBridge();
+  if (!bridge || typeof bridge.cancelRestAlert !== 'function') return;
+  try { bridge.cancelRestAlert(); } catch (_) { /* foreground timer wins */ }
+}
 
 /** The visible status is also the polite state announcement. */
 function _syncRestStatus() {
@@ -121,11 +172,16 @@ export function setRestTiers(t) {
   };
 }
 export function getRestTiers() { return { ..._restTiers }; }
-export function setRestTimerEnabled(b) { _restTimerEnabled = b !== false; }
+export function setRestTimerEnabled(b) {
+  _restTimerEnabled = b !== false;
+  if (!_restTimerEnabled) _cancelRestAlert();
+  else _syncRestAlert();
+}
 export function setRestAlertConfig({ sound, volume } = {}) {
   if (typeof sound === 'boolean') _restAlertSound = sound;
   const v = Number(volume);
   if (Number.isFinite(v)) _restAlertVolume = Math.max(0, Math.min(1, v));
+  _syncRestAlert();
 }
 export function setRestOverrides(o) { _restOverrides = (o && typeof o === 'object') ? { ...o } : {}; }
 export function initRestPersistence(cb) { _onOverridesChange = typeof cb === 'function' ? cb : null; }
@@ -185,6 +241,7 @@ function _persistRestTimer() {
     const now = Date.now();
     storage.setItem(REST_TIMER_STORAGE_KEY, JSON.stringify({
       v: 1,
+      id: _restId,
       lift: _currentLift,
       working: _currentWorking,
       duration: _restDuration,
@@ -284,12 +341,18 @@ function _startRestCountdown() {
       _clearRestTimerPersistence();
       playRestDoneBeep();
       hapticRestDone();
-      // When the screen is off / app backgrounded, Web Audio + haptics are
-      // suspended — fire a native Android notification instead (no-op on web).
+      // Native alarms own background delivery. The legacy direct call remains
+      // only for older APKs without the rest-alert bridge.
       if (typeof document !== 'undefined' && document.hidden) {
-        try {
-          window.HybridHealthBridge?.notifyRestComplete?.('Rest complete', 'Time for your next set 💪');
-        } catch (_) { /* bridge absent */ }
+        if (!_supportsRestAlerts()) {
+          try {
+            window.HybridHealthBridge?.notifyRestComplete?.('Rest complete', 'Time for your next set 💪');
+          } catch (_) { /* bridge absent */ }
+        }
+      } else {
+        // Foreground expiry: the UX4 dock owns the state, so clear any pending
+        // native mirror instead of allowing a duplicate system notification.
+        _cancelRestAlert();
       }
       const timerBar = document.getElementById('cockpitTimerBar');
       if (timerBar) {
@@ -353,7 +416,9 @@ export function triggerRestTimerEngine(liftName, setRpe, setType, planRestSec = 
 
   _updateRestTimerDisplay(duration, duration);
   moveRestTimerToActiveExercise();
+  _restId = _newRestId();
   _persistRestTimer();
+  _syncRestAlert();
   _startRestCountdown();
   _scheduleRestDockLayout();
 }
@@ -402,6 +467,7 @@ export function toggleRestPause() {
   }
   _syncRestPauseUi();
   _persistRestTimer();
+  _syncRestAlert();
   return _restPaused;
 }
 
@@ -417,6 +483,7 @@ export function adjustRestDuration(delta) {
   _updateRestTimerDisplay(_restRemaining, _restTotalDuration);
   if (restTimerInt !== null) _startRestCountdown();
   _persistRestTimer();
+  _syncRestAlert();
 
   // Remember the adjustment for this exercise (working sets only) so it
   // auto-applies next set and next session.
@@ -429,6 +496,8 @@ export function adjustRestDuration(delta) {
 export function dismissRestTimer() {
   clearInterval(restTimerInt);
   restTimerInt = null;
+  _cancelRestAlert();
+  _restId = null;
   _clearRestTimerPersistence();
   _restRemaining = _restDuration;
   // Dismissing ends the rest entirely, so a held pause ends with it — otherwise
@@ -469,7 +538,7 @@ export function restoreRestTimer() {
   if (!raw) return false;
 
   let saved;
-  try { saved = JSON.parse(raw); } catch (_) { _clearRestTimerPersistence(); return false; }
+  try { saved = JSON.parse(raw); } catch (_) { _cancelRestAlert(); _clearRestTimerPersistence(); return false; }
 
   const now = Date.now();
   const savedAt = Number(saved?.savedAt);
@@ -477,6 +546,8 @@ export function restoreRestTimer() {
   const age = now - savedAt;
   if (!saved || saved.v !== 1 || !Number.isFinite(savedAt) || age < 0 ||
       age > REST_TIMER_MAX_AGE_MS || !Number.isFinite(total) || total <= 0 || total > 600) {
+    _cancelRestAlert();
+    _restId = null;
     _clearRestTimerPersistence();
     return false;
   }
@@ -487,7 +558,7 @@ export function restoreRestTimer() {
     remaining = Math.round(Number(saved.remaining));
   } else {
     const endsAt = Number(saved.endsAt);
-    if (!Number.isFinite(endsAt)) { _clearRestTimerPersistence(); return false; }
+    if (!Number.isFinite(endsAt)) { _cancelRestAlert(); _restId = null; _clearRestTimerPersistence(); return false; }
     // Same rounding as the live tick, so restoring can never show MORE time
     // than the bar showed a moment before the reload.
     remaining = Math.round((endsAt - now) / 1000);
@@ -495,11 +566,16 @@ export function restoreRestTimer() {
   if (!Number.isFinite(remaining) || remaining <= 0) {
     // The rest finished while the app was closed. There is nothing to wait
     // for, so do not resurrect a countdown at 0:00.
+    _cancelRestAlert();
+    _restId = null;
     _clearRestTimerPersistence();
     return false;
   }
 
+  const savedId = typeof saved.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(saved.id)
+    ? saved.id : _newRestId();
   const duration = Number(saved.duration);
+  _restId = savedId;
   _currentLift = typeof saved.lift === 'string' ? saved.lift : null;
   _currentWorking = saved.working === true;
   _restDuration = Number.isFinite(duration) && duration > 0 && duration <= 600 ? duration : total;
@@ -515,6 +591,8 @@ export function restoreRestTimer() {
   _updateRestTimerDisplay(_restRemaining, _restTotalDuration);
   moveRestTimerToActiveExercise();
   _syncRestPauseUi();
+  _persistRestTimer();
+  _syncRestAlert();
   if (!paused) _startRestCountdown();
   _scheduleRestDockLayout();
   return true;

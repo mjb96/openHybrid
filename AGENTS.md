@@ -54,7 +54,8 @@ Do not create parallel progress, audit, or checklist trackers.
   targeted tests and gates. Never conceal a flaky test, weaken a gate, or claim
   a check that was not run.
 - **Merging is never automatic.** The owner authorises each merge, and all
-  required checks must be green first.
+  required checks must be green first. Approval applies to one exact HEAD SHA;
+  any new commit, rebase or force-push requires fresh owner approval.
 
 Agents work from the *same* contracts. The implementation agent may choose
 local implementation details, not layout hierarchy or product semantics that
@@ -114,7 +115,7 @@ Android, private security scan and Cloudflare preview; CodeQL on the private
 repo is skipped by design, not a substitute for Semgrep.
 
 Current ratcheted facts (change the owning inventory/registry first, then the
-brief and applicable docs): navigation has one declared intent registry (there are 375 today);
+brief and applicable docs): navigation has one declared intent registry (there are 376 today);
 exercises are 157 reviewed core + 5,555 metadata-only = 5,712
 entries (157 core + 5,555 = 5,712). Exact toolchain, branch and production facts
 are date-stamped in `HANDOFF.md`; never hardcode the drifting Node-test count in
