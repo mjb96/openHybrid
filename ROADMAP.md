@@ -57,11 +57,14 @@ for no-regression checks and bug fixes on existing behavior. See
    deployed and release-built. G5 physical Android delivery remains the one
    owner/device gate. The Studio specs and visual references are linked in
    [canonical §26.9](docs/IMPROVEMENT_ROADMAP.md#269-studio-athlete-review--proposed-slices).
-5. **Training intelligence — direction accepted in principle on 7 December.**
-   The proposed order is **TI1 → TI2 → TI3 → TI4 → TI5**. OpenCode starts TI1
-   after the owner approves its specification and evidence thresholds. See the
+5. **Training intelligence — TI1 approved and implemented; TI2–TI5 not started.**
+   The approved order remains **TI1 → TI2 → TI3 → TI4 → TI5**. The design
+   handoff is PR [#482](https://github.com/mjb96/openHybrid/pull/482), green and
+   awaiting owner merge approval. TI1 is implemented on
+   `codex/ti1-explain-next-target`, stacked on that handoff, and awaits
+   exact-head approval. See the
    [canonical sequence](docs/IMPROVEMENT_ROADMAP.md#training-intelligence-design-and-handoff)
-   and [outstanding decisions](docs/design/training-intelligence-review.md#product-owner-decisions).
+   and [TI1 evidence](docs/screenshots/ti1-next-target/README.md).
 
 ## Blocked / decision required
 

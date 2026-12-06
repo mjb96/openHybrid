@@ -7751,3 +7751,20 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
   - The 284 old exercise photos and the two-frame animation renderer are gone
     from both the web root and the offline cache; written technique and safety
     are accessible at a 44px action after the set table.
+
+- **2026-12-05 — Prepare an agent-ready repository for Codex lead / OpenCode implementation.**
+  - Consolidate the identical long agent briefs: the short `AGENTS.md` is the
+    sole entrypoint, with the detailed module/behaviour contracts in
+    `docs/ENGINEERING_CONTRACTS.md` and a mandatory-read Claude shim.
+  - Root `PRODUCT.md`, `DESIGN_SYSTEM.md`, `ARCHITECTURE.md`, `ROADMAP.md`,
+    `HANDOFF.md` and `ACCEPTANCE_CRITERIA.md` pin approved product decisions,
+    concrete Studio tokens/components, state and module boundaries, the
+    exact merged/deployed baseline and a bounded specification/review format.
+    The existing GitHub PR template now requests that same evidence.
+  - Refresh active-workout screenshots after removing photo animations;
+    link actual existing Studio and saved-receipt references. Preserve the
+    full delivery ledger and archived evidence. No runtime or UI changes in
+    this separate documentation slice.
+  - New doc guards verify the mandatory reading order and links; next task is
+    the bounded PWA diagnostic or the owner-approved slice, with hardware
+    tests still a human gate. The documentation branch remains local.

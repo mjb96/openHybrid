@@ -64,21 +64,39 @@ redesign, broad dependency upgrade, or speculative deletion in this pass.
 
 ### Training intelligence design and handoff
 
-The owner accepted the direction and sequence in principle on 7 December 2026.
-Each slice is **proposed pending owner approval**. OpenCode takes TI1 first after
-the owner settles its evidence thresholds and approves the specification. The
+The owner accepted the direction and sequence in principle on 7 December 2026
+and approved TI1's scope, thresholds and implementation on the same date.
+TI2–TI5 remain **proposed pending owner approval**. The
 [design review](design/training-intelligence-review.md) records the principles,
 [outstanding owner decisions](design/training-intelligence-review.md#product-owner-decisions)
-and visual evidence. Record delivery status here when implementation is authorized
-and substantiated.
+and visual evidence. TI1 is implemented on
+`codex/ti1-explain-next-target`, stacked on the design handoff; it is **not
+merged or deployed** and awaits exact-head owner approval. Delivery status is
+recorded here only for substantiated work.
 
-| Order | Proposed implementation slice |
-| --- | --- |
-| TI1 | [Explain the next-session target](design/ti1-explain-next-session-target.md) |
-| TI2 | [One coaching action from recent training](design/ti2-one-coaching-action.md) |
-| TI3 | [Programme block review](design/ti3-programme-block-review.md) |
-| TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) |
-| TI5 | [Bodyweight alongside strength](design/ti5-bodyweight-strength-context.md) |
+| Order | Implementation slice | Status |
+| --- | --- | --- |
+| TI1 | [Explain the next-session target](design/ti1-explain-next-session-target.md) | Implemented on a stacked branch; PR awaits approval. |
+| TI2 | [One coaching action from recent training](design/ti2-one-coaching-action.md) | Proposed. |
+| TI3 | [Programme block review](design/ti3-programme-block-review.md) | Proposed. |
+| TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) | Proposed. |
+| TI5 | [Bodyweight alongside strength](design/ti5-bodyweight-strength-context.md) | Proposed. |
+
+TI1 evidence: the scoped decision owner in `js/engine.js` requires an explicit
+finished lifecycle, the complete matching row count, uniform weighted load and
+basis, the same activation/programme/planned weekday and the same stamped rep
+ceiling. A return beyond 21 local days suppresses the increase. Double, Linear
+and Rep-first retain their own miss rules; repeated misses and validated
+failure/RIR evidence hold; equipment must offer a real plate rung. Train and the
+saved receipt call the same evaluation; the receipt projects only the next
+verified slot and cuts evidence off at the described workout. The evidence
+matrix is in [tests/progression_evidence.test.js](tests/progression_evidence.test.js)
+(37 focused cases) with the extended finish/active-workout Chromium checks and
+the [before/after visual gallery](screenshots/ti1-next-target/README.md).
+No schema, dependency, network, permission or programme write is part of TI1.
+Residual risk: history has no per-set equipment-profile identity, so the active
+plate inventory is used; unsupported or changed barbell evidence suppresses the
+increase rather than falling back to a generic rule.
 
 ### Real-device gate
 
@@ -2467,6 +2485,11 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
+- **2026-12-07 — TI1 implemented on a stacked branch; training-intelligence design handoff in PR #482.**
+  - The design package was pushed as PR #482 (docs, five specs, contract, review, prototype and 48 screenshots), including one test-only gate repair because the Progress hub fixture placed a Tuesday session in the future on Mondays. It is awaiting owner merge approval.
+  - The product owner approved TI1's barbell scope, 21-day cutoff, complete matching prescription, same activation/planned-slot comparison, eligible-lift body-goal removal and one shared Train/receipt decision. TI1 is implemented on `codex/ti1-explain-next-target`, stacked on the design handoff; **TI2–TI5 are not started**.
+  - The scoped engine decision requires an explicit finished lifecycle, complete matching row count, uniform weighted load/basis and the same stamped rep ceiling. A return beyond 21 local days suppresses advice. Double, Linear and Rep-first retain their miss rules; repeated miss and validated failure/RIR evidence hold; equipment must offer a real plate rung. Train and the saved receipt share the decision; the receipt projects only the next verified slot and cuts evidence off at the described workout.
+  - Evidence: 37 focused model/receipt cases, extended finish/active-workout Chromium checks, before/after 320/390/412 Light and Studio dark, 200% text, pre-start, partial, returning, hard-effort and receipt states at [docs/screenshots/ti1-next-target](screenshots/ti1-next-target/README.md). No schema, dependency, network, permission or programme write. Local gates: `npm run verify` green (3,424 tests); `npm run preflight` green, 67/67 required browser checks in 586.1 s (one automatic timeout retry passed). The G5 physical-device gate and deferred CI debt are unchanged.
 - **2026-12-07 — Training intelligence direction accepted in principle.**
   - The owner set the order **TI1 → TI2 → TI3 → TI4 → TI5**. The five specs, visual comparisons and approved principles are in the [design review](design/training-intelligence-review.md). The thresholds and per-slice scope still require owner approval.
   - The documentation package stays local on `codex/training-intelligence-design`. OpenCode starts TI1 after specification approval. The runtime and deployment are unchanged.
@@ -2571,20 +2594,4 @@ are unchanged by this handoff.
   - Next: R-PWA-DIAG on `opencode/r-pwa-diag`; the documentation PR must state
     the red local preflight rather than claim a green one.
   - Superseded: the runtime fix merged in PR #468 (`4886f8b`); the rebased branch now runs the full green gate.
-- **2026-12-05 — Prepare an agent-ready repository for Codex lead / OpenCode implementation.**
-  - Consolidate the identical long agent briefs: the short `AGENTS.md` is the
-    sole entrypoint, with the detailed module/behaviour contracts in
-    `docs/ENGINEERING_CONTRACTS.md` and a mandatory-read Claude shim.
-  - Root `PRODUCT.md`, `DESIGN_SYSTEM.md`, `ARCHITECTURE.md`, `ROADMAP.md`,
-    `HANDOFF.md` and `ACCEPTANCE_CRITERIA.md` pin approved product decisions,
-    concrete Studio tokens/components, state and module boundaries, the
-    exact merged/deployed baseline and a bounded specification/review format.
-    The existing GitHub PR template now requests that same evidence.
-  - Refresh active-workout screenshots after removing photo animations;
-    link actual existing Studio and saved-receipt references. Preserve the
-    full delivery ledger and archived evidence. No runtime or UI changes in
-    this separate documentation slice.
-  - New doc guards verify the mandatory reading order and links; next task is
-    the bounded PWA diagnostic or the owner-approved slice, with hardware
-    tests still a human gate. The documentation branch remains local.
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 7 December 2026).
