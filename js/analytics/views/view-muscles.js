@@ -86,6 +86,12 @@ function muscleBar(model, selected) {
 /** @param {number} value */
 const round1 = (value) => Math.round(value * 10) / 10;
 
+/** One decimal maximum, grouped, so hub and detail state the same total. */
+function creditText(value) {
+  const number = Number(value) || 0;
+  return number.toLocaleString(undefined, { maximumFractionDigits: 1 });
+}
+
 /**
  * The charted series: the biggest muscles individually, everything else
  * aggregated into one muted "Other" so the legend can never exceed six entries.
@@ -176,7 +182,7 @@ export function renderMuscles(model, options = {}) {
       eyebrow: 'Muscles',
       title: 'Muscles',
       body: stateBlock('error', {
-        message: 'We could not calculate your muscle volume.',
+        message: 'Couldn’t calculate muscle volume.',
         detail: options.error,
         retry: { label: 'Try again' },
       }),
@@ -188,16 +194,19 @@ export function renderMuscles(model, options = {}) {
   }
 
   if (!model.hasData) {
+    const noSets = Number(model.totalWorkingSets || 0) === 0;
     return band({
       id: 'muscles',
       detail: progressDetailFor('muscles'),
       eyebrow: 'Muscles',
       title: 'Muscles',
-      value: 'No sets',
+      value: noSets ? 'No sets' : 'No breakdown',
       sub: model.range?.spanLabel,
       body: stateBlock('empty', {
-        message: 'No working sets in this period yet.',
-        action: { label: 'Start a workout', action: 'switch-tab', target: 'workout' },
+        message: noSets
+          ? 'No working sets logged in this period.'
+          : 'No muscle breakdown for the exercises logged in this period.',
+        action: noSets ? { label: 'Start a workout', action: 'switch-tab', target: 'workout' } : undefined,
       }),
     });
   }
@@ -228,14 +237,14 @@ export function renderMuscles(model, options = {}) {
     detail: progressDetailFor('muscles'),
     eyebrow: focused ? `Muscles · ${focused.label}` : 'Muscles',
     title: 'Muscles',
-    value: `${Math.round(Number(focused ? focused.sets : model.totalSets) || 0)}`,
-    valueUnit: 'weighted sets',
+    value: creditText(focused ? focused.sets : model.totalSets),
+    valueUnit: Number(focused ? focused.sets : model.totalSets) === 1 ? 'weighted set' : 'weighted sets',
     sub: focused
       ? `${model.range?.spanLabel || 'Selected period'} · ${focused.sharePct}% of total`
       : model.range?.spanLabel,
     ariaLabel: focused
-      ? `${model.range?.spanLabel || 'Selected period'} ${focused.label} volume: ${Math.round(Number(focused.sets) || 0)} weighted sets, ${focused.sharePct}% of total`
-      : `${model.range?.spanLabel || 'Selected period'} muscle volume: ${Math.round(Number(model.totalSets) || 0)} weighted sets across ${model.muscles.length} ${plural(model.muscles.length, 'muscle')}`,
+      ? `${model.range?.spanLabel || 'Selected period'} ${focused.label} volume: ${creditText(focused.sets)} weighted sets, ${focused.sharePct}% of total`
+      : `${model.range?.spanLabel || 'Selected period'} muscle volume: ${creditText(model.totalSets)} weighted sets across ${model.muscles.length} ${plural(model.muscles.length, 'muscle')}`,
     body,
   });
 }

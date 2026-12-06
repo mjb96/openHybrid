@@ -1,6 +1,6 @@
 # IM2 — See where working sets went
 
-**Status** PROPOSED · **Base** main `a06a7c1` · **Date** 5 December 2026 (Sydney)
+**Status** IMPLEMENTED — OWNER REVIEW · **Base** main `d63c680` · **Date** 6 December 2026 (Sydney)
 
 **Owner** OpenCode · **Reviewer** Codex and product owner · **Roadmap** §17.4, §26.9
 
@@ -76,3 +76,10 @@ Use the shared [Studio system](../../DESIGN_SYSTEM.md) and [tokens](../../css/to
 | AC4 | Check 320/390/412, 320/390 at 200% text, Light and Studio dark and alternate palette chart colours. Essential text and values wrap without overlap. Skeleton/error and offline render as designed. | Real geometry, contrast and screen captures. Confirm rows and dates ahead of map in reading order, with no loss of existing Volume Guide features. |
 
 Apply the shared implementation gate in the [review index](studio-athlete-review.md#implementation-gate).
+
+## Implementation evidence
+
+Before/after captures at 320/390/412 in Light and Studio dark, with 200% text,
+the lazy body diagram and the current-week guide, are in
+[docs/screenshots/im2-muscle-volume](../screenshots/im2-muscle-volume/README.md).
+The real-browser contract is `scripts/muscle-load-browser-check.mjs`.

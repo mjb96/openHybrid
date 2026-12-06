@@ -18,7 +18,7 @@ export function analyticsBackDestination(context, origin = 'insights', parentCon
       'weekly-volume': 'Volume', 'strength-volume': 'Volume', 'strength-volume-trends': 'Volume', 'gym-performance': 'Volume',
       strength: 'Strength', strength_pr: 'Strength', running: 'Running', recovery: 'Recovery',
       review: 'Review', 'weekly-review': 'Review', consistency: 'Review', 'monthly-report': 'Review',
-      bodyweight: 'Progress', 'muscle-load': 'Progress', projections: 'Progress', measures: 'Body',
+      bodyweight: 'Progress', 'muscle-load': 'Muscle load', projections: 'Progress', measures: 'Body',
       activity: 'History', history: 'History',
     };
     return {

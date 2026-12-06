@@ -4,7 +4,7 @@
 
 - Origins reached: **48** of **48** attempted (48 requested)
 - Crawl status: **completed**
-- Taps probed: **354** · declared not probed: **101** · disabled: **2** · unclickable: **0** · origin failures: **0**
+- Taps probed: **354** · declared not probed: **101** · disabled: **2** · unclickable: **1** · origin failures: **0**
 - Defects: **0**
 
 ## Defects

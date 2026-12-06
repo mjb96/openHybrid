@@ -638,18 +638,28 @@ try {
     if (rangeChip.hidden || !/Progress · 30D/.test(rangeChip.text)) {
       failures.push(`${width}px: the band detail did not inherit/show the range (${rangeChip.text})`);
     }
+    const detailBefore = await page.evaluate(() => ({
+      title: document.querySelector('#analytics-muscle-load .ml-head h1')?.textContent?.trim() || '',
+      rows: document.querySelectorAll('#analytics-muscle-load .ml-row').length,
+      hero: document.querySelector('#analytics-muscle-load .ml-hero__value')?.textContent?.trim() || '',
+      diagramOpen: document.querySelector('#analytics-muscle-load #muscleLoadBodyDetails')?.open ?? null,
+      mapMounted: !!document.querySelector('#analytics-muscle-load #muscleLoadMap .session-map'),
+    }));
+    if (detailBefore.title !== 'Muscle load') failures.push(`${width}px: the Muscles detail h1 is "${detailBefore.title}"`);
+    if (!detailBefore.rows || !detailBefore.hero) failures.push(`${width}px: the Muscles detail is missing ranked rows or its period total`);
+    if (detailBefore.diagramOpen !== false || detailBefore.mapMounted) failures.push(`${width}px: the body diagram must start closed and lazy`);
+    await page.click('#muscleLoadBodyDetails summary');
+    await page.waitForTimeout(150);
     const detailMap = await page.evaluate(() => {
       const base = document.querySelector('#analytics-muscle-load #muscleLoadMap .bm-base');
       const style = base ? getComputedStyle(base) : null;
       return {
         map: !!document.querySelector('#analytics-muscle-load #muscleLoadMap .session-map'),
-        rows: document.querySelectorAll('#analytics-muscle-load .muscle-load-row').length,
         baseFill: style?.fill || '',
         stroke: style?.stroke || '',
       };
     });
-    if (!detailMap.map) failures.push(`${width}px: the Muscles detail does not carry the body map`);
-    if (!detailMap.rows) failures.push(`${width}px: the Muscles detail does not carry the ranked rows`);
+    if (!detailMap.map) failures.push(`${width}px: the Muscles detail does not carry the body map when opened`);
     if (theme === 'light') {
       // Studio's light heat-0 is #b4c2d0, independently pinned for silhouette contrast.
       if (!/180,\s*194,\s*208/.test(detailMap.baseFill)) failures.push(`${width}px/light: body-map base is not the light ramp (${detailMap.baseFill})`);
