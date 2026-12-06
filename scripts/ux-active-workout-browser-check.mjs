@@ -741,6 +741,19 @@ async function runSuggestionEligibilityPass(browser) {
     await page.click('#setSheet [data-action="close-set-sheet"]');
     await page.waitForTimeout(250);
 
+    const ghosts = await page.evaluate(() => {
+      const element = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
+      return [...element.querySelectorAll('.cockpit-set-row')].map((row) => ({
+        type: row.getAttribute('data-set-type') || '',
+        weight: row.querySelector('.input-weight-node')?.getAttribute('placeholder') || '',
+        reps: row.querySelector('.input-reps-node')?.getAttribute('placeholder') || '',
+      }));
+    });
+    check(ghosts[0]?.type === 'W' && !/82\.5/.test(ghosts[0]?.weight || ''),
+      `eligibility: the suggestion ghost leaked into the warm-up (${ghosts[0]?.weight})`);
+    check(ghosts[2]?.type === 'F' && !/82\.5/.test(ghosts[2]?.weight || ''),
+      `eligibility: the suggestion ghost leaked into AMRAP (${ghosts[2]?.weight})`);
+
     await card.locator('.cockpit-focus__use').click();
     await page.waitForTimeout(300);
     const filled = await page.evaluate(() => {

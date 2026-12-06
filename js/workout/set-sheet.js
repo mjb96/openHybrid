@@ -27,7 +27,7 @@ import { effortForSet, normalizeEffortRir } from './effort.js';
 import { getExerciseRestOverride } from './exercise-config.js';
 import { activeWorkoutDay, activeWorkoutWeekKey } from './one-off-session.js';
 import { closeManagedModal, openManagedModal } from '../ui/modal-stack.js';
-import { getSelectedDay, getState } from './context.js';
+import { getSelectedDay, getState, rerenderWorkout } from './context.js';
 import { openPlateSheet } from './plate-sheet.js';
 
 /** The set the sheet is currently editing, so a redraw can refresh in place. */
@@ -188,21 +188,28 @@ export async function handleSetSheetAction(target, action, liftName, sIdx) {
   if (action === 'set-sheet-type') {
     setSetType(name, index, /** @type {any} */ (target.getAttribute('data-type') || ''));
     refreshSetSheet();
+    // A warm-up/drop/AMRAP row no longer accepts the exercise-wide suggestion
+    // ghost; repaint the card so the old placeholder cannot linger behind the
+    // sheet. The sheet itself keeps its own focus.
+    rerenderWorkout();
     return;
   }
   if (action === 'set-sheet-mode') {
     setSetMode(name, index, /** @type {any} */ (target.getAttribute('data-mode') || 'reps'));
     refreshSetSheet();
+    rerenderWorkout();
     return;
   }
   if (action === 'set-sheet-load') {
     await setSetLoadMode(name, index, target.getAttribute('data-mode') || 'weighted');
     refreshSetSheet();
+    rerenderWorkout();
     return;
   }
   if (action === 'set-sheet-basis') {
     setLoadBasis(name, index, /** @type {any} */ (target.getAttribute('data-basis') || 'total'));
     refreshSetSheet();
+    rerenderWorkout();
     return;
   }
   if (action === 'set-sheet-rest') {

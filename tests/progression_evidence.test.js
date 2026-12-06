@@ -286,6 +286,13 @@ test('a prior added or removed set suppresses progression', () => {
   assert.equal(diagnose(removed).progression, null);
 });
 
+test('a malformed planned-set stamp fails closed instead of falling back', () => {
+  const state = stateWith({ weeks: baseWeeks({ priorMeta: { 'Bench Press': { plannedSets: 'four' } } }) });
+  const result = diagnose(state);
+  assert.equal(result.progression, null);
+  assert.match(result.focusNote || '', /no complete matching prescription/);
+});
+
 test('a known substitution is not compared as the programme lift', () => {
   const state = stateWith({ weeks: baseWeeks({ priorMeta: { 'Bench Press': { origin: 'swap' } } }) });
   assert.equal(diagnose(state).progression, null);
@@ -418,6 +425,50 @@ test('the receipt uses the moved-day schedule for the next planned slot', () => 
     program: state.customPrograms[0], programId: PROGRAM_ID, activationId: ACTIVATION,
   });
   assert.equal(slot?.date, '2026-01-13');
+});
+
+test('an archived receipt keeps its own projection after later workouts', () => {
+  const program = programFixture();
+  const state = stateWith({ weeks: {
+    'arch:act1:1': {
+      ...week({ date: '2026-01-05', sets: [set(60, 8, { tr: 8 }), set(60, 8, { tr: 8 }), set(60, 8, { tr: 8 })] }),
+      activationId: 'act1',
+    },
+    'arch:act1:2': {
+      ...week({ date: '2026-01-12', sets: [set(90, 5, { tr: 5 }), set(90, 5, { tr: 5 }), set(90, 5, { tr: 5 })] }),
+      activationId: 'act1',
+    },
+  }, program, currentWeek: '5' });
+  const receipt = buildSessionRecap(state, 'arch:act1:1', 'mon');
+  assert.ok(receipt.lifts[0].next, 'the archived receipt still projects its next slot');
+  assert.equal(Math.round(receipt.lifts[0].next.weight * 100) / 100, 62.5);
+  assert.equal(receipt.lifts[0].next.reps, 5);
+  assert.match(receipt.lifts[0].next.rationale || '', /8 reps on all 3 sets at 60 kg/);
+});
+
+test('the receipt repeated-miss series stays on the same activation, programme and weekday', () => {
+  const program = programFixture({ desc: 'Targets: Bench Press (3x5).' });
+  const miss = [set(80, 4, { tr: 5 }), set(80, 4, { tr: 5 }), set(80, 4, { tr: 5 })];
+  const state = stateWith({ weeks: {
+    '1': {
+      ...week({ date: '2026-01-01', sets: miss }),
+    },
+    '1-tue': {
+      ...week({ date: '2026-01-02', sets: [set(100, 5, { tr: 5 }), set(100, 5, { tr: 5 }), set(100, 5, { tr: 5 })], day: 'tue' }),
+    },
+    '2': {
+      ...week({ date: '2026-01-08', sets: miss }),
+    },
+    '3': {
+      ...week({ date: '2026-01-15', sets: miss }),
+    },
+  }, program, currentWeek: '4' });
+  const receipt = buildSessionRecap(state, '3', 'mon');
+  const next = receipt.lifts[0].next;
+  assert.ok(next, 'the receipt still projects the next slot');
+  assert.equal(next.action, 'hold');
+  assert.equal(next.reps, 5);
+  assert.match(next.rationale || '', /3 comparable sessions/);
 });
 
 test('the plan horizon limits the receipt projection', () => {

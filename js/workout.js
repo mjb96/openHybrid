@@ -56,7 +56,7 @@ import { projectScore, projectionLine } from './brain/hybrid-score/project.js';
 import { hasRunData, newRunSessionId, upsertRunSession } from './state/run-sessions.js';
 import { completionPresentation, evaluateSessionCompletion } from './workout/completion-policy.js';
 import { rescheduledWorkoutContext } from './workout/program-session-picker.js';
-import { applyBandLoad, applyLoadMode } from './workout/load-mode.js';
+import { applyBandLoad, applyLoadMode, resolvedLoadMode } from './workout/load-mode.js';
 import { compareWithPrevious, ghostForRow, validateSetEntry, primarySetEntryMessage } from './workout/set-entry.js';
 import { deleteDayWorkoutData, hasDayWorkoutDraft, snapshotDayWorkoutData, restoreDayWorkoutData } from './workout/delete-day.js';
 import { explicitSessionStatus, finishSession, markSessionInProgress, SESSION_STATUS } from './workout/session-status.js';
@@ -596,7 +596,18 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     }
     // The ghost follows the athlete's own previous set; the prescription stays
     // the adherence baseline (`prescribed` below) so nothing is re-measured.
-    const ghostSet = ghostForRow(setsArr, sIdx, suggestedGhost);
+    // The exercise-wide suggestion may only shape a row whose role, set type,
+    // mode and load basis actually match — a warm-up, AMRAP, drop, hold or
+    // role-specific row keeps its own target.
+    const ghostFallback = suggestionRowPolicy({
+      type: sData.type || '',
+      role: roleTag?.role || sData.role || '',
+      mode: setModeOf(sData),
+      loadMode: resolvedLoadMode(sData, displayLiftName),
+      failure: sData.failure === true,
+      completed: sData.c === true,
+    }).weight ? suggestedGhost : null;
+    const ghostSet = ghostForRow(setsArr, sIdx, ghostFallback);
     // Per-exercise defaults shape a BLANK row only. They are applied to a
     // display copy so opening a workout never writes settings into the program
     // scaffold; completion stamps what the athlete actually used.

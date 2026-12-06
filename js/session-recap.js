@@ -246,12 +246,23 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
           increment: state?.settings?.progressionIncrement,
         });
         if (nextSlot) {
-          const decision = evaluateProgressionDecision(state, nextSlot, {
-            occurrences: receiptHistory.rows,
-            exactActivity: { weekKey: week, day },
-          });
-          if (['load-up', 'rep-up', 'hold'].includes(decision.action) && decision.weight != null) {
-            next = { ...decision, rationale: decision.reason };
+          try {
+            // Same activation, programme and planned weekday as Train. The
+            // all-scope rows above remain the display/PR history.
+            const decisionRows = receiptHistory.rows.filter((row) =>
+              (row.activationId || null) === (wd.activationId || state?.activeActivationId || null)
+              && (row.programId || null) === (wd.programId || state?.activeProgramId || null)
+              && row.day === day);
+            const decision = evaluateProgressionDecision(state, nextSlot, {
+              occurrences: decisionRows,
+              exactActivity: { weekKey: week, day },
+            });
+            if (['load-up', 'rep-up', 'hold'].includes(decision.action) && decision.weight != null) {
+              next = { ...decision, rationale: decision.reason };
+            }
+          } catch {
+            // A projection failure never takes the saved receipt down.
+            next = null;
           }
         }
       } else {

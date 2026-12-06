@@ -589,3 +589,31 @@ test('computeDiagnosticForLift: bodyweight and max-rep work reuse history withou
   assert.equal(result.suggestedWeight, 82, 'last performance remains available as context');
   assert.equal(result.isStalled, false);
 });
+
+// ---- TI1 strict scoped decision (2026-12-07) -------------------------------
+test('computeDiagnosticForLift: the latest partial occurrence blocks an older TI1 increase', () => {
+  const program = {
+    id: 'ti1_engine', name: 'TI1 engine', totalWeeks: 12, progressionStyle: 'double',
+    days: { mon: { title: 'Strength', desc: 'Targets: Squat (3x5).', runs: 'Rest', lifts: ['Squat'] } },
+    weeklyVolModifiers: { '1': { sets: 3, reps: '5' }, '2': { sets: 3, reps: '5' }, '3': { sets: 3, reps: '5' } },
+  };
+  const complete = [1, 2, 3].map(() => ({ w: '80', r: '5', c: true, tr: 5 }));
+  const partial = [{ w: '80', r: '5', c: true, tr: 5 }];
+  const state = {
+    currentWeek: '3', activeProgramId: 'ti1_engine', activeActivationId: 'act1',
+    customPrograms: [program],
+    settings: { weightUnit: 'kg', progressionIncrement: 2.5 },
+    weeks: {
+      '1': { activationId: 'act1', programId: 'ti1_engine', dates: { mon: '2026-07-01' }, sessionStatus: { mon: 'finished' }, lifts: { mon: { Squat: complete } } },
+      '2': { activationId: 'act1', programId: 'ti1_engine', dates: { mon: '2026-07-08' }, sessionStatus: { mon: 'finished' }, lifts: { mon: { Squat: partial } } },
+      '3': { activationId: 'act1', programId: 'ti1_engine', dates: {}, lifts: { mon: { Squat: [] } }, sessionStatus: {} },
+    },
+  };
+  initEngine(() => state, () => DAYS);
+  const result = computeDiagnosticForLift('3', 'mon', 'Squat', 5, {
+    program, target: { sets: 3, reps: '5' }, date: '2026-07-15', progressionStyle: 'double',
+  });
+  assert.equal(result.progression, null);
+  assert.match(result.focusNote, /no complete matching prescription/);
+  assert.equal(result.isStalled, false);
+});
