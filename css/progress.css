@@ -1348,3 +1348,64 @@ html[data-theme="light"] .pg-method__panel { box-shadow: 0 18px 48px rgba(15, 23
 .se-entry__body span { color: var(--text-2); font-size: 0.8125rem; line-height: 1.4; }
 .se-entry__chevron { margin-left: auto; color: var(--text-2); font-size: 1.35rem; line-height: 1; }
 html[data-theme="light"] .se-entry__chevron { color: #475569; }
+
+/* ------------------------------------------- 23. MUSCLE LOAD (IM2)
+   The selected period's ranked credited sets answer first; the diagram and the
+   current-week guide are optional, separately dated evidence below. */
+.ml-head h1 {
+  margin: 0; color: var(--text);
+  font-family: var(--font-heading); font-size: 2rem; font-weight: 800;
+  line-height: 1.1; letter-spacing: -0.04em;
+}
+.ml-hero { padding: 4px 0 20px; }
+.ml-hero__value {
+  margin: 0; color: var(--text); font-size: 2rem; font-weight: 800;
+  line-height: 1.08; letter-spacing: -0.045em; font-variant-numeric: tabular-nums;
+}
+.ml-hero__unit { margin: 0; color: var(--text-2); font-size: 0.875rem; font-weight: 650; line-height: 1.4; }
+.ml-hero__across { margin: 4px 0 0; color: var(--text-2); font-size: 0.8125rem; line-height: 1.4; }
+.ml-block { padding: 20px 0; border-top: 1px solid var(--divider); }
+.ml-block h2 { margin: 0; color: var(--text); font-size: 1.05rem; font-weight: 750; line-height: 1.3; }
+.ml-rows { margin: 8px 0 0; padding: 0; list-style: none; }
+.ml-row { min-height: var(--touch-target); padding: 8px 0; border-bottom: 1px solid var(--divider); }
+.ml-row[hidden] { display: none; }
+.ml-row__head {
+  display: flex; flex-wrap: wrap; align-items: baseline;
+  justify-content: space-between; gap: 2px 12px;
+}
+.ml-row__name { flex: 1 1 12rem; min-width: 0; color: var(--text); font-size: 1rem; font-weight: 750; line-height: 1.3; overflow-wrap: anywhere; }
+.ml-row__value { margin-left: auto; color: var(--text); font-size: 1rem; font-weight: 750; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.ml-row__days { display: block; margin-top: 2px; color: var(--text-2); font-size: 0.8125rem; line-height: 1.4; }
+.ml-row__track { display: block; height: 4px; margin-top: 8px; background: var(--surface-3); }
+.ml-row__bar { display: block; height: 100%; background: var(--accent); }
+.ml-more {
+  width: 100%; min-height: var(--touch-target); margin-top: 8px; padding: 10px 0;
+  border: 0; border-bottom: 1px solid var(--divider); background: transparent;
+  color: var(--accent-text); font-size: 0.8125rem; font-weight: 700; text-align: left; cursor: pointer;
+}
+.ml-more:focus-visible, .ml-disclosure > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.ml-note { margin: 12px 0 0; color: var(--text-2); font-size: 0.8125rem; line-height: 1.45; }
+.ml-disclosure { border-top: 1px solid var(--divider); }
+.ml-disclosure > summary {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 2px 12px; min-height: var(--touch-target); padding: 12px 0;
+  color: var(--text); font-size: 0.875rem; font-weight: 700; line-height: 1.35;
+  cursor: pointer; list-style: none;
+}
+.ml-disclosure > summary::-webkit-details-marker { display: none; }
+.ml-disclosure > summary small { color: var(--text-2); font-size: 0.75rem; font-weight: 650; }
+.ml-disclosure[open] > summary { color: var(--accent-text); }
+.ml-disclosure > p { margin: 0 0 16px; color: var(--text-2); font-size: 0.8125rem; line-height: 1.45; }
+.ml-week__body { padding: 0 0 8px; }
+.ml-week__summary { margin: 0 0 8px; color: var(--text); font-size: 0.8125rem; font-weight: 650; line-height: 1.4; }
+.ml-week__heading { margin: 14px 0 4px; color: var(--text-2); font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.ml-week-row { padding: 10px 0; border-top: 1px solid var(--divider); }
+.ml-week-row__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; color: var(--text); font-size: 0.875rem; line-height: 1.35; }
+.ml-week-row__head strong { flex: 1 1 12rem; min-width: 0; font-weight: 650; }
+.ml-week-row__head span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ml-week-row__ref { margin: 2px 0 0; color: var(--text-2); font-size: 0.75rem; line-height: 1.4; }
+.ml-week-row__meta { margin: 2px 0 0; color: var(--text-2); font-size: 0.75rem; line-height: 1.4; }
+.ml-week__open { margin-top: 8px; }
+.ml-disclosure > summary::before { content: '▸'; color: var(--text-2); }
+.ml-disclosure[open] > summary::before { content: '▾'; }
+#volumeGuideHeading:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }

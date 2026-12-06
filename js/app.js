@@ -243,7 +243,9 @@ export function openAnalyticsView(context, scrollToId, contextOptions = {}) {
   // check-in form, which otherwise sits several screens below the recovery hero).
   if (scrollToId) {
     setTimeout(() => {
-      try { document.getElementById(scrollToId)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+      const target = document.getElementById(scrollToId);
+      try { target?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+      if (target?.hasAttribute('tabindex')) target.focus({ preventScroll: true });
     }, 60);
   }
 }
@@ -2080,6 +2082,13 @@ else if (action === 'export-bodyweight-csv') triggerBodyweightCSVExport();
         if (announcer) announcer.textContent = 'Set effort updated';
       }
     });
+  }
+  else if (action === 'retry-muscle-volume') {
+    renderAnalytics();
+  }
+  else if (action === 'open-volume-guide') {
+    try { sessionStorage.setItem('hybrid_engine_ui_volume_guide_return', '1'); } catch { /* optional UI state */ }
+    openAnalyticsView('strength_pr', 'volumeGuideHeading', { parentContext: 'muscle-load', preserveWeek: true });
   }
 });
 

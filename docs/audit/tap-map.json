@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T04:22:15.137Z",
+  "generatedAt": "2026-12-06T05:51:35.781Z",
   "surface": "all",
   "mode": "crawl",
   "completed": true,
@@ -62,7 +62,7 @@
     "probed": 354,
     "declared": 101,
     "disabled": 2,
-    "unclickable": 0,
+    "unclickable": 1,
     "originFailures": 0
   },
   "defects": [],
@@ -2301,6 +2301,17 @@
       "landed": "progress/hub",
       "outcome": "navigated",
       "code": null
+    },
+    {
+      "destination": "progress/muscle-load",
+      "action": "open-volume-guide",
+      "name": "Open volume guide",
+      "intent": "navigate",
+      "expected": null,
+      "landed": "progress/muscle-load",
+      "outcome": "unclickable",
+      "code": null,
+      "note": "control could not be clicked (covered or inert)"
     },
     {
       "destination": "progress/muscle-load",

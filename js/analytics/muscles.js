@@ -113,6 +113,9 @@ export function buildMuscleModel(state, options = /** @type {any} */ ({})) {
   /** @type {Record<string, any[]>} muscle → merged sets, for the body map only */
   const liftsForMap = {};
   let totalSets = 0;
+  let totalWorkingSets = 0;
+  let mappedWorkingSets = 0;
+  let unmappedWorkingSets = 0;
   // The earliest kept date, so an unbounded range can chart its whole history.
   // Falling back to `range.endISO` here charted ONE bucket while the headline
   // counted every session ever.
@@ -130,10 +133,15 @@ export function buildMuscleModel(state, options = /** @type {any} */ ({})) {
     for (const [liftName, sets] of Object.entries(dayLifts)) {
       if (!Array.isArray(sets)) continue;
       const credits = muscleCreditsForExercise(liftName);
-      if (!credits) continue;
-
       const working = sets.filter(isValidWorkingSet);
       if (!working.length) continue;
+      totalWorkingSets += working.length;
+      const mapped = !!credits && Object.values(credits).some((credit) => Number(credit) > 0);
+      if (!mapped) {
+        unmappedWorkingSets += working.length;
+        continue;
+      }
+      mappedWorkingSets += working.length;
       (liftsForMap[liftName] ||= []).push(...working);
 
       for (const set of working) {
@@ -169,7 +177,7 @@ export function buildMuscleModel(state, options = /** @type {any} */ ({})) {
   // Largest-remainder keeps the column honest: the parts add up to the whole.
   const shareOf = allocatePercentages(totals, totalSets);
 
-  const weeksInWindow = weeksInRange(range);
+  const weeksInWindow = weeksInRange(range, earliestISO);
   const muscles = Object.entries(totals)
     .map(([key, sets]) => {
       const sharePct = shareOf[key] || 0;
@@ -249,6 +257,9 @@ export function buildMuscleModel(state, options = /** @type {any} */ ({})) {
     previousBuckets,
     muscles,
     totalSets: displayedTotal,
+    totalWorkingSets,
+    mappedWorkingSets,
+    unmappedWorkingSets,
     totalVolumeKg: Math.round(Object.values(volume).reduce((sum, value) => sum + value, 0)),
     regions: map.regions,
     top: map.top,
@@ -342,7 +353,8 @@ function sessionsFor(state, window) {
  * How many weeks a window covers, for scaling a weekly reference.
  * @param {any} range
  */
-export function weeksInRange(range) {
-  const days = range?.days ?? (range?.startISO ? (daysBetween(range.startISO, range.endISO) ?? 0) + 1 : 0);
+export function weeksInRange(range, earliestISO = null) {
+  const startISO = range?.startISO || earliestISO;
+  const days = range?.days ?? (startISO ? (daysBetween(startISO, range.endISO) ?? 0) + 1 : 0);
   return Math.max(1, days / 7);
 }

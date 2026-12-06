@@ -331,7 +331,7 @@ function renderMuscleGroupAnalysis(sa, appState) {
         ? `${model.summary.scheduledCount} focus muscle${model.summary.scheduledCount === 1 ? '' : 's'} still scheduled.`
         : 'No remaining focus volume is scheduled.';
 
-  el.innerHTML = `<h2 class="section-header mt-2">Volume Guide</h2>
+  el.innerHTML = `<h2 class="section-header mt-2" id="volumeGuideHeading" tabindex="-1">Volume Guide</h2>
     <article class="card-dark vg-guide">
       <div class="vg-guide__intro"><div><strong>${summaryText}</strong><span>Estimated set credits · ${esc(model.weekStart)} to ${esc(model.weekEnd)}</span></div><span class="vg-guide__status">${model.status}</span></div>
       <div class="vg-summary">

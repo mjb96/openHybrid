@@ -229,3 +229,27 @@ test('the previous window totals per bucket, aligned for the ghost line', () => 
   assert.ok(model.previousBuckets.some((value) => value > 0));
   assert.ok(model.previousBuckets.every((value) => Number.isFinite(value)));
 });
+
+test('mapped, unmapped and total working sets are counted in one traversal', () => {
+  const model = buildMuscleModel(stateWith([
+    day('2026-11-20', {
+      'Barbell Bench Press': [done(100)],
+      'Unknown Movement': [done(20)],
+    }),
+  ]), { range: range30 });
+  assert.equal(model.totalWorkingSets, 2);
+  assert.equal(model.mappedWorkingSets, 1);
+  assert.equal(model.unmappedWorkingSets, 1);
+  assert.ok(model.muscles.length > 0, 'the mapped lift still contributes');
+});
+
+test('All-time weekly averages use the real earliest date, not one week', () => {
+  const all = resolveRange('all', '2026-11-24');
+  assert.ok(weeksInRange(all, '2026-08-01') > 10, 'the All window scales by its real span');
+  const model = buildMuscleModel(stateWith([
+    day('2026-08-01', { 'Barbell Bench Press': [done(100)] }),
+    day('2026-11-20', { 'Barbell Bench Press': [done(100)] }),
+  ]), { range: all });
+  const chest = model.muscles.find((m) => m.key === 'chest');
+  assert.ok(chest.weeklyAverage < 0.5, `weekly average is not inflated (${chest.weeklyAverage})`);
+});
