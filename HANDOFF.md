@@ -1,6 +1,6 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-06, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-07, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
 ## Design review addendum
@@ -21,10 +21,23 @@ G5 retained its existing roadmap scope and followed UX4 as a separate Android
 implementation; it merged as `2908479`, with physical device verification still
 outstanding.
 
-**Next assignment:** the original Studio sequence is complete on `main` at
-`4a9b187`. Codex will set the next product design assignment; do not start
-another slice from the old queue. Read [AGENTS.md](AGENTS.md) and its linked
-contracts, and keep the G5 physical-device boundary explicit.
+The original Studio sequence is complete at product baseline `4a9b187`.
+G5 physical-device verification remains an owner gate.
+
+## Training intelligence handoff
+
+On 7 December 2026 the product owner accepted the training intelligence design
+direction and **TI1 → TI2 → TI3 → TI4 → TI5** in principle. The five specs
+remain proposed until the owner settles the slice's outstanding decisions and
+explicitly approves implementation. The [canonical sequence](docs/IMPROVEMENT_ROADMAP.md#training-intelligence-design-and-handoff)
+owns delivery status. The local `codex/training-intelligence-design` branch is
+based on `05be49444e3ae370cc583e60ef3bc0b89383cd9f` and holds documentation and
+visual evidence. Implementation starts on a separate branch from current `main`
+after approval.
+
+1. Read [AGENTS.md](AGENTS.md), the [design review and endorsed principles](docs/design/training-intelligence-review.md#accepted-principles), the [owner decisions](docs/design/training-intelligence-review.md#product-owner-decisions) and the [shared evidence contract](docs/design/training-intelligence-contract.md).
+2. Take [TI1](docs/design/ti1-explain-next-session-target.md) first. Confirm the evidence thresholds, equipment scope and override behavior with the owner. Use the [interactive board](docs/mockups/training-intelligence.html) and [visual evidence](docs/screenshots/training-intelligence-2026-12-06/README.md) for the approved layout and states.
+3. Extend the existing progression owner for Train and the saved receipt and run TI1's specified focused model and Chromium checks. Capture the actual before/after and exact workout identity, including sparse, partial and stale cases. Run `npm run verify` before committing and `npm run preflight` before a PR. Record actual evidence in the canonical ledger and handoff. The owner separately approves the exact merge head after all required checks pass.
 
 ## UX4 outcome
 
@@ -112,7 +125,7 @@ read shim, not a competing brief.
 | Repository | `mjb96/openHybrid`; public GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
 | Production baseline verified in this handoff | `4a9b18785f397478f4171132ec548e642708727f` (`4a9b187`), PR [#480](https://github.com/mjb96/openHybrid/pull/480), squash-merged 6 December Sydney from approved head `c3a28d4`. Previous product baseline: `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
 | Last product feature head | IM2 merged from `feat/im2-muscle-volume` (`c3a28d4`) as `4a9b187`. The Studio sequence is complete; no later product slice is authorised. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
-| Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471); UX4 `c9129d9`, G5 `2908479`, PL9 `87b9167`, IM3 `d63c680` and IM2 `4a9b187`. This change closes the Studio cycle and records the outstanding G5 device gate. |
+| Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471). The Studio cycle closeout is `05be494` (PR #481). The training intelligence design package is local on `codex/training-intelligence-design`. |
 | Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `4a9b187` the Cloudflare production build passed; served `sw.js` cache `openhybrid-v122-h2f84de1017b5` with `css/progress.css`, `js/analytics/views/view-muscle-load.js`, `js/analytics/views/view-muscles.js`, `js/analytics/muscles.js`, `js/app.js` and `index.html` matching the merged staged root. Root returns 200. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
 | Worktree | At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
@@ -236,7 +249,7 @@ automatic retry and are treated as machine contention, not defects.
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
 | Deferred CI technical debt | The docs-only merge `9b40ad6` triggered release run `47597143617`; Web verification failed first on the known `performance-baseline` upgrade flake, then selected the **stale first-attempt shard-2 artifact** after shard 2 passed on rerun. The new shard-2 report with the unchanged shards 1/3 passes 67/67; the signed build was skipped. Deferred; no infrastructure fix in the IM3 cycle. |
-| Next UI/feature | The Studio sequence (UX4, G5, PL9, IM3, IM2) is complete and deployed. G5 physical device work remains outstanding. Codex will assign the next product design; no later slice is authorised. |
+| Next UI/feature | The owner accepted the direction **TI1 → TI2 → TI3 → TI4 → TI5** in principle. OpenCode starts TI1 after approval of its specification and remaining decisions. See the [training intelligence handoff](#training-intelligence-handoff). |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 

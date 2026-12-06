@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-palette="midnight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenHybrid training intelligence prototypes</title>
+<link rel="stylesheet" href="../../css/tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: .875rem/1.5 var(--font-body); }
+  h1,h2,h3,p,figure,ol { margin: 0; }
+  a { color: var(--accent-text); }
+  button { cursor: pointer; font: inherit; color: inherit; }
+  button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  button,summary,.link { min-height: 44px; }
+  main { max-width: 1340px; padding: 24px 16px 64px; margin: auto; overflow-wrap: anywhere; }
+  .intro { max-width: 65ch; margin: 8px 0 16px; }
+  .tools,.inline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+  .tools a,.link { display: inline-flex; align-items: center; }
+  .tools { margin-bottom: 28px; }
+  .toolbar-button,.secondary { border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 8px 12px; background: var(--surface-2); }
+  .feature { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--divider); scroll-margin-top: 16px; }
+  .feature > h2 { font-size: 1.5rem; line-height: 1.2; margin-bottom: 16px; }
+  .compare { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) minmax(0,.85fr); gap: 16px; align-items: start; }
+  figure,aside { min-width: 0; overflow-wrap: anywhere; }
+  figcaption { font-weight: 750; padding-bottom: 8px; }
+  .before img { display: block; width: 100%; height: auto; border-radius: var(--radius-lg); border: 1px solid var(--border-strong); }
+  .phone { container-type: inline-size; min-width: 0; background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); padding: 16px; }
+  .phone h3 { font-size: 1.05rem; line-height: 1.25; margin-bottom: 6px; }
+  .phone h3.screen-title,.sheet h3 { font-size: 1.65rem; line-height: 1.13; letter-spacing: -.035em; }
+  .support,.meta,.annotations { color: var(--text-2); }
+  .meta { font-size: .8125rem; }
+  .phone .support { margin-top: 4px; }
+  .phone .meta + .meta { margin-top: 4px; }
+  .num,.metric { font-variant-numeric: tabular-nums; }
+  .metric { font-size: 1.65rem; font-weight: 800; line-height: 1.15; }
+  .chunk { padding-top: 16px; margin-top: 16px; border-top: 1px solid var(--divider); }
+  .row { padding: 8px 0; border-bottom: 1px solid var(--divider); }
+  .row:last-child { border-bottom: 0; }
+  .stretch { width: 100%; }
+  .primary { min-height: 48px; background: var(--accent); color: var(--on-accent, var(--text-inverse)); font-weight: 750; border: 0; border-radius: var(--radius-md); padding: 8px 14px; }
+  .ghost { background: transparent; color: var(--accent-text); border: 0; text-align: start; padding: 6px 0; font-weight: 700; }
+  .tight { margin-bottom: 0; }
+  .status { color: var(--text-2); min-height: 1.25em; margin-top: 4px; }
+  .annotations h3 { color: var(--text); margin-bottom: 6px; }
+  .annotations ol { padding-inline-start: 22px; }
+  .annotations li { margin-bottom: 8px; }
+  summary { cursor: pointer; padding: 11px 0; font-weight: 700; }
+  .sets { display: grid; grid-template-columns: 1fr 1.05fr 1fr 1fr 1fr; gap: 4px; font-size: .75rem; align-items: center; }
+  .sets .cell { display: grid; gap: 3px; min-width: 0; align-self: start; }
+  .sets .cell strong { font-size: .66rem; color: var(--text-2); }
+  .sets button { width: 44px; }
+  @container (max-width: 17rem) { .sets { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; } }
+  .sets [data-draft] { padding: 4px; background: var(--surface-2); border-radius: var(--radius-sm); }
+  .tabline { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-bottom: 8px; border-bottom: 1px solid var(--divider); margin-bottom: 12px; font-weight: 650; }
+  .tabline strong { color: var(--accent-text); }
+  .trend { min-width: 0; margin: 12px 0; }
+  .trend canvas { display: block; max-width: 100%; width: 100%; height: 100px; }
+  dialog { padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-xl) var(--radius-xl) 0 0; color: var(--text); background: var(--bg); width: min(100%,430px); max-width: 100%; margin: auto auto 0; max-height: min(90dvh,780px); }
+  dialog::backdrop { background: var(--modal-backdrop, #0008); }
+  .sheet { display: flex; flex-direction: column; min-height: 0; max-height: min(89dvh,778px); }
+  .sheet-body { overflow: auto; padding: 16px; min-height: 0; }
+  .sheet footer { border-top: 1px solid var(--divider); display: grid; gap: 4px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .sheet footer .ghost { text-align: center; }
+  .sheet-head { padding: 16px 16px 0; }
+  .sheet h4 { margin: 0 0 6px; }
+  .sheet .chunk { margin-top: 12px; padding-top: 12px; }
+  @media (max-width: 980px) {
+    .compare { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .annotations { grid-column: 1/-1; }
+  }
+  @media (max-width: 650px) {
+    .compare { grid-template-columns: minmax(0,1fr); }
+    .before { order: 2; }
+    .annotations { order: 3; }
+    .sets .cell strong { font-size: .625rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>OpenHybrid training intelligence</h1>
+  <p class="intro">Current app captures and five proposed Studio interactions. All training data are fictional. Prototype controls simulate local interactions.</p>
+  <div class="tools">
+    <button type="button" id="theme" class="toolbar-button" aria-pressed="false">Studio dark</button>
+    <a href="#ti1">Next target</a><a href="#ti2">Coaching</a><a href="#ti3">Block Review</a><a href="#ti4">Lighter week</a><a href="#ti5">Weight and strength</a>
+  </div>
+
+  <section id="ti1" class="feature">
+    <h2>Next session target</h2>
+    <div class="compare">
+      <figure class="before"><figcaption>Current · Train</figcaption><img data-capture="beginner-active" src="../screenshots/training-intelligence-2026-12-06/beginner-active-light.png" alt="Current cockpit shows a suggested load and one apply shortcut"></figure>
+      <figure><figcaption>Proposed · Train</figcaption>
+        <div class="phone">
+          <p class="meta">Volume · Sets · Time</p>
+          <div class="chunk"><h3 class="screen-title">Barbell Bench Press</h3><p class="meta">Target: 4 × 5</p></div>
+          <div class="chunk">
+            <h3>Suggested next set</h3><p class="metric">70 kg × 5</p>
+            <p class="support">You reached 5 reps on all 4 sets at 67.5 kg on 23 Nov.</p>
+            <button type="button" id="use-target" class="ghost">Use suggestion</button>
+          </div>
+          <div class="row sets">
+            <div class="cell"><strong>SET</strong><span>S1</span></div>
+            <div class="cell"><strong>PREV</strong><span class="num">67.5×5</span></div>
+            <div class="cell"><strong>WEIGHT</strong><span data-draft>—</span></div>
+            <div class="cell"><strong>VALUE</strong><span data-draft>—</span></div>
+            <div class="cell"><strong>DONE</strong><button type="button" class="secondary" disabled aria-label="Example set tick">✓</button></div>
+          </div>
+          <p class="status" id="target-status" aria-live="polite"></p>
+          <details><summary>Last workout · 23 Nov</summary><h3>Why this target?</h3><p>67.5 kg × 5, 5, 5, 5. Four working sets completed on 23 Nov.</p></details>
+          <details class="chunk"><summary>Saved receipt preview</summary><p><strong>Next time: 70 kg × 5</strong></p><p class="meta">You reached 5 reps on all 4 sets at 67.5 kg on 23 Nov.</p></details>
+        </div>
+      </figure>
+      <aside class="annotations"><h3>Interaction notes</h3><ol><li>Current lift and plan stay above the single suggested target.</li><li>Apply fills an eligible draft. The tick remains the completion action.</li><li>Saved receipt uses the same engine decision for the next verified matching slot.</li></ol><a class="link" href="../design/ti1-explain-next-session-target.md">TI1 specification</a></aside>
+    </div>
+  </section>
+
+  <section id="ti2" class="feature">
+    <h2>One coaching action</h2>
+    <div class="compare">
+      <figure class="before"><figcaption>Current · Week in Review</figcaption><img data-capture="missed-weekAfter" src="../screenshots/training-intelligence-2026-12-06/missed-weekAfter-light.png" alt="Current weekly focus suggests a run on a strength-only history"></figure>
+      <figure><figcaption>Proposed · Week in Review</figcaption>
+        <div class="phone">
+          <p class="tabline"><strong>Week</strong> <span>Month</span> <span>Year</span></p>
+          <h3 class="screen-title">Week in Review</h3>
+          <p class="meta">30 Nov – 6 Dec</p>
+          <div class="chunk"><p class="metric">400 kg</p><p class="meta">Lifted · 1 strength session</p></div>
+          <div class="chunk"><h3>One thing to review</h3><p><strong>Start with your next planned workout.</strong></p><p class="support">In the past 14 days, 3 of 6 scheduled strength sessions had no workout logged.</p>
+            <details><summary>View this week’s plan</summary><p>Tuesday · Lower Strength</p><p>Thursday · Push accessories</p></details>
+          </div>
+          <div class="chunk"><h3>Streak</h3><p class="meta">1 day</p></div>
+        </div>
+      </figure>
+      <aside class="annotations"><h3>Interaction notes</h3><ol><li>Reuse the existing Week focus and Home insight slots.</li><li>One observed reason leads to one existing evidence destination. The prototype reveals a preview of that destination.</li><li>Planned lighter weeks, returning athletes and repeated hard sets use the same footprint.</li></ol><a class="link" href="../design/ti2-one-coaching-action.md">TI2 specification</a></aside>
+    </div>
+  </section>
+
+  <section id="ti3" class="feature">
+    <h2>Programme block review</h2>
+    <div class="compare">
+      <figure class="before"><figcaption>Current · Block Review</figcaption><img data-capture="missed-block" src="../screenshots/training-intelligence-2026-12-06/missed-block-light.png" alt="Current seven-session Block Review says on track and shows PR flags"></figure>
+      <figure><figcaption>Proposed · Block Review</figcaption>
+        <div class="phone">
+          <p class="tabline">Week <strong>Month</strong> <span>Year</span></p><h3 class="screen-title">Block Review</h3>
+          <p class="meta">2–29 Nov · 4 completed calendar weeks</p><p class="meta">Synthetic Hybrid Build · Current activation</p>
+          <div class="chunk"><h3>Planned strength sessions</h3><p><strong class="num">7 of 12</strong> had strength work logged</p><p class="support">7 finished · 0 logged but not finished · 5 with no strength logged</p><p class="meta">Compared with your current schedule for this plan.</p><details><summary>Show scheduled sessions</summary><p>23 Nov · Upper Strength · Finished</p><p>24 Nov · Lower Strength · No strength logged</p><p>26 Nov · Push accessories · No strength logged</p></details></div>
+          <div class="chunk"><h3>Working sets</h3><p><strong>30 of 30</strong> planned sets logged in 3 saved workouts</p><p class="meta">Set targets at finish. Logged counts reflect saved edits.</p><p class="meta">4 saved workouts have incomplete set targets.</p><p class="support">68 working sets across 7 strength workouts in the block</p></div>
+          <div class="chunk"><h3>Comparable lifts</h3><div class="row"><strong>Barbell Bench Press</strong><p>92 → 97 kg estimated 1RM</p><p class="meta">2–15 Nov / 16–29 Nov · Higher estimate</p></div><details><summary>Show comparison data</summary><p>Earlier dates · 2 and 9 Nov</p><p>Later dates · 16 and 23 Nov</p></details></div>
+          <div class="chunk"><h3>What to review</h3><p>Review the schedule before judging the plan.</p><details><summary>View this week’s plan</summary><p>Monday · Upper Strength</p><p>Tuesday · Lower Strength</p></details></div>
+        </div>
+      </figure>
+      <aside class="annotations"><h3>Interaction notes</h3><ol><li>Show schedule coverage before interpreting strength.</li><li>Set targets come from saved workout summaries. Strength rows compare two windows of like-for-like sets.</li><li>The month report and current range controls keep their existing location.</li></ol><a class="link" href="../design/ti3-programme-block-review.md">TI3 specification</a></aside>
+    </div>
+  </section>
+
+  <section id="ti4" class="feature">
+    <h2>Lighter week preview</h2>
+    <div class="compare">
+      <figure class="before"><figcaption>Current · Deload action</figcaption><img data-capture="plateau-block" src="../screenshots/training-intelligence-2026-12-06/plateau-block-light.png" alt="Current Block Review exposes a direct Deload week 6 action on two stalled lifts"></figure>
+      <figure><figcaption>Proposed · Block Review</figcaption>
+        <div class="phone">
+          <p class="tabline">Week <strong>Month</strong> <span>Year</span></p><h3 class="screen-title">Block Review</h3><p class="meta">2–29 Nov · 4 completed calendar weeks</p>
+          <div class="chunk"><h3>What to review</h3><p>2 lifts had lower estimates and repeated hard sets in recent workouts.</p><button type="button" class="ghost" id="open-week">Review a lighter week</button><p class="status" id="week-status" aria-live="polite"></p><button type="button" class="ghost" id="undo-week" hidden>Undo</button></div>
+        </div>
+      </figure>
+      <aside class="annotations"><h3>Interaction notes</h3><ol><li>Only eligible future personal-plan weeks offer the preview.</li><li>Show the evidence and exact changes together before Apply. Try the preview, Keep my plan, or Apply and Undo.</li><li>Footer remains reachable while the proposal rows scroll.</li></ol><a class="link" href="../design/ti4-review-lighter-week.md">TI4 specification</a></aside>
+    </div>
+  </section>
+
+  <section id="ti5" class="feature">
+    <h2>Bodyweight alongside strength</h2>
+    <div class="compare">
+      <figure class="before"><figcaption>Current · Weight trend</figcaption><img data-capture="losing-body" src="../screenshots/training-intelligence-2026-12-06/losing-body-light.png" alt="Current weight chart and fitted rate without strength context"></figure>
+      <figure><figcaption>Proposed · Weight trend</figcaption>
+        <div class="phone">
+          <h3 class="screen-title">Body weight</h3><p class="tabline"><strong>30d</strong> <span>90d</span> <span>All</span></p>
+          <button type="button" class="primary stretch" disabled>Log weight</button>
+          <div class="trend"><canvas id="weight-chart" width="360" height="100" aria-label="Illustrative bodyweight chart falling gradually from 82 to 80.9 kilograms" role="img"></canvas><p class="meta">12 Nov – 30 Nov · kg</p></div>
+          <div class="row"><strong>Latest · 30 Nov</strong><p class="num">80.9 kg</p></div><div class="row"><strong>7-day average</strong><p class="num">81.1 kg</p></div><div class="row"><strong>Change over this range</strong><p class="num">−1.08 kg</p></div>
+          <div class="chunk"><h3>Bodyweight and strength</h3><p class="meta">10 to 30 Nov · same 21 days</p><div class="row"><strong>Bodyweight trend</strong><p>−0.4 kg/week (estimated)</p><p class="meta">10 weigh-ins · fitted trend</p></div><div class="row"><strong>Barbell Bench Press</strong><p>93 → 93.5 kg estimated 1RM</p><p class="meta">Similar estimate</p></div><details><summary>Show comparison data</summary><p>Earlier lift · 16 Nov</p><p class="meta">One workout in the earlier half</p><p>Later lifts · 23 and 30 Nov</p></details><p class="support">These trends describe the same period. They can’t tell you what caused the change.</p></div>
+        </div>
+      </figure>
+      <aside class="annotations"><h3>Interaction notes</h3><ol><li>Keep the observed chart and latest recorded measurement.</li><li>One dated context line aligns the fitted weight trend with comparable sets.</li><li>Keep the 21-day window independent of the chart range. Sparse history leaves the weight logging path available.</li></ol><a class="link" href="../design/ti5-bodyweight-strength-context.md">TI5 specification</a></aside>
+    </div>
+  </section>
+</main>
+
+<dialog id="week-sheet" aria-labelledby="week-title">
+  <div class="sheet">
+    <div class="sheet-head"><h3 id="week-title">Review a lighter week</h3><p class="meta">Week 6 · Synthetic Hybrid Build</p></div>
+    <div class="sheet-body">
+      <h4>Recent workouts</h4>
+      <div class="row"><strong>Barbell Bench Press</strong><p>100 → 94.5 kg estimated 1RM · 4 of 6 rated sets within 1 rep of failure</p><details><summary>View latest workout</summary><p>23 Nov · Upper Strength</p></details></div>
+      <div class="row"><strong>Back Squat</strong><p>140 → 130.5 kg estimated 1RM · 4 of 6 rated sets within 1 rep of failure</p><details><summary>View latest workout</summary><p>24 Nov · Lower Strength</p></details></div>
+      <div class="chunk"><h4>Proposed working sets</h4><p class="meta">Monday · Upper Strength</p><div class="row">Barbell Bench Press · 4 → 2 sets</div><div class="row">Barbell Row · 3 → 2 sets</div><p class="meta">Tuesday · Lower Strength</p><div class="row">Back Squat · 5 → 3 sets</div><p class="support">Reps, load targets and runs stay as planned.</p><p class="meta">This changes planned sets for one week.</p></div>
+    </div>
+    <footer><button type="button" class="primary" id="apply-week">Apply to week 6</button><button type="button" class="ghost" id="cancel-week" autofocus>Keep my plan</button></footer>
+  </div>
+</dialog>
+<script>
+  const theme = document.getElementById('theme');
+  function drawWeight() {
+    const canvas = document.getElementById('weight-chart');
+    const ctx = canvas.getContext('2d');
+    const tokens = getComputedStyle(document.documentElement);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = tokens.getPropertyValue('--divider');
+    for (const y of [19, 49, 79]) {
+      ctx.beginPath(); ctx.moveTo(3, y); ctx.lineTo(357, y); ctx.stroke();
+    }
+    ctx.strokeStyle = tokens.getPropertyValue('--accent-text');
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    [21, 23, 35, 38, 48, 54, 61, 63, 72, 77].forEach((y, index) => {
+      if (index === 0) ctx.moveTo(3, y);
+      else ctx.lineTo(3 + index * 39.3, y);
+    });
+    ctx.stroke();
+  }
+  theme.addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme === 'light';
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    theme.setAttribute('aria-pressed', String(dark));
+    theme.textContent = dark ? 'Light' : 'Studio dark';
+    for (const img of document.querySelectorAll('[data-capture]')) {
+      img.src = '../screenshots/training-intelligence-2026-12-06/' + img.dataset.capture + (dark ? '-dark' : '-light') + '.png';
+    }
+    drawWeight();
+  });
+  document.getElementById('use-target').addEventListener('click', () => {
+    const [weight, reps] = document.querySelectorAll('[data-draft]');
+    weight.textContent = '70';
+    reps.textContent = '5';
+    document.getElementById('target-status').textContent = 'Suggestion filled. Tick the set when you’re done.';
+  });
+  const sheet = document.getElementById('week-sheet');
+  const weekEntry = document.getElementById('open-week');
+  const undoWeek = document.getElementById('undo-week');
+  const weekStatus = document.getElementById('week-status');
+  weekEntry.addEventListener('click', () => sheet.showModal());
+  document.getElementById('cancel-week').addEventListener('click', () => sheet.close());
+  document.getElementById('apply-week').addEventListener('click', () => {
+    sheet.close();
+    weekStatus.textContent = 'Lighter week saved for week 6.';
+    weekEntry.hidden = true;
+    undoWeek.hidden = false;
+    undoWeek.focus();
+  });
+  undoWeek.addEventListener('click', () => {
+    weekStatus.textContent = 'Original week restored.';
+    weekEntry.hidden = false;
+    undoWeek.hidden = true;
+    weekEntry.focus();
+  });
+  drawWeight();
+</script>
+</body>
+</html>

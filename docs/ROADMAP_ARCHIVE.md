@@ -7738,3 +7738,16 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     Final `npm run preflight` passed, including all 67 browser checks (two
     successful timeout retries). Next: integration, owner review and the
     real-device gate before UX3.
+
+
+### Session log (moved from the live roadmap, 7 December 2026)
+
+- **2026-12-05 — UX3: a Studio workout receipt and retirement of old exercise media.**
+  - Actual Finish shows the saved workout's name, record values, performed
+    sets, previous work, prescribed next-time target, and next scheduled day.
+  - The exact History record remains editable; run-only receipts on mixed days
+    no longer claim strength metrics. A single run's route is never attributed
+    to a multi-run total. Display units convert canonical loads consistently.
+  - The 284 old exercise photos and the two-frame animation renderer are gone
+    from both the web root and the offline cache; written technique and safety
+    are accessible at a 44px action after the set table.
