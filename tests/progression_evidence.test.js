@@ -471,6 +471,20 @@ test('the receipt repeated-miss series stays on the same activation, programme a
   assert.match(next.rationale || '', /3 comparable sessions/);
 });
 
+test('a legacy barbell receipt without activation/programme identity cannot justify progression', () => {
+  const state = stateWith({ weeks: {
+    '1': week({ date: '2026-01-05', sets: [set(80, 5, { tr: 5 }), set(80, 5, { tr: 5 }), set(80, 5, { tr: 5 })] }),
+    '2': week({ date: '2026-01-12', sets: [set(85, 5, { tr: 5 }), set(85, 5, { tr: 5 }), set(85, 5, { tr: 5 })] }),
+  } });
+  // Remove the identity a pre-activation legacy week may lack while leaving
+  // otherwise complete-looking evidence.
+  delete state.weeks['2'].activationId;
+  delete state.weeks['2'].programId;
+  const receipt = buildSessionRecap(state, '2', 'mon');
+  assert.equal(receipt.lifts[0].next, null);
+  assert.equal(receipt.lifts[0].sets, 3, 'the factual completed work remains visible');
+});
+
 test('the plan horizon limits the receipt projection', () => {
   const program = { ...programFixture(), totalWeeks: 1 };
   const state = stateWith({ weeks: baseWeeks(), program });

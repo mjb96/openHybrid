@@ -230,7 +230,25 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
     if (repTarget > 0 && done.every(s => resolvedLoadMode(s, name) === 'weighted')) {
       const barbell = resolveExercise(name)?.equipment?.includes('barbell') === true;
       const specialized = isJtShedProgram(program) || isShedPplulProgram(program);
-      if (program && barbell && !specialized && dateISO) {
+      // A legacy receipt with no activation/programme identity has no reliable
+      // comparable occurrence. It must not fall back to a generic increase for
+      // a barbell lift. Non-barbell and authored models keep their old copy.
+      const identified = !!(wd.activationId && wd.programId);
+      const legacySuggestion = () => {
+        const suggestion = suggestProgression(done, repTarget, {
+          increment: state?.settings?.progressionIncrement,
+          style: program?.progressionStyle,
+          weightGoal: state?.settings?.weightGoal,
+          unit: weightUnit,
+          show: value => `${displayLoad(value, weightUnit)} ${weightUnit}`,
+        });
+        if (suggestion && suggestion.action !== 'baseline' && Number(suggestion.weight) > 0) next = suggestion;
+      };
+      if (!barbell || specialized) {
+        // Written models and non-barbell work keep their existing receipt
+        // behaviour; TI1 does not invent a new generic recommendation for them.
+        legacySuggestion();
+      } else if (identified && program && dateISO) {
         // Project only the next verified matching slot under this activation.
         // The decision is evaluated from the rows up to THIS workout, so later
         // sessions cannot retroactively change this receipt.
@@ -240,8 +258,8 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
           exerciseName: name,
           date: dateISO,
           program,
-          programId: wd.programId || state?.activeProgramId,
-          activationId: wd.activationId || state?.activeActivationId,
+          programId: wd.programId,
+          activationId: wd.activationId,
           unit: weightUnit,
           increment: state?.settings?.progressionIncrement,
         });
@@ -250,8 +268,8 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
             // Same activation, programme and planned weekday as Train. The
             // all-scope rows above remain the display/PR history.
             const decisionRows = receiptHistory.rows.filter((row) =>
-              (row.activationId || null) === (wd.activationId || state?.activeActivationId || null)
-              && (row.programId || null) === (wd.programId || state?.activeProgramId || null)
+              row.activationId === wd.activationId
+              && row.programId === wd.programId
               && row.day === day);
             const decision = evaluateProgressionDecision(state, nextSlot, {
               occurrences: decisionRows,
@@ -265,18 +283,8 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
             next = null;
           }
         }
-      } else {
-        // Written models and non-barbell work keep their existing receipt
-        // behaviour; TI1 does not invent a new generic recommendation for them.
-        const suggestion = suggestProgression(done, repTarget, {
-          increment: state?.settings?.progressionIncrement,
-          style: program?.progressionStyle,
-          weightGoal: state?.settings?.weightGoal,
-          unit: weightUnit,
-          show: value => `${displayLoad(value, weightUnit)} ${weightUnit}`,
-        });
-        if (suggestion && suggestion.action !== 'baseline' && Number(suggestion.weight) > 0) next = suggestion;
       }
+      // Barbell + incomplete identity/programme/date: next stays null.
     }
     const previous = (priorRow?.workingSets || []).slice(0, 4).map((set) => ({
       w: parseFloat(set?.w) || 0,
