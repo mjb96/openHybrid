@@ -124,6 +124,48 @@ class NotifyBridge(
     @JavascriptInterface
     fun lastReminderPromptDate(): String = ReminderScheduler.lastPromptDate(context)
 
+    // Background rest alert contract. The web timer is authoritative; this
+    // bridge only mirrors a validated snapshot and schedules/cancels one alarm.
+    @JavascriptInterface
+    fun supportsRestAlerts(): Boolean = true
+
+    @JavascriptInterface
+    fun syncRestAlert(payloadJson: String) {
+        if (payloadJson.length > RestAlertPlan.MAX_PAYLOAD_CHARS) return
+        RestAlertScheduler.sync(context, payloadJson)
+    }
+
+    @JavascriptInterface
+    fun cancelRestAlert() {
+        RestAlertScheduler.cancel(context)
+    }
+
+    @JavascriptInterface
+    fun restAlertPermissionState(): String = RestAlertScheduler.permissionState(context)
+
+    @JavascriptInterface
+    fun requestRestAlertPermissions() {
+        val asked = RestAlertScheduler.wasPermissionAsked(context)
+        RestAlertScheduler.markPermissionAsked(context)
+        when {
+            !RestAlertScheduler.hasNotificationPermission(context) -> {
+                if (asked) RestAlertScheduler.openNotificationSettings(context)
+                else webView.post { requestOsPermission() }
+            }
+            !RestAlertScheduler.appNotificationsEnabled(context) -> {
+                RestAlertScheduler.openNotificationSettings(context)
+            }
+            !RestAlertScheduler.notificationsChannelEnabled(context) -> {
+                RestAlertScheduler.openChannelSettings(context)
+            }
+            !RestAlertScheduler.canScheduleExact(context) -> {
+                RestAlertScheduler.openExactAlarmSettings(context)
+            }
+            else -> Unit
+        }
+    }
+
+
     // Legacy fixed-time alarm retained for older JS bundles; `sync` cancels it.
     @JavascriptInterface
     fun scheduleDailyReminder(hour: Int, minute: Int) {

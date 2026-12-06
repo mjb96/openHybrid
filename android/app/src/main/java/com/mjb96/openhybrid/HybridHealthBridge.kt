@@ -74,7 +74,7 @@ class HybridHealthBridge(
 
     companion object {
         const val NOTIFICATION_CHANNEL_ID  = "rest_timer"
-        private const val NOTIFICATION_ID_REST_TIMER = 1001
+        const val NOTIFICATION_ID_REST_TIMER = 1001
     }
 
     // ── Synchronous bridge method ─────────────────────────────────────────────

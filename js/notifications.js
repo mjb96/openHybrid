@@ -66,6 +66,42 @@ export function notificationsGranted() {
   return false;
 }
 
+/**
+ * Native-only status for the background rest alert. Includes the app-level
+ * notification permission, the Rest Timer channel importance, exact-alarm
+ * access and whether the last schedule had to fall back to an inexact alarm.
+ */
+export function restAlertPermissionState() {
+  const b = _notifyBridge();
+  if (!b || typeof b.restAlertPermissionState !== 'function') {
+    return { supported: false, notifications: 'unsupported', channel: 'unsupported', exact: 'unsupported', approximate: false, asked: false };
+  }
+  try {
+    const raw = b.restAlertPermissionState();
+    const state = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return {
+      supported: true,
+      notifications: String(state?.notifications || 'unknown'),
+      channel: String(state?.channel || 'unknown'),
+      exact: String(state?.exact || 'unknown'),
+      approximate: state?.approximate === true,
+      asked: state?.asked === true,
+    };
+  } catch (_) {
+    return { supported: true, notifications: 'unknown', channel: 'unknown', exact: 'unknown', approximate: false };
+  }
+}
+
+/** Request whatever the native rest-alert path is missing (permission/settings). */
+export function requestRestAlertPermissions() {
+  const b = _notifyBridge();
+  if (b && typeof b.requestRestAlertPermissions === 'function') {
+    try { b.requestRestAlertPermissions(); return Promise.resolve({ requested: true }); }
+    catch (_) { /* fall through to the ordinary notification permission */ }
+  }
+  return requestNotificationPermission();
+}
+
 // Unified display. Prefers the native bridge; falls back to the Web API.
 function notify(title, body, tag) {
   const b = _notifyBridge();

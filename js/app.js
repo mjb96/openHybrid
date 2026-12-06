@@ -127,7 +127,7 @@ import { dateKey, todayKey, todayProgramDay, startOfProgramWeek, localDayKey, da
 import { resolveDateToSlot, resolveSlotDate } from './analytics/logged-days.js';
 import { newRunSessionId, runDaySummary, upsertRunSession, findImportedRunSession } from './state/run-sessions.js';
 import { FASTING_ACTIONS, handleFastingClickAction } from './fasting/fasting-actions.js';
-import { initNotifications, requestNotificationPermission } from './notifications.js';
+import { initNotifications, requestNotificationPermission, requestRestAlertPermissions } from './notifications.js';
 import { buildProgramSessionChoices } from './workout/program-session-picker.js';
 import { buildActivityHistory } from './activities/model.js';
 import {
@@ -2054,6 +2054,9 @@ else if (action === 'export-bodyweight-csv') triggerBodyweightCSVExport();
         ? `Reminders active — one nudge at ${time} on planned training days you haven't logged.`
         : 'Permission denied — enable notifications for openHybrid in your device settings.';
     });
+  }
+  else if (action === 'request-rest-alert-permissions') {
+    requestRestAlertPermissions();
   }
 });
 

@@ -449,6 +449,7 @@ export const EXTERNAL_ACTIONS = Object.freeze([
   'import-plan-json',
   'pick-avatar',
   'request-notifications',
+  'request-rest-alert-permissions',
   'gps-start',
   'hc-sync-now',
   'hc-toggle-connect',

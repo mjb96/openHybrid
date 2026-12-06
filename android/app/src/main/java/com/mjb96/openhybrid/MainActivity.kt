@@ -205,11 +205,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        AppVisibility.resumed = true
         webView.onResume()
         webView.resumeTimers()
+        RestAlertScheduler.onAppResumed(this)
     }
 
     override fun onPause() {
+        AppVisibility.resumed = false
         super.onPause()
         webView.onPause()
         webView.pauseTimers()
