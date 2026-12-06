@@ -1,6 +1,6 @@
 # PL9 — Bring the plan identity form into Studio
 
-**Status** PROPOSED · **Base** main `a06a7c1` · **Date** 5 December 2026 (Sydney)
+**Status** IMPLEMENTED — OWNER REVIEW · **Base** main `2908479` · **Date** 6 December 2026 (Sydney)
 
 **Owner** OpenCode · **Reviewer** Codex and product owner · **Roadmap** §22, §26.9
 
@@ -67,3 +67,10 @@ Use the shared [Studio system](../../DESIGN_SYSTEM.md) and [tokens](../../css/to
 | AC4 | Open Week, Progression and Checks, enter a day, open/cancel target, use Week and browser Back. Existing navigation and disclosures behave as before. Invalid Length and actual save failure keep their existing validation/persistence outcome. | Real clicks and Back with focus evidence, target draft/cancel and saved-state assertions. |
 
 Apply the shared implementation gate in the [review index](studio-athlete-review.md#implementation-gate).
+
+## Implementation evidence
+
+Before/after captures at 320/390/412 in Light and Studio dark, with 200% text
+and long names, are in
+[docs/screenshots/pl9-plan-editor](../screenshots/pl9-plan-editor/README.md).
+The browser contract is `scripts/program-editor-browser-check.mjs`.

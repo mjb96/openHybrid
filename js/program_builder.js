@@ -23,7 +23,7 @@ import {
 import { PROGRESSION_STYLES, normalizeProgressionStyle } from './programs/progression-style.js';
 import {
   EDITOR_DAYS, EDITOR_DAY_LABELS, copyProgramDay, dayTrainingSummary,
-  previewProgramWeek, programEditorSummary, validateProgramDraft,
+  previewProgramWeek, programEditorSummary, normaliseProgramName, validateProgramDraft,
   replaceProgramExercise, addProgramExercise, removeProgramExercise,
   moveProgramExercise, makeProgramDayRest,
   captureProgramDraft, restoreProgramDraft,
@@ -81,6 +81,17 @@ function setSaveStatus(label) {
   const status = document.getElementById('builderSaveStatus');
   if (status) status.textContent = label;
 }
+
+/** One-row minimum, growing with the wrapped name without a full repaint. */
+function resizeProgramNameField(element) {
+  if (!(element instanceof HTMLTextAreaElement)) return;
+  element.style.height = 'auto';
+  element.style.height = `${Math.max(48, element.scrollHeight)}px`;
+}
+
+window.addEventListener('resize', () => {
+  resizeProgramNameField(document.getElementById('programEditorTitle'));
+});
 
 function persistProgram({ reconcile = true } = {}) {
   const program = getProgram();
@@ -199,6 +210,7 @@ function renderBuilderUI() {
       <div class="program-editor__body">${body}</div>
     </div>
   `;
+  resizeProgramNameField(document.getElementById('programEditorTitle'));
   for (const node of container.querySelectorAll('.program-editor__fold')) {
     const fold = /** @type {HTMLDetailsElement} */ (node);
     fold.addEventListener('toggle', () => {
@@ -214,20 +226,26 @@ function renderPlanHero(program) {
   const summary = programEditorSummary(program);
   const active = appState.activeProgramId === program.id;
   return `
-    <section class="program-editor__hero" aria-labelledby="programEditorTitle">
-      <div class="program-editor__eyebrow">PLAN</div>
-      <input id="programEditorTitle" class="program-editor__title-input" type="text" maxlength="70"
-        value="${escapeHtml(program.name || '')}" data-action="b-program-name" aria-label="Plan name">
+    <section class="program-editor__hero" aria-labelledby="programEditorTitleHeading">
+      <h1 id="programEditorTitleHeading" class="program-editor__title">Edit plan</h1>
+      <div class="program-editor__detail">
+        <label class="program-editor__field-label" for="programEditorTitle">Plan name</label>
+        <textarea id="programEditorTitle" class="program-editor__title-input" rows="1" maxlength="70"
+          data-action="b-program-name" placeholder="Plan name" spellcheck="false">${escapeHtml(program.name || '')}</textarea>
+      </div>
       <div class="program-editor__details-grid">
-        <label><span>Focus</span><input type="text" maxlength="80" value="${escapeHtml(program.dossier?.focus || '')}" data-action="b-program-focus" placeholder="e.g. Strength + 10K"></label>
-        <label><span>Length</span><div class="program-editor__weeks-input"><input type="number" min="1" max="52" value="${escapeHtml(String(program.totalWeeks || 12))}" data-action="b-program-weeks" aria-label="Plan length in weeks"><span>weeks</span></div></label>
+        <div class="program-editor__detail">
+          <label class="program-editor__field-label" for="programEditorFocus">Focus</label>
+          <input id="programEditorFocus" type="text" maxlength="80" value="${escapeHtml(program.dossier?.focus || '')}" data-action="b-program-focus" placeholder="e.g. Strength + 10K">
+        </div>
+        <div class="program-editor__detail">
+          <label class="program-editor__field-label" for="programEditorWeeks">Length</label>
+          <div class="program-editor__weeks-input"><input id="programEditorWeeks" type="number" min="1" max="52" value="${escapeHtml(String(program.totalWeeks || 12))}" data-action="b-program-weeks" aria-label="Plan length in weeks"><span>weeks</span></div>
+        </div>
       </div>
-      <div class="program-editor__summary" aria-label="Plan summary">
-        <span><strong>${summary.strengthDays}</strong> strength day${summary.strengthDays === 1 ? '' : 's'}</span>
-        <span><strong>${summary.runDays}</strong> run day${summary.runDays === 1 ? '' : 's'}</span>
-        <span><strong>${summary.totalExercises}</strong> exercises</span>
-      </div>
-      ${active ? `<div class="program-editor__active-note"><strong>Active plan</strong><span>Untouched workouts update automatically. Logged or started sessions are preserved.</span></div>` : ''}
+      <p class="program-editor__summary" aria-label="Plan summary">${summary.strengthDays} strength day${summary.strengthDays === 1 ? '' : 's'} · ${summary.runDays} run day${summary.runDays === 1 ? '' : 's'} · ${summary.totalExercises} exercise${summary.totalExercises === 1 ? '' : 's'}</p>
+      ${active ? `<div class="program-editor__active-note"><strong>Active plan</strong> <span>Changes apply to workouts you haven’t started.</span></div>` : ''}
+      <div class="program-editor__rule" aria-hidden="true"></div>
     </section>`;
 }
 
@@ -904,14 +922,26 @@ document.addEventListener('click', async (event) => {
 });
 
 document.addEventListener('input', (event) => {
-  const target = /** @type {HTMLInputElement|null} */ (event.target instanceof HTMLInputElement ? event.target : null);
-  if (!target) return;
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
   if (target.id === 'builderExerciseSearch') { renderPickerResults(target.value); return; }
   if (!target.closest('#builderViewContainer')) return;
   const action = target.dataset.action;
   const program = getProgram();
   if (!program) return;
-  if (action === 'b-program-name') { program.name = target.value; persistProgram({ reconcile: false }); }
+  if (action === 'b-program-name') {
+    const raw = target.value;
+    const next = normaliseProgramName(raw);
+    if (next !== raw) {
+      const caret = target.selectionStart ?? raw.length;
+      target.value = next;
+      const nextCaret = Math.max(0, Math.min(next.length, caret - (raw.length - next.length)));
+      target.setSelectionRange(nextCaret, nextCaret);
+    }
+    if (target instanceof HTMLTextAreaElement) resizeProgramNameField(target);
+    program.name = target.value;
+    persistProgram({ reconcile: false });
+  }
   else if (action === 'b-program-focus') {
     if (!program.dossier) program.dossier = {};
     program.dossier.focus = target.value;
@@ -922,6 +952,18 @@ document.addEventListener('input', (event) => {
   else if (action === 'b-week-sets') { setWeekField(program, target.dataset.wk, 'sets', target.value); persistProgram(); }
   else if (action === 'b-week-reps') { setWeekField(program, target.dataset.wk, 'reps', target.value); persistProgram(); }
   else if (action === 'b-week-label') { setWeekField(program, target.dataset.wk, 'intensityLabel', target.value); persistProgram(); }
+});
+
+// Enter commits the single-line name and leaves the field; a newline never
+// reaches saved plan data. Shift+Enter deliberately behaves the same way.
+document.addEventListener('keydown', (event) => {
+  const target = event.target;
+  if (target instanceof HTMLTextAreaElement
+    && target.dataset.action === 'b-program-name'
+    && event.key === 'Enter') {
+    event.preventDefault();
+    target.blur();
+  }
 });
 
 document.addEventListener('change', (event) => {
