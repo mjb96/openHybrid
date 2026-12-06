@@ -1,6 +1,6 @@
 # openHybrid Product Improvement Roadmap
 
-> Product and engineering source of truth. **Last reconciled: 2026-12-05.**
+> Product and engineering source of truth. **Last reconciled: 2026-12-07.**
 >
 > **Roadmap v2 adopted 24 November 2026.** The current delivery view below is
 > the active queue. The experience programme (§13 onward) remains the gated
@@ -14,14 +14,14 @@
 >
 > History lives in `docs/ROADMAP_ARCHIVE.md`. It is evidence, not a tracker.
 
-## Current delivery view — 5 December 2026
+## Current delivery view — 7 December 2026
 
 **Direction changed 3 December 2026: experience-first.** Feature expansion pauses
 while the active strength workout is brought to the standard of the best
 dedicated gym trackers. UX0/UX1/UX2 are integrated. Following owner selection
 of Studio, its visual language now applies across Home, Train, Progress, Plans,
 Settings and the existing workout flow. UX3 extends that language to the saved
-workout receipt and its progression signals. New feature work remains paused.
+workout receipt and its progression signals. New slices require owner approval.
 
 EX1/EX3 and EX2 are integrated on `main` (EX2: PR #458, `cd264ed`).
 Changes continue through focused PRs; no commit is pushed directly to the
@@ -61,6 +61,24 @@ or test-fixture dependency. Preserve historical decisions in the archive and
 keep the entry docs aligned with their source owners. Remove only in focused
 batches with `npm run verify` and the relevant real-browser checks; no feature
 redesign, broad dependency upgrade, or speculative deletion in this pass.
+
+### Training intelligence design and handoff
+
+The owner accepted the direction and sequence in principle on 7 December 2026.
+Each slice is **proposed pending owner approval**. OpenCode takes TI1 first after
+the owner settles its evidence thresholds and approves the specification. The
+[design review](design/training-intelligence-review.md) records the principles,
+[outstanding owner decisions](design/training-intelligence-review.md#product-owner-decisions)
+and visual evidence. Record delivery status here when implementation is authorized
+and substantiated.
+
+| Order | Proposed implementation slice |
+| --- | --- |
+| TI1 | [Explain the next-session target](design/ti1-explain-next-session-target.md) |
+| TI2 | [One coaching action from recent training](design/ti2-one-coaching-action.md) |
+| TI3 | [Programme block review](design/ti3-programme-block-review.md) |
+| TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) |
+| TI5 | [Bodyweight alongside strength](design/ti5-bodyweight-strength-context.md) |
 
 ### Real-device gate
 
@@ -2449,6 +2467,9 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
+- **2026-12-07 — Training intelligence direction accepted in principle.**
+  - The owner set the order **TI1 → TI2 → TI3 → TI4 → TI5**. The five specs, visual comparisons and approved principles are in the [design review](design/training-intelligence-review.md). The thresholds and per-slice scope still require owner approval.
+  - The documentation package stays local on `codex/training-intelligence-design`. OpenCode starts TI1 after specification approval. The runtime and deployment are unchanged.
 - **2026-12-06 — Studio cycle complete: UX4 → G5 → PL9 → IM3 → IM2.**
   - Merged and release-built each approved slice: UX4 `c9129d9` (1530), G5 `2908479` (1534), PL9 `87b9167` (1536), IM3 `d63c680` (1537) and IM2 `4a9b187` (1538). The signed APKs/AABs kept the same certificate and packaged the merged staged web roots; production serves the matching roots.
   - IM3 made recorded effort coverage-first with an inclusive RIR split, provenance, lower-bound 4+ mean, calendar trend and explicit empty/error states. IM2 made selected-period credited sets the Muscle load answer, with six rows + Show more, a lazy same-period body diagram, a separate current-week guide, hub/detail total agreement and explicit no-work/no-mapping/mixed states.
@@ -2566,13 +2587,4 @@ are unchanged by this handoff.
   - New doc guards verify the mandatory reading order and links; next task is
     the bounded PWA diagnostic or the owner-approved slice, with hardware
     tests still a human gate. The documentation branch remains local.
-- **2026-12-05 — UX3: a Studio workout receipt and retirement of old exercise media.**
-  - Actual Finish shows the saved workout's name, record values, performed
-    sets, previous work, prescribed next-time target, and next scheduled day.
-  - The exact History record remains editable; run-only receipts on mixed days
-    no longer claim strength metrics. A single run's route is never attributed
-    to a multi-run total. Display units convert canonical loads consistently.
-  - The 284 old exercise photos and the two-frame animation renderer are gone
-    from both the web root and the offline cache; written technique and safety
-    are accessible at a 44px action after the set table.
-- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 6 December 2026).
+- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 7 December 2026).

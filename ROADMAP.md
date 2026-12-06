@@ -1,6 +1,6 @@
 # openHybrid — roadmap and priorities
 
-*Delivery overview as of 2026-12-05. This is the entrypoint, not a second
+*Delivery overview as of 2026-12-07. This is the entrypoint, not a second
 tracker. [docs/IMPROVEMENT_ROADMAP.md](docs/IMPROVEMENT_ROADMAP.md) owns the
 current delivery table, capability matrix, settled choices and last ten
 session-log entries. [docs/ROADMAP_ARCHIVE.md](docs/ROADMAP_ARCHIVE.md) keeps
@@ -55,10 +55,13 @@ for no-regression checks and bug fixes on existing behavior. See
 4. **Studio implementation sequence — complete.** UX4 `c9129d9`, G5
    `2908479`, PL9 `87b9167`, IM3 `d63c680` and IM2 `4a9b187` are merged,
    deployed and release-built. G5 physical Android delivery remains the one
-   owner/device gate. Codex will set the next product design assignment; do not
-   start another slice from the old queue. The specs and visual references are
-   linked in
+   owner/device gate. The Studio specs and visual references are linked in
    [canonical §26.9](docs/IMPROVEMENT_ROADMAP.md#269-studio-athlete-review--proposed-slices).
+5. **Training intelligence — direction accepted in principle on 7 December.**
+   The proposed order is **TI1 → TI2 → TI3 → TI4 → TI5**. OpenCode starts TI1
+   after the owner approves its specification and evidence thresholds. See the
+   [canonical sequence](docs/IMPROVEMENT_ROADMAP.md#training-intelligence-design-and-handoff)
+   and [outstanding decisions](docs/design/training-intelligence-review.md#product-owner-decisions).
 
 ## Blocked / decision required
 
