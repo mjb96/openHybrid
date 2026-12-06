@@ -37,7 +37,7 @@ const BASE = `http://127.0.0.1:${port}`;
 const STORAGE_KEY = 'hybrid_engine_v2_state';
 
 const TZ = 'Australia/Sydney';
-const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
+const realToday = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
 const addDays = (key, amount) => {
   const date = new Date(`${key}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + amount); return date.toISOString().slice(0, 10);
 };
@@ -47,7 +47,18 @@ const mondayOf = (key) => {
   const dow = (new Date(`${key}T12:00:00Z`).getUTCDay() + 6) % 7; // 0 = Monday
   return addDays(key, -dow);
 };
-const MON = mondayOf(today);
+const MON = mondayOf(realToday);
+// Pin the fixture to the middle of its own week. On a Monday, a Tuesday
+// session is in the future and the date-bucketed effort/muscle readers
+// correctly exclude it, which made this check fail only on Mondays.
+const today = addDays(MON, 2);
+const MAIN_CLOCK = Date.parse(`${today}T09:00:00+11:00`);
+
+async function mainContext(browser, options) {
+  const context = await createBrowserContext(browser, options);
+  await context.addInitScript(pinClock, MAIN_CLOCK);
+  return context;
+}
 // The hub's labels are derived from the pinned clock, so the expectations must
 // be too: a hardcoded window goes stale the moment the calendar moves past it
 // (and a hardcoded same-month range rejects the week that straddles a month).
@@ -190,7 +201,7 @@ async function waitForNavLabel(page, expected) {
 // hiding itself; in-season it settles by rendering content.
 async function openYearReview(browser, { todayISO, width, theme = 'dark', weightUnit = 'kg', distanceUnit = 'km' }, failures) {
   const label = `year review ${width}px/${weightUnit}`;
-  const context = await createBrowserContext(browser, { viewport: { width, height: 844 }, timezoneId: TZ, colorScheme: theme });
+  const context = await mainContext(browser, { viewport: { width, height: 844 }, timezoneId: TZ, colorScheme: theme });
   await context.addInitScript(pinClock, Date.parse(`${todayISO}T09:00:00+11:00`));
   await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(yearReviewFixture({ weightUnit, distanceUnit, theme }))]);
   const page = await context.newPage();
@@ -262,7 +273,7 @@ const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] }
 const failures = [];
 try {
   for (const [width, theme] of [[320, 'dark'], [390, 'light'], [412, 'dark']]) {
-    const context = await createBrowserContext(browser, { viewport: { width, height: 844 }, timezoneId: TZ, colorScheme: theme });
+    const context = await mainContext(browser, { viewport: { width, height: 844 }, timezoneId: TZ, colorScheme: theme });
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(fixture(theme))]);
     const page = await context.newPage();
     const errors = [];
@@ -872,7 +883,7 @@ try {
   // header opens Recovery & load; with no current signals the one action is the
   // 30-second check-in, and with the module off the band does not exist.
   {
-    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
+    const context = await mainContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
     const noWellness = fixture('light');
     delete noWellness.wellnessLog;
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(noWellness)]);
@@ -913,7 +924,7 @@ try {
   // inline colours, 44px controls, and a check-in whose selected rating is real
   // markup (aria-pressed) rather than an inline colour the save code parses.
   {
-    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
+    const context = await mainContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(fixture('light'))]);
     const page = await context.newPage();
     const errors = [];
@@ -993,7 +1004,7 @@ try {
 
   // Module off: the Recovery & Load switch owns the band, and Customize says so.
   {
-    const context = await createBrowserContext(browser, { viewport: { width: 320, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
+    const context = await mainContext(browser, { viewport: { width: 320, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
     const off = fixture('dark');
     off.settings.modules = { running: true, fasting: true, health: true, recovery: false };
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(off)]);
@@ -1030,7 +1041,7 @@ try {
     const hiddenFixture = fixture(theme);
     hiddenFixture.settings.ui = { progress: { hidden: ['muscles'] } };
     hiddenFixture.settings.modules = { running: true, fasting: false, health: true, recovery: true };
-    const context = await createBrowserContext(browser, { viewport: { width, height: 844 }, timezoneId: TZ, colorScheme: theme });
+    const context = await mainContext(browser, { viewport: { width, height: 844 }, timezoneId: TZ, colorScheme: theme });
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(hiddenFixture)]);
     const page = await context.newPage();
     const errors = [];
@@ -1086,7 +1097,7 @@ try {
 
   // 200% text must wrap, not overflow, and the header controls must stay usable.
   {
-    const context = await createBrowserContext(browser, { viewport: { width: 320, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
+    const context = await mainContext(browser, { viewport: { width: 320, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(fixture('light'))]);
     const page = await context.newPage();
     const errors = [];
@@ -1176,7 +1187,7 @@ try {
 
   // A brand-new profile must lead with one honest empty state, not four dashes.
   {
-    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
+    const context = await mainContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify({
       schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
       settings: { name: 'New', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
@@ -1315,7 +1326,7 @@ try {
 
   // IM3 — the detail remains readable at 200% text in both themes.
   for (const [width, theme] of [[320, 'dark'], [390, 'light']]) {
-    const context = await createBrowserContext(browser, { viewport: { width, height: 844 }, timezoneId: TZ, colorScheme: theme });
+    const context = await mainContext(browser, { viewport: { width, height: 844 }, timezoneId: TZ, colorScheme: theme });
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(fixture(theme))]);
     const page = await context.newPage();
     await page.goto(BASE, { waitUntil: 'networkidle' });
@@ -1378,7 +1389,7 @@ try {
     }, { hero: '1 of 9', note: 'Record effort on at least 3 sets to see the split.', split: false }],
   ]) {
     const state = mutate(fixture('light'));
-    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
+    const context = await mainContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(state)]);
     const page = await context.newPage();
     await page.goto(BASE, { waitUntil: 'networkidle' });
@@ -1404,7 +1415,7 @@ try {
   // IM3 — a real calculation failure renders the shared error state, and the
   // retry re-renders the same inherited context without raw exception text.
   {
-    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
+    const context = await mainContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(fixture('light'))]);
     const page = await context.newPage();
     await page.goto(BASE, { waitUntil: 'networkidle' });
@@ -1518,7 +1529,7 @@ try {
   // (S-F3). Program weeks are plan indices and must NOT move with it.
   // -------------------------------------------------------------------------
   {
-    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
+    const context = await mainContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(fixture('dark'))]);
     const page = await context.newPage();
     const errors = [];
