@@ -1,9 +1,12 @@
 # G5 — Physical Android verification matrix
 
-**Status** READY FOR OWNER/DEVICE · **Base** `2c4ea0a` · **Date** 6 December 2026  
-Use the signed `openhybrid-release-apk` from the `main` commit under test. Record
-the device, Android build, app `versionCode`, permission state and evidence for
-every row. Automated CI cannot satisfy this matrix.
+**Status** NOT RUN — OWNER/DEVICE · **Build** `2908479` / versionCode 1534 · **Date** 6 December 2026
+
+Use the signed APK from run
+[47590658869](https://github.com/mjb96/openHybrid/actions/runs/47590658869/artifacts/15962757311)
+(`openhybrid-release-apk`, retained 30 days). Record the device, Android build,
+app `versionCode`, permission state and evidence for every row. Automated CI
+cannot satisfy this matrix.
 
 ## Device under test
 

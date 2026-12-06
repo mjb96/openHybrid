@@ -17,13 +17,15 @@ The owner accepted the direction and sequence in principle on 5 December.
 The four standalone specs, [mockup board](docs/mockups/studio-design-review.html)
 and [screenshot gallery](docs/screenshots/design-review-2026-12-05/README.md)
 are available in the checkout. The order is **UX4 → G5 → PL9 → IM3 → IM2**.
-G5 retains its existing roadmap scope and follows UX4 as a separate Android
-implementation and device verification slice.
+G5 retained its existing roadmap scope and followed UX4 as a separate Android
+implementation; it merged as `2908479`, with physical device verification still
+outstanding.
 
-**Next slice:** read [AGENTS.md](AGENTS.md) and its linked contracts. UX4 is
-delivered; G5 remains the next candidate but must not start without separate
-owner authorisation. Use the [UX4 spec](docs/design/ux4-workout-rest.md) as the
-delivered cockpit reference and keep the G5 boundary explicit.
+**Next slice:** read [AGENTS.md](AGENTS.md) and its linked contracts. UX4 and G5
+are delivered. PL9 (plan editor) is authorised on a separate slice; IM3 and IM2
+remain unstarted. Use the [UX4 spec](docs/design/ux4-workout-rest.md) and
+[G5 spec](docs/design/g5-closed-app-rest-alerts.md) as delivered references, and
+keep the G5 physical-device boundary explicit.
 
 ## UX4 outcome
 
@@ -32,7 +34,8 @@ first slice, [UX4 — next set clear during rest](docs/design/ux4-workout-rest.m
 merged as `c9129d9` (PR #472) after all required checks passed on approved head
 `3058fe9`. It keeps the five set columns, checked-row record badges, timer state
 machine, pause/adjust/skip actions and workout data; only presentation and the
-live-PR announcement path changed. G5, PL9, IM3 and IM2 remain unstarted.
+live-PR announcement path changed. G5 followed; PL9 is in review, and IM3/IM2
+remain unstarted.
 
 Evidence for the slice is in
 [docs/screenshots/ux4-workout-rest](docs/screenshots/ux4-workout-rest/README.md):
@@ -48,8 +51,32 @@ same signing certificate SHA-256 `170ad09e…8a7af0` as the previous release
 (versionCode 1529). Production `openhybrid.app` serves `sw.js` SHA-256
 `d52f0b8c…34ceed` plus matching `js/timers.js`, `js/workout.js` and
 `css/styles.css`, identical to the merged staged web root. Packaged
-`assets/www` also matches that staged root byte-for-byte. G5 remains the next
-slice only after separate owner authorisation.
+`assets/www` also matches that staged root byte-for-byte.
+
+## G5 outcome
+
+[G5 — closed-app rest alerts](docs/design/g5-closed-app-rest-alerts.md) merged
+as `2908479` (PR #476) from approved head `d44900d`; the merged tree matches the
+approved head. The web timer remains authoritative and Android mirrors one
+validated snapshot to one `AlarmManager` alarm with `SCHEDULE_EXACT_ALARM` plus
+inexact fallback, foreground suppression, stable rest identity, cancellation on
+every transition and a bounded 120-second stale cutoff. The receiver is
+non-exported and there is no service, wakelock, polling, dependency or network
+surface. One Settings row reports app-level notification permission and the Rest
+Timer channel.
+
+Post-merge run `47590658869` passed all required jobs and built signed
+**versionCode 1534 / versionName 1.0.1534**. The APK and AAB carry the same
+certificate SHA-256 `170ad09e…8a7af0` as versionCode 1530; packaged `assets/www`
+matches the merged staged root byte-for-byte outside host-only
+`.nojekyll`/`.DS_Store`. Production serves `sw.js` SHA-256
+`a33d79cd…b262956c` with matching `js/timers.js`, `js/notifications.js` and
+`js/settings/render.js`.
+
+**Physical Android verification is NOT RUN.** The owner deferred it until after
+merge using the signed APK. The
+[device matrix](docs/design/g5-android-device-matrix.md) remains the release gate;
+CI is not device evidence.
 
 ## 1. Read before implementing
 
@@ -65,10 +92,10 @@ read shim, not a competing brief.
 | Item | State at this handoff |
 | --- | --- |
 | Repository | `mjb96/openHybrid`; public GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
-| Production baseline verified in this handoff | `c9129d95957bef48435114efc3d2cbaf70a52dbd` (`c9129d9`), PR [#472](https://github.com/mjb96/openHybrid/pull/472), squash-merged 6 December Sydney. Previous product baseline: `332f51c` (design handoff, PR #471), then `4886f8b` (PR #468). |
-| Last product feature head | `opencode/ux4-workout-rest` (`3058fe9`, squash-merged as `c9129d9`). The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
-| Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471); UX4 merged as `c9129d9` (PR #472) and its signed release is verified in this handoff. |
-| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `c9129d9` the Cloudflare production build passed; served `sw.js` SHA-256 `d52f0b8c…34ceed`, `js/timers.js`, `js/workout.js` and `css/styles.css` match the merged staged root exactly. Root returns 200. |
+| Production baseline verified in this handoff | `2908479f53a3a27d31a563f7c99d7d2577044af1` (`2908479`), PR [#476](https://github.com/mjb96/openHybrid/pull/476), squash-merged 6 December Sydney from approved head `d44900d`. Previous product baseline: `c9129d9` (UX4, PR #472), `332f51c` (design handoff, PR #471), then `4886f8b` (PR #468). |
+| Last product feature head | G5 merged from `feat/g5-rest-alerts` (`d44900d`). PL9 is an authorised separate slice; verify its PR state against Git rather than assuming this baseline. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
+| Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471); UX4 merged as `c9129d9` (PR #472); G5 merged as `2908479` (PR #476). This change records the G5 release evidence and outstanding device gate. |
+| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `2908479` the Cloudflare production build passed; served `sw.js` SHA-256 `a33d79cd…b262956c`, with `js/timers.js`, `js/notifications.js` and `js/settings/render.js` matching the merged staged root exactly. Root returns 200. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
 | Worktree | At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
 
@@ -92,6 +119,9 @@ Recent product integration in sequence:
 | #465 `4dbef0e` | Studio visual identity across app; full Today workout disclosure. |
 | #466 `9a197a4` | Installed PWA legacy launch redirect fix; owner confirmed working. |
 | #467 `e125ed8` | UX3 Studio finish receipt; exact History/progression, no old form animations. |
+| #471 `332f51c` | Studio design handoff, proposals and visual references. |
+| #472 `c9129d9` | UX4 foreground rest dock and next-set clarity; signed versionCode 1530. |
+| #476 `2908479` | G5 closed-app rest alerts; automated verified and signed versionCode 1534. Physical Android matrix still outstanding. |
 
 ## 3. Settled decisions from owner review
 
@@ -184,10 +214,10 @@ automatic retry and are treated as machine contention, not defects.
 | --- | --- |
 | Agent workflow docs | Merged as `a18260f` (PR #469). Contracts and accepted operating model guide the proposed Studio slices. |
 | Installed legacy offline launch | **Fixed, merged (`4886f8b`) and verified in production.** Versioned modules are served from their own cache, so the cached shell cannot mix releases and the offline launch hydrates. 40/40 launches and 8/8 update lifecycles in CI; 5/5 production offline launches; served `sw.js` digest matches. |
-| Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
+| Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/**closed-app rest alert**/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
-| Next UI/feature | UX4 is merged (`c9129d9`), deployed and release-verified. G5 is next only after separate owner authorisation; PL9/IM3/IM2 remain unstarted. |
+| Next UI/feature | UX4 (`c9129d9`) and G5 (`2908479`) are merged, deployed and automated-verified; G5 physical device work is outstanding. PL9 is authorised separately; IM3/IM2 remain unstarted. |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 

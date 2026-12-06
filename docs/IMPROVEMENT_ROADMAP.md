@@ -1611,7 +1611,7 @@ Verify first; sources: openGym, Hevy.
 | --- | --- | --- | --- | --- | --- |
 | G2 | Reps per side | `workout/load-basis.js`, `set-utils.js` | Log the total, show the per-side split, step targets so a side never gets a fractional rep; history and 1RM keep meaning the total | DONE (display) | A unilateral row (catalogue `unilateral`) states the split beside the entry as the total is typed (`8 → 4 per side`), and an odd total is shown honestly (`4.5 per side`) rather than rounded. Storage, history and 1RM keep the TOTAL, so there is no schema change and no second truth. Target re-interpretation and even-step progression were deliberately not introduced: the plan's prescription stays what it says. |
 | G3 | Log a past session | `activities.js`, `workout/one-off-session.js`, `ui/confirm-modal.js`, `workout/backdated-session.js` | From History: date, start time, duration, routine or freestyle, then the normal logger; if that day has a session, offer replace, keep both or cancel | DONE | History now offers **Log past**: one date prompt (never a future date), then the normal cockpit as a one-off `session:` week stamped with the chosen date at noon. The active program, current week and activation are never written. If that day already has training, a **Keep both / Cancel** choice names the day; replace is deliberately not offered for programmed or finished history (a photo-style irreversible delete would need its own Undo). Tests: `backdated_session` (validation, occupancy, noon stamp) + a static wiring guard; the History browser check creates a past session and proves the collision Cancel changes nothing. |
-| G5 | Closed-app rest alerts | `notifications.js`, `js/notifications/reminder-plan.js`, `timers.js`, Android `ReminderScheduler` | Rest-timer alert while backgrounded or closed (Android), plus an optional reminder on planned-but-unlogged days, scheduled per calendar date and cancelled when the day is trained or moved. Native checklist applies; no network surface | PARTIAL | **Reminder half DONE:** `reminder-plan.js` is the one planned-day decision (rest / done / in-progress / no-plan silent, moved days resolve to their real date), the two-slot budget stops duplicate morning/evening prompts, the master switch gates every training prompt, and Android schedules one OS alarm per planned date (`syncTrainingReminders`) with cancel-on-finish/discard/move and a boot re-arm. The **closed-app rest alert** remains: the native rest call still sits inside the JS interval, and device verification remains with the owner. Implement this remaining half after [UX4](design/ux4-workout-rest.md) and before PL9. See [§26.9](#269-studio-athlete-review--proposed-slices). |
+| G5 | Closed-app rest alerts | `notifications.js`, `js/notifications/reminder-plan.js`, `timers.js`, Android `RestAlertScheduler` | Rest-timer alert while backgrounded or closed (Android), plus an optional reminder on planned-but-unlogged days, scheduled per calendar date and cancelled when the day is trained or moved. Native checklist applies; no network surface | DONE — automated; device pending | **Both halves implemented in `2908479` (PR [#476](https://github.com/mjb96/openHybrid/pull/476)):** the planned-day reminder half is unchanged, and the rest timer now mirrors one validated snapshot to one `AlarmManager` alarm with `SCHEDULE_EXACT_ALARM`/inexact fallback, foreground suppression, stable rest identity, cancel-on-every-transition and a bounded 120 s stale cutoff. The receiver is non-exported; there is no service, wakelock, polling, dependency or network surface. JVM/JS tests and all required CI passed; signed versionCode 1534 built and production matches the merged root. **Physical Android verification is NOT RUN** — the owner deferred it after merge. See [spec](design/g5-closed-app-rest-alerts.md) and [device matrix](design/g5-android-device-matrix.md). |
 | G7 | Favourite exercises | `exercises/favourites.js`; picker/library read it | Star an exercise; favourites sort first in the picker and library | DONE | Every picker row carries a 44px star (`aria-pressed`, Add/Remove <name>), and the unfiltered library leads with ONE **Favourites** section — catalogue and custom together, never duplicated — while a filtered list sorts favourites first. The preference is one id-keyed map (`settings.favouriteExercises`), so a catalogue alias stars the same exercise, toggling is idempotent and the map is bounded at 120; the import sanitizer keeps only `key: true` on a null-prototype object. Tests: `favourites` (alias key, custom key, bound, stable order, star naming, hostile import) and `exercise-picker-browser-check` (star size/state, persisted state, Favourites section, favourite leads). |
 | G9 | Curated exercise core | `exercises/catalog.js` | Choose about 300–500 core exercises and give each reviewed instructions (66 reviewed today against ~5,700 entries). Ship in batches of 25. Do not expand the catalogue | DONE | **The curated core is fixed at 157 entries by owner decision; the 300–500 line is superseded.** All **157/157** now carry authored instructions, a declared difficulty and specific safety notes, shipped in human-reviewed batches of 25. Copy names the setup, the execution and what actually goes wrong under load; the sentence/length and complete-or-not-at-all guards hold, and the ratchet is 157. No catalogue expansion. |
 | G10 | Explained targets | `engine.js`, `templates.js`, `workout/target-why.js` | Every progression target states in one line why today's number is today's number | DONE | The cockpit card now shows one why line under the target: the engine's message for a stall/fatigue hold, the progression rationale behind the suggested load, a baseline line for a first performance, or the program prescription when history exists but no progression applies. It never invents a reason, never duplicates the diagnostic message, and now suppresses the history line when it is the same sentence (punctuation-insensitive), so a first-time baseline prints once; `tests/target_why.test.js` and `tests/imported_content_rendering.test.js` pin the cases and the render. |
@@ -1668,7 +1668,7 @@ working sets; estimates labelled; an empty range is a true zero.
 
 | ID | Finding | Evidence | Severity | Target |
 | --- | --- | --- | --- | --- |
-| L-F1 | The closed-app rest alert cannot fire in the state it names: the only native rest call sits inside the JS interval and Android pauses WebView timers in the background. The fixed-time daily alarm that used to survive is replaced: reminders are now one OS alarm per planned date, cancelled on finish/discard/move and silent on rest days, but the **rest-timer** half is still open. | `timers.js`, `MainActivity.kt`, `ReminderScheduler.kt`, `js/notifications/reminder-plan.js` | **P1** (rest-timer half) | H3 / G5 (device half `[You]`) |
+| L-F1 | **Resolved in code by `2908479` (PR [#476](https://github.com/mjb96/openHybrid/pull/476)):** the closed-app rest timer now mirrors one validated snapshot to one native `AlarmManager` alarm outside the JS interval, with exact/inexact fallback, foreground suppression, stable identity and cancel-on-every-transition. The planned-day reminder half remains as delivered. **Physical Android delivery verification is still outstanding** (owner-deferred after merge). | `timers.js`, `RestAlertScheduler.kt`, `RestAlertPlan.kt`, `RestAlertReceiver.kt`, `MainActivity.kt`, `js/notifications/reminder-plan.js` | **P1** (device only) | H3 / G5 (device `[You]`) |
 | L-F2 | A1's evidence text is dead code: the model builds "3 comparable sessions over N days … hold the load and review recovery", but nothing renders it; the cockpit shows a badge only and no analytics surface lists stalls. | `engine.js` diagnostic message, `templates.js` badge | **P1** | H4 / A1 |
 | L-F3 | A4 has no owner at all. RIR/RPE is captured per set and used for sRPE/ATL, but no module distributes rep ranges or effort bands. This is the largest H4 scope risk and feeds H5. | repo-wide grep; `workout/effort.js` readers | **P1** | H4 / A4 |
 | L-F4 | The strength analytics H4 depends on are orphaned by the P8 restructure: Lifetime PR/ROI/projection, 4w–all volume details and goal/PR rows live behind the legacy `strength` context, reachable only from Home's hybrid mini card. The hub has no strength/volume band. | `view-strength.js`, `progress-dashboard.js`, `hybrid-dashboard.js` | **P0 navigation** | H4 / PG3, PG5, A3, A6, A9 |
@@ -2421,7 +2421,9 @@ path could also put a newer release's module beside the cached shell.
 
 **Owner accepted the design direction and order on 5 December 2026.** The design
 handoff merged as `332f51c` (PR #471). UX4 merged as `c9129d9` (PR #472),
-deployed and release-verified; G5, PL9, IM3 and IM2 remain unstarted. The
+deployed and release-verified. G5 merged as `2908479` (PR #476), automated
+verified with physical Android verification still outstanding; PL9 is the next
+implementation slice, and IM3/IM2 remain unstarted. The
 [athlete walkthrough and visual handoff](design/studio-athlete-review.md) covers
 the core routes in Chromium at mobile widths in Light and Studio dark. G5 is the
 existing partially delivered item. The implementation sequence is:
@@ -2431,7 +2433,13 @@ existing partially delivered item. The implementation sequence is:
    next row, the completed-row PR badge remains, and one polite live alert
    replaces the floating PR toast. Timer state/actions and workout data are
    preserved for G5.
-2. [G5 — Background rest alerts](#171-logging-gaps). Finish the existing Android background/closed-app rest alert scope after UX4. The planned-day reminder half is already delivered. Keep native scheduling and real-device evidence in the G5 slice.
+2. [G5 — Background rest alerts](#171-logging-gaps). **DELIVERED
+   2026-12-06 as `2908479` (PR [#476](https://github.com/mjb96/openHybrid/pull/476)).**
+   The planned-day reminder half and the closed-app rest alert are implemented;
+   automated verification and the signed versionCode 1534 release are complete.
+   **Physical Android delivery verification remains outstanding** (owner-deferred
+   after merge); the [device matrix](design/g5-android-device-matrix.md) is not
+   evidence until it is run.
 3. [PL9 — Studio plan editor fields](design/pl9-plan-editor.md). Fix the reproduced low contrast in the Light plan identity fields.
 4. [IM3 — Set effort](design/im3-set-effort.md). Show rating coverage and reach existing evidence from Main exercises on the inherited range. Park exercise timing.
 5. [IM2 — Muscle volume](design/im2-muscle-volume.md). Lead with ranked weighted sets for the selected period and isolate the current-week guide. Park extra modes and custom ranges.
@@ -2441,6 +2449,11 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
+- **2026-12-06 — G5: closed-app rest alerts delivered.**
+  - Squash-merged PR #476 as `2908479` from approved head `d44900d`; the merged tree matches the approved head. The rest timer mirrors one validated snapshot to one native `AlarmManager` alarm (`SCHEDULE_EXACT_ALARM`, inexact fallback), suppresses the system notification while the app is resumed, keeps a stable rest identity, cancels on every transition and drops delivery after 120 seconds late.
+  - Notification permission and the Rest Timer channel are both reported in one Settings row; boot resumes a future rest, foreground expiry leaves the UX4 dock as the only surface, and no service, wakelock, polling, dependency or network surface was added.
+  - All required PR checks green, including 3,379 Node tests, 67 real-browser checks, Android verification and the signed release run `47590658869`: versionCode 1534, same certificate SHA-256 `170ad09e…8a7af0`, APK/AAB `assets/www` matching the staged root, production serving the merged `sw.js` digest.
+  - **Physical Android verification is NOT RUN.** The owner deferred it after merge; the [device matrix](design/g5-android-device-matrix.md) remains the release gate and CI is not device evidence.
 - **2026-12-06 — UX4: keep the next set clear during rest.**
   - Merged the design handoff as `332f51c` (PR #471), then merged the approved first slice as `c9129d9` (PR #472) at approved head `3058fe9`. The dock uses the 16px content gutter, clears the nav by 8px, reserves its measured height in the workout scroller and reveals the focused next row with at most one immediate correction.
   - Kept the five set columns, row-anchored kind-aware PR badge, timer duration/precedence, pause/resume/±15/Skip, reload persistence and workout data. Live PRs now use one polite per-exercise/kind announcement instead of the floating toast; Settings says **Live PR alerts** while the `livePR` key and legacy search terms remain.
@@ -2571,22 +2584,4 @@ are unchanged by this handoff.
     and repaired the existing shortcut without changing saved training.
   - Full local `npm run preflight` passed (all 67 browser checks in 475.8s;
     one successful timeout retry).
-- **2026-12-04 — Studio: carry the selected reference into the actual app.**
-  - A shared appearance layer and semantic action pair replace visual gradients,
-    heavy cards and legacy chrome. Home leads with the workout, a single Start,
-    numbered preview rows, readiness, calendar and secondary actions. Progress,
-    Train, Plans, Settings and the cockpit share the same material and type.
-  - Preserve the existing persistence, workout, module and routing contracts.
-    Full local preflight and contrast audit passed. Owner review before publication.
-  - PR #465's first Linux browser run failed two gates. The 320px/200% Progress
-    focus row let `Endurance` leave the viewport under wider system-font
-    metrics; the row now wraps (`gap: 6px 18px`) and the gate forces a narrow
-    width as well as measuring the real platform. That pass also exposed the
-    period-totals values/labels overlapping the next cell at 200%; the grid
-    now sizes its tracks in `em`, so four cells become two wider pairs, and the
-    gate asserts each value sits inside its own cell. The History gate now waits
-    for the rendered Home decision and boot marker before its one real tap
-    instead of clicking while hydration was still running. A later Linux shard
-    tapped Progress during bootstrap and timed out, so the theme-visibility gate
-    now waits for the same boot marker before driving the tab bar.
-- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 5 December 2026).
+- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 6 December 2026).
