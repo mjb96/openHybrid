@@ -16,7 +16,7 @@ import { latestWeighIn } from '../metrics/bodyweight.js';
 import { fromCanonicalWeight } from '../metrics/weight-unit.js';
 import { DEFAULT_REST_TIERS } from '../workout/rest-duration.js';
 import { normalizeSyncFields } from '../health/health-fields.js';
-import { notificationPermissionState } from '../notifications.js';
+import { notificationPermissionState, restAlertPermissionState } from '../notifications.js';
 import { describeLastBackup } from '../portability/backup-status.js';
 import {
   SETTINGS_PAGES, settingsEntry, settingsForPage, settingsPageForRoute, settingsPagesForSection,
@@ -663,7 +663,36 @@ function timersPage(state, store) {
   const rest = state?.settings?.restPeriods || DEFAULT_REST_TIERS;
   const fmt = (seconds) => `${Math.floor((Number(seconds) || 0) / 60)}:${String((Number(seconds) || 0) % 60).padStart(2, '0')}`;
   const input = (id, label, value) => `<input id="${id}" class="s-input" type="text" inputmode="text" autocapitalize="off" spellcheck="false" value="${escapeHTML(fmt(value))}" aria-label="${label}">`;
+  const alert = restAlertPermissionState();
+  const alertVisible = alert.supported && state?.settings?.restTimerEnabled !== false;
+  const notificationBlocked = alert.notifications !== 'granted' || alert.channel === 'blocked';
+  const exactMissing = alert.exact !== 'granted' || alert.approximate === true;
+  const alertLabel = notificationBlocked
+    ? 'Background rest alerts blocked'
+    : exactMissing ? 'Background rest alerts' : 'Background rest alerts on';
+  const alertNote = notificationBlocked
+    ? (alert.notifications !== 'granted'
+      ? 'Allow openHybrid notifications in Android settings.'
+      : 'Allow the Rest Timer notification channel in Android settings.')
+    : exactMissing
+      ? 'Android may delay the alert. Allow exact alarms for reliable timing.'
+      : 'One notification when a background rest ends.';
+  const canAskNotifications = alert.notifications !== 'granted' && alert.asked !== true;
+  const canOpenSettings = alert.channel === 'blocked' || exactMissing;
+  const alertAction = canAskNotifications || canOpenSettings
+    ? `<button type="button" class="s-action" data-action="request-rest-alert-permissions">${notificationBlocked && canAskNotifications ? 'Allow' : notificationBlocked ? 'Settings' : 'Allow exact'}</button>`
+    : '';
+  const alertRow = alertVisible
+    ? settingsRow({
+      label: alertLabel,
+      icon: 'clock',
+      tone: notificationBlocked ? 'red' : exactMissing ? 'orange' : 'green',
+      footnote: alertNote,
+      control: alertAction,
+    })
+    : '';
   return `
+    ${alertRow ? settingsGroup({ label: 'Background alerts', rows: [alertRow] }) : ''}
     ${settingsGroup({
       label: 'Rest tiers',
       rows: [
