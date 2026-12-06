@@ -152,6 +152,10 @@ async function measure(page) {
       .filter((element) => element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().height > 0);
     const clippedElements = [...document.querySelectorAll('#builderViewContainer .program-editor, #builderViewContainer .program-editor *')]
       .filter((element) => {
+        // Closed folds keep layout boxes in Chromium but are not painted; only
+        // measure what the athlete can actually see. The 200% block opens the
+        // Checks fold and re-measures it.
+        if (element.closest('details:not([open])')) return false;
         const rect = element.getBoundingClientRect();
         return rect.width > 0 && rect.right > vw + 0.5;
       });
@@ -309,7 +313,12 @@ for (const width of [320, 390]) {
   check(enlargedName.nameHeight > 100, `${width}px @200%: a long name is clipped to ${enlargedName.nameHeight}px`);
   check(enlargedName.nameScrollWidth <= enlargedName.nameClientWidth + 1,
     `${width}px @200%: the enlarged name scrolls horizontally`);
-  console.log(`  ${width}px @200% stacked=${identity.weeksTop > identity.focusTop} controls=${layout.minimumControl}px clipped=${layout.clipped.length} name=${enlargedName.nameHeight}px`);
+  await page.click('[data-action="b-section"][data-section="preview"]');
+  await page.waitForTimeout(200);
+  const previewLayout = await measure(page);
+  check(previewLayout.clipped === 0,
+    `${width}px @200%: open Checks clips (${previewLayout.clippedNames.join(', ')})`);
+  console.log(`  ${width}px @200% stacked=${identity.weeksTop > identity.focusTop} controls=${layout.minimumControl}px clipped=${layout.clippedNames.join(',')} previewClipped=${previewLayout.clipped} name=${enlargedName.nameHeight}px`);
   await context.close();
 }
 
