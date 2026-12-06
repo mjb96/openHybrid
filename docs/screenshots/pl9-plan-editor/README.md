@@ -52,7 +52,7 @@ for the same model-driven line.
 
 - No horizontal overflow at 320/390/412 or at 200% text; every section anchor
   is 44px and every editor control is at least 44px in the browser check.
-- Long 59-character names wrap to 88px at 320 and 65px at 390; an unbroken
+- Long 58-character names wrap to 88px at 320 and 65px at 390; an unbroken
   70-character name wraps to 133px at 320 with no horizontal scrolling.
 - At 200% text a long name grows to 200–245px, labels stay visible, and Focus
   and Length stack at both 320 and 390.
