@@ -1,6 +1,6 @@
 # IM3 — Set effort from recorded ratings
 
-**Status** IMPLEMENTED — OWNER REVIEW · **Base** main `87b9167` · **Date** 6 December 2026 (Sydney)
+**Status** MERGED — AUTOMATED VERIFIED · **Merged** main `d63c680` · **Base** `87b9167` · **Date** 6 December 2026 (Sydney)
 
 **Owner** OpenCode · **Reviewer** Codex and product owner · **Roadmap** §17.4, §26.9
 

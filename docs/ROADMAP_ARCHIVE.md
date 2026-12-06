@@ -7692,6 +7692,21 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
 
 ### Session log (moved from the live roadmap, 5 December 2026)
 
+- **2026-12-04 — Installed PWA launch fails while the web root works.**
+  - Reproduced production's exact install URL failure on Chromium, both online
+    and offline. Cloudflare redirects `/index.html` to `/`; the precache held
+    a followed redirect that a navigation cannot replay.
+  - New manifest launch is `./`; the explicit `/index.html` ID preserves the
+    previously computed app identity. Only the redirected legacy response is
+    repaired by the worker; direct asset hosts keep their path.
+  - The performance gate now tests both launches with a production-like
+    redirect, online and offline, and direct-file hosting. An isolated old-to-new
+    worker upgrade reproduced the original failure, updated from the web root,
+    and repaired the existing shortcut without changing saved training.
+  - Full local `npm run preflight` passed (all 67 browser checks in 475.8s;
+    one successful timeout retry).
+
+
 - **2026-12-04 — Studio: carry the selected reference into the actual app.**
   - A shared appearance layer and semantic action pair replace visual gradients,
     heavy cards and legacy chrome. Home leads with the workout, a single Start,

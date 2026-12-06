@@ -30,7 +30,10 @@ for no-regression checks and bug fixes on existing behavior. See
 | PWA install launch/canonical redirect | PR #466 `9a197a4`; owner confirmed installed PWA works; legacy/manifest URLs online/offline tested. |
 | UX3 Studio saved receipt + remove old form animation | PR #467 `e125ed8`; merged after full GitHub gates; real finish/History and enlarged-text tests; 284 old assets retired. See §26.7 and [HANDOFF.md](HANDOFF.md) for release evidence. |
 | Studio design handoff and UX4 implementation | Design review merged as `332f51c` (PR #471); UX4 merged as `c9129d9` (PR #472), deployed to production and release-verified (versionCode 1530, same signing certificate, packaged assets match the merged staged root). |
-| G5 closed-app rest alerts | Merged as `2908479` (PR #476), automated-verified and release-built as versionCode 1534 with the same signing certificate; production serves the merged root. **Physical Android delivery verification is outstanding** (owner/device, deferred after merge). PL9 is authorised separately; IM3/IM2 remain unstarted. |
+| G5 closed-app rest alerts | Merged as `2908479` (PR #476), automated-verified and release-built as versionCode 1534 with the same signing certificate; production serves the merged root. **Physical Android delivery verification is outstanding** (owner/device, deferred after merge). The later slices are recorded below. |
+| PL9 plan editor identity | Merged as `87b9167` (PR #477), release-built as versionCode 1536; production serves the merged root. |
+| IM3 recorded set effort | Merged as `d63c680` (PR #479), release-built as versionCode 1537; production serves the merged root. |
+| IM2 muscle volume | Merged as `4a9b187` (PR #480), release-built as versionCode 1538; period ranks, lazy diagram and current-week guide are delivered. The original Studio sequence is complete. |
 
 ## In progress / immediate queue
 
@@ -49,14 +52,12 @@ for no-regression checks and bug fixes on existing behavior. See
    permission denial, Health Connect, reminders/cancellation. Record model/OS,
    exact build and pass/fail. Desktop/CI isn't a device result. Prioritise this
    before any release; no simulated success.
-4. **Studio implementation sequence — UX4 and G5 delivered.** The design
-   handoff merged as `332f51c` (PR #471); UX4 (foreground rest and next set)
-   merged as `c9129d9` (PR #472), deployed and release-verified. G5 (Android
-   background rest alerts) merged as `2908479` (PR #476), automated-verified and
-   release-built; its physical Android matrix remains owner/device work. PL9
-   (plan editor) is authorised separately; IM3 (set effort) and IM2 (muscle
-   volume) remain unstarted. Four standalone design specs, their visual
-   references, and the G5 scope are linked in
+4. **Studio implementation sequence — complete.** UX4 `c9129d9`, G5
+   `2908479`, PL9 `87b9167`, IM3 `d63c680` and IM2 `4a9b187` are merged,
+   deployed and release-built. G5 physical Android delivery remains the one
+   owner/device gate. Codex will set the next product design assignment; do not
+   start another slice from the old queue. The specs and visual references are
+   linked in
    [canonical §26.9](docs/IMPROVEMENT_ROADMAP.md#269-studio-athlete-review--proposed-slices).
 
 ## Blocked / decision required
