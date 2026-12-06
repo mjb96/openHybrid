@@ -13,6 +13,7 @@ import { esc } from './screen-kit.js';
 import { formatDayMonthShort } from '../../dates.js';
 import { setAllLiftsModel } from '../all-lifts-sheet.js';
 import { fromCanonicalWeight } from '../../metrics/weight-unit.js';
+import { setEffortRowHTML } from './view-set-effort.js';
 
 const COLORS = Object.freeze({
   up: 'var(--color-green, #10b981)',
@@ -109,6 +110,8 @@ export function renderExercises(model, options = {}) {
         message: 'Log the same lift a few times and its progress appears here.',
         action: { label: 'Start a workout', action: 'switch-tab', target: 'workout' },
       }),
+      // Effort can still exist for holds/carries that have no e1RM lift rows.
+      detailRow: setEffortRowHTML({ parentContext: 'hub', bandOrigin: 'exercises', originKey: 'hub' }),
     });
   }
 
@@ -170,5 +173,6 @@ export function renderExercises(model, options = {}) {
     sub: model.range?.spanLabel,
     ariaLabel: `${model.range?.spanLabel || 'Selected period'} main exercises: ${model.rows.length} trained, led by ${model.rows[0]?.lift || 'none'}`,
     body,
+    detailRow: setEffortRowHTML({ parentContext: 'hub', bandOrigin: 'exercises', originKey: 'hub' }),
   });
 }

@@ -37,9 +37,10 @@ import { esc } from './screen-kit.js';
  *   body?: string,
  *   ariaLabel?: string,
  *   detail?: { context: string, label?: string } | null,
+ *   detailRow?: string,
  * }} input
  */
-export function band({ id, eyebrow, value, valueUnit, title, sub, chip, actions, body, ariaLabel, detail }) {
+export function band({ id, eyebrow, value, valueUnit, title, sub, chip, actions, body, ariaLabel, detail, detailRow }) {
   const headingId = `pg-band-${id}-title`;
   const heading = title || eyebrow;
   const valueHTML = value
@@ -78,6 +79,7 @@ export function band({ id, eyebrow, value, valueUnit, title, sub, chip, actions,
     ${subHTML}
     ${body || ''}
     ${actionsHTML}
+    ${detailRow || ''}
   </section>`;
 }
 

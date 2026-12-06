@@ -10,6 +10,7 @@ import { renderRunningAnalytics, setRunningTab } from './analytics/views/view-ru
 import { renderRecoveryLoad, setRecoveryTab } from './analytics/views/view-recovery.js';
 import { renderBodyWeightAnalytics, setBodyweightRange } from './analytics/views/view-bodyweight.js';
 import { renderMuscleLoad } from './analytics/views/view-muscle-load.js';
+import { renderSetEffort } from './analytics/views/view-set-effort.js';
 import { initWeekNav, updateWeekNavDisplay, resetWeekNav, getSelectedWeekStart } from './analytics/week-nav.js';
 import { renderFastingAnalytics } from './analytics/views/view-fasting.js';
 import { computeDashboardModel } from './home/dashboard-model.js';
@@ -1132,6 +1133,10 @@ export function renderAnalytics() {
     case 'muscle-load':
       document.getElementById('analytics-muscle-load').classList.add('active');
       renderMuscleLoad(_getState(), { rangeId: _progressRangeId });
+      break;
+    case 'set-effort':
+      document.getElementById('analytics-set-effort').classList.add('active');
+      renderSetEffort(_getState(), { rangeId: _progressRangeId });
       break;
     // V2 (S2): progress, streak and goal-progress are folded into the Review
     // screen's Week tab (streak + goal live there) — redirect so deep links

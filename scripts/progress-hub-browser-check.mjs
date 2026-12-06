@@ -62,7 +62,7 @@ const PULSE_RANGE = weekStartLabel.slice(-3) === weekEndLabel.slice(-3)
 const BLOCK_END = addDays(MON, -1);
 const BLOCK_START = addDays(MON, -28);
 const BLOCK_RANGE = `${fmtDay(BLOCK_START)} – ${fmtDay(BLOCK_END)} ${BLOCK_END.slice(0, 4)}`;
-const set = (w, r) => ({ c: true, w: String(w), r: String(r) });
+const set = (w, r, extra = {}) => ({ c: true, w: String(w), r: String(r), ...extra });
 
 // A trained athlete: sessions this week and last week, so every domain has a
 // real value AND a real like-for-like comparison to render. One archived week
@@ -80,22 +80,22 @@ function fixture(theme) {
       '1': {
         dates: { mon: addDays(MON, -7), tue: addDays(MON, -6), wed: addDays(MON, -5) },
         lifts: {
-          mon: { 'Bench Press': [set(100, 5), set(100, 5)] },
-          wed: { 'Back Squat': [set(140, 5)] },
+          mon: { 'Bench Press': [set(100, 5, { rir: 2 }), set(100, 5, { rir: 1 }), set(100, 5), set(100, 5, { failure: true })] },
+          wed: { 'Back Squat': [set(140, 5, { rir: 3 })] },
         },
         runs: { tue: { dist: '5.0', time: '25:00' } },
       },
       '2': {
         dates: { mon: MON, tue: addDays(MON, 1) },
         lifts: {
-          mon: { 'Bench Press': [set(105, 5), set(105, 5)] },
-          tue: { 'Back Squat': [set(142.5, 5)] },
+          mon: { 'Bench Press': [set(105, 5, { rir: 0 }), set(105, 5, { rir: 4 })] },
+          tue: { 'Back Squat': [set(142.5, 5, { rir: 3.5 })] },
         },
         runs: { tue: { dist: '6.0', time: '29:00' } },
       },
       'arch:past:1': {
         dates: { mon: addDays(MON, -14) },
-        lifts: { mon: { 'Back Squat': [set(135, 5)] } },
+        lifts: { mon: { 'Back Squat': [set(135, 5, { rir: 2 })] } },
       },
       // Inside the 30-day PREVIOUS window, so the comparison ghost has a shape.
       'arch:prev:1': {
@@ -472,6 +472,56 @@ try {
       .catch(() => false);
     if (navVisible) failures.push(`${width}px: the hub still shows a week navigator beside the range bar`);
 
+    // IM3 — Set effort is one row in the Main exercises band, opens the
+    // inherited range, and Back returns to the band.
+    const effortRow = page.locator('#analytics-hub [data-band="exercises"] .se-entry');
+    if (await effortRow.count() !== 1) {
+      failures.push(`${width}px: Main exercises has no Set effort row`);
+    } else {
+      await effortRow.click();
+      await page.waitForSelector('#analytics-set-effort.active', { timeout: 4000 }).catch(() => {
+        failures.push(`${width}px: the Set effort row did not open its detail`);
+      });
+      const effort = await page.$eval('#analytics-set-effort', (el) => ({
+        title: el.querySelector('.se-head h1')?.textContent?.trim() || '',
+        hero: el.querySelector('.se-hero__value')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        label: el.querySelector('.se-hero__label')?.textContent?.trim() || '',
+        share: el.querySelector('.se-hero__share')?.textContent?.trim() || '',
+        missing: el.querySelector('.se-hero__missing')?.textContent?.trim() || '',
+        rows: [...el.querySelectorAll('.se-row')].map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
+        bars: el.querySelectorAll('.se-row__bar').length,
+        trend: el.querySelectorAll('.se-trend__svg').length,
+        table: el.querySelectorAll('.pg-data tbody tr').length,
+        method: !!el.querySelector('.se-method'),
+        chip: document.getElementById('analyticsRangeChip')?.textContent?.trim() || '',
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      }));
+      if (effort.title !== 'Set effort') failures.push(`${width}px: Set effort h1 is "${effort.title}"`);
+      if (effort.hero !== '7 of 9') failures.push(`${width}px: coverage is "${effort.hero}", expected 7 of 9`);
+      if (effort.label !== 'working sets rated') failures.push(`${width}px: coverage label is "${effort.label}"`);
+      if (effort.share !== '71% at 3 or fewer reps left') failures.push(`${width}px: share is "${effort.share}"`);
+      if (!/2 working sets without a rating/.test(effort.missing)) failures.push(`${width}px: missing-set label is "${effort.missing}"`);
+      if (effort.rows.length !== 3 || effort.bars !== 3) failures.push(`${width}px: effort split has ${effort.rows.length} rows / ${effort.bars} bars`);
+      if (!/0 to 1.*2.*28\.6%/s.test(effort.rows[0] || '')) failures.push(`${width}px: first effort row is "${effort.rows[0]}"`);
+      if (!/Over 1 to 3.*3.*42\.8%/s.test(effort.rows[1] || '')) failures.push(`${width}px: second effort row is "${effort.rows[1]}"`);
+      if (!/Over 3.*2.*28\.6%/s.test(effort.rows[2] || '')) failures.push(`${width}px: third effort row is "${effort.rows[2]}"`);
+      if (effort.trend !== 1) failures.push(`${width}px: the eligible trend did not render`);
+      if (effort.table < 2) failures.push(`${width}px: the trend text table is missing`);
+      if (!effort.method) failures.push(`${width}px: the method disclosure is missing`);
+      if (!/Progress · 30D/.test(effort.chip)) failures.push(`${width}px: Set effort did not inherit 30D (${effort.chip})`);
+      if (effort.overflow) failures.push(`${width}px: Set effort overflows horizontally`);
+      await page.click('#view-analytics .subview-back-btn');
+      await page.waitForSelector('#analytics-hub.active', { timeout: 4000 }).catch(() => {
+        failures.push(`${width}px: Back from Set effort did not return to Progress`);
+      });
+      await page.waitForTimeout(200);
+      const effortBandTop = await page.$eval('#analytics-hub [data-band="exercises"]', (el) => el.getBoundingClientRect().top).catch(() => 9999);
+      if (Math.abs(effortBandTop) > 140) failures.push(`${width}px: Back from Set effort did not restore Main exercises (top ${Math.round(effortBandTop)})`);
+      const effortFocus = await page.evaluate(() => document.activeElement?.getAttribute('data-set-effort-origin') || '');
+      if (effortFocus !== 'hub') failures.push(`${width}px: Back from Set effort did not restore focus (${effortFocus || 'none'})`);
+      console.log(`  ${width}px Set effort coverage="${effort.hero}" share="${effort.share}" rows=${effort.rows.length} trend=${effort.trend}`);
+    }
+
     // Changing the range must change what the bands report.
     const beforeRange = await page.$eval('#analytics-hub [data-band="endurance"]', (el) => el.textContent.trim())
       .catch(() => '');
@@ -629,6 +679,30 @@ try {
     }));
     if (!mixMoved.detail) failures.push(`${width}px: the Strength detail does not carry the training mix`);
     if (mixMoved.band) failures.push(`${width}px: the exercises band still renders the training mix`);
+    const strengthEffort = await page.evaluate(() => ({
+      heading: document.querySelector('#strengthMixSection h2')?.textContent?.trim() || '',
+      effortLabel: document.querySelector('#strengthMixSection .pg-mix__label--gap')?.textContent?.trim() || '',
+      row: !!document.querySelector('#strengthMixSection .se-entry'),
+    }));
+    if (strengthEffort.heading !== 'Rep ranges') failures.push(`${width}px: Strength Stats heading is "${strengthEffort.heading}", expected Rep ranges`);
+    if (strengthEffort.effortLabel) failures.push(`${width}px: Strength Stats still renders a second effort chart`);
+    if (!strengthEffort.row) failures.push(`${width}px: Strength Stats has no Set effort row`);
+    if (strengthEffort.row) {
+      await page.click('#strengthMixSection .se-entry');
+      await page.waitForSelector('#analytics-set-effort.active', { timeout: 4000 }).catch(() => {
+        failures.push(`${width}px: the Stats Set effort row did not open`);
+      });
+      await page.click('#view-analytics .subview-back-btn');
+      await page.waitForSelector('#analytics-strength.active', { timeout: 4000 }).catch(() => {
+        failures.push(`${width}px: Back from Stats Set effort did not return`);
+      });
+      await page.waitForTimeout(150);
+      const statsTab = await page.$eval('#analytics-strength [data-an-tab="stats"]', (el) => el.classList.contains('an-tab--active')).catch(() => false);
+      if (!statsTab) failures.push(`${width}px: Back from Set effort did not restore the Stats tab`);
+      const statsFocus = await page.evaluate(() => document.activeElement?.getAttribute('data-set-effort-origin') || '');
+      if (statsFocus !== 'stats') failures.push(`${width}px: Back from Set effort did not restore Stats focus (${statsFocus || 'none'})`);
+    }
+
     const exerciseLink = await page.$('#analytics-strength [data-action="open-analytics"][data-context="exercise"]');
     if (!exerciseLink) {
       failures.push(`${width}px: Strength has no exercise drilldown link`);
@@ -1226,6 +1300,145 @@ try {
     if (!/128 lbs/.test(seen.text)) failures.push('year review 390lbs: the PR does not use pounds');
     if (seen.documentOverflow || seen.containerOverflow) failures.push('year review 390lbs: horizontal overflow');
     if (errors.length) failures.push(`year review 390lbs: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // IM3 — the detail remains readable at 200% text in both themes.
+  for (const [width, theme] of [[320, 'dark'], [390, 'light']]) {
+    const context = await createBrowserContext(browser, { viewport: { width, height: 844 }, timezoneId: TZ, colorScheme: theme });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(fixture(theme))]);
+    const page = await context.newPage();
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.addStyleTag({ content: 'html{font-size:200%!important;}' });
+    await openHub(page);
+    await page.click('#analytics-hub [data-band="exercises"] .se-entry');
+    await page.waitForSelector('#analytics-set-effort.active');
+    const zoom = await page.$eval('#analytics-set-effort', (el) => {
+      const vw = document.documentElement.clientWidth;
+      const rows = [...el.querySelectorAll('.se-row')];
+      return {
+        overflow: document.documentElement.scrollWidth > vw + 1,
+        hero: el.querySelector('.se-hero__value')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        rows: rows.length,
+        rowValues: rows.map((row) => row.querySelector('.se-row__value')?.textContent?.trim() || ''),
+        valuesVisible: rows.every((row) => (row.querySelector('.se-row__value')?.getBoundingClientRect().height || 0) > 0),
+        valuesBelow: rows.every((row) => {
+          const label = row.querySelector('.se-row__label')?.getBoundingClientRect();
+          const value = row.querySelector('.se-row__value')?.getBoundingClientRect();
+          return !!label && !!value && value.top > label.top + 4;
+        }),
+        controls: [...el.querySelectorAll('button, summary')].filter((node) => {
+          const r = node.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 43;
+        }).length,
+      };
+    });
+    if (zoom.overflow) failures.push(`${width}px @200%: Set effort overflows horizontally`);
+    if (zoom.hero !== '7 of 9') failures.push(`${width}px @200%: coverage is "${zoom.hero}"`);
+    if (zoom.rows !== 3 || !zoom.valuesVisible) failures.push(`${width}px @200%: split values are not visible`);
+    if (!zoom.valuesBelow) failures.push(`${width}px @200%: split values did not wrap beneath their labels`);
+    if (zoom.controls) failures.push(`${width}px @200%: ${zoom.controls} Set effort controls are below 44px`);
+    console.log(`  ${width}px @200% Set effort`, JSON.stringify(zoom));
+    await context.close();
+  }
+
+  // IM3 — no ratings and one rating have specific copy, no bogus zero split.
+  for (const [label, mutate, expected] of [
+    ['no ratings', (state) => {
+      for (const week of Object.values(state.weeks)) {
+        for (const dayLifts of Object.values(week.lifts || {})) {
+          for (const sets of Object.values(dayLifts || {})) {
+            if (!Array.isArray(sets)) continue;
+            for (const set of sets) { delete set.rir; delete set.failure; }
+          }
+        }
+      }
+      return state;
+    }, { hero: '0 of 9', note: 'No set effort recorded', split: false }],
+    ['one rating', (state) => {
+      for (const week of Object.values(state.weeks)) {
+        for (const dayLifts of Object.values(week.lifts || {})) {
+          for (const sets of Object.values(dayLifts || {})) {
+            if (!Array.isArray(sets)) continue;
+            for (const set of sets) { delete set.rir; delete set.failure; }
+          }
+        }
+      }
+      state.weeks['2'].lifts.mon['Bench Press'][0].rir = 2;
+      return state;
+    }, { hero: '1 of 9', note: 'Record effort on at least 3 sets to see the split.', split: false }],
+  ]) {
+    const state = mutate(fixture('light'));
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(state)]);
+    const page = await context.newPage();
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await openHub(page);
+    await page.click('#analytics-hub [data-band="exercises"] .se-entry');
+    await page.waitForSelector('#analytics-set-effort.active');
+    const read = await page.$eval('#analytics-set-effort', (el) => ({
+      hero: el.querySelector('.se-hero__value')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      note: el.querySelector('.se-note')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      rows: el.querySelectorAll('.se-row').length,
+      trend: el.querySelectorAll('.se-trend__svg').length,
+      table: el.querySelectorAll('.pg-data tbody tr').length,
+    }));
+    if (read.hero !== expected.hero) failures.push(`Set effort ${label}: hero is "${read.hero}"`);
+    if (!read.note.includes(expected.note)) failures.push(`Set effort ${label}: note is "${read.note}"`);
+    if (expected.split === false && (read.rows || read.trend || read.table)) {
+      failures.push(`Set effort ${label}: rendered a split/trend/table without enough ratings`);
+    }
+    console.log(`Set effort ${label}:`, JSON.stringify(read));
+    await context.close();
+  }
+
+  // IM3 — a real calculation failure renders the shared error state, and the
+  // retry re-renders the same inherited context without raw exception text.
+  {
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(fixture('light'))]);
+    const page = await context.newPage();
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await openHub(page);
+    await page.waitForSelector('#analytics-hub [data-band="exercises"] .se-entry');
+    await page.click('#analytics-hub [data-band="exercises"] .se-entry');
+    await page.waitForSelector('#analytics-set-effort.active');
+    await page.evaluate(async () => {
+      const state = await import('./js/state.js');
+      const analytics = await import('./js/analytics.js');
+      window.__im3Weeks = state.appState.weeks;
+      let reads = 0;
+      state.appState.weeks = new Proxy({}, {
+        ownKeys(target) {
+          reads += 1;
+          // Let the week navigator's first read succeed; fail the detail's collector.
+          if (reads > 1) throw new Error('forced');
+          return Reflect.ownKeys(target);
+        },
+      });
+      analytics.renderAnalytics();
+    });
+    await page.waitForSelector('#analytics-set-effort .pg-state--error', { timeout: 4000 }).catch(() => {
+      failures.push('Set effort forced error did not render the error state');
+    });
+    const failure = await page.evaluate(() => ({
+      message: document.querySelector('#analytics-set-effort .pg-state__message')?.textContent?.trim() || '',
+      retry: !!document.querySelector('#analytics-set-effort [data-action="retry-set-effort"]'),
+      raw: document.body.textContent.includes('forced'),
+    }));
+    if (failure.message !== 'Couldn’t calculate set effort.') failures.push(`Set effort error copy is "${failure.message}"`);
+    if (!failure.retry) failures.push('Set effort error has no Try again control');
+    if (failure.raw) failures.push('Set effort exposed the raw exception text');
+    await page.evaluate(async () => {
+      const state = await import('./js/state.js');
+      state.appState.weeks = window.__im3Weeks;
+    });
+    await page.click('#analytics-set-effort [data-action="retry-set-effort"]');
+    await page.waitForSelector('#analytics-set-effort .se-hero__value', { timeout: 4000 }).catch(() => {
+      failures.push('Set effort retry did not recover');
+    });
+    const recovered = await page.$eval('#analytics-set-effort .se-hero__value', (el) => el.textContent.replace(/\s+/g, ' ').trim()).catch(() => '');
+    if (recovered !== '7 of 9') failures.push(`Set effort retry rendered "${recovered}"`);
+    console.log('Set effort forced error/retry:', JSON.stringify({ failure, recovered }));
     await context.close();
   }
 

@@ -1,6 +1,6 @@
 # IM3 — Set effort from recorded ratings
 
-**Status** PROPOSED · **Base** main `a06a7c1` · **Date** 5 December 2026 (Sydney)
+**Status** IMPLEMENTED — OWNER REVIEW · **Base** main `87b9167` · **Date** 6 December 2026 (Sydney)
 
 **Owner** OpenCode · **Reviewer** Codex and product owner · **Roadmap** §17.4, §26.9
 
@@ -76,3 +76,10 @@ Use the shared [Studio system](../../DESIGN_SYSTEM.md) and [tokens](../../css/to
 | AC4 | At 320/390/412, 320/390 at 200%, both Studio themes and alternate dark palettes for chart contrast, the main numbers and data table remain readable. Open/close disclosures with keyboard and Back with focus restoration. | Screenshots and geometry check, contrast audit, route probe and no unintended state writes. |
 
 Apply the shared implementation gate in the [review index](studio-athlete-review.md#implementation-gate).
+
+## Implementation evidence
+
+Before/after captures at 320/390/412 in Light and Studio dark, with 200% text,
+empty ratings and the retained Stats/Main exercises entry points, are in
+[docs/screenshots/im3-set-effort](../screenshots/im3-set-effort/README.md).
+The real-browser contract is `scripts/progress-hub-browser-check.mjs`.

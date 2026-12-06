@@ -219,12 +219,26 @@ document.addEventListener('app:open-metric', (e) => {
 });
 
 
+let _setEffortFocusOrigin = '';
+
 export function openAnalyticsView(context, scrollToId, contextOptions = {}) {
+  if (context === 'set-effort') {
+    _setEffortFocusOrigin = (/** @type {HTMLElement|null} */ (document.activeElement))?.getAttribute('data-set-effort-origin') || '';
+  }
+  const restoreEffortFocus = context !== 'set-effort' && _setEffortFocusOrigin;
+  const effortFocusKey = _setEffortFocusOrigin;
+  if (restoreEffortFocus) _setEffortFocusOrigin = '';
   setAnalyticsContext(context, {
     ...contextOptions,
     origin: contextOptions.origin || (contextOptions.parentContext ? undefined : (activeTab === 'home' ? 'home' : 'insights')),
   });
   switchGlobalAppTab('analytics');
+  if (restoreEffortFocus) {
+    setTimeout(() => {
+      const target = document.querySelector(`[data-set-effort-origin="${effortFocusKey}"]`);
+      if (target instanceof HTMLElement && target.getClientRects().length) target.focus();
+    }, 60);
+  }
   // Optional deep-link to a sub-section (e.g. the rest-day mission → the wellness
   // check-in form, which otherwise sits several screens below the recovery hero).
   if (scrollToId) {
@@ -2057,6 +2071,15 @@ else if (action === 'export-bodyweight-csv') triggerBodyweightCSVExport();
   }
   else if (action === 'request-rest-alert-permissions') {
     requestRestAlertPermissions();
+  }
+  else if (action === 'retry-set-effort') {
+    renderAnalytics();
+    requestAnimationFrame(() => {
+      if (document.querySelector('#analytics-set-effort .se-hero__value')) {
+        const announcer = document.getElementById('analyticsAnnouncer');
+        if (announcer) announcer.textContent = 'Set effort updated';
+      }
+    });
   }
 });
 

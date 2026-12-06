@@ -217,6 +217,7 @@ automatic retry and are treated as machine contention, not defects.
 | Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/**closed-app rest alert**/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
+| Deferred CI technical debt | The docs-only merge `9b40ad6` triggered release run `47597143617`; Web verification failed first on the known `performance-baseline` upgrade flake, then selected the **stale first-attempt shard-2 artifact** after shard 2 passed on rerun. The new shard-2 report with the unchanged shards 1/3 passes 67/67; the signed build was skipped. Deferred; no infrastructure fix in the IM3 cycle. |
 | Next UI/feature | UX4 (`c9129d9`) and G5 (`2908479`) are merged, deployed and automated-verified; G5 physical device work is outstanding. PL9 is authorised separately; IM3/IM2 remain unstarted. |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)

@@ -67,6 +67,7 @@ export const PROGRESS_SECTIONS = Object.freeze([
       // A destination inside the band (never a Customize switch): the header's
       // range summary opens the weekly tonnage / gym-performance screen.
       { id: 'liftVolume', label: 'Volume', subtitle: 'Weekly tonnage, progression and gym performance', routeId: 'strength-volume', toggle: false },
+      { id: 'setEffort', label: 'Set effort', subtitle: 'How close you trained to failure', routeId: 'set-effort', toggle: false },
     ],
   },
   {

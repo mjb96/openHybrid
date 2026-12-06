@@ -201,6 +201,7 @@ function probeLocation({ settingsRoutes, sheetRoots }) {
       'analytics-weekly-review': 'progress/weekly-review', 'analytics-projections': 'progress/projections',
       'analytics-strength': 'progress/strength', 'analytics-strength-volume': 'progress/strength-volume',
       'analytics-strength-entity': 'progress/exercise', 'analytics-strength-metric': 'progress/strength-metric',
+      'analytics-set-effort': 'progress/set-effort',
       'analytics-recovery': 'progress/recovery', 'analytics-recovery-metric': 'progress/recovery-metric',
       'analytics-recovery-performance': 'progress/recovery-performance',
       'analytics-running': 'progress/running', 'analytics-running-metric': 'progress/running-metric',
