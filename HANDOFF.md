@@ -62,7 +62,7 @@ slot, the post-start-only Use action, and the `Why this target?` evidence block.
 History, PRs, set logging, programmes and non-barbell/J&T/Shed behaviour keep
 their owners. No schema, dependency, network, permission or programme write.
 
-Evidence: [37 focused model/receipt cases](tests/progression_evidence.test.js),
+Evidence: [38 focused model/receipt cases](tests/progression_evidence.test.js),
 the extended [finish receipt browser check](scripts/finish-review-browser-check.mjs)
 and [active-workout browser check](scripts/ux-active-workout-browser-check.mjs),
 and the [before/after gallery](docs/screenshots/ti1-next-target/README.md).
@@ -73,8 +73,8 @@ states. The same saved workout advanced to its next Monday slot shows the same
 
 Local gates on 7 December 2026: `npm run verify` green (3,424 tests, typecheck,
 precache, guards, smoke); `npm run preflight` green, **67/67** required browser
-checks in 586.1 s at concurrency 3. One automatic timeout retry
-(`run-performance-browser-check.mjs`) passed; no check was reported as a pass
+checks in 583.0 s at concurrency 3. Two automatic timeout retries passed
+(including `plans-browse-browser-check.mjs`); no check was reported as a pass
 without running.
 
 Residual risk: stored history still has no per-set equipment-profile identity;

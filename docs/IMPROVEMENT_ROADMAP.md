@@ -91,7 +91,7 @@ failure/RIR evidence hold; equipment must offer a real plate rung. Train and the
 saved receipt call the same evaluation; the receipt projects only the next
 verified slot and cuts evidence off at the described workout. The evidence
 matrix is in [tests/progression_evidence.test.js](tests/progression_evidence.test.js)
-(37 focused cases) with the extended finish/active-workout Chromium checks and
+(38 focused cases) with the extended finish/active-workout Chromium checks and
 the [before/after visual gallery](screenshots/ti1-next-target/README.md).
 No schema, dependency, network, permission or programme write is part of TI1.
 Residual risk: history has no per-set equipment-profile identity, so the active
@@ -2489,7 +2489,7 @@ are unchanged by this handoff.
   - The design package was pushed as PR #482 (docs, five specs, contract, review, prototype and 48 screenshots), including one test-only gate repair because the Progress hub fixture placed a Tuesday session in the future on Mondays. It is awaiting owner merge approval.
   - The product owner approved TI1's barbell scope, 21-day cutoff, complete matching prescription, same activation/planned-slot comparison, eligible-lift body-goal removal and one shared Train/receipt decision. TI1 is implemented on `codex/ti1-explain-next-target`, stacked on the design handoff; **TI2–TI5 are not started**.
   - The scoped engine decision requires an explicit finished lifecycle, complete matching row count, uniform weighted load/basis and the same stamped rep ceiling. A return beyond 21 local days suppresses advice. Double, Linear and Rep-first retain their miss rules; repeated miss and validated failure/RIR evidence hold; equipment must offer a real plate rung. Train and the saved receipt share the decision; the receipt projects only the next verified slot and cuts evidence off at the described workout.
-  - Evidence: 37 focused model/receipt cases, extended finish/active-workout Chromium checks, before/after 320/390/412 Light and Studio dark, 200% text, pre-start, partial, returning, hard-effort and receipt states at [docs/screenshots/ti1-next-target](screenshots/ti1-next-target/README.md). No schema, dependency, network, permission or programme write. Local gates: `npm run verify` green (3,424 tests); `npm run preflight` green, 67/67 required browser checks in 586.1 s (one automatic timeout retry passed). The G5 physical-device gate and deferred CI debt are unchanged.
+  - Evidence: 38 focused model/receipt cases, extended finish/active-workout Chromium checks, before/after 320/390/412 Light and Studio dark, 200% text, pre-start, partial, returning, hard-effort and receipt states at [docs/screenshots/ti1-next-target](screenshots/ti1-next-target/README.md). No schema, dependency, network, permission or programme write. Local gates: `npm run verify` green (3,425 tests); `npm run preflight` green, 67/67 required browser checks in 583.0 s (two automatic timeout retries passed). The G5 physical-device gate and deferred CI debt are unchanged.
 - **2026-12-07 — Training intelligence direction accepted in principle.**
   - The owner set the order **TI1 → TI2 → TI3 → TI4 → TI5**. The five specs, visual comparisons and approved principles are in the [design review](design/training-intelligence-review.md). The thresholds and per-slice scope still require owner approval.
   - The documentation package stays local on `codex/training-intelligence-design`. OpenCode starts TI1 after specification approval. The runtime and deployment are unchanged.
