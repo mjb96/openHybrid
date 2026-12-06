@@ -3,7 +3,7 @@
 // =============================================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildIntensityMix } from '../js/analytics/intensity-mix.js';
+import { buildIntensityMix, buildSetEffort } from '../js/analytics/intensity-mix.js';
 import { resolveRange } from '../js/analytics/ranges.js';
 
 const range = resolveRange('30d', '2026-11-24');
@@ -57,4 +57,71 @@ test('a small sample reports counts instead of a mix', () => {
   const model = buildIntensityMix(state({ '2026-11-20': [rep(5), rep(10)] }), { range });
   assert.equal(model.hasRepMix, false);
   assert.equal(model.goalFit, null);
+});
+
+test('IM3 coverage counts every eligible set but only explicit ratings split', () => {
+  const model = buildSetEffort(state({
+    '2026-11-02': [
+      rep(5, { rir: '0' }),
+      rep(5, { rpe: '8' }),
+      rep(5, { failure: true }),
+      rep(5),
+      rep(5, { rir: '4' }),
+      rep(5, { rir: '11', rpe: '8' }),
+      rep(5, { rir: true, rpe: '7' }),
+      { c: true, mode: 'time', sec: '60', rir: '1.5' },
+      { c: true, w: '40', r: '10', type: 'W' },
+    ],
+    '2026-11-10': [rep(5, { rir: '2' }), rep(5, { rir: '3' }), rep(5, { rir: '1' })],
+    '2026-11-17': [rep(5, { rir: '1' }), rep(5, { rir: '3.5' }), rep(5, { rir: '5' })],
+  }), { range });
+
+  assert.equal(model.totalSets, 14, 'warm-up excluded, hold included');
+  assert.equal(model.ratedSets, 11);
+  assert.equal(model.unratedSets, 3);
+  assert.equal(model.failureOnly, 1);
+  assert.equal(model.recordedCount, 9);
+  assert.equal(model.estimatedCount, 2);
+  assert.equal(model.cappedCount, 1);
+  assert.deepEqual(model.counts, { zeroToOne: 3, overOneToThree: 5, overThree: 3 });
+  assert.equal(model.atMost3, 8);
+  assert.equal(model.shareAtMost3, 73);
+  assert.equal(model.meanRir, 2.3);
+  assert.equal(model.meanIsLowerBound, true);
+  assert.equal(model.hasSplit, true);
+  assert.equal(model.trend.granularity, 'week');
+  assert.equal(model.trend.buckets.length, 5);
+  assert.equal(model.trend.hasTrend, true);
+  const active = model.trend.buckets.filter((bucket) => bucket.logged > 0);
+  assert.deepEqual(active.map((bucket) => [bucket.key, bucket.logged, bucket.rated, bucket.atMost3]), [
+    ['2026-11-02', 8, 5, 4],
+    ['2026-11-09', 3, 3, 3],
+    ['2026-11-16', 3, 3, 1],
+  ]);
+  assert.equal(model.trend.buckets[0].partial, false, '26 Oct is itself a Monday');
+  assert.equal(model.trend.buckets.at(-1).partial, true, 'the window clips the current week');
+});
+
+test('IM3 direct out-of-domain RIR is unrated and does not fall back to RPE', () => {
+  const model = buildSetEffort(state({
+    '2026-11-20': [rep(5, { rir: '11', rpe: '6' }), rep(5, { rir: '-1', rpe: '6' })],
+  }), { range });
+  assert.equal(model.totalSets, 2);
+  assert.equal(model.ratedSets, 0);
+  assert.equal(model.trend.hasTrend, false);
+});
+
+test('IM3 All chooses months until the record spans more than 24 months', () => {
+  const all = resolveRange('all', '2026-01-10');
+  const short = buildSetEffort(state({
+    '2025-01-10': [rep(5, { rir: '2' }), rep(5, { rir: '3' }), rep(5, { rir: '1' })],
+    '2026-01-10': [rep(5, { rir: '2' }), rep(5, { rir: '3' }), rep(5, { rir: '1' })],
+  }), { range: all });
+  assert.equal(short.trend.granularity, 'month');
+
+  const long = buildSetEffort(state({
+    '2023-01-10': [rep(5, { rir: '2' }), rep(5, { rir: '3' }), rep(5, { rir: '1' })],
+    '2026-01-10': [rep(5, { rir: '2' }), rep(5, { rir: '3' }), rep(5, { rir: '1' })],
+  }), { range: all });
+  assert.equal(long.trend.granularity, 'year');
 });

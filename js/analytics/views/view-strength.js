@@ -37,28 +37,33 @@ import { buildStrengthMetricDetail } from '../strength-detail.js';
 import { buildVolumeGuideModel, musclePriorityLabel } from '../volume-guide.js';
 import { buildIntensityMix } from '../intensity-mix.js';
 import { resolveRange } from '../ranges.js';
+import { setEffortRowHTML } from './view-set-effort.js';
 
 // ---- Training mix (A4, moved off the Main exercises band by PG9) ----------
 // The band answers "which lifts are moving?"; this screen owns the distribution
 // evidence. One renderer, one model (analytics/intensity-mix.js).
 const MIX_COLORS = ['var(--data-1)', 'var(--data-2)', 'var(--data-3)', 'var(--data-4)'];
 
-/** @param {any} mix */
+/**
+ * The Strength Statistics section is Rep ranges only. The recorded-effort
+ * distribution lives in its own Set effort detail, so there is never a second
+ * effort chart here. The rep chart, range and goal line stay intact.
+ * @param {any} mix
+ */
 export function intensityMixHTML(mix) {
-  if (!mix || (!mix.hasRepMix && !mix.hasEffortMix)) return '';
+  if (!mix || !mix.hasRepMix) return '';
   const stacked = (bands, colors) => `<div class="pg-mix__bar" role="img" aria-label="${esc(bands.map((b) => `${b.label}: ${b.sharePct}%`).join(', '))}">
     ${bands.filter((band) => band.count > 0).map((band) => `<span style="width:${band.sharePct}%;background:${colors[bands.indexOf(band) % colors.length]}"></span>`).join('')}
   </div>`;
   const legend = (bands, colors) => `<ul class="pg-mix__legend">${bands.filter((band) => band.count > 0).map((band) => `
     <li><span class="pg-mix__dot" style="background:${colors[bands.indexOf(band) % colors.length]}" aria-hidden="true"></span>${esc(band.label)} <b>${band.sharePct}%</b></li>`).join('')}</ul>`;
-  return `<section class="pg-mix" aria-label="Rep-range and effort mix">
-    ${mix.hasRepMix ? `<p class="pg-mix__label">Rep range</p>${stacked(mix.repBands, MIX_COLORS)}${legend(mix.repBands, MIX_COLORS)}` : ''}
-    ${mix.hasEffortMix ? `<p class="pg-mix__label pg-mix__label--gap">Effort${mix.unratedSets > 0 ? ` · ${mix.unratedSets} set${mix.unratedSets === 1 ? '' : 's'} unrated` : ''}</p>${stacked(mix.effortBands, ['var(--data-4)', 'var(--data-3)', 'var(--data-2)'])}${legend(mix.effortBands, ['var(--data-4)', 'var(--data-3)', 'var(--data-2)'])}` : ''}
+  return `<section class="pg-mix" aria-label="Rep-range mix">
+    <p class="pg-mix__label">Rep range</p>${stacked(mix.repBands, MIX_COLORS)}${legend(mix.repBands, MIX_COLORS)}
     ${mix.goalFit ? `<p class="pg-mix__fit pg-mix__fit--${esc(mix.goalFit.tone)}">${esc(mix.goalFit.text)}</p>` : ''}
   </section>`;
 }
 
-/** Mount the mix for the Progress range the screen was entered with. */
+/** Mount the rep section and its Set effort drilldown for the inherited range. */
 function renderStrengthMix(appState, rangeId) {
   const host = qs('strengthMixSection');
   if (!host) return;
@@ -66,9 +71,10 @@ function renderStrengthMix(appState, rangeId) {
   if (!range) { host.innerHTML = ''; return; }
   const mix = buildIntensityMix(appState, { range, goal: appState?.settings?.fitnessGoal || 'hybrid' });
   const body = intensityMixHTML(mix);
-  host.innerHTML = `<h2 class="section-header mt-2">Training mix</h2>
-    <p class="pg-band__sub">Rep range and effort · ${esc(range.spanLabel)}</p>
-    ${body || '<p class="pg-band__sub">Not enough completed sets in this range to show a mix.</p>'}`;
+  host.innerHTML = `<h2 class="section-header mt-2">Rep ranges</h2>
+    <p class="pg-band__sub">Rep range · ${esc(range.spanLabel)}</p>
+    ${body || '<p class="pg-band__sub">Not enough completed sets in this range to show a rep mix.</p>'}
+    ${setEffortRowHTML({ parentContext: 'strength_pr', originKey: 'stats' })}`;
 }
 
 function qs(id) { return document.getElementById(id); }

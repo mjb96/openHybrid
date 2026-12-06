@@ -36,20 +36,18 @@ test('an empty mix renders nothing instead of an empty chart', () => {
   assert.equal(intensityMixHTML(null), '');
 });
 
-test('effort shares are labelled when they exist', () => {
+test('the Strength section no longer renders a second effort chart', () => {
   const html = intensityMixHTML({
-    hasRepMix: false,
+    ...mix,
     hasEffortMix: true,
     unratedSets: 2,
-    repBands: [],
     effortBands: [
       { key: 'max', label: 'RIR 0–1', count: 1, sharePct: 50 },
       { key: 'hard', label: 'RIR 2–3', count: 1, sharePct: 50 },
-      { key: 'moderate', label: 'RIR 4+', count: 0, sharePct: 0 },
     ],
-    goalFit: null,
   });
-  assert.match(html, /Effort/);
-  assert.match(html, /2 sets unrated/);
-  assert.match(html, /RIR 0–1/);
+  assert.doesNotMatch(html, /Effort/);
+  assert.doesNotMatch(html, /RIR 0–1/);
+  assert.match(html, /Rep range/);
+  assert.equal(intensityMixHTML({ hasRepMix: false, hasEffortMix: true, repBands: [], effortBands: [] }), '');
 });

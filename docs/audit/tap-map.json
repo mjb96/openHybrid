@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-02T10:43:26.277Z",
+  "generatedAt": "2026-12-06T04:22:15.137Z",
   "surface": "all",
   "mode": "crawl",
   "completed": true,
-  "originsVisited": 47,
+  "originsVisited": 48,
   "origins": [
     "home",
     "settings",
@@ -20,6 +20,7 @@
     "progress/exercise",
     "progress/muscle",
     "progress/muscle-load",
+    "progress/set-effort",
     "progress/bodyweight",
     "progress/measures",
     "progress/weekly-review",
@@ -53,13 +54,13 @@
     "history/activities",
     "history/detail"
   ],
-  "originsAttempted": 47,
+  "originsAttempted": 48,
   "unreachableOrigins": [],
   "unattemptedOrigins": [],
   "counts": {
-    "ok": 348,
-    "probed": 348,
-    "declared": 102,
+    "ok": 354,
+    "probed": 354,
+    "declared": 101,
     "disabled": 2,
     "unclickable": 0,
     "originFailures": 0
@@ -88,6 +89,27 @@
     },
     {
       "destination": "home",
+      "action": "select-program-workout",
+      "name": "Resume workout",
+      "intent": "mutate",
+      "expected": null,
+      "landed": "home",
+      "outcome": "declared-not-probed",
+      "code": null,
+      "note": "mutate controls are inventoried, not probed"
+    },
+    {
+      "destination": "home",
+      "action": "open-analytics",
+      "name": "Readiness 100, Limited signal — open readiness details",
+      "intent": "navigate",
+      "expected": "progress/recovery-score",
+      "landed": "progress/recovery",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "home",
       "action": "home-week-prev",
       "name": "Show previous week",
       "intent": "mutate",
@@ -107,88 +129,6 @@
       "outcome": "disabled",
       "code": null,
       "note": "control is disabled"
-    },
-    {
-      "destination": "home",
-      "action": "open-analytics",
-      "name": "Readiness 100, Limited signal — open readiness details",
-      "intent": "navigate",
-      "expected": "progress/recovery-score",
-      "landed": "progress/recovery",
-      "outcome": "navigated",
-      "code": null
-    },
-    {
-      "destination": "home",
-      "action": "select-program-workout",
-      "name": "Resume workout",
-      "intent": "mutate",
-      "expected": null,
-      "landed": "home",
-      "outcome": "declared-not-probed",
-      "code": null,
-      "note": "mutate controls are inventoried, not probed"
-    },
-    {
-      "destination": "home",
-      "action": "coach-ask",
-      "name": "Train today?",
-      "intent": "mutate",
-      "expected": null,
-      "landed": "home",
-      "outcome": "declared-not-probed",
-      "code": null,
-      "note": "mutate controls are inventoried, not probed"
-    },
-    {
-      "destination": "home",
-      "action": "open-analytics",
-      "name": "67% Strength 33% Endurance",
-      "intent": "navigate",
-      "expected": "progress/recovery",
-      "landed": "progress/recovery",
-      "outcome": "navigated",
-      "code": null
-    },
-    {
-      "destination": "home",
-      "action": "open-analytics",
-      "name": "Strength 1,770 kg 2 sessions · 4 working sets",
-      "intent": "navigate",
-      "expected": "progress/hub",
-      "landed": "progress/hub",
-      "outcome": "navigated",
-      "code": null
-    },
-    {
-      "destination": "home",
-      "action": "open-analytics",
-      "name": "Endurance 5.00 km 1 run · 5:12 /km Aerobic 37 (est.)",
-      "intent": "navigate",
-      "expected": "progress/running",
-      "landed": "progress/running",
-      "outcome": "navigated",
-      "code": null
-    },
-    {
-      "destination": "home",
-      "action": "open-bw-sheet",
-      "name": "Log bodyweight",
-      "intent": "sheet",
-      "expected": "sheet/weigh-in",
-      "landed": "sheet/weigh-in",
-      "outcome": "sheet",
-      "code": null
-    },
-    {
-      "destination": "home",
-      "action": "open-analytics",
-      "name": "Open bodyweight progress",
-      "intent": "navigate",
-      "expected": "progress/bodyweight",
-      "landed": "progress/bodyweight",
-      "outcome": "navigated",
-      "code": null
     },
     {
       "destination": "home",
@@ -227,6 +167,67 @@
       "intent": "navigate",
       "expected": "history/activities",
       "landed": "history/activities",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "home",
+      "action": "open-analytics",
+      "name": "Strength 1,770 kg 2 sessions · 4 working sets",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "home",
+      "action": "open-analytics",
+      "name": "Endurance 5.00 km 1 run · 5:12 /km Aerobic 37 (est.)",
+      "intent": "navigate",
+      "expected": "progress/running",
+      "landed": "progress/running",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "home",
+      "action": "open-analytics",
+      "name": "67% Strength 33% Endurance",
+      "intent": "navigate",
+      "expected": "progress/recovery",
+      "landed": "progress/recovery",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "home",
+      "action": "coach-ask",
+      "name": "Train today?",
+      "intent": "mutate",
+      "expected": null,
+      "landed": "home",
+      "outcome": "declared-not-probed",
+      "code": null,
+      "note": "mutate controls are inventoried, not probed"
+    },
+    {
+      "destination": "home",
+      "action": "open-bw-sheet",
+      "name": "Log bodyweight",
+      "intent": "sheet",
+      "expected": "sheet/weigh-in",
+      "landed": "sheet/weigh-in",
+      "outcome": "sheet",
+      "code": null
+    },
+    {
+      "destination": "home",
+      "action": "open-analytics",
+      "name": "Open bodyweight progress",
+      "intent": "navigate",
+      "expected": "progress/bodyweight",
+      "landed": "progress/bodyweight",
       "outcome": "navigated",
       "code": null
     },
@@ -364,7 +365,7 @@
     {
       "destination": "settings",
       "action": "open-settings-page",
-      "name": "Look & Home: Dark · Midnight",
+      "name": "Look & Home: Dark · Studio",
       "intent": "navigate",
       "expected": "settings/once.look",
       "landed": "settings/once.look",
@@ -1285,6 +1286,16 @@
     },
     {
       "destination": "train/cockpit",
+      "action": "el-info",
+      "name": "Open written technique for Incline Barbell Press",
+      "intent": "sheet",
+      "expected": "sheet/exercise-detail",
+      "landed": "sheet/exercise-detail",
+      "outcome": "sheet",
+      "code": null
+    },
+    {
+      "destination": "train/cockpit",
       "action": "append-set",
       "name": "+ Add set",
       "intent": "mutate",
@@ -1314,6 +1325,17 @@
       "landed": "sheet/swap",
       "outcome": "sheet",
       "code": null
+    },
+    {
+      "destination": "train/cockpit",
+      "action": "log-all-target",
+      "name": "Log every remaining set at the suggested target",
+      "intent": "mutate",
+      "expected": null,
+      "landed": "train/cockpit",
+      "outcome": "declared-not-probed",
+      "code": null,
+      "note": "mutate controls are inventoried, not probed"
     },
     {
       "destination": "train/cockpit",
@@ -1333,48 +1355,6 @@
       "intent": "sheet",
       "expected": "sheet/exercise-options",
       "landed": "sheet/exercise-options",
-      "outcome": "sheet",
-      "code": null
-    },
-    {
-      "destination": "train/cockpit",
-      "action": "open-set-sheet",
-      "name": "Set 1 options: rest default",
-      "intent": "sheet",
-      "expected": "sheet/set",
-      "landed": "sheet/set",
-      "outcome": "sheet",
-      "code": null
-    },
-    {
-      "destination": "train/cockpit",
-      "action": "append-set",
-      "name": "+ Add set",
-      "intent": "mutate",
-      "expected": null,
-      "landed": "train/cockpit",
-      "outcome": "declared-not-probed",
-      "code": null,
-      "note": "mutate controls are inventoried, not probed"
-    },
-    {
-      "destination": "train/cockpit",
-      "action": "append-warmup-set",
-      "name": "+ Warm-up",
-      "intent": "mutate",
-      "expected": null,
-      "landed": "train/cockpit",
-      "outcome": "declared-not-probed",
-      "code": null,
-      "note": "mutate controls are inventoried, not probed"
-    },
-    {
-      "destination": "train/cockpit",
-      "action": "swap-exercise",
-      "name": "⇄ Swap",
-      "intent": "sheet",
-      "expected": "sheet/swap",
-      "landed": "sheet/swap",
       "outcome": "sheet",
       "code": null
     },
@@ -1589,6 +1569,16 @@
       "intent": "navigate",
       "expected": "train/landing",
       "landed": "train/landing",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/hub",
+      "action": "open-analytics",
+      "name": "Set effort: how close you trained to failure. Open detail.",
+      "intent": "navigate",
+      "expected": "progress/set-effort",
+      "landed": "progress/set-effort",
       "outcome": "navigated",
       "code": null
     },
@@ -1985,6 +1975,16 @@
     {
       "destination": "progress/strength_pr",
       "action": "open-analytics",
+      "name": "Set effort: how close you trained to failure. Open detail.",
+      "intent": "navigate",
+      "expected": "progress/set-effort",
+      "landed": "progress/set-effort",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/strength_pr",
+      "action": "open-analytics",
       "name": "Conventional Deadlift›",
       "intent": "navigate",
       "expected": "progress/exercise",
@@ -2334,6 +2334,56 @@
     },
     {
       "destination": "progress/muscle-load",
+      "action": "switch-tab",
+      "name": "Plans",
+      "intent": "navigate",
+      "expected": "plans/home",
+      "landed": "plans/home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/set-effort",
+      "action": "open-analytics",
+      "name": "← Back to Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/set-effort",
+      "action": "switch-tab",
+      "name": "Home",
+      "intent": "navigate",
+      "expected": "home",
+      "landed": "home",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/set-effort",
+      "action": "switch-tab",
+      "name": "Train",
+      "intent": "navigate",
+      "expected": "train/landing",
+      "landed": "train/landing",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/set-effort",
+      "action": "switch-tab",
+      "name": "Progress",
+      "intent": "navigate",
+      "expected": "progress/hub",
+      "landed": "progress/hub",
+      "outcome": "navigated",
+      "code": null
+    },
+    {
+      "destination": "progress/set-effort",
       "action": "switch-tab",
       "name": "Plans",
       "intent": "navigate",
@@ -4407,7 +4457,7 @@
     {
       "destination": "plans/editor",
       "action": "b-program-name",
-      "name": "Plan name",
+      "name": "Audit plan",
       "intent": "mutate",
       "expected": null,
       "landed": "plans/editor",
