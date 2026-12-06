@@ -58,6 +58,88 @@ async function openEditor(width, extraCss = '') {
   return { context, page };
 }
 
+async function setTheme(page, theme) {
+  await page.evaluate((value) => {
+    document.documentElement.dataset.theme = value;
+    document.documentElement.dataset.palette = 'midnight';
+  }, theme);
+  await page.waitForTimeout(60);
+}
+
+/** The editable identity: heading, labelled fields, facts and active-plan note. */
+async function readIdentity(page) {
+  return page.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    const hero = document.querySelector('.program-editor__hero');
+    const heading = document.getElementById('programEditorTitleHeading');
+    const name = /** @type {HTMLTextAreaElement|null} */ (document.getElementById('programEditorTitle'));
+    const nameLabel = document.querySelector('label[for="programEditorTitle"]');
+    const focusLabel = document.querySelector('label[for="programEditorFocus"]');
+    const weeksLabel = document.querySelector('label[for="programEditorWeeks"]');
+    const focus = document.getElementById('programEditorFocus');
+    const weeks = document.getElementById('programEditorWeeks');
+    const summary = document.querySelector('.program-editor__summary');
+    const note = document.querySelector('.program-editor__active-note');
+    const nav = [...document.querySelectorAll('.program-editor__section-link')];
+    const style = (element, pseudo) => element ? getComputedStyle(element, pseudo || null) : null;
+    const rect = (element) => element ? element.getBoundingClientRect() : null;
+    const parse = (value) => (String(value).match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+    const luminance = (value) => {
+      const [r, g, b] = parse(value).map((channel) => {
+        const c = channel / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (foreground, background) => {
+      const a = luminance(foreground);
+      const b = luminance(background);
+      return Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100;
+    };
+    const nameStyle = style(name);
+    const heroBackground = style(hero).backgroundColor;
+    return {
+      vw,
+      heading: heading?.textContent.trim() || '',
+      headingSize: parseFloat(style(heading)?.fontSize || '0'),
+      headingWeight: style(heading)?.fontWeight || '',
+      headingSpacing: style(heading)?.letterSpacing || '',
+      heroBackground,
+      heroImage: style(hero)?.backgroundImage || '',
+      heroBorder: parseFloat(style(hero)?.borderTopWidth || '0'),
+      labelText: nameLabel?.textContent.trim() || '',
+      labelFor: nameLabel?.getAttribute('for') || '',
+      nameTag: name?.tagName || '',
+      nameLabel: name?.labels?.[0]?.textContent.trim() || '',
+      nameHeight: Math.round(rect(name)?.height || 0),
+      nameScrollWidth: name?.scrollWidth || 0,
+      nameClientWidth: name?.clientWidth || 0,
+      nameValue: name?.value || '',
+      nameBackground: nameStyle?.backgroundColor || '',
+      nameColor: nameStyle?.color || '',
+      namePlaceholder: style(name, '::placeholder')?.color || '',
+      labelColor: style(nameLabel)?.color || '',
+      focusTop: Math.round(rect(focus)?.top || 0),
+      weeksTop: Math.round(rect(weeks)?.top || 0),
+      summary: summary?.textContent.replace(/\s+/g, ' ').trim() || '',
+      summaryChips: summary?.querySelectorAll('span').length || 0,
+      note: note?.textContent.replace(/\s+/g, ' ').trim() || '',
+      noteColor: style(note?.querySelector('strong'))?.color || '',
+      status: document.getElementById('builderSaveStatus')?.textContent.trim() || '',
+      statusColor: style(document.getElementById('builderSaveStatus'))?.color || '',
+      navHeights: nav.map((element) => Math.round(rect(element)?.height || 0)),
+      labelsVisible: [nameLabel, focusLabel, weeksLabel].every((element) => (rect(element)?.height || 0) > 0),
+      overflow: document.documentElement.scrollWidth > vw + 0.5,
+      nameContrast: contrast(nameStyle?.color, nameStyle?.backgroundColor),
+      placeholderContrast: contrast(style(name, '::placeholder')?.color, nameStyle?.backgroundColor),
+      labelContrast: contrast(style(nameLabel)?.color, heroBackground),
+      statusContrast: contrast(style(document.getElementById('builderSaveStatus'))?.color, heroBackground),
+      noteContrast: contrast(style(note?.querySelector('strong'))?.color, heroBackground),
+      focusRing: style(name)?.outlineColor || '',
+    };
+  });
+}
+
 async function openDay(page, day = 'mon') {
   await page.click(`#builderViewContainer [data-action="b-select-day"][data-day="${day}"]`);
   await page.waitForSelector('#builderViewContainer .program-editor__day-card', { timeout: 4000 });
@@ -66,7 +148,7 @@ async function openDay(page, day = 'mon') {
 async function measure(page) {
   return page.evaluate(() => {
     const vw = document.documentElement.clientWidth;
-    const controls = [...document.querySelectorAll('#builderViewContainer button, #builderViewContainer input, #builderViewContainer select')]
+    const controls = [...document.querySelectorAll('#builderViewContainer button, #builderViewContainer input, #builderViewContainer textarea, #builderViewContainer select')]
       .filter((element) => element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().height > 0);
     const clippedElements = [...document.querySelectorAll('#builderViewContainer .program-editor, #builderViewContainer .program-editor *')]
       .filter((element) => {
@@ -77,7 +159,7 @@ async function measure(page) {
     return {
       docOverflow: document.documentElement.scrollWidth > vw,
       clipped: clippedElements.length,
-      clippedNames: clippedElements.slice(0, 4).map((element) => `${element.tagName}.${element.className}`),
+      clippedNames: clippedElements.slice(0, 4).map((element) => `${element.tagName}.${element.className}[${Math.round(element.getBoundingClientRect().right)}] ${element.outerHTML.slice(0, 120)}`),
       minimumControl: controls.length ? Math.min(...controls.map((element) => Math.round(element.getBoundingClientRect().height))) : 0,
       lowControlNames: lowControls.slice(0, 6).map((element) => `${element.tagName}.${element.className}[${element.getAttribute('data-action') || ''}]`),
       days: document.querySelectorAll('.program-editor__day').length,
@@ -89,15 +171,145 @@ async function measure(page) {
 for (const width of WIDTHS) {
   const { context, page } = await openEditor(width);
   const result = await measure(page);
+  const identity = await readIdentity(page);
   check(!result.docOverflow, `${width}px: document has horizontal overflow`);
   check(result.clipped === 0, `${width}px: ${result.clipped} editor elements clip past the viewport`);
   check(result.days === 7, `${width}px: the week list is missing`);
   check(result.cards === 0, `${width}px: the plan screen must list days, not render a day card`);
+  check(identity.heading === 'Edit plan', `${width}px: the identity region must say Edit plan, got "${identity.heading}"`);
+  check(identity.headingSize === 32 && identity.headingWeight === '800',
+    `${width}px: Edit plan is ${identity.headingSize}px/${identity.headingWeight}, not 2rem/800`);
+  check(identity.headingSpacing === '-1.28px', `${width}px: Edit plan tracking is ${identity.headingSpacing}`);
+  check(identity.labelText === 'Plan name' && identity.labelFor === 'programEditorTitle',
+    `${width}px: Plan name is not a visible label for the name field`);
+  check(identity.nameTag === 'TEXTAREA' && identity.nameLabel === 'Plan name',
+    `${width}px: the name field must be a labelled textarea`);
+  check(identity.nameHeight >= 48, `${width}px: the name field is ${identity.nameHeight}px, under 48px`);
+  check(identity.heroImage === 'none' && identity.heroBorder === 0,
+    `${width}px: the identity region still renders a card or gradient (${identity.heroImage})`);
+  check(identity.summary === '1 strength day · 1 run day · 2 exercises',
+    `${width}px: the summary is "${identity.summary}"`);
+  check(identity.summaryChips === 0, `${width}px: summary pills remain instead of one facts line`);
+  check(identity.note === 'Active plan Changes apply to workouts you haven’t started.',
+    `${width}px: the active-plan note is "${identity.note}"`);
+  check(identity.status === 'Saved on this device', `${width}px: save status is "${identity.status}"`);
+  check(identity.labelsVisible, `${width}px: one or more identity labels are invisible`);
+  check(identity.navHeights.every((height) => height >= 44), `${width}px: a section anchor is under 44px`);
+  check(identity.nameContrast >= 4.5 && identity.placeholderContrast >= 4.5,
+    `${width}px: field text/placeholder contrast is ${identity.nameContrast}/${identity.placeholderContrast}`);
+  check(identity.labelContrast >= 4.5 && identity.statusContrast >= 4.5 && identity.noteContrast >= 4.5,
+    `${width}px: label/status/note contrast is ${identity.labelContrast}/${identity.statusContrast}/${identity.noteContrast}`);
+  check(!identity.overflow, `${width}px: the identity region overflows horizontally`);
+  if (width <= 360) {
+    check(identity.weeksTop > identity.focusTop + 20, `${width}px: Focus and Length must stack`);
+  } else {
+    check(Math.abs(identity.weeksTop - identity.focusTop) <= 2, `${width}px: Focus and Length must share a row`);
+  }
   await openDay(page);
   const openedCards = await page.evaluate(() => document.querySelectorAll('.program-editor__day-card').length);
   check(openedCards === 1, `${width}px: opening a day must render exactly one day card`);
   check(result.minimumControl >= 43, `${width}px: an editor control is below ~44px (${result.minimumControl}px)`);
   console.log(`  ${width}px overflow=${result.docOverflow} clipped=${result.clipped} days=${result.days} focusedCards=${result.cards} minControl=${result.minimumControl} low=${result.lowControlNames.join(',')} clippedNames=${result.clippedNames.join(',')}`);
+  await context.close();
+}
+
+// Both themes use the same semantic field surface, and the visible label,
+// value and placeholder keep AA contrast on that surface.
+for (const theme of ['light', 'dark']) {
+  const { context, page } = await openEditor(390);
+  await setTheme(page, theme);
+  const identity = await readIdentity(page);
+  const tokens = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.background = 'var(--surface-2)';
+    document.body.append(probe);
+    const surface2 = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return { surface2, bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() };
+  });
+  check(identity.nameBackground === tokens.surface2,
+    `${theme}: the name field is ${identity.nameBackground}, not --surface-2 (${tokens.surface2})`);
+  check(identity.nameContrast >= 4.5 && identity.placeholderContrast >= 4.5,
+    `${theme}: name/placeholder contrast ${identity.nameContrast}/${identity.placeholderContrast}`);
+  check(identity.labelContrast >= 4.5 && identity.statusContrast >= 4.5 && identity.noteContrast >= 4.5,
+    `${theme}: label/status/note contrast ${identity.labelContrast}/${identity.statusContrast}/${identity.noteContrast}`);
+  check(identity.heading === 'Edit plan' && identity.note.includes('Changes apply to workouts'),
+    `${theme}: identity copy is missing`);
+  console.log(`  ${theme} contrast name=${identity.nameContrast} placeholder=${identity.placeholderContrast} label=${identity.labelContrast} status=${identity.statusContrast} note=${identity.noteContrast}`);
+  await context.close();
+}
+
+// A long, wrapped name (and a pasted newline) stays one logical line, survives
+// Enter/blur and reload, and never creates horizontal overflow.
+for (const width of [320, 390, 412]) {
+  const { context, page } = await openEditor(width);
+  const longName = 'Progressive Hybrid Strength and Endurance Build for Spring';
+  await page.fill('#programEditorTitle', longName);
+  await page.waitForTimeout(150);
+  const wrapped = await readIdentity(page);
+  check(wrapped.nameValue === longName, `${width}px: the long name was not kept`);
+  check(wrapped.nameHeight > 60, `${width}px: a long name must wrap to more than one row (${wrapped.nameHeight}px)`);
+  check(wrapped.nameScrollWidth <= wrapped.nameClientWidth + 1,
+    `${width}px: the wrapped name scrolls horizontally (${wrapped.nameScrollWidth}/${wrapped.nameClientWidth})`);
+
+  await page.press('#programEditorTitle', 'Enter');
+  const blurred = await page.evaluate(() => ({
+    active: document.activeElement?.id || '',
+    value: /** @type {HTMLTextAreaElement} */ (document.getElementById('programEditorTitle')).value,
+  }));
+  check(blurred.active !== 'programEditorTitle', `${width}px: Enter did not commit and leave the name field`);
+  check(blurred.value === longName, `${width}px: Enter changed the plan name`);
+
+  await page.fill('#programEditorTitle', 'Line one\n\nLine two');
+  const multiline = await readIdentity(page);
+  check(multiline.nameValue === 'Line one Line two',
+    `${width}px: a pasted newline survived as "${multiline.nameValue}"`);
+
+  const unbroken = 'W'.repeat(80);
+  await page.fill('#programEditorTitle', unbroken);
+  await page.waitForTimeout(150);
+  const clipped = await readIdentity(page);
+  check(clipped.nameValue === 'W'.repeat(70), `${width}px: the 70-character cap did not apply`);
+  check(clipped.nameScrollWidth <= clipped.nameClientWidth + 1,
+    `${width}px: an unbroken name overflows its field (${clipped.nameScrollWidth}/${clipped.nameClientWidth})`);
+  check(clipped.nameHeight > 60, `${width}px: an unbroken 70-character name did not wrap`);
+
+  const saved = await page.evaluate(async () => {
+    const state = await import('./js/state.js');
+    return state.getProgramById('prog_browser_editor')?.name || '';
+  });
+  check(saved === 'W'.repeat(70), `${width}px: the name was not persisted through the existing owner`);
+
+  await page.reload({ waitUntil: 'load' });
+  await page.click('.nav-item[data-target="program"]');
+  await page.evaluate(async () => (await import('./js/program_builder.js')).openBuilder('prog_browser_editor'));
+  await page.waitForTimeout(200);
+  const restored = await readIdentity(page);
+  check(restored.nameValue === 'W'.repeat(70), `${width}px: the long name did not survive reload`);
+  console.log(`  ${width}px name wrapped=${wrapped.nameHeight}px unbroken=${clipped.nameHeight}px saved=${saved.length}`);
+  await context.close();
+}
+
+// 200% text: the fields stack, labels stay visible, anchors stay 44px and
+// nothing leaves the viewport.
+for (const width of [320, 390]) {
+  const { context, page } = await openEditor(width, 'html{font-size:200%!important;}');
+  const identity = await readIdentity(page);
+  const layout = await measure(page);
+  check(!identity.overflow && !layout.docOverflow, `${width}px @200%: horizontal overflow`);
+  check(layout.clipped === 0, `${width}px @200%: ${layout.clipped} editor elements clip`);
+  check(identity.labelsVisible, `${width}px @200%: an identity label is invisible`);
+  check(identity.weeksTop > identity.focusTop + 20, `${width}px @200%: Focus and Length must stack`);
+  check(identity.navHeights.every((height) => height >= 44), `${width}px @200%: a section anchor is under 44px`);
+  check(layout.minimumControl >= 43, `${width}px @200%: a control is under 44px (${layout.minimumControl}px)`);
+  check(identity.nameHeight >= 48, `${width}px @200%: the name field is under 48px`);
+  await page.fill('#programEditorTitle', 'Progressive Hybrid Strength and Endurance Build for Spring');
+  await page.waitForTimeout(150);
+  const enlargedName = await readIdentity(page);
+  check(enlargedName.nameHeight > 100, `${width}px @200%: a long name is clipped to ${enlargedName.nameHeight}px`);
+  check(enlargedName.nameScrollWidth <= enlargedName.nameClientWidth + 1,
+    `${width}px @200%: the enlarged name scrolls horizontally`);
+  console.log(`  ${width}px @200% stacked=${identity.weeksTop > identity.focusTop} controls=${layout.minimumControl}px clipped=${layout.clipped.length} name=${enlargedName.nameHeight}px`);
   await context.close();
 }
 
@@ -404,6 +616,46 @@ for (const width of WIDTHS) {
   await page.waitForSelector('#builderViewContainer .program-editor', { timeout: 5000 });
   const copiesAfter = await page.evaluate(async () => (await import('./js/state.js')).appState.customPrograms.length);
   check(copiesAfter === copiesBefore + 1, 'Copy one of mine creates one duplicate');
+  await context.close();
+}
+
+// Existing validation and save-failure honesty survive the identity rewrite.
+{
+  const { context, page } = await openEditor(390);
+  await page.fill('#programEditorWeeks', '0');
+  await page.press('#programEditorWeeks', 'Tab');
+  await page.waitForTimeout(150);
+  let weeks = await page.evaluate(async () => (await import('./js/state.js')).getProgramById('prog_browser_editor')?.totalWeeks);
+  check(weeks === 12, `an invalid zero length must keep the existing 12-week fallback, got ${weeks}`);
+
+  await page.fill('#programEditorWeeks', '99');
+  await page.press('#programEditorWeeks', 'Tab');
+  await page.waitForTimeout(150);
+  weeks = await page.evaluate(async () => (await import('./js/state.js')).getProgramById('prog_browser_editor')?.totalWeeks);
+  check(weeks === 52, `an oversized length must clamp to 52 weeks, got ${weeks}`);
+
+  await page.evaluate(() => {
+    window.__pl9SetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function setItem() { throw new Error('quota'); };
+  });
+  await page.fill('#programEditorTitle', 'Failed save name');
+  await page.waitForTimeout(250);
+  const failedStatus = await page.$eval('#builderSaveStatus', (element) => element.textContent.trim());
+  check(/^Couldn’t save/.test(failedStatus), `a failed local write must say so, got "${failedStatus}"`);
+
+  await page.evaluate(() => { Storage.prototype.setItem = window.__pl9SetItem; });
+  await page.fill('#programEditorTitle', 'Recovered name');
+  await page.waitForTimeout(250);
+  const recovered = await page.evaluate(async () => {
+    const state = await import('./js/state.js');
+    return {
+      status: document.getElementById('builderSaveStatus')?.textContent.trim() || '',
+      name: state.getProgramById('prog_browser_editor')?.name || '',
+    };
+  });
+  check(recovered.status === 'Saved on this device', `a recovered write must say saved, got "${recovered.status}"`);
+  check(recovered.name === 'Recovered name', `the recovered name did not persist (${recovered.name})`);
+  console.log(`  validation weeks=12/52 saveFailure="${failedStatus}" recovered="${recovered.status}"`);
   await context.close();
 }
 

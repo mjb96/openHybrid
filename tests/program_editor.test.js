@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  copyProgramDay, dayTrainingSummary, previewProgramWeek,
+  copyProgramDay, dayTrainingSummary, normaliseProgramName, previewProgramWeek,
   programEditorSummary, validateProgramDraft,
 } from '../js/programs/editor-model.js';
 import { appState, reconcileActiveProgramEdits, setAppState } from '../js/state.js';
@@ -36,6 +36,14 @@ test('editor summaries distinguish strength, run and rest days', () => {
   assert.deepEqual(programEditorSummary(program), {
     strengthDays: 1, runDays: 1, totalExercises: 2,
   });
+});
+
+test('the plan name stays one logical line and keeps the shared 70-character cap', () => {
+  assert.equal(normaliseProgramName('Synthetic\nHybrid\r\nBuild'), 'Synthetic Hybrid Build');
+  assert.equal(normaliseProgramName('Line one\n\nLine two'), 'Line one Line two');
+  assert.equal(normaliseProgramName('x'.repeat(90)), 'x'.repeat(70));
+  assert.equal(normaliseProgramName('  spaced  name  '), '  spaced  name  ');
+  assert.equal(normaliseProgramName(null), '');
 });
 
 test('logger preview uses the real target resolver including ranges and max reps', () => {

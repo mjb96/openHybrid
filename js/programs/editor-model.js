@@ -86,6 +86,15 @@ export function dayTrainingSummary(day) {
   };
 }
 
+/**
+ * The plan name is one logical line. A pasted newline sequence becomes one
+ * space before the same name mutation, and the shared 70-character cap applies
+ * even when the value arrives from somewhere other than the textarea.
+ */
+export function normaliseProgramName(value) {
+  return String(value ?? '').replace(/[\r\n]+/g, ' ').slice(0, 70);
+}
+
 export function programEditorSummary(program) {
   let strengthDays = 0;
   let runDays = 0;
