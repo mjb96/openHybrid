@@ -30,9 +30,17 @@ export function killMarkedProcesses(token, { signal = 'SIGKILL' } = {}) {
   if (!token || process.platform === 'win32') return false;
   const result = spawnSync('ps', ['eww', '-A'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (result.status !== 0 || typeof result.stdout !== 'string') return false;
+  const marker = `${CHECK_TOKEN_ENV}=${token}`;
   let killed = false;
   for (const line of result.stdout.split('\n')) {
-    if (!line.includes(token)) continue;
+    const start = line.indexOf(marker);
+    if (start < 0) continue;
+    // Match the exact environment assignment, not a token substring. A
+    // concurrent attempt with another token, or a variable whose value merely
+    // contains this token, must survive the sweep.
+    const before = start === 0 ? ' ' : line[start - 1];
+    const after = line[start + marker.length] ?? ' ';
+    if (!/\s/.test(before) || !/\s/.test(after)) continue;
     const pid = Number.parseInt(line.trim().split(/\s+/)[0], 10);
     if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) continue;
     try {

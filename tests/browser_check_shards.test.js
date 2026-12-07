@@ -227,6 +227,28 @@ test('a report claiming a future attempt is refused', () => {
   assert.match(result.errors.join('\n'), /future run attempt 4/);
 });
 
+test('CI refuses a missing, zero, string or fractional run attempt', () => {
+  for (const bad of [undefined, null, 0, '2', 1.5, -1]) {
+    const reports = passingReports();
+    if (bad === undefined) delete reports[0].runAttempt;
+    else reports[0].runAttempt = bad;
+    const errors = validateBrowserShardReports(reports, { currentAttempt: 2 }).errors.join('\n');
+    assert.match(errors, /shard 1 has no valid run attempt/, `runAttempt ${String(bad)} must be refused`);
+  }
+});
+
+test('reports without an attempt still validate in a local run', () => {
+  const reports = passingReports();
+  const runId = process.env.GITHUB_RUN_ID || null;
+  const headSha = process.env.GITHUB_SHA || null;
+  for (const report of reports) {
+    report.runAttempt = null;
+    report.runId = runId;
+    report.headSha = headSha;
+  }
+  assert.deepEqual(validateBrowserShardReports(reports, { currentAttempt: null }).errors, []);
+});
+
 
 test('the inventory fingerprint identifies the exact script list and shard count', () => {
   const fingerprint = browserInventoryFingerprint();

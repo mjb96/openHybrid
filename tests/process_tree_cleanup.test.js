@@ -103,3 +103,31 @@ test('a browser that escaped the check process group is swept by its token', ski
     }
   }
 });
+
+test('cleanup matches the exact token assignment, not a token substring', skipOnWindows, async () => {
+  const tokenA = `openhybrid-test-${randomUUID()}`;
+  const tokenB = `openhybrid-test-${randomUUID()}`;
+  const spawnMarked = (token) => {
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+      detached: true, stdio: 'ignore', env: { ...process.env, [CHECK_TOKEN_ENV]: token },
+    });
+    child.unref();
+    return child.pid;
+  };
+  const a = spawnMarked(tokenA);
+  const b = spawnMarked(tokenB);
+  const suffix = spawnMarked(`${tokenA}-suffix`);
+  try {
+    await waitFor(() => processExists(a) && processExists(b) && processExists(suffix));
+    assert.equal(killMarkedProcesses(tokenA), true);
+    await waitFor(() => !processExists(a));
+    assert.equal(processExists(b), true, 'a concurrent attempt with another token must survive');
+    assert.equal(processExists(suffix), true, 'a value containing the token is not the token assignment');
+  } finally {
+    killMarkedProcesses(tokenB);
+    killMarkedProcesses(`${tokenA}-suffix`);
+    for (const pid of [a, b, suffix]) {
+      try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+    }
+  }
+});

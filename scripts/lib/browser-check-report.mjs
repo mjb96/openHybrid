@@ -107,12 +107,21 @@ export function selectLatestShardReports(reports, { currentAttempt = null } = {}
       errors.push('a shard report has no numeric shard index/total');
       continue;
     }
+    // In CI every report must state the attempt it belongs to. Missing, zero,
+    // string and fractional values are refused rather than folded into
+    // "attempt 0", which would let an unattributed report masquerade as older
+    // evidence. Local runs (no GITHUB_RUN_ATTEMPT) keep the null form.
+    const currentIsKnown = currentAttempt != null && Number.isInteger(currentAttempt) && currentAttempt > 0;
+    if (currentIsKnown && (!Number.isInteger(report.runAttempt) || report.runAttempt < 1)) {
+      errors.push(`shard ${index} has no valid run attempt; a CI report must state a positive integer attempt`);
+      continue;
+    }
     const attempt = report.runAttempt == null ? 0 : Number(report.runAttempt);
     if (!Number.isInteger(attempt) || attempt < 0) {
       errors.push(`shard ${index} has an invalid run attempt`);
       continue;
     }
-    if (currentAttempt != null && Number.isInteger(currentAttempt) && attempt > currentAttempt) {
+    if (currentIsKnown && attempt > currentAttempt) {
       errors.push(`shard ${index} claims future run attempt ${attempt}; current attempt is ${currentAttempt}`);
       continue;
     }
@@ -158,8 +167,9 @@ export function validateBrowserShardReports(reports, options = {}) {
   const expectedHash = options.inventoryHash ?? browserInventoryFingerprint(inventory, expectedShards);
   const runId = options.runId ?? process.env.GITHUB_RUN_ID ?? null;
   const headSha = options.headSha ?? process.env.GITHUB_SHA ?? null;
-  const currentAttempt = options.currentAttempt
-    ?? (Number.parseInt(process.env.GITHUB_RUN_ATTEMPT || '', 10) || null);
+  const currentAttempt = Object.prototype.hasOwnProperty.call(options, 'currentAttempt')
+    ? options.currentAttempt
+    : (Number.parseInt(process.env.GITHUB_RUN_ATTEMPT || '', 10) || null);
   const errors = [];
   /** @type {Map<string, number>} */
   const seenChecks = new Map();

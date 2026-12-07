@@ -220,29 +220,33 @@ Measured causes and fixes:
   the attempt-1 failure while the latest attempt passed. Reports now carry run
   id, attempt, head SHA and inventory fingerprint; names are attempt-scoped; the
   aggregate selects the latest attempt per shard and refuses a foreign,
-  missing, duplicate or ambiguous set.
+  missing, duplicate or ambiguous set. In CI a report without a positive
+  integer attempt is refused; a legitimate partial rerun may still mix attempts.
 - **Partial service-worker cache.** A failed install left an incomplete new
-  cache that stopped the installed client upgrading. The worker deletes an
-  incomplete new cache before rejecting; a complete cache survives a blocked
-  reinstall. The previous worker fails the added assertion (`rc=1`); five
-  consecutive performance baselines pass with the fix.
+  cache that stopped the installed client upgrading. Only a positively
+  incomplete cache is deleted: a complete same-name cache and an uninspectable
+  cache are kept, so an interrupted reinstall cannot remove the active working
+  cache. `tests/sw_install_cache.test.js` evaluates the real `sw.js` for all
+  three cases; the previous worker fails the added browser assertion (`rc=1`)
+  and five consecutive performance baselines pass with the fix.
 - **Leaked Chromium.** 96 Playwright PIDs (51 reparented, load average 9.08)
   survived the old group-only cleanup because Chromium leads its own session
   (`pgid == pid`). Each attempt now carries a cleanup token in its environment;
-  the runner sweeps it on every close, timeout and SIGINT/SIGTERM. Checked runs
-  end with zero Playwright processes; the regression test proves an escaped
-  browser survives the group signal and dies on the token sweep.
+  the runner sweeps the exact `OPENHYBRID_BROWSER_TOKEN=<token>` assignment on
+  every close, timeout and SIGINT/SIGTERM, leaving concurrent attempts with
+  other tokens and unrelated processes untouched. Checked runs end with zero
+  Playwright processes; the regression test proves an escaped browser survives
+  the group signal and dies on the token sweep.
 - **Timeout headroom.** `touch-target` (199.5 s), `progress-hub` (257.5 s) and
   `warmup-ramp` (184.3 s) each passed every assertion after a 180 s retry;
   ceilings are 240/300/240 s. Assertion failures are never retried and a timeout
   is retried at most once.
 
-Gates: `npm run verify` green (3,451 tests), workflow gates 8/8, shard tests
-21/21, cleanup tests 2/2, and `npm run preflight` green at 67/67 in 573.7 s
-(one bounded timeout retry; another run passed 67/67 in 573.1 s with two).
-Local wall-clock varies by up to ~20× between checks under the desktop's
-agent/WindowServer load, so CI remains the timing authority; no check failed
-twice and no assertion is weaker. No schema, signing, branch-protection,
+Gates: `npm run verify` green (3,457 tests), workflow gates 8/8, shard tests
+23/23, cleanup tests 3/3, SW install tests 3/3, and `npm run preflight` green at
+67/67 in 444.1 s with no retries. Earlier runs under heavier desktop load passed
+with one or two bounded retries; local wall-clock still varies, so CI remains
+the timing authority. No check failed twice and no assertion is weaker. No schema, signing, branch-protection,
 dependency or production change. G5 physical-device verification remains NOT RUN.
 
 ## 1. Read before implementing

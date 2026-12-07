@@ -423,9 +423,16 @@ self.addEventListener('install', (event) => {
     // A failed install can leave a PARTIAL cache under the new name. The next
     // update of the same release otherwise sees that cache, assumes the release
     // is installed, and never retries — the installed-PWA upgrade flake. Only
-    // delete a cache that was not already complete; an active same-name cache
-    // must survive a blocked reinstall.
-    const wasComplete = await cacheIsComplete(cache).catch(() => false);
+    // delete a cache we positively know was incomplete. If inspection itself
+    // fails, keep it: deleting the active same-name cache is worse than keeping
+    // one that a later successful addAll repairs.
+    let wasComplete = true;
+    try {
+      wasComplete = await cacheIsComplete(cache);
+    } catch {
+      // Fail conservatively: an uninspectable cache is not proof of a partial
+      // install, and it may be the cache currently serving the athlete.
+    }
     try {
       // Atomic — rejects (and aborts the install, keeping the old cache) if any
       // required asset can't be fetched.
