@@ -1,6 +1,6 @@
 # TI3 Programme block review
 
-**APPROVED 7 December 2026 · implementation rebased onto `e6a8d49`, awaiting review/merge · Product baseline `e6a8d49`.** Owner-approved scope; OpenCode implementation and Codex review. Lineage [H5 Block Review](../IMPROVEMENT_ROADMAP.md#181-strength-progression-coaching-h5).
+**DELIVERED 8 December 2026 · merged as `0ce4d1e` (PR #493) from approved head `a161533` · Product baseline `0ce4d1e`.** Owner-approved scope; OpenCode implementation and Codex review. Lineage [H5 Block Review](../IMPROVEMENT_ROADMAP.md#181-strength-progression-coaching-h5).
 
 ## Objective and scope
 
@@ -39,3 +39,9 @@ Extend `js/analytics/block-review.js` using its existing calendar range owner. L
 | AC3 Real route and layout | Extend `scripts/progress-hub-browser-check.mjs` and `scripts/all-lifts-browser-check.mjs`: Month from hub and Week tab, exact links and Back to original Month scroll, expansion and coverage, metric/lb, empty/error retry and no state writes. Keep report sharing aligned with visible stats by removing average adherence from `monthlyReportShareRows`. The existing report text already omits it. |
 
 Use `js/strength/e1rm.js` for the shared comparison, `js/analytics/block-review.js`, `js/analytics/views/view-block-review.js`, `js/analytics/views/view-weekly-review.js`, `js/analytics/views/view-monthly-report.js`, `js/brain/monthly-report.js` reporting output where needed, and existing schedule/completion/totals owners. No schema, history mutation or separate model store. Apply the [shared implementation gate](training-intelligence-contract.md#presentation-and-verification).
+
+## Delivered evidence and residual
+
+Merged as `0ce4d1e` from approved head `a161533`; the TI3 change set is byte-identical to the approved tree (34 files, patch SHA-256 `91753c4407fab26d7273288f66a1f8943ca2348f919fe1ef10075db4bfee351a`). Local `npm run verify` passed 3,512 Node tests; focused `progress-hub`, `all-lifts` and `navigation-origins` browser checks passed 48/48; `npm run preflight` passed 67/67 in 556.8 s with one successful retry. Exact-head CI run `47799841204` was green; production build `c09ef271-5663-4bcf-83ed-1b3587012730` serves the merged `sw.js` (`openhybrid-v122-h96ebbf4edb3b`) and the security scan `47894483492` passed. No signed Android build or tag was created.
+
+**Residual:** the 320px/200% text audit exposed a 7px whole-page horizontal overflow from page chrome outside Block Review. The Block Review host and its descendants have no offender and the scoped block assertion passes. The whole-page 320/200% audit and the chrome overflow are assigned to the Cycle 3 accessibility work; do not claim whole-page overflow is resolved.

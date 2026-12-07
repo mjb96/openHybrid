@@ -121,47 +121,69 @@ try {
   check(errors.length === 0, `no page errors (${errors.join('; ') || 'none'})`);
   await context.close();
 
-  // ── H5 slice 2: the deload write, and its Undo ────────────────────────────
-  // A custom plan with two lifts on progress checks (the engine's own rule) and
-  // six completed sessions. The block review must offer the next week, halve it
-  // only when asked, persist it, and restore it exactly from the shared bar.
+  // ── TI4: evidence-based lighter-week preview, one write and exact Undo ──
   {
-    const lifts = ['Back Squat', 'Bench Press'];
-    const session = (date, reps) => ({
-      activationId: 'act', programId: 'custom_stall', dates: { [date.startsWith('2026-10-28') || date.startsWith('2026-11-04') || date.startsWith('2026-11-11') ? 'wed' : 'sat']: date },
-      lifts: { [date.startsWith('2026-10-28') || date.startsWith('2026-11-04') || date.startsWith('2026-11-11') ? 'wed' : 'sat']: Object.fromEntries(lifts.map((name) => [name, [{
-        w: '100', r: String(reps), tr: 5, c: true,
-      }]])) },
+    const setsFor = (weight) => [0, 1, 2, 3].map((index) => ({
+      w: String(weight), r: '5', tr: 5, c: true,
+      ...(index < 2 ? { rir: 1 } : index === 2 ? { rir: 3 } : {}),
+    }));
+    const session = (day, date, lift, weight) => ({
+      activationId: 'act', programId: 'custom_stall',
+      dates: { [day]: date },
+      lifts: { [day]: { [lift]: setsFor(weight) } },
+      sessionStatus: { [day]: 'finished' },
+      sessionSummary: { [day]: { plannedSets: 4, completedSets: 4, finishedAt: `${date}T10:00:00Z` } },
       gymStats: {}, runSessions: {},
     });
     const modifiers = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [String(i + 1), { sets: 4, reps: 5, intensityLabel: `Week ${i + 1}` }]));
     const custom = {
-      id: 'custom_stall', name: 'Stall Test', totalWeeks: 8,
+      id: 'custom_stall', name: 'Lighter Week Test', totalWeeks: 8,
       days: {
         mon: { title: 'Rest', lifts: [] }, tue: { title: 'Rest', lifts: [] },
-        wed: { title: 'Strength', lifts }, thu: { title: 'Rest', lifts: [] },
-        fri: { title: 'Rest', lifts: [] }, sat: { title: 'Strength', lifts }, sun: { title: 'Rest', lifts: [] },
+        wed: { title: 'Squat', lifts: ['Back Squat', 'Barbell Row'], desc: 'Back Squat (4x5)' },
+        thu: { title: 'Rest', lifts: [] }, fri: { title: 'Rest', lifts: [] },
+        sat: { title: 'Bench', lifts: ['Bench Press'], desc: 'Bench Press (4x5)' },
+        sun: { title: 'Rest', lifts: [] },
       },
       weeklyVolModifiers: modifiers,
     };
     const deloadState = {
       schemaVersion: 17, currentWeek: '5', activeProgramId: 'custom_stall', activeActivationId: 'act',
       weekStartedAt: '2026-11-23',
-      settings: { ...state.settings, name: 'Deload Athlete' },
+      activations: [{ id: 'act', programId: 'custom_stall', startWeek: 1, startedAt: '2026-10-26T09:00:00Z', status: 'active' }],
+      settings: { ...state.settings, name: 'Lighter Week Athlete' },
       customPrograms: [custom],
       weeks: {
-        '1': session('2026-10-28', 5), '2': session('2026-10-31', 5),
-        '3': session('2026-11-04', 5), '4': session('2026-11-07', 5),
-        '5': session('2026-11-11', 3), '6': session('2026-11-14', 3),
-        '7': { activationId: 'act', programId: 'custom_stall', dates: {}, lifts: {}, gymStats: {}, runSessions: {} },
+        '1': session('wed', '2026-10-28', 'Back Squat', 140),
+        '2': session('wed', '2026-11-04', 'Back Squat', 140),
+        '3': session('wed', '2026-11-11', 'Back Squat', 130),
+        '4': session('wed', '2026-11-18', 'Back Squat', 131),
       },
       bodyWeightLog: [], bodyMeasurements: [],
       programLibrary: { bookmarks: [], completions: [], recentlyViewed: [], personalRatings: {}, activeFilters: {} },
       healthConnect: { connected: false, hrv: [], restingHR: [], sleep: [], steps: [], vo2max: [] },
       hybridScore: { history: [], xp: 0 }, loadMetrics: { atl: 0, ctl: 0 },
     };
+    // Bench lives on Saturday: add the four completed occurrences without
+    // changing the custom plan's two-day structure.
+    deloadState.weeks['1'].dates.sat = '2026-10-31';
+    deloadState.weeks['1'].lifts.sat = { 'Bench Press': setsFor(100) };
+    deloadState.weeks['1'].sessionStatus.sat = 'finished';
+    deloadState.weeks['1'].sessionSummary.sat = { plannedSets: 4, completedSets: 4, finishedAt: '2026-10-31T10:00:00Z' };
+    deloadState.weeks['2'].dates.sat = '2026-11-07';
+    deloadState.weeks['2'].lifts.sat = { 'Bench Press': setsFor(100) };
+    deloadState.weeks['2'].sessionStatus.sat = 'finished';
+    deloadState.weeks['2'].sessionSummary.sat = { plannedSets: 4, completedSets: 4, finishedAt: '2026-11-07T10:00:00Z' };
+    deloadState.weeks['3'].dates.sat = '2026-11-14';
+    deloadState.weeks['3'].lifts.sat = { 'Bench Press': setsFor(94) };
+    deloadState.weeks['3'].sessionStatus.sat = 'finished';
+    deloadState.weeks['3'].sessionSummary.sat = { plannedSets: 4, completedSets: 4, finishedAt: '2026-11-14T10:00:00Z' };
+    deloadState.weeks['4'].dates.sat = '2026-11-21';
+    deloadState.weeks['4'].lifts.sat = { 'Bench Press': setsFor(95) };
+    deloadState.weeks['4'].sessionStatus.sat = 'finished';
+    deloadState.weeks['4'].sessionSummary.sat = { plannedSets: 4, completedSets: 4, finishedAt: '2026-11-21T10:00:00Z' };
     const dctx = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, colorScheme: 'dark' });
-    await dctx.addInitScript(([k, v]) => localStorage.setItem(k, v), ['hybrid_engine_v2_state', JSON.stringify(deloadState)]);
+    await dctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, ['hybrid_engine_v2_state', JSON.stringify(deloadState)]);
     await dctx.addInitScript(pinClock, Date.parse('2026-11-25T09:00:00+11:00'));
     const page2 = await dctx.newPage();
     const derrors = [];
@@ -176,14 +198,175 @@ try {
     await page2.click('#analytics-weekly-review [data-an-tab="month"]');
     await page2.waitForSelector('#blockReviewContainer .pg-block', { timeout: 4000 }).catch(() => {});
     const review = await page2.evaluate(() => ({
-      action: document.querySelector('#blockReviewContainer [data-action="apply-block-deload"]')?.getAttribute('data-week') || '',
+      action: document.querySelector('#blockReviewContainer [data-action="open-lighter-week"]')?.getAttribute('data-week') || '',
       text: document.querySelector('#blockReviewContainer .pg-block')?.textContent?.replace(/\s+/g, ' ').trim() || '',
     }));
-    check(review.action === '6', `the deload targets the next week (${review.action || 'none'})`);
-    check(/Planned strength sessions/.test(review.text) && /Working sets/.test(review.text), 'the block review keeps its three evidence sections');
+    check(review.action === '6', `the lighter-week action targets the next week (${review.action || 'none'})`);
+    check(/2 lifts had lower estimates/.test(review.text), 'the block review states the evidence count');
+    check(/Review a lighter week/.test(review.text), 'the block review offers the preview');
 
-    await page2.click('#blockReviewContainer [data-action="apply-block-deload"]');
-    await page2.waitForTimeout(350);
+    const storedBefore = await page2.evaluate(() => localStorage.getItem('hybrid_engine_v2_state'));
+    await page2.click('#blockReviewContainer [data-action="open-lighter-week"]');
+    await page2.waitForSelector('#lighterWeekSheet.active', { timeout: 4000 });
+    const sheet = await page2.evaluate(() => ({
+      text: document.getElementById('lighterWeekBody')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      apply: document.getElementById('lighterWeekApply')?.textContent || '',
+      active: document.getElementById('lighterWeekSheet')?.classList.contains('active'),
+    }));
+    check(sheet.active, 'the preview opens as a managed sheet');
+    check(/Recent workouts/.test(sheet.text) && /Proposed working sets/.test(sheet.text), 'the sheet shows evidence and proposed sets');
+    check(/Back Squat · 4 → 2 sets/.test(sheet.text) && /Bench Press · 4 → 2 sets/.test(sheet.text), 'the sheet shows exact effective sets');
+    check(/Reps, load targets and runs stay as planned/.test(sheet.text), 'the sheet states what does not change');
+    check(/within 1 rep of failure/.test(sheet.text), 'the evidence states its rated-set effort');
+    check(await page2.locator('#lighterWeekBody [data-action="open-activity-detail"]').count() === 2, 'each evidence row links its latest workout');
+    check(/Apply to week 6/.test(sheet.apply), `the apply action names the week (${sheet.apply})`);
+    const storedDuring = await page2.evaluate(() => localStorage.getItem('hybrid_engine_v2_state'));
+    check(storedDuring === storedBefore, 'opening the preview writes nothing');
+
+    // Escape is a real close: it writes nothing and returns focus to the row
+    // that opened the sheet.
+    await page2.keyboard.press('Escape');
+    await page2.waitForTimeout(300);
+    const escaped = await page2.evaluate(() => ({
+      active: document.getElementById('lighterWeekSheet')?.classList.contains('active'),
+      focus: document.activeElement?.getAttribute?.('data-action') || '',
+      stored: localStorage.getItem('hybrid_engine_v2_state'),
+    }));
+    check(escaped.active !== true, 'Escape closes the preview');
+    check(escaped.focus === 'open-lighter-week', `Escape returns focus to the invoking row (${escaped.focus})`);
+    check(escaped.stored === storedBefore, 'Escape writes nothing');
+    await page2.click('#blockReviewContainer [data-action="open-lighter-week"]');
+    await page2.waitForSelector('#lighterWeekSheet.active', { timeout: 4000 });
+
+    // A target modifier edited while the sheet is open invalidates the preview:
+    // it refreshes, explains why and requires a new tap instead of writing.
+    await page2.evaluate(async () => {
+      const state = await import('/js/state.js');
+      state.appState.customPrograms[0].weeklyVolModifiers['6'].sets = 5;
+    });
+    await page2.click('#lighterWeekApply');
+    await page2.waitForTimeout(300);
+    const stale = await page2.evaluate(() => {
+      const stored = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      const program = (stored.customPrograms || []).find((entry) => entry.id === 'custom_stall');
+      return {
+        status: document.getElementById('lighterWeekStatus')?.textContent || '',
+        label: program?.weeklyVolModifiers?.['6']?.intensityLabel,
+        body: document.getElementById('lighterWeekBody')?.textContent?.replace(/\s+/g, ' ') || '',
+        active: document.getElementById('lighterWeekSheet')?.classList.contains('active'),
+        applyDisabled: document.getElementById('lighterWeekApply')?.disabled,
+      };
+    });
+    check(/This week changed\. Review the updated plan before applying\./.test(stale.status), `a stale preview explains the change (${stale.status})`);
+    check(stale.label === 'Week 6', 'a stale preview writes nothing');
+    check(/Barbell Row · 5 → 3 sets/.test(stale.body), 'a stale preview refreshes the effective counts');
+    check(stale.active && stale.applyDisabled === false, 'a stale preview stays open for a new tap');
+    await page2.evaluate(async () => {
+      const state = await import('/js/state.js');
+      state.appState.customPrograms[0].weeklyVolModifiers['6'].sets = 4;
+    });
+    await page2.click('#lighterWeekSheet .bottom-sheet-actions [data-action="close-lighter-week"]');
+    await page2.waitForTimeout(200);
+    await page2.click('#blockReviewContainer [data-action="open-lighter-week"]');
+    await page2.waitForSelector('#lighterWeekSheet.active', { timeout: 4000 });
+    check(/4 → 2 sets/.test(await page2.evaluate(() => document.getElementById('lighterWeekBody')?.textContent || '')), 'reopening rebuilds the preview from the restored plan');
+
+    // If the target week is touched while the sheet is open, Apply becomes a
+    // terminal Close and nothing is written.
+    await page2.evaluate(async () => {
+      const state = await import('/js/state.js');
+      state.appState.weeks['6'] = { lifts: { mon: { 'Back Squat': [{ w: '80', r: '5', c: true }] } } };
+    });
+    await page2.click('#lighterWeekApply');
+    await page2.waitForTimeout(250);
+    const unavailable = await page2.evaluate(() => {
+      const stored = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      return {
+        text: document.getElementById('lighterWeekBody')?.textContent || '',
+        action: document.getElementById('lighterWeekApply')?.getAttribute('data-action') || '',
+        label: document.getElementById('lighterWeekApply')?.textContent || '',
+        stored: stored.weeks?.['6']?.lifts?.mon?.['Back Squat']?.[0]?.w || '',
+      };
+    });
+    check(/This week is no longer available to change\./.test(unavailable.text), 'a touched target week becomes unavailable');
+    check(unavailable.action === 'close-lighter-week' && unavailable.label === 'Close', 'the unavailable state offers Close');
+    check(unavailable.stored === '', 'the unavailable state writes no target rows');
+    await page2.evaluate(async () => {
+      const state = await import('/js/state.js');
+      delete state.appState.weeks['6'];
+    });
+    await page2.click('#lighterWeekApply');
+    await page2.waitForTimeout(200);
+    await page2.click('#blockReviewContainer [data-action="open-lighter-week"]');
+    await page2.waitForSelector('#lighterWeekSheet.active', { timeout: 4000 });
+
+    // 320px at 200% text: the header and actions stay reachable and only the
+    // body is a scroll container.
+    await page2.setViewportSize({ width: 320, height: 760 });
+    await page2.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page2.waitForTimeout(300);
+    const layout = await page2.evaluate(() => {
+      const sheet = document.getElementById('lighterWeekSheet');
+      const header = sheet?.querySelector('.bottom-sheet-header');
+      const body = document.getElementById('lighterWeekBody');
+      const actions = sheet?.querySelector('.bottom-sheet-actions');
+      const apply = document.getElementById('lighterWeekApply');
+      const close = sheet?.querySelector('.sheet-close-btn');
+      const styles = (el) => el ? getComputedStyle(el) : null;
+      return {
+        headerTop: Math.round(header?.getBoundingClientRect().top || -1),
+        actionsBottom: Math.round(actions?.getBoundingClientRect().bottom || -1),
+        viewport: innerHeight,
+        sheetOverflow: styles(sheet)?.overflowY || '',
+        bodyOverflow: styles(body)?.overflowY || '',
+        sheetWidthOverflow: (sheet?.scrollWidth || 0) > (sheet?.clientWidth || 0) + 1,
+        bodyWidthOverflow: (body?.scrollWidth || 0) > (body?.clientWidth || 0) + 1,
+        documentOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        applyHeight: Math.round(apply?.getBoundingClientRect().height || 0),
+        closeHeight: Math.round(close?.getBoundingClientRect().height || 0),
+      };
+    });
+    check(layout.headerTop >= 0 && layout.actionsBottom <= layout.viewport + 1, `320/200% keeps the sheet header and actions on screen (${layout.headerTop}/${layout.actionsBottom}/${layout.viewport})`);
+    check(layout.sheetOverflow === 'hidden' && layout.bodyOverflow === 'auto', '320/200% makes only the sheet body scroll');
+    check(!layout.sheetWidthOverflow && !layout.bodyWidthOverflow && !layout.documentOverflow, '320/200% has no horizontal overflow');
+    check(layout.applyHeight >= 48 && layout.closeHeight >= 44, `320/200% keeps 48px Apply and 44px Close (${layout.applyHeight}/${layout.closeHeight})`);
+    await page2.setViewportSize({ width: 390, height: 900 });
+    await page2.evaluate(() => {
+      for (const style of document.querySelectorAll('style')) {
+        if (style.textContent?.includes('font-size: 200%')) style.remove();
+      }
+    });
+    await page2.waitForTimeout(200);
+
+    // A failed save rolls the in-memory modifier back and leaves the stored
+    // document untouched. The same inline status is the only report.
+    await page2.evaluate(() => {
+      window.__ti4SetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function patched(key, value) {
+        if (key === 'hybrid_engine_v2_state') throw new Error('quota');
+        return window.__ti4SetItem.call(this, key, value);
+      };
+    });
+    await page2.click('#lighterWeekApply');
+    await page2.waitForTimeout(300);
+    const saveFailed = await page2.evaluate(() => {
+      const stored = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      const program = (stored.customPrograms || []).find((entry) => entry.id === 'custom_stall');
+      return {
+        status: document.getElementById('lighterWeekStatus')?.textContent || '',
+        label: program?.weeklyVolModifiers?.['6']?.intensityLabel,
+        active: document.getElementById('lighterWeekSheet')?.classList.contains('active'),
+        applyDisabled: document.getElementById('lighterWeekApply')?.disabled,
+      };
+    });
+    await page2.evaluate(() => { Storage.prototype.setItem = window.__ti4SetItem; delete window.__ti4SetItem; });
+    check(/Couldn’t save the lighter week\. Your plan is unchanged\./.test(saveFailed.status), `a failed save reports inline (${saveFailed.status})`);
+    check(saveFailed.label === 'Week 6', `a failed save leaves the stored week unchanged (${saveFailed.label})`);
+    check(saveFailed.active && saveFailed.applyDisabled === false, 'a failed save keeps the preview and re-enables Apply');
+
+    const weekSnapshot = await page2.evaluate(() => localStorage.getItem('hybrid_engine_v2_state'));
+    await page2.click('#lighterWeekApply');
+    await page2.waitForTimeout(500);
     const applied = await page2.evaluate(() => {
       const stored = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
       const program = (stored.customPrograms || []).find((entry) => entry.id === 'custom_stall');
@@ -195,23 +378,67 @@ try {
         after: document.querySelector('#blockReviewContainer .pg-block')?.textContent?.replace(/\s+/g, ' ') || '',
       };
     });
-    check(applied.sets === 2 && /deload/i.test(applied.label || ''), `week 6 is halved and labelled (${applied.sets}/${applied.label})`);
-    check(applied.undoShown && /Deload added to week 6/.test(applied.message), `the undo bar names the change (${applied.message})`);
-    check(/Week 6 is already a deload/.test(applied.after), 'the review reflects the applied deload');
+    check(applied.sets === 4 && applied.label === 'Deload week', `week 6 keeps its base sets and gains the label (${applied.sets}/${applied.label})`);
+    check(applied.undoShown && /Lighter week saved for week 6/.test(applied.message), `the undo bar names the change (${applied.message})`);
+    check(/already a deload/.test(applied.after), 'the review reflects the applied lighter week');
+    check(await page2.evaluate(() => document.getElementById('lighterWeekSheet')?.classList.contains('active') !== true), 'Apply closes the preview');
+    const noLoggedChange = await page2.evaluate((before) => {
+      const prior = JSON.parse(before || '{}');
+      const now = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      return JSON.stringify(prior.weeks || {}) === JSON.stringify(now.weeks || {});
+    }, weekSnapshot);
+    check(noLoggedChange, 'the applied week changes no logged row');
 
     await page2.click('#activityUndoBar [data-action="undo-activity-delete"]');
-    await page2.waitForTimeout(350);
+    await page2.waitForTimeout(500);
     const restored = await page2.evaluate(() => {
       const stored = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
       const program = (stored.customPrograms || []).find((entry) => entry.id === 'custom_stall');
       return {
         sets: program?.weeklyVolModifiers?.['6']?.sets,
         label: program?.weeklyVolModifiers?.['6']?.intensityLabel,
-        action: !!document.querySelector('#blockReviewContainer [data-action="apply-block-deload"]'),
+        action: !!document.querySelector('#blockReviewContainer [data-action="open-lighter-week"]'),
       };
     });
     check(restored.sets === 4 && restored.label === 'Week 6', `Undo restores the week exactly (${restored.sets}/${restored.label})`);
-    check(restored.action, 'the deload action returns after Undo');
+    check(restored.action, 'the lighter-week action returns after Undo');
+
+    // Apply again, then make the Undo save fail. The applied change must stay
+    // in memory and on disk, and the athlete gets the honest failure message.
+    await page2.click('#blockReviewContainer [data-action="open-lighter-week"]');
+    await page2.waitForSelector('#lighterWeekSheet.active', { timeout: 4000 });
+    await page2.click('#lighterWeekApply');
+    await page2.waitForTimeout(400);
+    await page2.evaluate(() => {
+      window.__ti4SetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function patched(key, value) {
+        if (key === 'hybrid_engine_v2_state') throw new Error('quota');
+        return window.__ti4SetItem.call(this, key, value);
+      };
+    });
+    await page2.click('#activityUndoBar [data-action="undo-activity-delete"]');
+    await page2.waitForTimeout(400);
+    const undoFailed = await page2.evaluate(() => {
+      const stored = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      const program = (stored.customPrograms || []).find((entry) => entry.id === 'custom_stall');
+      return {
+        label: program?.weeklyVolModifiers?.['6']?.intensityLabel,
+        toast: document.getElementById('sysToast')?.textContent || '',
+        review: document.querySelector('#blockReviewContainer .pg-block')?.textContent?.replace(/\s+/g, ' ') || '',
+      };
+    });
+    await page2.evaluate(() => { Storage.prototype.setItem = window.__ti4SetItem; delete window.__ti4SetItem; });
+    check(undoFailed.label === 'Deload week', `a failed Undo keeps the saved label (${undoFailed.label})`);
+    check(/Couldn’t undo the lighter week\. Your saved plan is unchanged\./.test(undoFailed.toast), `a failed Undo reports honestly (${undoFailed.toast})`);
+    check(/already a deload/.test(undoFailed.review), 'a failed Undo restores the applied in-memory state');
+    await page2.reload({ waitUntil: 'networkidle' });
+    await page2.waitForTimeout(500);
+    const afterReload = await page2.evaluate(() => {
+      const stored = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      const program = (stored.customPrograms || []).find((entry) => entry.id === 'custom_stall');
+      return { label: program?.weeklyVolModifiers?.['6']?.intensityLabel, sets: program?.weeklyVolModifiers?.['6']?.sets };
+    });
+    check(afterReload.label === 'Deload week' && afterReload.sets === 4, `the applied label and base sets survive reload (${afterReload.sets}/${afterReload.label})`);
     check(await page2.evaluate(() => !/Avg plan adherence/i.test(document.getElementById('monthlyReportContainer')?.textContent || '')), 'the calendar report has no average-adherence claim');
     check(derrors.length === 0, `block review: no page errors (${derrors.join('; ') || 'none'})`);
     await dctx.close();
@@ -225,4 +452,4 @@ if (failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exit(1);
 }
-console.log('all-lifts-browser-check: PASS — searchable index, honest counts, opens the drilldown.');
+console.log('all-lifts-browser-check: PASS — searchable index, honest counts, drilldown and the lighter-week preview/transaction.');

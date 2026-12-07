@@ -1537,30 +1537,6 @@ export function computeExercisePRs(state, stats = {}) {
 }
 
 // ==========================================
-// DELOAD SUGGESTION
-// Triggers on high ACWR, or every 4th week as a scheduled deload.
-// ==========================================
-export function shouldSuggestDeload() {
-  if (!_getState) return { suggest: false, reason: '' };
-  const state = _getState();
-  if (!state) return { suggest: false, reason: '' };
-
-  const { atl = 0, ctl = 0 } = state.loadMetrics || {};
-
-  // The card is for an *unscheduled* overreach — load spiking faster than you're
-  // recovering. Scheduled deloads already live in the program (and are explained
-  // in the briefing), so we no longer fire a generic every-4th-week suggestion
-  // (which used to pop "Apply deload" during weeks that were already deloads).
-  // The caller additionally suppresses this whenever the current week IS a
-  // deload — you can't be told to deload while deloading.
-  if (ctl > 0 && atl / ctl > 1.3) {
-    return { suggest: true, reason: "Your load is climbing faster than you're recovering. An easier week now protects against overuse — you'll come back stronger." };
-  }
-
-  return { suggest: false, reason: '' };
-}
-
-// ==========================================
 // METRICS RE-EXPORTS (backwards-compatible)
 // ==========================================
 export {

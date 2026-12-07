@@ -71,8 +71,9 @@ The owner accepted the direction and sequence in principle on 7 December 2026
 and approved TI1's scope, thresholds and implementation on the same date. The
 design package merged as `864b088` (PR #482); TI1 merged as `49f53f9` (PR
 #484) from approved head `f835824`; TI2 merged as `6e648d6` (PR #486) from
-approved head `42d0bfd`. TI3 is approved for implementation; TI4–TI5 remain
-**proposed pending owner approval**. The
+approved head `42d0bfd`; TI3 merged as `0ce4d1e` (PR #493) from approved head
+`a161533`. TI4 is approved and implemented on `codex/ti4-lighter-week` pending
+exact-head review; TI5 remains **proposed pending owner approval**. The
 [design review](design/training-intelligence-review.md) records
 the principles, [owner decisions](design/training-intelligence-review.md#product-owner-decisions)
 and visual evidence. Delivery status is recorded here only for substantiated
@@ -82,8 +83,8 @@ work.
 | --- | --- | --- |
 | TI1 | [Explain the next-session target](design/ti1-explain-next-session-target.md) | **DELIVERED** `49f53f9`; release 1.0.1541; production verified. |
 | TI2 | [One coaching action from recent training](design/ti2-one-coaching-action.md) | **DELIVERED** `6e648d6`; release 1.0.1543; production verified. |
-| TI3 | [Programme block review](design/ti3-programme-block-review.md) | Proposed. |
-| TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) | Proposed. |
+| TI3 | [Programme block review](design/ti3-programme-block-review.md) | **DELIVERED** `0ce4d1e`; production verified. Residual 7px whole-page overflow at 320/200% is assigned to Cycle 3. |
+| TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) | **IN REVIEW** on `codex/ti4-lighter-week`; awaiting exact-head approval. |
 | TI5 | [Bodyweight alongside strength](design/ti5-bodyweight-strength-context.md) | Proposed. |
 
 TI1 evidence: the scoped decision owner in `js/engine.js` requires an explicit
@@ -1797,11 +1798,15 @@ logged performance, with deloads and Undo. Builds on A1, A3, A4 and G10.
 **Done (26 Nov 2026):** Review → Month → **Block Review** over the last four
 completed calendar weeks — sessions, tonnage and per-lift e1RM change vs the
 previous block, all-time PR flags and the engine's own progress checks.
-**Slice 2** adds one plan-changing action on `stalled` evidence (2+ engine
-checks): **Deload week N** targets the next program week, halves its sets via
-`markWeekDeload`, snapshots the plan and offers the shared Undo. It is offered
-only on a personal copy; a shared catalogue plan gets “Customize to deload”.
-No new engine rule and no background nagging.
+**Slice 2** added a direct **Deload week N** action on `stalled` evidence.
+**TI3 (8 Dec 2026)** replaced the ambiguous scorecard with three separate
+stories — planned attendance, saved set targets and comparable lifts — and
+removed the calendar report's average-adherence claim. Merged as `0ce4d1e`
+from approved head `a161533`; production verified. Its only residual is the
+7px whole-page overflow at 320px/200% text, owned by Cycle 3 accessibility.
+**TI4** replaces the direct deload action with evidence-based **Review a
+lighter week**: a future-week preview, one modifier write and exact Undo, while
+retiring the Home advisory and direct current-week mutation.
 
 ### 18.2 Running matrix (H6, DEFERRED — owner not running)
 
@@ -2530,6 +2535,18 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
+- **2026-12-08 — TI4 implemented: review a lighter week awaiting exact-head approval.**
+  - On `codex/ti4-lighter-week` from `0ce4d1e`, Block Review now offers an evidence-gated **Review a lighter week** preview. Eligibility uses the four completed calendar weeks, six distinct finished activities across three weeks, 75% logged coverage, latest-four lift cohorts with a 14–27 day span, a 5% (minimum 1 kg) decline, repeated ≤1 RIR evidence and at least two lifts. The target is the upcoming `currentWeek + 1`, untouched, on the current personal activation.
+  - Apply re-resolves the activation, evidence and every effective target, writes only the target modifier's `intensityLabel`, and offers exact Undo. The Home advisory deload card and the warning's direct current-week mutation are retired; the warning evidence/dismiss and the editor's manual deload remain. No schema key, history mutation, signed build or tag.
+  - Review corrections enforce the real nested `week.lifts[day][exercise]` target check (completed, incomplete, drafted, override and blank-scaffolding cases), explicit finishes with matching planned exercises/prescriptions/set counts, the shared effort validator, and independent TI4 cohort evaluation with TI3's display selection untouched. TI3 keeps its historical inferred-finish reporting; an inferred legacy finish or explicit in-progress status cannot supply TI4 attendance or lift evidence.
+  - Local evidence after corrections: `npm run verify` 3,535 Node tests; `npm run preflight` 67/67 in 597.4 s (two bounded retries). `all-lifts` covers zero writes, Escape/focus, stale preview, touched week, save failure, one-label write, exact/failed Undo and 320/200% geometry; `home-today` covers the retained warning and absent advisory; `program-preview-consistency` proves the saved label is `2 × 5` in plan detail and cockpit.
+
+- **2026-12-08 — TI3 delivered: programme block review merged and production-verified.**
+  - PR [#493](https://github.com/mjb96/openHybrid/pull/493) squash-merged as `0ce4d1e` from approved head `a161533`. The TI3 change set is byte-identical to the approved tree (34 files, patch SHA-256 `91753c4407fab26d7273288f66a1f8943ca2348f919fe1ef10075db4bfee351a`); #492's docs were already on main.
+  - Block Review now reports planned attendance, saved set targets and comparable lifts as separate stories; the calendar report's average-adherence claim is removed. No schema, history mutation or new store. Local `npm run verify` passed 3,512 Node tests; focused `progress-hub`, `all-lifts` and `navigation-origins` checks passed 48/48; `npm run preflight` passed 67/67 in 556.8 s with one successful retry. Exact-head CI run `47799841204` was green.
+  - Production build `c09ef271-5663-4bcf-83ed-1b3587012730` serves the merged `sw.js` (`openhybrid-v122-h96ebbf4edb3b`); security scan `47894483492` passed. No signed Android build, tag or GitHub Release was created. Highest distributed versionCode remains **1547** (`docs/RELEASES.md`).
+  - **Residual:** the 320px/200% text audit exposed a 7px whole-page horizontal overflow from chrome outside Block Review. The Block Review host and descendants pass their scoped check; the whole-page audit is assigned to Cycle 3. Do not claim whole-page overflow is resolved.
+
 - **2026-12-07 — INF3 merged: milestone Android releases.**
   - PR [#491](https://github.com/mjb96/openHybrid/pull/491) squash-merged as `e6a8d492` from approved head `01df934`; the merged tree matches. The merge triggered only Security scanning — **no automatic signed Android build** — and created no tag or GitHub Release; `v0.2.0` is not published.
   - Signed builds are tag/manual-only; versionName is semantic, versionCode is the commit count above the last distributed build (1547) and the previous release; APK/AAB identity, signature and certificate are enforced (bundletool/jarsigner); pre-1.0.0 tags are pre-releases; build-only main/tag runs publish nothing; publication is serialized by `refs/openhybrid/release-lock`. 3,495 Node tests; preflight 67/67 in 789.8 s (two retries); exact-head run 47788245145.

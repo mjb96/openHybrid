@@ -15,7 +15,8 @@
 // schedule and withholds the aggregate when an anchor, move or identity is not
 // trustworthy. Recorded work remains visible in every case.
 //
-// The deload fields are kept unchanged for TI4. TI3 never writes training data.
+// TI4 owns the lighter-week decision in `js/analytics/lighter-week.js`; this
+// model exposes the upcoming week and comparable evidence. Neither writes.
 // =============================================================================
 import { addDaysISO, daysBetween, localDayKey, startOfProgramWeek } from '../dates.js';
 import { indexSlotsByDate, weekStartOf } from './weekly-aggregate.js';
@@ -27,11 +28,11 @@ import {
   canonicalExerciseId, resolveExercise,
 } from '../exercises/catalog.js';
 import { classifyEstimateChange, estimatedE1rmForSet } from '../strength/e1rm.js';
-import { isValidWorkingSet } from '../set-utils.js';
+import { isWarmupSet, isValidWorkingSet } from '../set-utils.js';
 import { resolvedLoadMode } from '../workout/load-mode.js';
 import { normalizeBasis } from '../workout/load-basis.js';
-import { buildStallList } from './stall-list.js';
 import { isDeloadWeek } from '../programs/progression.js';
+import { liftTarget, progressionEffortReading } from '../engine.js';
 import { plural } from '../util.js';
 
 export const BLOCK_WEEKS = 4;
@@ -58,6 +59,14 @@ function isKnownDeload(modifier) {
   const label = String(modifier?.intensityLabel || '').trim();
   if (/^deload\s+if\b/i.test(label)) return false;
   return /^deload\b/i.test(label);
+}
+
+/** The largest integer in a fixed or range rep prescription. */
+function repCeiling(reps) {
+  const matches = String(reps ?? '').match(/\d+/g);
+  if (!matches || !matches.length) return null;
+  const values = matches.map(Number).filter(Number.isFinite);
+  return values.length ? Math.max(...values) : null;
 }
 
 const PLAN_SCHEDULE_UNAVAILABLE = 'Plan schedule unavailable for this period.';
@@ -188,6 +197,22 @@ function finishedForSlot(state, program, slot, blueprint) {
   } catch {
     return false;
   }
+}
+
+/**
+ * TI4 needs an explicit finish: a finished status or a saved finish snapshot.
+ * It must never inherit the legacy inferred finish used by TI3's reporting.
+ * An explicit in-progress status always wins over a stale summary.
+ * @param {any} state
+ * @param {any} slot
+ */
+function explicitlyFinishedForSlot(state, slot) {
+  const week = state?.weeks?.[slot.weekKey];
+  const status = week?.sessionStatus?.[slot.day];
+  if (status === 'in_progress') return false;
+  if (status === 'finished') return true;
+  const finishedAt = week?.sessionSummary?.[slot.day]?.finishedAt;
+  return typeof finishedAt === 'string' && Number.isFinite(Date.parse(finishedAt));
 }
 
 /** @param {any} summary @param {number} actualSets */
@@ -430,6 +455,7 @@ export function buildBlockReview(state, { todayISO, weeks = BLOCK_WEEKS, program
       label: 'No strength logged',
       activityId: null,
       loggedDate: null,
+      explicitFinished: false,
       conflict: !!opportunity.conflict,
       _slot: null,
       _opportunity: opportunity,
@@ -482,6 +508,7 @@ export function buildBlockReview(state, { todayISO, weeks = BLOCK_WEEKS, program
       row.activityId = activityIdFor(chosen);
       row.loggedDate = chosen.dateISO !== opportunity.dateISO ? chosen.dateISO : null;
       row.finished = finishedForSlot(state, program, chosen, opportunity.blueprint);
+      row.explicitFinished = explicitlyFinishedForSlot(state, chosen);
       row.status = row.finished ? 'finished' : 'logged';
       row.label = row.finished ? 'Finished' : 'Logged only';
       if (row.finished) {
@@ -549,7 +576,9 @@ export function buildBlockReview(state, { todayISO, weeks = BLOCK_WEEKS, program
   }
 
   // ---- comparable lifts ---------------------------------------------------
-  const comparisonRows = buildComparableLifts(rows, state, program, activationId, programId, startISO, midISO, endISO);
+  const comparable = buildComparableLifts(rows, state, program, activationId, programId, startISO, midISO, endISO);
+  const comparisonRows = comparable.comparisons;
+  const liftCohorts = comparable.cohorts;
   const outsidePlanSessions = recordedSessions - matchedActivityIds.size;
 
   // ---- observation precedence --------------------------------------------
@@ -581,21 +610,12 @@ export function buildBlockReview(state, { todayISO, weeks = BLOCK_WEEKS, program
     }
   }
 
-  // ---- deload behaviour (unchanged until TI4) ----------------------------
-  const progressChecks = Array.isArray(checks)
-    ? checks
-    : (program ? buildStallList(state, program) : []);
+  // ---- upcoming target week (TI4 owns the decision) ----------------------
   const currentProgramWeek = Number.parseInt(state?.currentWeek, 10) || 0;
   const candidateWeek = currentProgramWeek > 0 ? currentProgramWeek + 1 : null;
   const nextWeek = candidateWeek && (!totalWeeks || candidateWeek <= totalWeeks) ? candidateWeek : null;
   const nextModifier = nextWeek ? program?.weeklyVolModifiers?.[String(nextWeek)] : null;
   const nextWeekIsDeload = !!nextModifier && isDeloadWeek(nextModifier);
-  let status = 'insufficient';
-  if (recordedSessions >= 6 && recordedWeeks.size >= 3) {
-    if (progressChecks.length >= 2) status = 'stalled';
-    else if (progressChecks.length === 1 || (volumeDeltaPct != null && volumeDeltaPct <= -10)) status = 'mixed';
-    else status = 'on_track';
-  }
 
   return {
     weeks: span,
@@ -623,25 +643,19 @@ export function buildBlockReview(state, { todayISO, weeks = BLOCK_WEEKS, program
       outsidePlanSessions,
     },
     comparisons: comparisonRows,
+    liftCohorts,
     notEnoughComparable: comparisonRows.length === 0,
     observation,
     observationKind,
-    // Existing H5 fields retained for the deload action and its tests.
+    // Recorded-work context retained for the analytics and tests.
     sessions: recordedSessions,
     workingSets,
     volumeKg: Math.round(volumeKg),
     previousVolumeKg: Math.round(previousVolumeKg),
     volumeDeltaPct,
     weeksWithData: recordedWeeks.size,
-    progressChecks: progressChecks.map((check) => ({
-      lift: check.lift,
-      message: check.message,
-      target: check.target,
-    })),
-    status,
     nextWeek,
     nextWeekIsDeload,
-    deloadEligible: status === 'stalled' && !!nextWeek,
   };
 }
 
@@ -661,6 +675,10 @@ export function buildBlockReview(state, { todayISO, weeks = BLOCK_WEEKS, program
 function buildComparableLifts(rows, state, program, activationId, programId, startISO, midISO, endISO) {
   /** @type {Map<string, any[]>} */
   const cohorts = new Map();
+  /** @type {Map<string, Set<string>>} */
+  const partialDates = new Map();
+  /** @type {any[]} */
+  const cohortEvidence = [];
   for (const row of rows) {
     if (!row?._slot || row.status !== 'finished' || row.conflict) continue;
     const opportunity = row._opportunity;
@@ -679,11 +697,24 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
     for (const [name, sets] of Object.entries(lifts)) {
       if (!Array.isArray(sets)) continue;
       const id = canonicalExerciseId(name);
-      if (!id || aliasCounts.get(id) > 1) continue;
+      if (!id) continue;
+      const dayKey = opportunity.day;
+      const markPartial = () => {
+        const key = `${id}|${dayKey}|partial`;
+        if (!partialDates.has(key)) partialDates.set(key, new Set());
+        partialDates.get(key).add(slot.dateISO);
+      };
+      if (aliasCounts.get(id) > 1) { markPartial(); continue; }
       const exercise = resolveExercise(id);
       if (!exercise || !Array.isArray(exercise.equipment) || !exercise.equipment.includes('barbell')) continue;
+      const day = opportunity.day;
+      const plannedNames = plannedLiftsFor(program, day);
+      const plannedName = plannedNames.find((planned) => canonicalExerciseId(planned) === id) || '';
+      const planned = !!plannedName;
       const eligible = [];
-      for (const set of sets) {
+      const working = sets.filter((set) => set && !set.role && !isWarmupSet(set));
+      const workingCount = working.length;
+      for (const set of working) {
         if (!isValidWorkingSet(set) || set?.role) continue;
         if (resolvedLoadMode(set, name) !== 'weighted') continue;
         const tr = strictInteger(set?.tr);
@@ -692,18 +723,28 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
         if (tr == null || tr < 1 || reps == null || reps < 1 || reps > 12 || weight == null || !(weight > 0)) continue;
         const estimate = estimatedE1rmForSet(name, set);
         if (!(estimate > 0)) continue;
-        eligible.push({ tr, basis: normalizeBasis(set.basis), estimate, reps, weight });
+        eligible.push({ tr, basis: normalizeBasis(set.basis), estimate, reps, weight, set });
       }
-      if (!eligible.length) continue;
+      if (!eligible.length) { markPartial(); continue; }
       const cohortKeys = new Set(eligible.map((entry) => `${entry.tr}|${entry.basis}`));
-      if (cohortKeys.size !== 1) continue;
+      if (cohortKeys.size !== 1) { markPartial(); continue; }
       eligible.sort((a, b) => b.estimate - a.estimate);
       const best = eligible[0];
-      const day = opportunity.day;
+      const graded = eligible.map((entry) => progressionEffortReading(entry.set));
+      const rated = graded.filter((entry) => entry.rated).length;
+      const hard = graded.filter((entry) => entry.rated && entry.rir != null && entry.rir <= 1).length;
       const dayIndex = DAY_KEYS.indexOf(day);
-      const liftIndex = plannedLiftsFor(program, day)
-        .findIndex((planned) => canonicalExerciseId(liftNameOf(planned)) === id);
+      const liftIndex = plannedNames.findIndex((plannedLift) => canonicalExerciseId(plannedLift) === id);
       const cohortKey = `${id}|${day}|${best.tr}|${best.basis}`;
+      const target = liftTarget(program?.days?.[day]?.desc, plannedName || name, modifier, {
+        program, week: String(opportunity.weekNumber), dayKey: day,
+      });
+      const plannedSets = Number(target?.sets);
+      const prescribedReps = repCeiling(target?.reps);
+      const prescriptionMatches = planned
+        && Number.isInteger(plannedSets) && plannedSets > 0
+        && prescribedReps != null && best.tr === prescribedReps;
+      const activityId = activityIdFor(slot);
       const occurrence = {
         cohortKey,
         exerciseId: id,
@@ -712,16 +753,31 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
         dayIndex,
         liftIndex: liftIndex < 0 ? 999 : liftIndex,
         date: slot.dateISO,
+        weekNumber: opportunity.weekNumber,
         estimate: best.estimate,
         weight: best.weight,
         reps: best.reps,
-        activityId: activityIdFor(slot),
+        activityId,
+        attributable: !!activityId,
+        explicit: row.explicitFinished === true,
+        planned,
         tr: best.tr,
         basis: best.basis,
+        plannedSets: Number.isFinite(plannedSets) ? plannedSets : null,
+        prescribedReps,
+        prescriptionMatches,
+        workingSets: workingCount,
+        partial: !activityId || row.explicitFinished !== true || !planned
+          || eligible.length !== workingCount || workingCount !== plannedSets || !prescriptionMatches,
+        ratings: { eligible: eligible.length, rated, hard },
         slot,
       };
       if (!cohorts.has(cohortKey)) cohorts.set(cohortKey, []);
       cohorts.get(cohortKey).push(occurrence);
+      if (occurrence.partial) {
+        if (!partialDates.has(cohortKey)) partialDates.set(cohortKey, new Set());
+        partialDates.get(cohortKey).add(slot.dateISO);
+      }
     }
   }
 
@@ -741,10 +797,33 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
         continue;
       }
       const timestamps = dateOccurrences.map((occurrence) => slotTimestamp(state, occurrence.slot));
-      if (timestamps.some((value) => value == null)) continue;
+      const markAmbiguous = () => {
+        if (!partialDates.has(cohortKey)) partialDates.set(cohortKey, new Set());
+        partialDates.get(cohortKey).add(date);
+      };
+      if (timestamps.some((value) => value == null)) { markAmbiguous(); continue; }
       const newest = Math.max(...timestamps);
       const top = dateOccurrences.filter((_, index) => timestamps[index] === newest);
       if (top.length === 1) dates.push(top[0]);
+      else markAmbiguous();
+    }
+    if (dates.length) {
+      const combinedPartial = new Set([
+        ...(partialDates.get(cohortKey) || []),
+        ...(partialDates.get(`${dates[0].exerciseId}|${dates[0].day}|partial`) || []),
+      ]);
+      cohortEvidence.push({
+        cohortKey,
+        exerciseId: dates[0].exerciseId,
+        exercise: dates[0].exercise,
+        day: dates[0].day,
+        dayIndex: dates[0].dayIndex,
+        liftIndex: dates[0].liftIndex,
+        tr: dates[0].tr,
+        basis: dates[0].basis,
+        dates: dates.slice().sort((a, b) => a.date.localeCompare(b.date)).map(publicEvidence),
+        partialDates: [...combinedPartial].sort(),
+      });
     }
     const earlier = dates.filter((entry) => entry.date < midISO);
     const later = dates.filter((entry) => entry.date >= midISO);
@@ -782,6 +861,10 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
       delta: change.delta,
       threshold: change.threshold,
       direction: change.direction,
+      partialDates: [...new Set([
+        ...(partialDates.get(cohortKey) || []),
+        ...(partialDates.get(`${earlier[0].exerciseId}|${earlier[0].day}|partial`) || []),
+      ])].sort(),
     };
     const existing = byExercise.get(candidate.exerciseId);
     if (!existing || candidate.minCount > existing.minCount
@@ -793,7 +876,7 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
     }
   }
 
-  return [...byExercise.values()]
+  const comparisons = [...byExercise.values()]
     .sort((a, b) => a.dayIndex - b.dayIndex || a.liftIndex - b.liftIndex || a.exerciseId.localeCompare(b.exerciseId))
     .map((row) => ({
       exerciseId: row.exerciseId,
@@ -815,6 +898,7 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
       threshold: row.threshold,
       direction: row.direction,
     }));
+  return { comparisons, cohorts: cohortEvidence };
 }
 
 /** @param {any} occurrence */
@@ -825,6 +909,15 @@ function publicEvidence(occurrence) {
     weight: occurrence.weight,
     reps: occurrence.reps,
     activityId: occurrence.activityId,
+    explicit: occurrence.explicit,
+    weekNumber: occurrence.weekNumber,
+    planned: occurrence.planned,
+    prescribedReps: occurrence.prescribedReps,
+    prescriptionMatches: occurrence.prescriptionMatches,
+    plannedSets: occurrence.plannedSets,
+    workingSets: occurrence.workingSets,
+    partial: occurrence.partial,
+    ratings: occurrence.ratings,
   };
 }
 

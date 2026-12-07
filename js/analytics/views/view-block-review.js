@@ -7,6 +7,7 @@
 // =============================================================================
 import { esc } from './screen-kit.js';
 import { buildBlockReview } from '../block-review.js';
+import { evaluateLighterWeek } from '../lighter-week.js';
 import { weightUnitOf } from '../utils.js';
 import { getProgramById } from '../../state.js';
 import { displayWeightString } from '../../metrics/weight-unit.js';
@@ -156,16 +157,19 @@ function comparisonsHTML(model, unit) {
   return `${first}<details class="pg-block__details" id="blockAllComparisonsDetails"><summary>Show all comparable lifts</summary>${later}</details>`;
 }
 
-/** @param {any} model @param {{ editable?: boolean, programId?: string|null, currentWeek?: number|null }} [options] */
-function actionHTML(model, { editable = false, programId = null, currentWeek = null } = {}) {
-  if (model.deloadEligible && model.nextWeek) {
-    if (model.nextWeekIsDeload) {
-      return `<p class="pg-block__note">Week ${model.nextWeek} is already a deload.</p>`;
-    }
-    if (editable) {
-      return `<button type="button" class="pg-block__action" data-action="apply-block-deload" data-week="${model.nextWeek}">Deload week ${model.nextWeek}</button>`;
-    }
-    return '<button type="button" class="pg-block__action" data-action="switch-tab" data-target="program">Customize to deload →</button>';
+/** @param {any} model @param {{ editable?: boolean, programId?: string|null, currentWeek?: number|null, lighter?: any }} [options] */
+function actionHTML(model, { editable = false, programId = null, currentWeek = null, lighter = null } = {}) {
+  if (lighter?.eligible && lighter.nextWeek && editable) {
+    return `<p class="pg-block__note">${esc(lighter.summary)}</p>
+      <button type="button" class="pg-block__action" data-action="open-lighter-week" data-week="${lighter.nextWeek}">Review a lighter week</button>`;
+  }
+  if (lighter?.eligible && lighter.nextWeek) {
+    return `<p class="pg-block__note">${esc(lighter.summary)}</p>
+      <p class="pg-block__note">A lighter week can be previewed on a personal plan.</p>
+      ${programId && currentWeek ? `<button type="button" class="pg-block__link" id="blockPlanLink" data-action="open-program-detail" data-program-id="${esc(programId)}" data-week="${esc(String(currentWeek))}" data-coaching-return="1">View plan →</button>` : ''}`;
+  }
+  if (lighter?.reason === 'already-deload' && lighter.nextWeek) {
+    return `<p class="pg-block__note">Week ${lighter.nextWeek} is already a deload.</p>`;
   }
   if (programId && currentWeek) {
     return `<button type="button" class="pg-block__link" id="blockPlanLink" data-action="open-program-detail" data-program-id="${esc(programId)}" data-week="${esc(String(currentWeek))}" data-coaching-return="1">View this week’s plan →</button>`;
@@ -173,8 +177,8 @@ function actionHTML(model, { editable = false, programId = null, currentWeek = n
   return '';
 }
 
-/** @param {any} model @param {{ unit?: string, deload?: { editable?: boolean }, programId?: string|null, currentWeek?: number|null }} [options] */
-export function blockReviewHTML(model, { unit = 'kg', deload = null, programId = null, currentWeek = null } = {}) {
+/** @param {any} model @param {{ unit?: string, deload?: { editable?: boolean }, programId?: string|null, currentWeek?: number|null, lighter?: any }} [options] */
+export function blockReviewHTML(model, { unit = 'kg', deload = null, programId = null, currentWeek = null, lighter = null } = {}) {
   if (!model) return '';
   return `<section class="pg-block" aria-labelledby="blockReviewTitle">
     <h2 class="pg-block__title" id="blockReviewTitle">Block Review</h2>
@@ -199,7 +203,7 @@ export function blockReviewHTML(model, { unit = 'kg', deload = null, programId =
     <section class="pg-block__section" aria-labelledby="blockReviewActionTitle">
       <h3 id="blockReviewActionTitle">What to review</h3>
       <p class="pg-block__observation">${esc(model.observation)}</p>
-      ${actionHTML(model, { editable: !!deload?.editable, programId, currentWeek })}
+      ${actionHTML(model, { editable: !!deload?.editable, programId, currentWeek, lighter })}
     </section>
   </section>`;
 }
@@ -209,20 +213,23 @@ export function blockReviewHTML(model, { unit = 'kg', deload = null, programId =
  * offers a local retry; it never blanks the surrounding Month view.
  * @param {any} state
  */
-export function renderBlockReview(state) {
+/** @param {any} state @param {{ todayISO?: string }} [options] */
+export function renderBlockReview(state, { todayISO } = {}) {
   const host = document.getElementById('blockReviewContainer');
   if (!host) return false;
   try {
     const program = getProgramById(state?.activeProgramId);
-    const model = buildBlockReview(state, { program });
+    const model = buildBlockReview(state, { program, todayISO });
     const editable = Array.isArray(state?.customPrograms)
       && state.customPrograms.some((entry) => entry?.id === program?.id);
     const currentWeek = Number.parseInt(String(state?.currentWeek), 10) || null;
+    const lighter = evaluateLighterWeek(model, { program, state, todayISO });
     host.innerHTML = blockReviewHTML(model, {
       unit: weightUnitOf(state),
       deload: { editable },
       programId: program?.id || state?.activeProgramId || null,
       currentWeek,
+      lighter,
     });
     host.hidden = false;
     return true;

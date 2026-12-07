@@ -579,25 +579,43 @@ try {
       const card = document.getElementById('homeOvertrainingCard');
       const details = document.getElementById('homeOvertrainingDetails');
       const desc = document.getElementById('homeOvertrainingDesc');
-      const deload = document.getElementById('homeOvertrainingDeload');
       const dismiss = card?.querySelector('.home-alert-dismiss');
-      const filled = [...(card?.querySelectorAll('button') || [])]
-        .filter((b) => b.classList.contains('btn-red') || b.classList.contains('btn-action-block'));
-      const actions = [deload, dismiss].filter(Boolean).map((b) => Math.round(b.getBoundingClientRect().height));
+      const actions = [dismiss].filter(Boolean).map((b) => Math.round(b.getBoundingClientRect().height));
       return {
         open: !!details?.open,
         descVisible: !!desc && desc.getBoundingClientRect().height > 0,
         signals: card?.querySelectorAll('.ot-signal').length || 0,
-        filled: filled.length,
+        advisory: !!document.getElementById('homeDeloadSuggestionCard'),
+        deloadButton: !!document.getElementById('homeOvertrainingDeload'),
+        mutationControls: document.querySelectorAll('[data-action="execute-deload-week"], [data-action="close-deload-modal"]').length,
+        family: card?.querySelectorAll('.home-alert-dismiss').length || 0,
         dismissFilled: !!dismiss && dismiss.classList.contains('btn-action-block'),
         actions,
       };
     });
     ok(opened.open, `${label}: tapping the banner opens the evidence`);
     ok(opened.descVisible && opened.signals >= 2, `${label}: the opened banner shows the advice and signals`);
-    ok(opened.filled === 1, `${label}: exactly one filled action (${opened.filled})`);
+    ok(!opened.advisory, `${label}: the retired advisory deload card is absent`);
+    ok(!opened.deloadButton && opened.mutationControls === 0, `${label}: the warning has no direct programme mutation`);
+    ok(opened.family === 1, `${label}: the warning keeps exactly one dismiss action`);
     ok(!opened.dismissFilled, `${label}: dismiss is the quiet action`);
-    ok(opened.actions.every((h) => h >= 44), `${label}: both actions meet 44px (${opened.actions.join(', ')})`);
+    ok(opened.actions.every((h) => h >= 44), `${label}: the dismiss action meets 44px (${opened.actions.join(', ')})`);
+    await page.click('#homeOvertrainingCard .home-alert-dismiss');
+    await page.waitForTimeout(200);
+    const dismissed = await page.evaluate(() => {
+      const card = document.getElementById('homeOvertrainingCard');
+      const today = document.getElementById('homeTodayCard');
+      return {
+        hidden: !card || card.style.display === 'none',
+        focus: document.activeElement === today,
+        locked: document.body.classList.contains('sheet-scroll-locked'),
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    ok(dismissed.hidden, `${label}: dismiss removes the warning`);
+    ok(dismissed.focus, `${label}: dismiss returns focus to Today`);
+    ok(!dismissed.locked, `${label}: dismiss leaves no scroll lock`);
+    ok(!dismissed.overflow, `${label}: dismiss leaves no horizontal overflow`);
     await context.close();
   }
 

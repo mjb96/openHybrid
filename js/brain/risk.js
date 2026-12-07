@@ -3,7 +3,7 @@
 // OVERTRAINING / INJURY-RISK (js/brain/risk.js) — roadmap R10
 //
 // Deterministic, multi-signal risk assessment. The existing deload suggestion
-// (engine.shouldSuggestDeload) is ACWR-only and advisory; this escalates when
+// (the retired Home advisory) was ACWR-only; this escalates when
 // SEVERAL fatigue signals stack up — the pattern that actually precedes
 // overuse injury and non-functional overreaching. Genuine user-safety feature
 // for a health app, so it requires acknowledgement (see the Home card) rather

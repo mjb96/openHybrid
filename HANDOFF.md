@@ -1,6 +1,6 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-07, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-08, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
 ## Design review addendum
@@ -34,13 +34,15 @@ TI1 merged as `49f53f9` (PR [#484](https://github.com/mjb96/openHybrid/pull/484)
 and its closeout merged as `1736c615` (PR [#485](https://github.com/mjb96/openHybrid/pull/485)).
 TI2 was approved after TI1 closeout and merged as `6e648d6` (PR
 [#486](https://github.com/mjb96/openHybrid/pull/486)) from approved head
-`42d0bfd`; it is released and production-verified. TI3 is approved; its
-implementation is preserved at `d6e93b2` and is being recovered onto current
-main. TI4–TI5 remain **proposed** and require their own authorization. See the
+`42d0bfd`; it is released and production-verified. TI3 merged as `0ce4d1e`
+from approved head `a161533` and is production-verified. TI4 is approved and
+implemented on `codex/ti4-lighter-week` pending exact-head review; TI5 remains
+**proposed** and requires its own authorization. See the
 [design review](docs/design/training-intelligence-review.md), [shared contract](docs/design/training-intelligence-contract.md),
 [TI1 specification](docs/design/ti1-explain-next-session-target.md),
 [TI2 specification](docs/design/ti2-one-coaching-action.md),
-[TI3 specification](docs/design/ti3-programme-block-review.md) and
+[TI3 specification](docs/design/ti3-programme-block-review.md),
+[TI4 specification](docs/design/ti4-review-lighter-week.md) and
 [canonical sequence](docs/IMPROVEMENT_ROADMAP.md#training-intelligence-design-and-handoff).
 
 ### TI1 implementation — delivered
@@ -159,6 +161,59 @@ matching `index.html`, `js/home/strength-insight.js`, `css/styles.css`,
 G5 physical-device verification and the deferred CI infrastructure debt remain
 unchanged.
 
+### TI3 implementation — delivered
+
+TI3 merged as `0ce4d1e` (PR [#493](https://github.com/mjb96/openHybrid/pull/493))
+from approved head `a161533`; the change set is byte-identical to the approved
+tree (34 files, patch SHA-256
+`91753c4407fab26d7273288f66a1f8943ca2348f919fe1ef10075db4bfee351a`). Block
+Review now separates planned attendance, saved set targets and comparable lifts,
+and the calendar report no longer states average adherence. No schema, history
+mutation or new store.
+
+Evidence: `npm run verify` passed 3,512 Node tests; focused `progress-hub`,
+`all-lifts` and `navigation-origins` checks passed 48/48; `npm run preflight`
+passed 67/67 in 556.8 s with one successful retry. Exact-head CI run
+`47799841204` was green. Production build
+`c09ef271-5663-4bcf-83ed-1b3587012730` serves `sw.js` cache
+`openhybrid-v122-h96ebbf4edb3b`; security run `47894483492` passed. No signed
+Android build, tag or GitHub Release was created.
+
+**Residual:** the 320px/200% text audit found a 7px whole-page horizontal
+overflow from page chrome outside Block Review. The Block Review host and its
+descendants have no offender and their scoped assertion passes. The whole-page
+audit is assigned to Cycle 3; whole-page overflow is **not** claimed resolved.
+
+### TI4 implementation — awaiting exact-head approval
+
+TI4 is implemented on `codex/ti4-lighter-week` from `0ce4d1e` under the approved
+[TI4 specification](docs/design/ti4-review-lighter-week.md). It replaces the
+Block Review direct deload action with an evidence-gated **Review a lighter
+week** preview, writes only the target week's `intensityLabel`, and offers exact
+Undo. The Home advisory deload card and the warning's direct current-week
+mutation are retired; the warning evidence/dismiss and the editor's manual
+deload remain. No schema or history mutation, no signed build, no tag.
+
+Local evidence after review corrections: `npm run verify` passed 3,535 Node
+tests plus typecheck, precache, workflow/theme guards and smoke; `npm run
+preflight` passed 67/67 required browser checks in 597.4 s (two bounded timeout
+retries). The target-week check now reads the real nested
+`week.lifts[day][exercise]` records and covers completed, incomplete and drafted
+rows plus session overrides and blank scaffolding. The occurrence contract
+requires explicit finishes, planned exercises and prescriptions, complete
+working sets and matching planned set counts; inferred legacy completion stays
+in TI3 reporting and never qualifies TI4, while an explicit in-progress status
+also fails; effort uses the shared validator.
+TI4 evaluates every qualifying cohort independently and then deduplicates by
+greater unrounded decline and programme order, leaving TI3's display selection
+unchanged. The extended `all-lifts` check covers zero writes on open,
+Escape/focus, stale-preview refresh, touched-week terminal Close, save failure,
+duplicate suppression, the one-label write, exact Undo, failed Undo save and
+320/200% sheet geometry. `home-today` covers the retained warning/dismiss/focus
+and the absent advisory and mutation controls; `program-preview-consistency`
+proves the saved label resolves to the same `2 × 5` in plan detail and the
+cockpit.
+
 ## UX4 outcome
 
 The design handoff merged on 5 December as `332f51c` (PR #471). The approved
@@ -239,8 +294,8 @@ is the authoritative gate; branch pushes do not duplicate it, and docs-only PRs
 skip browser/Android only through the fail-closed aggregate. Signed Android
 builds are milestone-only; the highest distributed versionCode is recorded in
 `docs/RELEASES.md`, and the next milestone must use a later commit and a higher
-versionCode. No milestone tag or GitHub Release was created by INF3. Cycle 2
-resumes with TI3 recovery at `d6e93b2`.
+versionCode. No milestone tag or GitHub Release was created by INF3. TI3 merged
+as `0ce4d1e`; TI4 is implemented and awaiting exact-head approval.
 
 ## Verification reliability handoff (INF1)
 
@@ -384,10 +439,10 @@ read shim, not a competing brief.
 | Item | State at this handoff |
 | --- | --- |
 | Repository | `mjb96/openHybrid`; public GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
-| Production baseline verified in this handoff | `6e648d698d47811f1232fcf03a7a24676b3432eb` (`6e648d6`), PR [#486](https://github.com/mjb96/openHybrid/pull/486), squash-merged 7 December Sydney from approved head `42d0bfd`; merged tree identical to the approved head. Previous product baselines: `1736c615` (TI1 closeout), `49f53f9` (TI1, PR #484), `864b088` (design handoff), `4a9b187` (IM2, PR #480), `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
-| Last product feature head | TI2 merged from `codex/ti2-one-coaching-action` (`42d0bfd`) as `6e648d6`. The signed release is versionCode 1543 / versionName 1.0.1543; production serves the merged root. TI3 is approved for implementation on a dedicated branch; TI4–TI5 are not started. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
+| Production baseline verified in this handoff | `0ce4d1e` (TI3, PR [#493](https://github.com/mjb96/openHybrid/pull/493)), squash-merged 8 December Sydney from approved head `a161533`. Previous product baselines: `6e648d6` (TI2, PR #486), `49f53f9` (TI1, PR #484), `4a9b187` (IM2, PR #480), `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
+| Last product feature head | TI3 merged from `codex/ti3-programme-block-review` (`a161533`) as `0ce4d1e`; production serves the merged root. TI4 is implemented on `codex/ti4-lighter-week` and awaiting exact-head approval; TI5 is not started. The highest distributed versionCode remains **1547** (`docs/RELEASES.md`); no signed build was created for TI3 or TI4. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
 | Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471). The Studio cycle closeout is `05be494` (PR #481). The training intelligence design handoff merged as `864b088` (PR [#482](https://github.com/mjb96/openHybrid/pull/482)), including the Monday-only Progress fixture repair (briefly isolated as #483, now closed). A docs-only follow-up carries the TI1 closeout. |
-| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `6e648d6` the root returns 200; served `sw.js` cache `openhybrid-v122-h0cf441c453a5` (SHA-256 `d4b6b422…bf7104`) with matching `index.html`, `js/home/strength-insight.js`, `css/styles.css`, `js/analytics/views/view-weekly-review.js`, `js/analytics/share-card.js` and `js/app.js`. The served `sw.js` and key module hashes match the merged staged root. |
+| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `0ce4d1e` the root returns 200; served `sw.js` cache `openhybrid-v122-h96ebbf4edb3b` matches the merged staged root. Security scan `47894483492` passed; production build `c09ef271-5663-4bcf-83ed-1b3587012730` completed. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
 | Worktree | At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
 
@@ -510,7 +565,7 @@ automatic retry and are treated as machine contention, not defects.
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
 | Deferred CI technical debt | **Fixed in INF1 (`0ee735b`, PR #488), INF2 (`39ddb13`, PR #489) and INF3 (`e6a8d492`, PR #491):** attempt-scoped shard evidence with run/attempt/head/PR-head provenance, conservative partial-cache recovery in `sw.js`, exact-token Chromium cleanup, measured timeout ceilings, one exact-head PR run, fail-closed docs-only classification and a single aggregate. INF3 makes signed builds milestone-only with APK/AAB identity checks, build-only mode and a publication lock; the installed-upgrade harness fix merged as `6ea5273`. See [Verification reliability handoff](#verification-reliability-handoff-inf1), [CI and agent workflow handoff](#ci-and-agent-workflow-handoff-inf2) and [Milestone release handoff](#milestone-release-handoff-inf3). |
-| Next UI/feature | TI1 (`49f53f9`) and TI2 (`6e648d6`) are delivered. TI3 is approved but paused until INF2–INF3 complete; TI4–TI5 remain proposed. See the [training intelligence handoff](#training-intelligence-handoff) and [Verification reliability handoff](#verification-reliability-handoff-inf1). |
+| Next UI/feature | TI1 (`49f53f9`), TI2 (`6e648d6`) and TI3 (`0ce4d1e`) are delivered. TI4 is implemented on `codex/ti4-lighter-week` and awaiting exact-head approval; TI5 remains proposed. See the [training intelligence handoff](#training-intelligence-handoff) and [Verification reliability handoff](#verification-reliability-handoff-inf1). |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 
