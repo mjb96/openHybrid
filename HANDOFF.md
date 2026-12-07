@@ -286,10 +286,10 @@ verification remains NOT RUN.
 
 ## CI and agent workflow handoff (INF2)
 
-INF2 is implemented on `codex/inf2-verification-workflow` (PR
-[#489](https://github.com/mjb96/openHybrid/pull/489)) from merged INF1
-(`0ee735b`) and the installed-upgrade harness fix (`6ea5273`). It streamlines
-the gate without removing coverage:
+INF2 merged as `39ddb13` (PR
+[#489](https://github.com/mjb96/openHybrid/pull/489)) from approved head
+`2b3be9f`; the merged tree matches. The separate installed-upgrade harness fix
+merged as `6ea5273`. It streamlines the gate without removing coverage:
 - **One full verification per pull-request head.** Branch-push triggers are
   removed and `concurrency` cancels a superseded PR run; release and manual runs
   never cancel. The exact-head PR run is authoritative.
@@ -457,7 +457,7 @@ automatic retry and are treated as machine contention, not defects.
 | Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/**closed-app rest alert**/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
-| Deferred CI technical debt | **Fixed in INF1, merged as `0ee735b` (PR #488):** attempt-scoped shard evidence with run/attempt/head/inventory provenance, conservative partial-cache recovery in `sw.js`, exact-token Chromium cleanup, and measured timeout ceilings. See [Verification reliability handoff](#verification-reliability-handoff-inf1). |
+| Deferred CI technical debt | **Fixed in INF1 (`0ee735b`, PR #488) and INF2 (`39ddb13`, PR #489):** attempt-scoped shard evidence with run/attempt/head/PR-head provenance, conservative partial-cache recovery in `sw.js`, exact-token Chromium cleanup, measured timeout ceilings, one exact-head PR run, fail-closed docs-only classification and a single aggregate. The installed-upgrade harness fix merged as `6ea5273`. See [Verification reliability handoff](#verification-reliability-handoff-inf1) and [CI and agent workflow handoff](#ci-and-agent-workflow-handoff-inf2). |
 | Next UI/feature | TI1 (`49f53f9`) and TI2 (`6e648d6`) are delivered. TI3 is approved but paused until INF2–INF3 complete; TI4–TI5 remain proposed. See the [training intelligence handoff](#training-intelligence-handoff) and [Verification reliability handoff](#verification-reliability-handoff-inf1). |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)

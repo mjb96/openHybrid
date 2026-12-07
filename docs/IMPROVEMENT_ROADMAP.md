@@ -2529,6 +2529,11 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
+- **2026-12-07 — INF2 merged: one exact-head run and a fail-closed docs-only path.**
+  - PR [#489](https://github.com/mjb96/openHybrid/pull/489) squash-merged as `39ddb13` from approved head `2b3be9f`; the merged tree matches. One PR run (7 jobs, 6 m 04 s), no branch-push duplicate; a superseded PR run and its CodeQL run were cancelled. The separate installed-upgrade harness fix merged as `6ea5273`.
+  - The aggregate recomputes the docs-only classification, requires the exact PR head in every report and fails closed on missing, stale, cancelled or misclassified evidence. 3,479 Node tests; preflight 67/67 in 535.3 s (one bounded retry); exact-head run 47770261854 with all seven jobs green.
+  - Residual: local preflight wall-clock still varies with desktop load; exact-head CI is the authority. The TI2 closeout PR is the first live docs-only demonstration.
+
 - **2026-12-07 — INF1 merged: verification reliability.**
   - PR [#488](https://github.com/mjb96/openHybrid/pull/488) squash-merged as `0ee735b` from approved head `f971c6d`; the merged tree `34698f86…` matches the approved tree. Shard reports carry run/attempt/head/inventory provenance and the aggregate selects the latest attempt; `sw.js` deletes only a positively incomplete cache and keeps complete or uninspectable caches; every browser attempt carries an exact cleanup token swept by the runner; measured ceilings are 240–300 s.
   - Evidence: `npm run verify` 3,457 Node tests; `npm run preflight` 67/67 in 444.1 s with no retries; five consecutive performance baselines; zero Playwright processes after each run. Exact-head PR and push runs [47754780119](https://github.com/mjb96/openHybrid/actions/runs/47754780119) / [47754774355](https://github.com/mjb96/openHybrid/actions/runs/47754774355) green; the aggregate validated all 67 checks exactly once.
@@ -2570,41 +2575,4 @@ are unchanged by this handoff.
   - Walked a synthetic Saturday session through nine sets, rest, receipt and exact History, then exercised Progress, Plans creation/edit, Exercise Library, Measures and Settings. Reviewed Light and Studio dark at 320/390/412px.
   - Recorded reproducible timer overlap, Light editor contrast and analytics scope friction. Saved four independent proposed specifications with design comparisons, exact copy and implementation acceptance in §26.9.
   - Owner accepted the design direction in principle and set the sequence UX4 → G5 → PL9 → IM3 → IM2. Saved the UX4/G5 boundary and the local OpenCode handoff in §26.9. Implementation and Android evidence remain to follow.
-- **2026-12-05 — APK release build blocked by a flaky upgrade assertion.**
-  - The post-merge release run never reached `build`: browser shard 2's
-    `performance-baseline` upgrade assertion timed out after an interrupted
-    install, so `verify` failed and the `build` job was skipped. The signed
-    APK/AAB then built on the next commit with the same runtime code, so this was
-    a test-timing defect, not a product or signing failure.
-  - The harness now retries the worker update check on the same bounded budget a
-    relaunching client would get, refuses to let the fixture's refusal be cached,
-    and reports the observed cache/controller state when it fails. 8/8 local runs
-    and the full gate are green.
-  - Lesson: PR verification builds `assembleDebug`; the release build (R8 +
-    signing) only runs after a fully green verify on `main`.
-  - **Verification budget:** the upgrade wait is a retry window raised from 60 s
-    (one wait) to 90 s (repeated triggers), because a real client re-checks on
-    every launch. It is not a longer per-attempt timeout.
-  - **Confirmed vs unconfirmed:** the confirmed failure point is that single
-    update request producing no activation inside the budget. Whether it was
-    rejected while the offline emulation settled, or an install stalled, cannot
-    be proven from the old log, which discarded the rejection; the harness now
-    reports the cache set, controller state and `sw.js` serve count on failure.
-  - **No coverage lost:** the repeat count (5 launches), both hydration markers,
-    cache retirement, module-release, data-integrity and blocked/interrupted
-    update assertions are unchanged; the old worker still fails the harness.
-  - **Second gate flake, same run of work:** `home-today-browser-check` was killed
-    at 180 s after reaching **416 of its 432 assertions** (its measured CI weight
-    is 151.2 s), twice. It was progressing, not hung, so it now has the same
-    bounded 300 s ceiling as the other slow checks — no assertion, retry or
-    coverage change.
-  - **Third gate flake, found while verifying:** `navigation-origins` reported
-    46/47 (also `progress/muscle` and/or `history/detail`). The crawl judged the
-    first stable location within 900 ms, but those screens are recognised by
-    content that lands just after the route, so it invented unreachable origins.
-    It now settles on the destination the tapped control declares (bounded
-    1.8 s); the 47/47 requirement and every assertion are unchanged. 8/8 local.
-  - `ACCEPTANCE_CRITERIA.md` now states done separately for PR verification,
-    production web deployment, Android APK/AAB generation and physical devices.
-
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 7 December 2026).

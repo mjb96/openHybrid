@@ -7814,3 +7814,40 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     reliability reasons.
   - Evidence: 40/40 launches and 8/8 update lifecycles green; full preflight
     green (67 checks, 496.2 s); no dependency, schema, UI or startup regression.
+
+- **2026-12-05 — APK release build blocked by a flaky upgrade assertion.**
+  - The post-merge release run never reached `build`: browser shard 2's
+    `performance-baseline` upgrade assertion timed out after an interrupted
+    install, so `verify` failed and the `build` job was skipped. The signed
+    APK/AAB then built on the next commit with the same runtime code, so this was
+    a test-timing defect, not a product or signing failure.
+  - The harness now retries the worker update check on the same bounded budget a
+    relaunching client would get, refuses to let the fixture's refusal be cached,
+    and reports the observed cache/controller state when it fails. 8/8 local runs
+    and the full gate are green.
+  - Lesson: PR verification builds `assembleDebug`; the release build (R8 +
+    signing) only runs after a fully green verify on `main`.
+  - **Verification budget:** the upgrade wait is a retry window raised from 60 s
+    (one wait) to 90 s (repeated triggers), because a real client re-checks on
+    every launch. It is not a longer per-attempt timeout.
+  - **Confirmed vs unconfirmed:** the confirmed failure point is that single
+    update request producing no activation inside the budget. Whether it was
+    rejected while the offline emulation settled, or an install stalled, cannot
+    be proven from the old log, which discarded the rejection; the harness now
+    reports the cache set, controller state and `sw.js` serve count on failure.
+  - **No coverage lost:** the repeat count (5 launches), both hydration markers,
+    cache retirement, module-release, data-integrity and blocked/interrupted
+    update assertions are unchanged; the old worker still fails the harness.
+  - **Second gate flake, same run of work:** `home-today-browser-check` was killed
+    at 180 s after reaching **416 of its 432 assertions** (its measured CI weight
+    is 151.2 s), twice. It was progressing, not hung, so it now has the same
+    bounded 300 s ceiling as the other slow checks — no assertion, retry or
+    coverage change.
+  - **Third gate flake, found while verifying:** `navigation-origins` reported
+    46/47 (also `progress/muscle` and/or `history/detail`). The crawl judged the
+    first stable location within 900 ms, but those screens are recognised by
+    content that lands just after the route, so it invented unreachable origins.
+    It now settles on the destination the tapped control declares (bounded
+    1.8 s); the 47/47 requirement and every assertion are unchanged. 8/8 local.
+  - `ACCEPTANCE_CRITERIA.md` now states done separately for PR verification,
+    production web deployment, Android APK/AAB generation and physical devices.
