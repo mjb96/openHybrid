@@ -1428,8 +1428,11 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   release. There is deliberately no shared concurrency group: GitHub can
   replace a pending run even when `cancel-in-progress` is false; duplicate
   protection is the guard, the publication lock and the atomic
-  `gh release create`. `v0.2.0` is not published until TI3–TI5 are delivered and
-  the owner explicitly creates the tag.
+  `gh release create`. The highest distributed versionCode is recorded in
+  `docs/RELEASES.md`; every distributed build-only APK must be added there, and
+  a milestone must use a later commit and higher versionCode than that ledger,
+  not merely a later GitHub Release. `v0.2.0` is not published until TI3–TI5 are
+  delivered and the owner explicitly creates the tag.
 - Imported activities: FIT files are dated from the activity's own start
   (`sessionStartTs`, `js/garmin.js`) — a session `timestamp` is the END of the activity,
   so the duration is subtracted. That timestamp is persisted as `startTs` and is the

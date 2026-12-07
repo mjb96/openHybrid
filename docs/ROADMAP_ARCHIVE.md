@@ -7851,3 +7851,8 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     1.8 s); the 47/47 requirement and every assertion are unchanged. 8/8 local.
   - `ACCEPTANCE_CRITERIA.md` now states done separately for PR verification,
     production web deployment, Android APK/AAB generation and physical devices.
+
+- **2026-12-05 — Studio athlete review and OpenCode design handoff.**
+  - Walked a synthetic Saturday session through nine sets, rest, receipt and exact History, then exercised Progress, Plans creation/edit, Exercise Library, Measures and Settings. Reviewed Light and Studio dark at 320/390/412px.
+  - Recorded reproducible timer overlap, Light editor contrast and analytics scope friction. Saved four independent proposed specifications with design comparisons, exact copy and implementation acceptance in §26.9.
+  - Owner accepted the design direction in principle and set the sequence UX4 → G5 → PL9 → IM3 → IM2. Saved the UX4/G5 boundary and the local OpenCode handoff in §26.9. Implementation and Android evidence remain to follow.

@@ -34,9 +34,9 @@ TI1 merged as `49f53f9` (PR [#484](https://github.com/mjb96/openHybrid/pull/484)
 and its closeout merged as `1736c615` (PR [#485](https://github.com/mjb96/openHybrid/pull/485)).
 TI2 was approved after TI1 closeout and merged as `6e648d6` (PR
 [#486](https://github.com/mjb96/openHybrid/pull/486)) from approved head
-`42d0bfd`; it is released and production-verified. TI3 is approved for
-implementation on a dedicated branch; TI4–TI5 remain **proposed** and require
-their own authorization. See the
+`42d0bfd`; it is released and production-verified. TI3 is approved; its
+implementation is preserved at `d6e93b2` and is being recovered onto current
+main. TI4–TI5 remain **proposed** and require their own authorization. See the
 [design review](docs/design/training-intelligence-review.md), [shared contract](docs/design/training-intelligence-contract.md),
 [TI1 specification](docs/design/ti1-explain-next-session-target.md),
 [TI2 specification](docs/design/ti2-one-coaching-action.md),
@@ -231,6 +231,17 @@ shard-artifact issue were fixed in INF1, merged as `0ee735b` (PR
 [#488](https://github.com/mjb96/openHybrid/pull/488)); §5 records the measured
 fixes.
 
+## Infrastructure optimisation cycle (INF1–INF3) — delivered
+
+INF1 (`0ee735b`), the installed-upgrade harness fix (`6ea5273`), INF2
+(`39ddb13`) and INF3 (`e6a8d492`) are merged and verified. The exact-head PR run
+is the authoritative gate; branch pushes do not duplicate it, and docs-only PRs
+skip browser/Android only through the fail-closed aggregate. Signed Android
+builds are milestone-only; the highest distributed versionCode is recorded in
+`docs/RELEASES.md`, and the next milestone must use a later commit and a higher
+versionCode. No milestone tag or GitHub Release was created by INF3. Cycle 2
+resumes with TI3 recovery at `d6e93b2`.
+
 ## Verification reliability handoff (INF1)
 
 On 7 December the owner paused TI3–TI5 and put verification reliability first.
@@ -320,9 +331,11 @@ merged as `6ea5273`. It streamlines the gate without removing coverage:
 
 ## Milestone release handoff (INF3)
 
-INF3 is implemented on `codex/inf3-milestone-releases`. It changes the Android
-distribution path only; the shared web app and continuous PWA deployment are
-unchanged:
+INF3 merged as `e6a8d492` (PR
+[#491](https://github.com/mjb96/openHybrid/pull/491)) from approved head
+`01df934`; the merged tree matches. The merge triggered only Security scanning,
+with no automatic signed Android build. It changes the Android distribution path
+only; the shared web app and continuous PWA deployment are unchanged:
 - **No automatic signed builds.** `release-aab.yml` no longer runs on a `main`
   push. It runs for an annotated `vMAJOR.MINOR.PATCH` tag on `main`, or a manual
   dispatch on that tag. No workflow creates a tag.
@@ -352,7 +365,10 @@ unchanged:
   never replaced.
 - **Publication gate.** `v0.2.0` is **not tagged or published**. The owner tags
   after TI3–TI5 and explicit publication approval; the tag message is the
-  release notes.
+  release notes. The highest distributed versionCode (1547) is recorded in
+  `docs/RELEASES.md`; every distributed build-only APK must be added there, and
+  a milestone must use a later commit and higher versionCode than that ledger,
+  not merely a later GitHub Release.
 
 ## 1. Read before implementing
 
@@ -493,7 +509,7 @@ automatic retry and are treated as machine contention, not defects.
 | Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/**closed-app rest alert**/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
-| Deferred CI technical debt | **Fixed in INF1 (`0ee735b`, PR #488) and INF2 (`39ddb13`, PR #489):** attempt-scoped shard evidence with run/attempt/head/PR-head provenance, conservative partial-cache recovery in `sw.js`, exact-token Chromium cleanup, measured timeout ceilings, one exact-head PR run, fail-closed docs-only classification and a single aggregate. The installed-upgrade harness fix merged as `6ea5273`. See [Verification reliability handoff](#verification-reliability-handoff-inf1) and [CI and agent workflow handoff](#ci-and-agent-workflow-handoff-inf2). |
+| Deferred CI technical debt | **Fixed in INF1 (`0ee735b`, PR #488), INF2 (`39ddb13`, PR #489) and INF3 (`e6a8d492`, PR #491):** attempt-scoped shard evidence with run/attempt/head/PR-head provenance, conservative partial-cache recovery in `sw.js`, exact-token Chromium cleanup, measured timeout ceilings, one exact-head PR run, fail-closed docs-only classification and a single aggregate. INF3 makes signed builds milestone-only with APK/AAB identity checks, build-only mode and a publication lock; the installed-upgrade harness fix merged as `6ea5273`. See [Verification reliability handoff](#verification-reliability-handoff-inf1), [CI and agent workflow handoff](#ci-and-agent-workflow-handoff-inf2) and [Milestone release handoff](#milestone-release-handoff-inf3). |
 | Next UI/feature | TI1 (`49f53f9`) and TI2 (`6e648d6`) are delivered. TI3 is approved but paused until INF2–INF3 complete; TI4–TI5 remain proposed. See the [training intelligence handoff](#training-intelligence-handoff) and [Verification reliability handoff](#verification-reliability-handoff-inf1). |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
