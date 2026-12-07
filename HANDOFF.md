@@ -30,10 +30,14 @@ On 7 December 2026 the product owner accepted the training intelligence
 direction and **TI1 → TI2 → TI3 → TI4 → TI5** in principle, approved TI1's
 scope and implementation, and approved the design handoff. The design package
 merged as `864b088` (PR [#482](https://github.com/mjb96/openHybrid/pull/482));
-TI1 merged as `49f53f9` (PR [#484](https://github.com/mjb96/openHybrid/pull/484)).
-TI2–TI5 remain **proposed** and require their own authorization. See the
+TI1 merged as `49f53f9` (PR [#484](https://github.com/mjb96/openHybrid/pull/484))
+and its closeout merged as `1736c615` (PR [#485](https://github.com/mjb96/openHybrid/pull/485)).
+TI2 was then approved and is implemented on
+`codex/ti2-one-coaching-action` from `1736c615`, awaiting owner review/merge;
+TI3–TI5 remain **proposed** and require their own authorization. See the
 [design review](docs/design/training-intelligence-review.md), [shared contract](docs/design/training-intelligence-contract.md),
-[TI1 specification](docs/design/ti1-explain-next-session-target.md) and
+[TI1 specification](docs/design/ti1-explain-next-session-target.md),
+[TI2 specification](docs/design/ti2-one-coaching-action.md) and
 [canonical sequence](docs/IMPROVEMENT_ROADMAP.md#training-intelligence-design-and-handoff).
 
 ### TI1 implementation — delivered
@@ -90,6 +94,44 @@ the current active plate inventory is used. Unsupported or changed barbell
 evidence suppresses the increase rather than falling back to a generic rule.
 The historical receipt projection uses the plan target and moved schedule
 available when reopened; later workouts are cut off at the described session.
+G5 physical-device verification and the deferred CI infrastructure debt remain
+unchanged.
+
+### TI2 implementation — awaiting review/merge
+
+TI2 is approved and implemented on `codex/ti2-one-coaching-action` from
+`1736c615`. It is **not merged and not released**. `js/home/strength-insight.js`
+is the pure selection owner for the approved order: planned deload → return
+after >21 local days → missed planned strength sessions (prior 14 days ending
+yesterday, at least three opportunities/two misses/half missed) → repeated
+effort near failure (two latest finished comparable performances in 21 days,
+each with at least two explicit ratings and half of working sets rated, at least
+half of those rated at ≤1 RIR in each) → repeated rep misses from TI1's engine
+evidence. One-offs, imports, runs/walks on a strength day and ambiguous or
+conflicting schedules do not satisfy it. Home and the live Week review share the
+copy and one exact route; historical weeks stay observational, safety warnings
+keep their owner, and Back restores the invoking row/focus. No schema,
+dependency, network, permission or programme write is part of TI2.
+
+Evidence: focused coverage in `tests/home_strength_insight.test.js`,
+`tests/weekly_review.test.js`, `tests/intensity_mix.test.js`,
+`tests/progress_share_card.test.js` and `tests/weekly_review_view.test.js`;
+extended real-browser checks in `scripts/home-today-browser-check.mjs` and
+`scripts/progress-hub-browser-check.mjs`; rendered matrix at
+[docs/screenshots/ti2-one-coaching-action](docs/screenshots/ti2-one-coaching-action/README.md).
+Local `npm run verify` is green (all Node tests, typecheck, precache, guards,
+smoke); `npm run preflight` is green at 67/67 required browser checks in 792.6 s
+at concurrency 3. Four unrelated checks (`theme-visibility`, `customize`,
+`module-toggles`, `program-preview-consistency`) each timed out once under the
+concurrent load and passed on the automatic retry; all four were rerun
+individually and passed without a retry. Exact-head CI and owner merge approval
+are still pending.
+
+The approved specification says the Home card sits "before Quick actions"; the
+established Home hierarchy contract and browser check place advice after Today
+and the quick actions. TI2 keeps the existing location and flags the
+contradiction rather than changing the Home decision order silently.
+
 G5 physical-device verification and the deferred CI infrastructure debt remain
 unchanged.
 
@@ -178,7 +220,7 @@ read shim, not a competing brief.
 | --- | --- |
 | Repository | `mjb96/openHybrid`; public GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
 | Production baseline verified in this handoff | `49f53f93a7bcc47be2241ee57621ae5bf1748531` (`49f53f9`), PR [#484](https://github.com/mjb96/openHybrid/pull/484), squash-merged 7 December Sydney from approved head `f835824`. Previous product baseline: `864b088` (design handoff), `4a9b187` (IM2, PR #480), `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
-| Last product feature head | TI1 merged from `codex/ti1-explain-next-target` (`f835824`) as `49f53f9`. The signed release is versionCode 1541 / versionName 1.0.1541; production serves the merged root. No later product slice is authorized; TI2–TI5 are not started. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
+| Last product feature head | TI1 merged from `codex/ti1-explain-next-target` (`f835824`) as `49f53f9`; closeout merged as `1736c615`. The signed release is versionCode 1541 / versionName 1.0.1541; production serves the merged root. TI2 is implemented on `codex/ti2-one-coaching-action` from `1736c615`, awaiting owner review/merge; TI3–TI5 are not started. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
 | Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471). The Studio cycle closeout is `05be494` (PR #481). The training intelligence design handoff merged as `864b088` (PR [#482](https://github.com/mjb96/openHybrid/pull/482)), including the Monday-only Progress fixture repair (briefly isolated as #483, now closed). A docs-only follow-up carries the TI1 closeout. |
 | Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `49f53f9` the root returns 200; served `sw.js` cache `openhybrid-v122-ha65a1a060d79` (SHA-256 `dee63b9e…98d4`) with matching `js/engine.js`, `js/session-recap.js`, `js/workout.js`, `css/styles.css` and `index.html`. The served `sw.js` and key module hashes match the merged staged root. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
