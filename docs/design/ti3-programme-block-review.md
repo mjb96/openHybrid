@@ -1,6 +1,6 @@
 # TI3 Programme block review
 
-**PROPOSED pending owner approval · 6 December 2026 · Product baseline `4a9b187`.** Product owner approval, OpenCode implementation, Codex review. Lineage [H5 Block Review](../IMPROVEMENT_ROADMAP.md#181-strength-progression-coaching-h5).
+**APPROVED 7 December 2026 · implementation on `codex/ti3-programme-block-review` awaiting review/merge · Product baseline `6e648d6`.** Owner-approved scope; OpenCode implementation and Codex review. Lineage [H5 Block Review](../IMPROVEMENT_ROADMAP.md#181-strength-progression-coaching-h5).
 
 ## Objective and scope
 

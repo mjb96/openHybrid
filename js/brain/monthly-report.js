@@ -5,7 +5,7 @@
 // The Training Report has two shapes: the current CALENDAR month (its headline
 // surface) and trailing rollups (4 weeks / 12 months). Both share one assembly
 // path: totals + an elapsed-matched prior window, average Hybrid Score and its
-// direction, fitness (CTL) trend, consistency, and the top projection. Pure;
+// direction, fitness (CTL) trend, and the top projection. Pure;
 // reportToText() renders share/notification copy.
 // =============================================================================
 import { plural } from '../util.js';
@@ -74,7 +74,7 @@ function windowLabel(span) {
  * (28-day/12-month) and calendar-month reports use this, so their stats,
  * comparisons and share copy cannot drift.
  */
-function assembleReport({ cur, prev, window, avgScore, prevAvgScore, ctl, ctlTrend, consistency, projection }) {
+function assembleReport({ cur, prev, window, avgScore, prevAvgScore, ctl, ctlTrend, projection }) {
   return {
     hasData: cur.sessions > 0 || avgScore !== null,
     window,
@@ -90,7 +90,6 @@ function assembleReport({ cur, prev, window, avgScore, prevAvgScore, ctl, ctlTre
       delta: (avgScore !== null && prevAvgScore !== null) ? avgScore - prevAvgScore : null,
     },
     fitness: { ctl: Math.round(ctl || 0), trend: ctlTrend },
-    consistency,
     projection,
   };
 }
@@ -134,7 +133,6 @@ export function buildPeriodReport(state, days, program, { windowDays = 28, now =
     prevAvgScore,
     ctl: model.load?.ctl,
     ctlTrend: ctlTrendOf(model),
-    consistency: model.goal?.avgConsistency || 0,
     projection: topPredictionLine(pred, state?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg'),
   });
 }
@@ -186,7 +184,6 @@ export function buildCalendarMonthReport(state, days, program, now = new Date())
     prevAvgScore,
     ctl: model.load?.ctl,
     ctlTrend: ctlTrendOf(model),
-    consistency: model.goal?.avgConsistency || 0,
     projection: topPredictionLine(pred, state?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg'),
   });
 }

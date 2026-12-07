@@ -74,10 +74,6 @@ export function renderMonthlyReport(getState, getDays, getProgram) {
       <span class="wrev-label">Fitness (CTL ${r.fitness.ctl})</span>
       <span class="wrev-arc"><b>${trendWord}</b></span>
     </article>
-    <article class="card-dark p-3 mb-3 flex-between">
-      <span class="wrev-label">Avg plan adherence</span>
-      <span class="wrev-arc"><b>${r.consistency}%</b></span>
-    </article>
     ${r.projection ? `<article class="card-dark p-3 mb-3" style="border-left:3px solid var(--color-green);">
       <div style="font-weight:800;color:var(--color-green);font-size:0.68rem;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">Looking ahead</div>
       <p style="color:var(--text-secondary);font-size:0.84rem;line-height:1.5;margin:0;">${r.projection}</p>

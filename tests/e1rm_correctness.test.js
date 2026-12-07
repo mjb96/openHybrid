@@ -25,6 +25,7 @@ import assert from 'node:assert/strict';
 import {
   estimatedE1rm, estimatedE1rmForSet, isE1rmEligible, isE1rmExercise,
   isE1rmPr, E1RM_PR_EPSILON, MAX_E1RM_REPS,
+  medianEstimate, classifyEstimateChange, ESTIMATE_SIMILAR_ABS_KG, ESTIMATE_SIMILAR_PCT,
 } from '../js/strength/e1rm.js';
 import { computeExercisePRs } from '../js/engine.js';
 import { exerciseLoggerHistory, exercisePerformanceHistory } from '../js/workout/exercise-history.js';
@@ -423,4 +424,25 @@ test('an undated legacy session still contributes to the all-time max', () => {
   const stats = computeExercisePRs(state, state.exerciseStats);
   assert.equal(Math.round(stats.back_squat.allTimeMax), Math.round(estimatedE1rm(160, 3)));
   assert.deepEqual(exercisePerformanceHistory(state, 'Back Squat'), [], 'but it is never given an invented date');
+});
+
+test('the shared comparison reducer uses per-date medians and a 1 kg / 3% band', () => {
+  assert.equal(medianEstimate([100, 100, 200]), 100, 'a lone high day cannot move the median');
+  assert.equal(medianEstimate([90, 94]), 92);
+  assert.equal(medianEstimate([]), null);
+  assert.equal(medianEstimate([Number.NaN, 'bad']), null);
+
+  const higher = classifyEstimateChange([90, 94], [96, 98]);
+  assert.equal(higher.earlierMedian, 92);
+  assert.equal(higher.laterMedian, 97);
+  assert.equal(higher.direction, 'higher');
+  assert.ok(Math.abs(higher.threshold - 2.76) < 1e-9);
+  assert.equal(higher.threshold, Math.max(ESTIMATE_SIMILAR_ABS_KG, 92 * ESTIMATE_SIMILAR_PCT));
+
+  const similar = classifyEstimateChange([120, 121], [119, 120]);
+  assert.equal(similar.direction, 'similar');
+  assert.ok(Math.abs(similar.threshold - 3.615) < 1e-9);
+
+  assert.equal(classifyEstimateChange([100], [100]).direction, 'similar');
+  assert.equal(classifyEstimateChange([100], []), null);
 });

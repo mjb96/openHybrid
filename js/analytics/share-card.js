@@ -188,7 +188,6 @@ export function monthlyReportShareRows(report, state) {
     { label: 'Run', value: shareDistance(report.totals.distanceKm, distUnit), note: report.window.comparisonLabel ? `vs ${report.window.comparisonLabel}` : '' },
     { label: 'Avg score', value: report.hybridScore.avg == null ? '—' : String(report.hybridScore.avg), note: scoreNote },
     { label: 'Fitness', value: `CTL ${report.fitness.ctl}`, note: report.fitness.trend },
-    { label: 'Adherence', value: `${report.consistency}%`, note: 'average plan adherence' },
   ];
 }
 

@@ -67,7 +67,7 @@ test('monthly report rows are the figures the Training Report screen shows', () 
   const report = buildCalendarMonthReport(state, days, null, new Date('2026-07-02T12:00:00+10:00'));
   const rows = monthlyReportShareRows(report, state);
   assert.deepEqual(rows.map((row) => row.label), [
-    'Sessions', 'Lifted', 'Run', 'Avg score', 'Fitness', 'Adherence',
+    'Sessions', 'Lifted', 'Run', 'Avg score', 'Fitness',
   ]);
   assert.equal(rows[0].value, '1');
   assert.equal(rows[0].note, '1 active day');
@@ -75,7 +75,7 @@ test('monthly report rows are the figures the Training Report screen shows', () 
   assert.equal(rows[2].value, '0 km');
   assert.equal(rows[3].value, '—');
   assert.equal(rows[4].value, 'CTL 0');
-  assert.equal(rows[5].value, '0%');
+  assert.equal(rows.length, 5, 'the ambiguous average-adherence row is gone');
 });
 
 test('year review rows are the same annual totals the Year in Review prints', () => {

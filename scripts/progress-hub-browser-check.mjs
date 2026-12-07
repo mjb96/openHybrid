@@ -171,6 +171,79 @@ function coachingFixture(theme = 'dark') {
   };
 }
 
+// TI3: a complete four-week schedule with seven of twelve planned strength
+// sessions logged. Every saved session completed its saved scope; one run and
+// one unrelated one-off remain recorded work without satisfying the plan.
+function blockReviewFixture(theme = 'light') {
+  const program = {
+    id: 'block_ti3', name: 'TI3 Block Test', totalWeeks: 8,
+    days: {
+      mon: { title: 'Upper', lifts: ['Bench Press', 'Back Squat', 'Barbell Row'], runs: 'Rest', desc: 'Upper strength' },
+      tue: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+      wed: { title: 'Lower', lifts: ['Leg Press'], runs: 'Rest', desc: 'Lower strength' },
+      thu: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+      fri: { title: 'Upper', lifts: ['Standing OHP'], runs: 'Rest', desc: 'Upper strength' },
+      sat: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+      sun: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+    },
+    weeklyVolModifiers: Object.fromEntries(Array.from({ length: 8 }, (_, index) => [
+      String(index + 1), { sets: 4, reps: 5, intensityLabel: 'Working Sets' },
+    ])),
+  };
+  const monDates = ['2026-10-26', '2026-11-02', '2026-11-09', '2026-11-16'];
+  const wedDates = ['2026-10-28', '2026-11-04', '2026-11-11', '2026-11-18'];
+  const bench = [90, 94, 96, 98];
+  const squat = [120, 121, 119, 120];
+  const row = [60, 62, 64, 66];
+  const ohp = [40, 42, 44, 46];
+  const weeks = {};
+  monDates.forEach((date, index) => {
+    const n = String(index + 1);
+    const lifts = {
+      'Bench Press': [set(bench[index], 1, { tr: '1' })],
+      'Back Squat': [set(squat[index], 1, { tr: '1' })],
+      'Barbell Row': [set(row[index], 1, { tr: '1' })],
+      'Standing OHP': [set(ohp[index], 1, { tr: '1' })],
+    };
+    const wedLogged = index !== 2;
+    weeks[n] = {
+      activationId: 'act_block', programId: 'block_ti3',
+      dates: { mon: date, ...(wedLogged ? { wed: wedDates[index] } : {}) },
+      lifts: { mon: lifts, ...(wedLogged ? { wed: { 'Leg Press': [set(100 + index, 5, { tr: '5' })] } } : {}) },
+      sessionStatus: { mon: 'finished', ...(wedLogged ? { wed: 'finished' } : {}) },
+      sessionSummary: {
+        mon: { plannedSets: 4, completedSets: 4, finishedAt: `${date}T10:00:00Z` },
+        ...(wedLogged ? { wed: { plannedSets: 1, completedSets: 1, finishedAt: `${wedDates[index]}T10:00:00Z` } } : {}),
+      },
+      runs: {}, runSessions: {}, gymStats: {}, liftMeta: {}, notes: {}, bodyWeight: {},
+    };
+  });
+  weeks['1'].runSessions = { fri: [{ sessionId: 'block-run-fri', localDate: '2026-10-30', type: 'run', dist: '5', time: '25:00', source: 'gps' }] };
+  weeks['block-oneoff'] = {
+    activationId: 'act_block', programId: 'block_ti3',
+    dates: { wed: '2026-11-11' },
+    lifts: { wed: { 'Leg Press': [set(100, 5), set(100, 5), set(100, 5), set(100, 5)] } },
+    sessionStatus: { wed: 'finished' }, sessionSummary: {},
+    sessionId: 'block-oneoff', sessionKind: 'empty',
+    runs: {}, runSessions: {}, gymStats: {}, liftMeta: {}, notes: {}, bodyWeight: {},
+  };
+  return {
+    schemaVersion: 5, currentWeek: '5', weekStartedAt: '2026-11-23',
+    activeProgramId: 'block_ti3', activeActivationId: 'act_block',
+    activations: [{ id: 'act_block', programId: 'block_ti3', startWeek: 1, startedAt: '2026-10-26T09:00:00Z', status: 'active' }],
+    settings: {
+      name: 'Block Athlete', theme, weightUnit: 'kg', distanceUnit: 'km',
+      weekStartDay: 'mon', onboardingComplete: true,
+      fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',
+    },
+    customPrograms: [program],
+    weeks,
+    loadMetrics: { atl: 0, ctl: 0 }, hybridScore: { history: [], xp: 0 },
+    programLibrary: { bookmarks: [], completions: [], recentlyViewed: [], personalRatings: {}, activeFilters: {} },
+    bodyWeightLog: [], bodyMeasurements: [], wellnessLog: [],
+  };
+}
+
 // A 50-character unbroken custom exercise name. Athlete data must wrap, never
 // widen the page; the seasonal contexts assert that at 320 and 412.
 const LONG_EXERCISE = 'CableCrossoverVariationWithExtremeGripAndRangeXYZQ';
@@ -885,7 +958,10 @@ try {
     if (blockReview.heading !== 'Block Review') failures.push(`${width}px: the Month tab has no block review heading`);
     if (!blockReview.present) failures.push(`${width}px: the block review did not render`);
     if (!blockReview.text.includes(BLOCK_RANGE)) failures.push(`${width}px: the block review window is wrong (${blockReview.text.slice(0, 90)})`);
-    if (!/3 strength sessions/.test(blockReview.text)) failures.push(`${width}px: the block review does not count the completed block (${blockReview.text.slice(0, 90)})`);
+    if (!/3 strength workouts/.test(blockReview.text)) failures.push(`${width}px: the block review does not count the completed block (${blockReview.text.slice(0, 90)})`);
+    if (/Avg plan adherence/i.test(await page.$eval('#monthlyReportContainer', (el) => el.textContent || ''))) {
+      failures.push(`${width}px: the calendar report still claims an average plan adherence`);
+    }
     const reviewStats = await page.$eval('#analytics-weekly-review', (section) => ({
       rows: section.querySelectorAll('#analyticsTimelineTableBody tr').length,
       firstRow: section.querySelector('#analyticsTimelineTableBody tr')?.textContent?.trim() || '',
@@ -1766,6 +1842,250 @@ try {
     if (fit.linkHeight < 44) failures.push(`${label}: link target is ${fit.linkHeight}px`);
     if (fit.clipped.length) failures.push(`${label}: clipped text (${fit.clipped.join(', ')})`);
     if (fit.overflow) failures.push(`${label}: horizontal overflow`);
+    await context.close();
+  }
+
+  // ---- TI3: programme block review ----------------------------------------
+  {
+    const context = await createBrowserContext(browser, {
+      viewport: { width: 390, height: 900 }, timezoneId: TZ, colorScheme: 'light',
+    });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value),
+      [STORAGE_KEY, JSON.stringify(blockReviewFixture('light'))]);
+    await context.addInitScript(pinClock, Date.parse('2026-11-25T09:00:00+11:00'));
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await openHub(page);
+    await page.waitForSelector('#analytics-hub.active .pg-band', { timeout: 4000 });
+    await page.click('.pg-reviews__seg[data-context="weekly-review"]');
+    await page.waitForSelector('#analytics-weekly-review.active', { timeout: 4000 });
+    await page.click('#analytics-weekly-review [data-an-tab="month"]');
+    await page.waitForSelector('#blockReviewContainer .pg-block', { timeout: 4000 });
+    await page.waitForTimeout(350);
+    const block = await page.evaluate(() => {
+      const host = document.getElementById('blockReviewContainer');
+      const text = host?.textContent?.replace(/\s+/g, ' ').trim() || '';
+      return {
+        title: host?.querySelector('.pg-block__title')?.textContent?.trim() || '',
+        range: host?.querySelector('.pg-block__range')?.textContent?.trim() || '',
+        plan: host?.querySelector('.pg-block__plan')?.textContent?.trim() || '',
+        planned: host?.querySelector('#blockPlannedTitle')?.parentElement?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        sets: host?.querySelector('#blockSetsTitle')?.parentElement?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        comparisons: host?.querySelectorAll('.pg-block__compare').length || 0,
+        showAll: !!host?.querySelector('#blockAllComparisonsDetails'),
+        statusPill: host?.querySelectorAll('.pg-block__status').length || 0,
+        adherence: /Avg plan adherence/i.test(text),
+        planLink: host?.querySelector('#blockPlanLink')?.getAttribute('data-week') || '',
+        planHeight: host?.querySelector('#blockPlanLink')?.getBoundingClientRect().height || 0,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    console.log('TI3 block review:', JSON.stringify({ ...block, planned: block.planned.slice(0, 180), sets: block.sets.slice(0, 180) }));
+    if (block.title !== 'Block Review') failures.push(`TI3 block: title is "${block.title}"`);
+    if (!block.range.includes('4 completed calendar weeks')) failures.push(`TI3 block: range is "${block.range}"`);
+    if (!block.plan.includes('TI3 Block Test') || !block.plan.includes('Current activation')) failures.push(`TI3 block: plan line is "${block.plan}"`);
+    if (!block.planned.includes('7 of 12') || !block.planned.includes('7 finished') || !block.planned.includes('5 with no strength logged')) {
+      failures.push(`TI3 block: planned attendance is wrong (${block.planned})`);
+    }
+    if (!block.sets.includes('19 of 19') || !block.sets.includes('7 saved workouts')) failures.push(`TI3 block: set targets are wrong (${block.sets})`);
+    if (!block.sets.includes('23 working sets across 8 strength workouts')) failures.push(`TI3 block: all-strength line is wrong (${block.sets})`);
+    if (!block.sets.includes('Includes strength workouts outside this plan')) failures.push('TI3 block: outside-plan scope is not disclosed');
+    if (block.comparisons !== 4 || !block.showAll) failures.push(`TI3 block: comparison expansion is wrong (${block.comparisons}/${block.showAll})`);
+    if (block.statusPill !== 0) failures.push('TI3 block: the old status pill is still present');
+    if (block.adherence) failures.push('TI3 block: the calendar report still shows average adherence');
+    if (block.planLink !== '5' || block.planHeight < 44) failures.push(`TI3 block: plan link is wrong (${block.planLink}/${block.planHeight})`);
+    if (block.overflow) failures.push('TI3 block: 390px has horizontal overflow');
+
+    // Passive expansion and refresh write nothing.
+    const before = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+    await page.click('#blockScheduledDetails summary');
+    await page.click('#blockCompareDetails-0 summary');
+    await page.waitForTimeout(300);
+    const after = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+    if (before !== after) failures.push('TI3 block: expanding evidence wrote stored state');
+
+    const rowTop = await page.locator('#blockSession-0').evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+    await page.evaluate((top) => window.scrollTo(0, Math.max(0, top - 120)), rowTop);
+    await page.waitForTimeout(100);
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    await page.click('#blockSession-0');
+    await page.waitForSelector('#activitiesScreen', { state: 'visible', timeout: 4000 });
+    await page.locator('#activitiesBack').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#analytics-weekly-review.active', { timeout: 4000 });
+    await page.waitForTimeout(350);
+    const back = await page.evaluate(() => ({
+      tab: document.querySelector('.view-container.active')?.id || '',
+      focus: document.activeElement?.id || '',
+      details: !!document.querySelector('#blockScheduledDetails')?.open,
+      scroll: window.scrollY,
+      block: !!document.querySelector('#blockReviewContainer .pg-block'),
+    }));
+    if (back.tab !== 'view-analytics' || back.focus !== 'blockSession-0' || !back.details || !back.block) {
+      failures.push(`TI3 block: Back from History lost Month/focus/details (${JSON.stringify(back)})`);
+    }
+    if (Math.abs(back.scroll - scrollBefore) > 12) failures.push(`TI3 block: Back lost Month scroll (${back.scroll} vs ${scrollBefore})`);
+
+    await page.locator('#blockCompareDetails-0').evaluate((el) => { el.open = true; });
+    await page.waitForTimeout(100);
+    await page.click('#blockCompare-0-Earlier-0');
+    await page.waitForSelector('#activitiesScreen', { state: 'visible', timeout: 4000 });
+    await page.locator('#activitiesBack').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(350);
+    const compareBack = await page.evaluate(() => ({
+      focus: document.activeElement?.id || '',
+      details: !!document.querySelector('#blockCompareDetails-0')?.open,
+    }));
+    if (compareBack.focus !== 'blockCompare-0-Earlier-0' || !compareBack.details) {
+      failures.push(`TI3 block: Back from comparison evidence lost the disclosure (${JSON.stringify(compareBack)})`);
+    }
+
+    await page.click('#blockPlanLink');
+    await page.waitForSelector('#programDetailScreen', { state: 'visible', timeout: 4000 });
+    const plan = await page.evaluate(() => ({
+      tab: document.querySelector('.view-container.active')?.id || '',
+      text: document.getElementById('programDetailContent')?.textContent?.replace(/\s+/g, ' ') || '',
+    }));
+    if (plan.tab !== 'view-program' || !/Week 5 of 8/.test(plan.text)) failures.push(`TI3 block: plan route did not open Week 5 (${plan.tab})`);
+    await page.locator('.detail-back-btn').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#analytics-weekly-review.active', { timeout: 4000 });
+    await page.waitForTimeout(350);
+    const planBack = await page.evaluate(() => ({
+      focus: document.activeElement?.id || '',
+      month: document.querySelector('#analytics-weekly-review [data-an-tab="month"]')?.getAttribute('aria-pressed') === 'true',
+      block: !!document.querySelector('#blockReviewContainer .pg-block'),
+    }));
+    if (planBack.focus !== 'blockPlanLink' || !planBack.month || !planBack.block) {
+      failures.push(`TI3 block: Back from plan lost Month/focus (${JSON.stringify(planBack)})`);
+    }
+
+    // Expansion is real, and the Week tab round-trip leaves one Month review.
+    const afterPlan = await page.evaluate(() => ({
+      month: document.querySelector('#analytics-weekly-review [data-an-tab="month"]')?.getAttribute('aria-pressed') === 'true',
+      all: !!document.querySelector('#blockAllComparisonsDetails'),
+      comparisons: document.querySelectorAll('.pg-block__compare').length,
+      block: !!document.querySelector('#blockReviewContainer .pg-block'),
+    }));
+    console.log('TI3 after plan back:', JSON.stringify(afterPlan));
+    if (!afterPlan.all) {
+      failures.push(`TI3 block: Show all comparable lifts is missing after plan Back (${JSON.stringify(afterPlan)})`);
+    } else {
+      await page.click('#blockAllComparisonsDetails summary');
+      const comparisonCount = await page.locator('.pg-block__compare').count();
+      if (comparisonCount !== 4) failures.push(`TI3 block: Show all comparable lifts rendered ${comparisonCount} rows`);
+      await page.locator('#blockCompareDetails-3').evaluate((el) => { el.open = true; });
+      await page.waitForTimeout(100);
+      await page.click('#blockCompare-3-Earlier-0');
+      await page.waitForSelector('#activitiesScreen', { state: 'visible', timeout: 4000 });
+      await page.locator('#activitiesBack').focus();
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(350);
+      const nestedBack = await page.evaluate(() => ({
+        focus: document.activeElement?.id || '',
+        inner: !!document.querySelector('#blockCompareDetails-3')?.open,
+        outer: !!document.querySelector('#blockAllComparisonsDetails')?.open,
+      }));
+      if (nestedBack.focus !== 'blockCompare-3-Earlier-0' || !nestedBack.inner || !nestedBack.outer) {
+        failures.push(`TI3 block: nested comparison Back lost its disclosure (${JSON.stringify(nestedBack)})`);
+      }
+    }
+    await page.click('#analytics-weekly-review [data-an-tab="week"]');
+    await page.waitForTimeout(250);
+    await page.click('#analytics-weekly-review [data-an-tab="month"]');
+    await page.waitForTimeout(250);
+    if (await page.locator('#blockReviewContainer .pg-block').count() !== 1) failures.push('TI3 block: Month round-trip duplicated the review');
+    if (errors.length) failures.push(`TI3 block: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // 320px at 200% text, imperial units: the evidence table and links must wrap.
+  {
+    const seed = blockReviewFixture('dark');
+    seed.settings.weightUnit = 'lbs';
+    const context = await createBrowserContext(browser, {
+      viewport: { width: 320, height: 1200 }, timezoneId: TZ, colorScheme: 'dark',
+    });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(seed)]);
+    await context.addInitScript(pinClock, Date.parse('2026-11-25T09:00:00+11:00'));
+    const page = await context.newPage();
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await openHub(page);
+    await page.waitForSelector('#analytics-hub.active .pg-band', { timeout: 4000 });
+    await page.click('.pg-reviews__seg[data-context="weekly-review"]');
+    await page.waitForSelector('#analytics-weekly-review.active', { timeout: 4000 });
+    await page.click('#analytics-weekly-review [data-an-tab="month"]');
+    await page.waitForSelector('#blockReviewContainer .pg-block', { timeout: 4000 });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.locator('#blockCompareDetails-0').evaluate((el) => { el.open = true; });
+    await page.waitForTimeout(300);
+    const fit = await page.evaluate(() => {
+      const host = document.getElementById('blockReviewContainer');
+      const summary = host?.querySelector('#blockScheduledDetails summary');
+      const table = host?.querySelector('#blockCompareDetails-0 .pg-block__table');
+      const link = host?.querySelector('#blockPlanLink');
+      const count = host?.querySelector('.pg-block__count');
+      return {
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        summaryHeight: summary?.getBoundingClientRect().height || 0,
+        linkHeight: link?.getBoundingClientRect().height || 0,
+        tableOverflow: table ? table.scrollWidth > table.clientWidth + 1 : false,
+        countOverflow: count ? count.scrollWidth > count.clientWidth + 1 : false,
+        lbs: /lbs estimated 1RM/.test(host?.textContent || ''),
+      };
+    });
+    if (fit.overflow) failures.push('TI3 block 320/200%: horizontal overflow');
+    if (fit.summaryHeight < 44 || fit.linkHeight < 44) failures.push(`TI3 block 320/200%: action targets are ${fit.summaryHeight}/${fit.linkHeight}`);
+    if (fit.tableOverflow) failures.push('TI3 block 320/200%: evidence table overflows');
+    if (fit.countOverflow) failures.push('TI3 block 320/200%: attendance count is clipped');
+    if (!fit.lbs) failures.push('TI3 block 320/200%: imperial comparison copy missing');
+    await context.close();
+  }
+
+  // The error path keeps the Monthly Report available and offers a local retry.
+  {
+    const context = await createBrowserContext(browser, {
+      viewport: { width: 390, height: 900 }, timezoneId: TZ, colorScheme: 'light',
+    });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value),
+      [STORAGE_KEY, JSON.stringify(blockReviewFixture('light'))]);
+    await context.addInitScript(pinClock, Date.parse('2026-11-25T09:00:00+11:00'));
+    const page = await context.newPage();
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await openHub(page);
+    await page.waitForSelector('#analytics-hub.active .pg-band', { timeout: 4000 });
+    await page.click('.pg-reviews__seg[data-context="weekly-review"]');
+    await page.waitForSelector('#analytics-weekly-review.active', { timeout: 4000 });
+    await page.click('#analytics-weekly-review [data-an-tab="month"]');
+    await page.waitForSelector('#blockReviewContainer .pg-block', { timeout: 4000 });
+    await page.evaluate(async () => {
+      const mod = await import('/js/analytics/views/view-block-review.js');
+      const bad = new Proxy({}, { get() { throw new Error('TI3 forced failure'); } });
+      mod.renderBlockReview(bad);
+    });
+    await page.waitForTimeout(200);
+    const errorState = await page.evaluate(() => ({
+      text: document.getElementById('blockReviewContainer')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      retry: !!document.querySelector('#blockReviewContainer [data-block-retry]'),
+      retryHeight: document.querySelector('#blockReviewContainer [data-block-retry]')?.getBoundingClientRect().height || 0,
+      report: !!document.querySelector('#monthlyReportContainer .wrev-stats, #monthlyReportContainer article'),
+    }));
+    if (!/Couldn’t calculate Block Review/.test(errorState.text) || !errorState.retry || errorState.retryHeight < 44) {
+      failures.push(`TI3 error: the failure state/retry is wrong (${JSON.stringify(errorState)})`);
+    }
+    if (!errorState.report) failures.push('TI3 error: the calendar report was blanked');
+    await page.click('#blockReviewContainer [data-block-retry]');
+    await page.waitForTimeout(200);
+    const retryState = await page.evaluate(() => ({
+      text: document.getElementById('blockReviewContainer')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      report: !!document.querySelector('#monthlyReportContainer .wrev-stats, #monthlyReportContainer article'),
+    }));
+    if (!/Couldn’t calculate Block Review/.test(retryState.text) || !retryState.report) {
+      failures.push(`TI3 error: retry did not preserve the honest failure/report (${JSON.stringify(retryState)})`);
+    }
     await context.close();
   }
 
