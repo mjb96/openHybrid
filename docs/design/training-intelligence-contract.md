@@ -1,6 +1,6 @@
 # Training intelligence shared contract
 
-**TI1 delivered 7 December 2026; TI2–TI5 proposed pending owner approval · reviewed 6 December 2026, Australia/Sydney.** Reviewed branch `docs/studio-cycle-completion` at `b72f132249b3973cb6c07752f41ddeb733ba0791`, product baseline `4a9b18785f397478f4171132ec548e642708727f`. Applies to [TI1–TI5](training-intelligence-review.md#development-sequence). Each slice can ship against the current app. Reuse an approved implementation of a shared read helper when present. Otherwise implement only the applicable rule in its listed owner and test it there. No shared platform project is required.
+**TI1–TI2 delivered 7 December 2026; TI3 approved for implementation; TI4–TI5 proposed pending owner approval · reviewed 6 December 2026, Australia/Sydney.** Reviewed branch `docs/studio-cycle-completion` at `b72f132249b3973cb6c07752f41ddeb733ba0791`, product baseline `4a9b18785f397478f4171132ec548e642708727f`. Applies to [TI1–TI5](training-intelligence-review.md#development-sequence). Each slice can ship against the current app. Reuse an approved implementation of a shared read helper when present. Otherwise implement only the applicable rule in its listed owner and test it there. No shared platform project is required.
 
 ## Evidence and language
 

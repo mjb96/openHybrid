@@ -32,12 +32,15 @@ scope and implementation, and approved the design handoff. The design package
 merged as `864b088` (PR [#482](https://github.com/mjb96/openHybrid/pull/482));
 TI1 merged as `49f53f9` (PR [#484](https://github.com/mjb96/openHybrid/pull/484))
 and its closeout merged as `1736c615` (PR [#485](https://github.com/mjb96/openHybrid/pull/485)).
-TI2 was then approved and is implemented on
-`codex/ti2-one-coaching-action` from `1736c615`, awaiting owner review/merge;
-TI3–TI5 remain **proposed** and require their own authorization. See the
+TI2 was approved after TI1 closeout and merged as `6e648d6` (PR
+[#486](https://github.com/mjb96/openHybrid/pull/486)) from approved head
+`42d0bfd`; it is released and production-verified. TI3 is approved for
+implementation on a dedicated branch; TI4–TI5 remain **proposed** and require
+their own authorization. See the
 [design review](docs/design/training-intelligence-review.md), [shared contract](docs/design/training-intelligence-contract.md),
 [TI1 specification](docs/design/ti1-explain-next-session-target.md),
-[TI2 specification](docs/design/ti2-one-coaching-action.md) and
+[TI2 specification](docs/design/ti2-one-coaching-action.md),
+[TI3 specification](docs/design/ti3-programme-block-review.md) and
 [canonical sequence](docs/IMPROVEMENT_ROADMAP.md#training-intelligence-design-and-handoff).
 
 ### TI1 implementation — delivered
@@ -97,11 +100,11 @@ available when reopened; later workouts are cut off at the described session.
 G5 physical-device verification and the deferred CI infrastructure debt remain
 unchanged.
 
-### TI2 implementation — awaiting review/merge
+### TI2 implementation — delivered
 
-TI2 is approved and implemented on `codex/ti2-one-coaching-action` from
-`1736c615`. It is **not merged and not released**. `js/home/strength-insight.js`
-is the pure selection owner for the approved order: planned deload → return
+TI2 merged as `6e648d6` from approved head `42d0bfd`; the merged tree matches the
+approved head. It is released as versionCode 1543 / versionName 1.0.1543 and
+production-verified. `js/home/strength-insight.js` is the pure selection owner for the approved order: planned deload → return
 after >21 local days → missed planned strength sessions (prior 14 days ending
 yesterday, at least three opportunities/two misses/half missed) → repeated
 effort near failure (two latest finished comparable performances in 21 days,
@@ -124,13 +127,34 @@ smoke); `npm run preflight` is green at 67/67 required browser checks in 792.6 s
 at concurrency 3. Four unrelated checks (`theme-visibility`, `customize`,
 `module-toggles`, `program-preview-consistency`) each timed out once under the
 concurrent load and passed on the automatic retry; all four were rerun
-individually and passed without a retry. Exact-head CI and owner merge approval
-are still pending.
+individually and passed without a retry. Exact-head CI was green: required run
+[47734682062](https://github.com/mjb96/openHybrid/actions/runs/47734682062)
+passed after rerunning the documented `performance-baseline` installed-upgrade
+flake, push run
+[47734664786](https://github.com/mjb96/openHybrid/actions/runs/47734664786)
+passed, and security run
+[47737824329](https://github.com/mjb96/openHybrid/actions/runs/47737824329)
+passed. No TI2-specific check failed.
 
-The approved specification says the Home card sits "before Quick actions"; the
-established Home hierarchy contract and browser check place advice after Today
-and the quick actions. TI2 keeps the existing location and flags the
-contradiction rather than changing the Home decision order silently.
+The owner accepted the Home placement deviation: the advice card keeps its
+established place after Today and the quick actions. The earlier specification
+wording ("before Quick actions") is superseded and recorded in the TI2 spec and
+delivery view.
+
+Post-merge release run
+[47737824342](https://github.com/mjb96/openHybrid/actions/runs/47737824342)
+passed and built signed versionCode 1543 / versionName 1.0.1543 with the unchanged
+certificate SHA-256 `170ad09e2aa5f5c62416239b0e7279ccf4daecf77102c57177b5a0a3fb8a7af0`.
+APK artifact `16024322912` (SHA-256
+`2ab1a54c54831bac01036ad510149e737333ef4140ec3042d7888229b75e42ce`) and AAB
+artifact `16024422995` (SHA-256
+`200a49b95e3df39b62e5b50bdb7cd4898aa611be994daad039989c413096e730`) are on that
+run. Production `openhybrid.app` returns 200 and serves `sw.js` cache
+`openhybrid-v122-h0cf441c453a5` (SHA-256
+`d4b6b422dc37308cd6c80b81158840785ec0e1b5d3f65270321cbed792bf7104`), with
+matching `index.html`, `js/home/strength-insight.js`, `css/styles.css`,
+`js/analytics/views/view-weekly-review.js`, `js/analytics/share-card.js` and
+`js/app.js` hashes.
 
 G5 physical-device verification and the deferred CI infrastructure debt remain
 unchanged.
@@ -203,18 +227,18 @@ Each merge used its approved head and the standard signed APK/AAB build; signing
 continuity and packaged staged-root parity are recorded in the release evidence.
 Production serves the merged roots. G5 physical Android delivery remains the one
 outstanding release gate. The docs-only G5 release aggregation failure and stale
-shard-artifact issue are addressed on the INF1 branch (awaiting merge); §5
-records the measured fixes.
+shard-artifact issue were fixed in INF1, merged as `0ee735b` (PR
+[#488](https://github.com/mjb96/openHybrid/pull/488)); §5 records the measured
+fixes.
 
 ## Verification reliability handoff (INF1)
 
 On 7 December the owner paused TI3–TI5 and put verification reliability first.
-TI3 is preserved at `d6e93b2` on `codex/ti3-programme-block-review` (no PR).
-TI2's documentation closeout is PR #487 at `e41ae5f`; it must rebase on the INF1
-workflow fix and take fresh exact-head approval before merging.
-
-INF1 is implemented on `codex/inf1-verification-reliability` from `6e648d6`.
-Measured causes and fixes:
+INF1 merged as `0ee735b` (PR [#488](https://github.com/mjb96/openHybrid/pull/488))
+from approved head `f971c6d`; the merged tree `34698f86…` matches the approved
+tree. TI3 is preserved at `d6e93b2` on `codex/ti3-programme-block-review`
+(no PR). TI2's documentation closeout is this PR (#487), rebased on INF1 for
+fresh exact-head approval. Measured causes and fixes:
 - **Stale shard evidence.** Run 47739158343 kept four same-named
   `browser-report-2` artifacts across attempts, so the aggregate could validate
   the attempt-1 failure while the latest attempt passed. Reports now carry run
@@ -247,14 +271,25 @@ Gates: `npm run verify` green (3,457 tests), workflow gates 8/8, shard tests
 67/67 in 444.1 s with no retries. Earlier runs under heavier desktop load passed
 with one or two bounded retries; local wall-clock still varies, so CI remains
 the timing authority. No check failed twice and no assertion is weaker. No schema, signing, branch-protection,
-dependency or production change. G5 physical-device verification remains NOT RUN.
+dependency or production change.
+
+Post-merge: CodeQL run `47756155942` passed (the repository is public, so CodeQL
+is the active scanner and Semgrep is skipped by its existing condition). Release
+run `47756155999` built signed versionCode 1544 / versionName 1.0.1544 with the
+unchanged certificate SHA-256 `170ad09e…8a7af0`; APK artifact `16032069656`
+(SHA-256 `9508efe0…e1681`) and AAB artifact `16033095482` (SHA-256
+`2d2f934c…bcf9`) are on that run. Production returns 200 and serves the merged
+`sw.js` (`72e02af3…`) and `index.html` (`f00b168b…`) bytes exactly. The residual
+limitation is the duplicate push+PR full verification (two runs, 12 jobs,
+~5 m 15 s each on the same head); INF2 removes it. G5 physical-device
+verification remains NOT RUN.
 
 ## CI and agent workflow handoff (INF2)
 
-INF2 is implemented on `codex/inf2-verification-workflow` (PR
-[#489](https://github.com/mjb96/openHybrid/pull/489)) from merged INF1
-(`0ee735b`) and the installed-upgrade harness fix (`6ea5273`). It streamlines
-the gate without removing coverage:
+INF2 merged as `39ddb13` (PR
+[#489](https://github.com/mjb96/openHybrid/pull/489)) from approved head
+`2b3be9f`; the merged tree matches. The separate installed-upgrade harness fix
+merged as `6ea5273`. It streamlines the gate without removing coverage:
 - **One full verification per pull-request head.** Branch-push triggers are
   removed and `concurrency` cancels a superseded PR run; release and manual runs
   never cancel. The exact-head PR run is authoritative.
@@ -297,10 +332,10 @@ read shim, not a competing brief.
 | Item | State at this handoff |
 | --- | --- |
 | Repository | `mjb96/openHybrid`; public GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
-| Production baseline verified in this handoff | `49f53f93a7bcc47be2241ee57621ae5bf1748531` (`49f53f9`), PR [#484](https://github.com/mjb96/openHybrid/pull/484), squash-merged 7 December Sydney from approved head `f835824`. Previous product baseline: `864b088` (design handoff), `4a9b187` (IM2, PR #480), `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
-| Last product feature head | TI1 merged from `codex/ti1-explain-next-target` (`f835824`) as `49f53f9`; closeout merged as `1736c615`. The signed release is versionCode 1541 / versionName 1.0.1541; production serves the merged root. TI2 is implemented on `codex/ti2-one-coaching-action` from `1736c615`, awaiting owner review/merge; TI3–TI5 are not started. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
+| Production baseline verified in this handoff | `6e648d698d47811f1232fcf03a7a24676b3432eb` (`6e648d6`), PR [#486](https://github.com/mjb96/openHybrid/pull/486), squash-merged 7 December Sydney from approved head `42d0bfd`; merged tree identical to the approved head. Previous product baselines: `1736c615` (TI1 closeout), `49f53f9` (TI1, PR #484), `864b088` (design handoff), `4a9b187` (IM2, PR #480), `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
+| Last product feature head | TI2 merged from `codex/ti2-one-coaching-action` (`42d0bfd`) as `6e648d6`. The signed release is versionCode 1543 / versionName 1.0.1543; production serves the merged root. TI3 is approved for implementation on a dedicated branch; TI4–TI5 are not started. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
 | Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471). The Studio cycle closeout is `05be494` (PR #481). The training intelligence design handoff merged as `864b088` (PR [#482](https://github.com/mjb96/openHybrid/pull/482)), including the Monday-only Progress fixture repair (briefly isolated as #483, now closed). A docs-only follow-up carries the TI1 closeout. |
-| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `49f53f9` the root returns 200; served `sw.js` cache `openhybrid-v122-ha65a1a060d79` (SHA-256 `dee63b9e…98d4`) with matching `js/engine.js`, `js/session-recap.js`, `js/workout.js`, `css/styles.css` and `index.html`. The served `sw.js` and key module hashes match the merged staged root. |
+| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `6e648d6` the root returns 200; served `sw.js` cache `openhybrid-v122-h0cf441c453a5` (SHA-256 `d4b6b422…bf7104`) with matching `index.html`, `js/home/strength-insight.js`, `css/styles.css`, `js/analytics/views/view-weekly-review.js`, `js/analytics/share-card.js` and `js/app.js`. The served `sw.js` and key module hashes match the merged staged root. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
 | Worktree | At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
 
@@ -422,8 +457,8 @@ automatic retry and are treated as machine contention, not defects.
 | Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/**closed-app rest alert**/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
-| Deferred CI technical debt | **Fixed on INF1** (`codex/inf1-verification-reliability`, awaiting merge): attempt-scoped shard evidence with run/attempt/head/inventory provenance, partial-cache recovery in `sw.js`, token-based Chromium cleanup, and measured timeout ceilings. See [Verification reliability handoff](#verification-reliability-handoff-inf1). |
-| Next UI/feature | TI1 is delivered as `49f53f9`; TI2–TI5 remain proposed and require explicit owner authorization before implementation. See the [training intelligence handoff](#training-intelligence-handoff) and [TI1 implementation](#ti1-implementation--delivered). |
+| Deferred CI technical debt | **Fixed in INF1 (`0ee735b`, PR #488) and INF2 (`39ddb13`, PR #489):** attempt-scoped shard evidence with run/attempt/head/PR-head provenance, conservative partial-cache recovery in `sw.js`, exact-token Chromium cleanup, measured timeout ceilings, one exact-head PR run, fail-closed docs-only classification and a single aggregate. The installed-upgrade harness fix merged as `6ea5273`. See [Verification reliability handoff](#verification-reliability-handoff-inf1) and [CI and agent workflow handoff](#ci-and-agent-workflow-handoff-inf2). |
+| Next UI/feature | TI1 (`49f53f9`) and TI2 (`6e648d6`) are delivered. TI3 is approved but paused until INF2–INF3 complete; TI4–TI5 remain proposed. See the [training intelligence handoff](#training-intelligence-handoff) and [Verification reliability handoff](#verification-reliability-handoff-inf1). |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 
