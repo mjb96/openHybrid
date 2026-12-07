@@ -65,18 +65,17 @@ redesign, broad dependency upgrade, or speculative deletion in this pass.
 ### Training intelligence design and handoff
 
 The owner accepted the direction and sequence in principle on 7 December 2026
-and approved TI1's scope, thresholds and implementation on the same date.
-TI2–TI5 remain **proposed pending owner approval**. The
-[design review](design/training-intelligence-review.md) records the principles,
-[outstanding owner decisions](design/training-intelligence-review.md#product-owner-decisions)
-and visual evidence. TI1 is implemented on
-`codex/ti1-explain-next-target`, stacked on the design handoff; it is **not
-merged or deployed** and awaits exact-head owner approval. Delivery status is
-recorded here only for substantiated work.
+and approved TI1's scope, thresholds and implementation on the same date. The
+design package merged as `864b088` (PR #482); TI1 merged as `49f53f9` (PR
+#484) from approved head `f835824`. TI2–TI5 remain **proposed pending owner
+approval**. The [design review](design/training-intelligence-review.md) records
+the principles, [owner decisions](design/training-intelligence-review.md#product-owner-decisions)
+and visual evidence. Delivery status is recorded here only for substantiated
+work.
 
 | Order | Implementation slice | Status |
 | --- | --- | --- |
-| TI1 | [Explain the next-session target](design/ti1-explain-next-session-target.md) | Implemented on a stacked branch; PR awaits approval. |
+| TI1 | [Explain the next-session target](design/ti1-explain-next-session-target.md) | **DELIVERED** `49f53f9`; release 1.0.1541; production verified. |
 | TI2 | [One coaching action from recent training](design/ti2-one-coaching-action.md) | Proposed. |
 | TI3 | [Programme block review](design/ti3-programme-block-review.md) | Proposed. |
 | TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) | Proposed. |
@@ -97,6 +96,16 @@ No schema, dependency, network, permission or programme write is part of TI1.
 Residual risk: history has no per-set equipment-profile identity, so the active
 plate inventory is used; unsupported or changed barbell evidence suppresses the
 increase rather than falling back to a generic rule.
+
+Post-merge evidence: release run `47721436144` passed with signed versionCode
+1541 / versionName 1.0.1541; the APK/AAB retain certificate SHA-256
+`170ad09e2aa5f5c62416239b0e7279ccf4daecf77102c57177b5a0a3fb8a7af0`. Production
+returns 200 and serves `sw.js` cache `openhybrid-v122-ha65a1a060d79` with the
+merged module and CSS hashes. Local `npm run verify` passed 3,425 tests and
+`npm run preflight` passed 67/67 checks in 583.0 s (two automatic timeout
+retries); exact-head required run `47719530980`, CodeQL run `47719530912` and
+push run `47719527098` passed. G5 physical-device verification and the deferred
+CI artifact debt remain unchanged.
 
 ### Real-device gate
 
@@ -2485,6 +2494,10 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
+- **2026-12-07 — TI1 delivered: next-session target merged and released.**
+  - Design handoff PR #482 squash-merged as `864b088`; TI1 PR #484 merged as `49f53f9` from approved head `f835824`. The merged tree matches `f835824` and the preserved implementation head `726464c`; no design commits were duplicated.
+  - Release run `47721436144` built signed versionCode 1541 / versionName 1.0.1541 with the unchanged certificate SHA-256 `170ad09e…8a7af0`. Production returns 200 and serves `sw.js` cache `openhybrid-v122-ha65a1a060d79` with matching module/CSS hashes.
+  - Local `npm run verify` passed 3,425 tests and `npm run preflight` passed 67/67 checks in 583.0 s (two automatic timeout retries); exact-head required run `47719530980`, CodeQL run `47719530912` and push run `47719527098` passed. The documented `performance-baseline` flake recurred on earlier attempts; no TI1-specific check failed. G5 physical-device verification and deferred CI debt remain unchanged. TI2–TI5 remain proposed.
 - **2026-12-07 — TI1 implemented on a stacked branch; training-intelligence design handoff in PR #482.**
   - The design package was pushed as PR #482 (docs, five specs, contract, review, prototype and 48 screenshots), including one test-only gate repair because the Progress hub fixture placed a Tuesday session in the future on Mondays. It is awaiting owner merge approval.
   - The product owner approved TI1's barbell scope, 21-day cutoff, complete matching prescription, same activation/planned-slot comparison, eligible-lift body-goal removal and one shared Train/receipt decision. TI1 is implemented on `codex/ti1-explain-next-target`, stacked on the design handoff; **TI2–TI5 are not started**.
@@ -2575,23 +2588,4 @@ are unchanged by this handoff.
     fix is approved; HANDOFF and the delivery view record the open decision.
 
 
-- **2026-12-05 — Verify the agent-ready documentation slice on the supported toolchain.**
-  - The workstation now selects Node 22.23.5 (`node@22` keg-only, npm 10.9.9,
-    `npm ci` clean); the pre-existing system Node 24.16.0 stays installed and
-    untouched, and `engines` is unchanged.
-  - Static gate on this docs-only branch: `npm run verify` green (3,375 tests,
-    typecheck, generated precache up to date, workflow/theme guards, smoke). No
-    runtime, UI, schema or precache content changed relative to `e125ed8`.
-  - `npm run preflight` ran the complete 67-check inventory and **failed one**:
-    `scripts/performance-baseline.mjs`, "legacy launch (offline)" 30 s wait, in
-    665.7 s at concurrency 3. Isolated reruns of the unchanged gate failed 2 of
-    3. Manifest launch online/offline, legacy launch online and the direct
-    `index.html` host offline pass in every run.
-  - This is the UX3 intermittent, now frequent enough to block a green local
-    gate. The slice did not cause it (zero shipped-file changes) and no fix is
-    claimed. Two 180 s browser timeouts passed on automatic retry; treat them as
-    machine contention, not defects.
-  - Next: R-PWA-DIAG on `opencode/r-pwa-diag`; the documentation PR must state
-    the red local preflight rather than claim a green one.
-  - Superseded: the runtime fix merged in PR #468 (`4886f8b`); the rebased branch now runs the full green gate.
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 7 December 2026).

@@ -26,32 +26,27 @@ G5 physical-device verification remains an owner gate.
 
 ## Training intelligence handoff
 
-On 7 December 2026 the product owner accepted the training intelligence design
-direction and **TI1 → TI2 → TI3 → TI4 → TI5** in principle, then approved TI1's
-scope, thresholds and implementation. The [canonical sequence](docs/IMPROVEMENT_ROADMAP.md#training-intelligence-design-and-handoff)
-owns delivery status. The design package is PR
-[#482](https://github.com/mjb96/openHybrid/pull/482) (green at `793989e`,
-awaiting owner merge approval). TI1 is implemented on a separate stacked branch
-from that handoff; TI2–TI5 are not started.
+On 7 December 2026 the product owner accepted the training intelligence
+direction and **TI1 → TI2 → TI3 → TI4 → TI5** in principle, approved TI1's
+scope and implementation, and approved the design handoff. The design package
+merged as `864b088` (PR [#482](https://github.com/mjb96/openHybrid/pull/482));
+TI1 merged as `49f53f9` (PR [#484](https://github.com/mjb96/openHybrid/pull/484)).
+TI2–TI5 remain **proposed** and require their own authorization. See the
+[design review](docs/design/training-intelligence-review.md), [shared contract](docs/design/training-intelligence-contract.md),
+[TI1 specification](docs/design/ti1-explain-next-session-target.md) and
+[canonical sequence](docs/IMPROVEMENT_ROADMAP.md#training-intelligence-design-and-handoff).
 
-1. Read [AGENTS.md](AGENTS.md), the [design review and endorsed principles](docs/design/training-intelligence-review.md#accepted-principles), the [owner decisions](docs/design/training-intelligence-review.md#product-owner-decisions) and the [shared evidence contract](docs/design/training-intelligence-contract.md).
-2. Take [TI1](docs/design/ti1-explain-next-session-target.md) first. Confirm the evidence thresholds, equipment scope and override behavior with the owner. Use the [interactive board](docs/mockups/training-intelligence.html) and [visual evidence](docs/screenshots/training-intelligence-2026-12-06/README.md) for the approved layout and states.
-3. Extend the existing progression owner for Train and the saved receipt and run TI1's specified focused model and Chromium checks. Capture the actual before/after and exact workout identity, including sparse, partial and stale cases. Run `npm run verify` before committing and `npm run preflight` before a PR. Record actual evidence in the canonical ledger and handoff. The owner separately approves the exact merge head after all required checks pass.
+### TI1 implementation — delivered
 
-### TI1 implementation — not merged
-
-The product owner approved TI1's initial barbell scope, the 21-day recency
-cutoff, the complete matching-prescription rule, the same activation and
-planned-slot comparison, the removal of the automatic body-goal hold for
-eligible lifts and one authoritative decision shared by Train and the saved
-receipt. TI2–TI5 are **not started**.
-
-The implementation is on `codex/ti1-explain-next-target`, stacked on the design
-handoff (`codex/training-intelligence-design`, PR #482) because the approved
-specification and ledger section are not on `main` yet. It is not merged or
-deployed. One test-only gate repair (`test(progress): pin the evidence fixture
-to mid-week`) is included so the required Monday browser inventory can pass;
-it changes only `scripts/progress-hub-browser-check.mjs`.
+The owner-approved scope was the initial catalogue-confirmed barbell
+prescriptions, the 21-local-day recency cutoff, the complete matching
+prescription, the same activation/programme/planned weekday, the removal of the
+automatic body-goal hold for eligible lifts and one authoritative decision
+shared by Train and the saved receipt. TI1 merged on 7 December 2026 as
+`49f53f9` from approved head `f835824`; the merged tree matches the preserved
+implementation head `726464c`. The design handoff includes the accepted
+test-only repair to `scripts/progress-hub-browser-check.mjs`; no production code
+was changed by that repair.
 
 Implemented: one scoped `evaluateProgressionDecision` owner in `js/engine.js`
 (consumed by `computeDiagnosticForLift` and `session-recap.js`), exact
@@ -71,18 +66,32 @@ pre-start, the evidence disclosure, partial, returning, hard-effort and receipt
 states. The same saved workout advanced to its next Monday slot shows the same
 `107.5 kg × 5` and recorded-evidence sentence in Train and the receipt.
 
-Local gates on 7 December 2026: `npm run verify` green (3,425 tests, typecheck,
-precache, guards, smoke); `npm run preflight` green, **67/67** required browser
-checks in 583.0 s at concurrency 3. Two automatic timeout retries passed
-(including `plans-browse-browser-check.mjs`); no check was reported as a pass
-without running.
+Post-merge release run [47721436144](https://github.com/mjb96/openHybrid/actions/runs/47721436144)
+passed and built signed **versionCode 1541 / versionName 1.0.1541**, incrementing
+the IM2 release (1538). The APK and AAB carry certificate SHA-256
+`170ad09e2aa5f5c62416239b0e7279ccf4daecf77102c57177b5a0a3fb8a7af0`, unchanged
+from the prior release. APK artifact `16017408092` and AAB artifact `16017397989`
+are on that run. Production `openhybrid.app` returns 200 and serves the merged
+root: `sw.js` cache `openhybrid-v122-ha65a1a060d79` (SHA-256
+`dee63b9e514aced022d8c8a6db94caa716bccd0c956a3c504d85408fc46498d4`), with
+matching `js/engine.js`, `js/session-recap.js`, `js/workout.js`,
+`css/styles.css` and `index.html`.
+
+Local gates: `npm run verify` green (3,425 tests, typecheck, precache, guards,
+smoke); `npm run preflight` green, **67/67** required browser checks in 583.0 s
+at concurrency 3 (two automatic timeout retries passed). Exact-head CI: required
+run [47719530980](https://github.com/mjb96/openHybrid/actions/runs/47719530980),
+CodeQL/security run [47719530912](https://github.com/mjb96/openHybrid/actions/runs/47719530912)
+and push run `47719527098` all passed; the final PR was CLEAN. No TI1-specific
+check failed.
 
 Residual risk: stored history still has no per-set equipment-profile identity;
 the current active plate inventory is used. Unsupported or changed barbell
 evidence suppresses the increase rather than falling back to a generic rule.
 The historical receipt projection uses the plan target and moved schedule
 available when reopened; later workouts are cut off at the described session.
-Owner merge approval is still required for the exact head.
+G5 physical-device verification and the deferred CI infrastructure debt remain
+unchanged.
 
 ## UX4 outcome
 
@@ -168,10 +177,10 @@ read shim, not a competing brief.
 | Item | State at this handoff |
 | --- | --- |
 | Repository | `mjb96/openHybrid`; public GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
-| Production baseline verified in this handoff | `4a9b18785f397478f4171132ec548e642708727f` (`4a9b187`), PR [#480](https://github.com/mjb96/openHybrid/pull/480), squash-merged 6 December Sydney from approved head `c3a28d4`. Previous product baseline: `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
-| Last product feature head | IM2 merged from `feat/im2-muscle-volume` (`c3a28d4`) as `4a9b187`. No new product slice is merged. TI1 is implemented on `codex/ti1-explain-next-target` and awaits approval; TI2–TI5 are not started. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
-| Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471). The Studio cycle closeout is `05be494` (PR #481). The training intelligence design handoff is PR [#482](https://github.com/mjb96/openHybrid/pull/482); the Monday-only Progress fixture repair is included in that PR (it was briefly isolated as #483, now closed). PR #482 is green and awaits owner merge approval. |
-| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `4a9b187` the Cloudflare production build passed; served `sw.js` cache `openhybrid-v122-h2f84de1017b5` with `css/progress.css`, `js/analytics/views/view-muscle-load.js`, `js/analytics/views/view-muscles.js`, `js/analytics/muscles.js`, `js/app.js` and `index.html` matching the merged staged root. Root returns 200. |
+| Production baseline verified in this handoff | `49f53f93a7bcc47be2241ee57621ae5bf1748531` (`49f53f9`), PR [#484](https://github.com/mjb96/openHybrid/pull/484), squash-merged 7 December Sydney from approved head `f835824`. Previous product baseline: `864b088` (design handoff), `4a9b187` (IM2, PR #480), `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
+| Last product feature head | TI1 merged from `codex/ti1-explain-next-target` (`f835824`) as `49f53f9`. The signed release is versionCode 1541 / versionName 1.0.1541; production serves the merged root. No later product slice is authorized; TI2–TI5 are not started. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
+| Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471). The Studio cycle closeout is `05be494` (PR #481). The training intelligence design handoff merged as `864b088` (PR [#482](https://github.com/mjb96/openHybrid/pull/482)), including the Monday-only Progress fixture repair (briefly isolated as #483, now closed). A docs-only follow-up carries the TI1 closeout. |
+| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `49f53f9` the root returns 200; served `sw.js` cache `openhybrid-v122-ha65a1a060d79` (SHA-256 `dee63b9e…98d4`) with matching `js/engine.js`, `js/session-recap.js`, `js/workout.js`, `css/styles.css` and `index.html`. The served `sw.js` and key module hashes match the merged staged root. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
 | Worktree | At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
 
@@ -293,8 +302,8 @@ automatic retry and are treated as machine contention, not defects.
 | Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/**closed-app rest alert**/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
-| Deferred CI technical debt | The docs-only merge `9b40ad6` triggered release run `47597143617`; Web verification failed first on the known `performance-baseline` upgrade flake, then selected the **stale first-attempt shard-2 artifact** after shard 2 passed on rerun. The new shard-2 report with the unchanged shards 1/3 passes 67/67; the signed build was skipped. The same upgrade flake recurred during TI1 exact-head runs on 7 December; a fresh same-SHA run passed all 67 browser checks and the TI1 checks were green. Deferred; no infrastructure fix in the IM3/TI1 cycles. |
-| Next UI/feature | TI1 is implemented on `codex/ti1-explain-next-target` (stacked on the design handoff PR #482) and awaits exact-head owner approval; TI2–TI5 are not started. See the [training intelligence handoff](#training-intelligence-handoff) and [TI1 implementation](#ti1-implementation--not-merged). |
+| Deferred CI technical debt | The docs-only merge `9b40ad6` triggered release run `47597143617`; Web verification failed first on the known `performance-baseline` upgrade flake, then selected the **stale first-attempt shard-2 artifact** after shard 2 passed on rerun. The same upgrade flake recurred during TI1 exact-head runs on 7 December; fresh runs and the local 67/67 preflight passed, the final exact head and post-merge release run `47721436144` were green, and no TI1-specific check failed. Deferred; no infrastructure fix in the IM3/TI1 cycles. |
+| Next UI/feature | TI1 is delivered as `49f53f9`; TI2–TI5 remain proposed and require explicit owner authorization before implementation. See the [training intelligence handoff](#training-intelligence-handoff) and [TI1 implementation](#ti1-implementation--delivered). |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 

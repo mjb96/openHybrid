@@ -1,6 +1,6 @@
 # TI1 Explain the next session target
 
-**PROPOSED pending owner approval · 6 December 2026 · Product baseline `4a9b187`.** Owner approval by the product owner, implementation by OpenCode, review by Codex. Roadmap lineage [H5 and UX3](../IMPROVEMENT_ROADMAP.md#181-strength-progression-coaching-h5).
+**DELIVERED 7 December 2026 · merged as `49f53f9` (PR #484), signed release 1.0.1541.** Reviewed 6 December against product baseline `4a9b187`; owner approval by the product owner, implementation by OpenCode, review by Codex. Roadmap lineage [H5 and UX3](../IMPROVEMENT_ROADMAP.md#181-strength-progression-coaching-h5).
 
 ## Objective and scope
 

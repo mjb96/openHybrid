@@ -1,5 +1,7 @@
 # TI1 — explain the next session target
 
+Delivered as `49f53f9` (PR #484), signed release 1.0.1541.
+
 Real Chromium renders of the cockpit and saved receipt for one fictional
 athlete: four completed 80 kg × 5 bench sets on 23 November, a fresh 30
 November session, and the 4 × 5 prescription from the synthetic programme.

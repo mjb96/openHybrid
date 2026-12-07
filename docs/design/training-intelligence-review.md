@@ -1,6 +1,6 @@
 # OpenHybrid training intelligence design review
 
-**Reviewed 6 December 2026, Australia/Sydney. Direction and sequence accepted in principle on 7 December. Each specification awaits owner approval before implementation.** The review used the Studio cycle at `b72f132249b3973cb6c07752f41ddeb733ba0791`. Its runtime matches product baseline `4a9b187`, and the reviewed tree matches the locally available `origin/main` at `05be494`. [Studio cycle handoff](../../HANDOFF.md) · [Product direction](../../PRODUCT.md)
+**Reviewed 6 December 2026, Australia/Sydney. Direction and sequence accepted in principle on 7 December. TI1 was approved and delivered on 7 December 2026; TI2–TI5 remain proposed pending owner approval.** The review used the Studio cycle at `b72f132249b3973cb6c07752f41ddeb733ba0791`. Its runtime matches product baseline `4a9b187`, and the reviewed tree matches the locally available `origin/main` at `05be494`. [Studio cycle handoff](../../HANDOFF.md) · [Product direction](../../PRODUCT.md)
 
 OpenHybrid can already show what the athlete did, give a sensible next target after a clean workout and make the underlying sets easy to find. The priority is consistency across decisions. A partially logged workout can produce a receipt that suggests increasing load, while the active workout uses stricter inputs. The monthly report says 100% average plan adherence in a history with five planned strength sessions missing. Block Review offers a future deload on repeated misses and Home has a separate mechanism that edits the current week. The next cycle should make each decision and its supporting evidence clear before adding any new metric.
 
@@ -38,9 +38,9 @@ On the way through, Today kept Start prominent, Train preview preserved the real
 
 The walkthrough used programme sessions and local Chromium. It did not exercise native device behaviour, long-term real athlete adherence, specialized plan authoring interactions, programme writes through the current deload button, or production deployment. The proposed Apply/Undo was exercised only in the standalone prototype. No real athlete data or runtime changes are part of this design review.
 
-## Proposed development sequence
+## Development sequence
 
-The owner accepted **TI1 → TI2 → TI3 → TI4 → TI5** in principle on 7 December 2026. Each proposal is a standalone implementation slice with its own approval. Start with the daily workout, then improve the evidence athletes use before making changes. Reuse the [shared evidence and implementation contract](training-intelligence-contract.md) and coordinate edits to the same Home and Review owners.
+The owner accepted **TI1 → TI2 → TI3 → TI4 → TI5** in principle on 7 December 2026. TI1 is delivered; TI2–TI5 are standalone implementation slices, each requiring its own approval. The sequence starts with the daily workout, then improves the evidence athletes use before making changes. Reuse the [shared evidence and implementation contract](training-intelligence-contract.md) and coordinate edits to the same Home and Review owners.
 
 | Order | Opportunity and implementation specification | Proposed action for the athlete |
 | --- | --- | --- |
