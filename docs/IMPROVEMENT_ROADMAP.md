@@ -55,7 +55,7 @@ the scheduled scan reports the full baseline.
 | 11 | R-PWA-FIX-1: reliable installed launch without mixed releases | PR #468 merged (`4886f8b`), production verified — repeated launch guard 40/40, update lifecycle 8/8, full preflight green. |
 | 12 | INF1: verification reliability — attempt-scoped shard evidence, installed-PWA upgrade, leaked Chromium cleanup, measured timeouts | PR #488 merged as `0ee735b` (approved head `f971c6d`, merged tree matches); 3,457 tests, 67/67 preflight in 444.1 s with no retries. Duplicate push+PR verification and the local-preflight policy move to INF2. |
 | 13 | INF2: CI and agent-workflow optimisation — one exact-head PR run, superseded-run cancellation, fail-closed docs-only, permanent nine-step workflow | PR [#489](https://github.com/mjb96/openHybrid/pull/489) merged as `39ddb13` (approved head `2b3be9f`, merged tree matches); one exact-head run 7 jobs / 6 m 04 s. The separate #490 installed-upgrade harness fix merged as `6ea5273`. |
-| 14 | INF3: milestone Android releases — tag/manual builds, semantic versionName, GitHub Releases with checksums/notes/source, APK+AAB identity/signature checks, pre-release and main/tag build-only modes, publication lock, no duplicate overwrite | **IMPLEMENTED — awaiting review/merge** on `codex/inf3-milestone-releases`; no automatic main-merge signing; `v0.2.0` not published. |
+| 14 | INF3: milestone Android releases — tag/manual builds, semantic versionName, GitHub Releases with checksums/notes/source, APK+AAB identity/signature checks, pre-release and main/tag build-only modes, publication lock, no duplicate overwrite | PR [#491](https://github.com/mjb96/openHybrid/pull/491) merged as `e6a8d492` (approved head `01df934`, merged tree matches); no automatic signed build on the merge; `v0.2.0` not published. |
 
 
 **Hygiene gate:** inventory candidates before removing anything; prove each has
@@ -2530,6 +2530,11 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
+- **2026-12-07 — INF3 merged: milestone Android releases.**
+  - PR [#491](https://github.com/mjb96/openHybrid/pull/491) squash-merged as `e6a8d492` from approved head `01df934`; the merged tree matches. The merge triggered only Security scanning — **no automatic signed Android build** — and created no tag or GitHub Release; `v0.2.0` is not published.
+  - Signed builds are tag/manual-only; versionName is semantic, versionCode is the commit count above the last distributed build (1547) and the previous release; APK/AAB identity, signature and certificate are enforced (bundletool/jarsigner); pre-1.0.0 tags are pre-releases; build-only main/tag runs publish nothing; publication is serialized by `refs/openhybrid/release-lock`. 3,495 Node tests; preflight 67/67 in 789.8 s (two retries); exact-head run 47788245145.
+  - The highest distributed versionCode (1547, automatic 1.0.1547) is recorded in `docs/RELEASES.md`; future build-only distributions must be added there so milestones use a later commit and higher versionCode.
+
 - **2026-12-07 — INF2 merged: one exact-head run and a fail-closed docs-only path.**
   - PR [#489](https://github.com/mjb96/openHybrid/pull/489) squash-merged as `39ddb13` from approved head `2b3be9f`; the merged tree matches. One PR run (7 jobs, 6 m 04 s), no branch-push duplicate; a superseded PR run and its CodeQL run were cancelled. The separate installed-upgrade harness fix merged as `6ea5273`.
   - The aggregate recomputes the docs-only classification, requires the exact PR head in every report and fails closed on missing, stale, cancelled or misclassified evidence. 3,479 Node tests; preflight 67/67 in 535.3 s (one bounded retry); exact-head run 47770261854 with all seven jobs green.
@@ -2572,8 +2577,4 @@ are unchanged by this handoff.
   - Kept the five set columns, row-anchored kind-aware PR badge, timer duration/precedence, pause/resume/±15/Skip, reload persistence and workout data. Live PRs now use one polite per-exercise/kind announcement instead of the floating toast; Settings says **Live PR alerts** while the `livePR` key and legacy search terms remain.
   - Real-browser evidence covers 320/390/412 in Light and Studio dark, 200% text, a 48px bottom inset, paused/complete states, zero horizontal overflow and four 44px controls. Screenshots and the Codex proposal comparison are in [docs/screenshots/ux4-workout-rest](screenshots/ux4-workout-rest/README.md).
   - Post-merge run `47561686516` passed all required jobs and built signed **versionCode 1530 / versionName 1.0.1530**. Signing continuity holds (certificate SHA-256 `170ad09e…8a7af0`), packaged `assets/www` matches the merged staged root, and production serves matching `sw.js`, `js/timers.js`, `js/workout.js` and `css/styles.css` hashes. G5 and all later slices remain unstarted.
-- **2026-12-05 — Studio athlete review and OpenCode design handoff.**
-  - Walked a synthetic Saturday session through nine sets, rest, receipt and exact History, then exercised Progress, Plans creation/edit, Exercise Library, Measures and Settings. Reviewed Light and Studio dark at 320/390/412px.
-  - Recorded reproducible timer overlap, Light editor contrast and analytics scope friction. Saved four independent proposed specifications with design comparisons, exact copy and implementation acceptance in §26.9.
-  - Owner accepted the design direction in principle and set the sequence UX4 → G5 → PL9 → IM3 → IM2. Saved the UX4/G5 boundary and the local OpenCode handoff in §26.9. Implementation and Android evidence remain to follow.
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 7 December 2026).
