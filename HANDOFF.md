@@ -251,7 +251,8 @@ dependency or production change. G5 physical-device verification remains NOT RUN
 
 ## CI and agent workflow handoff (INF2)
 
-INF2 is implemented on `codex/inf2-verification-workflow` from merged INF1
+INF2 is implemented on `codex/inf2-verification-workflow` (PR
+[#489](https://github.com/mjb96/openHybrid/pull/489)) from merged INF1
 (`0ee735b`). It streamlines the gate without removing coverage:
 - **One full verification per pull-request head.** Branch-push triggers are
   removed and `concurrency` cancels a superseded PR run; release and manual runs
