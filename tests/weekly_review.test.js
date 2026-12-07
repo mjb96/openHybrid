@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildWeeklyReview, reviewToText, pickWeeklyFocus } from '../js/brain/weekly-review.js';
+import { buildWeeklyReview, reviewToText } from '../js/brain/weekly-review.js';
 import { addDaysISO } from '../js/analytics/weekly-aggregate.js';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -88,7 +88,7 @@ test('buildWeeklyReview: calendar totals, PR detection, score arc', () => {
   // Arc across the recorded week: 72 → 84
   assert.equal(r.arc.hasData, true);
   assert.equal(r.arc.delta, 12);
-  assert.ok(r.focus.area.length > 0);
+  assert.equal(r.coaching, null);
   assert.equal(r.isCurrentWeek, true);
   assert.equal(r.label, 'This week');
 });
@@ -234,7 +234,7 @@ test('buildWeeklyReview: a past week is never scored against the ACTIVE plan', (
   assert.equal(r.consistency.total, null);      // no plan to score against
   assert.equal(r.consistency.pct, null);
   assert.equal(r.consistency.done, 2);          // what WAS logged still counts
-  assert.equal(r.focus, null);                  // no advice for a finished week
+  assert.equal(r.coaching, null);               // no advice for a finished week
   assert.equal(r.arc.hasData, false);           // never the live 7-day score
   const txt = reviewToText(r);
   assert.doesNotMatch(txt, /next week/i);
@@ -250,7 +250,7 @@ test('buildWeeklyReview: a past week is never scored against the ACTIVE plan', (
   // not Wednesday's planned lift, so only Monday is a logged planned day.
   assert.equal(live.consistency.done, 1);
   assert.equal(live.consistency.pct, 20);
-  assert.ok(live.focus);
+  assert.equal(live.coaching, null);
 });
 
 test('buildWeeklyReview: an empty past week is honestly empty, not "0 sessions" beside a score', () => {
@@ -260,7 +260,7 @@ test('buildWeeklyReview: an empty past week is honestly empty, not "0 sessions" 
   const r = buildWeeklyReview(makeState(), DAYS, PROGRAM, { today: TODAY, weekStart: '2026-06-01' });
   assert.equal(r.hasData, false);
   assert.equal(r.arc.hasData, false);
-  assert.equal(r.focus, null);
+  assert.equal(r.coaching, null);
   assert.equal(r.consistency.total, null);
   assert.equal(reviewToText(r), 'Week of 1–7 Jun: no sessions logged.');
 });
@@ -281,30 +281,12 @@ test('reviewToText: a historical week keeps its numbers and drops the live lines
   assert.doesNotMatch(txt, /Hybrid Score|next week|focus/i);
 });
 
-test('pickWeeklyFocus: priority order', () => {
-  assert.equal(pickWeeklyFocus({ consistencyPct: 50, hasPlan: true, acwr: 1.5, distance: 0, volumeDeltaPct: -20 }).area, 'Consistency');
-  assert.equal(pickWeeklyFocus({ consistencyPct: 90, hasPlan: true, acwr: 1.5, distance: 0, volumeDeltaPct: -20 }).area, 'Recovery');
-  assert.equal(pickWeeklyFocus({ consistencyPct: 90, hasPlan: true, acwr: 0.9, distance: 0, volumeDeltaPct: -20 }).area, 'Endurance');
-  assert.equal(pickWeeklyFocus({ consistencyPct: 90, hasPlan: true, acwr: 0.9, distance: 10, volumeDeltaPct: -20 }).area, 'Strength');
-  assert.equal(pickWeeklyFocus({ consistencyPct: 90, hasPlan: true, acwr: 0.9, distance: 10, volumeDeltaPct: 5 }).area, 'Momentum');
-});
-
-test('pickWeeklyFocus: a deload week overrides the volume-dip / momentum praise', () => {
-  // Lower volume on a deload would otherwise read as "volume dipped, rebuild" —
-  // the deload branch pre-empts it so the review agrees with the coach.
-  const f = pickWeeklyFocus({ consistencyPct: 90, hasPlan: true, acwr: 0.9, distance: 10, volumeDeltaPct: -20, isDeload: true });
-  assert.equal(f.area, 'Deload');
-  assert.doesNotMatch(f.text, /progressive overload|rebuild/i);
-  // But a genuine safety flag (hot load) still wins over the deload framing.
-  assert.equal(pickWeeklyFocus({ consistencyPct: 90, hasPlan: true, acwr: 1.5, distance: 10, volumeDeltaPct: -20, isDeload: true }).area, 'Recovery');
-});
-
 test('reviewToText: numbers-first share copy with unit conversion', () => {
   const r = buildWeeklyReview(makeState(), DAYS, PROGRAM, { today: TODAY });
   const txt = reviewToText(r, 'km');
   assert.match(txt, /This week on openHybrid: 1,100 kg lifted · 7 km run · 2 sessions · 1 e1RM PR lift 🏆\./);
   assert.match(txt, /Hybrid Score 84 \(\+12 this week\)/);
-  assert.match(txt, /Next week's focus — /);
+  assert.doesNotMatch(txt, /Next week's focus|One thing to review/);
   assert.match(reviewToText(r, 'mi'), /4\.3 mi run/);
 });
 
@@ -317,4 +299,66 @@ test('buildWeeklyReview: a week before its first planned day has nothing to scor
   const r = buildWeeklyReview(makeState(), DAYS, friday, { today: '2026-11-16' });
   assert.equal(r.consistency.total, null);
   assert.equal(r.consistency.pct, null);
+});
+
+test('Week in Review: a live, empty week carries one grounded coaching action', () => {
+  const program = {
+    id: 'week-coaching',
+    totalWeeks: 12,
+    days: {
+      mon: { title: 'Upper', runs: 'Rest', lifts: ['Bench Press'], desc: 'Bench Press (4x5)' },
+      wed: { title: 'Rest', runs: 'Rest', lifts: [], desc: '' },
+      fri: { title: 'Lower', runs: 'Rest', lifts: ['Back Squat'], desc: 'Back Squat (4x5)' },
+    },
+    weeklyVolModifiers: { '1': { sets: 4, reps: 5, intensityLabel: 'Working Sets' } },
+  };
+  const state = {
+    currentWeek: '3',
+    weekStartedAt: W3,
+    activeProgramId: program.id,
+    activeActivationId: 'act',
+    activations: [{ id: 'act', programId: program.id, startWeek: 1, status: 'active' }],
+    settings: { fitnessLevel: 'intermediate' },
+    weeks: {},
+  };
+  // Wednesday: today is not a planned gym day, so the next planned strength
+  // slot (Friday) owns the weekly coaching row.
+  const r = buildWeeklyReview(state, DAYS, program, { today: '2026-11-18' });
+  assert.equal(r.isCurrentWeek, true);
+  assert.equal(r.hasData, false);
+  assert.equal(r.coaching.kind, 'missed');
+  assert.equal(r.coaching.action, 'Start with your next planned workout.');
+  assert.match(r.coaching.evidence, /^In the past 14 days, \d+ of \d+ scheduled strength sessions had no workout logged\.$/);
+  assert.match(reviewToText(r), /One thing to review — Start with your next planned workout\./);
+});
+
+test('Week in Review: historical weeks stay observational and an unfinished gym day yields to Home', () => {
+  const program = {
+    id: 'week-coaching',
+    totalWeeks: 12,
+    days: {
+      mon: { title: 'Upper', runs: 'Rest', lifts: ['Bench Press'], desc: 'Bench Press (4x5)' },
+      wed: { title: 'Lower', runs: 'Rest', lifts: ['Back Squat'], desc: 'Back Squat (4x5)' },
+      fri: { title: 'Upper', runs: 'Rest', lifts: ['Bench Press'], desc: 'Bench Press (4x5)' },
+    },
+  };
+  const state = {
+    currentWeek: '3',
+    weekStartedAt: W3,
+    activeProgramId: program.id,
+    activeActivationId: 'act',
+    activations: [{ id: 'act', programId: program.id, startWeek: 1, status: 'active' }],
+    settings: { fitnessLevel: 'intermediate' },
+    weeks: {},
+  };
+  const historical = buildWeeklyReview(state, DAYS, program, { today: '2026-11-18', weekStart: W2 });
+  assert.equal(historical.isCurrentWeek, false);
+  assert.equal(historical.coaching, null);
+  assert.doesNotMatch(reviewToText(historical), /One thing to review/);
+
+  // Wednesday is a planned gym day with nothing finished. Home owns it; the
+  // weekly row must not duplicate the upcoming session.
+  const live = buildWeeklyReview(state, DAYS, program, { today: '2026-11-18' });
+  assert.equal(live.isCurrentWeek, true);
+  assert.equal(live.coaching, null);
 });

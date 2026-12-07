@@ -122,6 +122,55 @@ function fixture(theme) {
   };
 }
 
+// TI2: a live, empty calendar week whose prior planned strength sessions were
+// missed. Today is Thursday; the next planned gym slot is Friday, so Week in
+// Review owns the one coaching row (Home owns it only on the day itself).
+function coachingFixture(theme = 'dark') {
+  const set = (w, r, extra = {}) => ({ c: true, w: String(w), r: String(r), ...extra });
+  const week = (dates, lifts) => ({
+    activationId: 'act_coach', programId: 'week_coaching',
+    dates, lifts,
+    sessionStatus: Object.fromEntries(Object.keys(lifts).map((day) => [day, 'finished'])),
+    runs: {}, runSessions: {}, gymStats: {}, liftMeta: {}, notes: {}, bodyWeight: {},
+  });
+  return {
+    schemaVersion: 5,
+    currentWeek: '3',
+    weekStartedAt: '2026-11-16',
+    activeProgramId: 'week_coaching',
+    activeActivationId: 'act_coach',
+    activations: [{ id: 'act_coach', programId: 'week_coaching', startWeek: 1, status: 'active' }],
+    settings: {
+      name: 'Week Coaching', theme, weightUnit: 'kg', distanceUnit: 'km',
+      weekStartDay: 'mon', onboardingComplete: true,
+      fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',
+    },
+    customPrograms: [{
+      id: 'week_coaching', name: 'Week Coaching', totalWeeks: 12,
+      days: {
+        mon: { title: 'Upper', lifts: ['Bench Press'], runs: 'Rest', desc: 'Bench Press (4x5)' },
+        tue: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+        wed: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+        thu: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+        fri: { title: 'Lower', lifts: ['Back Squat'], runs: 'Rest', desc: 'Back Squat (4x5)' },
+        sat: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+        sun: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+      },
+      weeklyVolModifiers: Object.fromEntries(Array.from({ length: 12 }, (_, index) => [
+        String(index + 1), { sets: 4, reps: 5, intensityLabel: 'Working Sets' },
+      ])),
+    }],
+    weeks: {
+      '1': week({ fri: '2026-11-06' }, { fri: { 'Bench Press': [set(100, 4), set(100, 4), set(100, 4), set(100, 4)] } }),
+      '2': week({ mon: '2026-11-09' }, { mon: { 'Bench Press': [set(100, 4), set(100, 4), set(100, 4), set(100, 4)] } }),
+    },
+    loadMetrics: { atl: 0, ctl: 0 },
+    hybridScore: { history: [], xp: 0 },
+    programLibrary: { bookmarks: [], completions: [], recentlyViewed: [], personalRatings: {}, activeFilters: {} },
+    bodyWeightLog: [], bodyMeasurements: [], wellnessLog: [],
+  };
+}
+
 // A 50-character unbroken custom exercise name. Athlete data must wrap, never
 // widen the page; the seasonal contexts assert that at 320 and 412.
 const LONG_EXERCISE = 'CableCrossoverVariationWithExtremeGripAndRangeXYZQ';
@@ -1596,6 +1645,130 @@ try {
     if (errors.length) failures.push(`week start: browser errors: ${errors.join(' | ')}`);
     await context.close();
   }
+  // ---- TI2: one coaching action in the live Week review -------------------
+  {
+    const context = await createBrowserContext(browser, {
+      viewport: { width: 390, height: 900 }, timezoneId: TZ, colorScheme: 'light',
+    });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value),
+      [STORAGE_KEY, JSON.stringify(coachingFixture('light'))]);
+    await context.addInitScript(pinClock, Date.parse('2026-11-19T09:00:00+11:00'));
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await openHub(page);
+    await page.waitForSelector('#analytics-hub.active .pg-band', { timeout: 4000 });
+    await page.click('.pg-reviews__seg[data-context="weekly-review"]');
+    await page.waitForSelector('#analytics-weekly-review.active', { timeout: 4000 });
+    await page.waitForSelector('#wrevCoachingLink', { timeout: 4000 });
+    const week = await page.evaluate(() => {
+      const row = document.querySelector('.wrev-coaching');
+      const link = document.getElementById('wrevCoachingLink');
+      return {
+        heading: row?.querySelector('h3')?.textContent?.trim() || '',
+        action: row?.querySelector('.wrev-coaching__action')?.textContent?.trim() || '',
+        evidence: row?.querySelector('.wrev-coaching__evidence')?.textContent?.trim() || '',
+        link: link?.textContent?.trim() || '',
+        linkAction: link?.getAttribute('data-action') || '',
+        week: link?.getAttribute('data-week') || '',
+        returnAttr: link?.getAttribute('data-coaching-return') || '',
+        linkHeight: link?.getBoundingClientRect().height || 0,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    console.log('Week coaching (390px):', JSON.stringify(week));
+    if (week.heading !== 'One thing to review') failures.push('week coaching: missing the One thing to review heading');
+    if (week.action !== 'Start with your next planned workout.') failures.push(`week coaching: action is "${week.action}"`);
+    if (week.evidence !== 'In the past 14 days, 2 of 4 scheduled strength sessions had no workout logged.') {
+      failures.push(`week coaching: evidence is "${week.evidence}"`);
+    }
+    if (week.link !== 'View this week’s plan ›') failures.push(`week coaching: link is "${week.link}"`);
+    if (week.linkAction !== 'open-program-detail' || week.week !== '3') failures.push('week coaching: route is not the exact plan week');
+    if (week.returnAttr !== '1') failures.push('week coaching: route does not declare its return row');
+    if (week.linkHeight < 44) failures.push(`week coaching: link target is ${week.linkHeight}px`);
+    if (week.overflow) failures.push('week coaching: 390px has horizontal overflow');
+
+    await page.click('#wrevCoachingLink');
+    await page.waitForSelector('#programDetailScreen', { state: 'visible', timeout: 4000 });
+    const detail = await page.evaluate(() => ({
+      tab: document.querySelector('.view-container.active')?.id || '',
+      text: document.getElementById('programDetailContent')?.textContent?.replace(/\s+/g, ' ') || '',
+    }));
+    if (detail.tab !== 'view-program' || !/Week 3 of 12/.test(detail.text)) {
+      failures.push(`week coaching: the route did not open Week 3 (${detail.tab || 'no tab'})`);
+    }
+    await page.locator('.detail-back-btn').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#analytics-weekly-review.active', { timeout: 4000 });
+    await page.waitForTimeout(300);
+    const back = await page.evaluate(() => ({
+      tab: document.querySelector('.view-container.active')?.id || '',
+      focus: document.activeElement?.id || '',
+      row: !!document.querySelector('.wrev-coaching'),
+    }));
+    if (back.tab !== 'view-analytics' || back.focus !== 'wrevCoachingLink' || !back.row) {
+      failures.push(`week coaching: Back lost the Review row or focus (${JSON.stringify(back)})`);
+    }
+
+    // A historical week is observational; returning to this week restores the
+    // same row. The calendar offset is retained, not reset to the hub.
+    await page.click('#weekNavPrev');
+    await page.waitForTimeout(450);
+    const historical = await page.evaluate(() => ({
+      current: document.querySelector('#analytics-weekly-review.active') ? true : false,
+      row: !!document.querySelector('.wrev-coaching'),
+      text: document.getElementById('weeklyReviewContainer')?.textContent?.replace(/\s+/g, ' ') || '',
+    }));
+    if (!historical.current) failures.push('week coaching: previous week left the Review surface');
+    if (historical.row) failures.push('week coaching: a historical week still shows coaching');
+    if (/One thing to review/.test(historical.text)) failures.push('week coaching: historical text still claims coaching');
+    await page.click('#weekNavToday');
+    await page.waitForSelector('#wrevCoachingLink', { timeout: 4000 }).catch(() => {
+      failures.push('week coaching: returning to this week did not restore the row');
+    });
+    if (errors.length) failures.push(`week coaching: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // Worst-case Week layout: 320px at 200% text, plus 412px default.
+  for (const [width, scale] of [[320, 2], [412, 1]]) {
+    const label = `week coaching ${width}px${scale === 2 ? ' 200%' : ''}`;
+    const context = await createBrowserContext(browser, {
+      viewport: { width, height: scale === 2 ? 1200 : 900 }, timezoneId: TZ, colorScheme: 'dark',
+    });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value),
+      [STORAGE_KEY, JSON.stringify(coachingFixture('dark'))]);
+    await context.addInitScript(pinClock, Date.parse('2026-11-19T09:00:00+11:00'));
+    const page = await context.newPage();
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await openHub(page);
+    await page.waitForSelector('#analytics-hub.active .pg-band', { timeout: 4000 });
+    await page.click('.pg-reviews__seg[data-context="weekly-review"]');
+    await page.waitForSelector('#analytics-weekly-review.active', { timeout: 4000 });
+    await page.waitForSelector('#wrevCoachingLink', { timeout: 4000 });
+    if (scale === 2) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.waitForTimeout(400);
+    const fit = await page.evaluate(() => {
+      const row = document.querySelector('.wrev-coaching');
+      const link = document.getElementById('wrevCoachingLink');
+      const clipped = row ? [...row.querySelectorAll('h3, p, button')]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+        .map((el) => el.className || el.tagName) : [];
+      return {
+        row: !!row,
+        linkHeight: link?.getBoundingClientRect().height || 0,
+        clipped,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    if (!fit.row) failures.push(`${label}: coaching row is missing`);
+    if (fit.linkHeight < 44) failures.push(`${label}: link target is ${fit.linkHeight}px`);
+    if (fit.clipped.length) failures.push(`${label}: clipped text (${fit.clipped.join(', ')})`);
+    if (fit.overflow) failures.push(`${label}: horizontal overflow`);
+    await context.close();
+  }
+
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

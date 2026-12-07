@@ -213,9 +213,9 @@ export function yearReviewShareRows(review, state) {
 }
 
 /**
- * Rows for the Week in Review card. Adherence and Focus exist only for the live
- * week (the model omits them for a historical selection), so the card omits them
- * too rather than inventing a comparison.
+ * Rows for the Week in Review card. Adherence and the coaching action exist
+ * only for the live week (the model omits them for a historical selection), so
+ * the card omits them too rather than inventing a comparison.
  * @param {any} review
  * @param {any} state
  */
@@ -235,8 +235,12 @@ export function weeklyReviewShareRows(review, state) {
       note: `${review.consistency.done} of ${review.consistency.total} planned ${review.consistency.total === 1 ? 'day' : 'days'}`,
     });
   }
-  if (review.focus?.area) {
-    rows.push({ label: 'Focus', value: review.focus.area, note: '' });
+  if (review.coaching) {
+    rows.push({
+      label: 'One thing to review',
+      value: review.coaching.action,
+      note: review.coaching.evidence,
+    });
   }
   return rows;
 }

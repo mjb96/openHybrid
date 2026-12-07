@@ -98,7 +98,7 @@ test('year review rows are the same annual totals the Year in Review prints', ()
   assert.equal(rows[5].value, review.bestMonth.label);
 });
 
-test('week review rows keep adherence and focus only on the live week', () => {
+test('week review rows keep adherence and coaching only on the live week', () => {
   const state = { settings: { weightUnit: 'kg', distanceUnit: 'km' } };
   const live = {
     label: '23–29 Nov',
@@ -106,11 +106,14 @@ test('week review rows keep adherence and focus only on the live week', () => {
     weekStart: '2026-11-23',
     totals: { sessions: 4, volume: 12000, distanceKm: 10, sets: 20, prCount: 2 },
     consistency: { done: 4, total: 4, pct: 100 },
-    focus: { area: 'Recovery' },
+    coaching: {
+      action: 'Review your effort before adding weight.',
+      evidence: '4 of 5 rated sets for Bench Press were within 1 rep of failure across 2 workouts.',
+    },
   };
   const rows = weeklyReviewShareRows(live, state);
   assert.deepEqual(rows.map((row) => row.label), [
-    'Sessions', 'Lifted', 'Run', 'e1RM PR lifts', 'Planned days logged', 'Focus',
+    'Sessions', 'Lifted', 'Run', 'e1RM PR lifts', 'Planned days logged', 'One thing to review',
   ]);
   assert.equal(rows[0].value, '4');
   assert.equal(rows[1].value, '12,000 kg');
@@ -125,10 +128,10 @@ test('week review rows keep adherence and focus only on the live week', () => {
     ...live,
     isCurrentWeek: false,
     consistency: { done: 4, total: null, pct: null },
-    focus: null,
+    coaching: null,
   }, state);
   assert.equal(historical.some((row) => row.label === 'Planned days logged'), false);
-  assert.equal(historical.some((row) => row.label === 'Focus'), false);
+  assert.equal(historical.some((row) => row.label === 'One thing to review'), false);
 });
 
 test('more than seven rows are capped, and empty values are dropped', () => {

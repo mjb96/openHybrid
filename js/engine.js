@@ -277,7 +277,7 @@ function progressionRawOccurrence(state, row) {
  * conflict rule. A failure flag that contradicts an explicit RIR above 1 is not
  * a standalone failure; the set contributes neither a rating nor a hold.
  */
-function progressionEffortReading(set) {
+export function progressionEffortReading(set) {
   const source = set && typeof set === 'object' && !Array.isArray(set) ? set : {};
   const failed = isFailedSet(source);
   const hasDirect = Object.prototype.hasOwnProperty.call(source, 'rir')

@@ -259,6 +259,27 @@ function syncPrimaryNavigation(targetViewID) {
   });
 }
 
+// TI2 coaching rows open an exact workout or planned week. Back must return
+// to the invoking Home/Review row, preserving the selected day/week, rather
+// than landing in the generic History/Plans index.
+let _coachingReturn = null;
+
+function restoreCoachingReturn() {
+  if (!_coachingReturn) return false;
+  const context = _coachingReturn;
+  _coachingReturn = null;
+  if (context.tab && activeTab !== context.tab) {
+    switchGlobalAppTab(context.tab, { skipWorkoutCommit: true });
+  }
+  if (context.focusId) {
+    setTimeout(() => {
+      const target = document.getElementById(context.focusId);
+      if (target instanceof HTMLElement && target.getClientRects().length) target.focus();
+    }, 80);
+  }
+  return true;
+}
+
 export function switchGlobalAppTab(targetViewID, options = {}) {
   // Profile is no longer a tab: it is a sub-page of the Settings route.
   if (targetViewID === 'profile') { openSettings('profile'); return; }
@@ -1646,10 +1667,31 @@ document.addEventListener('click', (e) => {
   const action = target.getAttribute('data-action');
   const progId = target.getAttribute('data-program-id');
 
+  if (action === 'close-activities' && _coachingReturn) {
+    closeActivities({ force: true });
+    restoreCoachingReturn();
+    return;
+  }
+  if ((action === 'open-activity-detail' || action === 'open-program-detail')) {
+    const source = target.closest('[data-coaching-return]');
+    if (source) {
+      _coachingReturn = {
+        tab: activeTab,
+        focusId: source.id || source.getAttribute('data-coaching-focus') || '',
+      };
+      if (action === 'open-program-detail' && activeTab !== 'program') {
+        switchGlobalAppTab('program', { skipWorkoutCommit: true });
+      }
+    } else {
+      _coachingReturn = null;
+    }
+  }
+
   if (handleActivityAction(action, target)) return;
 
   // Tab & Navigation
   if (action === 'switch-tab') {
+    _coachingReturn = null;
     const tgt = target.getAttribute('data-target');
     // Entering Insights via the nav tab always lands on the hub index.
     if (tgt === 'analytics') setAnalyticsContext('hub');
@@ -1897,6 +1939,11 @@ document.addEventListener('click', (e) => {
     handleLibraryAction(action, target, e);
   }
   else if (['close-program-detail', 'make-active-from-detail', 'mark-program-complete', 'detail-week-step', 'detail-week-current', 'toggle-plan-day', 'toggle-plan-saved', 'save-day-as-routine'].includes(action)) {
+    if (action === 'close-program-detail' && _coachingReturn) {
+      handleDetailAction(action, target);
+      restoreCoachingReturn();
+      return;
+    }
     handleDetailAction(action, target);
   }
   
@@ -2600,7 +2647,11 @@ if (typeof window !== 'undefined') {
     if (requestCloseTopModal()) return 'handled';
 
     // 0) Full-screen history/detail and session recap sit above everything.
-    if (isActivitiesOpen()) { closeActivities(); return 'handled'; }
+    if (isActivitiesOpen()) {
+      if (_coachingReturn) { closeActivities({ force: true }); restoreCoachingReturn(); }
+      else closeActivities();
+      return 'handled';
+    }
     if (isSessionRecapOpen()) { closeSessionRecap(); return 'handled'; }
 
     // 0b) Quick Start Activity tracker — back cancels the in-progress activity.
@@ -2626,6 +2677,7 @@ if (typeof window !== 'undefined') {
     if ([detailScreen, builder].some(el => el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none')) {
       try { returnToLibrary(); } catch (_) {}
       switchProgramMode('library');
+      if (_coachingReturn) restoreCoachingReturn();
       return 'handled';
     }
 

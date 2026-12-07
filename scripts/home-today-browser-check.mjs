@@ -178,16 +178,99 @@ function fixture({ state = 'ready', theme = 'dark', hideWeekStrip = false, pastW
   };
 }
 
-async function openState({ state, theme = 'dark', width = 390, height = 844, hideWeekStrip = false, pastWeek = false, backupNudge = false, longWorkout = false }) {
+/**
+ * TI2 coaching states. A separate seed keeps the long-standing Home matrix
+ * fixture (no prior evidence) untouched while exercising each real route.
+ * @param {'missed'|'return'|'effortLong'|'none'} mode
+ * @param {string} theme
+ */
+function coachingState(mode, theme = 'dark') {
+  const longLift = 'CableCrossoverVariationWithExtremeGripAndRangeXYZQ';
+  const set = (w, r, extra = {}) => ({ c: true, w: String(w), r: String(r), ...extra });
+  const week = (dates, lifts) => ({
+    activationId: 'act_coach', programId: 'coach_test',
+    dates, lifts,
+    sessionStatus: Object.fromEntries(Object.keys(lifts).map((day) => [day, 'finished'])),
+    runs: {}, runSessions: {}, gymStats: {}, liftMeta: {}, notes: {}, bodyWeight: {},
+  });
+  const program = {
+    id: 'coach_test',
+    name: 'TI2 Coaching Test',
+    totalWeeks: 12,
+    days: {
+      mon: mode === 'missed'
+        ? { title: 'Upper', lifts: ['Bench Press'], runs: 'Rest', desc: 'Bench Press (4x5)' }
+        : { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+      tue: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+      wed: mode === 'missed'
+        ? { title: 'Lower', lifts: ['Back Squat'], runs: 'Rest', desc: 'Back Squat (4x5)' }
+        : { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+      thu: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+      fri: {
+        title: 'Upper',
+        lifts: [mode === 'effortLong' ? longLift : 'Bench Press'],
+        runs: 'Rest',
+        desc: `Bench Press (4x5)`,
+      },
+      sat: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+      sun: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+    },
+    weeklyVolModifiers: Object.fromEntries(Array.from({ length: 12 }, (_, index) => [
+      String(index + 1), { sets: 4, reps: 5, intensityLabel: 'Working Sets' },
+    ])),
+  };
+  const weeks = mode === 'none' ? { '3': week({}, {}) } : mode === 'missed' ? {
+    '1': week({ fri: '2026-11-06' }, { fri: { 'Bench Press': [set(100, 4), set(100, 4), set(100, 4), set(100, 4)] } }),
+    '2': week({ mon: '2026-11-09', wed: '2026-11-11' }, {
+      mon: { 'Bench Press': [set(100, 4), set(100, 4), set(100, 4), set(100, 4)] },
+      wed: { 'Back Squat': [set(120, 4), set(120, 4), set(120, 4), set(120, 4)] },
+    }),
+    '3': week({}, {}),
+  } : mode === 'effortLong' ? {
+    '4': week({ fri: '2026-11-06' }, { fri: { [longLift]: [
+      set(50, 8, { rir: '0' }), set(50, 8, { rir: '1' }), set(50, 8), set(50, 8, { rir: '3' }),
+    ] } }),
+    '5': week({ fri: '2026-11-13' }, { fri: { [longLift]: [
+      set(50, 8, { rir: '1' }), set(50, 8, { rir: '1' }), set(50, 8), set(50, 8),
+    ] } }),
+    '6': week({}, {}),
+  } : {
+    '1': week({ fri: '2026-10-16' }, { fri: { 'Bench Press': [set(100, 5), set(100, 5), set(100, 5), set(100, 5)] } }),
+    '3': week({}, {}),
+  };
+  return {
+    schemaVersion: 5,
+    currentWeek: mode === 'effortLong' ? '6' : '3',
+    activeProgramId: 'coach_test',
+    activeActivationId: 'act_coach',
+    weekStartedAt: '2026-11-16',
+    activations: [{ id: 'act_coach', programId: 'coach_test', startWeek: 1, status: 'active' }],
+    settings: {
+      name: 'Coaching', theme, onboardingComplete: true,
+      weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon',
+      fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',
+    },
+    customPrograms: [program],
+    weeks,
+    loadMetrics: { atl: 0, ctl: 0 },
+    hybridScore: { history: [], xp: 0 },
+    programLibrary: { bookmarks: [], completions: [], recentlyViewed: [], personalRatings: {}, activeFilters: {} },
+    bodyWeightLog: [], bodyMeasurements: [], wellnessLog: [],
+  };
+}
+
+const COACH_CLOCK = Date.parse('2026-11-20T09:00:00+11:00');
+
+async function openState({ state, theme = 'dark', width = 390, height = 844, hideWeekStrip = false, pastWeek = false, backupNudge = false, longWorkout = false, customState = null, clockMs = CLOCK }) {
   const context = await createBrowserContext(browser, { viewport: { width, height }, timezoneId: TZ });
-  const seed = fixture({ state, theme, hideWeekStrip, pastWeek, backupNudge, longWorkout });
+  const seed = customState || fixture({ state, theme, hideWeekStrip, pastWeek, backupNudge, longWorkout });
   await context.addInitScript(([key, value]) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, value);
   }, [STORAGE_KEY, JSON.stringify(seed)]);
-  await context.addInitScript(pinClock, CLOCK);
+  await context.addInitScript(pinClock, clockMs);
   const page = await context.newPage();
   await page.goto(BASE, { waitUntil: 'networkidle' });
-  if (state === 'no_plan') await page.locator('#view-program.active').waitFor();
+  if (state === 'no_plan' && !customState) await page.locator('#view-program.active').waitFor();
   else await page.locator('.today-card').waitFor();
   return { context, page };
 }
@@ -482,6 +565,7 @@ try {
         signals: card?.querySelectorAll('.ot-signal').length || 0,
       };
     });
+    ok(await page.locator('#homeInsightLine').isHidden(), `${label}: safety suppression hides the coach line`);
     ok(before.cardH <= (scale === 1 ? 80 : 200), `${label}: the safety banner is one row (${before.cardH}px)`);
     ok(before.summaryH >= 44, `${label}: the safety summary is a real target (${before.summaryH}px)`);
     ok(!before.open, `${label}: the evidence starts collapsed`);
@@ -805,6 +889,162 @@ try {
       return raw ? JSON.parse(raw).backupNudgeDismissedAt : undefined;
     });
     ok(typeof stored === 'string' && stored.length > 0, 'the dismissal is remembered');
+    await context.close();
+  }
+
+  // ---- TI2: one grounded coaching action on Home ---------------------------
+  // The card keeps its established place after Today/quick actions; the action,
+  // evidence and quiet route must survive every width, both themes and 200%.
+  {
+    const expected = {
+      missed: {
+        action: 'Start with your next planned workout.',
+        evidence: 'In the past 14 days, 3 of 6 scheduled strength sessions had no workout logged.',
+        link: 'View this week’s plan',
+      },
+      return: {
+        action: 'Choose a starting load when you warm up.',
+        evidence: 'Last strength workout in this plan was 35 days ago.',
+        link: 'View last workout',
+      },
+      effortLong: {
+        action: 'Review your effort before adding weight.',
+        evidence: '4 of 5 rated sets for CableCrossoverVariationWithExtremeGripAndRangeXYZQ were within 1 rep of failure across 2 workouts.',
+        link: 'View latest workout',
+      },
+    };
+    for (const [mode, width, theme, scale] of [
+      ['missed', 320, 'light', 1], ['missed', 390, 'dark', 1], ['missed', 412, 'light', 1],
+      ['missed', 390, 'light', 2], ['effortLong', 320, 'dark', 1],
+    ]) {
+      const label = `TI2 ${mode} ${width}px ${theme}${scale === 2 ? ' 200%' : ''}`;
+      const { context, page } = await openState({
+        customState: coachingState(mode, theme), clockMs: COACH_CLOCK,
+        width, height: scale === 2 ? 1200 : 844,
+      });
+      if (scale === 2) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      await page.waitForTimeout(350);
+      const seen = await page.evaluate(() => {
+        const card = document.getElementById('homeInsightCard');
+        const line = document.getElementById('homeInsightLine');
+        const nodes = ['homeInsightText', 'homeInsightEvidence', 'homeInsightAction']
+          .map((id) => document.getElementById(id));
+        const clipped = nodes.filter((el) => el && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1))
+          .map((el) => el.id);
+        return {
+          cardVisible: !!card && !card.hidden,
+          lineVisible: !!line && !line.hidden,
+          action: document.getElementById('homeInsightText')?.textContent || '',
+          evidence: document.getElementById('homeInsightEvidence')?.textContent || '',
+          link: document.getElementById('homeInsightAction')?.textContent || '',
+          linkHeight: line?.getBoundingClientRect().height || 0,
+          clipped,
+          overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          primaryCount: document.querySelectorAll('#homePrimaryCta').length,
+          primaryVisible: (() => {
+            const primary = document.getElementById('homePrimaryCta');
+            return !!primary && primary.getBoundingClientRect().height >= 48;
+          })(),
+        };
+      });
+      ok(seen.cardVisible && seen.lineVisible, `${label}: the one coaching row is visible`);
+      ok(seen.action === expected[mode].action, `${label}: action copy is exact (${seen.action})`);
+      ok(seen.evidence === expected[mode].evidence, `${label}: evidence copy is exact (${seen.evidence})`);
+      ok(seen.link === expected[mode].link, `${label}: the quiet route is named (${seen.link})`);
+      ok(seen.linkHeight >= 44, `${label}: the route keeps a 44px target (${seen.linkHeight}px)`);
+      ok(seen.clipped.length === 0, `${label}: action and evidence wrap without clipping (${seen.clipped.join(', ')})`);
+      ok(!seen.overflow, `${label}: no horizontal overflow`);
+      ok(seen.primaryCount === 1 && seen.primaryVisible, `${label}: the Home primary CTA is unchanged`);
+      await context.close();
+    }
+  }
+
+  // Opening the exact planned week and returning to the invoking row.
+  {
+    const { context, page } = await openState({
+      customState: coachingState('missed', 'light'), clockMs: COACH_CLOCK, width: 390,
+    });
+    await page.waitForTimeout(900);
+    const passiveBefore = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+    await page.waitForTimeout(400);
+    const passiveAfter = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+    ok(passiveBefore === passiveAfter, 'passive coaching refreshes write nothing');
+
+    await page.locator('#homeInsightLine').click();
+    await page.waitForSelector('#programDetailScreen', { state: 'visible' });
+    const detail = await page.evaluate(() => ({
+      tab: document.querySelector('.view-container.active')?.id || '',
+      text: document.getElementById('programDetailContent')?.textContent?.replace(/\s+/g, ' ') || '',
+    }));
+    ok(detail.tab === 'view-program', 'the missed-session route opens Plans');
+    ok(/Week 3 of 12/.test(detail.text), 'the missed-session route opens the exact plan week');
+    ok(!/Week 1 of 12/.test(detail.text), 'the route does not fall back to the plan start');
+
+    await page.locator('.detail-back-btn').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#view-home.active');
+    await page.waitForTimeout(250);
+    ok(await page.evaluate(() => document.activeElement?.id === 'homeInsightLine'),
+      'keyboard Back restores focus to the Home coaching row');
+    ok(await page.locator('#homeInsightText').textContent() === 'Start with your next planned workout.',
+      'the Home row is unchanged after Back');
+
+    // Existing Customize still owns visibility.
+    await page.locator('.home-customize-btn').click();
+    await page.waitForSelector('#customizeSheet.active');
+    await page.locator('input[data-customize-card="insight"]').evaluate((el) => el.click());
+    await page.waitForTimeout(250);
+    ok(await page.locator('#homeInsightCard').isHidden(), 'Customize can hide the coaching card');
+    const hidden = await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key) || '{}');
+      return state.settings?.ui?.home?.hidden || [];
+    }, STORAGE_KEY);
+    ok(hidden.includes('insight'), 'the Customize choice is persisted');
+    await context.close();
+  }
+
+  // Exact activity source, Back, and removal of that source.
+  {
+    const { context, page } = await openState({
+      customState: coachingState('return', 'light'), clockMs: COACH_CLOCK, width: 390,
+    });
+    await page.waitForTimeout(400);
+    ok(await page.locator('#homeInsightText').textContent() === 'Choose a starting load when you warm up.',
+      'the return coaching row is grounded in the saved workout');
+    await page.locator('#homeInsightLine').click();
+    await page.waitForSelector('#activitiesScreen', { state: 'visible' });
+    const activity = await page.evaluate(() => ({
+      view: document.getElementById('activitiesScreen')?.getAttribute('data-view') || '',
+      title: document.querySelector('#activitiesScreen .recap-title')?.textContent?.trim() || '',
+    }));
+    ok(activity.view === 'detail', 'the return route opens the exact saved activity');
+    ok(activity.title === 'Upper', 'the activity detail names the saved workout');
+
+    await page.locator('#activitiesBack').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#view-home.active');
+    await page.waitForTimeout(250);
+    ok(await page.evaluate(() => document.activeElement?.id === 'homeInsightLine'),
+      'keyboard Back restores focus from the exact activity');
+
+    await page.addInitScript((key) => {
+      const raw = localStorage.getItem(key);
+      if (!raw) return;
+      const state = JSON.parse(raw);
+      if (state.weeks) delete state.weeks['1'];
+      localStorage.setItem(key, JSON.stringify(state));
+    }, STORAGE_KEY);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('.today-card');
+    await page.waitForTimeout(400);
+    const stale = await page.evaluate(() => ({
+      action: document.getElementById('homeInsightText')?.textContent || '',
+      evidence: document.getElementById('homeInsightEvidence')?.textContent || '',
+      actionAttr: document.getElementById('homeInsightLine')?.getAttribute('data-action') || '',
+    }));
+    ok(!/Last strength workout/.test(stale.action + stale.evidence),
+      'deleting the source suppresses the stale return action');
+    ok(stale.actionAttr !== 'open-activity-detail', 'no dead activity link survives source deletion');
     await context.close();
   }
 

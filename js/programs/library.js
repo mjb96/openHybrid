@@ -968,7 +968,7 @@ function renderFilterSheet() {
 
 // ── Detail / navigation ─────────────────────────────────────────────────────
 
-export function openProgramDetail(programId) {
+export function openProgramDetail(programId, options = {}) {
   const libraryScreen = document.getElementById('programLibraryScreen');
   const detailScreen = document.getElementById('programDetailScreen');
   if (!libraryScreen || !detailScreen) return;
@@ -977,7 +977,7 @@ export function openProgramDetail(programId) {
   libraryScreen.style.display = 'none';
   detailScreen.style.display = 'block';
   detailScreen.scrollTop = 0;
-  renderProgramDetail(programId, _appState);
+  renderProgramDetail(programId, _appState, options);
 }
 
 export function returnToLibrary() {
@@ -1007,8 +1007,10 @@ export function returnToLibrary() {
 export function handleLibraryAction(action, el, event) {
   switch (action) {
     case 'open-program-detail': {
-      const id = el.closest('[data-program-id]')?.getAttribute('data-program-id');
-      if (id) openProgramDetail(id);
+      const owner = el.closest('[data-program-id]');
+      const id = owner?.getAttribute('data-program-id');
+      const week = owner?.getAttribute('data-week') || owner?.querySelector('[data-week]')?.getAttribute('data-week');
+      if (id) openProgramDetail(id, week ? { week } : {});
       break;
     }
     // Answering the inline profile question. Writes the SAME settings fields

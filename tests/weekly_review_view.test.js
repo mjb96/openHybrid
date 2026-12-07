@@ -86,19 +86,29 @@ before(async () => {
   view = await import('../js/analytics/views/view-weekly-review.js');
 });
 
-test('the live week keeps its adherence bar and next-week focus', () => {
+test('the live week keeps its adherence bar and one coaching action', () => {
   const state = makeState();
   const review = buildWeeklyReview(state, DAYS, PROGRAM5, { today: TODAY, weekStart: W3 });
+  review.coaching = {
+    action: 'Review your effort before adding weight.',
+    evidence: '4 of 5 rated sets for Bench Press were within 1 rep of failure across 2 workouts.',
+    linkLabel: 'View latest workout',
+    link: { action: 'open-activity-detail', activityId: 'strength:week-3:mon' },
+  };
   view.renderWeeklyReview(review, state);
   const html = getEl('weeklyReviewContainer').innerHTML;
   assert.match(html, /Planned days logged/);
   // Wednesday's run is not Tuesday's planned run, so only Monday's finished
   // lift counts under the modality-aware rule (docs/UI_REVIEW.md Slice 5).
   assert.match(html, /1 of 5/);
-  assert.match(html, /Next week's focus/);
+  assert.match(html, /One thing to review/);
+  assert.match(html, /Review your effort before adding weight\./);
+  assert.match(html, /4 of 5 rated sets for Bench Press/);
+  assert.match(html, /data-coaching-return="1"/);
+  assert.match(html, /data-action="open-activity-detail" data-activity-id="strength:week-3:mon"/);
 });
 
-test('a historical week renders no plan adherence bar and no next-week advice', () => {
+test('a historical week renders no plan adherence bar and no coaching row', () => {
   const state = makeState();
   const review = buildWeeklyReview(state, DAYS, PROGRAM5, { today: TODAY, weekStart: W2 });
   view.renderWeeklyReview(review, state);
@@ -112,7 +122,7 @@ test('a historical week renders no plan adherence bar and no next-week advice', 
   // … but the active plan and the coming week are not claims about that week.
   assert.doesNotMatch(html, /Planned days logged/);
   assert.doesNotMatch(html, /wrev-bar/);
-  assert.doesNotMatch(html, /Next week/i);
+  assert.doesNotMatch(html, /One thing to review|Next week/i);
   assert.doesNotMatch(html, /\/5 planned/);
   // The block names the week it is actually describing.
   assert.match(html, /Week of 9–15 Nov/);
@@ -126,7 +136,7 @@ test('an empty historical week renders the empty state, not a zero-score story',
   assert.match(html, /Nothing logged that week/);
   assert.doesNotMatch(html, /builds itself as you train/);
   assert.doesNotMatch(html, /wrev-stat/);
-  assert.doesNotMatch(html, /Next week/i);
+  assert.doesNotMatch(html, /One thing to review|Next week/i);
 });
 
 test('a week before its first planned day drops the adherence block', () => {

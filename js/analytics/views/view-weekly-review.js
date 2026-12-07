@@ -206,17 +206,33 @@ function deltaChip(pct) {
   return `<span class="wrev-delta" style="color:${color}">${up ? '▲' : pct < 0 ? '▼' : '→'} ${Math.abs(pct)}% vs last wk</span>`;
 }
 
+/** The live Week coaching row: one action, its recorded evidence, one route. */
+function coachingRowHTML(coaching) {
+  if (!coaching || !coaching.link) return '';
+  const link = coaching.link;
+  const attrs = link.action === 'open-activity-detail'
+    ? `data-action="open-activity-detail" data-activity-id="${esc(link.activityId)}"`
+    : `data-action="open-program-detail" data-program-id="${esc(link.programId)}" data-week="${esc(String(link.week))}"`;
+  return `<section class="wrev-coaching">
+    <h3>One thing to review</h3>
+    <p class="wrev-coaching__action">${esc(coaching.action)}</p>
+    <p class="wrev-coaching__evidence">${esc(coaching.evidence)}</p>
+    <button type="button" class="wrev-coaching__link" id="wrevCoachingLink" data-coaching-return="1" ${attrs}>${esc(coaching.linkLabel)} <span aria-hidden="true">›</span></button>
+  </section>`;
+}
+
 export function renderWeeklyReview(review, state) {
   const el = document.getElementById('weeklyReviewContainer');
   if (!el) return;
 
+  const coaching = coachingRowHTML(review.coaching);
   if (!review.hasData) {
     el.innerHTML = `<article class="card-dark p-4 text-center">
       <div style="font-size:2rem;margin-bottom:8px;">📭</div>
       <p style="color:var(--text-muted);font-size:0.85rem;line-height:1.5;">${review.isCurrentWeek
         ? 'Nothing logged this week yet.<br>Your review builds itself as you train.'
         : 'Nothing logged that week.<br>No sessions, sets or runs were recorded.'}</p>
-    </article>`;
+    </article>${coaching}`;
     return;
   }
 
@@ -248,21 +264,13 @@ export function renderWeeklyReview(review, state) {
       <span style="color:var(--text-muted);font-size:0.8rem;">e1RM <b style="color:var(--color-amber);">${Math.round(fromCanonicalWeight(p.e1rm, weightUnitOf(state)) ?? 0)} ${weightUnitOf(state)}</b> (was ${Math.round(fromCanonicalWeight(p.prevBest, weightUnitOf(state)) ?? 0)})</span>
     </article>`).join('')}` : '';
 
-  // A completed week has no "next week" — the focus card is advice for the week
-  // that has not happened yet.
-  const focusHTML = review.focus ? `
-    <h3 class="section-header mt-4">Next week's focus</h3>
-    <article class="card-dark p-3 mb-3" style="border-left:3px solid var(--color-blue);">
-      <div style="font-weight:800;color:var(--color-blue);font-size:0.72rem;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">${esc(review.focus.area)}</div>
-      <p style="color:var(--text-secondary);font-size:0.84rem;line-height:1.5;margin:0;">${esc(review.focus.text)}</p>
-    </article>` : '';
 
   el.innerHTML = `
     ${review.isCurrentWeek ? '' : `<p style="color:var(--text-muted);font-size:0.75rem;margin:0 0 8px;">Week of ${esc(review.label)}</p>`}
     <div class="wrev-stats mb-3">${stats}</div>
     ${consHTML}
     ${prsHTML}
-    ${focusHTML}
+    ${coaching}
     <button id="wrevShareBtn" class="btn-action-block btn-ghost" aria-label="Share week review as a card">📤 Share week</button>
   `;
 
