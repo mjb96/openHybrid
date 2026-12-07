@@ -252,23 +252,38 @@ async function waitForUpgradedClient(page, timeout = 90000) {
       const state = await page.evaluate(async (name) => {
         const names = await caches.keys();
         if (!names.includes(name)) return { pending: true, caches: names };
-        const module = await (await fetch('./js/dates.js')).text();
+        const registration = await navigator.serviceWorker.getRegistration();
         return {
           pending: false,
+          waiting: !!registration?.waiting,
+          installing: !!registration?.installing,
           controlled: !!navigator.serviceWorker.controller,
           caches: names,
-          newModule: module.includes('PWA-UPGRADE-RELEASE-B'),
           hydrated: typeof window._hybridGetProgram === 'function'
             && !!document.querySelector('#homePrimaryCta'),
         };
       }, NEXT_CACHE);
-      last = state;
-      if (!state.pending && state.hydrated && state.newModule) return state;
+      // While the new worker is installing or waiting, do NOT fetch through the
+      // old controller. The 300 ms module poll keeps the old worker busy and can
+      // starve the skipWaiting activation on a loaded runner; the new cache was
+      // complete and the new worker waiting, yet the old controller still served
+      // the old module until the wait expired. Fetch the module only once the
+      // registration has no pending worker, then still require the new marker.
+      if (state.pending) {
+        last = state;
+      } else if (state.waiting || state.installing) {
+        last = { ...state, newModule: false };
+      } else {
+        const module = await page.evaluate(async () => (await fetch('./js/dates.js')).text());
+        state.newModule = module.includes('PWA-UPGRADE-RELEASE-B');
+        last = state;
+        if (state.hydrated && state.newModule) return state;
+      }
     } catch { /* the controllerchange reload is in flight */ }
     await page.waitForTimeout(300);
   }
   const observed = last
-    ? `caches=${(last.caches || []).join(',') || 'unknown'} newModule=${last.newModule} hydrated=${last.hydrated} controlled=${last.controlled}`
+    ? `caches=${(last.caches || []).join(',') || 'unknown'} newModule=${last.newModule} hydrated=${last.hydrated} controlled=${last.controlled} waiting=${last.waiting ?? 'unknown'} installing=${last.installing ?? 'unknown'}`
     : 'no state observed';
   throw new Error(`the installed client never reached the new release (${observed}, sw.js served ${swScriptServed}×)`);
 }
