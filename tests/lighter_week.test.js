@@ -14,6 +14,7 @@ const occurrence = (date, estimate, extra = {}) => ({
   activityId: `a-${date}`,
   plannedSets: 4,
   workingSets: 4,
+  explicit: true,
   planned: true,
   prescriptionMatches: true,
   ratings,
@@ -54,6 +55,7 @@ function scheduleRow(weekNumber, index) {
     day: 'mon',
     dateISO: DATES[index % DATES.length],
     activityId: `activity-${weekNumber}-${index}`,
+    explicitFinished: true,
   };
 }
 
@@ -413,4 +415,53 @@ test('target touched checks the real nested set arrays and blocks apply and undo
   assert.ok(applied);
   clean.weeks['6'] = { lifts: { mon: { 'Bench Press': [{ w: '100', r: '5', c: true }] } } };
   assert.equal(applied.undo(), false);
+});
+
+test('inferred legacy finishes keep TI3 reporting but cannot trigger TI4', () => {
+  const weeks = persistedBlockWeeks();
+  for (const week of Object.values(weeks)) {
+    delete week.sessionStatus;
+    delete week.sessionSummary;
+    week.gymStats = { mon: { time: '45:00' }, wed: { time: '45:00' } };
+  }
+  const state = persistedState({ weeks });
+  const model = buildBlockReview(state, { program: PERSISTED_PROGRAM, todayISO: TODAY });
+  const rows = model.schedule.rows.filter((row) => row.status === 'finished');
+  assert.equal(rows.length, 8, 'TI3 still reports the completed legacy sessions');
+  assert.equal(rows.every((row) => row.explicitFinished === false), true);
+  const result = evaluateLighterWeek(model, { program: PERSISTED_PROGRAM, state, todayISO: TODAY });
+  assert.equal(result.eligible, false);
+  assert.equal(result.reason, 'attendance');
+});
+
+test('an explicit in-progress status cannot qualify even with a stale summary', () => {
+  const weeks = persistedBlockWeeks();
+  for (const week of Object.values(weeks)) {
+    week.sessionStatus = { mon: 'in_progress', wed: 'in_progress' };
+  }
+  const state = persistedState({ weeks });
+  const model = buildBlockReview(state, { program: PERSISTED_PROGRAM, todayISO: TODAY });
+  const rows = model.schedule.rows.filter((row) => row.status === 'finished');
+  assert.equal(rows.length, 8, 'TI3 keeps its historical reporting semantics');
+  assert.equal(rows.every((row) => row.explicitFinished === false), true);
+  const result = evaluateLighterWeek(model, { program: PERSISTED_PROGRAM, state, todayISO: TODAY });
+  assert.equal(result.eligible, false);
+  assert.equal(result.reason, 'attendance');
+});
+
+test('an inferred latest occurrence cannot complete a TI4 lift cohort', () => {
+  const weeks = persistedBlockWeeks();
+  delete weeks['4'].sessionStatus.mon;
+  delete weeks['4'].sessionSummary.mon;
+  const state = persistedState({ weeks });
+  const model = buildBlockReview(state, { program: PERSISTED_PROGRAM, todayISO: TODAY });
+  const row = model.schedule.rows.find((entry) => entry.weekNumber === 4 && entry.day === 'mon');
+  assert.equal(row.status, 'finished', 'TI3 still reports the completed legacy session');
+  assert.equal(row.explicitFinished, false);
+  const result = evaluateLighterWeek(model, { program: PERSISTED_PROGRAM, state, todayISO: TODAY });
+  const bench = model.liftCohorts.find((cohort) => cohort.exercise === 'Barbell Bench Press');
+  assert.equal(bench.dates.at(-1).explicit, false);
+  assert.equal(result.eligible, false);
+  assert.equal(result.reason, 'evidence');
+  assert.equal(result.lifts.length, 0);
 });

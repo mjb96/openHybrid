@@ -124,7 +124,7 @@ export function evaluateLighterWeek(model, { program, state, todayISO } = /** @t
   const planned = rows.length;
   const logged = rows.filter((row) => row.status === 'finished' || row.status === 'logged').length;
   if (planned < MIN_PLANNED) return no('planned');
-  const finished = rows.filter((row) => row.status === 'finished');
+  const finished = rows.filter((row) => row.status === 'finished' && row.explicitFinished === true);
   const finishedIds = new Set(finished.map((row) =>
     row.activityId || `${row.weekNumber}|${row.dateISO || ''}|${row.day || ''}`));
   const finishedWeeks = new Set(finished.map((row) => row.weekNumber));
@@ -153,7 +153,8 @@ export function evaluateLighterWeek(model, { program, state, todayISO } = /** @t
     const latest = dates.slice(-4);
     const span = daysBetween(latest[0].date, latest[3].date);
     if (span == null || span < WINDOW_DAYS[0] || span > WINDOW_DAYS[1]) continue;
-    if (latest.some((entry) => entry.partial === true
+    if (latest.some((entry) => entry.explicit !== true
+      || entry.partial === true
       || entry.planned === false
       || entry.prescriptionMatches === false)) continue;
     const partialDates = Array.isArray(cohort.partialDates) ? cohort.partialDates : [];

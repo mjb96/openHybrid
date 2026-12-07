@@ -194,14 +194,16 @@ Undo. The Home advisory deload card and the warning's direct current-week
 mutation are retired; the warning evidence/dismiss and the editor's manual
 deload remain. No schema or history mutation, no signed build, no tag.
 
-Local evidence after review corrections: `npm run verify` passed 3,532 Node
+Local evidence after review corrections: `npm run verify` passed 3,535 Node
 tests plus typecheck, precache, workflow/theme guards and smoke; `npm run
-preflight` passed 67/67 required browser checks in 597.9 s (one bounded timeout
-retry). The target-week check now reads the real nested
+preflight` passed 67/67 required browser checks in 597.4 s (two bounded timeout
+retries). The target-week check now reads the real nested
 `week.lifts[day][exercise]` records and covers completed, incomplete and drafted
 rows plus session overrides and blank scaffolding. The occurrence contract
-requires attributable finishes, planned exercises and prescriptions, complete
-working sets and matching planned set counts; effort uses the shared validator.
+requires explicit finishes, planned exercises and prescriptions, complete
+working sets and matching planned set counts; inferred legacy completion stays
+in TI3 reporting and never qualifies TI4, while an explicit in-progress status
+also fails; effort uses the shared validator.
 TI4 evaluates every qualifying cohort independently and then deduplicates by
 greater unrounded decline and programme order, leaving TI3's display selection
 unchanged. The extended `all-lifts` check covers zero writes on open,

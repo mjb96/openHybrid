@@ -33,6 +33,10 @@ test('TI4 uses the shared effort validator and the real nested target-week check
   assert.doesNotMatch(review, /ratedEffort|effortForSet|candidate\.delta < existing\.delta/);
   assert.match(lighter, /model\.liftCohorts/);
   assert.match(lighter, /candidate\.decline > existing\.decline/);
+  assert.match(review, /explicitlyFinishedForSlot/);
+  assert.match(review, /explicit: row\.explicitFinished === true/);
+  assert.match(lighter, /row\.explicitFinished === true/);
+  assert.match(lighter, /entry\.explicit !== true/);
   assert.doesNotMatch(lighter, /ratedEffort/);
   assert.match(lighter, /week\.lifts\[day\]\[exercise\]/);
   assert.match(transaction, /isTargetWeekTouched\(state, preview\.week\)/);

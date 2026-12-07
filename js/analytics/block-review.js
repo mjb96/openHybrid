@@ -199,6 +199,22 @@ function finishedForSlot(state, program, slot, blueprint) {
   }
 }
 
+/**
+ * TI4 needs an explicit finish: a finished status or a saved finish snapshot.
+ * It must never inherit the legacy inferred finish used by TI3's reporting.
+ * An explicit in-progress status always wins over a stale summary.
+ * @param {any} state
+ * @param {any} slot
+ */
+function explicitlyFinishedForSlot(state, slot) {
+  const week = state?.weeks?.[slot.weekKey];
+  const status = week?.sessionStatus?.[slot.day];
+  if (status === 'in_progress') return false;
+  if (status === 'finished') return true;
+  const finishedAt = week?.sessionSummary?.[slot.day]?.finishedAt;
+  return typeof finishedAt === 'string' && Number.isFinite(Date.parse(finishedAt));
+}
+
 /** @param {any} summary @param {number} actualSets */
 function validFinishSnapshot(summary, actualSets) {
   if (!summary || typeof summary !== 'object') return null;
@@ -439,6 +455,7 @@ export function buildBlockReview(state, { todayISO, weeks = BLOCK_WEEKS, program
       label: 'No strength logged',
       activityId: null,
       loggedDate: null,
+      explicitFinished: false,
       conflict: !!opportunity.conflict,
       _slot: null,
       _opportunity: opportunity,
@@ -491,6 +508,7 @@ export function buildBlockReview(state, { todayISO, weeks = BLOCK_WEEKS, program
       row.activityId = activityIdFor(chosen);
       row.loggedDate = chosen.dateISO !== opportunity.dateISO ? chosen.dateISO : null;
       row.finished = finishedForSlot(state, program, chosen, opportunity.blueprint);
+      row.explicitFinished = explicitlyFinishedForSlot(state, chosen);
       row.status = row.finished ? 'finished' : 'logged';
       row.label = row.finished ? 'Finished' : 'Logged only';
       if (row.finished) {
@@ -741,6 +759,7 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
         reps: best.reps,
         activityId,
         attributable: !!activityId,
+        explicit: row.explicitFinished === true,
         planned,
         tr: best.tr,
         basis: best.basis,
@@ -748,8 +767,8 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
         prescribedReps,
         prescriptionMatches,
         workingSets: workingCount,
-        partial: !activityId || !planned || eligible.length !== workingCount
-          || workingCount !== plannedSets || !prescriptionMatches,
+        partial: !activityId || row.explicitFinished !== true || !planned
+          || eligible.length !== workingCount || workingCount !== plannedSets || !prescriptionMatches,
         ratings: { eligible: eligible.length, rated, hard },
         slot,
       };
@@ -890,6 +909,7 @@ function publicEvidence(occurrence) {
     weight: occurrence.weight,
     reps: occurrence.reps,
     activityId: occurrence.activityId,
+    explicit: occurrence.explicit,
     weekNumber: occurrence.weekNumber,
     planned: occurrence.planned,
     prescribedReps: occurrence.prescribedReps,
