@@ -249,6 +249,40 @@ with one or two bounded retries; local wall-clock still varies, so CI remains
 the timing authority. No check failed twice and no assertion is weaker. No schema, signing, branch-protection,
 dependency or production change. G5 physical-device verification remains NOT RUN.
 
+## CI and agent workflow handoff (INF2)
+
+INF2 is implemented on `codex/inf2-verification-workflow` (PR
+[#489](https://github.com/mjb96/openHybrid/pull/489)) from merged INF1
+(`0ee735b`) and the installed-upgrade harness fix (`6ea5273`). It streamlines
+the gate without removing coverage:
+- **One full verification per pull-request head.** Branch-push triggers are
+  removed and `concurrency` cancels a superseded PR run; release and manual runs
+  never cancel. The exact-head PR run is authoritative.
+- **One aggregate.** `Required verification` depends on static, all three
+  browser shards and Android. It independently recomputes the documentation-only
+  classification from the exact base/head diff; browser/Android may be skipped
+  only when the classifier succeeded, agreed and static passed. Missing,
+  cancelled, skipped or misclassified evidence fails closed.
+- **Exact PR head provenance.** Browser reports carry both the checked-out head
+  and the PR head, so an artifact from an older head cannot satisfy the
+  run/attempt check.
+- **Local policy.** Routine work runs `npm run verify` plus the browser checks
+  for the changed surfaces; the full preflight is retained for high-risk
+  changes: storage/schema/migrations, offline/PWA/SW/precache, verification or
+  CI infrastructure, shared UI/navigation/theme, Android/release/signing and
+  dependency/toolchain. `AGENTS.md` records the permanent nine-step workflow.
+- **Measured baseline.** One exact head previously produced two full runs
+  (12 jobs, ~5 m 15 s each). Chromium installation measured ~21 s per shard and
+  npm `ci` ~1 s, so no browser cache was added; npm and Gradle caches stay.
+- **Installed-upgrade gate root cause (merged separately as `6ea5273`).** The
+  gate's 300 ms fetch through the old controller starved `skipWaiting`
+  activation on loaded Linux runners: 4/6 diagnostic shard-2 runs showed a
+  complete new cache and a waiting new worker while the old worker still served
+  the old module; 6/6 passed when the fetch paused until the registration
+  settled. The failed install was retried with identical bytes, so Chromium did
+  not suppress the reinstall. Test-only correction; no production service
+  worker change.
+
 ## 1. Read before implementing
 
 Start with [AGENTS.md](AGENTS.md), then its linked product, design, architecture,

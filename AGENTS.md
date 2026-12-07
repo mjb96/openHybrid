@@ -66,12 +66,15 @@ handoff; do not expand the slice unless it blocks acceptance or data/security sa
 
 ## Session and Git workflow
 
-1. Inspect `git status --short`, `git branch --show-current`, `git log --oneline -15`, and the current handoff. Check existing changes and open PRs if network access is authorized. Do not reset, overwrite or move another person's work. One branch/worktree owner at a time; coordinate before editing overlapping paths.
-2. State the task in one sentence. Read or write the bounded specification using `ACCEPTANCE_CRITERIA.md`. Confirm scope, explicit non-goals, source owners, tests, screens and acceptance. A safe, mechanical bug fix can use a short spec; a UI feature needs a concrete design and states before implementation.
-3. Make the smallest complete shippable change on a short-lived feature branch from current `main` (e.g. `codex/…` or an owner-approved OpenCode branch). No direct push to `main`, no force-push of shared branches, no speculative refactors or dependency upgrades. Preserve WIP; do not create competing implementations.
-4. Add failing regression coverage where practical, implement with existing modules/components, then run targeted checks as you work. Inspect the complete diff; search the defect class within the agreed scope and fix every applicable instance or explicitly report the remainder. Avoid unrelated edits or new TODOs disguised as a solution.
-5. Verify the full gate below and produce an implementer report: summary, files, acceptance matrix (DONE/BLOCKED/NOT APPLICABLE + evidence), exact commands/results, screenshots inspected, data/migration impact, residual risks, and next steps. Record a change in the canonical roadmap only when evidenced; keep the last ten session-log entries and archive older ones verbatim in `docs/ROADMAP_ARCHIVE.md`. Reconcile `HANDOFF.md` before handing over.
-6. Commit logical changes after local gates. Open/push PRs, merge, delete branches or do outward-facing actions only with owner authorization. The lead reviews architecture, visual fidelity, regression evidence and scope. **Never merge a pending or failing required check.** No bypass, auto-approve or weakening CI to ship. After squash merge, verify the merged PR/commit (ancestry alone is not proof) and sync a clean local `main`; prune verified retired branches only if safe and authorized.
+1. **Inspect.** Read `git status --short`, `git branch --show-current`, `git log --oneline -15`, the current handoff and open PRs if network access is authorized. Do not reset, overwrite or move another person's work. One branch/worktree owner at a time; coordinate before editing overlapping paths.
+2. **Specify.** State the task in one sentence and read or write the bounded specification using `ACCEPTANCE_CRITERIA.md`. Confirm scope, explicit non-goals, source owners, tests, screens and acceptance. A safe, mechanical fix can use a short spec; a UI feature needs a concrete design and states before implementation.
+3. **Branch.** Make the smallest complete shippable change on a short-lived feature branch from current `main` (e.g. `codex/…` or an owner-approved OpenCode branch). No direct push to `main`, no force-push of shared branches, no speculative refactors or dependency upgrades. Preserve WIP; do not create competing implementations.
+4. **Implement with proof.** Add failing regression coverage where practical, implement with existing modules/components, then run targeted checks as you work. Inspect the complete diff; search the defect class within the agreed scope and fix every applicable instance or explicitly report the remainder. Avoid unrelated edits or new TODOs disguised as a solution.
+5. **Gate locally and classify risk.** Run `npm run verify`, the browser checks that cover the changed surfaces, and any focused audit. Run the full `npm run preflight` only for a high-risk change (see the verification table). Re-run a failure and record the cause; never claim a check that was not run.
+6. **Record evidence.** Produce the implementer report: summary, files, acceptance matrix (DONE/BLOCKED/NOT APPLICABLE + evidence), exact commands/results, screenshots inspected, data/migration impact, residual risks and next steps. Record a change in the canonical roadmap only when evidenced; keep the last ten session-log entries and archive older ones verbatim in `docs/ROADMAP_ARCHIVE.md`. Reconcile `HANDOFF.md` before handing over.
+7. **Commit and open the exact head.** Commit logical changes after local gates and push a PR. Open/push PRs, merge, delete branches or do outward-facing actions only with owner authorization. The PR head is the SHA that will be reviewed and approved; do not amend or rebase it after approval.
+8. **Use exact-head CI as the gate.** The PR's single `Required verification` run is authoritative: static, all 67 browser checks, Android, and the fail-closed docs-only classification. A newer push cancels the superseded run. **Never merge a pending, cancelled, skipped or failing required check.** No bypass, auto-approve or weakening CI to ship.
+9. **Merge and close out.** The owner approves one exact HEAD SHA; all required checks must be green first. Squash-merge only that SHA, verify the merged tree matches the approved tree, and sync a clean local `main`. Prune verified retired branches only if safe and authorized. Record the delivered evidence in the roadmap/handoff.
 
 ## Non-negotiable engineering and product rules
 
@@ -99,8 +102,8 @@ handoff; do not expand the slice unless it blocks acceptance or data/security sa
 | `npm run precache:gen` | Required after changing shipped HTML, CSS, JS, assets or notices; review generated `sw.js`. |
 | `npm run icons:gen` | Only when the vector brand source changes; generates web/Android icons from `assets/brand/icon.svg`. |
 | `npm run verify` | Required before commit: typecheck, precache, workflow/theme guards, all Node tests and smoke. |
-| `npm run browser:verify` | 67 real-Chromium product checks from `scripts/lib/browser-check-inventory.mjs`; run all before every PR; default 3 workers, bounded per-check timeout and retry. |
-| `npm run preflight` | `verify` plus the full browser suite. Run before opening/updating a PR (particularly shared UI). |
+| `npm run browser:verify` | 67 real-Chromium product checks from `scripts/lib/browser-check-inventory.mjs`; run the checks covering the changed surfaces before every PR; default 3 workers, bounded per-check timeout and retry. The exact-head CI run remains the authoritative full suite. |
+| `npm run preflight` | `verify` plus the full browser suite. **Required for high-risk changes:** storage/schema/migrations, offline/PWA/service-worker/precache, verification or CI infrastructure, shared UI/navigation/theme, Android/release/signing, or dependency/toolchain changes. Not required for routine docs, copy or isolated changes with focused browser coverage. |
 | `npm run browser:reports -- <report…>` | CI aggregate must cover the inventory exactly once with passing results. |
 | `npm run perf:baseline`, `npm run tap:map`, `npm run contrast:audit` | Use the respective extra audits for startup/offline, navigation or visual changes; many are already in the required inventory. |
 
@@ -110,9 +113,15 @@ Debug options for the browser runner: `-- --serial`, `-- --concurrency=N`,
 Run an individual script with `node scripts/<script>.mjs --required`; an
 unavailable Chromium must not be reported as a pass. Use the locked Node
 20–22 tooling (`npm ci`). Never ignore timeouts: investigate, rerun with evidence,
-and require a green final CI run. GitHub runs three browser shards plus static,
-Android, private security scan and Cloudflare preview; CodeQL on the private
-repo is skipped by design, not a substitute for Semgrep.
+and require a green final CI run. GitHub runs ONE exact-head PR verification
+(static, three browser shards, Android and the `Required verification`
+aggregate); branch pushes do not start a second full suite, and a newer push
+cancels the superseded PR run. Documentation-only PRs skip the browser and
+Android jobs only when the aggregate independently recomputes that exact diff
+as docs-only; any missing, failed or disagreed classification runs the full
+suite. CodeQL is the active security scan for this public repository; Semgrep
+remains the fail-closed fallback if the repository is ever private again.
+Cloudflare Workers builds the preview/production deployment.
 
 Current ratcheted facts (change the owning inventory/registry first, then the
 brief and applicable docs): navigation has one declared intent registry (there are 379 today);
