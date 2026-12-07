@@ -362,3 +362,54 @@ test('Week in Review: historical weeks stay observational and an unfinished gym 
   assert.equal(live.isCurrentWeek, true);
   assert.equal(live.coaching, null);
 });
+
+test('the Month block review counts planned strength sessions, never the live weekly percentage', async () => {
+  const { buildBlockReview } = await import('../js/analytics/block-review.js');
+  const program = {
+    id: 'week_block', name: 'Week Block', totalWeeks: 8,
+    days: {
+      mon: { title: 'Upper', lifts: ['Bench Press'], runs: 'Rest', desc: 'Bench Press (4x5)' },
+      tue: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+      wed: { title: 'Lower', lifts: ['Back Squat'], runs: 'Rest', desc: 'Back Squat (4x5)' },
+      thu: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+      fri: { title: 'Upper', lifts: ['Barbell Row'], runs: 'Rest', desc: 'Barbell Row (4x5)' },
+      sat: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+      sun: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+    },
+    weeklyVolModifiers: { '1': { sets: 4, reps: 5, intensityLabel: 'Working Sets' } },
+  };
+  const set = (w) => ({ c: true, w: String(w), r: '5', tr: '5' });
+  const session = (day, date) => ({
+    activationId: 'act', programId: 'week_block', dates: { [day]: date },
+    lifts: { [day]: { 'Bench Press': [set(100)] } },
+    sessionStatus: { [day]: 'finished' },
+    sessionSummary: { [day]: { plannedSets: 1, completedSets: 1, finishedAt: `${date}T10:00:00Z` } },
+    runs: {}, runSessions: {}, gymStats: {}, liftMeta: {}, notes: {}, bodyWeight: {},
+  });
+  const state = {
+    currentWeek: '5', weekStartedAt: '2026-11-23',
+    activeProgramId: 'week_block', activeActivationId: 'act',
+    activations: [{ id: 'act', programId: 'week_block', startWeek: 1, startedAt: '2026-10-26T09:00:00Z', status: 'active' }],
+    settings: { fitnessLevel: 'intermediate', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon' },
+    weeks: {
+      '1': session('mon', '2026-10-26'),
+      '2': session('wed', '2026-11-04'),
+      '5': {
+        ...session('mon', '2026-11-23'),
+        dates: { mon: '2026-11-23', wed: '2026-11-25' },
+        lifts: { mon: { 'Bench Press': [set(100)] }, wed: { 'Back Squat': [set(120)] } },
+        sessionStatus: { mon: 'finished', wed: 'finished' },
+        sessionSummary: {
+          mon: { plannedSets: 1, completedSets: 1, finishedAt: '2026-11-23T10:00:00Z' },
+          wed: { plannedSets: 1, completedSets: 1, finishedAt: '2026-11-25T10:00:00Z' },
+        },
+      },
+    },
+  };
+  const weekly = buildWeeklyReview(state, DAYS, program, { today: '2026-11-25' });
+  assert.equal(weekly.consistency.pct, 100, 'the live week reads 100% from its two elapsed planned days');
+  const block = buildBlockReview(state, { todayISO: '2026-11-25', program, checks: [] });
+  assert.equal(block.schedule.planned, 12);
+  assert.equal(block.schedule.logged, 2, 'the block still has two of twelve planned strengths');
+  assert.notEqual(block.schedule.logged / block.schedule.planned, weekly.consistency.pct / 100);
+});

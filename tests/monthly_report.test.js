@@ -51,6 +51,7 @@ test('buildPeriodReport: 28-day totals, deltas, score avg + trend', () => {
   // Volume up vs prior month → positive delta.
   assert.ok(r.deltas.volumePct > 0);
   assert.ok(['rising', 'easing', 'steady', 'building'].includes(r.fitness.trend));
+  assert.equal(r.consistency, undefined, 'the ambiguous average plan adherence field is gone');
 });
 
 test('reportToText: numbers-first monthly copy', () => {

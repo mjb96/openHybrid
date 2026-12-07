@@ -176,13 +176,11 @@ try {
     await page2.click('#analytics-weekly-review [data-an-tab="month"]');
     await page2.waitForSelector('#blockReviewContainer .pg-block', { timeout: 4000 }).catch(() => {});
     const review = await page2.evaluate(() => ({
-      status: document.querySelector('#blockReviewContainer .pg-block__status')?.textContent?.trim() || '',
       action: document.querySelector('#blockReviewContainer [data-action="apply-block-deload"]')?.getAttribute('data-week') || '',
       text: document.querySelector('#blockReviewContainer .pg-block')?.textContent?.replace(/\s+/g, ' ').trim() || '',
     }));
-    check(review.status === 'Needs a look', `the block review sees the two stalls (${review.status})`);
     check(review.action === '6', `the deload targets the next week (${review.action || 'none'})`);
-    check(/2 lifts are on progress checks/.test(review.text), `the engine evidence is quoted (${review.text.slice(0, 120)})`);
+    check(/Planned strength sessions/.test(review.text) && /Working sets/.test(review.text), 'the block review keeps its three evidence sections');
 
     await page2.click('#blockReviewContainer [data-action="apply-block-deload"]');
     await page2.waitForTimeout(350);
@@ -214,6 +212,7 @@ try {
     });
     check(restored.sets === 4 && restored.label === 'Week 6', `Undo restores the week exactly (${restored.sets}/${restored.label})`);
     check(restored.action, 'the deload action returns after Undo');
+    check(await page2.evaluate(() => !/Avg plan adherence/i.test(document.getElementById('monthlyReportContainer')?.textContent || '')), 'the calendar report has no average-adherence claim');
     check(derrors.length === 0, `block review: no page errors (${derrors.join('; ') || 'none'})`);
     await dctx.close();
   }

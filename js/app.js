@@ -269,13 +269,24 @@ function restoreCoachingReturn() {
   const context = _coachingReturn;
   _coachingReturn = null;
   if (context.tab && activeTab !== context.tab) {
-    switchGlobalAppTab(context.tab, { skipWorkoutCommit: true });
+    if (context.tab === 'analytics' && context.returnContext) {
+      openAnalyticsView(context.returnContext);
+    } else {
+      switchGlobalAppTab(context.tab, { skipWorkoutCommit: true });
+    }
   }
   if (context.focusId) {
     setTimeout(() => {
+      for (const id of context.detailsIds || []) {
+        const details = document.getElementById(id);
+        if (details instanceof HTMLDetailsElement) details.open = true;
+      }
       const target = document.getElementById(context.focusId);
       if (target instanceof HTMLElement && target.getClientRects().length) target.focus();
+      if (Number.isFinite(context.scrollY)) window.scrollTo(0, context.scrollY);
     }, 80);
+  } else if (Number.isFinite(context.scrollY)) {
+    window.scrollTo(0, context.scrollY);
   }
   return true;
 }
@@ -1675,9 +1686,22 @@ document.addEventListener('click', (e) => {
   if ((action === 'open-activity-detail' || action === 'open-program-detail')) {
     const source = target.closest('[data-coaching-return]');
     if (source) {
+      const detailsIds = [];
+      let detailsNode = source;
+      while (detailsNode) {
+        const details = detailsNode.closest('details');
+        if (!details) break;
+        if (details.id) detailsIds.push(details.id);
+        detailsNode = details.parentElement;
+      }
       _coachingReturn = {
         tab: activeTab,
         focusId: source.id || source.getAttribute('data-coaching-focus') || '',
+        detailsIds,
+        returnContext: source.closest('#blockReviewContainer')
+          ? 'monthly-report'
+          : source.closest('#weeklyReviewContainer') ? 'weekly-review' : '',
+        scrollY: window.scrollY,
       };
       if (action === 'open-program-detail' && activeTab !== 'program') {
         switchGlobalAppTab('program', { skipWorkoutCommit: true });

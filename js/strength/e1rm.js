@@ -104,3 +104,48 @@ export function estimatedE1rmForSet(exerciseName, set) {
   if (!isE1rmExercise(exerciseName, set)) return 0;
   return estimatedE1rm(set?.w, set?.r);
 }
+
+/**
+ * Median of a numeric population. Returns null for an empty/invalid sample.
+ * The caller supplies one estimate per date, never one per set.
+ * @param {Array<number|string>} values
+ */
+export function medianEstimate(values) {
+  const numbers = (Array.isArray(values) ? values : [])
+    .map((value) => Number(value))
+    .filter((value) => Number.isFinite(value))
+    .sort((a, b) => a - b);
+  if (!numbers.length) return null;
+  const middle = Math.floor(numbers.length / 2);
+  return numbers.length % 2
+    ? numbers[middle]
+    : (numbers[middle - 1] + numbers[middle]) / 2;
+}
+
+/** The smallest change openHybrid treats as a real estimate move. */
+export const ESTIMATE_SIMILAR_ABS_KG = 1;
+export const ESTIMATE_SIMILAR_PCT = 0.03;
+
+/**
+ * Compare two half-period populations of per-date estimates.
+ *
+ * This is the one reducer shared by the programme block review and the later
+ * bodyweight/strength context. It deliberately uses the earlier median to size
+ * the similar-estimate band, so a lone high day cannot change the verdict.
+ *
+ * @param {Array<number|string>} earlierEstimates one value per date
+ * @param {Array<number|string>} laterEstimates one value per date
+ * @returns {{ earlierMedian:number, laterMedian:number, delta:number,
+ *   threshold:number, direction:'higher'|'similar'|'lower' }|null}
+ */
+export function classifyEstimateChange(earlierEstimates, laterEstimates) {
+  const earlierMedian = medianEstimate(earlierEstimates);
+  const laterMedian = medianEstimate(laterEstimates);
+  if (earlierMedian == null || laterMedian == null || earlierMedian <= 0) return null;
+  const delta = laterMedian - earlierMedian;
+  const threshold = Math.max(ESTIMATE_SIMILAR_ABS_KG, earlierMedian * ESTIMATE_SIMILAR_PCT);
+  const direction = Math.abs(delta) <= threshold
+    ? 'similar'
+    : delta > 0 ? 'higher' : 'lower';
+  return { earlierMedian, laterMedian, delta, threshold, direction };
+}

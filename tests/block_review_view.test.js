@@ -1,88 +1,124 @@
 // =============================================================================
-// H5 — the block review presenter: one action, no deload order
+// TI3 — the block review presenter
 // =============================================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBlockReview } from '../js/analytics/block-review.js';
 import { blockReviewHTML } from '../js/analytics/views/view-block-review.js';
 
-const set = (w, r = 5) => ({ c: true, w: String(w), r: String(r) });
-const day = (date, lifts) => ({ dates: { mon: date }, lifts: { mon: lifts }, gymStats: { mon: { time: '45:00' } }, runs: {}, runSessions: {} });
-const stateWith = (weeks) => ({ weeks: Object.fromEntries(weeks.map((w, i) => [String(i + 1), w])) });
-const TODAY = '2026-11-25';
+const set = (w, r = 5, extra = {}) => ({ c: true, w: String(w), r: String(r), ...extra });
+const rep = (w) => set(w, 1, { tr: '1' });
+const sum = (planned, completed, date) => ({ plannedSets: planned, completedSets: completed, finishedAt: `${date}T10:00:00Z` });
+const program = {
+  id: 'block_test', name: 'Synthetic Hybrid Build', totalWeeks: 8,
+  days: {
+    mon: { title: 'Upper', lifts: ['Bench Press', 'Back Squat'], runs: 'Rest', desc: 'Bench Press (4x5)' },
+    tue: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+    wed: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+    thu: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+    fri: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+    sat: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+    sun: { title: 'Rest', lifts: [], runs: 'Rest', desc: '' },
+  },
+  weeklyVolModifiers: Object.fromEntries(Array.from({ length: 8 }, (_, index) => [String(index + 1), { sets: 4, reps: 5, intensityLabel: 'Working Sets' }])),
+};
 
-function modelWith(checks = []) {
-  return buildBlockReview(stateWith([
-    day('2026-10-05', { 'Back Squat': [set(95)] }),
-    day('2026-11-02', { 'Back Squat': [set(100)] }),
-    day('2026-11-04', { 'Back Squat': [set(100)] }),
-    day('2026-11-09', { 'Back Squat': [set(102.5)] }),
-    day('2026-11-11', { 'Back Squat': [set(102.5)] }),
-    day('2026-11-16', { 'Back Squat': [set(105)] }),
-    day('2026-11-18', { 'Back Squat': [set(105)] }),
-    day('2026-11-22', { 'Back Squat': [set(105)] }),
-  ]), { todayISO: TODAY, checks });
+function stateFixture() {
+  const weeks = {};
+  const dates = ['2026-10-26', '2026-11-02', '2026-11-09', '2026-11-16'];
+  const bench = [90, 94, 96, 98];
+  const squat = [120, 121, 119, 120];
+  dates.forEach((date, index) => {
+    weeks[String(index + 1)] = {
+      activationId: 'act', programId: 'block_test',
+      dates: { mon: date },
+      lifts: { mon: { 'Bench Press': [rep(bench[index])], 'Back Squat': [rep(squat[index])] } },
+      sessionStatus: { mon: 'finished' },
+      sessionSummary: { mon: sum(2, 2, date) },
+      runs: {}, runSessions: {}, gymStats: {}, liftMeta: {}, notes: {}, bodyWeight: {},
+    };
+  });
+  return {
+    currentWeek: '5', weekStartedAt: '2026-11-23',
+    activeProgramId: 'block_test', activeActivationId: 'act',
+    activations: [{ id: 'act', programId: 'block_test', startWeek: 1, startedAt: '2026-10-26T09:00:00Z', status: 'active' }],
+    weeks,
+    settings: { weightUnit: 'kg', weekStartDay: 'mon' },
+  };
 }
 
-test('the review states the period, totals, status and top lift', () => {
-  const html = blockReviewHTML(modelWith(), { unit: 'kg' });
+function model() {
+  return buildBlockReview(stateFixture(), { todayISO: '2026-11-25', program, checks: [] });
+}
+
+test('the review states the block, the current plan and the three separate stories', () => {
+  const html = blockReviewHTML(model(), { unit: 'kg', programId: 'block_test', currentWeek: '5' });
   assert.match(html, /class="pg-block"/);
   assert.match(html, /Block Review/);
-  assert.match(html, /26 Oct – 22 Nov 2026/);
-  assert.match(html, /On track/);
-  assert.match(html, /sessions/);
-  assert.match(html, /lifted/);
+  assert.match(html, /26 Oct – 22 Nov 2026 · 4 completed calendar weeks/);
+  assert.match(html, /Synthetic Hybrid Build · Current activation/);
+  assert.match(html, /Planned strength sessions/);
+  assert.match(html, /4 of 4<\/strong> had strength work logged/);
+  assert.match(html, /4 finished · 0 logged but not finished · 0 with no strength logged/);
+  assert.match(html, /Compared with your current schedule for this plan/);
+  assert.match(html, /Show scheduled sessions/);
+  assert.match(html, /Working sets/);
+  assert.match(html, /8 of 8<\/strong> planned sets logged in 4 saved workouts/);
+  assert.match(html, /Set targets at finish/);
+  assert.match(html, /8 working sets across 4 strength workouts in the block/);
+  assert.match(html, /Comparable lifts/);
+  assert.match(html, /Barbell Bench Press/);
   assert.match(html, /Back Squat/);
-  assert.match(html, /122\.5 kg/);
-  assert.match(html, /PR/);
+  assert.match(html, /Show comparison data/);
+  assert.match(html, /What to review/);
+  assert.match(html, /Some lifts had higher estimates in this block/);
+  assert.match(html, /data-action="open-program-detail" data-program-id="block_test" data-week="5"/);
+  assert.match(html, /data-coaching-return="1"/);
+  assert.doesNotMatch(html, /On track|Needs a look|vs previous block|class="pg-block__status"/);
+  assert.doesNotMatch(html, />PR</);
 });
 
-test('engine progress checks are quoted and change the status', () => {
-  const html = blockReviewHTML(modelWith([
-    { lift: 'Back Squat', message: 'Back Squat has not meaningfully improved.', target: '4 × 5' },
-    { lift: 'Bench Press', message: 'Bench Press has not meaningfully improved.', target: '4 × 5' },
-  ]), { unit: 'kg' });
-  assert.match(html, /Needs a look/);
-  assert.match(html, /Back Squat has not meaningfully improved\./);
-  assert.match(html, /2 lifts are on progress checks/);
+test('exact activity links are used for scheduled rows and comparison evidence', () => {
+  const html = blockReviewHTML(model(), { unit: 'kg', programId: 'block_test', currentWeek: '5' });
+  assert.match(html, /data-action="open-activity-detail" data-activity-id="strength:1:mon"/);
+  assert.match(html, /id="blockSession-0"/);
+  assert.match(html, /id="blockCompare-0-Earlier-0"/);
 });
 
-test('the unit comes from the caller, never a literal', () => {
-  const html = blockReviewHTML(modelWith(), { unit: 'lbs' });
-  assert.match(html, /270\.1 lbs/);
-  assert.doesNotMatch(html, /122\.5 kg/);
+test('the unit converts only after comparison and keeps one decimal at most', () => {
+  const html = blockReviewHTML(model(), { unit: 'lbs' });
+  assert.match(html, /lbs estimated 1RM/);
+  assert.doesNotMatch(html, /kg estimated 1RM/);
+  assert.match(html, /202\.8/); // 92 kg bench median, displayed in lb
+  assert.match(html, /lbs estimated 1RM/);
 });
 
-test('one action opens the plan; no deload command exists yet', () => {
-  const html = blockReviewHTML(modelWith(), { unit: 'kg' });
-  assert.match(html, /data-action="switch-tab" data-target="program"/);
-  assert.match(html, /Review the plan/);
-  assert.doesNotMatch(html, /Deload next week/i);
+test('not enough comparable workouts is one honest state', () => {
+  const sparse = stateFixture();
+  delete sparse.weeks['4'].lifts.mon;
+  delete sparse.weeks['4'].sessionSummary.mon;
+  delete sparse.weeks['4'].dates.mon;
+  const html = blockReviewHTML(buildBlockReview(sparse, { todayISO: '2026-11-25', program, checks: [] }), { unit: 'kg' });
+  assert.match(html, /Not enough comparable workouts/);
+  assert.match(html, /Log the same lift in at least two workouts in each half to compare/);
+});
+
+test('the deload action keeps its existing conditions and gate', () => {
+  const base = model();
+  const stalled = { ...base, deloadEligible: true, nextWeek: 6, nextWeekIsDeload: false };
+  const editable = blockReviewHTML(stalled, { unit: 'kg', deload: { editable: true }, programId: 'block_test', currentWeek: '5' });
+  assert.match(editable, /data-action="apply-block-deload" data-week="6"/);
+  assert.match(editable, /Deload week 6/);
+  assert.doesNotMatch(editable, /View this week’s plan/);
+
+  const shared = blockReviewHTML(stalled, { unit: 'kg', deload: { editable: false } });
+  assert.match(shared, /Customize to deload/);
+  const already = blockReviewHTML({ ...stalled, nextWeekIsDeload: true }, { unit: 'kg', deload: { editable: true } });
+  assert.match(already, /Week 6 is already a deload/);
+  const notEligible = blockReviewHTML({ ...stalled, deloadEligible: false }, { unit: 'kg', deload: { editable: true }, programId: 'block_test', currentWeek: '5' });
+  assert.match(notEligible, /View this week’s plan/);
 });
 
 test('a missing model renders nothing', () => {
   assert.equal(blockReviewHTML(null), '');
-});
-
-test('a stalled review offers the deload only on an editable plan', () => {
-  const checks = [
-    { lift: 'Back Squat', message: 'Back Squat has not improved.', target: '4 × 5' },
-    { lift: 'Bench Press', message: 'Bench Press has not improved.', target: '4 × 5' },
-  ];
-  const stalled = { ...modelWith(checks), deloadEligible: true, nextWeek: 5, nextWeekIsDeload: false };
-  const editable = blockReviewHTML(stalled, { unit: 'kg', deload: { editable: true } });
-  assert.match(editable, /data-action="apply-block-deload" data-week="5"/);
-  assert.match(editable, /Deload week 5/);
-
-  const shared = blockReviewHTML(stalled, { unit: 'kg', deload: { editable: false } });
-  assert.match(shared, /Customize to deload/);
-  assert.doesNotMatch(shared, /apply-block-deload/);
-
-  const already = blockReviewHTML({ ...stalled, nextWeekIsDeload: true }, { unit: 'kg', deload: { editable: true } });
-  assert.match(already, /Week 5 is already a deload/);
-  assert.doesNotMatch(already, /apply-block-deload/);
-
-  const notEligible = blockReviewHTML({ ...stalled, deloadEligible: false }, { unit: 'kg', deload: { editable: true } });
-  assert.match(notEligible, /Review the plan/);
-  assert.doesNotMatch(notEligible, /apply-block-deload/);
 });

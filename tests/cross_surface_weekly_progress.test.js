@@ -23,6 +23,9 @@ import { buildHomeWeekStrip, weekProgressLabels } from '../js/home/week-strip.js
 import { buildActivePlanBanner } from '../js/programs/active-plan-banner.js';
 import { buildPulseModel, plannedDaysLabel } from '../js/analytics/pulse.js';
 import { buildActivityHistory } from '../js/activities/model.js';
+import { buildBlockReview } from '../js/analytics/block-review.js';
+import { plannedDayProgress } from '../js/analytics/plan-progress.js';
+import { indexSlotsByDate } from '../js/analytics/weekly-aggregate.js';
 
 const set = (w, r = 5) => ({ c: true, w: String(w), r: String(r) });
 const program = {
@@ -207,4 +210,48 @@ test('the labels are singular for one day and honest for none', () => {
     logged: 'Recovery week',
     finished: '',
   });
+});
+
+
+test('Block Review uses the same modality-aware strength attendance as Home and Pulse', () => {
+  const blockProgram = {
+    id: 'cross_block', name: 'Cross Block', totalWeeks: 8,
+    days: {
+      mon: { title: 'Push', lifts: ['Bench Press'], runs: 'Rest' },
+      tue: { title: 'Rest', lifts: [], runs: 'Rest' },
+      wed: { title: 'Rest', lifts: [], runs: 'Rest' },
+      thu: { title: 'Rest', lifts: [], runs: 'Rest' },
+      fri: { title: 'Rest', lifts: [], runs: 'Rest' },
+      sat: { title: 'Rest', lifts: [], runs: 'Rest' },
+      sun: { title: 'Rest', lifts: [], runs: 'Rest' },
+    },
+    weeklyVolModifiers: { '1': { sets: 3, reps: 5, intensityLabel: 'Working Sets' } },
+  };
+  const blockState = {
+    currentWeek: '5', weekStartedAt: '2026-11-23',
+    activeProgramId: 'cross_block', activeActivationId: 'act_block',
+    activations: [{ id: 'act_block', programId: 'cross_block', startWeek: 1, startedAt: '2026-10-26T09:00:00Z', status: 'active' }],
+    settings: { weekStartDay: 'mon', weightUnit: 'kg' },
+    weeks: {
+      '1': {
+        activationId: 'act_block', programId: 'cross_block',
+        dates: { mon: '2026-10-26' }, lifts: {},
+        runSessions: { mon: [{ sessionId: 'run-on-lift-day', localDate: '2026-10-26', type: 'run', dist: '5', time: '25:00' }] },
+        sessionStatus: { mon: 'finished' }, runs: {}, gymStats: {},
+      },
+    },
+  };
+  const index = indexSlotsByDate(blockState);
+  const slots = index.allByDate.get('2026-10-26') || [];
+  const progress = plannedDayProgress({
+    state: blockState,
+    program: blockProgram,
+    blueprint: blockProgram.days.mon,
+    slots,
+  });
+  assert.equal(progress.logged, false, 'a run on a lifting day is not the planned strength work');
+
+  const review = buildBlockReview(blockState, { todayISO: '2026-11-25', program: blockProgram, checks: [] });
+  assert.equal(review.schedule.rows.find((row) => row.dateISO === '2026-10-26').status, 'missed');
+  assert.equal(review.schedule.logged, 0);
 });
