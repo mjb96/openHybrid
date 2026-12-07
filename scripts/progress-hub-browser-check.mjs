@@ -2028,8 +2028,21 @@ try {
       const table = host?.querySelector('#blockCompareDetails-0 .pg-block__table');
       const link = host?.querySelector('#blockPlanLink');
       const count = host?.querySelector('.pg-block__count');
+      // Match the suite's 1px rounding tolerance and name the offender: a bare
+      // page-level boolean costs a full CI run to diagnose.
+      const vw = document.documentElement.clientWidth;
+      const overflowers = [];
+      for (const el of host?.querySelectorAll('*') || []) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) continue;
+        if (rect.right <= vw + 1) continue;
+        overflowers.push(`${el.tagName.toLowerCase()}.${String(el.className || '').split(' ').join('.')}|${Math.round(rect.left)}→${Math.round(rect.right)}`);
+        if (overflowers.length >= 5) break;
+      }
       return {
-        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        overflow: document.documentElement.scrollWidth > vw + 1,
+        overflowBy: document.documentElement.scrollWidth - vw,
+        overflowers,
         summaryHeight: summary?.getBoundingClientRect().height || 0,
         linkHeight: link?.getBoundingClientRect().height || 0,
         tableOverflow: table ? table.scrollWidth > table.clientWidth + 1 : false,
@@ -2037,7 +2050,7 @@ try {
         lbs: /lbs estimated 1RM/.test(host?.textContent || ''),
       };
     });
-    if (fit.overflow) failures.push('TI3 block 320/200%: horizontal overflow');
+    if (fit.overflow) failures.push(`TI3 block 320/200%: horizontal overflow by ${fit.overflowBy}px — ${fit.overflowers.join(' ; ')}`);
     if (fit.summaryHeight < 44 || fit.linkHeight < 44) failures.push(`TI3 block 320/200%: action targets are ${fit.summaryHeight}/${fit.linkHeight}`);
     if (fit.tableOverflow) failures.push('TI3 block 320/200%: evidence table overflows');
     if (fit.countOverflow) failures.push('TI3 block 320/200%: attendance count is clipped');
