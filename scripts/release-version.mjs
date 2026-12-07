@@ -62,10 +62,12 @@ try {
   if (!previousTag) {
     // The workflow supplies GH_TOKEN. No previous release is allowed only when
     // the API proves the release list is empty; an API failure is not "empty".
-    const listed = execFileSync('gh', [
-      'release', 'list', '--exclude-drafts', '--limit', '1', '--json', 'tagName', '--jq', '.[0].tagName // ""',
-    ], { encoding: 'utf8' }).trim();
-    previousTag = listed || null;
+    // A build-only manual run for an already-published tag excludes its own
+    // release from the ordering comparison.
+    const listed = JSON.parse(execFileSync('gh', [
+      'release', 'list', '--exclude-drafts', '--limit', '100', '--json', 'tagName',
+    ], { encoding: 'utf8' }));
+    previousTag = listed.map((release) => release.tagName).find((name) => name && name !== tag) || null;
     if (previousTag) previousCount = Number(git('rev-list', '--count', `${previousTag}^{commit}`));
   }
   if (previousTag) {
@@ -93,13 +95,14 @@ console.log(`release version: ${result.versionName} (versionCode ${result.versio
 if (githubOutput) {
   const output = process.env.GITHUB_OUTPUT;
   if (!output) fail('--github-output requires GITHUB_OUTPUT');
-  appendFileSync(output, `version_name=${result.versionName}\nversion_code=${result.versionCode}\n`);
+  appendFileSync(output, `version_name=${result.versionName}\nversion_code=${result.versionCode}\nprerelease=${result.prerelease}\n`);
 } else {
   console.log(JSON.stringify({
     tag,
     sourceCommit: head,
     versionName: result.versionName,
     versionCode: result.versionCode,
+    prerelease: result.prerelease,
     previousTag: previous?.tag ?? null,
     previousVersionCode: previous?.versionCode ?? null,
   }));

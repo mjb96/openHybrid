@@ -327,11 +327,17 @@ unchanged:
   push. It runs for an annotated `vMAJOR.MINOR.PATCH` tag on `main`, or a manual
   dispatch on that tag. No workflow creates a tag.
 - **Versioning.** `versionName` is the tag; `versionCode` remains the commit
-  count and must exceed 1546 and the previous GitHub Release. Downgrades,
-  non-main/lightweight tags and duplicate releases fail closed.
+  count and must exceed 1547 and the previous GitHub Release. Downgrades,
+  non-main/lightweight tags and duplicate releases fail closed. Pre-1.0.0 tags
+  are published as GitHub pre-releases.
 - **Distribution.** A successful build publishes one GitHub Release with the
   signed APK, AAB, `SHA256SUMS` file, release notes from the annotated tag, the
-  exact source commit and the signing certificate SHA-256. It never overwrites.
+  exact source commit and the signing certificate SHA-256. Before publication
+  the artifacts are checked against the fixed application ID, embedded version
+  metadata and existing certificate, and the annotated tag object plus version
+  ordering are revalidated. It never overwrites.
+- **Build-only operation.** A manual dispatch with `publish=false` builds and
+  uploads the signed artifacts and checksums without creating a release.
 - **Concurrency.** The release workflow has no shared concurrency group: GitHub
   can replace a pending run even with `cancel-in-progress: false`. Duplicate
   protection is the pre-build guard plus atomic release creation. The reusable

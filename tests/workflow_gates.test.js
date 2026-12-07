@@ -139,3 +139,33 @@ test('failure injection: the release cannot return to automatic main builds or a
   const withConcurrency = { ...sources, release: sources.release.replace('jobs:\n', 'concurrency:\n  group: release\njobs:\n') };
   assert.match(validateWorkflowSources(withConcurrency).join('\n'), /share a concurrency group/);
 });
+
+
+test('failure injection: build-only, identity, revalidation and pre-release controls are required', () => {
+  const noPublishInput = { ...sources, release: sources.release.replace(
+    "      publish:\n        description: 'Publish a GitHub Release (false = signed build artifacts only)'\n        required: false\n        type: boolean\n        default: false\n",
+    '',
+  ) };
+  assert.match(validateWorkflowSources(noPublishInput).join('\n'), /build-only mode/);
+
+  const noIdentity = { ...sources, release: sources.release.replace('node scripts/verify-android-release.mjs', 'echo skipped') };
+  assert.match(validateWorkflowSources(noIdentity).join('\n'), /application ID, version metadata/);
+
+  const noTagRevalidation = { ...sources, release: sources.release.replace('git fetch --force --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"', 'true') };
+  assert.match(validateWorkflowSources(noTagRevalidation).join('\n'), /tag identity/);
+
+  const noVersionRevalidation = { ...sources, release: sources.release.replace('          node scripts/release-version.mjs "$TAG"\n', '          echo skipped\n') };
+  assert.match(validateWorkflowSources(noVersionRevalidation).join('\n'), /version ordering/);
+
+  const unconditionalPublish = { ...sources, release: sources.release.replace(
+    "      - name: Publish GitHub Release\n        if: needs.guard.outputs.publish == 'true'",
+    '      - name: Publish GitHub Release',
+  ) };
+  assert.match(validateWorkflowSources(unconditionalPublish).join('\n'), /authorised publish decision/);
+
+  const noPrerelease = { ...sources, release: sources.release.replace('            args+=(--prerelease)', '            true') };
+  assert.match(validateWorkflowSources(noPrerelease).join('\n'), /pre-releases/);
+
+  const noBuildOnlyNotice = { ...sources, release: sources.release.replace('publish=false — signed APK/AAB', 'signed APK/AAB') };
+  assert.match(validateWorkflowSources(noBuildOnlyNotice).join('\n'), /build-only run must state/);
+});

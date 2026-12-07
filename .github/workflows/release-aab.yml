@@ -16,6 +16,12 @@ on:
   push:
     tags: ['v*.*.*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish a GitHub Release (false = signed build artifacts only)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -30,6 +36,9 @@ jobs:
       tag: ${{ steps.meta.outputs.tag }}
       version_name: ${{ steps.meta.outputs.version_name }}
       version_code: ${{ steps.meta.outputs.version_code }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      publish: ${{ steps.meta.outputs.publish }}
+      tag_object: ${{ steps.meta.outputs.tag_object }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -40,6 +49,7 @@ jobs:
         env:
           REF_TYPE: ${{ github.ref_type }}
           TAG: ${{ github.ref_name }}
+          PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -60,7 +70,7 @@ jobs:
             echo "::error::tag $TAG is not on main; milestone releases must ship a main commit."
             exit 1
           fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if [ "$PUBLISH" = "true" ] && gh release view "$TAG" >/dev/null 2>&1; then
             echo "::error::GitHub Release $TAG already exists; refusing to duplicate or overwrite it."
             exit 1
           fi
@@ -69,11 +79,14 @@ jobs:
         id: meta
         env:
           TAG: ${{ github.ref_name }}
+          PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           node scripts/release-version.mjs "$TAG" --github-output
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "tag_object=$(git rev-parse "refs/tags/$TAG")" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
           notes=$(git for-each-ref --format='%(contents)' "refs/tags/$TAG")
           if [ -z "${notes//[[:space:]]/}" ]; then
             echo "::error::tag $TAG has no release notes; use git tag -a -m \"…\"."
@@ -171,6 +184,19 @@ jobs:
             attempt=$((attempt + 1))
           done
 
+      - name: Verify signed artifacts and fixed identity
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+          VERSION_NAME: ${{ needs.guard.outputs.version_name }}
+          VERSION_CODE: ${{ needs.guard.outputs.version_code }}
+        run: |
+          node scripts/verify-android-release.mjs \
+            --apk android/app/build/outputs/apk/release/app-release.apk \
+            --aab android/app/build/outputs/bundle/release/app-release.aab \
+            --version-code "$VERSION_CODE" \
+            --version-name "$VERSION_NAME"
+
       - name: Prepare release assets and checksums
         env:
           VERSION_NAME: ${{ needs.guard.outputs.version_name }}
@@ -212,19 +238,54 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+      - name: Revalidate tag and version immediately before publication
+        if: needs.guard.outputs.publish == 'true'
+        env:
+          TAG: ${{ needs.guard.outputs.tag }}
+          TAG_OBJECT: ${{ needs.guard.outputs.tag_object }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --force --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
+          if [ "$(git rev-parse "refs/tags/$TAG")" != "$TAG_OBJECT" ]; then
+            echo "::error::tag $TAG annotation/object changed after the build; refusing to publish."
+            exit 1
+          fi
+          if [ "$(git rev-parse "refs/tags/$TAG^{commit}")" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::tag $TAG moved after the build; refusing to publish."
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::GitHub Release $TAG appeared during the build; refusing to duplicate it."
+            exit 1
+          fi
+          node scripts/release-version.mjs "$TAG"
+
       - name: Publish GitHub Release
+        if: needs.guard.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.guard.outputs.tag }}
           VERSION_NAME: ${{ needs.guard.outputs.version_name }}
+          PRERELEASE: ${{ needs.guard.outputs.prerelease }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/release-assets"
+          args=()
+          if [ "$PRERELEASE" = "true" ]; then
+            echo "Publishing $TAG as a pre-release (pre-1.0.0 milestone)."
+            args+=(--prerelease)
+          fi
           # An existing release must fail rather than be overwritten; no overwrite flag is used.
           gh release create "$TAG" \
             --verify-tag \
             --title "$TAG" \
             --notes-file release-body.md \
+            "${args[@]}" \
             "openhybrid-$VERSION_NAME.apk" \
             "openhybrid-$VERSION_NAME.aab" \
             "SHA256SUMS-$VERSION_NAME.txt"
+
+      - name: Build-only result
+        if: needs.guard.outputs.publish != 'true'
+        run: echo "publish=false — signed APK/AAB and checksums are available as workflow artifacts; no GitHub Release was created."

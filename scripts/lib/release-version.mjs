@@ -15,8 +15,12 @@
 // fail closed with a readable message.
 // =============================================================================
 
-/** Last automatically signed build before milestone releases (7 December 2026). */
-export const LAST_SHIPPED_VERSION_CODE = 1546;
+/** Last automatically signed build before milestone releases (7 December 2026; release 1.0.1547 after #487). */
+export const LAST_SHIPPED_VERSION_CODE = 1547;
+
+/** The existing Play/upload identity. Never change these for a milestone. */
+export const RELEASE_APPLICATION_ID = 'com.mjb96.openhybrid';
+export const RELEASE_CERTIFICATE_SHA256 = '170ad09e2aa5f5c62416239b0e7279ccf4daecf77102c57177b5a0a3fb8a7af0';
 
 const TAG_PATTERN = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
@@ -56,7 +60,7 @@ export function compareVersions(a, b) {
  *
  * @param {{tag:string, versionCode:number, previous?:PreviousRelease|null,
  *   floor?:number}} input
- * @returns {{errors:string[], versionName:string|null, versionCode:number}}
+ * @returns {{errors:string[], versionName:string|null, versionCode:number, prerelease:boolean}}
  */
 export function validateRelease({ tag, versionCode, previous = null, floor = LAST_SHIPPED_VERSION_CODE }) {
   const errors = [];
@@ -88,5 +92,8 @@ export function validateRelease({ tag, versionCode, previous = null, floor = LAS
     errors,
     versionName: parsed ? parsed.versionName : null,
     versionCode,
+    // Pre-1.0.0 milestones are GitHub pre-releases and must not be marked
+    // "latest" (Android/Play and the website still treat them as milestones).
+    prerelease: parsed ? parsed.major === 0 : false,
   };
 }

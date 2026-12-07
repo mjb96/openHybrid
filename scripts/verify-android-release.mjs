@@ -1,0 +1,153 @@
+// @ts-check
+// =============================================================================
+// ANDROID RELEASE ARTIFACT VERIFICATION
+//
+// Enforces the existing identity and embedded metadata on the signed artifacts
+// before a milestone can be published: application ID, versionName,
+// versionCode, the APK signing certificate and the AAB signing certificate.
+// The expected values come from the milestone guard; the certificate and app ID
+// are the fixed project identity, not release inputs.
+//
+//   node scripts/verify-android-release.mjs --apk <apk> --aab <aab> \
+//     --version-code <n> --version-name <semver>
+// =============================================================================
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import {
+  RELEASE_APPLICATION_ID, RELEASE_CERTIFICATE_SHA256,
+} from './lib/release-version.mjs';
+
+/** @param {unknown} value */
+export function normaliseFingerprint(value) {
+  return String(value ?? '').replace(/[^0-9a-f]/gi, '').toLowerCase();
+}
+
+/** @param {unknown} output */
+export function parseBadgingPackage(output) {
+  const text = String(output ?? '');
+  const match = /^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'/m.exec(text);
+  if (!match) return null;
+  return { appId: match[1], versionCode: Number(match[2]), versionName: match[3] };
+}
+
+/** @param {unknown} output */
+export function parseApkSignerCertificates(output) {
+  const text = String(output ?? '');
+  const values = [];
+  for (const match of text.matchAll(/Signer #\d+ certificate SHA-256 digest:\s*([0-9a-f:]+)/gi)) {
+    values.push(normaliseFingerprint(match[1]));
+  }
+  return values;
+}
+
+/** @param {unknown} output */
+export function parseKeytoolFingerprints(output) {
+  const text = String(output ?? '');
+  const values = [];
+  for (const match of text.matchAll(/SHA256:\s*([0-9A-F:]+)/gi)) {
+    values.push(normaliseFingerprint(match[1]));
+  }
+  return values;
+}
+
+/**
+ * @param {{appId:string|null, versionCode:number|null, versionName:string|null,
+ *   apkCertificates:string[], aabCertificates:string[],
+ *   expected:{appId:string, versionCode:number, versionName:string, certSha256:string}}} input
+ * @returns {string[]}
+ */
+export function verifyArtifactMetadata(input) {
+  const errors = [];
+  const expectedCert = normaliseFingerprint(input.expected.certSha256);
+  if (input.appId !== input.expected.appId) {
+    errors.push(`application ID ${String(input.appId)} does not match ${input.expected.appId}`);
+  }
+  if (input.versionCode !== input.expected.versionCode) {
+    errors.push(`APK versionCode ${String(input.versionCode)} does not match ${input.expected.versionCode}`);
+  }
+  if (input.versionName !== input.expected.versionName) {
+    errors.push(`APK versionName ${String(input.versionName)} does not match ${input.expected.versionName}`);
+  }
+  if (input.apkCertificates.length === 0) {
+    errors.push('the APK signing certificate could not be read');
+  } else if (input.apkCertificates.some((value) => value !== expectedCert)) {
+    errors.push('the APK signing certificate does not match the existing release certificate');
+  }
+  if (input.aabCertificates.length === 0) {
+    errors.push('the AAB signing certificate could not be read');
+  } else if (input.aabCertificates.some((value) => value !== expectedCert)) {
+    errors.push('the AAB signing certificate does not match the existing release certificate');
+  }
+  return errors;
+}
+
+/** @param {string} name */
+function sdkBuildTool(name) {
+  const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
+  if (!sdk) throw new Error('ANDROID_HOME/ANDROID_SDK_ROOT is not set');
+  const buildTools = path.join(sdk, 'build-tools');
+  if (!existsSync(buildTools)) throw new Error(`no Android build-tools under ${buildTools}`);
+  const versions = readdirSync(buildTools).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  for (let index = versions.length - 1; index >= 0; index--) {
+    const candidate = path.join(buildTools, versions[index], name);
+    if (existsSync(candidate)) return candidate;
+  }
+  throw new Error(`${name} was not found in any Android build-tools version`);
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const option = (name) => {
+    const index = args.indexOf(name);
+    return index >= 0 ? args[index + 1] : null;
+  };
+  const apk = option('--apk');
+  const aab = option('--aab');
+  const versionCode = Number(option('--version-code'));
+  const versionName = option('--version-name');
+  const appId = option('--app-id') || RELEASE_APPLICATION_ID;
+  const certSha256 = option('--cert-sha256') || RELEASE_CERTIFICATE_SHA256;
+  if (!apk || !aab || !Number.isInteger(versionCode) || !versionName) {
+    console.error('usage: node scripts/verify-android-release.mjs --apk <apk> --aab <aab> --version-code <n> --version-name <x.y.z>');
+    process.exit(2);
+  }
+  for (const file of [apk, aab]) {
+    if (!existsSync(file) || statSync(file).size === 0) {
+      console.error(`release artifact missing or empty: ${file}`);
+      process.exit(1);
+    }
+  }
+
+  try {
+    const aapt2 = sdkBuildTool('aapt2');
+    const apksigner = sdkBuildTool('apksigner');
+    const badging = execFileSync(aapt2, ['dump', 'badging', apk], { encoding: 'utf8' });
+    const packageInfo = parseBadgingPackage(badging);
+    const apkCertificates = parseApkSignerCertificates(execFileSync(
+      apksigner, ['verify', '--print-certs', apk], { encoding: 'utf8' },
+    ));
+    const aabCertificates = parseKeytoolFingerprints(execFileSync(
+      'keytool', ['-printcert', '-jarfile', aab], { encoding: 'utf8' },
+    ));
+    const errors = verifyArtifactMetadata({
+      appId: packageInfo?.appId ?? null,
+      versionCode: packageInfo?.versionCode ?? null,
+      versionName: packageInfo?.versionName ?? null,
+      apkCertificates,
+      aabCertificates,
+      expected: { appId, versionCode, versionName, certSha256 },
+    });
+    if (errors.length) {
+      console.error(`release artifact verification FAILED (${errors.length}):`);
+      for (const error of errors) console.error(`  - ${error}`);
+      process.exit(1);
+    }
+    console.log(`release artifact verification OK — ${appId} ${versionName} (${versionCode}), certificate ${normaliseFingerprint(certSha256)}`);
+  } catch (error) {
+    console.error(`release artifact verification failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) main();

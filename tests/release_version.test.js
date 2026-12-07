@@ -10,9 +10,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  LAST_SHIPPED_VERSION_CODE, compareVersions, parseReleaseTag, validateRelease,
+  LAST_SHIPPED_VERSION_CODE, RELEASE_APPLICATION_ID, RELEASE_CERTIFICATE_SHA256,
+  compareVersions, parseReleaseTag, validateRelease,
 } from '../scripts/lib/release-version.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,12 +48,17 @@ test('the first milestone must exceed the last automatic signed build', () => {
   assert.deepEqual(above.errors, []);
   assert.equal(above.versionName, '0.2.0');
   assert.equal(above.versionCode, LAST_SHIPPED_VERSION_CODE + 1);
+  assert.equal(above.prerelease, true, 'pre-1.0.0 milestones are GitHub pre-releases');
 });
 
 test('a milestone must be newer than the previous release in both senses', () => {
   const previous = { tag: 'v0.1.0', versionCode: 1600 };
   assert.deepEqual(validateRelease({ tag: 'v0.2.0', versionCode: 1601, previous }),
-    { errors: [], versionName: '0.2.0', versionCode: 1601 });
+    { errors: [], versionName: '0.2.0', versionCode: 1601, prerelease: true });
+
+  const stable = validateRelease({ tag: 'v1.0.0', versionCode: 2000, previous: { tag: 'v0.9.0', versionCode: 1900 } });
+  assert.deepEqual(stable.errors, []);
+  assert.equal(stable.prerelease, false, 'v1.0.0 and later are full releases');
 
   const olderTag = validateRelease({ tag: 'v0.0.9', versionCode: 1601, previous });
   assert.match(olderTag.errors.join('\n'), /must be a later semantic version than v0\.1\.0/);
@@ -69,6 +76,12 @@ test('an invalid previous release tag or count fails closed', () => {
 
   const badCount = validateRelease({ tag: 'v0.2.0', versionCode: 1700, previous: { tag: 'v0.1.0', versionCode: 0 } });
   assert.match(badCount.errors.join('\n'), /has no valid versionCode/);
+});
+
+test('the fixed release identity matches the Android project', () => {
+  const gradle = readFileSync(path.join(ROOT, 'android/app/build.gradle.kts'), 'utf8');
+  assert.match(gradle, new RegExp(`applicationId = "${RELEASE_APPLICATION_ID}"`));
+  assert.match(RELEASE_CERTIFICATE_SHA256, /^[0-9a-f]{64}$/);
 });
 
 test('the CLI refuses an invalid tag before resolving any previous release', () => {

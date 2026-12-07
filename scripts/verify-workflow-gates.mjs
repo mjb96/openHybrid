@@ -160,6 +160,31 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
   requireText(errors, build, /Source commit/, 'release notes must name the exact source commit');
   requireText(errors, build, /assembleRelease bundleRelease/, 'Signed release must build APK and AAB artifacts');
 
+  // Review corrections: build-only manual runs, fixed artifact identity,
+  // pre-publication revalidation and pre-1.0.0 GitHub pre-releases.
+  requireText(errors, releaseOn, /publish:\s*\n\s+description:.*build artifacts only/s,
+    'the manual release must support a signed build-only mode');
+  requireText(errors, guard, /prerelease:\s*\$\{\{\s*steps\.meta\.outputs\.prerelease\s*\}\}/,
+    'the guard must expose the pre-release flag');
+  requireText(errors, guard, /publish:\s*\$\{\{\s*steps\.meta\.outputs\.publish\s*\}\}/,
+    'the guard must expose the publish decision');
+  requireText(errors, guard, /tag_object:\s*\$\{\{\s*steps\.meta\.outputs\.tag_object\s*\}\}/,
+    'the guard must capture the annotated tag object identity');
+  requireText(errors, build, /scripts\/verify-android-release\.mjs/,
+    'the release must verify application ID, version metadata and signing certificates');
+  requireText(errors, build, /git fetch --force --no-tags origin "refs\/tags\/\$TAG:refs\/tags\/\$TAG"/,
+    'the release must revalidate tag identity immediately before publication');
+  requireText(errors, build, /git rev-parse "refs\/tags\/\$TAG"\)/,
+    'the release must re-read the annotated tag object before publication');
+  requireText(errors, build, /\$TAG_OBJECT/,
+    'the release must compare the annotated tag object, not only its commit');
+  requireText(errors, build, /node scripts\/release-version\.mjs "\$TAG"/,
+    'the release must revalidate version ordering immediately before publication');
+  requireText(errors, build, /- name:\s*Publish GitHub Release\s*\n\s+if:\s*needs\.guard\.outputs\.publish == 'true'/,
+    'publication must be conditional on the authorised publish decision');
+  requireText(errors, build, /--prerelease/, 'pre-1.0.0 milestones must be published as pre-releases');
+  requireText(errors, build, /publish=false/, 'a build-only run must state that no release was published');
+
   return errors;
 }
 
