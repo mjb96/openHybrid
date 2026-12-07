@@ -333,11 +333,18 @@ unchanged:
 - **Distribution.** A successful build publishes one GitHub Release with the
   signed APK, AAB, `SHA256SUMS` file, release notes from the annotated tag, the
   exact source commit and the signing certificate SHA-256. Before publication
-  the artifacts are checked against the fixed application ID, embedded version
-  metadata and existing certificate, and the annotated tag object plus version
-  ordering are revalidated. It never overwrites.
-- **Build-only operation.** A manual dispatch with `publish=false` builds and
-  uploads the signed artifacts and checksums without creating a release.
+  the APK is checked for the fixed application ID, version metadata and
+  certificate; the AAB is independently checked for the same metadata with
+  bundletool, a valid jarsigner signature and the same certificate. The
+  annotated tag object and version ordering are revalidated while holding the
+  atomic publication lock (`refs/openhybrid/release-lock`); a second publisher
+  fails without cancelling the first. It never overwrites.
+- **Build-only operation.** A manual dispatch with `publish=false` (the default)
+  builds on the current `main` tip or an existing milestone tag, verifies and
+  uploads the signed artifacts and checksums, and never creates a release. A
+  main build uses `0.0.0-main.<commitCount>` and must still exceed the last
+  signed build and the latest GitHub Release. Signed workflow artifacts in this
+  public repository are not private distribution.
 - **Concurrency.** The release workflow has no shared concurrency group: GitHub
   can replace a pending run even with `cancel-in-progress: false`. Duplicate
   protection is the pre-build guard plus atomic release creation. The reusable

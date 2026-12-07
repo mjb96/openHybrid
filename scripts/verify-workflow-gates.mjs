@@ -137,7 +137,10 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
     'the release needs contents: write to publish a GitHub Release');
 
   const guard = jobBlock(release, 'guard');
-  requireText(errors, guard, /REF_TYPE:\s*\$\{\{\s*github\.ref_type\s*\}\}/, 'the guard must require a tag ref');
+  requireText(errors, guard, /REF_TYPE:\s*\$\{\{\s*github\.ref_type\s*\}\}/, 'the guard must require a tag ref or the main build-only path');
+  requireText(errors, guard, /mode:\s*\$\{\{\s*steps\.guard\.outputs\.mode\s*\}\}/, 'the guard must expose the tag/main mode');
+  requireText(errors, guard, /scripts\/release-version\.mjs --main-build/, 'build-only main must use the main-build version mode');
+  requireText(errors, guard, /build-only main must be the current main tip/, 'build-only main must build the current main tip');
   requireText(errors, guard, /git cat-file -t/, 'the guard must require an annotated tag');
   requireText(errors, guard, /merge-base --is-ancestor HEAD origin\/main/, 'the guard must require a main commit');
   requireText(errors, guard, /gh release view/, 'the guard must refuse an existing release');
@@ -153,7 +156,8 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
     'the build must use the guard versionName');
   requireText(errors, build, /VERSION_CODE:\s*\$\{\{\s*needs\.guard\.outputs\.version_code\s*\}\}/,
     'the build must use the guard versionCode');
-  requireText(errors, build, /sha256sum/, 'release assets must include SHA-256 checksums');
+  requireText(errors, build, /sha256sum "openhybrid-\$VERSION_NAME\.apk" "openhybrid-\$VERSION_NAME\.aab" > "SHA256SUMS-\$VERSION_NAME\.txt"/,
+    'release assets must include SHA-256 checksums');
   requireText(errors, build, /gh release create/, 'the release must publish a GitHub Release');
   requireText(errors, build, /--verify-tag/, 'release creation must verify the tag');
   if (/--clobber/.test(build)) errors.push('release creation must never overwrite an existing release');
@@ -172,6 +176,16 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
     'the guard must capture the annotated tag object identity');
   requireText(errors, build, /scripts\/verify-android-release\.mjs/,
     'the release must verify application ID, version metadata and signing certificates');
+  requireText(errors, build, /--bundletool/, 'the release must validate the AAB manifest with bundletool');
+  requireText(errors, build, /bundletool-all-\$\{version\}\.jar/,
+    'the release must download the trusted bundletool');
+  requireText(errors, build, /sha256sum --check/, 'the bundletool download must be checksum-verified');
+  requireText(errors, build, /refs\/openhybrid\/release-lock/,
+    'publication must acquire the repository-wide release lock');
+  requireText(errors, build, /trap cleanup EXIT/, 'the release lock must be cleaned up on exit');
+  requireText(errors, build, /gh api -X POST/, 'the release lock must be created atomically');
+  requireText(errors, build, /git push origin --delete "\$lock_ref"/,
+    'the release lock must be deleted after publication');
   requireText(errors, build, /git fetch --force --no-tags origin "refs\/tags\/\$TAG:refs\/tags\/\$TAG"/,
     'the release must revalidate tag identity immediately before publication');
   requireText(errors, build, /git rev-parse "refs\/tags\/\$TAG"\)/,
@@ -184,6 +198,8 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
     'publication must be conditional on the authorised publish decision');
   requireText(errors, build, /--prerelease/, 'pre-1.0.0 milestones must be published as pre-releases');
   requireText(errors, build, /publish=false/, 'a build-only run must state that no release was published');
+  requireText(errors, build, /not private distribution/,
+    'build-only artifacts must be documented as a non-private distribution channel');
 
   return errors;
 }

@@ -1,16 +1,22 @@
 name: Milestone Android release
 
-# Signed APK/AAB and a GitHub Release for an owner-authorised milestone tag.
+# Signed APK/AAB and an optional GitHub Release for an owner-authorised
+# milestone tag, plus a signed build-only path on the approved main commit.
 #
-# There is NO automatic build on main merges and NO automatic tag creation. The
-# owner creates an annotated `vMAJOR.MINOR.PATCH` tag whose message is the
-# release notes, or dispatches this workflow on an existing tag to retry a
-# failed build. The continuous PWA deployment remains on main via Cloudflare.
+# There is NO automatic build on main merges and NO automatic tag creation.
+# Publishing requires an annotated `vMAJOR.MINOR.PATCH` tag on main, whose
+# message is the release notes. A manual `publish=false` dispatch (the default)
+# builds, verifies and uploads signed artifacts without creating a release; it
+# runs on main or on an existing milestone tag.
+#
+# Signed workflow artifacts in this public repository are downloadable by anyone
+# with repository access. They are a testing/QA channel, not private
+# distribution.
 #
 # No concurrency block is intentional: GitHub replaces a pending run even when
 # cancel-in-progress is false, which could silently discard an authorised
-# milestone build. Duplicate protection is the pre-build guard plus the atomic
-# `gh release create` (no --clobber); a second run fails without overwriting.
+# milestone build. Publication overlap is prevented by an atomic Git ref lock
+# inside the publish step plus the atomic `gh release create` (no --clobber).
 
 on:
   push:
@@ -33,6 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
+      mode: ${{ steps.guard.outputs.mode }}
       tag: ${{ steps.meta.outputs.tag }}
       version_name: ${{ steps.meta.outputs.version_name }}
       version_code: ${{ steps.meta.outputs.version_code }}
@@ -45,18 +52,38 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Require an annotated milestone tag on main
+      - name: Require a milestone tag or the current main build-only path
+        id: guard
         env:
           REF_TYPE: ${{ github.ref_type }}
-          TAG: ${{ github.ref_name }}
+          REF_NAME: ${{ github.ref_name }}
           PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ "$REF_TYPE" != "tag" ]; then
-            echo "::error::run this workflow on a vMAJOR.MINOR.PATCH tag, not a branch."
+          if [ "$REF_TYPE" = "tag" ]; then
+            mode=tag
+          elif [ "$PUBLISH" = "true" ]; then
+            echo "::error::publication requires a vMAJOR.MINOR.PATCH tag; a main branch run is build-only."
+            exit 1
+          elif [ "$REF_TYPE" = "branch" ] && [ "$REF_NAME" = "main" ]; then
+            mode=main
+          else
+            echo "::error::build-only must run on main or on a milestone tag."
             exit 1
           fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if [ "$mode" = "main" ]; then
+            if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+              echo "::error::build-only main must be the current main tip."
+              exit 1
+            fi
+            exit 0
+          fi
+
+          TAG="$REF_NAME"
           if [ "$(git cat-file -t "refs/tags/$TAG")" != "tag" ]; then
             echo "::error::tag $TAG must be annotated so it carries the release notes."
             exit 1
@@ -65,7 +92,6 @@ jobs:
             echo "::error::checked-out commit does not match tag $TAG."
             exit 1
           fi
-          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           if ! git merge-base --is-ancestor HEAD origin/main; then
             echo "::error::tag $TAG is not on main; milestone releases must ship a main commit."
             exit 1
@@ -78,20 +104,25 @@ jobs:
       - name: Validate version and release notes
         id: meta
         env:
+          MODE: ${{ steps.guard.outputs.mode }}
           TAG: ${{ github.ref_name }}
           PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          node scripts/release-version.mjs "$TAG" --github-output
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "tag_object=$(git rev-parse "refs/tags/$TAG")" >> "$GITHUB_OUTPUT"
-          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
-          notes=$(git for-each-ref --format='%(contents)' "refs/tags/$TAG")
-          if [ -z "${notes//[[:space:]]/}" ]; then
-            echo "::error::tag $TAG has no release notes; use git tag -a -m \"…\"."
-            exit 1
+          if [ "$MODE" = "tag" ]; then
+            node scripts/release-version.mjs "$TAG" --github-output
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+            echo "tag_object=$(git rev-parse "refs/tags/$TAG")" >> "$GITHUB_OUTPUT"
+            notes=$(git for-each-ref --format='%(contents)' "refs/tags/$TAG")
+            if [ -z "${notes//[[:space:]]/}" ]; then
+              echo "::error::tag $TAG has no release notes; use git tag -a -m \"…\"."
+              exit 1
+            fi
+          else
+            node scripts/release-version.mjs --main-build --github-output
           fi
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
 
   verify:
     name: Required verification
@@ -184,6 +215,16 @@ jobs:
             attempt=$((attempt + 1))
           done
 
+      - name: Install trusted bundletool
+        run: |
+          set -euo pipefail
+          version=1.18.3
+          jar="$RUNNER_TEMP/bundletool.jar"
+          curl --fail --silent --show-error --location --max-time 120 \
+            "https://github.com/google/bundletool/releases/download/${version}/bundletool-all-${version}.jar" \
+            --output "$jar"
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $jar" | sha256sum --check --strict
+
       - name: Verify signed artifacts and fixed identity
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
@@ -194,11 +235,13 @@ jobs:
           node scripts/verify-android-release.mjs \
             --apk android/app/build/outputs/apk/release/app-release.apk \
             --aab android/app/build/outputs/bundle/release/app-release.aab \
+            --bundletool "$RUNNER_TEMP/bundletool.jar" \
             --version-code "$VERSION_CODE" \
             --version-name "$VERSION_NAME"
 
       - name: Prepare release assets and checksums
         env:
+          MODE: ${{ needs.guard.outputs.mode }}
           VERSION_NAME: ${{ needs.guard.outputs.version_name }}
           VERSION_CODE: ${{ needs.guard.outputs.version_code }}
           TAG: ${{ needs.guard.outputs.tag }}
@@ -216,9 +259,15 @@ jobs:
             echo "::error::could not read the signing certificate."
             exit 1
           fi
-          notes=$(git for-each-ref --format='%(contents)' "refs/tags/$TAG")
+          if [ "$MODE" = "tag" ]; then
+            title="Milestone \`$TAG\`"
+            notes=$(git for-each-ref --format='%(contents)' "refs/tags/$TAG")
+          else
+            title="Signed build from main"
+            notes="Build-only signed build from main at $GITHUB_SHA. This is not a milestone publication."
+          fi
           {
-            echo "Milestone \`$TAG\`"
+            echo "$title"
             echo
             echo "- versionName: \`$VERSION_NAME\`"
             echo "- versionCode: \`$VERSION_CODE\`"
@@ -238,14 +287,31 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-      - name: Revalidate tag and version immediately before publication
+      - name: Publish GitHub Release
         if: needs.guard.outputs.publish == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.guard.outputs.tag }}
           TAG_OBJECT: ${{ needs.guard.outputs.tag_object }}
-          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ needs.guard.outputs.version_name }}
+          PRERELEASE: ${{ needs.guard.outputs.prerelease }}
         run: |
           set -euo pipefail
+          lock_ref="refs/openhybrid/release-lock"
+          acquired=0
+          cleanup() {
+            if [ "$acquired" = "1" ]; then
+              git push origin --delete "$lock_ref" >/dev/null 2>&1 || true
+            fi
+          }
+          trap cleanup EXIT
+          if ! gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$lock_ref" -f sha="$GITHUB_SHA" >/dev/null; then
+            echo "::error::another milestone publication is in progress. If no other run is publishing, delete $lock_ref before retrying."
+            exit 1
+          fi
+          acquired=1
+
+          # Revalidate immediately before publication while holding the lock.
           git fetch --force --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"
           if [ "$(git rev-parse "refs/tags/$TAG")" != "$TAG_OBJECT" ]; then
             echo "::error::tag $TAG annotation/object changed after the build; refusing to publish."
@@ -261,15 +327,6 @@ jobs:
           fi
           node scripts/release-version.mjs "$TAG"
 
-      - name: Publish GitHub Release
-        if: needs.guard.outputs.publish == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.guard.outputs.tag }}
-          VERSION_NAME: ${{ needs.guard.outputs.version_name }}
-          PRERELEASE: ${{ needs.guard.outputs.prerelease }}
-        run: |
-          set -euo pipefail
           cd "$RUNNER_TEMP/release-assets"
           args=()
           if [ "$PRERELEASE" = "true" ]; then
@@ -288,4 +345,6 @@ jobs:
 
       - name: Build-only result
         if: needs.guard.outputs.publish != 'true'
-        run: echo "publish=false — signed APK/AAB and checksums are available as workflow artifacts; no GitHub Release was created."
+        run: |
+          echo "publish=false — signed APK/AAB and checksums are available as workflow artifacts; no GitHub Release was created."
+          echo "Signed workflow artifacts in this public repository are not private distribution."

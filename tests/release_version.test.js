@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   LAST_SHIPPED_VERSION_CODE, RELEASE_APPLICATION_ID, RELEASE_CERTIFICATE_SHA256,
-  compareVersions, parseReleaseTag, validateRelease,
+  compareVersions, parseReleaseTag, validateBuildOnlyVersion, validateRelease,
 } from '../scripts/lib/release-version.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -76,6 +76,20 @@ test('an invalid previous release tag or count fails closed', () => {
 
   const badCount = validateRelease({ tag: 'v0.2.0', versionCode: 1700, previous: { tag: 'v0.1.0', versionCode: 0 } });
   assert.match(badCount.errors.join('\n'), /has no valid versionCode/);
+});
+
+test('build-only main uses a non-release versionName and still enforces the floor', () => {
+  const atFloor = validateBuildOnlyVersion({ versionCode: LAST_SHIPPED_VERSION_CODE, floor: LAST_SHIPPED_VERSION_CODE });
+  assert.match(atFloor.errors.join('\n'), /must exceed the last shipped build/);
+
+  const above = validateBuildOnlyVersion({ versionCode: LAST_SHIPPED_VERSION_CODE + 1, floor: LAST_SHIPPED_VERSION_CODE });
+  assert.deepEqual(above.errors, []);
+  assert.equal(above.versionName, `0.0.0-main.${LAST_SHIPPED_VERSION_CODE + 1}`);
+  assert.equal(above.prerelease, false, 'a build-only main artifact is not a GitHub release');
+
+  const previous = { tag: 'v0.2.0', versionCode: 1600 };
+  assert.match(validateBuildOnlyVersion({ versionCode: 1600, previous }).errors.join('\n'), /must exceed the previous release 1600/);
+  assert.deepEqual(validateBuildOnlyVersion({ versionCode: 1601, previous }).errors, []);
 });
 
 test('the fixed release identity matches the Android project', () => {

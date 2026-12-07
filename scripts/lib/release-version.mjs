@@ -97,3 +97,35 @@ export function validateRelease({ tag, versionCode, previous = null, floor = LAS
     prerelease: parsed ? parsed.major === 0 : false,
   };
 }
+
+
+/**
+ * Validate a signed build-only run on the approved main commit. There is no
+ * milestone tag and no publication: the versionCode must still strictly exceed
+ * the last signed build and the latest GitHub Release so newly distributed
+ * build-only artifacts cannot collide with a milestone.
+ *
+ * @param {{versionCode:number, previous?:PreviousRelease|null, floor?:number}} input
+ * @returns {{errors:string[], versionName:string|null, versionCode:number, prerelease:boolean}}
+ */
+export function validateBuildOnlyVersion({ versionCode, previous = null, floor = LAST_SHIPPED_VERSION_CODE }) {
+  const errors = [];
+  if (!Number.isInteger(versionCode) || versionCode < 1) {
+    errors.push('versionCode must be a positive integer commit count');
+  } else if (versionCode <= floor) {
+    errors.push(`versionCode ${versionCode} must exceed the last shipped build ${floor}`);
+  }
+  if (previous) {
+    if (!Number.isInteger(previous.versionCode) || previous.versionCode < 1) {
+      errors.push(`previous release ${String(previous.tag)} has no valid versionCode`);
+    } else if (Number.isInteger(versionCode) && versionCode <= previous.versionCode) {
+      errors.push(`versionCode ${versionCode} must exceed the previous release ${previous.versionCode}`);
+    }
+  }
+  return {
+    errors,
+    versionName: Number.isInteger(versionCode) && versionCode > 0 ? `0.0.0-main.${versionCode}` : null,
+    versionCode,
+    prerelease: false,
+  };
+}

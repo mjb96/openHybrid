@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normaliseFingerprint, parseApkSignerCertificates, parseBadgingPackage,
-  parseKeytoolFingerprints, verifyArtifactMetadata,
+  parseBundleManifest, parseKeytoolFingerprints, verifyArtifactMetadata,
 } from '../scripts/verify-android-release.mjs';
 import {
   RELEASE_APPLICATION_ID, RELEASE_CERTIFICATE_SHA256,
@@ -32,6 +32,14 @@ test('aapt2 badging yields the embedded package, versionCode and versionName', (
   assert.equal(parseBadgingPackage('not badging'), null);
 });
 
+test('bundletool manifest output yields independent AAB metadata', () => {
+  const output = '<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:compileSdkVersion="36" android:versionCode="1600" android:versionName="0.2.0" package="com.mjb96.openhybrid" platformBuildVersionCode="36">\n  <uses-sdk android:minSdkVersion="26"/>\n</manifest>';
+  assert.deepEqual(parseBundleManifest(output), {
+    appId: 'com.mjb96.openhybrid', versionCode: 1600, versionName: '0.2.0',
+  });
+  assert.equal(parseBundleManifest('<not-a-manifest/>'), null);
+});
+
 test('apksigner and keytool fingerprints normalise to the same certificate', () => {
   const apk = `Signer #1 certificate DN: CN=Test\nSigner #1 certificate SHA-256 digest: ${RELEASE_CERTIFICATE_SHA256}\n`;
   assert.deepEqual(parseApkSignerCertificates(apk), [RELEASE_CERTIFICATE_SHA256]);
@@ -44,6 +52,10 @@ test('the correct metadata and certificate pass', () => {
     appId: EXPECTED.appId,
     versionCode: EXPECTED.versionCode,
     versionName: EXPECTED.versionName,
+    aabAppId: EXPECTED.appId,
+    aabVersionCode: EXPECTED.versionCode,
+    aabVersionName: EXPECTED.versionName,
+    aabSignatureValid: true,
     apkCertificates: [RELEASE_CERTIFICATE_SHA256],
     aabCertificates: [RELEASE_CERTIFICATE_SHA256],
     expected: EXPECTED,
@@ -55,6 +67,10 @@ test('a wrong application ID, version or certificate fails closed', () => {
     appId: EXPECTED.appId,
     versionCode: EXPECTED.versionCode,
     versionName: EXPECTED.versionName,
+    aabAppId: EXPECTED.appId,
+    aabVersionCode: EXPECTED.versionCode,
+    aabVersionName: EXPECTED.versionName,
+    aabSignatureValid: true,
     apkCertificates: [RELEASE_CERTIFICATE_SHA256],
     aabCertificates: [RELEASE_CERTIFICATE_SHA256],
     expected: EXPECTED,
@@ -65,4 +81,8 @@ test('a wrong application ID, version or certificate fails closed', () => {
   assert.match(verifyArtifactMetadata({ ...base, apkCertificates: ['ab'.repeat(32)] }).join('\n'), /APK signing certificate/);
   assert.match(verifyArtifactMetadata({ ...base, aabCertificates: [] }).join('\n'), /AAB signing certificate/);
   assert.match(verifyArtifactMetadata({ ...base, apkCertificates: [] }).join('\n'), /APK signing certificate/);
+  assert.match(verifyArtifactMetadata({ ...base, aabAppId: 'com.example.wrong' }).join('\n'), /AAB application ID/);
+  assert.match(verifyArtifactMetadata({ ...base, aabVersionCode: 1599 }).join('\n'), /AAB versionCode/);
+  assert.match(verifyArtifactMetadata({ ...base, aabVersionName: '0.2.1' }).join('\n'), /AAB versionName/);
+  assert.match(verifyArtifactMetadata({ ...base, aabSignatureValid: false }).join('\n'), /AAB signature/);
 });

@@ -125,7 +125,10 @@ test('failure injection: the milestone release cannot drop its guard, verificati
   const clobber = { ...sources, release: sources.release.replace('gh release create "$TAG" \\', 'gh release create "$TAG" --clobber \\') };
   assert.match(validateWorkflowSources(clobber).join('\n'), /never overwrite/);
 
-  const noChecksums = { ...sources, release: sources.release.replace('sha256sum "openhybrid-', 'echo "openhybrid-') };
+  const noChecksums = { ...sources, release: sources.release.replace(
+    'sha256sum "openhybrid-$VERSION_NAME.apk" "openhybrid-$VERSION_NAME.aab" > "SHA256SUMS-$VERSION_NAME.txt"',
+    'echo skipped',
+  ) };
   assert.match(validateWorkflowSources(noChecksums).join('\n'), /SHA-256/);
 
   const noVersionCode = { ...sources, release: sources.release.replaceAll('${{ needs.guard.outputs.version_code }}', '1') };
@@ -168,4 +171,19 @@ test('failure injection: build-only, identity, revalidation and pre-release cont
 
   const noBuildOnlyNotice = { ...sources, release: sources.release.replace('publish=false — signed APK/AAB', 'signed APK/AAB') };
   assert.match(validateWorkflowSources(noBuildOnlyNotice).join('\n'), /build-only run must state/);
+
+  const noMainMode = { ...sources, release: sources.release.replace('scripts/release-version.mjs --main-build', 'scripts/release-version.mjs') };
+  assert.match(validateWorkflowSources(noMainMode).join('\n'), /main-build version mode/);
+
+  const noBundletool = { ...sources, release: sources.release.replace('--bundletool', '--skip-bundle') };
+  assert.match(validateWorkflowSources(noBundletool).join('\n'), /AAB manifest with bundletool/);
+
+  const noLock = { ...sources, release: sources.release.replaceAll('refs/openhybrid/release-lock', 'refs/ignored') };
+  assert.match(validateWorkflowSources(noLock).join('\n'), /repository-wide release lock/);
+
+  const noTrap = { ...sources, release: sources.release.replace('trap cleanup EXIT', 'true') };
+  assert.match(validateWorkflowSources(noTrap).join('\n'), /cleaned up on exit/);
+
+  const noPrivateNotice = { ...sources, release: sources.release.replace('not private distribution', 'distribution') };
+  assert.match(validateWorkflowSources(noPrivateNotice).join('\n'), /non-private distribution/);
 });

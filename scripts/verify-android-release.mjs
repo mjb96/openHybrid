@@ -42,6 +42,22 @@ export function parseApkSignerCertificates(output) {
 }
 
 /** @param {unknown} output */
+export function parseBundleManifest(output) {
+  const text = String(output ?? '');
+  const manifest = /<manifest\b[^>]*>/.exec(text)?.[0];
+  if (!manifest) return null;
+  const attribute = (name) => {
+    const match = new RegExp(`${name.replace(':', '\\:')}="([^"]+)"`).exec(manifest);
+    return match ? match[1] : null;
+  };
+  const appId = attribute('package');
+  const versionCode = Number(attribute('android:versionCode'));
+  const versionName = attribute('android:versionName');
+  if (!appId || !Number.isInteger(versionCode) || !versionName) return null;
+  return { appId, versionCode, versionName };
+}
+
+/** @param {unknown} output */
 export function parseKeytoolFingerprints(output) {
   const text = String(output ?? '');
   const values = [];
@@ -53,7 +69,8 @@ export function parseKeytoolFingerprints(output) {
 
 /**
  * @param {{appId:string|null, versionCode:number|null, versionName:string|null,
- *   apkCertificates:string[], aabCertificates:string[],
+ *   aabAppId:string|null, aabVersionCode:number|null, aabVersionName:string|null,
+ *   aabSignatureValid:boolean, apkCertificates:string[], aabCertificates:string[],
  *   expected:{appId:string, versionCode:number, versionName:string, certSha256:string}}} input
  * @returns {string[]}
  */
@@ -69,6 +86,16 @@ export function verifyArtifactMetadata(input) {
   if (input.versionName !== input.expected.versionName) {
     errors.push(`APK versionName ${String(input.versionName)} does not match ${input.expected.versionName}`);
   }
+  if (input.aabAppId !== input.expected.appId) {
+    errors.push(`AAB application ID ${String(input.aabAppId)} does not match ${input.expected.appId}`);
+  }
+  if (input.aabVersionCode !== input.expected.versionCode) {
+    errors.push(`AAB versionCode ${String(input.aabVersionCode)} does not match ${input.expected.versionCode}`);
+  }
+  if (input.aabVersionName !== input.expected.versionName) {
+    errors.push(`AAB versionName ${String(input.aabVersionName)} does not match ${input.expected.versionName}`);
+  }
+  if (!input.aabSignatureValid) errors.push('the AAB signature is not valid');
   if (input.apkCertificates.length === 0) {
     errors.push('the APK signing certificate could not be read');
   } else if (input.apkCertificates.some((value) => value !== expectedCert)) {
@@ -106,11 +133,16 @@ function main() {
   const aab = option('--aab');
   const versionCode = Number(option('--version-code'));
   const versionName = option('--version-name');
+  const bundletool = option('--bundletool');
   const appId = option('--app-id') || RELEASE_APPLICATION_ID;
   const certSha256 = option('--cert-sha256') || RELEASE_CERTIFICATE_SHA256;
-  if (!apk || !aab || !Number.isInteger(versionCode) || !versionName) {
-    console.error('usage: node scripts/verify-android-release.mjs --apk <apk> --aab <aab> --version-code <n> --version-name <x.y.z>');
+  if (!apk || !aab || !Number.isInteger(versionCode) || !versionName || !bundletool) {
+    console.error('usage: node scripts/verify-android-release.mjs --apk <apk> --aab <aab> --bundletool <jar> --version-code <n> --version-name <x.y.z>');
     process.exit(2);
+  }
+  if (!existsSync(bundletool)) {
+    console.error(`bundletool jar missing: ${bundletool}`);
+    process.exit(1);
   }
   for (const file of [apk, aab]) {
     if (!existsSync(file) || statSync(file).size === 0) {
@@ -124,6 +156,10 @@ function main() {
     const apksigner = sdkBuildTool('apksigner');
     const badging = execFileSync(aapt2, ['dump', 'badging', apk], { encoding: 'utf8' });
     const packageInfo = parseBadgingPackage(badging);
+    const bundleManifest = parseBundleManifest(execFileSync(
+      'java', ['-jar', bundletool, 'dump', 'manifest', `--bundle=${aab}`], { encoding: 'utf8' },
+    ));
+    const aabSignature = execFileSync('jarsigner', ['-verify', aab], { encoding: 'utf8' });
     const apkCertificates = parseApkSignerCertificates(execFileSync(
       apksigner, ['verify', '--print-certs', apk], { encoding: 'utf8' },
     ));
@@ -134,6 +170,10 @@ function main() {
       appId: packageInfo?.appId ?? null,
       versionCode: packageInfo?.versionCode ?? null,
       versionName: packageInfo?.versionName ?? null,
+      aabAppId: bundleManifest?.appId ?? null,
+      aabVersionCode: bundleManifest?.versionCode ?? null,
+      aabVersionName: bundleManifest?.versionName ?? null,
+      aabSignatureValid: /jar verified\./i.test(aabSignature),
       apkCertificates,
       aabCertificates,
       expected: { appId, versionCode, versionName, certSha256 },
