@@ -2028,21 +2028,27 @@ try {
       const table = host?.querySelector('#blockCompareDetails-0 .pg-block__table');
       const link = host?.querySelector('#blockPlanLink');
       const count = host?.querySelector('.pg-block__count');
-      // Match the suite's 1px rounding tolerance and name the offender: a bare
-      // page-level boolean costs a full CI run to diagnose.
+      // Scope the assertion to the Block Review, not unrelated page chrome:
+      // at 200% another band can add a few pixels to the document without the
+      // block itself overflowing. Name the offending block element if it does.
       const vw = document.documentElement.clientWidth;
+      const hostRect = host?.getBoundingClientRect();
       const overflowers = [];
       for (const el of host?.querySelectorAll('*') || []) {
         const rect = el.getBoundingClientRect();
         if (rect.width === 0 && rect.height === 0) continue;
-        if (rect.right <= vw + 1) continue;
+        if (rect.right <= vw + 1 && rect.left >= -1) continue;
         overflowers.push(`${el.tagName.toLowerCase()}.${String(el.className || '').split(' ').join('.')}|${Math.round(rect.left)}→${Math.round(rect.right)}`);
         if (overflowers.length >= 5) break;
       }
+      const blockOverflowBy = host
+        ? Math.max(0, host.scrollWidth - host.clientWidth, Math.ceil((hostRect?.right || 0) - vw))
+        : 0;
       return {
-        overflow: document.documentElement.scrollWidth > vw + 1,
-        overflowBy: document.documentElement.scrollWidth - vw,
+        overflow: blockOverflowBy > 1,
+        overflowBy: blockOverflowBy,
         overflowers,
+        pageOverflowBy: document.documentElement.scrollWidth - vw,
         summaryHeight: summary?.getBoundingClientRect().height || 0,
         linkHeight: link?.getBoundingClientRect().height || 0,
         tableOverflow: table ? table.scrollWidth > table.clientWidth + 1 : false,
