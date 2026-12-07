@@ -50,8 +50,8 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
   if (/^\s+push:/m.test(onBlock)) {
     errors.push('verify.yml must not run the full suite on branch pushes; the exact-head PR run is authoritative');
   }
-  requireText(errors, verify, /^concurrency:\n\s+group:\s*\$\{\{\s*github\.workflow\s*\}\}/m,
-    'verify.yml must group runs per PR/ref');
+  requireText(errors, verify, /^concurrency:\n\s+group:\s*\$\{\{\s*github\.workflow\s*\}\}-\$\{\{\s*github\.event\.pull_request\.number \|\| github\.run_id\s*\}\}/m,
+    'verify.yml must group pull requests by number and non-PR runs by run id');
   requireText(errors, verify, /cancel-in-progress:\s*\$\{\{\s*github\.event_name == 'pull_request'\s*\}\}/,
     'verify.yml must cancel superseded pull-request runs only');
 
@@ -119,10 +119,45 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
   requireText(errors, required, /browser-reports\/shard-\*-attempt-\*\.json/,
     'the aggregate must read every attempt-scoped shard report');
 
+  // Milestone release: tag/manual only, no automatic main build, no shared
+  // concurrency group (a pending run can be replaced), a fail-closed guard and
+  // an atomic GitHub Release with checksums and the exact source commit.
+  const releaseOn = /^on:\n([\s\S]*?)\npermissions:/m.exec(release)?.[1] || '';
+  if (/^\s+push:\n\s+branches:\s*\[main\]/m.test(releaseOn)) {
+    errors.push('the signed release must not build on every main merge');
+  }
+  requireText(errors, releaseOn, /^\s+push:\n\s+tags:\s*\['v\*\.\*\.\*'\]/m,
+    'the signed release must run for vMAJOR.MINOR.PATCH tags');
+  requireText(errors, releaseOn, /^\s+workflow_dispatch:\s*$/m,
+    'the signed release must remain manually dispatchable on a tag');
+  if (/^concurrency:/m.test(release)) {
+    errors.push('the release workflow must not share a concurrency group; a pending authorised run can be replaced');
+  }
+  requireText(errors, release, /^permissions:\n(?:.|\n)*?contents:\s*write/m,
+    'the release needs contents: write to publish a GitHub Release');
+
+  const guard = jobBlock(release, 'guard');
+  requireText(errors, guard, /REF_TYPE:\s*\$\{\{\s*github\.ref_type\s*\}\}/, 'the guard must require a tag ref');
+  requireText(errors, guard, /git cat-file -t/, 'the guard must require an annotated tag');
+  requireText(errors, guard, /merge-base --is-ancestor HEAD origin\/main/, 'the guard must require a main commit');
+  requireText(errors, guard, /gh release view/, 'the guard must refuse an existing release');
+  requireText(errors, guard, /scripts\/release-version\.mjs/, 'the guard must use the milestone version script');
+
   const releaseVerify = jobBlock(release, 'verify');
   const build = jobBlock(release, 'build');
-  requireText(errors, releaseVerify, /uses:\s*\.\/\.github\/workflows\/verify\.yml/, 'Release must call required verification');
-  requireText(errors, build, /needs:\s*verify/, 'Signed release build must depend on verification');
+  requireText(errors, releaseVerify, /uses:\s*\.\/\s*\.github\/workflows\/verify\.yml|uses:\s*\.\/\.github\/workflows\/verify\.yml/,
+    'Release must call required verification');
+  requireText(errors, releaseVerify, /needs:\s*guard/, 'release verification must gate on the milestone guard');
+  requireText(errors, build, /needs:\s*\[guard,\s*verify\]/, 'Signed release build must depend on the guard and verification');
+  requireText(errors, build, /VERSION_NAME:\s*\$\{\{\s*needs\.guard\.outputs\.version_name\s*\}\}/,
+    'the build must use the guard versionName');
+  requireText(errors, build, /VERSION_CODE:\s*\$\{\{\s*needs\.guard\.outputs\.version_code\s*\}\}/,
+    'the build must use the guard versionCode');
+  requireText(errors, build, /sha256sum/, 'release assets must include SHA-256 checksums');
+  requireText(errors, build, /gh release create/, 'the release must publish a GitHub Release');
+  requireText(errors, build, /--verify-tag/, 'release creation must verify the tag');
+  if (/--clobber/.test(build)) errors.push('release creation must never overwrite an existing release');
+  requireText(errors, build, /Source commit/, 'release notes must name the exact source commit');
   requireText(errors, build, /assembleRelease bundleRelease/, 'Signed release must build APK and AAB artifacts');
 
   return errors;

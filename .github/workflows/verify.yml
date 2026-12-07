@@ -11,10 +11,12 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same PR cancels the superseded run. Reusable release
-# verification and manual dispatch never cancel each other.
+# A newer push to the same PR cancels the superseded run. Non-PR runs are
+# grouped by run id, never by ref: GitHub replaces a pending run even when
+# cancel-in-progress is false, and an authorised milestone build must never be
+# silently discarded.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

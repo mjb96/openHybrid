@@ -1404,6 +1404,19 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   90 s budget and offline/training-data coverage are unchanged. The production
   worker is not involved; Chromium retried the identical new script bytes after
   the failed attempt, so no byte-suppression workaround is needed.
+- Milestone releases: signed Android artifacts are built only for an owner-created
+  annotated `vMAJOR.MINOR.PATCH` tag on `main`, or a manual dispatch on that tag.
+  Main merges deploy the PWA but do not sign. `versionName` is the tag without
+  `v`; `versionCode` remains the repository commit count and must exceed the last
+  signed build (`1546`) and the previous GitHub Release. The guard refuses a
+  non-tag ref, a lightweight tag, a tag outside `main`, an existing release, a
+  semantic downgrade, a non-increasing versionCode and empty notes. The release
+  publishes the signed APK, AAB, a SHA-256 checksum file, the notes and the exact
+  source commit, and never overwrites an existing release. There is deliberately
+  no shared concurrency group: GitHub can replace a pending run even when
+  `cancel-in-progress` is false; duplicate protection is the guard plus the
+  atomic `gh release create`. `v0.2.0` is not published until TI3–TI5 are
+  delivered and the owner explicitly creates the tag.
 - Imported activities: FIT files are dated from the activity's own start
   (`sessionStartTs`, `js/garmin.js`) — a session `timestamp` is the END of the activity,
   so the duration is subtracted. That timestamp is persisted as `startTs` and is the

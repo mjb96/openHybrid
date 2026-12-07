@@ -318,6 +318,29 @@ merged as `6ea5273`. It streamlines the gate without removing coverage:
   not suppress the reinstall. Test-only correction; no production service
   worker change.
 
+## Milestone release handoff (INF3)
+
+INF3 is implemented on `codex/inf3-milestone-releases`. It changes the Android
+distribution path only; the shared web app and continuous PWA deployment are
+unchanged:
+- **No automatic signed builds.** `release-aab.yml` no longer runs on a `main`
+  push. It runs for an annotated `vMAJOR.MINOR.PATCH` tag on `main`, or a manual
+  dispatch on that tag. No workflow creates a tag.
+- **Versioning.** `versionName` is the tag; `versionCode` remains the commit
+  count and must exceed 1546 and the previous GitHub Release. Downgrades,
+  non-main/lightweight tags and duplicate releases fail closed.
+- **Distribution.** A successful build publishes one GitHub Release with the
+  signed APK, AAB, `SHA256SUMS` file, release notes from the annotated tag, the
+  exact source commit and the signing certificate SHA-256. It never overwrites.
+- **Concurrency.** The release workflow has no shared concurrency group: GitHub
+  can replace a pending run even with `cancel-in-progress: false`. Duplicate
+  protection is the pre-build guard plus atomic release creation. The reusable
+  verification workflow groups non-PR runs by run id, so a milestone build is
+  never replaced.
+- **Publication gate.** `v0.2.0` is **not tagged or published**. The owner tags
+  after TI3–TI5 and explicit publication approval; the tag message is the
+  release notes.
+
 ## 1. Read before implementing
 
 Start with [AGENTS.md](AGENTS.md), then its linked product, design, architecture,

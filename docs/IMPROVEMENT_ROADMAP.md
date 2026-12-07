@@ -55,6 +55,7 @@ the scheduled scan reports the full baseline.
 | 11 | R-PWA-FIX-1: reliable installed launch without mixed releases | PR #468 merged (`4886f8b`), production verified — repeated launch guard 40/40, update lifecycle 8/8, full preflight green. |
 | 12 | INF1: verification reliability — attempt-scoped shard evidence, installed-PWA upgrade, leaked Chromium cleanup, measured timeouts | PR #488 merged as `0ee735b` (approved head `f971c6d`, merged tree matches); 3,457 tests, 67/67 preflight in 444.1 s with no retries. Duplicate push+PR verification and the local-preflight policy move to INF2. |
 | 13 | INF2: CI and agent-workflow optimisation — one exact-head PR run, superseded-run cancellation, fail-closed docs-only, permanent nine-step workflow | PR [#489](https://github.com/mjb96/openHybrid/pull/489) merged as `39ddb13` (approved head `2b3be9f`, merged tree matches); one exact-head run 7 jobs / 6 m 04 s. The separate #490 installed-upgrade harness fix merged as `6ea5273`. |
+| 14 | INF3: milestone Android releases — tag/manual builds, semantic versionName, GitHub Releases with checksums/notes/source, no duplicate overwrite | **IMPLEMENTED — awaiting review/merge** on `codex/inf3-milestone-releases`; no automatic main-merge signing; `v0.2.0` not published. |
 
 
 **Hygiene gate:** inventory candidates before removing anything; prove each has

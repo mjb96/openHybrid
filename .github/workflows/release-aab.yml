@@ -1,40 +1,100 @@
-name: Release (AAB + APK)
+name: Milestone Android release
 
-# Builds a SIGNED Android App Bundle (.aab) + APK for Play upload.
+# Signed APK/AAB and a GitHub Release for an owner-authorised milestone tag.
 #
-# Runs automatically on every merge to main (versionName is auto-derived as
-# 1.0.<commit-count>), and can also be run manually with an explicit versionName
-# for a real Play release.
+# There is NO automatic build on main merges and NO automatic tag creation. The
+# owner creates an annotated `vMAJOR.MINOR.PATCH` tag whose message is the
+# release notes, or dispatches this workflow on an existing tag to retry a
+# failed build. The continuous PWA deployment remains on main via Cloudflare.
 #
-# [You] add these repository secrets first (Settings → Secrets → Actions):
-#   KEYSTORE_BASE64     - your upload keystore, base64-encoded
-#                         (base64 -w0 my-release.keystore | pbcopy)
-#   KEYSTORE_PASSWORD   - keystore password
-#   KEY_ALIAS           - key alias
-#   KEY_PASSWORD        - key password
-# The signed AAB is uploaded as a build artifact to download and push to Play.
+# No concurrency block is intentional: GitHub replaces a pending run even when
+# cancel-in-progress is false, which could silently discard an authorised
+# milestone build. Duplicate protection is the pre-build guard plus the atomic
+# `gh release create` (no --clobber); a second run fails without overwriting.
 
 on:
   push:
-    branches: [main]
+    tags: ['v*.*.*']
   workflow_dispatch:
-    inputs:
-      versionName:
-        description: 'versionName (e.g. 1.0.0) — blank auto-derives 1.0.<commitCount>'
-        required: false
-        default: ''
+
+permissions:
+  contents: write
+  actions: read
 
 jobs:
-  verify:
-    uses: ./.github/workflows/verify.yml
-
-  build:
-    needs: verify
+  guard:
+    name: Validate milestone
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version_name: ${{ steps.meta.outputs.version_name }}
+      version_code: ${{ steps.meta.outputs.version_code }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0   # full history so VERSION_CODE = commit count is stable
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Require an annotated milestone tag on main
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" != "tag" ]; then
+            echo "::error::run this workflow on a vMAJOR.MINOR.PATCH tag, not a branch."
+            exit 1
+          fi
+          if [ "$(git cat-file -t "refs/tags/$TAG")" != "tag" ]; then
+            echo "::error::tag $TAG must be annotated so it carries the release notes."
+            exit 1
+          fi
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse "refs/tags/$TAG^{commit}")" ]; then
+            echo "::error::checked-out commit does not match tag $TAG."
+            exit 1
+          fi
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::tag $TAG is not on main; milestone releases must ship a main commit."
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::GitHub Release $TAG already exists; refusing to duplicate or overwrite it."
+            exit 1
+          fi
+
+      - name: Validate version and release notes
+        id: meta
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/release-version.mjs "$TAG" --github-output
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          notes=$(git for-each-ref --format='%(contents)' "refs/tags/$TAG")
+          if [ -z "${notes//[[:space:]]/}" ]; then
+            echo "::error::tag $TAG has no release notes; use git tag -a -m \"…\"."
+            exit 1
+          fi
+
+  verify:
+    name: Required verification
+    needs: guard
+    uses: ./.github/workflows/verify.yml
+
+  build:
+    name: Build and publish milestone
+    needs: [guard, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -80,15 +140,12 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          INPUT_VERSION_NAME: ${{ inputs.versionName }}
+          VERSION_NAME: ${{ needs.guard.outputs.version_name }}
+          VERSION_CODE: ${{ needs.guard.outputs.version_code }}
           GRADLE_OPTS: "-Dorg.gradle.internal.repository.max.retries=5 -Dorg.gradle.internal.repository.initial.backoff=2000"
         run: |
           set -o pipefail
-          export VERSION_CODE=$(git rev-list --count HEAD)
-          # Manual dispatch can pin a versionName; an automatic merge-to-main
-          # build derives 1.0.<commitCount> so it always increments.
-          export VERSION_NAME="${INPUT_VERSION_NAME:-1.0.$VERSION_CODE}"
-          echo "Building versionName=$VERSION_NAME versionCode=$VERSION_CODE"
+          echo "Building versionName=$VERSION_NAME versionCode=$VERSION_CODE from $GITHUB_SHA"
           # bundleRelease → .aab for Play; assembleRelease → signed .apk for sideload testing.
           # Maven Central rate-limits shared runner IPs (429); the Google mirror in
           # settings.gradle.kts is primary, and only dependency failures retry.
@@ -110,16 +167,60 @@ jobs:
             attempt=$((attempt + 1))
           done
 
-      - name: Upload AAB artifact (Play upload)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: openhybrid-release-aab
-          path: android/app/build/outputs/bundle/release/app-release.aab
-          retention-days: 30
+      - name: Prepare release assets and checksums
+        env:
+          VERSION_NAME: ${{ needs.guard.outputs.version_name }}
+          VERSION_CODE: ${{ needs.guard.outputs.version_code }}
+          TAG: ${{ needs.guard.outputs.tag }}
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/release-assets"
+          mkdir -p "$dest"
+          cp android/app/build/outputs/apk/release/app-release.apk "$dest/openhybrid-$VERSION_NAME.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "$dest/openhybrid-$VERSION_NAME.aab"
+          cd "$dest"
+          sha256sum "openhybrid-$VERSION_NAME.apk" "openhybrid-$VERSION_NAME.aab" > "SHA256SUMS-$VERSION_NAME.txt"
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          cert=$("$apksigner" verify --print-certs "openhybrid-$VERSION_NAME.apk" | sed -n 's/.*SHA-256 digest: //p' | head -1)
+          if [ -z "$cert" ]; then
+            echo "::error::could not read the signing certificate."
+            exit 1
+          fi
+          notes=$(git for-each-ref --format='%(contents)' "refs/tags/$TAG")
+          {
+            echo "Milestone \`$TAG\`"
+            echo
+            echo "- versionName: \`$VERSION_NAME\`"
+            echo "- versionCode: \`$VERSION_CODE\`"
+            echo "- Source commit: \`$GITHUB_SHA\`"
+            echo "- Certificate SHA-256: \`$cert\`"
+            echo
+            echo "### Release notes"
+            echo
+            printf '%s\n' "$notes"
+          } > release-body.md
 
-      - name: Upload APK artifact (sideload / device test)
+      - name: Upload release assets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: openhybrid-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: openhybrid-${{ needs.guard.outputs.version_name }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/release-assets
           retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.guard.outputs.tag }}
+          VERSION_NAME: ${{ needs.guard.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release-assets"
+          # An existing release must fail rather than be overwritten; no overwrite flag is used.
+          gh release create "$TAG" \
+            --verify-tag \
+            --title "$TAG" \
+            --notes-file release-body.md \
+            "openhybrid-$VERSION_NAME.apk" \
+            "openhybrid-$VERSION_NAME.aab" \
+            "SHA256SUMS-$VERSION_NAME.txt"

@@ -1,0 +1,106 @@
+// @ts-check
+// =============================================================================
+// MILESTONE RELEASE VERSION CLI (scripts/release-version.mjs)
+//
+// Validates a milestone tag and emits the exact versionName/versionCode for the
+// signed Android build. Fail closed on an invalid tag, a missing previous
+// release tag in history, a non-descendant release line, a non-increasing
+// versionCode or a semantic downgrade.
+//
+//   node scripts/release-version.mjs v0.2.0 --github-output
+//   node scripts/release-version.mjs v0.2.0 --previous-tag v0.1.9 --previous-count 1550
+// =============================================================================
+import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+import { validateRelease } from './lib/release-version.mjs';
+
+const args = process.argv.slice(2);
+const tag = args[0];
+const option = (name) => {
+  const index = args.indexOf(name);
+  return index >= 0 ? args[index + 1] : null;
+};
+const previousTagArg = option('--previous-tag');
+const previousCountArg = option('--previous-count');
+const githubOutput = args.includes('--github-output');
+
+function fail(message) {
+  console.error(`release version: ${message}`);
+  process.exit(1);
+}
+
+function git(...gitArgs) {
+  return execFileSync('git', gitArgs, { encoding: 'utf8' }).trim();
+}
+
+if (!tag) fail('usage: node scripts/release-version.mjs <vMAJOR.MINOR.PATCH> [--github-output]');
+
+let head;
+let versionCode;
+try {
+  head = git('rev-parse', 'HEAD');
+  versionCode = Number(git('rev-list', '--count', 'HEAD'));
+} catch (error) {
+  fail(`cannot read the git commit count: ${error instanceof Error ? error.message : String(error)}`);
+}
+if (process.env.GITHUB_SHA && process.env.GITHUB_SHA !== head) {
+  fail(`GITHUB_SHA ${process.env.GITHUB_SHA} does not match the checked-out commit ${head}`);
+}
+
+// Fail fast on the tag and the shipped-version floor before any API call.
+const firstPass = validateRelease({ tag, versionCode });
+if (firstPass.errors.length) {
+  for (const error of firstPass.errors) console.error(`release version: ${error}`);
+  process.exit(1);
+}
+
+/** @type {{tag:string, versionCode:number}|null} */
+let previous = null;
+try {
+  let previousTag = previousTagArg;
+  let previousCount = previousCountArg == null ? null : Number(previousCountArg);
+  if (!previousTag) {
+    // The workflow supplies GH_TOKEN. No previous release is allowed only when
+    // the API proves the release list is empty; an API failure is not "empty".
+    const listed = execFileSync('gh', [
+      'release', 'list', '--exclude-drafts', '--limit', '1', '--json', 'tagName', '--jq', '.[0].tagName // ""',
+    ], { encoding: 'utf8' }).trim();
+    previousTag = listed || null;
+    if (previousTag) previousCount = Number(git('rev-list', '--count', `${previousTag}^{commit}`));
+  }
+  if (previousTag) {
+    if (!Number.isInteger(previousCount) || Number(previousCount) < 1) {
+      fail(`previous release ${previousTag} has no valid commit count`);
+    }
+    try {
+      git('merge-base', '--is-ancestor', `${previousTag}^{commit}`, 'HEAD');
+    } catch {
+      fail(`previous release ${previousTag} is not an ancestor of ${tag}; the release line must move forward on main`);
+    }
+    previous = { tag: previousTag, versionCode: Number(previousCount) };
+  }
+} catch (error) {
+  fail(`cannot resolve the previous release: ${error instanceof Error ? error.message : String(error)}`);
+}
+
+const result = validateRelease({ tag, versionCode, previous });
+if (result.errors.length) {
+  for (const error of result.errors) console.error(`release version: ${error}`);
+  process.exit(1);
+}
+
+console.log(`release version: ${result.versionName} (versionCode ${result.versionCode}; previous ${previous ? `${previous.tag} (${previous.versionCode})` : 'none'})`);
+if (githubOutput) {
+  const output = process.env.GITHUB_OUTPUT;
+  if (!output) fail('--github-output requires GITHUB_OUTPUT');
+  appendFileSync(output, `version_name=${result.versionName}\nversion_code=${result.versionCode}\n`);
+} else {
+  console.log(JSON.stringify({
+    tag,
+    sourceCommit: head,
+    versionName: result.versionName,
+    versionCode: result.versionCode,
+    previousTag: previous?.tag ?? null,
+    previousVersionCode: previous?.versionCode ?? null,
+  }));
+}
