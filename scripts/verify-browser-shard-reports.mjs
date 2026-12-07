@@ -5,7 +5,7 @@
 // a required check is missing, duplicated, ran on the wrong shard, failed or
 // timed out, so a green aggregate result means the WHOLE inventory ran.
 //
-//   node scripts/verify-browser-shard-reports.mjs browser-reports/shard-*.json
+//   node scripts/verify-browser-shard-reports.mjs browser-reports/shard-*-attempt-*.json
 // =============================================================================
 import { readFileSync } from 'node:fs';
 import { validateBrowserShardReports } from './lib/browser-check-report.mjs';
@@ -30,7 +30,7 @@ const { errors, totalSeconds, shardSeconds } = validateBrowserShardReports(repor
 if (shardSeconds.length) {
   console.log('Browser shard reports:');
   for (const shard of shardSeconds) {
-    console.log(`  shard ${shard.index}: ${shard.checks} checks in ${shard.seconds.toFixed(1)}s`);
+    console.log(`  shard ${shard.index}: ${shard.checks} checks in ${shard.seconds.toFixed(1)}s (attempt ${shard.attempt ?? 'local'})`);
   }
   console.log(`  sum of shard wall clocks (browser runner time): ${totalSeconds.toFixed(1)}s`);
   console.log(`  longest shard (browser critical path, excluding setup): ${Math.max(...shardSeconds.map(shard => shard.seconds)).toFixed(1)}s`);

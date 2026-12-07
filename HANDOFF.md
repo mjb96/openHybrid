@@ -203,7 +203,51 @@ Each merge used its approved head and the standard signed APK/AAB build; signing
 continuity and packaged staged-root parity are recorded in the release evidence.
 Production serves the merged roots. G5 physical Android delivery remains the one
 outstanding release gate. The docs-only G5 release aggregation failure and stale
-shard-artifact issue remain deferred technical debt in §5.
+shard-artifact issue are addressed on the INF1 branch (awaiting merge); §5
+records the measured fixes.
+
+## Verification reliability handoff (INF1)
+
+On 7 December the owner paused TI3–TI5 and put verification reliability first.
+TI3 is preserved at `d6e93b2` on `codex/ti3-programme-block-review` (no PR).
+TI2's documentation closeout is PR #487 at `e41ae5f`; it must rebase on the INF1
+workflow fix and take fresh exact-head approval before merging.
+
+INF1 is implemented on `codex/inf1-verification-reliability` from `6e648d6`.
+Measured causes and fixes:
+- **Stale shard evidence.** Run 47739158343 kept four same-named
+  `browser-report-2` artifacts across attempts, so the aggregate could validate
+  the attempt-1 failure while the latest attempt passed. Reports now carry run
+  id, attempt, head SHA and inventory fingerprint; names are attempt-scoped; the
+  aggregate selects the latest attempt per shard and refuses a foreign,
+  missing, duplicate or ambiguous set. In CI a report without a positive
+  integer attempt is refused; a legitimate partial rerun may still mix attempts.
+- **Partial service-worker cache.** A failed install left an incomplete new
+  cache that stopped the installed client upgrading. Only a positively
+  incomplete cache is deleted: a complete same-name cache and an uninspectable
+  cache are kept, so an interrupted reinstall cannot remove the active working
+  cache. `tests/sw_install_cache.test.js` evaluates the real `sw.js` for all
+  three cases; the previous worker fails the added browser assertion (`rc=1`)
+  and five consecutive performance baselines pass with the fix.
+- **Leaked Chromium.** 96 Playwright PIDs (51 reparented, load average 9.08)
+  survived the old group-only cleanup because Chromium leads its own session
+  (`pgid == pid`). Each attempt now carries a cleanup token in its environment;
+  the runner sweeps the exact `OPENHYBRID_BROWSER_TOKEN=<token>` assignment on
+  every close, timeout and SIGINT/SIGTERM, leaving concurrent attempts with
+  other tokens and unrelated processes untouched. Checked runs end with zero
+  Playwright processes; the regression test proves an escaped browser survives
+  the group signal and dies on the token sweep.
+- **Timeout headroom.** `touch-target` (199.5 s), `progress-hub` (257.5 s) and
+  `warmup-ramp` (184.3 s) each passed every assertion after a 180 s retry;
+  ceilings are 240/300/240 s. Assertion failures are never retried and a timeout
+  is retried at most once.
+
+Gates: `npm run verify` green (3,457 tests), workflow gates 8/8, shard tests
+23/23, cleanup tests 3/3, SW install tests 3/3, and `npm run preflight` green at
+67/67 in 444.1 s with no retries. Earlier runs under heavier desktop load passed
+with one or two bounded retries; local wall-clock still varies, so CI remains
+the timing authority. No check failed twice and no assertion is weaker. No schema, signing, branch-protection,
+dependency or production change. G5 physical-device verification remains NOT RUN.
 
 ## 1. Read before implementing
 
@@ -344,7 +388,7 @@ automatic retry and are treated as machine contention, not defects.
 | Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/**closed-app rest alert**/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
-| Deferred CI technical debt | The docs-only merge `9b40ad6` triggered release run `47597143617`; Web verification failed first on the known `performance-baseline` upgrade flake, then selected the **stale first-attempt shard-2 artifact** after shard 2 passed on rerun. The same upgrade flake recurred during TI1 exact-head runs on 7 December; fresh runs and the local 67/67 preflight passed, the final exact head and post-merge release run `47721436144` were green, and no TI1-specific check failed. Deferred; no infrastructure fix in the IM3/TI1 cycles. |
+| Deferred CI technical debt | **Fixed on INF1** (`codex/inf1-verification-reliability`, awaiting merge): attempt-scoped shard evidence with run/attempt/head/inventory provenance, partial-cache recovery in `sw.js`, token-based Chromium cleanup, and measured timeout ceilings. See [Verification reliability handoff](#verification-reliability-handoff-inf1). |
 | Next UI/feature | TI1 is delivered as `49f53f9`; TI2–TI5 remain proposed and require explicit owner authorization before implementation. See the [training intelligence handoff](#training-intelligence-handoff) and [TI1 implementation](#ti1-implementation--delivered). |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)

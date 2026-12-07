@@ -500,6 +500,12 @@ try {
       if (!installedAssetSurvives) fail('an interrupted install damaged the working cache');
       else console.log('  ok · an interrupted install keeps the working cache complete');
       if (!blockedAssetRequests) fail('interrupted install: the failing asset was never requested, so the install was not exercised');
+      // A partial NEXT_CACHE is the proven failure state: the next update sees
+      // the cache and stops retrying, leaving the old module in place. The
+      // worker must remove a failed new cache before another launch.
+      const partialNextCache = await page.evaluate((name) => caches.has(name), NEXT_CACHE).catch(() => true);
+      if (partialNextCache) fail('an interrupted install left a partial new cache; the next update can never complete');
+      else console.log('  ok · an interrupted install removes its partial new cache');
 
       await ctx.setOffline(true);
       await page.reload({ waitUntil: 'domcontentloaded' });

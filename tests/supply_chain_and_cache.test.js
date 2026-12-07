@@ -37,6 +37,8 @@ test('the service worker bounds runtime caching and has a network deadline', () 
   assert.match(sw, /function fetchWithTimeout\(/);
   assert.match(sw, /function pruneRuntimeCache\(/);
   assert.match(sw, /new URL\(event\.request\.url\)\.search/, 'a query-string variant is never cached');
+  assert.match(sw, /wasComplete/, 'a failed install must know whether the cache was already complete');
+  assert.match(sw, /caches\.delete\(CACHE_NAME\)/, 'a failed new install must remove its partial cache');
 });
 
 test('the browser runner has a per-check timeout ceiling for slow checks', () => {
@@ -45,7 +47,16 @@ test('the browser runner has a per-check timeout ceiling for slow checks', () =>
   assert.equal(BROWSER_CHECK_TIMEOUT_SECONDS['scripts/gym-performance-browser-check.mjs'], 300);
   assert.equal(BROWSER_CHECK_TIMEOUT_SECONDS['scripts/ux-active-workout-browser-check.mjs'], 300,
     'the expanded UX1 matrix must keep its bounded Linux timeout headroom');
+  assert.equal(BROWSER_CHECK_TIMEOUT_SECONDS['scripts/touch-target-browser-check.mjs'], 240,
+    'the 199.5 s local run must keep its measured timeout headroom');
+  assert.equal(BROWSER_CHECK_TIMEOUT_SECONDS['scripts/progress-hub-browser-check.mjs'], 300,
+    'the 257.5 s local run must keep its measured timeout headroom');
+  assert.equal(BROWSER_CHECK_TIMEOUT_SECONDS['scripts/warmup-ramp-browser-check.mjs'], 240,
+    'the 184.3 s local run must keep its measured timeout headroom');
   const runner = read('scripts', 'run-browser-checks.mjs');
   assert.match(runner, /CHECK_TIMEOUT_SECONDS = Object\.fromEntries/);
   assert.match(runner, /runAttempt\(check, attemptTimeout\)/);
+  assert.match(runner, /killProcessTree\(child, \{ token \}\)/);
+  assert.match(runner, /CHECK_TOKEN_ENV/, 'each attempt must carry the cleanup token into Chromium');
+  assert.match(runner, /child\.on\('close'/, 'cleanup must also run after a normal or crashed check');
 });

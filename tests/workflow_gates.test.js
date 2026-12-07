@@ -46,6 +46,12 @@ test('failure injection: a skipped browser installation/report/check is rejected
 
   const noReport = { ...sources, verify: sources.verify.replace('--report=browser-reports', '--verbose') };
   assert.match(validateWorkflowSources(noReport).join('\n'), /verifiable report/);
+
+  const noAttempt = { ...sources, verify: sources.verify
+    .replace('browser-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}', 'browser-report-${{ matrix.shard }}')
+    .replace('shard-${SHARD}-attempt-${RUN_ATTEMPT}.json', 'shard-${SHARD}.json') };
+  assert.match(validateWorkflowSources(noAttempt).join('\n'), /run id and attempt/);
+  assert.match(validateWorkflowSources(noAttempt).join('\n'), /attempt-scoped filename/);
 });
 
 test('failure injection: the three-shard matrix and its aggregate gate are required', () => {
