@@ -69,9 +69,9 @@ redesign, broad dependency upgrade, or speculative deletion in this pass.
 The owner accepted the direction and sequence in principle on 7 December 2026
 and approved TI1's scope, thresholds and implementation on the same date. The
 design package merged as `864b088` (PR #482); TI1 merged as `49f53f9` (PR
-#484) from approved head `f835824`. TI2 was approved after TI1 closeout and is
-implemented on `codex/ti2-one-coaching-action` pending review/merge; TI3–TI5
-remain **proposed pending owner approval**. The
+#484) from approved head `f835824`; TI2 merged as `6e648d6` (PR #486) from
+approved head `42d0bfd`. TI3 is approved for implementation; TI4–TI5 remain
+**proposed pending owner approval**. The
 [design review](design/training-intelligence-review.md) records
 the principles, [owner decisions](design/training-intelligence-review.md#product-owner-decisions)
 and visual evidence. Delivery status is recorded here only for substantiated
@@ -80,7 +80,7 @@ work.
 | Order | Implementation slice | Status |
 | --- | --- | --- |
 | TI1 | [Explain the next-session target](design/ti1-explain-next-session-target.md) | **DELIVERED** `49f53f9`; release 1.0.1541; production verified. |
-| TI2 | [One coaching action from recent training](design/ti2-one-coaching-action.md) | **IMPLEMENTED — awaiting review/merge** on `codex/ti2-one-coaching-action` from `1736c615`; local gates green. |
+| TI2 | [One coaching action from recent training](design/ti2-one-coaching-action.md) | **DELIVERED** `6e648d6`; release 1.0.1543; production verified. |
 | TI3 | [Programme block review](design/ti3-programme-block-review.md) | Proposed. |
 | TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) | Proposed. |
 | TI5 | [Bodyweight alongside strength](design/ti5-bodyweight-strength-context.md) | Proposed. |
@@ -111,12 +111,12 @@ retries); exact-head required run `47719530980`, CodeQL run `47719530912` and
 push run `47719527098` passed. G5 physical-device verification and the deferred
 CI artifact debt remain unchanged.
 
-TI2 evidence (branch, not merged): `js/home/strength-insight.js` is the pure
-selector for the approved priority order (planned deload → return >21 days →
-missed sessions → repeated effort → repeated rep misses). Home and the live
-Week slot share exact copy and one existing route; historical weeks remain
-observational, safety warnings keep their owner, and one-offs/imported work are
-excluded. Focused coverage is in `tests/home_strength_insight.test.js`,
+TI2 evidence: `js/home/strength-insight.js` is the pure selector for the
+approved priority order (planned deload → return >21 days → missed sessions →
+repeated effort → repeated rep misses). Home and the live Week slot share exact
+copy and one existing route; historical weeks remain observational, safety
+warnings keep their owner, and one-offs/imported work are excluded. Focused
+coverage is in `tests/home_strength_insight.test.js`,
 `tests/weekly_review.test.js`, `tests/intensity_mix.test.js`,
 `tests/progress_share_card.test.js` and `tests/weekly_review_view.test.js`; the
 extended real-browser checks are `scripts/home-today-browser-check.mjs` and
@@ -126,10 +126,21 @@ Local `npm run preflight` passed 67/67 browser checks in 792.6 s at concurrency 
 four unrelated checks timed out once under load and passed on retry, and all four
 were rerun green individually. No schema, dependency, network, permission or
 programme write is part of TI2.
-The approved text says the Home card sits "before Quick actions"; the existing
-Home hierarchy contract and browser check place advice after Today and the quick
-actions. TI2 keeps the established location and flags the contradiction rather
-than silently changing the Home decision order.
+
+Post-merge evidence: the merged tree matches approved head `42d0bfd`; release run
+[47737824342](https://github.com/mjb96/openHybrid/actions/runs/47737824342)
+passed with signed versionCode 1543 / versionName 1.0.1543 and the unchanged
+certificate SHA-256 `170ad09e2aa5f5c62416239b0e7279ccf4daecf77102c57177b5a0a3fb8a7af0`.
+Production returns 200 and serves `sw.js` cache `openhybrid-v122-h0cf441c453a5`
+with matching `index.html`, `js/home/strength-insight.js`, `css/styles.css`,
+`js/analytics/views/view-weekly-review.js`, `js/analytics/share-card.js` and
+`js/app.js` hashes. Security run
+[47737824329](https://github.com/mjb96/openHybrid/actions/runs/47737824329)
+passed.
+
+The owner accepted the Home placement deviation: the card keeps its established
+place after Today and the quick actions, and the earlier "before Quick actions"
+wording is superseded in the specification.
 
 ### Real-device gate
 
@@ -2518,6 +2529,11 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
+- **2026-12-07 — TI2 delivered: one coaching action merged, released and verified.**
+  - PR [#486](https://github.com/mjb96/openHybrid/pull/486) squash-merged as `6e648d6` from approved head `42d0bfd`; the merged tree matches the approved head. The owner accepted the Home placement deviation: advice keeps its established place after Today and the quick actions, and the TI2 specification records the superseded wording.
+  - Release run [47737824342](https://github.com/mjb96/openHybrid/actions/runs/47737824342) built signed versionCode 1543 / versionName 1.0.1543 with the unchanged certificate SHA-256 `170ad09e…8a7af0`; APK/AAB artifacts are on that run. Production returns 200 and serves `sw.js` cache `openhybrid-v122-h0cf441c453a5` with matching index, strength-insight, styles, weekly-review, share-card and app hashes. Security run [47737824329](https://github.com/mjb96/openHybrid/actions/runs/47737824329) passed.
+  - Local `npm run verify` and 67/67 `npm run preflight` passed; exact-head required run [47734682062](https://github.com/mjb96/openHybrid/actions/runs/47734682062) passed after rerunning the documented `performance-baseline` flake, and push run [47734664786](https://github.com/mjb96/openHybrid/actions/runs/47734664786) passed. G5 physical-device verification and deferred CI debt remain unchanged.
+
 - **2026-12-07 — TI1 delivered: next-session target merged and released.**
   - Design handoff PR #482 squash-merged as `864b088`; TI1 PR #484 merged as `49f53f9` from approved head `f835824`. The merged tree matches `f835824` and the preserved implementation head `726464c`; no design commits were duplicated.
   - Release run `47721436144` built signed versionCode 1541 / versionName 1.0.1541 with the unchanged certificate SHA-256 `170ad09e…8a7af0`. Production returns 200 and serves `sw.js` cache `openhybrid-v122-ha65a1a060d79` with matching module/CSS hashes.
@@ -2599,17 +2615,5 @@ are unchanged by this handoff.
     reliability reasons.
   - Evidence: 40/40 launches and 8/8 update lifecycles green; full preflight
     green (67 checks, 496.2 s); no dependency, schema, UI or startup regression.
-
-- **2026-12-05 — R-PWA-DIAG: the legacy offline launch is a real module-graph failure.**
-  - Reproduced at ~31–37% on the unchanged harness; the failing page is the
-    unhydrated static shell, not merely a missing boot marker.
-  - The worker serves every module from cache (348/348 hits) while the renderer
-    cancels one module with `net::ERR_ABORTED`; the whole graph then fails.
-  - Cache-first module delivery removes it (0/14); network-first reproduces it.
-    Proposed remediation is stale-while-revalidate for `/js/`; no fix is
-    shipped and no threshold was changed.
-  - `performance-baseline.mjs` gains a repeated installed-launch guard when the
-    fix is approved; HANDOFF and the delivery view record the open decision.
-
 
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 7 December 2026).

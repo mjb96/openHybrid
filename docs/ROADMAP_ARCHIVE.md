@@ -7788,3 +7788,14 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
   - Next: R-PWA-DIAG on `opencode/r-pwa-diag`; the documentation PR must state
     the red local preflight rather than claim a green one.
   - Superseded: the runtime fix merged in PR #468 (`4886f8b`); the rebased branch now runs the full green gate.
+
+- **2026-12-05 — R-PWA-DIAG: the legacy offline launch is a real module-graph failure.**
+  - Reproduced at ~31–37% on the unchanged harness; the failing page is the
+    unhydrated static shell, not merely a missing boot marker.
+  - The worker serves every module from cache (348/348 hits) while the renderer
+    cancels one module with `net::ERR_ABORTED`; the whole graph then fails.
+  - Cache-first module delivery removes it (0/14); network-first reproduces it.
+    Proposed remediation is stale-while-revalidate for `/js/`; no fix is
+    shipped and no threshold was changed.
+  - `performance-baseline.mjs` gains a repeated installed-launch guard when the
+    fix is approved; HANDOFF and the delivery view record the open decision.

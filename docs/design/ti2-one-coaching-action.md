@@ -1,6 +1,8 @@
 # TI2 One coaching action from recent training
 
-**APPROVED 7 December 2026 · implementation on `codex/ti2-one-coaching-action` awaiting review/merge · Product baseline `1736c615`.** Product owner approved the scope after TI1 closeout; OpenCode implementation, Codex review. Lineage [Home coaching and H5](../IMPROVEMENT_ROADMAP.md#coaching-is-brief-specific-and-inspectable).
+**DELIVERED 7 December 2026 · merge `6e648d6` · release 1.0.1543 · Product baseline `6e648d6`.** Product owner approved the scope after TI1 closeout; OpenCode implementation, Codex review, owner merge approval. Lineage [Home coaching and H5](../IMPROVEMENT_ROADMAP.md#coaching-is-brief-specific-and-inspectable).
+
+**Owner decision, 7 December 2026 — Home placement.** The approved text below says the Home card sits "before Quick actions". That wording is superseded: the established Home hierarchy keeps the advice card after Today and the quick actions, and TI2 preserves that location. The decision is recorded in `HANDOFF.md` and the [implementation evidence](../screenshots/ti2-one-coaching-action/README.md).
 
 ## Objective and scope
 
