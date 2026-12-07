@@ -35,6 +35,7 @@ import { displayWeightString, normalizeWeightUnit } from '../metrics/weight-unit
  *   progression?: { weight?: number|string, reps?: number|string, rationale?: string }|null,
  *   previous?: { weight?: number|string, reps?: number|string, sets?: number }|null,
  *   target?: { weight?: number|string, reps?: number|string }|null,
+ *   note?: string,
  *   unit?: string,
  * }} input
  * @returns {ExerciseFocus|null}
@@ -44,6 +45,7 @@ export function buildExerciseFocus(input = {}) {
   const progression = input.progression || null;
   const previous = input.previous || null;
   const target = input.target || null;
+  const note = String(input.note || '').trim();
 
   // The engine's suggestion already speaks DISPLAY units (the cockpit puts it
   // straight in the field), so it is not converted here. "Suggested load" is
@@ -53,11 +55,11 @@ export function buildExerciseFocus(input = {}) {
     const reps = Number(progression?.reps) || 0;
     return {
       kind: 'suggestion',
-      kicker: 'Suggested load',
-      value: `${progressionWeight}${unit}${reps > 0 ? ` × ${reps} reps` : ''}`,
-      why: String(progression?.rationale || '').trim(),
+      kicker: 'Suggested next set',
+      value: `${progressionWeight} ${unit}${reps > 0 ? ` × ${reps}` : ''}`,
+      why: String(progression?.rationale || note).trim(),
       action: 'apply-suggested-load',
-      actionLabel: `Use ${progressionWeight}${unit}`,
+      actionLabel: `Use ${progressionWeight} ${unit}`,
       weight: progressionWeight,
       reps: reps > 0 ? reps : null,
     };
@@ -72,10 +74,10 @@ export function buildExerciseFocus(input = {}) {
     return {
       kind: 'target',
       kicker: 'Plan target',
-      value: `${display}${unit}${reps > 0 ? ` × ${reps} reps` : ''}`,
-      why: 'Starting load from the plan.',
+      value: `${display} ${unit}${reps > 0 ? ` × ${reps}` : ''}`,
+      why: note || 'Starting load from the plan.',
       action: 'apply-suggested-load',
-      actionLabel: `Use ${display}${unit}`,
+      actionLabel: `Use ${display} ${unit}`,
       weight: Number(display),
       reps: reps > 0 ? reps : null,
     };
@@ -90,8 +92,8 @@ export function buildExerciseFocus(input = {}) {
       return {
         kind: 'previous',
         kicker: 'Last time',
-        value: `${previousWeight}${unit} × ${reps}${previous.sets > 1 ? ` · ${previous.sets} sets` : ''}`,
-        why: 'Copy these loads only if they still fit today.',
+        value: `${previousWeight} ${unit} × ${reps}${previous.sets > 1 ? ` · ${previous.sets} sets` : ''}`,
+        why: note || 'Copy these loads only if they still fit today.',
         action: 'use-previous-values',
         actionLabel: 'Use last weights',
         weight: null,

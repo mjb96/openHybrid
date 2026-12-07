@@ -70,7 +70,7 @@ function fixture({ notes = '', beatsPrevious = true } = {}) {
       '1': { activationId: 'a1', dates: { [DAY]: prior }, lifts: { [DAY]: { [LIFT]: [set(100, 5)] } } },
       '2': {
         activationId: 'a1', dates: { [DAY]: today },
-        lifts: { [DAY]: { [LIFT]: [set(load, 5), set(load, 5)] } },
+        lifts: { [DAY]: { [LIFT]: [set(load, 5), set(load, 5), set(load, 5), set(load, 5)] } },
         ...(notes ? { notes: { [DAY]: notes } } : {}),
       },
     },
@@ -97,6 +97,7 @@ async function openCockpitAndFinish(page) {
 
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 const failures = [];
+let savedStateForNext = null;
 
 async function session(state, width = 390, theme = 'dark') {
   const context = await createBrowserContext(browser, { viewport: { width, height: 844 }, timezoneId: TZ, colorScheme: theme });
@@ -212,7 +213,7 @@ try {
       };
     }, STORAGE_KEY);
     console.log('after undo:', JSON.stringify(restored));
-    if (restored.completed !== 2) failures.push(`Undo must restore both logged sets, got ${restored.completed}`);
+    if (restored.completed !== 4) failures.push(`Undo must restore all four logged sets, got ${restored.completed}`);
     if (!restored.loads.every((l) => l === '105')) failures.push(`Undo must restore the exact loads, got ${JSON.stringify(restored.loads)}`);
     if (restored.notes !== 'keep me') failures.push(`Undo must restore the notes, got "${restored.notes}"`);
     if (!restored.barHidden) failures.push('the undo bar must dismiss after use');
@@ -269,9 +270,10 @@ try {
     });
     console.log(`Studio finish ${width}px/${theme}:`, JSON.stringify(links));
     if (!links.exists || !links.doneVisible || links.small || links.overflow) failures.push(`${width}px: recap must keep all three routes fully reachable without overflow`);
-    if (links.saved !== 'Workout saved' || !links.title || !links.hero?.includes('1,050 kg')) failures.push(`${width}px: recap must name the saved workout and its exact volume`);
+    if (links.saved !== 'Workout saved' || !links.title || !links.hero?.includes('2,100 kg')) failures.push(`${width}px: recap must name the saved workout and its exact volume`);
     if (!links.record?.includes(LIFT) || !links.record?.includes('Previous')) failures.push(`${width}px: earned record must show actual lift and previous result`);
     if (!links.lifts?.includes('105kg × 5') || !links.lifts?.includes('100kg × 5') || !links.lifts?.includes('Next time') || !links.mapFold || !links.nextPlan) failures.push(`${width}px: completed work, previous set, next target, folded muscle map and next planned session required`);
+    if (!links.lifts?.includes('You reached 5 reps on all 4 sets at 105 kg')) failures.push(`${width}px: the receipt's next target does not explain its recorded evidence`);
     for (const action of ['recap-open-history', 'recap-open-progress']) {
       if (!links.actions.includes(action)) failures.push(`recap is missing the ${action} route`);
     }
@@ -296,8 +298,51 @@ try {
     await page.locator('[data-action="recap-open-history"]').click();
     await page.locator('#activitiesScreen .recap-title').waitFor({ state: 'visible' });
     if (!(await page.locator('#activitiesScreen .recap-title').textContent())?.includes(links.title)) failures.push(`${width}px: History must open this exact record`);
+    if (width === 390 && theme === 'light') {
+      savedStateForNext = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+    }
     if (errors.length) failures.push(`${width}px: finish flow browser errors: ${errors.join(' | ')}`);
     await context.close();
+  }
+
+  // AC1 — advance to the next matching slot and compare the real cockpit with
+  // the receipt just rendered. Equivalent evidence must produce one decision.
+  if (savedStateForNext) {
+    const state = JSON.parse(savedStateForNext);
+    state.currentWeek = '3';
+    state.weekStartedAt = '2026-08-10';
+    state.settings.theme = 'light';
+    const context = await createBrowserContext(browser, {
+      viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light',
+    });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(state)]);
+    await context.addInitScript(pinClock, Date.parse('2026-08-10T09:00:00+10:00'));
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    try {
+      await page.goto(BASE, { waitUntil: 'networkidle' });
+      await page.waitForFunction(() => typeof window._hybridGetProgram === 'function' && !!document.querySelector('#homeTodayCard #homePrimaryCta'));
+      await page.locator('.bottom-nav .nav-item[data-target="workout"]').click();
+      await page.locator('#trainLanding .tl-today__primary[data-day="mon"]').click();
+      await page.locator('#trainCockpit:not([hidden])').waitFor({ state: 'visible' });
+      if (!(await page.locator('#cockpitActiveHead').isVisible())) await page.locator('#startWorkoutBtn').click();
+      const focus = await page.evaluate(() => {
+        const card = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
+        const el = card?.querySelector('.cockpit-focus');
+        return {
+          kind: el?.getAttribute('data-focus-kind') || '',
+          text: el?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        };
+      });
+      console.log('Next-slot Train focus:', JSON.stringify(focus));
+      if (focus.kind !== 'suggestion') failures.push(`AC1: next-slot Train is ${focus.kind}, not a suggestion`);
+      if (!/107\.5 kg × 5/.test(focus.text)) failures.push(`AC1: next-slot Train lacks 107.5 kg × 5 (${focus.text})`);
+      if (!/You reached 5 reps on all 4 sets at 105 kg/.test(focus.text)) failures.push('AC1: next-slot Train does not repeat the receipt evidence');
+      if (errors.length) failures.push(`AC1: next-slot browser errors: ${errors.join(' | ')}`);
+    } finally {
+      await context.close();
+    }
   }
 } finally {
   await browser.close();

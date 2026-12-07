@@ -1188,8 +1188,13 @@ select.native-select {
   border-radius: 12px;
   background: var(--surface-2);
   text-align: left;
+  container-type: inline-size;
 }
 .cockpit-focus__main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; min-width: 0; }
+@container (max-width: 12rem) {
+  .cockpit-focus__main { flex-direction: column; align-items: stretch; }
+  .cockpit-focus__use { align-self: stretch; width: 100%; margin-left: 0; }
+}
 .cockpit-technique-link {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   width: 100%; min-height: 44px; padding: 8px 4px; background: transparent;
@@ -1244,6 +1249,9 @@ select.native-select {
 /* A finished exercise is history; hiding the load-decision block also covers
    the in-place completion path, which does not re-render the card. */
 .cockpit-exercise.completed .cockpit-focus { display: none; }
+/* TI1: the pre-start preview is readable but has no write control. The session
+   becomes writable only after the athlete starts it. */
+#view-workout:not(.cockpit-session-active) .cockpit-focus__use { display: none; }
 
 /* The next un-ticked row is the next action. This is only a visual cue; the
    tick remains the one completion control. */
@@ -1291,6 +1299,12 @@ html[data-theme="light"] .cockpit-focus__use {
 .previous-session summary b { color: var(--text-muted); font-size: .66rem; white-space: nowrap; }
 .previous-session[open] summary b { color: var(--color-blue); }
 .previous-session__context { padding: 0 12px 8px; color: var(--text-muted); font-size: .68rem; }
+.previous-session__why {
+  display: grid; gap: 3px; padding: 8px 12px 10px;
+  border-top: 1px solid var(--overlay-sm);
+}
+.previous-session__why strong { color: var(--text-secondary); font-size: .68rem; font-weight: 850; }
+.previous-session__why span { color: var(--text-muted); font-size: .68rem; line-height: 1.35; overflow-wrap: anywhere; }
 .previous-session__sets { display: grid; border-block: 1px solid var(--overlay-md); }
 .previous-session__set {
   display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 8px;

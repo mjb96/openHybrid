@@ -195,3 +195,28 @@ test('high-rep history still carries set context without fabricating an e1RM', (
   assert.equal(latest?.reps, 20);
   assert.equal(latest?.e1rm, 0);
 });
+
+test('the dated occurrence identity is the evidence behind a strict TI1 decision', () => {
+  const program = {
+    id: 'ti1_history', name: 'TI1 history', totalWeeks: 12, progressionStyle: 'double',
+    days: { mon: { title: 'Strength', desc: 'Targets: Squat (3x5).', runs: 'Rest', lifts: ['Squat'] } },
+    weeklyVolModifiers: { '1': { sets: 3, reps: '5' }, '2': { sets: 3, reps: '5' } },
+  };
+  const state = {
+    currentWeek: '2', activeProgramId: 'ti1_history', activeActivationId: 'act1',
+    customPrograms: [program],
+    settings: { weightUnit: 'kg', progressionIncrement: 2.5 },
+    weeks: {
+      '1': { activationId: 'act1', programId: 'ti1_history', dates: { mon: '2026-07-01' }, sessionStatus: { mon: 'finished' }, lifts: { mon: { Squat: [done(80, 5, { tr: 5 }), done(80, 5, { tr: 5 }), done(80, 5, { tr: 5 })] } } },
+      '2': { activationId: 'act1', programId: 'ti1_history', dates: {}, lifts: { mon: { Squat: [] } }, sessionStatus: {} },
+    },
+  };
+  initEngine(() => state, () => DAYS);
+  const result = computeDiagnosticForLift('2', 'mon', 'Squat', 5, {
+    program, target: { sets: 3, reps: '5' }, date: '2026-07-08', progressionStyle: 'double',
+  });
+  assert.equal(result.progression?.action, 'load-up');
+  assert.equal(result.progression?.weight, 82.5);
+  assert.equal(result.progression?.evidence?.date, '2026-07-01');
+  assert.match(result.progression?.evidence?.activityId || '', /^strength:/);
+});

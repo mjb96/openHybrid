@@ -56,7 +56,7 @@ import { projectScore, projectionLine } from './brain/hybrid-score/project.js';
 import { hasRunData, newRunSessionId, upsertRunSession } from './state/run-sessions.js';
 import { completionPresentation, evaluateSessionCompletion } from './workout/completion-policy.js';
 import { rescheduledWorkoutContext } from './workout/program-session-picker.js';
-import { applyBandLoad, applyLoadMode } from './workout/load-mode.js';
+import { applyBandLoad, applyLoadMode, resolvedLoadMode } from './workout/load-mode.js';
 import { compareWithPrevious, ghostForRow, validateSetEntry, primarySetEntryMessage } from './workout/set-entry.js';
 import { deleteDayWorkoutData, hasDayWorkoutDraft, snapshotDayWorkoutData, restoreDayWorkoutData } from './workout/delete-day.js';
 import { explicitSessionStatus, finishSession, markSessionInProgress, SESSION_STATUS } from './workout/session-status.js';
@@ -366,9 +366,17 @@ function _previousSessionPanel(appState, performance, exerciseName, weightUnit, 
   const copyAction = previousOnly
     ? ''
     : '<button type="button" data-action="use-previous-values">Use previous values</button>';
+  const whyTarget = options.whyTarget && options.whyTarget.reason
+    ? `<div class="previous-session__why"><strong>Why this target?</strong><span>${escapeHtml(options.whyTarget.reason)}${
+      options.whyTarget.date && options.whyTarget.reps?.length
+        ? ` Source: ${escapeHtml(_priorDateLabel(options.whyTarget.date))} · ${escapeHtml(String(options.whyTarget.weight))} ${escapeHtml(weightUnit)} × ${options.whyTarget.reps.map((reps) => escapeHtml(String(reps))).join(', ')}.`
+        : ''
+    }</span></div>`
+    : '';
   return `<details class="previous-session">
     <summary><span>${summary}</span><b>Details</b></summary>
     <div class="previous-session__context">${escapeHtml(title)}${volume > 0 ? ` · ${volume.toLocaleString()} ${escapeHtml(weightUnit)} volume` : ''}</div>
+    ${whyTarget}
     <div class="previous-session__sets">${rows}</div>
     <div class="previous-session__actions${previousOnly ? ' previous-session__actions--single' : ''}">${copyAction}<button type="button" data-action="open-activity-detail" data-activity-id="${escapeHtml(performance.activityId)}">View workout</button></div>
   </details>`;
@@ -452,6 +460,9 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       target = liftTarget(homeBlueprint.desc, displayLiftName, weekModifier, jtCtx);
       diagnostic = computeDiagnosticForLift(wk, selectedDay, liftName, repGoalFromTarget(target.reps) || 0, {
         progressionStyle: activeProgram?.progressionStyle,
+        program: activeProgram,
+        target,
+        date: weekData?.dates?.[selectedDay] || dateKey(),
       });
       // Label shows the SAME target we materialise (inline spec or week modifier),
       // so "Target: 4 × 5" always matches the number of set rows populated —
@@ -499,6 +510,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       sets: priorPerformance.workingSets?.length || 0,
     } : null,
     target,
+    note: diagnostic.focusNote,
     unit: wUnit,
   }) : null;
   const hasTechnique = (resolveExercise(displayLiftName)?.instructions?.length || 0) > 0;
@@ -520,6 +532,16 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     }).join(', ') + ' ]';
     historyPanelHTML = _previousSessionPanel(appState, priorPerformance, displayLiftName, wUnit, {
       focusKind: focus?.kind || null,
+      whyTarget: diagnostic.progression?.reason ? {
+        reason: diagnostic.progression.reason,
+        date: diagnostic.progression.evidence?.date || priorPerformance.date,
+        weight: diagnostic.progression.evidence?.weight != null
+          ? displayWeight(appState, diagnostic.progression.evidence.weight)
+          : displayWeight(appState, priorPerformance.weight),
+        reps: diagnostic.progression.evidence?.reps?.length
+          ? diagnostic.progression.evidence.reps
+          : doneSets.map((set) => parseInt(set?.r, 10) || 0),
+      } : null,
     });
   } else if (loggerHistory.globalBestEstimated1RM > 0) {
     historicalLineText = `Previous best: ${Math.round(Number(displayWeight(appState, loggerHistory.globalBestEstimated1RM)) || 0)}${wUnit} (estimated 1RM)`;
@@ -574,7 +596,18 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     }
     // The ghost follows the athlete's own previous set; the prescription stays
     // the adherence baseline (`prescribed` below) so nothing is re-measured.
-    const ghostSet = ghostForRow(setsArr, sIdx, suggestedGhost);
+    // The exercise-wide suggestion may only shape a row whose role, set type,
+    // mode and load basis actually match — a warm-up, AMRAP, drop, hold or
+    // role-specific row keeps its own target.
+    const ghostFallback = suggestionRowPolicy({
+      type: sData.type || '',
+      role: roleTag?.role || sData.role || '',
+      mode: setModeOf(sData),
+      loadMode: resolvedLoadMode(sData, displayLiftName),
+      failure: sData.failure === true,
+      completed: sData.c === true,
+    }).weight ? suggestedGhost : null;
+    const ghostSet = ghostForRow(setsArr, sIdx, ghostFallback);
     // Per-exercise defaults shape a BLANK row only. They are applied to a
     // display copy so opening a workout never writes settings into the program
     // scaffold; completion stamps what the athlete actually used.

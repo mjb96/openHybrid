@@ -161,7 +161,7 @@ try {
       check(/Last performed/i.test(collapsed.text), `${theme} ${width}px: missing Last performed label`);
       check(/100kg × 5/i.test(collapsed.text), `${theme} ${width}px: prior performance summary is inaccurate`);
       check(collapsed.focusKind === 'previous', `${theme} ${width}px: history is not the focus fallback (${collapsed.focusKind})`);
-      check(/Last time/i.test(collapsed.focusText) && /100kg × 5/.test(collapsed.focusText),
+      check(/Last time/i.test(collapsed.focusText) && /100\s*kg × 5/.test(collapsed.focusText),
         `${theme} ${width}px: previous-only focus does not state the prior performance`);
       check(/Use last weights/i.test(collapsed.focusText),
         `${theme} ${width}px: previous-only focus lost its explicit copy action`);
@@ -193,6 +193,11 @@ try {
       check(expanded.buttons.includes('View workout'), `${theme} ${width}px: previous workout action missing`);
       check(expanded.right <= expanded.viewport + 0.5, `${theme} ${width}px: expanded history clips horizontally`);
 
+      // The pre-start preview is intentionally read-only (TI1). Start the
+      // session before using the explicit previous-values copy action.
+      await page.click('#startWorkoutBtn');
+      await page.waitForSelector('#cockpitActiveHead:not([hidden])');
+      await page.waitForTimeout(200);
       await card.locator('.cockpit-focus__use').click();
       const copied = await card.evaluate((element) => ({
         weights: [...element.querySelectorAll('.input-weight-node')].map((input) => input.value),

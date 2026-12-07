@@ -238,17 +238,26 @@ test('a run without a GPS route says so instead of rendering an empty map', () =
 });
 
 test('recap closes the loop with Last time and Next time', () => {
+  const program = {
+    id: 'ti1_recap', name: 'TI1 recap', totalWeeks: 12, progressionStyle: 'double',
+    days: { mon: { title: 'Strength', desc: 'Targets: Bench Press (3x5).', runs: 'Rest', lifts: ['Bench Press'] } },
+    weeklyVolModifiers: { '1': { sets: 3, reps: '5' }, '2': { sets: 3, reps: '5' }, '3': { sets: 3, reps: '5' } },
+  };
+  const lift = (w) => ({ w: String(w), r: '5', c: true, tr: 5 });
   const state = {
+    activeProgramId: 'ti1_recap', activeActivationId: 'act1', customPrograms: [program],
     settings: { weightUnit: 'kg', progressionIncrement: 2.5 },
     weeks: {
       '1': {
-        dates: { mon: '2026-06-23' },
-        lifts: { mon: { 'Bench Press': [{ w: 80, r: 5, c: true, tr: 5 }] } },
+        activationId: 'act1', programId: 'ti1_recap',
+        dates: { mon: '2026-06-23' }, sessionStatus: { mon: 'finished' },
+        lifts: { mon: { 'Bench Press': [lift(80), lift(80), lift(80)] } },
         runs: {},
       },
       '2': {
-        dates: { mon: '2026-06-30' },
-        lifts: { mon: { 'Bench Press': [{ w: 85, r: 5, c: true, tr: 5 }] } },
+        activationId: 'act1', programId: 'ti1_recap',
+        dates: { mon: '2026-06-30' }, sessionStatus: { mon: 'finished' },
+        lifts: { mon: { 'Bench Press': [lift(85), lift(85), lift(85)] } },
         runs: {},
       },
     },
@@ -388,18 +397,18 @@ test('a mixed strength+run day never shows the strength note on the run detail',
 
 test('Studio receipt shows the actual completed work, comparable records and no invented results', () => {
   const set = (w, r, extra = {}) => ({ w, r, c: true, ...extra });
-  const state = { settings: { weightUnit: 'kg' }, weeks: {
-    '1': { programId: 'hybrid_engine', dates: { mon: '2026-07-06' }, lifts: { mon: { 'Bench Press': [set(80, 5)] } } },
-    '2': { programId: 'hybrid_engine', sessionTitle: 'Upper day', dates: { mon: '2026-07-13' }, lifts: { mon: { 'Bench Press': [set(82.5, 5, { tr: 5 }), set(82.5, 5, { tr: 5 }), set(20, 8, { type: 'W' }), set(100, 5, { c: false })] } } },
+  const state = { settings: { weightUnit: 'kg' }, activeActivationId: 'a1', activeProgramId: 'hybrid_engine', weeks: {
+    '1': { activationId: 'a1', programId: 'hybrid_engine', dates: { mon: '2026-07-06' }, lifts: { mon: { 'Bench Press': [set(80, 5)] } } },
+    '2': { activationId: 'a1', programId: 'hybrid_engine', sessionTitle: 'Upper day', dates: { mon: '2026-07-13' }, sessionStatus: { mon: 'finished' }, lifts: { mon: { 'Bench Press': [set(82.5, 5, { tr: 5 }), set(82.5, 5, { tr: 5 }), set(82.5, 5, { tr: 5 }), set(82.5, 5, { tr: 5 }), set(20, 8, { type: 'W' }), set(100, 5, { type: 'W' })] } } },
   } };
   const recap = buildSessionRecap(state, '2', 'mon');
   const html = renderSessionRecapHTML(recap, [], null, 'summary', { studio: true, finished: true, schedule: { plannedCount: 3, finishedCount: 1, nextPlanned: { title: 'Lower day', date: '2026-07-15' } } });
   assert.match(html, /Upper day/);
-  assert.match(html, /825 kg/);
+  assert.match(html, /1,650 kg/);
   assert.match(html, /1 personal record/);
   assert.match(html, /Previous [\d.]+ kg/);
   assert.match(html, /82\.5kg × 5/);
-  assert.match(html, /2 sets/);
+  assert.match(html, /4 sets/);
   assert.match(html, /80kg × 5/);
   assert.match(html, /Next time/);
   assert.doesNotMatch(html, /20kg × 8|100kg × 5/);
