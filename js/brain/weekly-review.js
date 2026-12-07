@@ -3,12 +3,12 @@
 // WEEKLY REVIEW (js/brain/weekly-review.js) — roadmap R6
 //
 // The week's story in one screen: totals, week-over-week deltas, PRs, the
-// Hybrid Score arc, and ONE focus for next week. Pure builder — reuses the
+// Hybrid Score arc, and ONE grounded coaching action. Pure builder — reuses the
 // shared dashboard model (consistency / streak), the canonical CALENDAR-week
 // strength engine (totals + PRs) and the recorded score history. No DOM.
 //
 // Only the LIVE calendar week describes the present/future: the plan score, the
-// live score arc and the "next week" focus belong to it alone. A historical
+// live score arc and the coaching action belong to it alone. A historical
 // selection reports what was logged that week and nothing about a plan it was
 // never trained under (the Progress hub made the same correction).
 //
@@ -32,7 +32,7 @@ import { collectCalendarWeek, indexSlotsByDate, weekStartOf, addDaysISO, localDa
 import { plannedDayProgress } from '../analytics/plan-progress.js';
 import { scheduledDayForDate } from '../schedule/week.js';
 import { isE1rmPr } from '../strength/e1rm.js';
-import { isProgramDeloadWeek } from './day-verdict.js';
+import { selectCoachingAction, nextPlannedStrengthDestination } from '../home/strength-insight.js';
 import { todayKey, formatWeekRange } from '../dates.js';
 import { isValidWorkingSet, setVolume } from '../set-utils.js';
 import { formatWeight, formatVolume } from '../analytics/utils.js';
@@ -137,29 +137,6 @@ function scoreArc(state, today = todayKey()) {
   };
 }
 
-// ONE focus for next week, priority-ordered and honest: the biggest fixable
-// thing first, praise only when everything genuinely held up.
-export function pickWeeklyFocus({ consistencyPct, hasPlan, acwr, distance, volumeDeltaPct, isDeload }) {
-  if (hasPlan && consistencyPct < 70) {
-    return { area: 'Consistency', text: 'Hit every planned session next week — adherence moves your Hybrid Score most.' };
-  }
-  if (acwr >= 1.3) {
-    return { area: 'Recovery', text: 'Load is running hot — ease volume back toward the productive zone and protect sleep.' };
-  }
-  // A deload week's lower volume is the plan — pre-empt the "volume dipped,
-  // rebuild" / "repeat it, progressive overload" lines that would contradict it.
-  if (isDeload) {
-    return { area: 'Deload', text: "Deload week — lighter by design. Don't chase volume; let the work you've banked consolidate and come back fresh." };
-  }
-  if (distance <= 0) {
-    return { area: 'Endurance', text: 'No running logged this week — get at least one easy Zone 2 run in.' };
-  }
-  if (volumeDeltaPct !== null && volumeDeltaPct <= -10) {
-    return { area: 'Strength', text: 'Lifting volume dipped — rebuild toward recent levels without forcing intensity.' };
-  }
-  return { area: 'Momentum', text: 'A strong week across the board — repeat it. Progressive overload plus consistency wins.' };
-}
-
 /**
  * @param {any} state
  * @param {string[]} days
@@ -221,17 +198,28 @@ export function buildWeeklyReview(state, days, program, opts = {}) {
     ? Math.round((completedPlanned / elapsedPlanned.length) * 100)
     : null;
 
-  const isDeload = isCurrentWeek && isProgramDeloadWeek(state, program);
-  const focus = isCurrentWeek
-    ? pickWeeklyFocus({
-        consistencyPct: sessionAdherencePct ?? 100,
-        hasPlan: plannedSessions != null,
-        acwr: model.load.hasData ? model.load.acwr : 0,
-        distance: current.distanceKm,
-        volumeDeltaPct,
-        isDeload,
-      })
-    : null;
+  // ONE grounded coaching action for the live week. Historical weeks stay
+  // observational. The weekly slot yields today's own upcoming gym session to
+  // Home and only appears when today's gym work is finished or absent.
+  let coaching = null;
+  if (isCurrentWeek && plan) {
+    try {
+      const todayProgress = plannedProgress(today);
+      const todayGymFinishedOrAbsent = !todayProgress
+        || !todayProgress.planned
+        || !todayProgress.kind?.hasGym
+        || todayProgress.finished;
+      const destination = nextPlannedStrengthDestination(state, plan, today, { todayGymFinishedOrAbsent });
+      if (destination) {
+        coaching = selectCoachingAction(state, {
+          program: plan, destination, today, surface: 'week',
+        });
+      }
+    } catch {
+      // Coaching is advisory; a calculation failure must not take Review down.
+      coaching = null;
+    }
+  }
 
   return {
     wkNum,
@@ -270,21 +258,24 @@ export function buildWeeklyReview(state, days, program, opts = {}) {
     prs,
     arc,
     streak: model.streak.current,
-    focus,
+    coaching,
   };
 }
 
-// Share / notification copy. Compact, numbers-first, one focus. The Hybrid Score
-// line and the forward-looking focus belong to the live week only — a completed
-// week's copy states what was done and stops.
+// Share / notification copy. Compact, numbers-first, one coaching action. The
+// Hybrid Score line and the coaching row belong to the live week only — a
+// completed week's copy states what was done and stops.
 export function reviewToText(r, distUnit = 'km', weightUnit = 'kg') {
   // The current week owns the words "This week"; a historical selection is
   // introduced by its real date range.
   const headline = r.isCurrentWeek === false ? `Week of ${r.label}` : r.label;
   if (!r.hasData) {
-    return r.isCurrentWeek === false
+    const base = r.isCurrentWeek === false
       ? `${headline}: no sessions logged.`
-      : 'This week: no sessions logged yet — next week is a fresh start.';
+      : 'This week: no sessions logged yet.';
+    return r.isCurrentWeek !== false && r.coaching
+      ? `${base} One thing to review — ${r.coaching.action} ${r.coaching.evidence}`
+      : base;
   }
   const dist = distUnit === 'mi' ? `${round1(r.totals.distanceKm * 0.621371)} mi` : `${r.totals.distanceKm} km`;
   const bits = [
@@ -297,6 +288,6 @@ export function reviewToText(r, distUnit = 'km', weightUnit = 'kg') {
   let txt = `${headline} on openHybrid: ${bits.join(' · ')}.`;
   const isLive = r.isCurrentWeek !== false;
   if (isLive && r.arc?.hasData) txt += ` Hybrid Score ${r.arc.end}${r.arc.delta !== 0 ? ` (${r.arc.delta > 0 ? '+' : ''}${r.arc.delta} this week)` : ''}.`;
-  if (isLive && r.focus) txt += ` Next week's focus — ${r.focus.area}: ${r.focus.text}`;
+  if (isLive && r.coaching) txt += ` One thing to review — ${r.coaching.action} ${r.coaching.evidence}`;
   return txt;
 }

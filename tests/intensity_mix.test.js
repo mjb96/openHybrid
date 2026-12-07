@@ -125,3 +125,36 @@ test('IM3 All chooses months until the record spans more than 24 months', () => 
   }), { range: all });
   assert.equal(long.trend.granularity, 'year');
 });
+
+test('TI2 effort evidence uses the shared denominator: unrated working sets still count', () => {
+  // Two rated sets out of four working sets is exactly 50% coverage. The
+  // strength-coaching selector consumes this same completed-set denominator;
+  // it must not shrink to only the rated rows.
+  const model = buildSetEffort(state({
+    '2026-11-20': [
+      rep(5, { rir: '0' }),
+      rep(5, { rir: '1' }),
+      rep(5),
+      rep(5),
+    ],
+  }), { range });
+  assert.equal(model.totalSets, 4);
+  assert.equal(model.ratedSets, 2);
+  assert.equal(model.unratedSets, 2);
+  assert.equal(model.counts.zeroToOne, 2);
+});
+
+test('TI2 explicit ratings: a failure flag alone is not a rating and cannot supply coverage', () => {
+  const model = buildSetEffort(state({
+    '2026-11-20': [
+      rep(5, { failure: true }),
+      rep(5),
+      rep(5),
+      rep(5),
+    ],
+  }), { range });
+  assert.equal(model.totalSets, 4);
+  assert.equal(model.ratedSets, 0);
+  assert.equal(model.failureOnly, 1);
+  assert.equal(model.hasRatings, false);
+});

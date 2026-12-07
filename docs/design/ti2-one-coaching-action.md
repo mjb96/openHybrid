@@ -1,6 +1,6 @@
 # TI2 One coaching action from recent training
 
-**PROPOSED pending owner approval · 6 December 2026 · Product baseline `4a9b187`.** Product owner approval, OpenCode implementation, Codex review. Lineage [Home coaching and H5](../IMPROVEMENT_ROADMAP.md#coaching-is-brief-specific-and-inspectable).
+**APPROVED 7 December 2026 · implementation on `codex/ti2-one-coaching-action` awaiting review/merge · Product baseline `1736c615`.** Product owner approved the scope after TI1 closeout; OpenCode implementation, Codex review. Lineage [Home coaching and H5](../IMPROVEMENT_ROADMAP.md#coaching-is-brief-specific-and-inspectable).
 
 ## Objective and scope
 

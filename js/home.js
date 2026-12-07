@@ -468,10 +468,13 @@ function renderHomeInsight(model, state, options = {}) {
   const card = document.getElementById('homeInsightCard');
   const line = document.getElementById('homeInsightLine');
   const text = document.getElementById('homeInsightText');
+  const evidence = document.getElementById('homeInsightEvidence');
+  const action = document.getElementById('homeInsightAction');
   const answer = document.getElementById('coachAnswer');
   if (!card || !line || !text) return;
   const hide = () => {
     card.hidden = true;
+    line.classList.remove('is-coaching');
     // A stale answer must never greet a different day or week.
     if (answer) { answer.hidden = true; answer.textContent = ''; }
   };
@@ -480,17 +483,18 @@ function renderHomeInsight(model, state, options = {}) {
   // answering about a different day.
   if (_homeWeekOffset < 0 || _homeSelectedDate) { hide(); return; }
 
-  // HM4: a strength "because" line may replace a generic insight, but never a
-  // warning. Skip the diagnostic scan entirely when the line would be discarded.
+  // HM4/TI2: one grounded coaching action may replace a neutral/positive
+  // generic line, but never a safety/recovery warning. Skip the evidence scan
+  // entirely when the line would be discarded.
   const top = model?.topInsight;
   const replaceable = !top || (top.tone !== 'warning' && top.tone !== 'caution');
-  const strength = replaceable ? buildStrengthInsight(state, model, options) : null;
-  let insight = chooseHomeInsight(top, strength, options);
+  const coaching = replaceable ? buildStrengthInsight(state, model, options) : null;
+  let insight = chooseHomeInsight(top, coaching, options);
   // The briefing already writes two advisory lines Home used to throw away: a
   // streak at risk and a memory drawn from the athlete's own history. They are
   // words, not new figures (HM7), and only fill a line that would otherwise be
   // empty.
-  if (!insight || insight.tone === 'neutral') {
+  if (!insight || (insight.tone === 'neutral' && !insight.action)) {
     const streakRisk = options.briefing?.streakRisk?.text;
     if (streakRisk) insight = { text: streakRisk, tone: 'caution', nav: 'streak' };
     else if (options.briefing?.memory) insight = { text: String(options.briefing.memory), tone: 'neutral', nav: 'progress' };
@@ -502,23 +506,53 @@ function renderHomeInsight(model, state, options = {}) {
   const suppressed = !!options.safetyActive;
   if (suppressed || !insight) {
     line.hidden = true;
+    line.classList.remove('is-coaching');
     text.textContent = '';
+    if (evidence) evidence.textContent = '';
+    if (action) action.textContent = '';
   } else {
+    const coachingAction = insight.tone === 'coaching' && insight.link ? insight : null;
+    line.classList.toggle('is-coaching', !!coachingAction);
     const nav = String(insight.nav || 'progress');
-    if (nav === 'custom:fasting' && !moduleEnabled(state, 'fasting')) { hide(); return; }
-    const recoveryLink = nav.startsWith('recovery') || nav === 'training-status';
-    if (recoveryLink && !moduleEnabled(state, 'recovery')) { hide(); return; }
-    // The compatibility context opens Recovery & load → Stats; name the
-    // destination in the visible line so the tap never feels like a redirect.
-    text.textContent = nav === 'training-status' ? `${insight.text} See Recovery & load stats.` : insight.text;
-    line.hidden = false;
-    if (nav === 'custom:fasting') {
-      line.setAttribute('data-action', 'open-fasting-detail');
-      line.removeAttribute('data-context');
-    } else {
-      line.setAttribute('data-action', 'open-analytics');
-      line.setAttribute('data-context', nav);
+    if (!coachingAction) {
+      if (nav === 'custom:fasting' && !moduleEnabled(state, 'fasting')) { hide(); return; }
+      const recoveryLink = nav.startsWith('recovery') || nav === 'training-status';
+      if (recoveryLink && !moduleEnabled(state, 'recovery')) { hide(); return; }
     }
+    // Clear a previous route before installing the selected one. The line is
+    // one tap target; the action text is its quiet link label.
+    line.removeAttribute('data-context');
+    line.removeAttribute('data-activity-id');
+    line.removeAttribute('data-program-id');
+    line.removeAttribute('data-week');
+    line.removeAttribute('data-coaching-return');
+    if (coachingAction) {
+      const link = coachingAction.link;
+      text.textContent = coachingAction.action;
+      if (evidence) evidence.textContent = coachingAction.evidence;
+      if (action) action.textContent = coachingAction.linkLabel;
+      line.setAttribute('data-action', link.action);
+      line.setAttribute('data-coaching-return', '1');
+      if (link.action === 'open-activity-detail') {
+        line.setAttribute('data-activity-id', String(link.activityId));
+      } else {
+        line.setAttribute('data-program-id', String(link.programId || ''));
+        line.setAttribute('data-week', String(link.week));
+      }
+    } else {
+      // The compatibility context opens Recovery & load → Stats; name the
+      // destination in the visible line so the tap never feels like a redirect.
+      text.textContent = nav === 'training-status' ? `${insight.text} See Recovery & load stats.` : insight.text;
+      if (evidence) evidence.textContent = '';
+      if (action) action.textContent = '';
+      if (nav === 'custom:fasting') {
+        line.setAttribute('data-action', 'open-fasting-detail');
+      } else {
+        line.setAttribute('data-action', 'open-analytics');
+        line.setAttribute('data-context', nav);
+      }
+    }
+    line.hidden = false;
   }
   card.hidden = false;
 }
@@ -843,7 +877,13 @@ export function renderHome() {
   }
   // After the Today mount: a selected date with no recap is cleared above, so
   // the guard here sees the settled surface.
-  renderHomeInsight(model, appState, { safetyActive: overtrainingActive, selectedDay: homeDay, briefing });
+  renderHomeInsight(model, appState, {
+    safetyActive: overtrainingActive,
+    selectedDay: homeDay,
+    scheduledDay: scheduledToday?.day || '',
+    today: todayISO,
+    briefing,
+  });
   renderHomeSupportingSignals(appState, model);
   renderSafely('home:rest-pill', () => renderHomeRestPill(document.getElementById('homeRestPill')), null);
   renderSafely('home:backup-nudge', () => renderBackupNudge(appState, model), null);

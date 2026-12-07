@@ -83,7 +83,7 @@ function _detailAttribution(program) {
 }
 
 /** Open a plan page. Same name the app already routes to. */
-export function renderProgramDetail(programId, appState) {
+export function renderProgramDetail(programId, appState, options = {}) {
   if (_currentProgramId !== programId) {
     _scheduleWeek = 0;
     _openDays = new Set();
@@ -114,7 +114,10 @@ export function renderProgramDetail(programId, appState) {
 
   const totalWeeks = Number(program.durationWeeks || program.totalWeeks) || 12;
   _scheduleTotalWeeks = totalWeeks;
-  if (!_scheduleWeek || _scheduleWeek < 1 || _scheduleWeek > totalWeeks) {
+  const requestedWeek = Number.parseInt(String(options?.week), 10);
+  if (Number.isInteger(requestedWeek) && requestedWeek > 0) {
+    _scheduleWeek = Math.min(totalWeeks, Math.max(1, requestedWeek));
+  } else if (!_scheduleWeek || _scheduleWeek < 1 || _scheduleWeek > totalWeeks) {
     _scheduleWeek = isActive ? Math.min(totalWeeks, Math.max(1, parseInt(appState?.currentWeek, 10) || 1)) : 1;
   }
   const week = _scheduleWeek;

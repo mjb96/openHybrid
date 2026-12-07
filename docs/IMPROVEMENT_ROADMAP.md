@@ -67,8 +67,10 @@ redesign, broad dependency upgrade, or speculative deletion in this pass.
 The owner accepted the direction and sequence in principle on 7 December 2026
 and approved TI1's scope, thresholds and implementation on the same date. The
 design package merged as `864b088` (PR #482); TI1 merged as `49f53f9` (PR
-#484) from approved head `f835824`. TI2–TI5 remain **proposed pending owner
-approval**. The [design review](design/training-intelligence-review.md) records
+#484) from approved head `f835824`. TI2 was approved after TI1 closeout and is
+implemented on `codex/ti2-one-coaching-action` pending review/merge; TI3–TI5
+remain **proposed pending owner approval**. The
+[design review](design/training-intelligence-review.md) records
 the principles, [owner decisions](design/training-intelligence-review.md#product-owner-decisions)
 and visual evidence. Delivery status is recorded here only for substantiated
 work.
@@ -76,7 +78,7 @@ work.
 | Order | Implementation slice | Status |
 | --- | --- | --- |
 | TI1 | [Explain the next-session target](design/ti1-explain-next-session-target.md) | **DELIVERED** `49f53f9`; release 1.0.1541; production verified. |
-| TI2 | [One coaching action from recent training](design/ti2-one-coaching-action.md) | Proposed. |
+| TI2 | [One coaching action from recent training](design/ti2-one-coaching-action.md) | **IMPLEMENTED — awaiting review/merge** on `codex/ti2-one-coaching-action` from `1736c615`; local gates green. |
 | TI3 | [Programme block review](design/ti3-programme-block-review.md) | Proposed. |
 | TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) | Proposed. |
 | TI5 | [Bodyweight alongside strength](design/ti5-bodyweight-strength-context.md) | Proposed. |
@@ -106,6 +108,26 @@ merged module and CSS hashes. Local `npm run verify` passed 3,425 tests and
 retries); exact-head required run `47719530980`, CodeQL run `47719530912` and
 push run `47719527098` passed. G5 physical-device verification and the deferred
 CI artifact debt remain unchanged.
+
+TI2 evidence (branch, not merged): `js/home/strength-insight.js` is the pure
+selector for the approved priority order (planned deload → return >21 days →
+missed sessions → repeated effort → repeated rep misses). Home and the live
+Week slot share exact copy and one existing route; historical weeks remain
+observational, safety warnings keep their owner, and one-offs/imported work are
+excluded. Focused coverage is in `tests/home_strength_insight.test.js`,
+`tests/weekly_review.test.js`, `tests/intensity_mix.test.js`,
+`tests/progress_share_card.test.js` and `tests/weekly_review_view.test.js`; the
+extended real-browser checks are `scripts/home-today-browser-check.mjs` and
+`scripts/progress-hub-browser-check.mjs`. The rendered matrix is in
+[screenshots/ti2-one-coaching-action](screenshots/ti2-one-coaching-action/README.md).
+Local `npm run preflight` passed 67/67 browser checks in 792.6 s at concurrency 3;
+four unrelated checks timed out once under load and passed on retry, and all four
+were rerun green individually. No schema, dependency, network, permission or
+programme write is part of TI2.
+The approved text says the Home card sits "before Quick actions"; the existing
+Home hierarchy contract and browser check place advice after Today and the quick
+actions. TI2 keeps the established location and flags the contradiction rather
+than silently changing the Home decision order.
 
 ### Real-device gate
 
