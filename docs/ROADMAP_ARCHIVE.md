@@ -7768,3 +7768,23 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
   - New doc guards verify the mandatory reading order and links; next task is
     the bounded PWA diagnostic or the owner-approved slice, with hardware
     tests still a human gate. The documentation branch remains local.
+
+- **2026-12-05 — Verify the agent-ready documentation slice on the supported toolchain.**
+  - The workstation now selects Node 22.23.5 (`node@22` keg-only, npm 10.9.9,
+    `npm ci` clean); the pre-existing system Node 24.16.0 stays installed and
+    untouched, and `engines` is unchanged.
+  - Static gate on this docs-only branch: `npm run verify` green (3,375 tests,
+    typecheck, generated precache up to date, workflow/theme guards, smoke). No
+    runtime, UI, schema or precache content changed relative to `e125ed8`.
+  - `npm run preflight` ran the complete 67-check inventory and **failed one**:
+    `scripts/performance-baseline.mjs`, "legacy launch (offline)" 30 s wait, in
+    665.7 s at concurrency 3. Isolated reruns of the unchanged gate failed 2 of
+    3. Manifest launch online/offline, legacy launch online and the direct
+    `index.html` host offline pass in every run.
+  - This is the UX3 intermittent, now frequent enough to block a green local
+    gate. The slice did not cause it (zero shipped-file changes) and no fix is
+    claimed. Two 180 s browser timeouts passed on automatic retry; treat them as
+    machine contention, not defects.
+  - Next: R-PWA-DIAG on `opencode/r-pwa-diag`; the documentation PR must state
+    the red local preflight rather than claim a green one.
+  - Superseded: the runtime fix merged in PR #468 (`4886f8b`); the rebased branch now runs the full green gate.

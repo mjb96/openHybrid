@@ -34,6 +34,7 @@ for no-regression checks and bug fixes on existing behavior. See
 | PL9 plan editor identity | Merged as `87b9167` (PR #477), release-built as versionCode 1536; production serves the merged root. |
 | IM3 recorded set effort | Merged as `d63c680` (PR #479), release-built as versionCode 1537; production serves the merged root. |
 | IM2 muscle volume | Merged as `4a9b187` (PR #480), release-built as versionCode 1538; period ranks, lazy diagram and current-week guide are delivered. The original Studio sequence is complete. |
+| TI1 next-session target | Merged as `49f53f9` (PR #484) from approved head `f835824`, release-built as versionCode 1541 with the unchanged signing certificate; production serves cache `openhybrid-v122-ha65a1a060d79`. Training intelligence specs and visual references are in the [gallery](docs/screenshots/training-intelligence-2026-12-06/README.md). |
 
 ## In progress / immediate queue
 
@@ -57,12 +58,11 @@ for no-regression checks and bug fixes on existing behavior. See
    deployed and release-built. G5 physical Android delivery remains the one
    owner/device gate. The Studio specs and visual references are linked in
    [canonical §26.9](docs/IMPROVEMENT_ROADMAP.md#269-studio-athlete-review--proposed-slices).
-5. **Training intelligence — TI1 approved and implemented; TI2–TI5 not started.**
+5. **Training intelligence — TI1 delivered; TI2–TI5 proposed.**
    The approved order remains **TI1 → TI2 → TI3 → TI4 → TI5**. The design
-   handoff is PR [#482](https://github.com/mjb96/openHybrid/pull/482), green and
-   awaiting owner merge approval. TI1 is implemented on
-   `codex/ti1-explain-next-target`, stacked on that handoff, and awaits
-   exact-head approval. See the
+   handoff merged as `864b088` (PR #482) and TI1 as `49f53f9` (PR #484),
+   release-built as versionCode 1541. TI2 requires explicit owner authorization
+   before implementation. See the
    [canonical sequence](docs/IMPROVEMENT_ROADMAP.md#training-intelligence-design-and-handoff)
    and [TI1 evidence](docs/screenshots/ti1-next-target/README.md).
 
