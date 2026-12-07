@@ -1,7 +1,8 @@
 # TI3 — programme block review (implementation evidence)
 
 Rendered from the real app on 7 December 2026 at product base `6e648d6` plus the
-TI3 branch. Synthetic training only; no real health data. The approved design is
+TI3 branch. The branch is now rebased onto `e6a8d49` (INF1–INF3) without Block
+Review UI changes. Synthetic training only; no real health data. The approved design is
 [`docs/design/ti3-programme-block-review.md`](../../design/ti3-programme-block-review.md);
 the proposed comparison is
 [`ti3-proposal-light-390-100.png`](../training-intelligence-2026-12-06/ti3-proposal-light-390-100.png).
