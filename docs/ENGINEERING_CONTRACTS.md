@@ -1355,11 +1355,24 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   legacy index.html navigations to the root when the cached response followed
   that host redirect, even offline; direct/bundled hosts keep their path. The existing
   performance browser gate emulates the host redirect and drives both launch
-  URLs online and offline without rewriting the athlete's data.
+  URLs online and offline without rewriting the athlete's data. A failed install
+  deletes its NEW, incomplete cache before rejecting, so a later launch retries
+  the same release instead of seeing a partial cache and stopping. A cache that
+  was already complete is never deleted by a blocked reinstall.
 - CI supply chain: every external GitHub Action is pinned to a full commit SHA
   (`tests/supply_chain_and_cache.test.js`); explicitly listed slow browser checks
-  get a 300 s ceiling via `BROWSER_CHECK_TIMEOUT_SECONDS` while the default stays
+  get a measured 240–300 s ceiling via `BROWSER_CHECK_TIMEOUT_SECONDS` while the default stays
   180 s. The browser shard has a bounded 30-minute job cap including setup.
+  Browser reports are scoped to `run_id`, `run_attempt`, head SHA and the exact
+  inventory fingerprint. The aggregate selects the latest attempt for each
+  shard, so a partial rerun cannot validate a stale artifact and a newer failed
+  attempt cannot be hidden by an older pass. Each browser check is a detached
+  process group; timeouts, crashes, and SIGINT/SIGTERM signal the group, then
+  sweep a per-attempt token from the child environment because Playwright's
+  Chromium leads its own session (`pgid == pid`) and the group signal alone
+  cannot reach it. This stops Chromium leaking into the retry or later runs. A
+  timeout is retried at most once by default; a non-timeout assertion failure is
+  never retried.
 - Imported activities: FIT files are dated from the activity's own start
   (`sessionStartTs`, `js/garmin.js`) — a session `timestamp` is the END of the activity,
   so the duration is subtracted. That timestamp is persisted as `startTs` and is the

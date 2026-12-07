@@ -1,11 +1,13 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { dirname } from 'node:path';
 import os from 'node:os';
 import {
-  BROWSER_CHECK_INVENTORY, checkTimeoutSeconds, checksForShard,
+  BROWSER_CHECK_INVENTORY, browserInventoryFingerprint, checkTimeoutSeconds, checksForShard,
 } from './lib/browser-check-inventory.mjs';
 import { buildBrowserCheckReport } from './lib/browser-check-report.mjs';
+import { CHECK_TOKEN_ENV, killProcessTree } from './lib/process-tree.mjs';
 import {
   resolveConcurrency, resolveTimeoutSeconds, resolveRetries, resolveShard, resolveReportPath,
 } from './lib/browser-runner-options.mjs';
@@ -76,24 +78,13 @@ let retried = 0;
 let nextIndex = 0;
 let bailing = false;
 const startedAt = Date.now();
-/** @type {Set<import('node:child_process').ChildProcess>} */
-const activeChildren = new Set();
-
-/** Kill the check and everything it spawned (Chromium lives in that group). */
-function killTree(child) {
-  if (!child.pid) return;
-  try {
-    if (process.platform === 'win32') child.kill('SIGKILL');
-    else process.kill(-child.pid, 'SIGKILL');
-  } catch {
-    try { child.kill('SIGKILL'); } catch { /* already gone */ }
-  }
-}
+/** @type {Map<import('node:child_process').ChildProcess, string>} */
+const activeChildren = new Map();
 
 // Ctrl-C must not leave 3 Chromium trees running in the background.
 for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM'])) {
   process.on(signal, () => {
-    for (const child of activeChildren) killTree(child);
+    for (const [child, token] of activeChildren) killProcessTree(child, { token });
     process.exit(signal === 'SIGINT' ? 130 : 143);
   });
 }
@@ -109,14 +100,19 @@ function runAttempt(check, timeout) {
   const started = Date.now();
 
   return new Promise((resolve) => {
+    // Chromium escapes the check's process group into its own session, so the
+    // group signal alone cannot reach it. Every process spawned for this
+    // attempt inherits this token; the cleanup sweep finds the browser by it
+    // even after the check has exited and the browser has been reparented.
+    const token = `openhybrid-check-${randomUUID()}`;
     const child = spawn(process.execPath, [check, '--required'], {
       cwd: process.cwd(),
-      env: { ...process.env, OPENHYBRID_BROWSER_REQUIRED: '1' },
+      env: { ...process.env, OPENHYBRID_BROWSER_REQUIRED: '1', [CHECK_TOKEN_ENV]: token },
       stdio: ['ignore', 'pipe', 'pipe'],
-      // A dedicated process group lets one kill take the check's Chromium with it.
+      // A dedicated process group still lets one kill take normal descendants.
       detached: process.platform !== 'win32',
     });
-    activeChildren.add(child);
+    activeChildren.set(child, token);
 
     let output = '';
     let timedOut = false;
@@ -139,7 +135,7 @@ function runAttempt(check, timeout) {
 
     timer = setTimeout(() => {
       timedOut = true;
-      killTree(child);
+      killProcessTree(child, { token });
     }, timeout * 1000);
 
     child.stdout.on('data', (chunk) => { output += chunk.toString(); });
@@ -148,7 +144,14 @@ function runAttempt(check, timeout) {
       output += `${err.stack || err.message}\n`;
       if (!child.pid) finish(1);
     });
-    child.on('close', finish);
+    child.on('close', (code) => {
+      // On every close, sweep this attempt's token. Playwright closes its own
+      // browser on the normal path, so this is a no-op there; after a crash or
+      // timeout it removes the browser before the retry starts. Without this,
+      // orphans accumulate across runs and starve later checks of CPU.
+      killProcessTree(child, { token });
+      finish(code);
+    });
   });
 }
 
@@ -213,6 +216,13 @@ if (reportPath) {
   const report = buildBrowserCheckReport({
     shard: shard || null,
     results,
+    inventoryHash: browserInventoryFingerprint(),
+    provenance: {
+      runId: process.env.GITHUB_RUN_ID || null,
+      runAttempt: Number.parseInt(process.env.GITHUB_RUN_ATTEMPT || '', 10) || null,
+      headSha: process.env.GITHUB_SHA || null,
+      workflow: process.env.GITHUB_WORKFLOW || null,
+    },
     startedAt: new Date(startedAt).toISOString(),
     elapsedSeconds: Number(elapsed),
     concurrency,

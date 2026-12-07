@@ -39,6 +39,16 @@ export const BROWSER_CHECK_TIMEOUT_SECONDS = Object.freeze({
   // hit 180 s. Every assertion and the one retry stay; only the kill bound is
   // sized to the check's real cost.
   'scripts/home-today-browser-check.mjs': 300,
+  // Locally measured at 199.5 s after a 180 s timeout retry on the 3-worker
+  // preflight; the same check took 20.0 s on a clean re-run, so the cost is
+  // load, not the check. The ceiling only absorbs a load spike; every assertion
+  // and the one timeout retry stay.
+  'scripts/touch-target-browser-check.mjs': 240,
+  // 257.5 s locally on the retry after a 180 s timeout (105.0 s on CI); the
+  // retried run passed every assertion. Sized to the measured local cost.
+  'scripts/progress-hub-browser-check.mjs': 300,
+  // 184.3 s locally on the retry (CI under 105 s); every assertion passed.
+  'scripts/warmup-ramp-browser-check.mjs': 240,
 });
 
 /**
@@ -139,6 +149,23 @@ export const BROWSER_CHECK_SHARD_COUNT = 3;
  */
 export function checkTimeoutSeconds(script) {
   return BROWSER_CHECK_TIMEOUT_SECONDS[script] ?? null;
+}
+
+/**
+ * Stable fingerprint of the exact inventory and shard count. Artifact reports
+ * carry it so an aggregate run cannot validate a report produced by a different
+ * list, even if the declared total happens to match.
+ * @param {ReadonlyArray<BrowserCheck>} inventory
+ * @param {number} shardCount
+ */
+export function browserInventoryFingerprint(inventory = BROWSER_CHECK_INVENTORY, shardCount = BROWSER_CHECK_SHARD_COUNT) {
+  const text = `v1|${shardCount}|${inventory.map((entry) => entry.script).join('|')}`;
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index++) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `fnv1a-${(hash >>> 0).toString(16).padStart(8, '0')}`;
 }
 
 /** @param {number} value @param {string} name */

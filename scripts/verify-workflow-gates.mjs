@@ -57,6 +57,10 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
   requireText(errors, browser, /npm run browser:verify -- --shard=/, 'browser shards must run the required real-browser suite');
   requireText(errors, browser, /--report=/, 'browser shards must write a verifiable report');
   requireText(errors, browser, /actions\/upload-artifact@/, 'browser shards must upload their report');
+  requireText(errors, browser, /name:\s*browser-report-\$\{\{\s*github\.run_id\s*\}\}-\$\{\{\s*github\.run_attempt\s*\}\}/,
+    'browser report artifacts must be scoped to run id and attempt');
+  requireText(errors, browser, /browser-reports\/shard-\$\{SHARD\}-attempt-\$\{RUN_ATTEMPT\}\.json/,
+    'browser reports must use an attempt-scoped filename');
 
   // ONE aggregate check. It downloads every report and validates them against
   // the authoritative inventory before it can pass.
@@ -67,6 +71,8 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
   requireText(errors, web, /needs:\s*\[web-static,\s*browser\]/, 'Web verification must aggregate static and browser checks');
   requireText(errors, web, /actions\/download-artifact@/, 'the aggregate job must download every shard report');
   requireText(errors, web, /npm run browser:reports/, 'the aggregate job must verify every check ran exactly once');
+  requireText(errors, web, /browser-reports\/shard-\*-attempt-\*\.json/,
+    'the aggregate must read every attempt-scoped shard report');
   requireText(errors, web, /needs\.web-static\.result != 'success' \|\| needs\.browser\.result != 'success'/,
     'the aggregate job must fail when either dependency does not pass');
 

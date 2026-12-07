@@ -3,17 +3,23 @@
 // BROWSER SHARD REPORT (scripts/lib/browser-check-report.mjs)
 //
 // The runner writes one small JSON report per shard. The aggregate CI job reads
-// all three and proves the claim the shard planner makes: every required check
-// ran exactly once, in the shard the inventory assigned, and passed. The report
-// is diagnostics, not a second source of truth — its check list is compared
-// against `browser-check-inventory.mjs`.
+// every artifact from the run and proves the claim the shard planner makes:
+// every required check ran exactly once, in the shard the inventory assigned,
+// and passed. The report is diagnostics, not a second source of truth — its
+// check list is compared against `browser-check-inventory.mjs`.
+//
+// Reports carry provenance (run id, run attempt, head SHA and inventory
+// fingerprint). When a failed shard is rerun, GitHub keeps the older
+// artifact as well as the new one; the aggregate selects the latest attempt for
+// each shard and refuses a report from another commit, run or inventory. An old
+// passing artifact therefore cannot hide a newer failure.
 // =============================================================================
 import {
-  BROWSER_CHECK_INVENTORY, BROWSER_CHECK_SHARD_COUNT, checksForShard,
+  BROWSER_CHECK_INVENTORY, BROWSER_CHECK_SHARD_COUNT, browserInventoryFingerprint, checksForShard,
 } from './browser-check-inventory.mjs';
 
 export const BROWSER_REPORT_KIND = 'openhybrid-browser-shard-report';
-export const BROWSER_REPORT_VERSION = 1;
+export const BROWSER_REPORT_VERSION = 2;
 
 /**
  * @typedef {Object} BrowserCheckResult
@@ -28,6 +34,11 @@ export const BROWSER_REPORT_VERSION = 1;
  * @property {number} version
  * @property {{index:number,total:number}|null} shard
  * @property {number} inventoryTotal
+ * @property {string} inventoryHash
+ * @property {string|null} runId
+ * @property {number|null} runAttempt
+ * @property {string|null} headSha
+ * @property {string|null} workflow
  * @property {string} startedAt
  * @property {number} elapsedSeconds
  * @property {number} concurrency
@@ -37,16 +48,24 @@ export const BROWSER_REPORT_VERSION = 1;
 
 /**
  * @param {{shard:{index:number,total:number}|null, results:BrowserCheckResult[],
- *   inventoryTotal?:number, startedAt:string, elapsedSeconds:number,
- *   concurrency:number, retries:number}} input
+ *   inventoryTotal?:number, inventoryHash?:string, startedAt:string, elapsedSeconds:number,
+ *   concurrency:number, retries:number,
+ *   provenance?:{runId?:string|null,runAttempt?:number|null,headSha?:string|null,workflow?:string|null}}} input
  * @returns {BrowserShardReport}
  */
 export function buildBrowserCheckReport(input) {
+  const provenance = input.provenance || {};
   return {
     kind: BROWSER_REPORT_KIND,
     version: BROWSER_REPORT_VERSION,
     shard: input.shard,
     inventoryTotal: input.inventoryTotal ?? BROWSER_CHECK_INVENTORY.length,
+    inventoryHash: input.inventoryHash ?? browserInventoryFingerprint(),
+    runId: provenance.runId == null ? null : String(provenance.runId),
+    runAttempt: Number.isInteger(provenance.runAttempt) && Number(provenance.runAttempt) > 0
+      ? Number(provenance.runAttempt) : null,
+    headSha: provenance.headSha == null ? null : String(provenance.headSha),
+    workflow: provenance.workflow == null ? null : String(provenance.workflow),
     startedAt: input.startedAt,
     elapsedSeconds: Number(input.elapsedSeconds),
     concurrency: input.concurrency,
@@ -66,39 +85,110 @@ function asReport(value) {
 }
 
 /**
- * Validate the reports from every shard against the inventory.
+ * Pick the latest attempt for each shard. A partial rerun can leave the old
+ * artifact beside the new one; the newest attempt is the applicable evidence.
+ * Ambiguity (two reports with the same shard and attempt) is an error rather
+ * than an arbitrary JSON file order.
+ *
+ * @param {ReadonlyArray<unknown>} reports
+ * @param {{currentAttempt?:number|null}} [options]
+ * @returns {{selected:BrowserShardReport[], errors:string[]}}
+ */
+export function selectLatestShardReports(reports, { currentAttempt = null } = {}) {
+  const errors = [];
+  /** @type {Map<number, BrowserShardReport[]>} */
+  const byShard = new Map();
+  for (const raw of Array.isArray(reports) ? reports : []) {
+    const report = asReport(raw);
+    if (!report) { errors.push('a shard report is not an object'); continue; }
+    const shard = asReport(report.shard);
+    const index = Number(shard?.index);
+    if (!shard || !Number.isInteger(index) || index < 1) {
+      errors.push('a shard report has no numeric shard index/total');
+      continue;
+    }
+    const attempt = report.runAttempt == null ? 0 : Number(report.runAttempt);
+    if (!Number.isInteger(attempt) || attempt < 0) {
+      errors.push(`shard ${index} has an invalid run attempt`);
+      continue;
+    }
+    if (currentAttempt != null && Number.isInteger(currentAttempt) && attempt > currentAttempt) {
+      errors.push(`shard ${index} claims future run attempt ${attempt}; current attempt is ${currentAttempt}`);
+      continue;
+    }
+    if (!byShard.has(index)) byShard.set(index, []);
+    byShard.get(index).push(report);
+  }
+
+  const selected = [];
+  for (const [index, entries] of [...byShard.entries()].sort((a, b) => a[0] - b[0])) {
+    entries.sort((a, b) => {
+      const attempt = (Number(b.runAttempt) || 0) - (Number(a.runAttempt) || 0);
+      if (attempt) return attempt;
+      return String(b.startedAt || '').localeCompare(String(a.startedAt || ''));
+    });
+    const latest = entries[0];
+    const latestAttempt = Number(latest.runAttempt) || 0;
+    const sameAttempt = entries.filter((entry) => (Number(entry.runAttempt) || 0) === latestAttempt);
+    if (sameAttempt.length > 1) {
+      errors.push(`shard ${index} has more than one report for attempt ${latestAttempt}`);
+      continue;
+    }
+    selected.push(latest);
+  }
+  return { selected, errors };
+}
+
+/**
+ * Validate the selected reports from every shard against the inventory.
  *
  * The returned `errors` are stable, human-readable sentences; empty means the
  * aggregate job may pass. `totalSeconds` sums the shards' measured wall clock,
  * which is the runner-time number Phase 1 records.
  *
  * @param {ReadonlyArray<unknown>} reports
- * @param {{inventory?:ReadonlyArray<{script:string}>, expectedShards?:number}} [options]
- * @returns {{errors:string[], totalSeconds:number, shardSeconds:Array<{index:number,seconds:number,checks:number}>}}
+ * @param {{inventory?:ReadonlyArray<{script:string}>, expectedShards?:number,
+ *   runId?:string|null, headSha?:string|null, currentAttempt?:number|null,
+ *   inventoryHash?:string}} [options]
+ * @returns {{errors:string[], totalSeconds:number, shardSeconds:Array<{index:number,seconds:number,checks:number,attempt:number|null}>}}
  */
 export function validateBrowserShardReports(reports, options = {}) {
   const inventory = options.inventory ?? BROWSER_CHECK_INVENTORY;
   const expectedShards = options.expectedShards ?? BROWSER_CHECK_SHARD_COUNT;
+  const expectedHash = options.inventoryHash ?? browserInventoryFingerprint(inventory, expectedShards);
+  const runId = options.runId ?? process.env.GITHUB_RUN_ID ?? null;
+  const headSha = options.headSha ?? process.env.GITHUB_SHA ?? null;
+  const currentAttempt = options.currentAttempt
+    ?? (Number.parseInt(process.env.GITHUB_RUN_ATTEMPT || '', 10) || null);
   const errors = [];
   /** @type {Map<string, number>} */
   const seenChecks = new Map();
   const seenShards = new Set();
   let totalSeconds = 0;
-  /** @type {Array<{index:number,seconds:number,checks:number}>} */
+  /** @type {Array<{index:number,seconds:number,checks:number,attempt:number|null}>} */
   const shardSeconds = [];
 
-  if (!Array.isArray(reports) || reports.length !== expectedShards) {
-    errors.push(`expected ${expectedShards} shard reports, got ${Array.isArray(reports) ? reports.length : 0}`);
+  const { selected, errors: selectionErrors } = selectLatestShardReports(reports, { currentAttempt });
+  errors.push(...selectionErrors);
+  if (selected.length !== expectedShards) {
+    errors.push(`expected ${expectedShards} shard reports, got ${selected.length}`);
     return { errors, totalSeconds, shardSeconds };
   }
 
-  for (const raw of reports) {
-    const report = asReport(raw);
-    if (!report) { errors.push('a shard report is not an object'); continue; }
+  for (const report of selected) {
     if (report.kind !== BROWSER_REPORT_KIND) errors.push(`unknown report kind: ${String(report.kind)}`);
     if (report.version !== BROWSER_REPORT_VERSION) errors.push(`unknown report version: ${String(report.version)}`);
     if (report.inventoryTotal !== inventory.length) {
       errors.push(`report states ${String(report.inventoryTotal)} inventory checks; the inventory has ${inventory.length}`);
+    }
+    if (report.inventoryHash !== expectedHash) {
+      errors.push(`report inventory hash ${String(report.inventoryHash)} does not match ${expectedHash}`);
+    }
+    if (runId && report.runId !== runId) {
+      errors.push(`report run id ${String(report.runId)} does not match ${runId}`);
+    }
+    if (headSha && report.headSha !== headSha) {
+      errors.push(`report head ${String(report.headSha)} does not match ${headSha}`);
     }
 
     const shard = asReport(report.shard);
@@ -154,7 +244,7 @@ export function validateBrowserShardReports(reports, options = {}) {
     if (!Number.isFinite(seconds) || seconds < 0) errors.push(`shard ${index} has no measured elapsed time`);
     else {
       totalSeconds += seconds;
-      shardSeconds.push({ index, seconds, checks: actual.length });
+      shardSeconds.push({ index, seconds, checks: actual.length, attempt: report.runAttempt ?? null });
     }
   }
 

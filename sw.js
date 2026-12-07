@@ -420,9 +420,20 @@ const OPTIONAL_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    // Atomic — rejects (and aborts the install, keeping the old cache) if any
-    // required asset can't be fetched.
-    await cache.addAll(REQUIRED_ASSETS);
+    // A failed install can leave a PARTIAL cache under the new name. The next
+    // update of the same release otherwise sees that cache, assumes the release
+    // is installed, and never retries — the installed-PWA upgrade flake. Only
+    // delete a cache that was not already complete; an active same-name cache
+    // must survive a blocked reinstall.
+    const wasComplete = await cacheIsComplete(cache).catch(() => false);
+    try {
+      // Atomic — rejects (and aborts the install, keeping the old cache) if any
+      // required asset can't be fetched.
+      await cache.addAll(REQUIRED_ASSETS);
+    } catch (error) {
+      if (!wasComplete) await caches.delete(CACHE_NAME).catch(() => {});
+      throw error;
+    }
     // Optional assets: best-effort, never block activation.
     await Promise.allSettled(
       OPTIONAL_ASSETS.map((a) =>

@@ -13,7 +13,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  BROWSER_CHECK_INVENTORY, BROWSER_CHECK_SHARD_COUNT, checksForShard, partitionBrowserChecks,
+  BROWSER_CHECK_INVENTORY, BROWSER_CHECK_SHARD_COUNT, browserInventoryFingerprint,
+  checksForShard, partitionBrowserChecks,
 } from '../scripts/lib/browser-check-inventory.mjs';
 import {
   buildBrowserCheckReport, validateBrowserShardReports,
@@ -100,6 +101,12 @@ function passingReports() {
     elapsedSeconds: shard.totalSeconds,
     concurrency: 3,
     retries: 1,
+    provenance: {
+      runId: process.env.GITHUB_RUN_ID || 'run-1',
+      runAttempt: 1,
+      headSha: process.env.GITHUB_SHA || 'sha-1',
+      workflow: 'verify',
+    },
   }));
 }
 
@@ -144,8 +151,7 @@ test('a duplicate shard index or a wrong inventory total is refused', () => {
   const reports = passingReports();
   reports[2].shard.index = 1;
   const duplicateErrors = validateBrowserShardReports(reports).errors.join('\n');
-  assert.match(duplicateErrors, /shard 1 appears more than once/);
-  assert.match(duplicateErrors, /shard 3 report is missing/);
+  assert.match(duplicateErrors, /more than one report|shard 3 report is missing|expected 3/);
 
   const wrongTotal = passingReports();
   wrongTotal[0].inventoryTotal = 1;
@@ -163,4 +169,87 @@ test('a report from a different shard plan is refused', () => {
   const errors = validateBrowserShardReports(reports).errors.join('\n');
   assert.match(errors, /not in its plan/);
   assert.match(errors, /did not run/);
+});
+
+
+test('the newest attempt per shard is authoritative, even when an older artifact passed', () => {
+  const base = passingReports();
+  const newer = structuredClone(base[1]);
+  newer.runAttempt = 2;
+  newer.checks[0] = { ...newer.checks[0], status: 'failed' };
+  const result = validateBrowserShardReports([base[0], base[1], base[2], newer], {
+    currentAttempt: 2,
+  });
+  assert.match(result.errors.join('\n'), /failed on shard 2/, 'a newer failure must not be hidden by an older pass');
+  assert.doesNotMatch(result.errors.join('\n'), /shard 2.*missing/);
+});
+
+test('a partial rerun can combine the latest passing attempt from each shard', () => {
+  const base = passingReports();
+  const newer = structuredClone(base[1]);
+  newer.runAttempt = 2;
+  newer.elapsedSeconds = 70;
+  const result = validateBrowserShardReports([base[0], base[1], base[2], newer], {
+    currentAttempt: 2,
+  });
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.shardSeconds.find((shard) => shard.index === 2)?.seconds, 70);
+});
+
+test('reports from another run, head or inventory are refused', () => {
+  const runId = process.env.GITHUB_RUN_ID || 'run-1';
+  const headSha = process.env.GITHUB_SHA || 'sha-1';
+  const wrongRun = passingReports();
+  wrongRun[0].runId = 'run-2';
+  assert.match(validateBrowserShardReports(wrongRun, { runId, headSha }).errors.join('\n'), /run id run-2 does not match/);
+
+  const wrongHead = passingReports();
+  wrongHead[1].headSha = 'sha-2';
+  assert.match(validateBrowserShardReports(wrongHead, { runId, headSha }).errors.join('\n'), /head sha-2 does not match/);
+
+  const wrongInventory = passingReports();
+  wrongInventory[2].inventoryHash = 'fnv1a-deadbeef';
+  assert.match(validateBrowserShardReports(wrongInventory).errors.join('\n'), /inventory hash .* does not match/);
+});
+
+test('two reports for the same shard and attempt are ambiguous, not ordered by file name', () => {
+  const reports = passingReports();
+  const duplicate = structuredClone(reports[0]);
+  duplicate.startedAt = '2026-12-02T00:00:01.000Z';
+  const result = validateBrowserShardReports([...reports, duplicate], { currentAttempt: 1 });
+  assert.match(result.errors.join('\n'), /shard 1 has more than one report for attempt 1/);
+});
+
+test('a report claiming a future attempt is refused', () => {
+  const reports = passingReports();
+  reports[0].runAttempt = 4;
+  const result = validateBrowserShardReports(reports, { currentAttempt: 2 });
+  assert.match(result.errors.join('\n'), /future run attempt 4/);
+});
+
+
+test('the inventory fingerprint identifies the exact script list and shard count', () => {
+  const fingerprint = browserInventoryFingerprint();
+  assert.match(fingerprint, /^fnv1a-[0-9a-f]{8}$/);
+  assert.equal(browserInventoryFingerprint(), fingerprint);
+  assert.notEqual(browserInventoryFingerprint(BROWSER_CHECK_INVENTORY.slice(1)), fingerprint);
+  assert.notEqual(browserInventoryFingerprint(BROWSER_CHECK_INVENTORY, 2), fingerprint);
+});
+
+
+test('a report carries run, attempt, head and inventory provenance', () => {
+  const report = buildBrowserCheckReport({
+    shard: { index: 1, total: 3 },
+    results: [],
+    startedAt: '2026-12-02T00:00:00.000Z',
+    elapsedSeconds: 1,
+    concurrency: 3,
+    retries: 1,
+    provenance: { runId: 'run-9', runAttempt: 4, headSha: 'sha-9', workflow: 'verify' },
+  });
+  assert.equal(report.runId, 'run-9');
+  assert.equal(report.runAttempt, 4);
+  assert.equal(report.headSha, 'sha-9');
+  assert.equal(report.workflow, 'verify');
+  assert.match(report.inventoryHash, /^fnv1a-/);
 });

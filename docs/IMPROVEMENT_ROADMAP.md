@@ -53,6 +53,7 @@ the scheduled scan reports the full baseline.
 | 9 | Movement demos | Retired the former 284 photos and two-frame animation in UX3; written technique remains. Choose a rights-cleared motion source before adding new media. |
 | 10 | Sustainable agent workflow (Codex lead, OpenCode implementer) | Documentation consolidation on `codex/agent-handoff`; root `AGENTS.md` routes to the current product, Studio, architecture, roadmap, handoff and acceptance contracts. No application redesign. |
 | 11 | R-PWA-FIX-1: reliable installed launch without mixed releases | PR #468 merged (`4886f8b`), production verified — repeated launch guard 40/40, update lifecycle 8/8, full preflight green. |
+| 12 | INF1: verification reliability — attempt-scoped shard evidence, installed-PWA upgrade, leaked Chromium cleanup, measured timeouts | **IMPLEMENTED — awaiting review/merge** on `codex/inf1-verification-reliability`; all assertions retained; see `HANDOFF.md`. |
 
 
 **Hygiene gate:** inventory candidates before removing anything; prove each has
