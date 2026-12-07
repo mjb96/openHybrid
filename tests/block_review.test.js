@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBlockReview, BLOCK_REVIEW_COPY } from '../js/analytics/block-review.js';
 import { estimatedE1rmForSet } from '../js/strength/e1rm.js';
+import { progressionEffortReading } from '../js/engine.js';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const TODAY = '2026-11-25'; // Wednesday
@@ -419,6 +420,30 @@ test('two bench weekdays with different prescriptions stay separate cohorts', ()
   const bench = model.comparisons.find((row) => row.exercise === 'Barbell Bench Press');
   assert.equal(bench.day, 'mon', 'equal counts choose the earlier programme weekday');
   assert.ok(bench.earlier.dates.every((date) => date.date.endsWith('26') || date.date.endsWith('02') || date.date.endsWith('09') || date.date.endsWith('16')));
+});
+
+test('the shared effort validator owns bounds, malformed values and failure conflicts', () => {
+  const cases = [
+    [{ rir: 0 }, { rated: true, rir: 0, failure: false }],
+    [{ rpe: 10 }, { rated: true, rir: 0, failure: false }],
+    [{ rpe: 0 }, { rated: true, rir: 10, failure: false }],
+    [{ rir: -1 }, { rated: false }],
+    [{ rir: 11 }, { rated: false }],
+    [{ rpe: 11 }, { rated: false }],
+    [{ rpe: -1 }, { rated: false }],
+    [{ rir: 'abc' }, { rated: false }],
+    [{ rir: true }, { rated: false }],
+    [{ rir: 1, rpe: 8 }, { rated: false }],
+    [{ rir: 3, failure: true }, { rated: false, failure: false }],
+    [{ rir: 1, failure: true }, { rated: true, failure: true }],
+    [{ rpe: 9, failure: true }, { rated: true, rir: 1, failure: true }],
+  ];
+  for (const [set, expected] of cases) {
+    const reading = progressionEffortReading(set);
+    assert.equal(reading.rated, expected.rated, JSON.stringify(set));
+    if ('rir' in expected) assert.equal(reading.rir, expected.rir, JSON.stringify(set));
+    if ('failure' in expected) assert.equal(reading.failure, expected.failure, JSON.stringify(set));
+  }
 });
 
 test('effort evidence is exposed for TI4 and conflicting RIR/RPE is unrated', () => {

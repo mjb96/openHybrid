@@ -14,6 +14,7 @@
 // =============================================================================
 import { liftTarget } from '../engine.js';
 import { isDeloadWeek } from '../programs/progression.js';
+import { isTargetWeekTouched } from './lighter-week.js';
 
 /** @param {any} value */
 function clone(value) {
@@ -87,14 +88,17 @@ export function buildLighterWeekPreview(program, week, { activationId = null, ev
 
 /**
  * Re-resolve the preview against the current program and write ONLY the target
- * modifier's label. Returns an undo handle or null when the preview is stale.
+ * modifier's label. Returns an undo handle or null when the preview is stale or
+ * the target week has any athlete input.
  *
  * @param {any} program
  * @param {any} preview
+ * @param {{ state?: any }} [options]
  * @returns {null | { week:number, undo:() => boolean }}
  */
-export function applyLighterWeekPreview(program, preview) {
+export function applyLighterWeekPreview(program, preview, { state = null } = {}) {
   if (!program || !preview || program.id !== preview.programId) return null;
+  if (state && isTargetWeekTouched(state, preview.week)) return null;
   const key = String(preview.week);
   const modifier = program.weeklyVolModifiers?.[key];
   if (!modifier || !same(modifier, preview.original)) return null;
@@ -124,6 +128,7 @@ export function applyLighterWeekPreview(program, preview) {
   return {
     week: preview.week,
     undo: () => {
+      if (state && isTargetWeekTouched(state, preview.week)) return false;
       const live = program.weeklyVolModifiers?.[key];
       if (!same(live, applied)) return false;
       Object.keys(live).forEach((field) => { delete live[field]; });

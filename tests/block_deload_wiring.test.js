@@ -12,7 +12,7 @@ test('the router builds the evidence preview, writes once and offers Undo', () =
   assert.match(app, /action === 'open-lighter-week'/);
   assert.match(app, /evaluateLighterWeek\(model, \{ program, state: appState \}\)/);
   assert.match(app, /buildLighterWeekPreview\(program, lighter\.nextWeek/);
-  assert.match(app, /applyLighterWeekPreview\(program, preview\)/);
+  assert.match(app, /applyLighterWeekPreview\(program, preview, \{ state: appState \}\)/);
   assert.match(app, /saveStateToLocalStorage\(true\)/);
   assert.match(app, /showUndo\(/);
   assert.match(app, /Lighter week saved for week/);
@@ -22,6 +22,20 @@ test('the router builds the evidence preview, writes once and offers Undo', () =
   assert.match(app, /Couldn’t undo the lighter week\. Your saved plan is unchanged\./);
   assert.match(app, /isTargetWeekTouched\(appState, applied\.week\)/);
   assert.doesNotMatch(app, /apply-block-deload|applyBlockDeload|markWeekDeload/);
+});
+
+test('TI4 uses the shared effort validator and the real nested target-week check', () => {
+  const review = read('js/analytics/block-review.js');
+  const lighter = read('js/analytics/lighter-week.js');
+  const transaction = read('js/analytics/block-deload.js');
+  assert.match(review, /progressionEffortReading/);
+  assert.match(review, /liftCohorts/);
+  assert.doesNotMatch(review, /ratedEffort|effortForSet|candidate\.delta < existing\.delta/);
+  assert.match(lighter, /model\.liftCohorts/);
+  assert.match(lighter, /candidate\.decline > existing\.decline/);
+  assert.doesNotMatch(lighter, /ratedEffort/);
+  assert.match(lighter, /week\.lifts\[day\]\[exercise\]/);
+  assert.match(transaction, /isTargetWeekTouched\(state, preview\.week\)/);
 });
 
 test('the transaction uses liftTarget once and changes only the label', () => {

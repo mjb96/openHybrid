@@ -1737,7 +1737,7 @@ async function applyLighterWeek() {
     return;
   }
 
-  const applied = applyLighterWeekPreview(program, preview);
+  const applied = applyLighterWeekPreview(program, preview, { state: appState });
   if (!applied) {
     if (current.preview) {
       renderLighterWeekSheet(current.preview, { unit: lighterWeekUnit() });
@@ -1775,7 +1775,7 @@ async function applyLighterWeek() {
     if (!restored) {
       // A failed Undo save must not leave the in-memory plan different from
       // what is persisted: restore the applied label, then report honestly.
-      if (!applyLighterWeekPreview(program, preview)) {
+      if (!applyLighterWeekPreview(program, preview, { state: appState })) {
         const live = program.weeklyVolModifiers?.[String(preview.week)];
         if (live && typeof live === 'object') live.intensityLabel = 'Deload week';
       }

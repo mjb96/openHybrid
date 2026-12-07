@@ -29,11 +29,10 @@ import {
 } from '../exercises/catalog.js';
 import { classifyEstimateChange, estimatedE1rmForSet } from '../strength/e1rm.js';
 import { isWarmupSet, isValidWorkingSet } from '../set-utils.js';
-import { effortForSet } from '../workout/effort.js';
 import { resolvedLoadMode } from '../workout/load-mode.js';
 import { normalizeBasis } from '../workout/load-basis.js';
 import { isDeloadWeek } from '../programs/progression.js';
-import { liftTarget } from '../engine.js';
+import { liftTarget, progressionEffortReading } from '../engine.js';
 import { plural } from '../util.js';
 
 export const BLOCK_WEEKS = 4;
@@ -62,25 +61,12 @@ function isKnownDeload(modifier) {
   return /^deload\b/i.test(label);
 }
 
-/** Coerce a rating value without turning '' or an array into a number. */
-function numeric(value) {
-  if (value == null || Array.isArray(value)) return null;
-  if (typeof value === 'string' && value.trim() === '') return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
-}
-
-/** Exact stored effort; conflicting RIR and RPE are not valid evidence. */
-function ratedEffort(set) {
-  const effort = effortForSet(set);
-  if (!effort.rated) return effort;
-  const source = set && typeof set === 'object' ? set : {};
-  const rir = numeric(source.rir);
-  const rpe = numeric(source.rpe);
-  if (rir != null && rpe != null && Math.abs((10 - rpe) - rir) > 0.5) {
-    return { rated: false, rir: null };
-  }
-  return effort;
+/** The largest integer in a fixed or range rep prescription. */
+function repCeiling(reps) {
+  const matches = String(reps ?? '').match(/\d+/g);
+  if (!matches || !matches.length) return null;
+  const values = matches.map(Number).filter(Number.isFinite);
+  return values.length ? Math.max(...values) : null;
 }
 
 const PLAN_SCHEDULE_UNAVAILABLE = 'Plan schedule unavailable for this period.';
@@ -572,7 +558,9 @@ export function buildBlockReview(state, { todayISO, weeks = BLOCK_WEEKS, program
   }
 
   // ---- comparable lifts ---------------------------------------------------
-  const comparisonRows = buildComparableLifts(rows, state, program, activationId, programId, startISO, midISO, endISO);
+  const comparable = buildComparableLifts(rows, state, program, activationId, programId, startISO, midISO, endISO);
+  const comparisonRows = comparable.comparisons;
+  const liftCohorts = comparable.cohorts;
   const outsidePlanSessions = recordedSessions - matchedActivityIds.size;
 
   // ---- observation precedence --------------------------------------------
@@ -637,6 +625,7 @@ export function buildBlockReview(state, { todayISO, weeks = BLOCK_WEEKS, program
       outsidePlanSessions,
     },
     comparisons: comparisonRows,
+    liftCohorts,
     notEnoughComparable: comparisonRows.length === 0,
     observation,
     observationKind,
@@ -670,6 +659,8 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
   const cohorts = new Map();
   /** @type {Map<string, Set<string>>} */
   const partialDates = new Map();
+  /** @type {any[]} */
+  const cohortEvidence = [];
   for (const row of rows) {
     if (!row?._slot || row.status !== 'finished' || row.conflict) continue;
     const opportunity = row._opportunity;
@@ -698,9 +689,14 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
       if (aliasCounts.get(id) > 1) { markPartial(); continue; }
       const exercise = resolveExercise(id);
       if (!exercise || !Array.isArray(exercise.equipment) || !exercise.equipment.includes('barbell')) continue;
+      const day = opportunity.day;
+      const plannedNames = plannedLiftsFor(program, day);
+      const plannedName = plannedNames.find((planned) => canonicalExerciseId(planned) === id) || '';
+      const planned = !!plannedName;
       const eligible = [];
-      const workingCount = sets.filter((set) => set && !set.role && !isWarmupSet(set)).length;
-      for (const set of sets) {
+      const working = sets.filter((set) => set && !set.role && !isWarmupSet(set));
+      const workingCount = working.length;
+      for (const set of working) {
         if (!isValidWorkingSet(set) || set?.role) continue;
         if (resolvedLoadMode(set, name) !== 'weighted') continue;
         const tr = strictInteger(set?.tr);
@@ -716,18 +712,21 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
       if (cohortKeys.size !== 1) { markPartial(); continue; }
       eligible.sort((a, b) => b.estimate - a.estimate);
       const best = eligible[0];
-      const graded = eligible.map((entry) => ratedEffort(entry.set));
+      const graded = eligible.map((entry) => progressionEffortReading(entry.set));
       const rated = graded.filter((entry) => entry.rated).length;
       const hard = graded.filter((entry) => entry.rated && entry.rir != null && entry.rir <= 1).length;
-      const day = opportunity.day;
       const dayIndex = DAY_KEYS.indexOf(day);
-      const liftIndex = plannedLiftsFor(program, day)
-        .findIndex((planned) => canonicalExerciseId(liftNameOf(planned)) === id);
+      const liftIndex = plannedNames.findIndex((plannedLift) => canonicalExerciseId(plannedLift) === id);
       const cohortKey = `${id}|${day}|${best.tr}|${best.basis}`;
-      const planned = liftTarget(program?.days?.[day]?.desc, name, modifier, {
+      const target = liftTarget(program?.days?.[day]?.desc, plannedName || name, modifier, {
         program, week: String(opportunity.weekNumber), dayKey: day,
       });
-      const plannedSets = Number(planned?.sets);
+      const plannedSets = Number(target?.sets);
+      const prescribedReps = repCeiling(target?.reps);
+      const prescriptionMatches = planned
+        && Number.isInteger(plannedSets) && plannedSets > 0
+        && prescribedReps != null && best.tr === prescribedReps;
+      const activityId = activityIdFor(slot);
       const occurrence = {
         cohortKey,
         exerciseId: id,
@@ -740,11 +739,17 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
         estimate: best.estimate,
         weight: best.weight,
         reps: best.reps,
-        activityId: activityIdFor(slot),
+        activityId,
+        attributable: !!activityId,
+        planned,
         tr: best.tr,
         basis: best.basis,
         plannedSets: Number.isFinite(plannedSets) ? plannedSets : null,
-        partial: eligible.length !== workingCount,
+        prescribedReps,
+        prescriptionMatches,
+        workingSets: workingCount,
+        partial: !activityId || !planned || eligible.length !== workingCount
+          || workingCount !== plannedSets || !prescriptionMatches,
         ratings: { eligible: eligible.length, rated, hard },
         slot,
       };
@@ -773,10 +778,33 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
         continue;
       }
       const timestamps = dateOccurrences.map((occurrence) => slotTimestamp(state, occurrence.slot));
-      if (timestamps.some((value) => value == null)) continue;
+      const markAmbiguous = () => {
+        if (!partialDates.has(cohortKey)) partialDates.set(cohortKey, new Set());
+        partialDates.get(cohortKey).add(date);
+      };
+      if (timestamps.some((value) => value == null)) { markAmbiguous(); continue; }
       const newest = Math.max(...timestamps);
       const top = dateOccurrences.filter((_, index) => timestamps[index] === newest);
       if (top.length === 1) dates.push(top[0]);
+      else markAmbiguous();
+    }
+    if (dates.length) {
+      const combinedPartial = new Set([
+        ...(partialDates.get(cohortKey) || []),
+        ...(partialDates.get(`${dates[0].exerciseId}|${dates[0].day}|partial`) || []),
+      ]);
+      cohortEvidence.push({
+        cohortKey,
+        exerciseId: dates[0].exerciseId,
+        exercise: dates[0].exercise,
+        day: dates[0].day,
+        dayIndex: dates[0].dayIndex,
+        liftIndex: dates[0].liftIndex,
+        tr: dates[0].tr,
+        basis: dates[0].basis,
+        dates: dates.slice().sort((a, b) => a.date.localeCompare(b.date)).map(publicEvidence),
+        partialDates: [...combinedPartial].sort(),
+      });
     }
     const earlier = dates.filter((entry) => entry.date < midISO);
     const later = dates.filter((entry) => entry.date >= midISO);
@@ -823,16 +851,13 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
     if (!existing || candidate.minCount > existing.minCount
       || (candidate.minCount === existing.minCount && candidate.total > existing.total)
       || (candidate.minCount === existing.minCount && candidate.total === existing.total
-        && candidate.direction === 'lower' && existing.direction === 'lower'
-        && candidate.delta < existing.delta)
-      || (candidate.minCount === existing.minCount && candidate.total === existing.total
         && (candidate.dayIndex < existing.dayIndex
           || (candidate.dayIndex === existing.dayIndex && candidate.tr < existing.tr)))) {
       byExercise.set(candidate.exerciseId, candidate);
     }
   }
 
-  return [...byExercise.values()]
+  const comparisons = [...byExercise.values()]
     .sort((a, b) => a.dayIndex - b.dayIndex || a.liftIndex - b.liftIndex || a.exerciseId.localeCompare(b.exerciseId))
     .map((row) => ({
       exerciseId: row.exerciseId,
@@ -854,6 +879,7 @@ function buildComparableLifts(rows, state, program, activationId, programId, sta
       threshold: row.threshold,
       direction: row.direction,
     }));
+  return { comparisons, cohorts: cohortEvidence };
 }
 
 /** @param {any} occurrence */
@@ -865,7 +891,11 @@ function publicEvidence(occurrence) {
     reps: occurrence.reps,
     activityId: occurrence.activityId,
     weekNumber: occurrence.weekNumber,
+    planned: occurrence.planned,
+    prescribedReps: occurrence.prescribedReps,
+    prescriptionMatches: occurrence.prescriptionMatches,
     plannedSets: occurrence.plannedSets,
+    workingSets: occurrence.workingSets,
     partial: occurrence.partial,
     ratings: occurrence.ratings,
   };

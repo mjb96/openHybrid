@@ -13,6 +13,9 @@ const occurrence = (date, estimate, extra = {}) => ({
   estimate,
   activityId: `a-${date}`,
   plannedSets: 4,
+  workingSets: 4,
+  planned: true,
+  prescriptionMatches: true,
   ratings,
   partial: false,
   ...extra,
@@ -151,7 +154,7 @@ test('a planned deload, a touched week, a catalogue plan or a missing modifier i
   conditional.weeklyVolModifiers['6'].intensityLabel = 'Deload if bench stalls';
   assert.equal(evaluateLighterWeek(model(), { program: conditional, state: state(), todayISO: TODAY }).reason, 'already-deload');
 
-  const touched = state({ weeks: { '6': { lifts: { mon: [{ w: '80', r: '5', c: true }] } } } });
+  const touched = state({ weeks: { '6': { lifts: { mon: { 'Bench Press': [{ w: '80', r: '5', c: true }] } } } } });
   assert.equal(evaluateLighterWeek(model(), { program: program(), state: touched, todayISO: TODAY }).reason, 'touched-week');
 
   const touchedCount = state({ weeks: { '6': { liftMeta: { mon: { 'Bench Press': { plannedSets: 3 } } } } } });
@@ -205,4 +208,209 @@ test('isTargetWeekTouched ignores blank scaffolding but catches real input', () 
   assert.equal(isTargetWeekTouched({ weeks: { '6': { lifts: { mon: [{ w: '', r: '', c: false }] } } } }, 6), false);
   assert.equal(isTargetWeekTouched({ weeks: { '6': { sessionStatus: { mon: 'in_progress' } } } }, 6), true);
   assert.equal(isTargetWeekTouched({ weeks: { '6': { sessionSummary: { mon: { finishedAt: '2026-11-30T10:00:00Z' } } } } }, 6), true);
+});
+
+// -----------------------------------------------------------------------------
+// Realistic persisted state: nested week.lifts[day][exercise] and the full
+// Block Review model, not a preconstructed eligibility object.
+// -----------------------------------------------------------------------------
+import { buildBlockReview } from '../js/analytics/block-review.js';
+import { applyLighterWeekPreview, buildLighterWeekPreview } from '../js/analytics/block-deload.js';
+
+const PERSISTED_PROGRAM = {
+  id: 'custom_1',
+  name: 'Persisted Build',
+  totalWeeks: 8,
+  days: {
+    mon: { title: 'Upper', lifts: ['Bench Press'], desc: 'Bench Press (4x5)' },
+    tue: { title: 'Rest', lifts: [], desc: '' },
+    wed: { title: 'Lower', lifts: ['Back Squat'], desc: 'Back Squat (4x5)' },
+    thu: { title: 'Rest', lifts: [], desc: '' },
+    fri: { title: 'Rest', lifts: [], desc: '' },
+    sat: { title: 'Rest', lifts: [], desc: '' },
+    sun: { title: 'Rest', lifts: [], desc: '' },
+  },
+  weeklyVolModifiers: Object.fromEntries(Array.from({ length: 8 }, (_, index) => [
+    String(index + 1), { sets: 4, reps: 5, intensityLabel: 'Working Sets' },
+  ])),
+};
+
+function persistedSets(weight, { tr = 5, reps = 5, complete = true } = {}) {
+  return [0, 1, 2, 3].map((index) => ({
+    w: String(weight), r: String(reps), tr, c: complete,
+    ...(index < 2 ? { rir: 1 } : index === 2 ? { rir: 3 } : {}),
+  }));
+}
+
+function persistedWeek({ activationId = 'act', programId = 'custom_1', dates, lifts, status = {}, summary = {}, liftMeta = {}, ...extra }) {
+  return {
+    activationId, programId, dates, lifts,
+    sessionStatus: status,
+    sessionSummary: summary,
+    liftMeta,
+    runs: {}, runSessions: {}, notes: {}, gymStats: {},
+    ...extra,
+  };
+}
+
+function persistedState({ program = PERSISTED_PROGRAM, weeks, currentWeek = '5' } = {}) {
+  return {
+    activeProgramId: program.id,
+    activeActivationId: 'act',
+    activations: [{ id: 'act', programId: program.id, startWeek: 1, startedAt: '2026-10-26T09:00:00Z', status: 'active' }],
+    customPrograms: [program],
+    currentWeek,
+    weekStartedAt: '2026-11-23',
+    settings: { weightUnit: 'kg', weekStartDay: 'mon' },
+    weeks,
+  };
+}
+
+const PERSISTED_DATES = [
+  { mon: '2026-10-26', wed: '2026-10-28' },
+  { mon: '2026-11-02', wed: '2026-11-04' },
+  { mon: '2026-11-09', wed: '2026-11-11' },
+  { mon: '2026-11-16', wed: '2026-11-18' },
+];
+
+function persistedBlockWeeks({ bench = [100, 100, 94, 95], squat = [140, 140, 130, 131] } = {}) {
+  const weeks = {};
+  PERSISTED_DATES.forEach((entry, index) => {
+    weeks[String(index + 1)] = persistedWeek({
+      dates: entry,
+      lifts: {
+        mon: { 'Bench Press': persistedSets(bench[index]) },
+        wed: { 'Back Squat': persistedSets(squat[index]) },
+      },
+      status: { mon: 'finished', wed: 'finished' },
+      summary: {
+        mon: { plannedSets: 4, completedSets: 4, finishedAt: `${entry.mon}T10:00:00Z` },
+        wed: { plannedSets: 4, completedSets: 4, finishedAt: `${entry.wed}T10:00:00Z` },
+      },
+    });
+  });
+  return weeks;
+}
+
+test('real persisted nested weeks produce eligible evidence', () => {
+  const state = persistedState({ weeks: persistedBlockWeeks() });
+  const model = buildBlockReview(state, { program: PERSISTED_PROGRAM, todayISO: TODAY });
+  const result = evaluateLighterWeek(model, { program: PERSISTED_PROGRAM, state, todayISO: TODAY });
+  assert.equal(result.eligible, true);
+  assert.equal(result.nextWeek, 6);
+  assert.equal(result.lifts.length, 2);
+  assert.equal(model.liftCohorts.length, 2);
+  assert.ok(model.liftCohorts.every((cohort) => cohort.dates.every((entry) => entry.workingSets === 4)));
+});
+
+test('shortened, incomplete or incompatible occurrences cannot manufacture evidence', () => {
+  const shortened = persistedBlockWeeks();
+  shortened['3'].lifts.wed['Back Squat'] = shortened['3'].lifts.wed['Back Squat'].slice(0, 3);
+  const shortenedState = persistedState({ weeks: shortened });
+  const shortenedModel = buildBlockReview(shortenedState, { program: PERSISTED_PROGRAM, todayISO: TODAY });
+  assert.equal(evaluateLighterWeek(shortenedModel, { program: PERSISTED_PROGRAM, state: shortenedState, todayISO: TODAY }).reason, 'evidence');
+
+  const incomplete = persistedBlockWeeks();
+  incomplete['3'].lifts.wed['Back Squat'][1] = { w: '130', r: '', c: false };
+  const incompleteState = persistedState({ weeks: incomplete });
+  const incompleteModel = buildBlockReview(incompleteState, { program: PERSISTED_PROGRAM, todayISO: TODAY });
+  assert.equal(evaluateLighterWeek(incompleteModel, { program: PERSISTED_PROGRAM, state: incompleteState, todayISO: TODAY }).reason, 'evidence');
+
+  const incompatible = persistedBlockWeeks();
+  incompatible['3'].lifts.wed['Back Squat'] = persistedSets(130, { tr: 8, reps: 8 });
+  const incompatibleState = persistedState({ weeks: incompatible });
+  const incompatibleModel = buildBlockReview(incompatibleState, { program: PERSISTED_PROGRAM, todayISO: TODAY });
+  assert.equal(evaluateLighterWeek(incompatibleModel, { program: PERSISTED_PROGRAM, state: incompatibleState, todayISO: TODAY }).reason, 'evidence');
+});
+
+test('an unplanned substituted exercise does not count as a lift', () => {
+  const weeks = {};
+  PERSISTED_DATES.forEach((entry, index) => {
+    weeks[String(index + 1)] = persistedWeek({
+      dates: entry,
+      lifts: {
+        mon: {
+          'Bench Press': persistedSets([100, 100, 94, 95][index]),
+          'Barbell Row': persistedSets([100, 100, 90, 91][index]),
+        },
+        wed: { 'Back Squat': persistedSets([140, 140, 130, 131][index]) },
+      },
+      status: { mon: 'finished', wed: 'finished' },
+      summary: {
+        mon: { plannedSets: 8, completedSets: 8, finishedAt: `${entry.mon}T10:00:00Z` },
+        wed: { plannedSets: 4, completedSets: 4, finishedAt: `${entry.wed}T10:00:00Z` },
+      },
+    });
+  });
+  const state = persistedState({ weeks });
+  const model = buildBlockReview(state, { program: PERSISTED_PROGRAM, todayISO: TODAY });
+  const result = evaluateLighterWeek(model, { program: PERSISTED_PROGRAM, state, todayISO: TODAY });
+  assert.equal(result.eligible, true);
+  assert.equal(result.lifts.some((row) => row.exercise === 'Barbell Row'), false);
+  assert.equal(model.liftCohorts.some((cohort) => cohort.exercise === 'Barbell Row'), true);
+});
+
+test('TI4 evaluates its own qualifying cohorts while TI3 display keeps its pick', () => {
+  const program = {
+    ...PERSISTED_PROGRAM,
+    days: {
+      ...PERSISTED_PROGRAM.days,
+      mon: { title: 'Upper A', lifts: ['Bench Press'], desc: 'Bench Press (4x5)' },
+      wed: { title: 'Upper B', lifts: ['Bench Press'], desc: 'Bench Press (4x5)' },
+      fri: { title: 'Lower', lifts: ['Back Squat'], desc: 'Back Squat (4x5)' },
+    },
+  };
+  const weeks = {};
+  PERSISTED_DATES.forEach((entry, index) => {
+    weeks[String(index + 1)] = persistedWeek({
+      dates: { mon: entry.mon, wed: entry.wed, fri: entry.mon.replace('10-26', '10-30').replace('11-02', '11-06').replace('11-09', '11-13').replace('11-16', '11-20') },
+      lifts: {
+        mon: { 'Bench Press': persistedSets([100, 100, 94, 94][index]) },
+        wed: { 'Bench Press': persistedSets([100, 100, 90, 90][index]) },
+        fri: { 'Back Squat': persistedSets([140, 140, 130, 131][index]) },
+      },
+      status: { mon: 'finished', wed: 'finished', fri: 'finished' },
+      summary: {
+        mon: { plannedSets: 4, completedSets: 4, finishedAt: `${entry.mon}T10:00:00Z` },
+        wed: { plannedSets: 4, completedSets: 4, finishedAt: `${entry.wed}T10:00:00Z` },
+        fri: { plannedSets: 4, completedSets: 4, finishedAt: `${entry.mon}T10:00:00Z` },
+      },
+    });
+  });
+  const state = persistedState({ program, weeks });
+  const model = buildBlockReview(state, { program, todayISO: TODAY });
+  const displayBench = model.comparisons.find((row) => row.exercise === 'Barbell Bench Press');
+  assert.equal(displayBench.day, 'mon', 'TI3 keeps its approved earlier-weekday display cohort');
+  const result = evaluateLighterWeek(model, { program, state, todayISO: TODAY });
+  assert.equal(result.eligible, true);
+  const bench = result.lifts.find((row) => row.exercise === 'Barbell Bench Press');
+  assert.equal(bench.day, 'wed', 'TI4 chooses the greater unrounded decline');
+  assert.equal(result.lifts.filter((row) => row.exercise === 'Barbell Bench Press').length, 1);
+});
+
+test('target touched checks the real nested set arrays and blocks apply and undo', () => {
+  const blank = { mon: { 'Bench Press': [{ w: '', r: '', c: false }, { w: '', r: '', c: false }] } };
+  assert.equal(isTargetWeekTouched({ weeks: { '6': { lifts: blank } } }, 6), false);
+  for (const [label, lifts] of [
+    ['completed', { mon: { 'Bench Press': [{ w: '100', r: '5', tr: 5, c: true }] } }],
+    ['incomplete entered', { mon: { 'Bench Press': [{ w: '100', r: '', c: false }] } }],
+    ['saved draft', { mon: { 'Bench Press': [{ w: '100', r: '5', c: false }] } }],
+  ]) {
+    assert.equal(isTargetWeekTouched({ weeks: { '6': { lifts } } }, 6), true, label);
+  }
+  assert.equal(isTargetWeekTouched({ weeks: { '6': { lifts: blank, liftMeta: { mon: { 'Bench Press': { plannedSets: 3 } } } } } }, 6), true);
+  assert.equal(isTargetWeekTouched({ weeks: { '6': { lifts: blank, sessionStatus: { mon: 'in_progress' } } } }, 6), true);
+  assert.equal(isTargetWeekTouched({ weeks: { '6': { lifts: blank, sessionSummary: { mon: { plannedSets: 4, completedSets: 1 } } } } }, 6), true);
+
+  const state = persistedState({ weeks: persistedBlockWeeks() });
+  const model = buildBlockReview(state, { program: PERSISTED_PROGRAM, todayISO: TODAY });
+  const result = evaluateLighterWeek(model, { program: PERSISTED_PROGRAM, state, todayISO: TODAY });
+  const preview = buildLighterWeekPreview(PERSISTED_PROGRAM, result.nextWeek, { activationId: 'act', evidence: result.lifts });
+  const touched = persistedState({ weeks: { ...persistedBlockWeeks(), '6': { lifts: { mon: { 'Bench Press': [{ w: '100', r: '5', c: true }] } } } } });
+  assert.equal(applyLighterWeekPreview(PERSISTED_PROGRAM, preview, { state: touched }), null);
+  const clean = persistedState({ weeks: persistedBlockWeeks() });
+  const applied = applyLighterWeekPreview(PERSISTED_PROGRAM, preview, { state: clean });
+  assert.ok(applied);
+  clean.weeks['6'] = { lifts: { mon: { 'Bench Press': [{ w: '100', r: '5', c: true }] } } };
+  assert.equal(applied.undo(), false);
 });

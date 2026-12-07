@@ -140,7 +140,7 @@ try {
       id: 'custom_stall', name: 'Lighter Week Test', totalWeeks: 8,
       days: {
         mon: { title: 'Rest', lifts: [] }, tue: { title: 'Rest', lifts: [] },
-        wed: { title: 'Squat', lifts: ['Back Squat'], desc: 'Back Squat (4x5)' },
+        wed: { title: 'Squat', lifts: ['Back Squat', 'Barbell Row'], desc: 'Back Squat (4x5)' },
         thu: { title: 'Rest', lifts: [] }, fri: { title: 'Rest', lifts: [] },
         sat: { title: 'Bench', lifts: ['Bench Press'], desc: 'Bench Press (4x5)' },
         sun: { title: 'Rest', lifts: [] },
@@ -242,7 +242,7 @@ try {
     // it refreshes, explains why and requires a new tap instead of writing.
     await page2.evaluate(async () => {
       const state = await import('/js/state.js');
-      state.appState.customPrograms[0].days.wed.desc = 'Back Squat (5x5)';
+      state.appState.customPrograms[0].weeklyVolModifiers['6'].sets = 5;
     });
     await page2.click('#lighterWeekApply');
     await page2.waitForTimeout(300);
@@ -259,11 +259,11 @@ try {
     });
     check(/This week changed\. Review the updated plan before applying\./.test(stale.status), `a stale preview explains the change (${stale.status})`);
     check(stale.label === 'Week 6', 'a stale preview writes nothing');
-    check(/Back Squat · 5 → 3 sets/.test(stale.body), 'a stale preview refreshes the effective counts');
+    check(/Barbell Row · 5 → 3 sets/.test(stale.body), 'a stale preview refreshes the effective counts');
     check(stale.active && stale.applyDisabled === false, 'a stale preview stays open for a new tap');
     await page2.evaluate(async () => {
       const state = await import('/js/state.js');
-      state.appState.customPrograms[0].days.wed.desc = 'Back Squat (4x5)';
+      state.appState.customPrograms[0].weeklyVolModifiers['6'].sets = 4;
     });
     await page2.click('#lighterWeekSheet .bottom-sheet-actions [data-action="close-lighter-week"]');
     await page2.waitForTimeout(200);
@@ -275,7 +275,7 @@ try {
     // terminal Close and nothing is written.
     await page2.evaluate(async () => {
       const state = await import('/js/state.js');
-      state.appState.weeks['6'] = { lifts: { mon: [{ w: '80', r: '5', c: true }] } };
+      state.appState.weeks['6'] = { lifts: { mon: { 'Back Squat': [{ w: '80', r: '5', c: true }] } } };
     });
     await page2.click('#lighterWeekApply');
     await page2.waitForTimeout(250);
@@ -285,7 +285,7 @@ try {
         text: document.getElementById('lighterWeekBody')?.textContent || '',
         action: document.getElementById('lighterWeekApply')?.getAttribute('data-action') || '',
         label: document.getElementById('lighterWeekApply')?.textContent || '',
-        stored: stored.weeks?.['6']?.lifts?.['mon']?.[0]?.w || '',
+        stored: stored.weeks?.['6']?.lifts?.mon?.['Back Squat']?.[0]?.w || '',
       };
     });
     check(/This week is no longer available to change\./.test(unavailable.text), 'a touched target week becomes unavailable');

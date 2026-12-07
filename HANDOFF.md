@@ -194,15 +194,23 @@ Undo. The Home advisory deload card and the warning's direct current-week
 mutation are retired; the warning evidence/dismiss and the editor's manual
 deload remain. No schema or history mutation, no signed build, no tag.
 
-Local evidence: `npm run verify` passed 3,525 Node tests plus typecheck,
-precache, workflow/theme guards and smoke; `npm run preflight` passed 67/67
-required browser checks in 636.2 s (three bounded timeout retries). The extended
-`all-lifts` check covers zero writes on open, Escape/focus, stale-preview
-refresh, touched-week terminal Close, save failure, duplicate suppression, the
-one-label write, exact Undo, failed Undo save and 320/200% sheet geometry.
-`home-today` covers the retained warning/dismiss/focus and the absent advisory
-and mutation controls; `program-preview-consistency` proves the saved label
-resolves to the same `2 × 5` in plan detail and the cockpit.
+Local evidence after review corrections: `npm run verify` passed 3,532 Node
+tests plus typecheck, precache, workflow/theme guards and smoke; `npm run
+preflight` passed 67/67 required browser checks in 597.9 s (one bounded timeout
+retry). The target-week check now reads the real nested
+`week.lifts[day][exercise]` records and covers completed, incomplete and drafted
+rows plus session overrides and blank scaffolding. The occurrence contract
+requires attributable finishes, planned exercises and prescriptions, complete
+working sets and matching planned set counts; effort uses the shared validator.
+TI4 evaluates every qualifying cohort independently and then deduplicates by
+greater unrounded decline and programme order, leaving TI3's display selection
+unchanged. The extended `all-lifts` check covers zero writes on open,
+Escape/focus, stale-preview refresh, touched-week terminal Close, save failure,
+duplicate suppression, the one-label write, exact Undo, failed Undo save and
+320/200% sheet geometry. `home-today` covers the retained warning/dismiss/focus
+and the absent advisory and mutation controls; `program-preview-consistency`
+proves the saved label resolves to the same `2 × 5` in plan detail and the
+cockpit.
 
 ## UX4 outcome
 

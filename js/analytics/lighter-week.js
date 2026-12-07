@@ -15,6 +15,7 @@
 // It never writes. `js/analytics/block-deload.js` builds and applies the preview.
 // =============================================================================
 import { addDaysISO, daysBetween, localDayKey, startOfProgramWeek } from '../dates.js';
+import { isCompletedSet } from '../set-utils.js';
 import { getCatalogEntry } from '../programs/catalog.js';
 import { isDeloadWeek } from '../programs/progression.js';
 
@@ -57,16 +58,21 @@ function specialised(program, state) {
 export function isTargetWeekTouched(state, week) {
   const stored = state?.weeks?.[String(week)];
   if (!stored || typeof stored !== 'object') return false;
-  for (const sets of Object.values(stored.lifts || {})) {
-    if (!Array.isArray(sets)) continue;
-    for (const set of sets) {
-      if (!set || typeof set !== 'object') {
-        if (set != null && String(set).trim() !== '') return true;
-        continue;
-      }
-      if (set.c === true) return true;
-      for (const field of ['w', 'r', 'dist', 'sec', 'tr']) {
-        if (set[field] != null && String(set[field]).trim() !== '') return true;
+  // Persisted training is nested: week.lifts[day][exercise] = set[].
+  const days = stored.lifts;
+  if (days && typeof days === 'object' && !Array.isArray(days)) {
+    for (const exercises of Object.values(days)) {
+      if (!exercises || typeof exercises !== 'object' || Array.isArray(exercises)) continue;
+      for (const sets of Object.values(exercises)) {
+        if (!Array.isArray(sets)) continue;
+        for (const set of sets) {
+          if (!set || typeof set !== 'object') continue;
+          if (isCompletedSet(set)) return true;
+          if (set.failure === true || set.failure === 'true' || set.failure === 1 || set.failure === '1') return true;
+          for (const field of ['w', 'r', 'dist', 'sec', 'rir', 'rpe', 'note']) {
+            if (set[field] != null && String(set[field]).trim() !== '') return true;
+          }
+        }
       }
     }
   }
@@ -84,18 +90,6 @@ export function isTargetWeekTouched(state, week) {
     }
   }
   return false;
-}
-
-/** A conflict between two stored effort fields is not a valid rating. */
-function ratedEffort(set) {
-  const stored = set && typeof set === 'object' ? set : {};
-  const rir = Number.isFinite(Number(stored.rir)) && String(stored.rir).trim() !== '' ? Number(stored.rir) : null;
-  const rpe = Number.isFinite(Number(stored.rpe)) && String(stored.rpe).trim() !== '' ? Number(stored.rpe) : null;
-  if (rir != null && rpe != null && Math.abs((10 - rpe) - rir) > 0.5) {
-    return { rated: false, rir: null };
-  }
-  if (rir == null) return { rated: false, rir: null };
-  return { rated: true, rir };
 }
 
 /**
@@ -143,20 +137,30 @@ export function evaluateLighterWeek(model, { program, state, todayISO } = /** @t
   const nextWeek = currentWeek + 1;
   if (nextWeek > totalWeeks) return no('target-week');
 
-  const lifts = [];
-  for (const row of model.comparisons || []) {
-    if (row.direction !== 'lower') continue;
-    const dates = [...(row.earlier?.dates || []), ...(row.later?.dates || [])]
+  const candidates = Array.isArray(model.liftCohorts)
+    ? model.liftCohorts
+    : (model.comparisons || []).map((row) => ({
+      ...row,
+      dates: [...(row.earlier?.dates || []), ...(row.later?.dates || [])],
+    }));
+  /** @type {Map<string, any>} */
+  const qualifying = new Map();
+  for (const cohort of candidates) {
+    const dates = (cohort.dates || [])
       .filter((entry) => entry?.date && Number.isFinite(entry.estimate))
       .sort((a, b) => a.date.localeCompare(b.date));
     if (dates.length < 4) continue;
     const latest = dates.slice(-4);
     const span = daysBetween(latest[0].date, latest[3].date);
     if (span == null || span < WINDOW_DAYS[0] || span > WINDOW_DAYS[1]) continue;
-    if (latest.some((entry) => entry.partial === true)) continue;
-    const partialDates = Array.isArray(row.partialDates) ? row.partialDates : [];
+    if (latest.some((entry) => entry.partial === true
+      || entry.planned === false
+      || entry.prescriptionMatches === false)) continue;
+    const partialDates = Array.isArray(cohort.partialDates) ? cohort.partialDates : [];
     if (partialDates.some((date) => date >= latest[0].date && date <= latest[3].date)) continue;
-    if (latest.some((entry) => !Number.isFinite(entry.plannedSets))) continue;
+    if (latest.some((entry) => !Number.isFinite(entry.plannedSets)
+      || !Number.isFinite(entry.workingSets)
+      || entry.workingSets !== entry.plannedSets)) continue;
     if (new Set(latest.map((entry) => entry.plannedSets)).size !== 1) continue;
 
     const baseline = mean([latest[0].estimate, latest[1].estimate]);
@@ -178,21 +182,35 @@ export function evaluateLighterWeek(model, { program, state, todayISO } = /** @t
 
     const hard = recentOccurrences.reduce((sum, entry) => sum + Number(entry?.ratings?.hard || 0), 0);
     const rated = recentOccurrences.reduce((sum, entry) => sum + Number(entry?.ratings?.rated || 0), 0);
-    lifts.push({
-      exerciseId: row.exerciseId,
-      exercise: row.exercise,
+    const candidate = {
+      exerciseId: cohort.exerciseId,
+      exercise: cohort.exercise,
       baseline,
       recent,
+      decline: baseline - recent,
       hard,
       rated,
       plannedSets: latest[0].plannedSets,
       latestActivityId: recentOccurrences[1]?.activityId || null,
-      cohortKey: row.cohortKey,
-      day: row.day,
-      dayIndex: row.dayIndex,
-    });
+      cohortKey: cohort.cohortKey,
+      day: cohort.day,
+      dayIndex: cohort.dayIndex,
+      liftIndex: cohort.liftIndex,
+    };
+    // TI4 evaluates every qualifying cohort independently; one canonical lift
+    // still appears once. Greater unrounded decline and then programme order
+    // choose between two programme days.
+    const existing = qualifying.get(candidate.exerciseId);
+    if (!existing || candidate.decline > existing.decline
+      || (candidate.decline === existing.decline
+        && (candidate.dayIndex < existing.dayIndex
+          || (candidate.dayIndex === existing.dayIndex && candidate.liftIndex < existing.liftIndex)))) {
+      qualifying.set(candidate.exerciseId, candidate);
+    }
   }
 
+  const lifts = [...qualifying.values()].sort((a, b) =>
+    a.dayIndex - b.dayIndex || a.liftIndex - b.liftIndex || a.exerciseId.localeCompare(b.exerciseId));
   const distinct = new Set(lifts.map((lift) => lift.exerciseId)).size;
   const evidence = {
     nextWeek,
