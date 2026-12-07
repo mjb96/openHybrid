@@ -1,6 +1,6 @@
 # TI4 Review a lighter week
 
-**PROPOSED pending owner approval · 6 December 2026 · Product baseline `4a9b187`.** Product owner approval, OpenCode implementation, Codex review. Lineage [H5 Block Review deload](../IMPROVEMENT_ROADMAP.md#181-strength-progression-coaching-h5).
+**APPROVED 7 December 2026 · implementation on `codex/ti4-lighter-week` · Product baseline `0ce4d1e`.** Owner-approved scope; OpenCode implementation and Codex review. Lineage [H5 Block Review deload](../IMPROVEMENT_ROADMAP.md#181-strength-progression-coaching-h5).
 
 ## Objective and scope
 

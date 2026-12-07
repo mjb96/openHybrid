@@ -421,6 +421,31 @@ test('two bench weekdays with different prescriptions stay separate cohorts', ()
   assert.ok(bench.earlier.dates.every((date) => date.date.endsWith('26') || date.date.endsWith('02') || date.date.endsWith('09') || date.date.endsWith('16')));
 });
 
+test('effort evidence is exposed for TI4 and conflicting RIR/RPE is unrated', () => {
+  const dates = ['2026-10-26', '2026-11-02', '2026-11-09', '2026-11-16'];
+  const rows = [
+    set(100, 1, { tr: '1', rpe: 9 }),
+    set(100, 1, { tr: '1', rpe: 7 }),
+    set(120, 1, { tr: '1', rir: 1, rpe: 8 }),
+    set(120, 1, { tr: '1', rpe: 9 }),
+  ];
+  const weeks = {};
+  dates.forEach((date, index) => {
+    weeks[String(index + 1)] = week({
+      dates: { mon: date },
+      lifts: { mon: { 'Bench Press': [rows[index]] } },
+      status: { mon: 'finished' },
+      summary: { mon: summary(1, 1, date) },
+    });
+  });
+  const p = program({ days: { wed: { title: 'Rest', lifts: [], runs: 'Rest' }, fri: { title: 'Rest', lifts: [], runs: 'Rest' } } });
+  const bench = buildBlockReview(makeState({ weeks, program: p }), { todayISO: TODAY, program: p, checks: [] })
+    .comparisons.find((row) => row.exercise === 'Barbell Bench Press');
+  assert.deepEqual(bench.earlier.dates[0].ratings, { eligible: 1, rated: 1, hard: 1 });
+  assert.deepEqual(bench.later.dates[0].ratings, { eligible: 1, rated: 0, hard: 0 });
+  assert.equal(bench.later.dates[1].ratings.rated, 1);
+});
+
 test('malformed loads and alias collisions are excluded from comparisons', () => {
   const p = program({ days: { wed: { title: 'Rest', lifts: [], runs: 'Rest' }, fri: { title: 'Rest', lifts: [], runs: 'Rest' } } });
   const state = makeState({
@@ -517,19 +542,15 @@ test('observation precedence covers mixed, lower, higher, similar and no compari
   assert.equal(none.notEnoughComparable, true);
 });
 
-test('the deload gate keeps its existing stalled evidence and next-week behaviour', () => {
+test('the upcoming target week is exposed without a second eligibility rule', () => {
   const state = sevenOfTwelve();
   state.currentWeek = '4';
-  const checks = [
-    { lift: 'Back Squat', message: 'stalled', target: '4 × 5' },
-    { lift: 'Bench Press', message: 'stalled', target: '4 × 5' },
-  ];
   const p = program({ weeklyVolModifiers: { 5: { sets: 4, reps: 5, intensityLabel: 'Week 5' } } });
-  const model = buildBlockReview(state, { todayISO: TODAY, program: p, checks });
-  assert.equal(model.status, 'stalled');
-  assert.equal(model.deloadEligible, true);
+  const model = buildBlockReview(state, { todayISO: TODAY, program: p });
   assert.equal(model.nextWeek, 5);
   assert.equal(model.nextWeekIsDeload, false);
+  assert.equal('status' in model, false);
+  assert.equal('deloadEligible' in model, false);
   const planned = program({ weeklyVolModifiers: { 5: { sets: 4, reps: 5, intensityLabel: 'Deload week' } } });
-  assert.equal(buildBlockReview(state, { todayISO: TODAY, program: planned, checks }).nextWeekIsDeload, true);
+  assert.equal(buildBlockReview(state, { todayISO: TODAY, program: planned }).nextWeekIsDeload, true);
 });

@@ -18,7 +18,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createBrowserContext, resolveChromium } from './browser-runtime.mjs';
+import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
 import { enterCockpit } from './cockpit-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -216,6 +216,54 @@ try {
 
   if (errors.length) fail(`browser errors: ${errors.join(' | ')}`);
   await ctx.close();
+
+  // ── TI4: the saved lighter week is the same 2 × 5 in the plan and cockpit ──
+  {
+    const days = {
+      mon: { title: 'Rest', lifts: [] }, tue: { title: 'Rest', lifts: [] },
+      wed: { title: 'Lower', lifts: ['Back Squat'], desc: 'Back Squat (4x5)' },
+      thu: { title: 'Rest', lifts: [] }, fri: { title: 'Rest', lifts: [] },
+      sat: { title: 'Rest', lifts: [] }, sun: { title: 'Rest', lifts: [] },
+    };
+    const modifiers = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [
+      String(i + 1), { sets: 4, reps: 5, intensityLabel: i === 5 ? 'Deload week' : `Week ${i + 1}` },
+    ]));
+    const program = {
+      id: 'prog_ti4', name: 'TI4 Preview Plan', totalWeeks: 8,
+      days, weeklyVolModifiers: modifiers,
+    };
+    const ti4State = {
+      schemaVersion: 18, currentWeek: '6', activeProgramId: 'prog_ti4', activeActivationId: 'act_ti4',
+      weekStartedAt: '2026-11-30',
+      activations: [{ id: 'act_ti4', programId: 'prog_ti4', startWeek: 1, startedAt: '2026-10-26T09:00:00Z', status: 'active' }],
+      settings: { name: 'TI4', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+      customPrograms: [program],
+      weeks: { '6': { activationId: 'act_ti4', programId: 'prog_ti4', dates: { wed: '2026-12-02' }, sessionStatus: {}, lifts: {}, liftOrder: {}, runs: {}, runSessions: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {}, liftMeta: {} } },
+      bodyWeightLog: [], bodyMeasurements: [],
+      programLibrary: { bookmarks: [], completions: [], recentlyViewed: [], personalRatings: {}, activeFilters: {} },
+      healthConnect: { connected: false, hrv: [], restingHR: [], sleep: [], steps: [], vo2max: [] },
+      hybridScore: { history: [], xp: 0 }, loadMetrics: { atl: 0, ctl: 0 },
+    };
+    const ti4ctx = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
+    await ti4ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [STORAGE_KEY, JSON.stringify(ti4State)]);
+    await ti4ctx.addInitScript(pinClock, Date.parse('2026-12-02T09:00:00+11:00'));
+    const ti4page = await ti4ctx.newPage();
+    const ti4errors = [];
+    ti4page.on('pageerror', (e) => ti4errors.push(e.message));
+    await ti4page.goto(BASE, { waitUntil: 'networkidle' });
+    await openDetailById(ti4page, 'prog_ti4');
+    await openDayPreview(ti4page, 'prog_ti4', 'wed');
+    const ti4spec = await ti4page.$$eval('#programDetailContent .plan-day__panel:not([hidden]) .wpm-exercise-item', els => els.map(e => ({
+      name: e.querySelector('span:first-child')?.textContent.trim(),
+      spec: e.querySelector('span:last-child')?.textContent.trim(),
+    })));
+    eq(ti4spec, [{ name: 'Back Squat', spec: '2 × 5' }], '12 plan preview applies the saved deload label once');
+    await enterCockpit(ti4page, { day: 'wed' });
+    const ti4rows = await ti4page.$$eval('.cockpit-exercise[data-liftname="Back Squat"] .cockpit-set-row', (rows) => rows.length);
+    eq(ti4rows, 2, '13 cockpit materialises the same two sets');
+    if (ti4errors.length) fail(`TI4 browser errors: ${ti4errors.join(' | ')}`);
+    await ti4ctx.close();
+  }
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

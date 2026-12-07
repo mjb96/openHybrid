@@ -7,14 +7,12 @@ import { getProgramById, saveStateToLocalStorage } from './state.js';
 import { computeHybridScore } from './brain/hybrid-score/hybrid-score.js';
 import { recordDailyScore } from './brain/hybrid-score/history.js';
 import { buildMorningBriefing } from './brain/morning-briefing.js';
-import { dayVerdict } from './brain/day-verdict.js';
 import { buildTodayCardModel, isTodayCardCollapsible, todayCardHTML, todayProgramDay } from './home/today-card.js';
 import { celebrateMilestone, celebrate } from './ui/celebration.js';
 import { assessOvertrainingRisk, riskSignature } from './brain/risk.js';
 import { answerCoachQuestion } from './brain/coach-qa.js';
 import { pushOvertrainingWarning, pushFastingStageNudge } from './notifications.js';
 import { reconcileStreakFreezes } from './brain/streak.js';
-import { shouldSuggestDeload } from './engine.js';
 import { computeDashboardModel, showHomeFirstRun } from './home/dashboard-model.js';
 import { buildStrengthInsight, chooseHomeInsight } from './home/strength-insight.js';
 import { initFastingCard } from './home/fasting-card.js';
@@ -166,7 +164,6 @@ function renderOvertrainingCard(appState, model, assessment) {
   const titleEl  = document.getElementById('homeOvertrainingTitle');
   const descEl   = document.getElementById('homeOvertrainingDesc');
   const sigEl    = document.getElementById('homeOvertrainingSignals');
-  const deloadBtn = document.getElementById('homeOvertrainingDeload');
   if (titleEl) titleEl.textContent = assessment.headline;
   if (descEl)  descEl.textContent  = assessment.advice;
   if (sigEl) {
@@ -174,9 +171,6 @@ function renderOvertrainingCard(appState, model, assessment) {
       .map(s => `<span class="ot-signal${s.severity === 'watch' ? ' ot-signal--watch' : ''}">${s.label}</span>`)
       .join('');
   }
-  // If they've already deloaded this week, the one-tap deload is redundant.
-  if (deloadBtn) deloadBtn.style.display = assessment.deloadPlanned ? 'none' : '';
-
   // Store the signature so the acknowledge handler dismisses THIS condition.
   card.dataset.sig = sig;
   card.style.display = 'block';
@@ -889,39 +883,12 @@ export function renderHome() {
   renderSafely('home:backup-nudge', () => renderBackupNudge(appState, model), null);
   renderHomeVolumeGuide(appState, activeProgram);
 
-  // Overtraining escalation (R10) takes priority over the advisory deload card.
-  // Wrapped so a render fault degrades to "card hidden" AND is reported — never a
-  // silent disappearance (the exact failure mode of the earlier ReferenceError).
-  const overtrainingShowing = renderSafely('home:overtraining-card',
+  // Overtraining escalation (R10) keeps its evidence and dismiss action; the
+  // retired advisory card and direct programme mutation are gone. Wrapped so a
+  // render fault degrades to "card hidden" AND is reported — never a silent
+  // disappearance (the exact failure mode of the earlier ReferenceError).
+  renderSafely('home:overtraining-card',
     () => renderOvertrainingCard(appState, model, otAssessment), false);
-
-  const deloadCard = document.getElementById('homeDeloadSuggestionCard');
-  const deloadReason = document.getElementById('homeDeloadReason');
-  if (deloadCard) {
-    const alreadyDismissed = appState._deloadDismissedWeek === appState.currentWeek;
-    const alreadyApplied   = appState.deloadApplied === appState.currentWeek;
-    // Never suggest a deload during a week that already IS a deload — you can't
-    // be told to deload while deloading (the briefing already explains it).
-    const inDeloadWeek = dayVerdict(model, appState, activeProgram, homeDay).isDeloadWeek;
-    if (overtrainingShowing || inDeloadWeek) {
-      deloadCard.style.display = 'none';
-    } else if (!alreadyDismissed && !alreadyApplied) {
-      try {
-        const deloadSignal = shouldSuggestDeload();
-        if (deloadSignal.suggest) {
-          if (deloadReason) deloadReason.textContent = deloadSignal.reason;
-          deloadCard.style.display = 'block';
-        } else {
-          deloadCard.style.display = 'none';
-        }
-      } catch(e) {
-        reportHandledError('home:deload-card', e);
-        deloadCard.style.display = 'none';
-      }
-    } else {
-      deloadCard.style.display = 'none';
-    }
-  }
 
 }
 
@@ -944,6 +911,13 @@ document.addEventListener('click', (e) => {
     saveStateToLocalStorage(true);
     if (card) card.style.display = 'none';
     renderHome();
+    // The warning card is gone; return focus to the Today card rather than
+    // dropping it on the document after the dismiss action is removed.
+    const today = document.getElementById('homeTodayCard');
+    if (today instanceof HTMLElement) {
+      if (!today.hasAttribute('tabindex')) today.setAttribute('tabindex', '-1');
+      today.focus({ preventScroll: true });
+    }
   }
 
   if (action === 'dismiss-backup-nudge') {

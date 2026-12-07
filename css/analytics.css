@@ -2174,3 +2174,53 @@ html[data-theme="light"] .ph-card__say { color: var(--text-secondary); }
 .muscle-load-row.tone-low .muscle-load-status { color: var(--color-amber); }
 .muscle-load-row.tone-high .muscle-load-status { color: var(--color-cyan); }
 .muscle-load-meta { margin-top: 3px; color: var(--text-muted); font-size: .68rem; }
+
+/* TI4 — lighter-week preview sheet */
+/* Only the body scrolls; the header and the two actions stay reachable at
+   320/390/412 and 200% text. */
+#lighterWeekSheet {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+#lighterWeekSheet .bottom-sheet-handle,
+#lighterWeekSheet .bottom-sheet-header,
+#lighterWeekSheet .bottom-sheet-actions { flex: 0 0 auto; }
+#lighterWeekSheet .sheet-close-btn { width: 44px; height: 44px; }
+#lighterWeekSheet .bottom-sheet-actions {
+  flex-wrap: wrap;
+  margin-top: 0;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(20px + var(--safe-bottom, 0px));
+}
+#lighterWeekSheet .bottom-sheet-actions .btn-action-block {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+#lighterWeekBody {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 4px;
+}
+.lw-meta { margin: 0 0 8px; color: var(--text-2); font-size: .8rem; font-weight: 700; }
+.lw-section { padding: 12px 0; border-top: 1px solid var(--divider); }
+.lw-section h4 { margin: 0 0 6px; color: var(--text); font-size: .9rem; font-weight: 850; }
+.lw-evidence-list { list-style: none; margin: 0; padding: 0; }
+.lw-evidence { display: grid; gap: 3px; padding: 8px 0; border-top: 1px solid var(--divider); }
+.lw-evidence:first-child { border-top: 0; }
+.lw-evidence__lift { color: var(--text); font-size: .8rem; font-weight: 800; }
+.lw-evidence__value { color: var(--text-2); font-size: .76rem; line-height: 1.45; }
+.lw-evidence__link { margin-top: 2px; }
+.lw-more { margin-top: 6px; }
+.lw-more summary { min-height: 44px; display: flex; align-items: center; color: var(--accent-text); font-size: .76rem; font-weight: 800; cursor: pointer; list-style: none; }
+.lw-more summary::-webkit-details-marker { display: none; }
+.lw-more summary::before { content: '▸'; font-size: .68rem; margin-right: 6px; }
+.lw-more[open] summary::before { content: '▾'; }
+.lw-day { padding: 8px 0; border-top: 1px solid var(--divider); }
+.lw-day:first-of-type { border-top: 0; }
+.lw-day__title { margin: 0 0 3px; color: var(--text); font-size: .8rem; font-weight: 800; }
+.lw-row { margin: 2px 0; color: var(--text-2); font-size: .78rem; line-height: 1.45; overflow-wrap: anywhere; }
+.lw-status { min-height: 1.2em; margin: 8px 0 0; color: var(--warning); font-size: .76rem; }
+.lw-change-note { color: var(--text); font-weight: 700; }

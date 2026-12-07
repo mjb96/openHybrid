@@ -542,19 +542,9 @@
               <div id="homeOvertrainingSignals" class="ot-signals"></div>
               <div class="home-alert-actions">
                 <button type="button" class="home-alert-dismiss" data-action="ack-overtraining">I understand</button>
-                <button id="homeOvertrainingDeload" class="btn-action-block btn-red mt-0" data-action="execute-deload-week">Apply deload week</button>
               </div>
             </div>
           </details>
-        </article>
-
-        <article id="homeDeloadSuggestionCard" class="card-dark home-alert-card" style="display:none;border-left:3px solid var(--color-amber);">
-          <div class="card-icon-title" style="color:var(--color-amber);"><span>🔄</span> Deload Suggested</div>
-          <p id="homeDeloadReason" class="text-muted" style="font-size:0.74rem;line-height:1.4;margin:8px 0 14px;"></p>
-          <div class="flex gap-2">
-            <button class="btn-action-block btn-ghost mt-0" data-action="close-deload-modal" style="flex:1;">Dismiss</button>
-            <button class="btn-action-block btn-amber mt-0" data-action="execute-deload-week" style="flex:1;">Apply Deload</button>
-          </div>
         </article>
       </div>
 
@@ -1946,6 +1936,21 @@
       <button class="sheet-close-btn" data-action="close-routine-category-sheet" aria-label="Close">✕</button>
     </div>
     <div id="routineCategoryList" class="routine-folder-sheet__list"></div>
+  </div>
+
+  <!-- TI4 lighter-week preview — read-only until Apply; one future modifier. -->
+  <div id="lighterWeekBackdrop" class="sheet-backdrop" data-action="close-lighter-week"></div>
+  <div id="lighterWeekSheet" class="bottom-sheet" role="dialog" aria-labelledby="lighterWeekTitle" data-modal-root data-modal-close-action="close-lighter-week" data-modal-companion="#lighterWeekBackdrop" inert aria-hidden="true">
+    <div class="bottom-sheet-handle"></div>
+    <div class="bottom-sheet-header">
+      <h3 id="lighterWeekTitle" class="bottom-sheet-title">Review a lighter week</h3>
+      <button class="sheet-close-btn" data-action="close-lighter-week" aria-label="Close">✕</button>
+    </div>
+    <div id="lighterWeekBody" class="bw-sheet-body"></div>
+    <div class="bottom-sheet-actions">
+      <button type="button" class="btn-action-block btn-ghost mt-0" data-action="close-lighter-week">Keep my plan</button>
+      <button type="button" class="btn-action-block btn-blue mt-0" id="lighterWeekApply" data-action="apply-lighter-week" disabled>Apply</button>
+    </div>
   </div>
 
   <!-- Weigh-in sheet — prefilled with the last weight; steppers make the common edits one tap. -->

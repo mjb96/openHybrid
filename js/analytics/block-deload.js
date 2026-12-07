@@ -1,65 +1,134 @@
 // @ts-check
 // =============================================================================
-// BLOCK DELOAD (H5, slice 2)
+// LIGHTER WEEK TRANSACTION (TI4)
 //
-// One plan-changing action, and only on evidence: the caller offers it when the
-// block review is `stalled` (two or more engine progress checks). It halves the
-// NEXT program week's sets through the builder's own `markWeekDeload`, snapshots
-// the plan with `captureProgramDraft`, and shows the shared Undo bar.
+// The preview and the single stored write. A deload is a WEEK instruction:
+// clone the target modifier, change only its intensityLabel to `Deload week`,
+// and derive every effective count through the same `liftTarget` resolver used
+// by the preview, plan detail and Train. Never halve the stored base sets:
+// `liftTarget` already applies the deload rule once at read time.
 //
-// It never edits a shared catalogue plan: `applyBlockDeload` is only called for
-// a program that lives in `state.customPrograms`.
+// `applyLighterWeekPreview` re-resolves the exact plan and evidence before
+// writing one modifier; Undo restores it only while the target still matches.
+// No DOM, persistence or toast here — the router owns those.
 // =============================================================================
-import { ensureWeeklyMods, isDeloadWeek, markWeekDeload } from '../programs/progression.js';
-import { captureProgramDraft, restoreProgramDraft } from '../programs/editor-model.js';
-import { showUndo } from '../ui/undo-bar.js';
+import { liftTarget } from '../engine.js';
+import { isDeloadWeek } from '../programs/progression.js';
+
+/** @param {any} value */
+function clone(value) {
+  return value == null ? value : JSON.parse(JSON.stringify(value));
+}
+
+/** @param {any} a @param {any} b */
+function same(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** @param {any} program @param {string} dayKey */
+function liftsFor(program, dayKey) {
+  const day = program?.days?.[dayKey];
+  const lifts = day?.lifts;
+  if (!Array.isArray(lifts)) return [];
+  return lifts.map((entry) => (typeof entry === 'string' ? entry : entry?.name)).filter(Boolean);
+}
 
 /**
- * Apply the deload and return a working undo, without touching the DOM. Kept
- * separate so the write can be tested without the undo bar.
- *
  * @param {any} program
- * @param {number} week next program week
- * @returns {null | { week: number, modifier: any, undo: () => boolean }}
+ * @param {number} week
+ * @param {{ activationId?: string|null, evidence?: any[] }} [options]
+ * @returns {null | any}
  */
-export function prepareBlockDeload(program, week) {
+export function buildLighterWeekPreview(program, week, { activationId = null, evidence = [] } = {}) {
   if (!program || !Number.isInteger(week) || week < 1) return null;
-  if (!program.weeklyVolModifiers || typeof program.weeklyVolModifiers !== 'object') {
-    ensureWeeklyMods(program);
-  }
-  const existing = program.weeklyVolModifiers?.[String(week)];
-  if (!existing) return null;
-  // A planned deload is already the decision: never halve it a second time.
-  if (isDeloadWeek(existing)) return null;
-
-  const snapshot = captureProgramDraft(program, `Deload week ${week}`);
-  const modifier = markWeekDeload(program, week);
+  const modifier = program.weeklyVolModifiers?.[String(week)];
   if (!modifier) return null;
+  if (isDeloadWeek(modifier)) return null;
+
+  const draft = { ...clone(modifier), intensityLabel: 'Deload week' };
+  const rows = [];
+  let changed = 0;
+  for (const dayKey of Object.keys(program.days || {})) {
+    for (const lift of liftsFor(program, dayKey)) {
+      const before = liftTarget(program.days[dayKey]?.desc, lift, modifier, {
+        program, week: String(week), dayKey,
+      });
+      const after = liftTarget(program.days[dayKey]?.desc, lift, draft, {
+        program, week: String(week), dayKey,
+      });
+      const beforeSets = Number(before?.sets);
+      const afterSets = Number(after?.sets);
+      if (!Number.isFinite(beforeSets) || !Number.isFinite(afterSets)) return null;
+      // A one-set prescription would grow to the floor of two; never offer it.
+      if (afterSets > beforeSets) return null;
+      if (afterSets < beforeSets) changed++;
+      rows.push({
+        dayKey,
+        dayTitle: program.days[dayKey]?.title || '',
+        lift,
+        before: beforeSets,
+        after: afterSets,
+        changed: afterSets < beforeSets,
+      });
+    }
+  }
+  if (!changed) return null;
   return {
+    programId: program.id,
+    activationId,
     week,
-    modifier,
-    undo: () => restoreProgramDraft(program, snapshot),
+    planName: program.name || '',
+    original: clone(modifier),
+    draft,
+    rows,
+    evidence: clone(evidence),
   };
 }
 
 /**
- * Apply + persist + offer Undo. Used by the app router; the caller owns the
- * analytics repaint because this module cannot import the screen (cycle).
+ * Re-resolve the preview against the current program and write ONLY the target
+ * modifier's label. Returns an undo handle or null when the preview is stale.
  *
  * @param {any} program
- * @param {number} week
- * @param {{ save?: () => void, rerender?: () => void }} [io]
- * @returns {boolean}
+ * @param {any} preview
+ * @returns {null | { week:number, undo:() => boolean }}
  */
-export function applyBlockDeload(program, week, { save, rerender } = {}) {
-  const result = prepareBlockDeload(program, week);
-  if (!result) return false;
-  save?.();
-  rerender?.();
-  showUndo(`Deload added to week ${week}`, () => {
-    result.undo();
-    save?.();
-    rerender?.();
-  }, () => {});
-  return true;
+export function applyLighterWeekPreview(program, preview) {
+  if (!program || !preview || program.id !== preview.programId) return null;
+  const key = String(preview.week);
+  const modifier = program.weeklyVolModifiers?.[key];
+  if (!modifier || !same(modifier, preview.original)) return null;
+  if (isDeloadWeek(modifier)) return null;
+
+  const draft = { ...clone(modifier), intensityLabel: 'Deload week' };
+  const current = [];
+  for (const dayKey of Object.keys(program.days || {})) {
+    for (const lift of liftsFor(program, dayKey)) {
+      const before = liftTarget(program.days[dayKey]?.desc, lift, modifier, {
+        program, week: key, dayKey,
+      });
+      const after = liftTarget(program.days[dayKey]?.desc, lift, draft, {
+        program, week: key, dayKey,
+      });
+      current.push({ dayKey, lift, before: Number(before?.sets), after: Number(after?.sets) });
+    }
+  }
+  if (!same(current, preview.rows.map(({ dayKey, lift, before, after }) => ({ dayKey, lift, before, after })))) {
+    return null;
+  }
+
+  const applied = { ...clone(modifier), intensityLabel: 'Deload week' };
+  modifier.intensityLabel = 'Deload week';
+  if (!same(modifier, applied)) return null;
+
+  return {
+    week: preview.week,
+    undo: () => {
+      const live = program.weeklyVolModifiers?.[key];
+      if (!same(live, applied)) return false;
+      Object.keys(live).forEach((field) => { delete live[field]; });
+      Object.assign(live, clone(preview.original));
+      return same(live, preview.original);
+    },
+  };
 }

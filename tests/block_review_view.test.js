@@ -103,20 +103,32 @@ test('not enough comparable workouts is one honest state', () => {
   assert.match(html, /Log the same lift in at least two workouts in each half to compare/);
 });
 
-test('the deload action keeps its existing conditions and gate', () => {
+test('the lighter-week action uses the evidence decision, never the old direct label', () => {
   const base = model();
-  const stalled = { ...base, deloadEligible: true, nextWeek: 6, nextWeekIsDeload: false };
-  const editable = blockReviewHTML(stalled, { unit: 'kg', deload: { editable: true }, programId: 'block_test', currentWeek: '5' });
-  assert.match(editable, /data-action="apply-block-deload" data-week="6"/);
-  assert.match(editable, /Deload week 6/);
-  assert.doesNotMatch(editable, /View this week’s plan/);
+  const lighter = { eligible: true, nextWeek: 6, summary: '2 lifts had lower estimates and repeated hard sets in recent workouts.' };
+  const editable = blockReviewHTML(base, {
+    unit: 'kg', deload: { editable: true }, programId: 'block_test', currentWeek: '5', lighter,
+  });
+  assert.match(editable, /data-action="open-lighter-week" data-week="6"/);
+  assert.match(editable, /Review a lighter week/);
+  assert.match(editable, /2 lifts had lower estimates/);
+  assert.doesNotMatch(editable, /data-action="apply-block-deload"|Deload week 6/);
 
-  const shared = blockReviewHTML(stalled, { unit: 'kg', deload: { editable: false } });
-  assert.match(shared, /Customize to deload/);
-  const already = blockReviewHTML({ ...stalled, nextWeekIsDeload: true }, { unit: 'kg', deload: { editable: true } });
-  assert.match(already, /Week 6 is already a deload/);
-  const notEligible = blockReviewHTML({ ...stalled, deloadEligible: false }, { unit: 'kg', deload: { editable: true }, programId: 'block_test', currentWeek: '5' });
+  const shared = blockReviewHTML(base, { unit: 'kg', deload: { editable: false }, programId: 'block_test', currentWeek: '5', lighter });
+  assert.match(shared, /A lighter week can be previewed on a personal plan/);
+  assert.match(shared, /View plan/);
+
+  const notEligible = blockReviewHTML(base, {
+    unit: 'kg', deload: { editable: true }, programId: 'block_test', currentWeek: '5',
+    lighter: { eligible: false, nextWeek: null, summary: '', lifts: [] },
+  });
   assert.match(notEligible, /View this week’s plan/);
+
+  const already = blockReviewHTML({ ...base, nextWeekIsDeload: true }, {
+    unit: 'kg', deload: { editable: true }, programId: 'block_test', currentWeek: '5',
+    lighter: { eligible: false, reason: 'already-deload', nextWeek: 6, summary: '', lifts: [] },
+  });
+  assert.match(already, /Week 6 is already a deload/);
 });
 
 test('a missing model renders nothing', () => {

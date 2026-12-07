@@ -41,8 +41,6 @@ import {
   getPersonalRating,
   isBookmarked,
   isProgramCompleted,
-  dismissDeloadSuggestion,
-  applyDeloadToCurrentWeek,
   saveNewCustomExerciseToLibrary,
 } from './state.js';
 import { confirmModal, multilineTextPromptModal, textPromptModal } from './ui/confirm-modal.js';
@@ -51,7 +49,7 @@ import { closeManagedModal, initModalStack, openManagedModal, requestCloseTopMod
 import { trackFocusVisibility, trackVisibleViewport } from './ui/visible-viewport.js';
 import { applyModuleVisibility } from './modules.js';
 
-import { initEngine, shouldSuggestDeload, paceSecondsPerKm } from './engine.js';
+import { initEngine, paceSecondsPerKm } from './engine.js';
 import { initHome, renderHome, openFastingDetail, answerCoachOnHome } from './home.js';
 import { computeDashboardModel } from './home/dashboard-model.js';
 import { scheduledDayForDate } from './schedule/week.js';
@@ -59,7 +57,13 @@ import { buildTrainLanding } from './train/train-landing.js';
 import { renderTrainLanding } from './train/view-train-landing.js';
 import { initAnalytics, renderAnalytics, saveThresholdPace, saveBodyweightGoal, setBodyweightRangeAction, setAnalyticsContext, shareScoreCard } from './analytics.js';
 import { openAllLiftsSheet } from './analytics/all-lifts-sheet.js';
-import { applyBlockDeload } from './analytics/block-deload.js';
+import { buildLighterWeekPreview, applyLighterWeekPreview } from './analytics/block-deload.js';
+import { buildBlockReview } from './analytics/block-review.js';
+import { evaluateLighterWeek, isTargetWeekTouched } from './analytics/lighter-week.js';
+import {
+  activeLighterWeekPreview, clearLighterWeekSheet, renderLighterWeekSheet,
+  renderLighterWeekUnavailable, setLighterWeekStatus,
+} from './analytics/views/view-lighter-week.js';
 import { backdatedNoon } from './workout/backdated-session.js';
 import { renderBlockReview } from './analytics/views/view-block-review.js';
 import { openRecordsSheet } from './analytics/records-sheet.js';
@@ -1669,6 +1673,121 @@ export function closeTodaySummaryModal() {
 }
 
 // ==========================================
+function closeLighterWeek() {
+  const sheet = document.getElementById('lighterWeekSheet');
+  document.getElementById('lighterWeekBackdrop')?.classList.remove('active');
+  sheet?.classList.remove('active');
+  if (sheet) closeManagedModal(sheet);
+  clearLighterWeekSheet();
+}
+
+function lighterWeekUnit() {
+  return appState.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg';
+}
+
+function buildCurrentLighterWeek(program) {
+  const model = buildBlockReview(appState, { program });
+  const lighter = evaluateLighterWeek(model, { program, state: appState });
+  const preview = lighter.eligible && program
+    ? buildLighterWeekPreview(program, lighter.nextWeek, {
+      activationId: appState.activeActivationId || null,
+      evidence: lighter.lifts,
+    })
+    : null;
+  return { lighter, preview };
+}
+
+/** Evidence identities and values are the preview's proof, not just the label. */
+function sameLighterEvidence(a, b) {
+  return JSON.stringify(a || []) === JSON.stringify(b || []);
+}
+
+function focusBlockReview() {
+  const host = document.getElementById('blockReviewContainer');
+  const title = host?.querySelector('.pg-block__title');
+  const target = title instanceof HTMLElement ? title : host;
+  if (target instanceof HTMLElement) {
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+  }
+}
+
+async function applyLighterWeek() {
+  const preview = activeLighterWeekPreview();
+  const program = getProgramById(appState.activeProgramId);
+  const button = /** @type {HTMLButtonElement|null} */ (document.getElementById('lighterWeekApply'));
+  if (!preview || !program || !button) return;
+  button.disabled = true;
+
+  // Re-resolve activation, target, evidence and every effective target. Any
+  // change since the sheet opened requires a new preview and a new tap.
+  const current = buildCurrentLighterWeek(program);
+  const stale = !current.preview
+    || current.preview.week !== preview.week
+    || preview.programId !== program.id
+    || (preview.activationId || null) !== (appState.activeActivationId || null)
+    || !sameLighterEvidence(current.preview.evidence, preview.evidence);
+  if (stale) {
+    if (current.preview) {
+      renderLighterWeekSheet(current.preview, { unit: lighterWeekUnit() });
+      setLighterWeekStatus('This week changed. Review the updated plan before applying.');
+    } else {
+      renderLighterWeekUnavailable();
+    }
+    return;
+  }
+
+  const applied = applyLighterWeekPreview(program, preview);
+  if (!applied) {
+    if (current.preview) {
+      renderLighterWeekSheet(current.preview, { unit: lighterWeekUnit() });
+      setLighterWeekStatus('This week changed. Review the updated plan before applying.');
+    } else {
+      renderLighterWeekUnavailable();
+    }
+    return;
+  }
+  const saved = await saveStateToLocalStorage(true);
+  if (!saved) {
+    applied.undo();
+    button.disabled = false;
+    setLighterWeekStatus('Couldn’t save the lighter week. Your plan is unchanged.');
+    return;
+  }
+  closeLighterWeek();
+  renderBlockReview(appState);
+  focusBlockReview();
+  showUndo(`Lighter week saved for week ${applied.week}.`, async () => {
+    if (appState.activeProgramId !== program.id
+      || (appState.activeActivationId || null) !== (preview.activationId || null)
+      || isTargetWeekTouched(appState, applied.week)) {
+      showToast('This week changed after saving. Review your plan to edit it.', true);
+      renderBlockReview(appState);
+      return;
+    }
+    const undone = applied.undo();
+    if (!undone) {
+      showToast('This week changed after saving. Review your plan to edit it.', true);
+      renderBlockReview(appState);
+      return;
+    }
+    const restored = await saveStateToLocalStorage(true);
+    if (!restored) {
+      // A failed Undo save must not leave the in-memory plan different from
+      // what is persisted: restore the applied label, then report honestly.
+      if (!applyLighterWeekPreview(program, preview)) {
+        const live = program.weeklyVolModifiers?.[String(preview.week)];
+        if (live && typeof live === 'object') live.intensityLabel = 'Deload week';
+      }
+      showToast('Couldn’t undo the lighter week. Your saved plan is unchanged.', true);
+      renderBlockReview(appState);
+      return;
+    }
+    renderBlockReview(appState);
+    focusBlockReview();
+  }, () => {});
+}
+
 // GLOBAL EVENT DELEGATION ROUTER
 // ==========================================
 document.addEventListener('click', (e) => {
@@ -1973,19 +2092,6 @@ document.addEventListener('click', (e) => {
   
   // Settings
   else if (action === 'open-settings') openSettings(target.getAttribute('data-page') || undefined, target.getAttribute('data-anchor') || '');
-  else if (action === 'apply-block-deload') {
-    // H5: the block review's one plan-changing action. Only a personal copy is
-    // offered the control; the plan snapshot + Undo come from the shared bar.
-    const week = parseInt(target.getAttribute('data-week'), 10);
-    const program = getProgramById(appState.activeProgramId);
-    const applied = applyBlockDeload(program, week, {
-      save: () => saveStateToLocalStorage(),
-      // Repaint the block only: a full analytics render re-enters Review on the
-      // Week tab and would hide the Month review the athlete just acted on.
-      rerender: () => renderBlockReview(appState),
-    });
-    if (!applied) showToast('That week could not be changed.', true);
-  }
   else if (action === 'open-settings-profile') openSettings('profile');
   else if (action === 'back-to-settings') backToSettings();
   else if (action === 'close-settings') closeSettings();
@@ -2095,17 +2201,24 @@ else if (action === 'export-bodyweight-csv') triggerBodyweightCSVExport();
     handleProfileAction(action, target);
   else if (action === 'pick-avatar')              openAvatarPicker();
 
-  // Deload week
-  else if (action === 'close-deload-modal') {
-    dismissDeloadSuggestion();
-    renderHome();
+  // TI4 — one lighter-week preview; only the router writes.
+  else if (action === 'open-lighter-week') {
+    const program = getProgramById(appState.activeProgramId);
+    const { preview } = buildCurrentLighterWeek(program);
+    if (!preview) {
+      showToast('This week is no longer available to change.', true);
+      return;
+    }
+    const sheet = document.getElementById('lighterWeekSheet');
+    const backdrop = document.getElementById('lighterWeekBackdrop');
+    if (!sheet) return;
+    renderLighterWeekSheet(preview, { unit: lighterWeekUnit() });
+    sheet.classList.add('active');
+    backdrop?.classList.add('active');
+    openManagedModal(sheet, { initialFocus: '.sheet-close-btn' });
   }
-  else if (action === 'execute-deload-week') {
-    applyDeloadToCurrentWeek();
-    renderHome();
-    try { renderWorkout(); } catch (err) { console.warn(err); }
-    showToast('Deload applied — working sets reduced for this week.');
-  }
+  else if (action === 'close-lighter-week') closeLighterWeek();
+  else if (action === 'apply-lighter-week') applyLighterWeek();
 
   // Analytics
   else if (action === 'open-bw-sheet') openBodyweightSheet();
