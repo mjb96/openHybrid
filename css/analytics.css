@@ -2224,3 +2224,96 @@ html[data-theme="light"] .ph-card__say { color: var(--text-secondary); }
 .lw-row { margin: 2px 0; color: var(--text-2); font-size: .78rem; line-height: 1.45; overflow-wrap: anywhere; }
 .lw-status { min-height: 1.2em; margin: 8px 0 0; color: var(--warning); font-size: .76rem; }
 .lw-change-note { color: var(--text); font-weight: 700; }
+
+/* TI5 — bodyweight trend and dated strength evidence in one flat section. */
+.bw-context {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.bw-context__title {
+  margin: 0 0 3px;
+  color: var(--text);
+  font-size: .9rem;
+  font-weight: 850;
+}
+.bw-context__range {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: .7rem;
+  font-weight: 700;
+}
+.bw-context__note {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: .72rem;
+  line-height: 1.45;
+}
+.bw-strength-row {
+  padding: 10px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.bw-strength-row:first-of-type { border-top: 0; }
+.bw-strength__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.bw-strength__head strong {
+  color: var(--text);
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+.bw-strength__value {
+  color: var(--text-secondary);
+  font-size: .76rem;
+  line-height: 1.45;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.bw-strength__details { margin-top: 2px; }
+.bw-strength__details summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent-text);
+  font-size: .74rem;
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+}
+.bw-strength__details summary::-webkit-details-marker { display: none; }
+.bw-strength__details summary::before { content: '▸'; margin-right: 6px; font-size: .68rem; }
+.bw-strength__details[open] summary::before { content: '▾'; }
+.bw-strength__halves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 16px;
+  padding-bottom: 4px;
+}
+.bw-strength__link {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+  min-height: 44px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: .72rem;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.bw-strength__link span:last-child { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
+.bw-context .bw-summary__row { flex-wrap: wrap; }
+@media (max-width: 420px) {
+  .bw-strength__halves { grid-template-columns: 1fr; }
+  .bw-strength__value { text-align: left; }
+}

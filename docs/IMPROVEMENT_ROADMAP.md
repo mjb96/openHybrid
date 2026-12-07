@@ -84,8 +84,8 @@ work.
 | TI1 | [Explain the next-session target](design/ti1-explain-next-session-target.md) | **DELIVERED** `49f53f9`; release 1.0.1541; production verified. |
 | TI2 | [One coaching action from recent training](design/ti2-one-coaching-action.md) | **DELIVERED** `6e648d6`; release 1.0.1543; production verified. |
 | TI3 | [Programme block review](design/ti3-programme-block-review.md) | **DELIVERED** `0ce4d1e`; production verified. Residual 7px whole-page overflow at 320/200% is assigned to Cycle 3. |
-| TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) | **IN REVIEW** on `codex/ti4-lighter-week`; awaiting exact-head approval. |
-| TI5 | [Bodyweight alongside strength](design/ti5-bodyweight-strength-context.md) | Proposed. |
+| TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) | **DELIVERED** `a8c0933`; production verified. No signed build/tag. |
+| TI5 | [Bodyweight alongside strength](design/ti5-bodyweight-strength-context.md) | **IN REVIEW** on `codex/ti5-bodyweight-strength`; awaiting exact-head approval. |
 
 TI1 evidence: the scoped decision owner in `js/engine.js` requires an explicit
 finished lifecycle, the complete matching row count, uniform weighted load and
@@ -2535,6 +2535,16 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
+- **2026-12-08 — TI5 implemented: bodyweight alongside strength awaiting exact-head approval.**
+  - On `codex/ti5-bodyweight-strength` from `a8c0933`, the existing Weight trend gains a flat **Bodyweight and strength** section for the same 21-day window. The shared fitted rate, weigh-in count, up to two dated comparable-lift rows, exact History links and insufficient/error states are owned by `js/analytics/bodyweight-strength.js`; bodyweight, e1RM, history and date owners are reused.
+  - Strength evidence requires explicit finishes, the current activation or routine-provenanced one-offs, matching weekday/prescription/basis, and at least three dates across both halves. No schema, goal/programme write or causal/body-composition claim; no signed build or tag.
+  - Local evidence: `npm run verify` 3,546 Node tests; `npm run preflight` 67/67 in 664.6 s (two bounded retries). The bodyweight browser check covers the shared window, History link/Back focus, edit/delete refresh, light and 320/200% layout, no writes and no overflow within the bodyweight view.
+
+- **2026-12-08 — TI4 delivered: review a lighter week merged and production-verified.**
+  - PR [#494](https://github.com/mjb96/openHybrid/pull/494) squash-merged as `a8c0933` from approved head `11ffdc7`; the merged tree matches the approved tree (`587df0c8…`). The independent review corrections are included: real nested target-week protection, attributable planned/full-set occurrences, shared effort validation, independent TI4 cohort selection with TI3 display selection untouched, and explicit finishes for TI4 evidence while TI3 keeps its inferred-completion reporting.
+  - Exact-head CI run [47923972471](https://github.com/mjb96/openHybrid/actions/runs/47923972471) passed all browser shards, Android, web static, Required verification and CodeQL. Local `npm run verify` 3,535 tests; `npm run preflight` 67/67 in 597.4 s (two bounded retries).
+  - Post-merge security run [47927033186](https://github.com/mjb96/openHybrid/actions/runs/47927033186) passed. Production serves the merged `sw.js` (`openhybrid-v122-hf6dc282988d7`) and key module/CSS/index bytes. No signed Android build, tag or GitHub Release; highest distributed versionCode remains **1547**. G5 physical Android remains **NOT RUN**. TI3's 7px whole-page 320/200% residual remains assigned to Cycle 3.
+
 - **2026-12-08 — TI4 implemented: review a lighter week awaiting exact-head approval.**
   - On `codex/ti4-lighter-week` from `0ce4d1e`, Block Review now offers an evidence-gated **Review a lighter week** preview. Eligibility uses the four completed calendar weeks, six distinct finished activities across three weeks, 75% logged coverage, latest-four lift cohorts with a 14–27 day span, a 5% (minimum 1 kg) decline, repeated ≤1 RIR evidence and at least two lifts. The target is the upcoming `currentWeek + 1`, untouched, on the current personal activation.
   - Apply re-resolves the activation, evidence and every effective target, writes only the target modifier's `intensityLabel`, and offers exact Undo. The Home advisory deload card and the warning's direct current-week mutation are retired; the warning evidence/dismiss and the editor's manual deload remain. No schema key, history mutation, signed build or tag.
