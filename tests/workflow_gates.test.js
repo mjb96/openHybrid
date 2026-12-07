@@ -54,18 +54,49 @@ test('failure injection: a skipped browser installation/report/check is rejected
   assert.match(validateWorkflowSources(noAttempt).join('\n'), /attempt-scoped filename/);
 });
 
+test('failure injection: duplicate branch verification or an uncancelled PR run is rejected', () => {
+  const withPush = { ...sources, verify: sources.verify
+    .replace('  pull_request:\n', '  pull_request:\n  push:\n    branches: [main]\n') };
+  assert.match(validateWorkflowSources(withPush).join('\n'), /branch pushes/);
+
+  const noCancel = { ...sources, verify: sources.verify
+    .replace("  cancel-in-progress: ${{ github.event_name == 'pull_request' }}", '  cancel-in-progress: false') };
+  assert.match(validateWorkflowSources(noCancel).join('\n'), /cancel superseded pull-request runs/);
+});
+
+test('failure injection: the classifier and its docs-only conditions are required', () => {
+  const noClassifier = { ...sources, verify: sources.verify
+    .replace('node scripts/classify-changes.mjs', 'echo skipped') };
+  assert.match(validateWorkflowSources(noClassifier).join('\n'), /canonical change-classification/);
+
+  const noDocsCondition = { ...sources, verify: sources.verify
+    .replace("if: always() && (needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true')", 'if: always()') };
+  assert.match(validateWorkflowSources(noDocsCondition).join('\n'), /proven docs-only/);
+
+  const noAndroidNeeds = { ...sources, verify: sources.verify
+    .replace('  android:\n    name: Android verification\n    needs: [classify]', '  android:\n    name: Android verification') };
+  assert.match(validateWorkflowSources(noAndroidNeeds).join('\n'), /Android verification must depend on the classifier/);
+});
+
 test('failure injection: the three-shard matrix and its aggregate gate are required', () => {
   const noShards = { ...sources, verify: sources.verify.replace('shard: [1, 2, 3]', 'shard: [1]') };
   assert.match(validateWorkflowSources(noShards).join('\n'), /three shards/);
 
-  const noNeeds = { ...sources, verify: sources.verify.replace('needs: [web-static, browser]', 'needs: web-static') };
-  assert.match(validateWorkflowSources(noNeeds).join('\n'), /must aggregate static and browser/);
+  const noNeeds = { ...sources, verify: sources.verify
+    .replace('needs: [classify, web-static, browser, android]', 'needs: [web-static, browser]') };
+  assert.match(validateWorkflowSources(noNeeds).join('\n'), /include every suite/);
 
-  const noAlways = { ...sources, verify: sources.verify.replace('    if: always()\n    needs: [web-static, browser]', '    needs: [web-static, browser]') };
+  const noAlways = { ...sources, verify: sources.verify
+    .replace('    if: always()\n    needs: [classify, web-static, browser, android]', '    needs: [classify, web-static, browser, android]') };
   assert.match(validateWorkflowSources(noAlways).join('\n'), /even when a dependency fails/);
 
-  const noReportCheck = { ...sources, verify: sources.verify.replace('run: npm run browser:reports', 'run: echo skipped') };
-  assert.match(validateWorkflowSources(noReportCheck).join('\n'), /ran exactly once/);
+  const noPolicy = { ...sources, verify: sources.verify
+    .replace('run: node scripts/verify-required-results.mjs', 'run: echo skipped') };
+  assert.match(validateWorkflowSources(noPolicy).join('\n'), /fail-closed required-results policy/);
+
+  const noPrHead = { ...sources, verify: sources.verify
+    .replace('          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n        run: node scripts/verify-required-results.mjs', '        run: node scripts/verify-required-results.mjs') };
+  assert.match(validateWorkflowSources(noPrHead).join('\n'), /exact PR head/);
 });
 
 test('failure injection: a missing Android test, lint, or APK task is rejected', () => {

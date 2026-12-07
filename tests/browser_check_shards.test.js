@@ -105,6 +105,7 @@ function passingReports() {
       runId: process.env.GITHUB_RUN_ID || 'run-1',
       runAttempt: 1,
       headSha: process.env.GITHUB_SHA || 'sha-1',
+      prHeadSha: null,
       workflow: 'verify',
     },
   }));
@@ -267,11 +268,25 @@ test('a report carries run, attempt, head and inventory provenance', () => {
     elapsedSeconds: 1,
     concurrency: 3,
     retries: 1,
-    provenance: { runId: 'run-9', runAttempt: 4, headSha: 'sha-9', workflow: 'verify' },
+    provenance: { runId: 'run-9', runAttempt: 4, headSha: 'sha-9', prHeadSha: 'pr-9', workflow: 'verify' },
   });
   assert.equal(report.runId, 'run-9');
   assert.equal(report.runAttempt, 4);
   assert.equal(report.headSha, 'sha-9');
+  assert.equal(report.prHeadSha, 'pr-9');
   assert.equal(report.workflow, 'verify');
   assert.match(report.inventoryHash, /^fnv1a-/);
+});
+
+test('a report from a different PR head is refused', () => {
+  const reports = passingReports();
+  for (const report of reports) report.prHeadSha = 'pr-head';
+  reports[0].prHeadSha = 'pr-old';
+  const errors = validateBrowserShardReports(reports, { prHeadSha: 'pr-head' }).errors.join('\n');
+  assert.match(errors, /report PR head pr-old does not match pr-head/);
+
+  const matching = passingReports();
+  for (const report of matching) report.prHeadSha = 'pr-head';
+  assert.deepEqual(validateBrowserShardReports(matching, { prHeadSha: 'pr-head' }).errors, []);
+  assert.deepEqual(validateBrowserShardReports(matching, { prHeadSha: null }).errors, []);
 });

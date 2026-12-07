@@ -38,6 +38,7 @@ export const BROWSER_REPORT_VERSION = 2;
  * @property {string|null} runId
  * @property {number|null} runAttempt
  * @property {string|null} headSha
+ * @property {string|null} prHeadSha
  * @property {string|null} workflow
  * @property {string} startedAt
  * @property {number} elapsedSeconds
@@ -50,7 +51,7 @@ export const BROWSER_REPORT_VERSION = 2;
  * @param {{shard:{index:number,total:number}|null, results:BrowserCheckResult[],
  *   inventoryTotal?:number, inventoryHash?:string, startedAt:string, elapsedSeconds:number,
  *   concurrency:number, retries:number,
- *   provenance?:{runId?:string|null,runAttempt?:number|null,headSha?:string|null,workflow?:string|null}}} input
+ *   provenance?:{runId?:string|null,runAttempt?:number|null,headSha?:string|null,prHeadSha?:string|null,workflow?:string|null}}} input
  * @returns {BrowserShardReport}
  */
 export function buildBrowserCheckReport(input) {
@@ -65,6 +66,7 @@ export function buildBrowserCheckReport(input) {
     runAttempt: Number.isInteger(provenance.runAttempt) && Number(provenance.runAttempt) > 0
       ? Number(provenance.runAttempt) : null,
     headSha: provenance.headSha == null ? null : String(provenance.headSha),
+    prHeadSha: provenance.prHeadSha == null ? null : String(provenance.prHeadSha),
     workflow: provenance.workflow == null ? null : String(provenance.workflow),
     startedAt: input.startedAt,
     elapsedSeconds: Number(input.elapsedSeconds),
@@ -157,8 +159,8 @@ export function selectLatestShardReports(reports, { currentAttempt = null } = {}
  *
  * @param {ReadonlyArray<unknown>} reports
  * @param {{inventory?:ReadonlyArray<{script:string}>, expectedShards?:number,
- *   runId?:string|null, headSha?:string|null, currentAttempt?:number|null,
- *   inventoryHash?:string}} [options]
+ *   runId?:string|null, headSha?:string|null, prHeadSha?:string|null,
+ *   currentAttempt?:number|null, inventoryHash?:string}} [options]
  * @returns {{errors:string[], totalSeconds:number, shardSeconds:Array<{index:number,seconds:number,checks:number,attempt:number|null}>}}
  */
 export function validateBrowserShardReports(reports, options = {}) {
@@ -167,6 +169,9 @@ export function validateBrowserShardReports(reports, options = {}) {
   const expectedHash = options.inventoryHash ?? browserInventoryFingerprint(inventory, expectedShards);
   const runId = options.runId ?? process.env.GITHUB_RUN_ID ?? null;
   const headSha = options.headSha ?? process.env.GITHUB_SHA ?? null;
+  const prHeadSha = Object.prototype.hasOwnProperty.call(options, 'prHeadSha')
+    ? options.prHeadSha
+    : (process.env.OPENHYBRID_PR_HEAD_SHA ?? null);
   const currentAttempt = Object.prototype.hasOwnProperty.call(options, 'currentAttempt')
     ? options.currentAttempt
     : (Number.parseInt(process.env.GITHUB_RUN_ATTEMPT || '', 10) || null);
@@ -199,6 +204,12 @@ export function validateBrowserShardReports(reports, options = {}) {
     }
     if (headSha && report.headSha !== headSha) {
       errors.push(`report head ${String(report.headSha)} does not match ${headSha}`);
+    }
+    // The checked-out commit of a pull_request run is the merge commit, so the
+    // report also names the PR head the owner approved. Without this an
+    // artifact from an older head could satisfy run/attempt provenance.
+    if (prHeadSha && report.prHeadSha !== prHeadSha) {
+      errors.push(`report PR head ${String(report.prHeadSha)} does not match ${prHeadSha}`);
     }
 
     const shard = asReport(report.shard);

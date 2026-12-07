@@ -67,3 +67,11 @@ test('a private repository retains a failing security gate without uploading its
   assert.match(workflow, /--error/);
   assert.doesNotMatch(workflow, /continue-on-error:\s*true/);
 });
+
+test('security scanning keeps its PR/main/schedule gates and cancels superseded PR runs', () => {
+  const workflow = read('.github/workflows/codeql.yml');
+  assert.match(workflow, /pull_request:/);
+  assert.match(workflow, /branches:\s*\[main\]/);
+  assert.match(workflow, /schedule:/);
+  assert.match(workflow, /cancel-in-progress:\s*\$\{\{\s*github\.event_name == 'pull_request'\s*\}\}/);
+});

@@ -1366,19 +1366,35 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   (`tests/supply_chain_and_cache.test.js`); explicitly listed slow browser checks
   get a measured 240–300 s ceiling via `BROWSER_CHECK_TIMEOUT_SECONDS` while the default stays
   180 s. The browser shard has a bounded 30-minute job cap including setup.
-  Browser reports are scoped to `run_id`, `run_attempt`, head SHA and the exact
-  inventory fingerprint. The aggregate selects the latest attempt for each
-  shard, so a partial rerun cannot validate a stale artifact and a newer failed
-  attempt cannot be hidden by an older pass; in CI a report without a positive
-  integer attempt is refused, while a legitimate partial rerun may mix attempts.
-  Each browser check is a detached process group; timeouts, crashes, and
-  SIGINT/SIGTERM signal the group, then sweep the exact
+  The full suite runs ONCE per pull-request head; branch pushes do not start a
+  second copy, and `concurrency` cancels a superseded PR run (release and manual
+  runs never cancel). The single `Required verification` aggregate depends on
+  static, browser and Android. It recomputes the documentation-only
+  classification from the exact base/head diff instead of trusting the
+  classifier job; browser and Android may be skipped only when the classifier
+  succeeded, agreed, and static passed. Missing, failed, cancelled, stale or
+  misclassified evidence therefore fails closed. Full runs validate every shard
+  report's run id, attempt, checked-out head, PR head and inventory fingerprint;
+  a report without a positive integer attempt is refused, while a partial rerun
+  may legitimately mix attempts. Each browser check is a detached process group;
+  timeouts, crashes, and SIGINT/SIGTERM signal the group, then sweep the exact
   `OPENHYBRID_BROWSER_TOKEN=<token>` assignment from the child environment
   because Playwright's Chromium leads its own session (`pgid == pid`) and the
   group signal alone cannot reach it. Matching the full assignment leaves other
   attempts and unrelated processes alone. This stops Chromium leaking into the
   retry or later runs. A timeout is retried at most once by default; a
   non-timeout assertion failure is never retried.
+- Agent workflow and local gates: routine work runs `npm run verify` plus the
+  browser checks covering the changed surfaces; the full `npm run preflight` is
+  mandatory for high-risk changes (storage/schema/migrations, offline/PWA/
+  service-worker/precache, verification or CI infrastructure, shared UI/
+  navigation/theme, Android/release/signing, dependency/toolchain). The
+  exact-head PR run remains the authoritative full suite. The permanent
+  nine-step workflow is in `AGENTS.md`.
+- CI caching: `actions/setup-node` restores the npm lockfile cache and Gradle
+  setup caching is retained. Chromium installation is deliberately not cached:
+  it measured ~21 s per shard, so a cache restore keyed to the lockfile adds
+  comparable time and a stale-cache failure mode for no measured gain.
 - Imported activities: FIT files are dated from the activity's own start
   (`sessionStartTs`, `js/garmin.js`) — a session `timestamp` is the END of the activity,
   so the duration is subtracted. That timestamp is persisted as `startTs` and is the

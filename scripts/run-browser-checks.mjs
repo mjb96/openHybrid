@@ -221,6 +221,7 @@ if (reportPath) {
       runId: process.env.GITHUB_RUN_ID || null,
       runAttempt: Number.parseInt(process.env.GITHUB_RUN_ATTEMPT || '', 10) || null,
       headSha: process.env.GITHUB_SHA || null,
+      prHeadSha: process.env.OPENHYBRID_PR_HEAD_SHA || null,
       workflow: process.env.GITHUB_WORKFLOW || null,
     },
     startedAt: new Date(startedAt).toISOString(),

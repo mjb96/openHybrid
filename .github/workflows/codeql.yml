@@ -13,6 +13,12 @@ permissions:
   actions: read # the analyzer reads its workflow run for status/telemetry
   security-events: write
 
+# A newer push to the same PR cancels the superseded security run; the latest
+# head is authoritative. Main-branch and scheduled scans never cancel.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   analyze:
     name: Analyze JavaScript

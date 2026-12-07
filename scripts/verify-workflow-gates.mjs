@@ -40,6 +40,30 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
     errors.push('Playwright must be an exact pinned dev dependency');
   }
   requireText(errors, verify, /^\s+workflow_call:\s*$/m, 'verify.yml must be reusable via workflow_call');
+  requireText(errors, verify, /^\s+pull_request:\s*$/m, 'verify.yml must run on pull requests');
+  requireText(errors, verify, /^\s+workflow_dispatch:\s*$/m, 'verify.yml must remain manually runnable');
+
+  // The PR run is the ONE authoritative full verification. A branch push must
+  // not start a second full suite, and a newer push must cancel the superseded
+  // PR run so a stale run cannot remain the latest evidence.
+  const onBlock = /^on:\n([\s\S]*?)\npermissions:/m.exec(verify)?.[1] || '';
+  if (/^\s+push:/m.test(onBlock)) {
+    errors.push('verify.yml must not run the full suite on branch pushes; the exact-head PR run is authoritative');
+  }
+  requireText(errors, verify, /^concurrency:\n\s+group:\s*\$\{\{\s*github\.workflow\s*\}\}/m,
+    'verify.yml must group runs per PR/ref');
+  requireText(errors, verify, /cancel-in-progress:\s*\$\{\{\s*github\.event_name == 'pull_request'\s*\}\}/,
+    'verify.yml must cancel superseded pull-request runs only');
+
+  // Documentation-only classification is advisory and fail-closed. The
+  // aggregate job recomputes it independently.
+  const classify = jobBlock(verify, 'classify');
+  requireText(errors, classify, /if:\s*github\.event_name == 'pull_request'/,
+    'the classifier must run only for pull requests');
+  requireText(errors, classify, /fetch-depth:\s*0/, 'the classifier must fetch the exact PR history');
+  requireText(errors, classify, /scripts\/classify-changes\.mjs/,
+    'the classifier must use the canonical change-classification script');
+  requireText(errors, classify, /docs_only=\$\{?docs_only\}?/, 'the classifier must expose docs_only');
 
   // Static verification runs once, without Chromium. It must keep every JS gate
   // `npm run verify` owns, including type, precache, workflow and unit tests.
@@ -62,25 +86,38 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
   requireText(errors, browser, /browser-reports\/shard-\$\{SHARD\}-attempt-\$\{RUN_ATTEMPT\}\.json/,
     'browser reports must use an attempt-scoped filename');
 
-  // ONE aggregate check. It downloads every report and validates them against
-  // the authoritative inventory before it can pass.
-  const web = jobBlock(verify, 'web');
-  requireText(errors, web, /name:\s*Web verification\s*$/m, 'the aggregate job must be named Web verification');
-  requireText(errors, web, /if:\s*always\(\)\s*\n\s*needs:\s*\[web-static,\s*browser\]/,
-    'the aggregate job must run even when a dependency fails');
-  requireText(errors, web, /needs:\s*\[web-static,\s*browser\]/, 'Web verification must aggregate static and browser checks');
-  requireText(errors, web, /actions\/download-artifact@/, 'the aggregate job must download every shard report');
-  requireText(errors, web, /npm run browser:reports/, 'the aggregate job must verify every check ran exactly once');
-  requireText(errors, web, /browser-reports\/shard-\*-attempt-\*\.json/,
-    'the aggregate must read every attempt-scoped shard report');
-  requireText(errors, web, /needs\.web-static\.result != 'success' \|\| needs\.browser\.result != 'success'/,
-    'the aggregate job must fail when either dependency does not pass');
-
+  // Browser and Android are skipped ONLY for a successfully classified
+  // documentation-only PR. Any other state, including a failed classifier,
+  // runs the full suite.
+  const browserCondition = /if:\s*always\(\)\s*&&\s*\(needs\.classify\.result != 'success' \|\| needs\.classify\.outputs\.docs_only != 'true'\)/;
+  requireText(errors, browser, /needs:\s*\[classify\]/, 'browser checks must depend on the classifier');
+  requireText(errors, browser, browserCondition, 'browser checks must run unless the PR is proven docs-only');
+  requireText(errors, browser, /OPENHYBRID_PR_HEAD_SHA:/, 'browser reports must carry the PR head SHA');
   const android = jobBlock(verify, 'android');
+  requireText(errors, android, /needs:\s*\[classify\]/, 'Android verification must depend on the classifier');
+  requireText(errors, android, browserCondition, 'Android verification must run unless the PR is proven docs-only');
   requireText(errors, android, /run:\s*npm ci\b/, 'Android verification must install locked web dependencies');
   requireText(errors, android, /testDebugUnitTest/, 'Android verification must run JVM tests');
   requireText(errors, android, /lintDebug/, 'Android verification must run lint');
   requireText(errors, android, /assembleDebug/, 'Android verification must assemble a debug APK');
+
+  // ONE authoritative aggregate. It recomputes the classification, applies the
+  // fail-closed policy and validates every browser report on a full run.
+  const required = jobBlock(verify, 'required');
+  requireText(errors, required, /name:\s*Required verification\s*$/m, 'the aggregate job must be named Required verification');
+  requireText(errors, required, /if:\s*always\(\)\s*\n\s*needs:\s*\[classify,\s*web-static,\s*browser,\s*android\]/,
+    'the aggregate must run even when a dependency fails and include every suite');
+  requireText(errors, required, /fetch-depth:\s*0/, 'the aggregate must recompute the classification from full history');
+  requireText(errors, required, /actions\/download-artifact@/, 'the aggregate job must download every shard report');
+  requireText(errors, required, browserCondition, 'the aggregate must not require report artifacts for a proven docs-only run');
+  requireText(errors, required, /scripts\/verify-required-results\.mjs/,
+    'the aggregate must run the fail-closed required-results policy');
+  for (const result of ['CLASSIFY_RESULT', 'STATIC_RESULT', 'BROWSER_RESULT', 'ANDROID_RESULT']) {
+    requireText(errors, required, new RegExp(`${result}:`), `the aggregate must consume ${result}`);
+  }
+  requireText(errors, required, /PR_HEAD_SHA:/, 'the aggregate must bind the result to the exact PR head');
+  requireText(errors, required, /browser-reports\/shard-\*-attempt-\*\.json/,
+    'the aggregate must read every attempt-scoped shard report');
 
   const releaseVerify = jobBlock(release, 'verify');
   const build = jobBlock(release, 'build');
@@ -111,7 +148,7 @@ function main() {
     console.error('Workflow gate verification failed:\n- ' + errors.join('\n- '));
     process.exit(1);
   }
-  console.log('Workflow gates verified: sharded browser checks aggregate once, Android and signed releases require verification.');
+  console.log('Workflow gates verified: one exact-head PR run, fail-closed docs-only classification, all browser shards, Android and signed releases require verification.');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();
