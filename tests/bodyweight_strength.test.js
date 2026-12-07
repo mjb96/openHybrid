@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBodyweightModel, weightRate } from '../js/metrics/bodyweight.js';
 import { buildBodyweightStrengthContext, isSmallBodyweightChange } from '../js/analytics/bodyweight-strength.js';
+import { comparableWeightedSet } from '../js/strength/e1rm.js';
 import { bodyweightStrengthHTML } from '../js/analytics/views/view-bodyweight.js';
 
 const NOW = Date.parse('2026-11-19T12:00:00');
@@ -158,11 +159,13 @@ test('activation, plan and explicit-finish mismatches are excluded', () => {
   assert.equal(context.rows.some((row) => row.exercise === 'Barbell Bench Press'), false);
 });
 
-test('a different equipment profile is not joined', () => {
+test('an incompatible or unverifiable equipment profile is not joined', () => {
   const weeks = baseWeeks();
-  weeks[0][1].equipmentProfileId = 'gym';
+  for (const [key, value] of weeks) {
+    if (['1', '2', '3'].includes(key)) value.equipmentProfileId = 'gym';
+  }
   const state = stateWith(weeks);
-  state.settings.activeEquipmentProfileId = 'home';
+  state.settings.activeEquipmentProfileId = null;
   const model = buildBodyweightModel(state, { now: NOW });
   const context = buildBodyweightStrengthContext(state, { rate: model.rate, program: PROGRAM });
   assert.equal(context.rows.some((row) => row.exercise === 'Barbell Bench Press'), false);
@@ -219,4 +222,106 @@ test('inferred legacy finishes do not supply strength context', () => {
   const model = buildBodyweightModel(state, { now: NOW });
   const context = buildBodyweightStrengthContext(state, { rate: model.rate, program: PROGRAM });
   assert.equal(context.rows.length, 0);
+});
+
+
+test('the shared comparable set contract rejects malformed, timed and high-rep sets', () => {
+  assert.ok(comparableWeightedSet('Bench Press', { w: '100', r: '5', tr: 5, c: true }));
+  assert.ok(comparableWeightedSet('Bench Press', { w: 100, r: 5, tr: 5, c: true }));
+  assert.equal(comparableWeightedSet('Bench Press', { w: '100kg', r: '5', tr: 5, c: true }), null);
+  assert.equal(comparableWeightedSet('Bench Press', { w: '100', r: '5.5', tr: 5, c: true }), null);
+  assert.equal(comparableWeightedSet('Bench Press', { w: '100', r: '5', tr: 5.5, c: true }), null);
+  assert.equal(comparableWeightedSet('Bench Press', { w: '100', r: '5', tr: 0, c: true }), null);
+  assert.equal(comparableWeightedSet('Bench Press', { w: '100', r: '13', tr: 13, c: true }), null);
+  assert.equal(comparableWeightedSet('Bench Press', { w: '100', r: '5', tr: 5, c: true, role: 'repmax' }), null);
+  assert.equal(comparableWeightedSet('Bench Press', { mode: 'time', sec: '30', c: true }), null);
+  assert.equal(comparableWeightedSet('Bench Press', { w: '100', r: '5', tr: 5, c: true, bw: true }), null);
+});
+
+test('a high-rep set does not erase otherwise valid occurrence evidence', () => {
+  const weeks = baseWeeks();
+  weeks[0][1].lifts.mon['Bench Press'].push({ w: '60', r: '15', tr: 15, c: true });
+  const state = stateWith(weeks);
+  const model = buildBodyweightModel(state, { now: NOW });
+  const context = buildBodyweightStrengthContext(state, { rate: model.rate, program: PROGRAM });
+  assert.equal(context.rows.some((row) => row.exercise === 'Barbell Bench Press'), true);
+});
+
+test('the latest unambiguous same-day occurrence wins, not the highest estimate', () => {
+  const weeks = baseWeeks();
+  weeks[1][1].gymStats = { mon: { startedAt: 1000 } };
+  const duplicate = week({ key: 'dup', day: 'mon', date: '2026-11-09', lift: 'Bench Press', weight: 90 });
+  duplicate[1].gymStats = { mon: { startedAt: 2000 } };
+  weeks.push(duplicate);
+  const state = stateWith(weeks);
+  const model = buildBodyweightModel(state, { now: NOW });
+  const context = buildBodyweightStrengthContext(state, { rate: model.rate, program: PROGRAM });
+  const bench = context.rows.find((row) => row.exercise === 'Barbell Bench Press');
+  const chosen = bench.dates.find((entry) => entry.date === '2026-11-09');
+  assert.ok(chosen.e1rm < 110, `the later low estimate wins (${chosen.e1rm})`);
+});
+
+test('ambiguous timestamps and mixed prescription evidence drop the occurrence', () => {
+  const ambiguousWeeks = baseWeeks();
+  const ambiguousDup = week({ key: 'dup', day: 'mon', date: '2026-11-09', lift: 'Bench Press', weight: 90 });
+  ambiguousWeeks.push(ambiguousDup);
+  const ambiguousState = stateWith(ambiguousWeeks);
+  const ambiguousModel = buildBodyweightModel(ambiguousState, { now: NOW });
+  const ambiguous = buildBodyweightStrengthContext(ambiguousState, { rate: ambiguousModel.rate, program: PROGRAM });
+  assert.equal(ambiguous.rows.some((row) => row.exercise === 'Barbell Bench Press'), false);
+
+  const mixedWeeks = baseWeeks();
+  mixedWeeks[0][1].lifts.mon['Bench Press'][1] = { w: '100', r: '8', tr: 8, c: true };
+  const mixedState = stateWith(mixedWeeks);
+  const mixedModel = buildBodyweightModel(mixedState, { now: NOW });
+  const mixed = buildBodyweightStrengthContext(mixedState, { rate: mixedModel.rate, program: PROGRAM });
+  assert.equal(mixed.rows.some((row) => row.exercise === 'Barbell Bench Press'), false);
+});
+
+test('null activation identities and malformed finish snapshots cannot supply programme evidence', () => {
+  const nullActivation = stateWith(baseWeeks(), { activeActivationId: null });
+  const nullModel = buildBodyweightModel(nullActivation, { now: NOW });
+  assert.equal(buildBodyweightStrengthContext(nullActivation, { rate: nullModel.rate, program: PROGRAM }).rows.length, 0);
+
+  const malformed = baseWeeks();
+  for (const [, value] of malformed) {
+    value.sessionStatus = {};
+    value.sessionSummary = { ...value.sessionSummary, ...Object.fromEntries(Object.keys(value.sessionSummary).map((day) => [day, { finishedAt: value.sessionSummary[day].finishedAt, plannedSets: 0, completedSets: 3 }])) };
+  }
+  const malformedState = stateWith(malformed);
+  const malformedModel = buildBodyweightModel(malformedState, { now: NOW });
+  assert.equal(buildBodyweightStrengthContext(malformedState, { rate: malformedModel.rate, program: PROGRAM }).rows.length, 0);
+});
+
+test('ambiguous activity sources are shown as unavailable, not linked', () => {
+  const oneOff = (key, date) => week({
+    key, day: 'mon', date, lift: 'Bench Press', weight: 90,
+    oneOff: { sessionId: key === 'o2' ? 'str_same' : 'str_unique', sessionKind: 'copy', sourceRoutineId: 'routine_a' },
+  });
+  const weeks = [oneOff('o1', '2026-11-02'), oneOff('o2', '2026-11-09'), oneOff('o3', '2026-11-16')];
+  // Force two weeks onto the same session ID: the source is ambiguous.
+  weeks[0][1].sessionId = 'str_same';
+  const state = stateWith(weeks);
+  const model = buildBodyweightModel(state, { now: NOW });
+  const context = buildBodyweightStrengthContext(state, { rate: model.rate, program: PROGRAM });
+  const dates = context.rows[0]?.dates || [];
+  assert.equal(dates.some((entry) => entry.sourceAvailable === false), true);
+  const html = bodyweightStrengthHTML(context, model);
+  assert.match(html, /Source workout unavailable/);
+});
+
+test('logged evidence loads use the existing one-decimal weight formatter', () => {
+  const state = stateWith(baseWeeks());
+  const model = buildBodyweightModel(state, { now: NOW });
+  const context = {
+    enough: true,
+    rows: [{
+      exercise: 'Barbell Bench Press', first: 100, last: 100, direction: 'similar', halfNote: '',
+      earlier: [{ date: '2026-11-02', weight: 100.25, reps: 5, activityId: 'strength:1:mon', sourceAvailable: true }],
+      later: [{ date: '2026-11-16', weight: 100.25, reps: 5, activityId: 'strength:3:mon', sourceAvailable: true }],
+    }],
+  };
+  const html = bodyweightStrengthHTML(context, model, { unit: 'kg' });
+  assert.match(html, /100\.3 kg × 5/);
+  assert.doesNotMatch(html, /100\.25 kg/);
 });

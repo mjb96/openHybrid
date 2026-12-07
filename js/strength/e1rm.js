@@ -8,6 +8,9 @@
 // volume/session totals but excluded from e1RM, PR and plateau calculations.
 // =============================================================================
 import { resolveExercise } from '../exercises/catalog.js';
+import { isValidWorkingSet, setModeOf } from '../set-utils.js';
+import { normalizeBasis } from '../workout/load-basis.js';
+import { resolvedLoadMode } from '../workout/load-mode.js';
 
 /** Highest repetition count openHybrid accepts for an estimated-1RM data point. */
 export const MAX_E1RM_REPS = 12;
@@ -103,6 +106,62 @@ export function isE1rmExercise(exerciseName, set = {}) {
 export function estimatedE1rmForSet(exerciseName, set) {
   if (!isE1rmExercise(exerciseName, set)) return 0;
   return estimatedE1rm(set?.w, set?.r);
+}
+
+/** Whole-string decimal; `80kg`, booleans, arrays and exponent notation are not loads. */
+function strictDecimal(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : null;
+}
+
+/** Whole-string integer; fractional reps and partial strings are malformed. */
+function strictInteger(value) {
+  if (typeof value === 'number') return Number.isInteger(value) ? value : null;
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!/^[+-]?\d+$/.test(text)) return null;
+  const number = Number(text);
+  return Number.isInteger(number) ? number : null;
+}
+
+/**
+ * The shared comparable weighted-set contract for bodyweight/strength context.
+ * Ineligible sets are omitted; one high-rep, timed, bodyweight or malformed set
+ * must not erase valid evidence from the same occurrence.
+ *
+ * @param {string} exerciseName
+ * @param {any} set
+ * @param {{ requireTr?: boolean }} [options]
+ * @returns {null | { set:any, tr:number|null, reps:number, weight:number, basis:string, estimate:number }}
+ */
+export function comparableWeightedSet(exerciseName, set, { requireTr = false } = {}) {
+  if (!set || typeof set !== 'object' || Array.isArray(set)) return null;
+  if (set.role) return null;
+  if (!isValidWorkingSet(set)) return null;
+  if (setModeOf(set) !== 'reps') return null;
+  if (resolvedLoadMode(set, exerciseName) !== 'weighted') return null;
+  const reps = strictInteger(set.r);
+  if (reps == null || reps < 1 || reps > MAX_E1RM_REPS) return null;
+  const weight = strictDecimal(set.w);
+  if (weight == null || !(weight > 0)) return null;
+  const tr = strictInteger(set.tr);
+  if (requireTr && (tr == null || tr < 1)) return null;
+  if (!requireTr && set.tr != null && String(set.tr).trim() !== '' && tr == null) return null;
+  if (tr != null && tr < 1) return null;
+  const estimate = estimatedE1rmForSet(exerciseName, set);
+  if (!(estimate > 0)) return null;
+  return {
+    set,
+    tr,
+    reps,
+    weight,
+    basis: normalizeBasis(set.basis),
+    estimate,
+  };
 }
 
 /**

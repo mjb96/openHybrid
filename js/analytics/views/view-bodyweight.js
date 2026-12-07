@@ -12,8 +12,8 @@ import { buildBodyweightStrengthContext } from '../bodyweight-strength.js';
 import { esc } from './screen-kit.js';
 import { getProgramById } from '../../state.js';
 import { buildMeasurementModel, cmToDisplay, roundDisplay } from '../../metrics/measurements.js';
-import { formatDayMonth, formatDayMonthShort, todayKey } from '../../dates.js';
-import { fromCanonicalWeight } from '../../metrics/weight-unit.js';
+import { addDaysISO, formatDayMonth, formatDayMonthShort, todayKey } from '../../dates.js';
+import { displayWeightString, fromCanonicalWeight } from '../../metrics/weight-unit.js';
 
 let rangeDays = 90;
 /** The model the last full render built, so a site tap never re-collects state. */
@@ -49,8 +49,7 @@ function summaryHtml(model, state) {
   if (!model.latest) return '<p class="bw-summary__note">Log a weigh-in to start the trend.</p>';
   const unit = model.unit;
   const log = (state.bodyWeightLog || []).filter((entry) => entry && entry.date && Number(entry.weight) > 0);
-  const cutoff = new Date(Date.now() - 7 * 86400000);
-  const cutoffKey = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
+  const cutoffKey = addDaysISO(model.rate.to || todayKey(), -6);
   const recent = log.filter((entry) => entry.date >= cutoffKey).map((entry) => Number(entry.weight));
   const avg7 = recent.length ? recent.reduce((sum, value) => sum + value, 0) / recent.length : model.latest.weight;
   const first = model.points[0]?.weight;
@@ -268,9 +267,13 @@ function estimateText(kg, unit) {
 function strengthRowHTML(row, index, unit) {
   const evidence = (entries, half) => entries.map((entry, dateIndex) => {
     const id = `bwStrengthLink-${index}-${half}-${dateIndex}`;
+    const load = `${displayWeightString(entry.weight, unit, { decimals: 1 })} ${unit} × ${entry.reps}`;
+    if (!entry.sourceAvailable || !entry.activityId) {
+      return `<span class="bw-strength__unavailable">${esc(formatDayMonth(entry.date))} · ${esc(load)} · Source workout unavailable</span>`;
+    }
     return `<button type="button" class="bw-strength__link" id="${id}" data-action="open-activity-detail" data-activity-id="${esc(entry.activityId)}" data-coaching-return="1">
       <span>${esc(formatDayMonth(entry.date))}</span>
-      <span>${esc(`${(fromCanonicalWeight(entry.weight, unit) ?? 0).toFixed(1)} ${unit} × ${entry.reps}`)}</span>
+      <span>${esc(load)}</span>
     </button>`;
   }).join('');
   return `<div class="bw-strength-row">

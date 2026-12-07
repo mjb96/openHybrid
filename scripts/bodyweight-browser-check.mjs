@@ -82,6 +82,54 @@ const state = {
 const browser = await chromium.launch({ headless: true, executablePath });
 const failures = [];
 const ok = (condition, label) => { if (condition) console.log(`  ok · ${label}`); else { failures.push(label); console.error(`FAIL: ${label}`); } };
+
+/** WCAG AA for the TI5 supporting copy on the actual painted card. */
+async function measureStrengthContrast(page) {
+  return page.evaluate(() => {
+    const parse = (value) => {
+      const match = String(value).match(/rgba?\(([^)]+)\)/);
+      if (!match) return null;
+      const parts = match[1].split(',').map((part) => Number.parseFloat(part.trim()));
+      return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+    };
+    const composite = (fg, bg) => ({
+      r: fg.r * fg.a + bg.r * (1 - fg.a),
+      g: fg.g * fg.a + bg.g * (1 - fg.a),
+      b: fg.b * fg.a + bg.b * (1 - fg.a),
+      a: 1,
+    });
+    const luminance = (c) => {
+      const channel = (value) => {
+        const v = value / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+    };
+    const ratio = (a, b) => {
+      const la = luminance(a);
+      const lb = luminance(b);
+      return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    };
+    const section = document.getElementById('bwStrengthSection');
+    const card = section?.closest('.card-dark') || section;
+    let bg = parse(getComputedStyle(card).backgroundColor);
+    let node = card;
+    while (bg && bg.a < 1 && node?.parentElement) {
+      node = node.parentElement;
+      const next = parse(getComputedStyle(node).backgroundColor);
+      if (next) bg = composite(bg, next);
+    }
+    if (!bg) return [];
+    return [...section.querySelectorAll('.bw-context__range, .bw-context__note, .pg-band__sub, .bw-strength__value')]
+      .map((el) => {
+        if (!el.getClientRects().length) return null;
+        const fg = parse(getComputedStyle(el).color);
+        if (!fg) return null;
+        return { text: el.textContent.trim().slice(0, 40), color: getComputedStyle(el).color, bg: `rgb(${Math.round(bg.r)}, ${Math.round(bg.g)}, ${Math.round(bg.b)})`, ratio: Math.round(ratio(composite(fg, bg), bg) * 100) / 100 };
+      })
+      .filter(Boolean);
+  });
+}
 /** @param {import('playwright').Page} target */
 async function ensureBilateralOpen(target) {
   const open = await target.locator('#measurementsSheet .ms-sheet-more').evaluate((el) => /** @type {HTMLDetailsElement} */ (el).open);
@@ -151,6 +199,8 @@ try {
   ok(/Barbell Bench Press/.test(strengthContext) && /Back Squat/.test(strengthContext), 'both comparable lifts are shown');
   ok(/estimated 1RM/.test(strengthContext) && /Show comparison data/.test(strengthContext), 'the dated strength estimates and evidence disclosure are shown');
   ok(/These trends describe the same period/.test(strengthContext), 'the section refuses causal interpretation');
+  const darkStrengthContrast = await measureStrengthContrast(page);
+  ok(darkStrengthContrast.length >= 3 && darkStrengthContrast.every((entry) => entry.ratio >= 4.5), `the dark supporting copy meets WCAG AA (${darkStrengthContrast.map((entry) => entry.ratio).join(', ')})`);
 
   ok((await page.locator('#bwWeeklyStats .bw-week-row').count()) >= 3, 'weekly averages are listed');
 
@@ -163,16 +213,26 @@ try {
   const beforeLink = await page.evaluate(() => localStorage.getItem('hybrid_engine_v2_state'));
   await contextLink.click();
   await page.waitForFunction(() => getComputedStyle(document.getElementById('activitiesScreen')).display !== 'none');
-  ok((await page.locator('#activitiesContent').innerText()).length > 0, 'the estimate opens the exact saved workout');
+  await page.waitForTimeout(120);
+  const openedHistory = await page.evaluate(() => ({
+    inert: document.getElementById('app-root')?.hasAttribute('inert') || false,
+    focus: document.activeElement?.id || '',
+    text: document.getElementById('activitiesContent')?.textContent || '',
+  }));
+  ok(openedHistory.text.length > 0, 'the estimate opens the exact saved workout');
+  ok(openedHistory.inert, 'opening History protects the background from interaction');
+  ok(openedHistory.focus === 'activitiesBack', `opening History moves focus to Back (${openedHistory.focus})`);
   await page.click('#activitiesBack');
   await page.waitForFunction(() => document.getElementById('view-analytics')?.classList.contains('active'));
   await page.waitForTimeout(250);
   const returned = await page.evaluate((id) => ({
     focus: document.activeElement?.id || '',
+    inert: document.getElementById('app-root')?.hasAttribute('inert') || false,
     context: document.getElementById('bwStrengthContext')?.textContent || '',
     stored: localStorage.getItem('hybrid_engine_v2_state'),
   }), linkId);
   ok(returned.focus === linkId, `Back returns focus to the strength evidence link (${returned.focus} vs ${linkId})`);
+  ok(!returned.inert, 'Back restores background interaction');
   ok(/Bodyweight and strength/.test(returned.context), 'Back keeps the bodyweight context visible');
   ok(returned.stored === beforeLink, 'opening the workout and returning writes nothing');
 
@@ -764,6 +824,8 @@ try {
   await lightPage.waitForSelector('#view-analytics.active');
   await lightPage.click('#view-analytics [data-action="open-analytics"][data-context="bodyweight"]:visible');
   await lightPage.waitForSelector('#analytics-bodyweight.active');
+  const lightStrengthContrast = await measureStrengthContrast(lightPage);
+  ok(lightStrengthContrast.length >= 3 && lightStrengthContrast.every((entry) => entry.ratio >= 4.5), `the light supporting copy meets WCAG AA (${lightStrengthContrast.map((entry) => entry.ratio).join(', ')})`);
   await lightPage.click('#bwMeasurements [data-action="measurement-site"][data-site="waist"]');
   await lightPage.waitForSelector('#bwMsTrend svg');
   await lightPage.click('#analytics-bodyweight [data-action="open-ms-sheet"]');

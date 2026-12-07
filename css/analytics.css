@@ -2226,6 +2226,11 @@ html[data-theme="light"] .ph-card__say { color: var(--text-secondary); }
 .lw-change-note { color: var(--text); font-weight: 700; }
 
 /* TI5 — bodyweight trend and dated strength evidence in one flat section. */
+/* A legacy light-mode rule paints every #analytics-bodyweight <p> at 45% black.
+   The TI5 supporting copy is normal-size text, so it keeps the measured AA token. */
+html[data-theme="light"] #analytics-bodyweight #bwStrengthSection p {
+  color: var(--text-2) !important;
+}
 .bw-context {
   margin-top: 12px;
   padding-top: 12px;
@@ -2239,13 +2244,13 @@ html[data-theme="light"] .ph-card__say { color: var(--text-secondary); }
 }
 .bw-context__range {
   margin: 0 0 8px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: .7rem;
   font-weight: 700;
 }
 .bw-context__note {
   margin: 8px 0 0;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: .72rem;
   line-height: 1.45;
 }
@@ -2312,6 +2317,15 @@ html[data-theme="light"] .ph-card__say { color: var(--text-secondary); }
   overflow-wrap: anywhere;
 }
 .bw-strength__link span:last-child { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
+.bw-strength__unavailable {
+  display: block;
+  min-height: 44px;
+  padding: 8px 0;
+  color: var(--text-secondary);
+  font-size: .72rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
 .bw-context .bw-summary__row { flex-wrap: wrap; }
 @media (max-width: 420px) {
   .bw-strength__halves { grid-template-columns: 1fr; }

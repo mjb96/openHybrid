@@ -238,8 +238,17 @@ Bodyweight, e1RM, history and date owners are reused; no schema, goal or
 programme write, and no causal or body-composition claim. No signed build,
 tag or release; G5 physical Android remains **NOT RUN**.
 
-Local evidence: `npm run verify` 3,546 Node tests; `npm run preflight` 67/67
-required browser checks in 664.6 s (two bounded retries). The bodyweight browser
+Codex review corrections are implemented in the same branch: real calendar-date
+and bounded-decimal validation before dedupe; local-calendar 21-day window and
+DST-safe regression coordinates; the shared comparable weighted-set contract
+before best-set selection; latest-unambiguous same-day occurrence selection
+with activation/routine/equipment/finish checks; unique History source
+resolution with **Source workout unavailable** for ambiguity; and AA
+supporting-copy contrast in both themes. The History overlay now uses the
+existing navigation owner for focus, background inerting and return focus.
+
+Local evidence: `npm run verify` 3,557 Node tests; `npm run preflight` 67/67
+required browser checks in 608.3 s (two bounded retries). The bodyweight browser
 check covers the shared 21-day window, exact workout link and Back focus,
 edit/delete refresh, light and 320/200% layout, no writes and no horizontal
 overflow inside the bodyweight view; `tests/bodyweight_strength.test.js`

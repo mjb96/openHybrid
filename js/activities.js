@@ -39,6 +39,8 @@ let _view = 'list';
 let _search = '';
 let _calendar = null;
 let _dayDate = null;
+let _activitiesPreviousFocus = null;
+let _activitiesReturnScroll = 0;
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({
@@ -126,9 +128,29 @@ export function isActivitiesOpen() {
   return !!screen && screen.style.display !== 'none';
 }
 
+/** One entry path for the History overlay: focus enters, background is inert. */
+function enterActivitiesScreen(screen) {
+  const wasHidden = !screen || screen.style.display === 'none';
+  if (wasHidden) {
+    _activitiesPreviousFocus = document.activeElement;
+    _activitiesReturnScroll = typeof window !== 'undefined' ? (window.scrollY || 0) : 0;
+    document.getElementById('app-root')?.setAttribute('inert', '');
+    document.querySelector('.bottom-nav')?.setAttribute('inert', '');
+  }
+  if (screen) {
+    screen.removeAttribute('inert');
+    screen.setAttribute('aria-hidden', 'false');
+    screen.setAttribute('aria-label', 'History');
+    screen.style.display = 'block';
+    screen.scrollTop = 0;
+  }
+  return wasHidden;
+}
+
 export function openActivities(options = {}) {
   const screen = document.getElementById('activitiesScreen');
   if (!screen || !_getState) return;
+  const wasHidden = enterActivitiesScreen(screen);
   _selected = null;
   _detailTab = 'summary';
   _dateFilter = options.date || null;
@@ -150,10 +172,8 @@ export function openActivities(options = {}) {
     _selected = activityDestinationForDate(activityRows(), _dateFilter).activity;
   }
   closeHistoryDaySheet();
-  screen.setAttribute('aria-label', 'History');
-  screen.style.display = 'block';
-  screen.scrollTop = 0;
   renderActivities();
+  if (wasHidden) requestAnimationFrame(() => document.getElementById('activitiesBack')?.focus?.());
 }
 
 export function closeActivities(options = {}) {
@@ -165,7 +185,20 @@ export function closeActivities(options = {}) {
   }
   _selected = null;
   const screen = document.getElementById('activitiesScreen');
+  const wasOpen = !!screen && screen.style.display !== 'none';
   if (screen) screen.style.display = 'none';
+  if (!wasOpen) return;
+  screen.setAttribute('aria-hidden', 'true');
+  document.getElementById('app-root')?.removeAttribute('inert');
+  document.querySelector('.bottom-nav')?.removeAttribute('inert');
+  const previous = _activitiesPreviousFocus;
+  const y = _activitiesReturnScroll;
+  _activitiesPreviousFocus = null;
+  _activitiesReturnScroll = 0;
+  requestAnimationFrame(() => {
+    try { window.scrollTo(0, y); } catch { /* best effort */ }
+    try { previous?.focus?.(); } catch { /* best effort */ }
+  });
 }
 
 function renderRow(row) {
@@ -600,8 +633,9 @@ export function handleActivityAction(action, element) {
     const found = findSelected(element.getAttribute('data-activity-id'));
     if (found) {
       const screen = document.getElementById('activitiesScreen');
-      if (screen) { screen.style.display = 'block'; screen.scrollTop = 0; }
+      const wasHidden = enterActivitiesScreen(screen);
       _selected = found; _detailTab = 'summary'; paintDetail();
+      if (wasHidden) requestAnimationFrame(() => document.getElementById('activitiesBack')?.focus?.());
     }
     return true;
   }

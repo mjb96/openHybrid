@@ -10,17 +10,16 @@
 import { appState, saveStateToLocalStorage } from './state.js';
 import { openManagedModal, closeManagedModal } from './ui/modal-stack.js';
 import { confirmModal } from './ui/confirm-modal.js';
-import { formatDayMonth, todayKey } from './dates.js';
+import { formatDayMonth, localDayKey, todayKey } from './dates.js';
 import { showToast } from './toast.js';
-import { upsertWeighIn } from './metrics/bodyweight.js';
+import { MAX_BODYWEIGHT_KG, normalizeWeighIns, upsertWeighIn } from './metrics/bodyweight.js';
 import {
   displayWeightString, fromCanonicalWeight, toCanonicalWeight,
 } from './metrics/weight-unit.js';
 
-// Matches MAX_MEASURE_WEIGHT in js/metrics/measures.js: one mistyped 9999 would
-// rescale every chart, mean and rate. Canonical kilograms; the sheet converts it
-// to the athlete's unit for the input bound.
-const MAX_WEIGHT = 500;
+// One shared canonical-kilogram ceiling: one mistyped 9999 would rescale every
+// chart, mean and rate. The sheet converts it for the input bound.
+const MAX_WEIGHT = MAX_BODYWEIGHT_KG;
 
 let _render = () => {};
 
@@ -34,13 +33,12 @@ function unit() {
 }
 
 function validDate(value) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
+  const text = String(value || '');
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) && localDayKey(text) === text;
 }
 
 function entries() {
-  return (Array.isArray(appState.bodyWeightLog) ? appState.bodyWeightLog : [])
-    .filter((entry) => entry && validDate(entry.date) && Number(entry.weight) > 0)
-    .sort((a, b) => b.date.localeCompare(a.date));
+  return normalizeWeighIns(appState.bodyWeightLog).sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /**

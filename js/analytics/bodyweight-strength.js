@@ -10,32 +10,25 @@
 //
 // It never writes, changes a goal or claims that one trend caused the other.
 // =============================================================================
-import { addDaysISO, daysBetween } from '../dates.js';
+import { addDaysISO, daysBetween, localDayKey } from '../dates.js';
 import { canonicalExerciseId, resolveExercise } from '../exercises/catalog.js';
 import { normalizeWeighIns } from '../metrics/bodyweight.js';
-import { classifyEstimateChange, estimatedE1rmForSet } from '../strength/e1rm.js';
-import { isValidWorkingSet } from '../set-utils.js';
-import { normalizeBasis } from '../workout/load-basis.js';
-import { resolvedLoadMode } from '../workout/load-mode.js';
+import { classifyEstimateChange, comparableWeightedSet } from '../strength/e1rm.js';
 import { exercisePerformanceHistory } from '../workout/exercise-history.js';
 
-/** Whole-string finite integer; partial strings and booleans are not evidence. */
-function strictInteger(value) {
-  if (typeof value === 'number') return Number.isInteger(value) ? value : null;
-  if (typeof value !== 'string') return null;
-  const text = value.trim();
-  if (!/^[+-]?\d+$/.test(text)) return null;
-  const number = Number(text);
-  return Number.isInteger(number) ? number : null;
-}
-
-/** Explicit finish: a finished status or a saved finish snapshot. */
+/** Explicit finish: a finished status or a complete saved finish snapshot. */
 function explicitlyFinished(week, day) {
   const status = week?.sessionStatus?.[day];
   if (status === 'in_progress') return false;
   if (status === 'finished') return true;
-  const finishedAt = week?.sessionSummary?.[day]?.finishedAt;
-  return typeof finishedAt === 'string' && Number.isFinite(Date.parse(finishedAt));
+  const summary = week?.sessionSummary?.[day];
+  if (!summary || typeof summary !== 'object') return false;
+  const finishedAt = summary.finishedAt;
+  if (typeof finishedAt !== 'string' || !Number.isFinite(Date.parse(finishedAt))) return false;
+  const planned = Number(summary.plannedSets);
+  const completed = Number(summary.completedSets);
+  return Number.isInteger(planned) && planned > 0
+    && Number.isInteger(completed) && completed >= 0;
 }
 
 /** @param {any} program @param {string} day @param {string} id */
@@ -71,7 +64,12 @@ export function buildBodyweightStrengthContext(state, { rate = null, program = n
   if (!mid) return empty;
 
   const names = new Map();
+  /** @type {Map<string, number>} */
+  const sessionCounts = new Map();
   for (const week of Object.values(state?.weeks || {})) {
+    if (week?.sessionId) sessionCounts.set(week.sessionId, (sessionCounts.get(week.sessionId) || 0) + 1);
+    const weekDates = Object.values(week?.dates || {}).map((value) => localDayKey(value)).filter(Boolean);
+    if (!weekDates.some((date) => date >= start && date <= end)) continue;
     for (const dayLifts of Object.values(week?.lifts || {})) {
       if (!dayLifts || typeof dayLifts !== 'object' || Array.isArray(dayLifts)) continue;
       for (const name of Object.keys(dayLifts)) {
@@ -98,7 +96,9 @@ export function buildBodyweightStrengthContext(state, { rate = null, program = n
   /** @type {Map<string, any>} */
   const cohorts = new Map();
   for (const [id, displayName] of names) {
-    const performances = exercisePerformanceHistory(state, displayName, { scope: 'all' });
+    const performances = exercisePerformanceHistory(state, displayName, {
+      scope: 'all', afterDate: start, beforeDate: end,
+    });
     for (const row of performances) {
       if (!row?.date || row.date < start || row.date > end) continue;
       if (Array.isArray(row.storedExerciseNames) && row.storedExerciseNames.length !== 1) continue;
@@ -113,48 +113,34 @@ export function buildBodyweightStrengthContext(state, { rate = null, program = n
         scopeKey = `one:${routineId}`;
         slotOrder = `1:${routineId}`;
       } else {
-        if (row.activationId !== state?.activeActivationId || row.programId !== state?.activeProgramId) continue;
-        const plannedName = plannedNameFor(program, row.day, id);
-        if (!plannedName) continue;
+        const activeActivationId = state?.activeActivationId || null;
+        const activeProgramId = state?.activeProgramId || null;
+        if (!activeActivationId || !activeProgramId) continue;
+        if (!row.activationId || row.activationId !== activeActivationId) continue;
+        if (!row.programId || row.programId !== activeProgramId) continue;
+        if (!plannedNameFor(program, row.day, id)) continue;
         scopeKey = `prog:${row.programId}:${row.day}`;
         slotOrder = `0:${row.day}`;
       }
       const profile = week.equipmentProfileId || null;
       const activeProfile = state?.settings?.activeEquipmentProfileId || null;
-      if (profile && activeProfile && profile !== activeProfile) continue;
+      if (profile && profile !== activeProfile) continue;
 
-      const sets = Array.isArray(row.workingSets) ? row.workingSets.filter(isValidWorkingSet) : [];
-      if (!sets.length) continue;
-      const trValues = [];
-      const repValues = [];
-      const bases = new Set();
-      let maxEstimate = 0;
-      let bestWeight = 0;
-      let bestReps = 0;
-      let valid = true;
-      for (const set of sets) {
-        if (resolvedLoadMode(set, displayName) !== 'weighted') { valid = false; break; }
-        bases.add(normalizeBasis(set.basis));
-        const tr = strictInteger(set?.tr);
-        const reps = strictInteger(set?.r);
-        trValues.push(tr);
-        repValues.push(reps);
-        const estimate = estimatedE1rmForSet(displayName, set);
-        if (!(estimate > 0)) { valid = false; break; }
-        if (estimate > maxEstimate) {
-          maxEstimate = estimate;
-          bestWeight = Number(set?.w) || 0;
-          bestReps = reps || 0;
-        }
-      }
-      if (!valid || bases.size !== 1 || !(maxEstimate > 0)) continue;
+      const eligible = (Array.isArray(row.workingSets) ? row.workingSets : [])
+        .map((set) => comparableWeightedSet(displayName, set, { requireTr: !oneOff }))
+        .filter(Boolean);
+      if (!eligible.length) continue;
+      const trValues = eligible.map((entry) => entry.tr);
+      const repValues = eligible.map((entry) => entry.reps);
+      const bases = new Set(eligible.map((entry) => entry.basis));
+      if (bases.size !== 1) continue;
       let repCeiling = null;
       if (oneOff) {
         if (trValues.every((value) => value != null)) {
           if (new Set(trValues).size !== 1) continue;
           repCeiling = trValues[0];
         } else if (trValues.every((value) => value == null)) {
-          if (repValues.some((value) => value == null) || new Set(repValues).size !== 1) continue;
+          if (new Set(repValues).size !== 1) continue;
           repCeiling = repValues[0];
         } else {
           continue;
@@ -164,6 +150,11 @@ export function buildBodyweightStrengthContext(state, { rate = null, program = n
         repCeiling = trValues[0];
       }
       if (!(repCeiling > 0)) continue;
+      let best = null;
+      for (const entry of eligible) {
+        if (!best || entry.estimate > best.estimate) best = entry;
+      }
+      if (!best) continue;
       const basis = [...bases][0];
       const cohortKey = `${id}|${scopeKey}|${repCeiling}|${basis}`;
       if (!cohorts.has(cohortKey)) {
@@ -179,23 +170,35 @@ export function buildBodyweightStrengthContext(state, { rate = null, program = n
         });
       }
       const cohort = cohorts.get(cohortKey);
-      const existing = cohort.dates.get(row.date);
-      if (!existing || maxEstimate > existing.e1rm) {
-        cohort.dates.set(row.date, {
-          date: row.date,
-          e1rm: maxEstimate,
-          weight: bestWeight,
-          reps: bestReps,
-          activityId: row.activityId || '',
-        });
-      }
+      if (!cohort.dates.has(row.date)) cohort.dates.set(row.date, []);
+      cohort.dates.get(row.date).push({
+        date: row.date,
+        e1rm: best.estimate,
+        weight: best.weight,
+        reps: best.reps,
+        activityId: row.activityId || '',
+        sourceAvailable: !!row.activityId && (!week.sessionId || sessionCounts.get(week.sessionId) === 1),
+        timestamp: row.sessionTimestamp == null ? null : (Number.isFinite(Number(row.sessionTimestamp)) ? Number(row.sessionTimestamp) : null),
+      });
     }
   }
 
   /** @type {Map<string, any>} */
   const byExercise = new Map();
   for (const cohort of cohorts.values()) {
-    const dates = [...cohort.dates.values()].sort((a, b) => a.date.localeCompare(b.date));
+    const dates = [];
+    for (const entries of cohort.dates.values()) {
+      if (entries.length === 1) {
+        dates.push(entries[0]);
+        continue;
+      }
+      const timestamps = entries.map((entry) => entry.timestamp);
+      if (timestamps.some((value) => !Number.isFinite(value))) continue;
+      const newest = Math.max(...timestamps);
+      const latest = entries.filter((entry) => entry.timestamp === newest);
+      if (latest.length === 1) dates.push(latest[0]);
+    }
+    dates.sort((a, b) => a.date.localeCompare(b.date));
     if (dates.length < 3) continue;
     const first = dates[0].date;
     const last = dates[dates.length - 1].date;
