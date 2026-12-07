@@ -7799,3 +7799,18 @@ not renumber — this heading is referenced across `AGENTS.md` and the log itsel
     shipped and no threshold was changed.
   - `performance-baseline.mjs` gains a repeated installed-launch guard when the
     fix is approved; HANDOFF and the delivery view record the open decision.
+
+- **2026-12-05 — R-PWA-FIX-1: versioned modules are served from their own release.**
+  - Regression test first: the legacy offline launch is repeated five times and
+    must expose both hydration markers; the same gate drives a blocked update,
+    an interrupted install and a completed upgrade. It failed in every pre-fix
+    run, including the mixed-release assertion.
+  - The worker served every module from cache (348/348) while the renderer
+    cancelled one, and it could also serve the next release's module beside the
+    cached shell. Precached modules now come from their own versioned cache;
+    runtime-only modules keep network-first.
+  - Rejected: an isolated network-first request, stale-while-revalidate and a
+    `navigator.onLine` short-circuit, all for release-consistency or measured
+    reliability reasons.
+  - Evidence: 40/40 launches and 8/8 update lifecycles green; full preflight
+    green (67 checks, 496.2 s); no dependency, schema, UI or startup regression.

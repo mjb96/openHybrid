@@ -227,18 +227,18 @@ Each merge used its approved head and the standard signed APK/AAB build; signing
 continuity and packaged staged-root parity are recorded in the release evidence.
 Production serves the merged roots. G5 physical Android delivery remains the one
 outstanding release gate. The docs-only G5 release aggregation failure and stale
-shard-artifact issue are addressed on the INF1 branch (awaiting merge); §5
-records the measured fixes.
+shard-artifact issue were fixed in INF1, merged as `0ee735b` (PR
+[#488](https://github.com/mjb96/openHybrid/pull/488)); §5 records the measured
+fixes.
 
 ## Verification reliability handoff (INF1)
 
 On 7 December the owner paused TI3–TI5 and put verification reliability first.
-TI3 is preserved at `d6e93b2` on `codex/ti3-programme-block-review` (no PR).
-TI2's documentation closeout is PR #487 at `e41ae5f`; it must rebase on the INF1
-workflow fix and take fresh exact-head approval before merging.
-
-INF1 is implemented on `codex/inf1-verification-reliability` from `6e648d6`.
-Measured causes and fixes:
+INF1 merged as `0ee735b` (PR [#488](https://github.com/mjb96/openHybrid/pull/488))
+from approved head `f971c6d`; the merged tree `34698f86…` matches the approved
+tree. TI3 is preserved at `d6e93b2` on `codex/ti3-programme-block-review`
+(no PR). TI2's documentation closeout is this PR (#487), rebased on INF1 for
+fresh exact-head approval. Measured causes and fixes:
 - **Stale shard evidence.** Run 47739158343 kept four same-named
   `browser-report-2` artifacts across attempts, so the aggregate could validate
   the attempt-1 failure while the latest attempt passed. Reports now carry run
@@ -271,7 +271,18 @@ Gates: `npm run verify` green (3,457 tests), workflow gates 8/8, shard tests
 67/67 in 444.1 s with no retries. Earlier runs under heavier desktop load passed
 with one or two bounded retries; local wall-clock still varies, so CI remains
 the timing authority. No check failed twice and no assertion is weaker. No schema, signing, branch-protection,
-dependency or production change. G5 physical-device verification remains NOT RUN.
+dependency or production change.
+
+Post-merge: CodeQL run `47756155942` passed (the repository is public, so CodeQL
+is the active scanner and Semgrep is skipped by its existing condition). Release
+run `47756155999` built signed versionCode 1544 / versionName 1.0.1544 with the
+unchanged certificate SHA-256 `170ad09e…8a7af0`; APK artifact `16032069656`
+(SHA-256 `9508efe0…e1681`) and AAB artifact `16033095482` (SHA-256
+`2d2f934c…bcf9`) are on that run. Production returns 200 and serves the merged
+`sw.js` (`72e02af3…`) and `index.html` (`f00b168b…`) bytes exactly. The residual
+limitation is the duplicate push+PR full verification (two runs, 12 jobs,
+~5 m 15 s each on the same head); INF2 removes it. G5 physical-device
+verification remains NOT RUN.
 
 ## CI and agent workflow handoff (INF2)
 
@@ -446,8 +457,8 @@ automatic retry and are treated as machine contention, not defects.
 | Android hardware | Not run. Human/device checklist, real permission/GPS/Health Connect/reminder/**closed-app rest alert**/file provider/mirror/backup/Back/keyboard/offline checks with actual build. Desktop/Android CI not evidence of hardware. |
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
-| Deferred CI technical debt | **Fixed on INF1** (`codex/inf1-verification-reliability`, awaiting merge): attempt-scoped shard evidence with run/attempt/head/inventory provenance, partial-cache recovery in `sw.js`, token-based Chromium cleanup, and measured timeout ceilings. See [Verification reliability handoff](#verification-reliability-handoff-inf1). |
-| Next UI/feature | TI1 is delivered as `49f53f9`; TI2–TI5 remain proposed and require explicit owner authorization before implementation. See the [training intelligence handoff](#training-intelligence-handoff) and [TI1 implementation](#ti1-implementation--delivered). |
+| Deferred CI technical debt | **Fixed in INF1, merged as `0ee735b` (PR #488):** attempt-scoped shard evidence with run/attempt/head/inventory provenance, conservative partial-cache recovery in `sw.js`, exact-token Chromium cleanup, and measured timeout ceilings. See [Verification reliability handoff](#verification-reliability-handoff-inf1). |
+| Next UI/feature | TI1 (`49f53f9`) and TI2 (`6e648d6`) are delivered. TI3 is approved but paused until INF2–INF3 complete; TI4–TI5 remain proposed. See the [training intelligence handoff](#training-intelligence-handoff) and [Verification reliability handoff](#verification-reliability-handoff-inf1). |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 

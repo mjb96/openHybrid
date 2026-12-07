@@ -54,7 +54,7 @@ the scheduled scan reports the full baseline.
 | 10 | Sustainable agent workflow (Codex lead, OpenCode implementer) | Documentation consolidation on `codex/agent-handoff`; root `AGENTS.md` routes to the current product, Studio, architecture, roadmap, handoff and acceptance contracts. No application redesign. |
 | 11 | R-PWA-FIX-1: reliable installed launch without mixed releases | PR #468 merged (`4886f8b`), production verified — repeated launch guard 40/40, update lifecycle 8/8, full preflight green. |
 | 12 | INF1: verification reliability — attempt-scoped shard evidence, installed-PWA upgrade, leaked Chromium cleanup, measured timeouts | PR #488 merged as `0ee735b` (approved head `f971c6d`, merged tree matches); 3,457 tests, 67/67 preflight in 444.1 s with no retries. Duplicate push+PR verification and the local-preflight policy move to INF2. |
-| 13 | INF2: CI and agent-workflow optimisation — one exact-head PR run, superseded-run cancellation, fail-closed docs-only, permanent nine-step workflow | **IMPLEMENTED — awaiting review/merge** on `codex/inf2-verification-workflow` (PR [#489](https://github.com/mjb96/openHybrid/pull/489)); all 67 browser checks, Android, CodeQL and signed-release verification retained. |
+| 13 | INF2: CI and agent-workflow optimisation — one exact-head PR run, superseded-run cancellation, fail-closed docs-only, permanent nine-step workflow | PR [#489](https://github.com/mjb96/openHybrid/pull/489) merged as `39ddb13` (approved head `2b3be9f`, merged tree matches); one exact-head run 7 jobs / 6 m 04 s. The separate #490 installed-upgrade harness fix merged as `6ea5273`. |
 
 
 **Hygiene gate:** inventory candidates before removing anything; prove each has
@@ -2529,6 +2529,12 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
+- **2026-12-07 — INF1 merged: verification reliability.**
+  - PR [#488](https://github.com/mjb96/openHybrid/pull/488) squash-merged as `0ee735b` from approved head `f971c6d`; the merged tree `34698f86…` matches the approved tree. Shard reports carry run/attempt/head/inventory provenance and the aggregate selects the latest attempt; `sw.js` deletes only a positively incomplete cache and keeps complete or uninspectable caches; every browser attempt carries an exact cleanup token swept by the runner; measured ceilings are 240–300 s.
+  - Evidence: `npm run verify` 3,457 Node tests; `npm run preflight` 67/67 in 444.1 s with no retries; five consecutive performance baselines; zero Playwright processes after each run. Exact-head PR and push runs [47754780119](https://github.com/mjb96/openHybrid/actions/runs/47754780119) / [47754774355](https://github.com/mjb96/openHybrid/actions/runs/47754774355) green; the aggregate validated all 67 checks exactly once.
+  - Post-merge: CodeQL run [47756155942](https://github.com/mjb96/openHybrid/actions/runs/47756155942) passed (the repository is public, so Semgrep is skipped by its existing condition); release run [47756155999](https://github.com/mjb96/openHybrid/actions/runs/47756155999) built signed versionCode 1544 / versionName 1.0.1544 with the unchanged certificate `170ad09e…8a7af0`, APK `16032069656` and AAB `16033095482`; production serves the merged `sw.js` (`72e02af3…`) and `index.html` (`f00b168b…`) bytes.
+  - Residual: every code-branch push still ran a second full verification beside its PR (two runs, 12 jobs, ~5m15s each) until INF2; local preflight wall-clock still varies with desktop load under the single bounded timeout retry. TI3 remains paused at `d6e93b2`; G5 physical Android is still NOT RUN.
+
 - **2026-12-07 — TI2 delivered: one coaching action merged, released and verified.**
   - PR [#486](https://github.com/mjb96/openHybrid/pull/486) squash-merged as `6e648d6` from approved head `42d0bfd`; the merged tree matches the approved head. The owner accepted the Home placement deviation: advice keeps its established place after Today and the quick actions, and the TI2 specification records the superseded wording.
   - Release run [47737824342](https://github.com/mjb96/openHybrid/actions/runs/47737824342) built signed versionCode 1543 / versionName 1.0.1543 with the unchanged certificate SHA-256 `170ad09e…8a7af0`; APK/AAB artifacts are on that run. Production returns 200 and serves `sw.js` cache `openhybrid-v122-h0cf441c453a5` with matching index, strength-insight, styles, weekly-review, share-card and app hashes. Security run [47737824329](https://github.com/mjb96/openHybrid/actions/runs/47737824329) passed.
@@ -2600,20 +2606,5 @@ are unchanged by this handoff.
     1.8 s); the 47/47 requirement and every assertion are unchanged. 8/8 local.
   - `ACCEPTANCE_CRITERIA.md` now states done separately for PR verification,
     production web deployment, Android APK/AAB generation and physical devices.
-
-- **2026-12-05 — R-PWA-FIX-1: versioned modules are served from their own release.**
-  - Regression test first: the legacy offline launch is repeated five times and
-    must expose both hydration markers; the same gate drives a blocked update,
-    an interrupted install and a completed upgrade. It failed in every pre-fix
-    run, including the mixed-release assertion.
-  - The worker served every module from cache (348/348) while the renderer
-    cancelled one, and it could also serve the next release's module beside the
-    cached shell. Precached modules now come from their own versioned cache;
-    runtime-only modules keep network-first.
-  - Rejected: an isolated network-first request, stale-while-revalidate and a
-    `navigator.onLine` short-circuit, all for release-consistency or measured
-    reliability reasons.
-  - Evidence: 40/40 launches and 8/8 update lifecycles green; full preflight
-    green (67 checks, 496.2 s); no dependency, schema, UI or startup regression.
 
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 7 December 2026).
