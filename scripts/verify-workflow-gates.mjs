@@ -50,8 +50,8 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
   if (/^\s+push:/m.test(onBlock)) {
     errors.push('verify.yml must not run the full suite on branch pushes; the exact-head PR run is authoritative');
   }
-  requireText(errors, verify, /^concurrency:\n\s+group:\s*\$\{\{\s*github\.workflow\s*\}\}/m,
-    'verify.yml must group runs per PR/ref');
+  requireText(errors, verify, /^concurrency:\n\s+group:\s*\$\{\{\s*github\.workflow\s*\}\}-\$\{\{\s*github\.event\.pull_request\.number \|\| github\.run_id\s*\}\}/m,
+    'verify.yml must group pull requests by number and non-PR runs by run id');
   requireText(errors, verify, /cancel-in-progress:\s*\$\{\{\s*github\.event_name == 'pull_request'\s*\}\}/,
     'verify.yml must cancel superseded pull-request runs only');
 
@@ -119,11 +119,87 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
   requireText(errors, required, /browser-reports\/shard-\*-attempt-\*\.json/,
     'the aggregate must read every attempt-scoped shard report');
 
+  // Milestone release: tag/manual only, no automatic main build, no shared
+  // concurrency group (a pending run can be replaced), a fail-closed guard and
+  // an atomic GitHub Release with checksums and the exact source commit.
+  const releaseOn = /^on:\n([\s\S]*?)\npermissions:/m.exec(release)?.[1] || '';
+  if (/^\s+push:\n\s+branches:\s*\[main\]/m.test(releaseOn)) {
+    errors.push('the signed release must not build on every main merge');
+  }
+  requireText(errors, releaseOn, /^\s+push:\n\s+tags:\s*\['v\*\.\*\.\*'\]/m,
+    'the signed release must run for vMAJOR.MINOR.PATCH tags');
+  requireText(errors, releaseOn, /^\s+workflow_dispatch:\s*$/m,
+    'the signed release must remain manually dispatchable on a tag');
+  if (/^concurrency:/m.test(release)) {
+    errors.push('the release workflow must not share a concurrency group; a pending authorised run can be replaced');
+  }
+  requireText(errors, release, /^permissions:\n(?:.|\n)*?contents:\s*write/m,
+    'the release needs contents: write to publish a GitHub Release');
+
+  const guard = jobBlock(release, 'guard');
+  requireText(errors, guard, /REF_TYPE:\s*\$\{\{\s*github\.ref_type\s*\}\}/, 'the guard must require a tag ref or the main build-only path');
+  requireText(errors, guard, /mode:\s*\$\{\{\s*steps\.guard\.outputs\.mode\s*\}\}/, 'the guard must expose the tag/main mode');
+  requireText(errors, guard, /scripts\/release-version\.mjs --main-build/, 'build-only main must use the main-build version mode');
+  requireText(errors, guard, /build-only main must be the current main tip/, 'build-only main must build the current main tip');
+  requireText(errors, guard, /git cat-file -t/, 'the guard must require an annotated tag');
+  requireText(errors, guard, /merge-base --is-ancestor HEAD origin\/main/, 'the guard must require a main commit');
+  requireText(errors, guard, /gh release view/, 'the guard must refuse an existing release');
+  requireText(errors, guard, /scripts\/release-version\.mjs/, 'the guard must use the milestone version script');
+
   const releaseVerify = jobBlock(release, 'verify');
   const build = jobBlock(release, 'build');
-  requireText(errors, releaseVerify, /uses:\s*\.\/\.github\/workflows\/verify\.yml/, 'Release must call required verification');
-  requireText(errors, build, /needs:\s*verify/, 'Signed release build must depend on verification');
+  requireText(errors, releaseVerify, /uses:\s*\.\/\s*\.github\/workflows\/verify\.yml|uses:\s*\.\/\.github\/workflows\/verify\.yml/,
+    'Release must call required verification');
+  requireText(errors, releaseVerify, /needs:\s*guard/, 'release verification must gate on the milestone guard');
+  requireText(errors, build, /needs:\s*\[guard,\s*verify\]/, 'Signed release build must depend on the guard and verification');
+  requireText(errors, build, /VERSION_NAME:\s*\$\{\{\s*needs\.guard\.outputs\.version_name\s*\}\}/,
+    'the build must use the guard versionName');
+  requireText(errors, build, /VERSION_CODE:\s*\$\{\{\s*needs\.guard\.outputs\.version_code\s*\}\}/,
+    'the build must use the guard versionCode');
+  requireText(errors, build, /sha256sum "openhybrid-\$VERSION_NAME\.apk" "openhybrid-\$VERSION_NAME\.aab" > "SHA256SUMS-\$VERSION_NAME\.txt"/,
+    'release assets must include SHA-256 checksums');
+  requireText(errors, build, /gh release create/, 'the release must publish a GitHub Release');
+  requireText(errors, build, /--verify-tag/, 'release creation must verify the tag');
+  if (/--clobber/.test(build)) errors.push('release creation must never overwrite an existing release');
+  requireText(errors, build, /Source commit/, 'release notes must name the exact source commit');
   requireText(errors, build, /assembleRelease bundleRelease/, 'Signed release must build APK and AAB artifacts');
+
+  // Review corrections: build-only manual runs, fixed artifact identity,
+  // pre-publication revalidation and pre-1.0.0 GitHub pre-releases.
+  requireText(errors, releaseOn, /publish:\s*\n\s+description:.*build artifacts only/s,
+    'the manual release must support a signed build-only mode');
+  requireText(errors, guard, /prerelease:\s*\$\{\{\s*steps\.meta\.outputs\.prerelease\s*\}\}/,
+    'the guard must expose the pre-release flag');
+  requireText(errors, guard, /publish:\s*\$\{\{\s*steps\.meta\.outputs\.publish\s*\}\}/,
+    'the guard must expose the publish decision');
+  requireText(errors, guard, /tag_object:\s*\$\{\{\s*steps\.meta\.outputs\.tag_object\s*\}\}/,
+    'the guard must capture the annotated tag object identity');
+  requireText(errors, build, /scripts\/verify-android-release\.mjs/,
+    'the release must verify application ID, version metadata and signing certificates');
+  requireText(errors, build, /--bundletool/, 'the release must validate the AAB manifest with bundletool');
+  requireText(errors, build, /bundletool-all-\$\{version\}\.jar/,
+    'the release must download the trusted bundletool');
+  requireText(errors, build, /sha256sum --check/, 'the bundletool download must be checksum-verified');
+  requireText(errors, build, /refs\/openhybrid\/release-lock/,
+    'publication must acquire the repository-wide release lock');
+  requireText(errors, build, /trap cleanup EXIT/, 'the release lock must be cleaned up on exit');
+  requireText(errors, build, /gh api -X POST/, 'the release lock must be created atomically');
+  requireText(errors, build, /git push origin --delete "\$lock_ref"/,
+    'the release lock must be deleted after publication');
+  requireText(errors, build, /git fetch --force --no-tags origin "refs\/tags\/\$TAG:refs\/tags\/\$TAG"/,
+    'the release must revalidate tag identity immediately before publication');
+  requireText(errors, build, /git rev-parse "refs\/tags\/\$TAG"\)/,
+    'the release must re-read the annotated tag object before publication');
+  requireText(errors, build, /\$TAG_OBJECT/,
+    'the release must compare the annotated tag object, not only its commit');
+  requireText(errors, build, /node scripts\/release-version\.mjs "\$TAG"/,
+    'the release must revalidate version ordering immediately before publication');
+  requireText(errors, build, /- name:\s*Publish GitHub Release\s*\n\s+if:\s*needs\.guard\.outputs\.publish == 'true'/,
+    'publication must be conditional on the authorised publish decision');
+  requireText(errors, build, /--prerelease/, 'pre-1.0.0 milestones must be published as pre-releases');
+  requireText(errors, build, /publish=false/, 'a build-only run must state that no release was published');
+  requireText(errors, build, /not private distribution/,
+    'build-only artifacts must be documented as a non-private distribution channel');
 
   return errors;
 }

@@ -62,6 +62,10 @@ test('failure injection: duplicate branch verification or an uncancelled PR run 
   const noCancel = { ...sources, verify: sources.verify
     .replace("  cancel-in-progress: ${{ github.event_name == 'pull_request' }}", '  cancel-in-progress: false') };
   assert.match(validateWorkflowSources(noCancel).join('\n'), /cancel superseded pull-request runs/);
+
+  const oldGroup = { ...sources, verify: sources.verify
+    .replace('github.event.pull_request.number || github.run_id', 'github.ref') };
+  assert.match(validateWorkflowSources(oldGroup).join('\n'), /non-PR runs by run id/);
 });
 
 test('failure injection: the classifier and its docs-only conditions are required', () => {
@@ -108,7 +112,78 @@ test('failure injection: a missing Android test, lint, or APK task is rejected',
   }
 });
 
-test('failure injection: the signed release cannot drop needs: verify', () => {
-  const release = { ...sources, release: sources.release.replace('    needs: verify', '') };
-  assert.match(validateWorkflowSources(release).join('\n'), /Signed release build must depend/);
+test('failure injection: the milestone release cannot drop its guard, verification or tag checks', () => {
+  const noNeeds = { ...sources, release: sources.release.replace('    needs: [guard, verify]', '    needs: [verify]') };
+  assert.match(validateWorkflowSources(noNeeds).join('\n'), /guard and verification/);
+
+  const noAncestry = { ...sources, release: sources.release.replace('git merge-base --is-ancestor HEAD origin/main', 'true') };
+  assert.match(validateWorkflowSources(noAncestry).join('\n'), /main commit/);
+
+  const noReleaseCheck = { ...sources, release: sources.release.replace('gh release view "$TAG" >/dev/null 2>&1', 'true') };
+  assert.match(validateWorkflowSources(noReleaseCheck).join('\n'), /refuse an existing release/);
+
+  const clobber = { ...sources, release: sources.release.replace('gh release create "$TAG" \\', 'gh release create "$TAG" --clobber \\') };
+  assert.match(validateWorkflowSources(clobber).join('\n'), /never overwrite/);
+
+  const noChecksums = { ...sources, release: sources.release.replace(
+    'sha256sum "openhybrid-$VERSION_NAME.apk" "openhybrid-$VERSION_NAME.aab" > "SHA256SUMS-$VERSION_NAME.txt"',
+    'echo skipped',
+  ) };
+  assert.match(validateWorkflowSources(noChecksums).join('\n'), /SHA-256/);
+
+  const noVersionCode = { ...sources, release: sources.release.replaceAll('${{ needs.guard.outputs.version_code }}', '1') };
+  assert.match(validateWorkflowSources(noVersionCode).join('\n'), /guard versionCode/);
+});
+
+test('failure injection: the release cannot return to automatic main builds or a shared concurrency lock', () => {
+  const mainPush = { ...sources, release: sources.release.replace("  push:\n    tags: ['v*.*.*']", "  push:\n    branches: [main]\n    tags: ['v*.*.*']") };
+  assert.match(validateWorkflowSources(mainPush).join('\n'), /every main merge/);
+
+  const withConcurrency = { ...sources, release: sources.release.replace('jobs:\n', 'concurrency:\n  group: release\njobs:\n') };
+  assert.match(validateWorkflowSources(withConcurrency).join('\n'), /share a concurrency group/);
+});
+
+
+test('failure injection: build-only, identity, revalidation and pre-release controls are required', () => {
+  const noPublishInput = { ...sources, release: sources.release.replace(
+    "      publish:\n        description: 'Publish a GitHub Release (false = signed build artifacts only)'\n        required: false\n        type: boolean\n        default: false\n",
+    '',
+  ) };
+  assert.match(validateWorkflowSources(noPublishInput).join('\n'), /build-only mode/);
+
+  const noIdentity = { ...sources, release: sources.release.replace('node scripts/verify-android-release.mjs', 'echo skipped') };
+  assert.match(validateWorkflowSources(noIdentity).join('\n'), /application ID, version metadata/);
+
+  const noTagRevalidation = { ...sources, release: sources.release.replace('git fetch --force --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"', 'true') };
+  assert.match(validateWorkflowSources(noTagRevalidation).join('\n'), /tag identity/);
+
+  const noVersionRevalidation = { ...sources, release: sources.release.replace('          node scripts/release-version.mjs "$TAG"\n', '          echo skipped\n') };
+  assert.match(validateWorkflowSources(noVersionRevalidation).join('\n'), /version ordering/);
+
+  const unconditionalPublish = { ...sources, release: sources.release.replace(
+    "      - name: Publish GitHub Release\n        if: needs.guard.outputs.publish == 'true'",
+    '      - name: Publish GitHub Release',
+  ) };
+  assert.match(validateWorkflowSources(unconditionalPublish).join('\n'), /authorised publish decision/);
+
+  const noPrerelease = { ...sources, release: sources.release.replace('            args+=(--prerelease)', '            true') };
+  assert.match(validateWorkflowSources(noPrerelease).join('\n'), /pre-releases/);
+
+  const noBuildOnlyNotice = { ...sources, release: sources.release.replace('publish=false — signed APK/AAB', 'signed APK/AAB') };
+  assert.match(validateWorkflowSources(noBuildOnlyNotice).join('\n'), /build-only run must state/);
+
+  const noMainMode = { ...sources, release: sources.release.replace('scripts/release-version.mjs --main-build', 'scripts/release-version.mjs') };
+  assert.match(validateWorkflowSources(noMainMode).join('\n'), /main-build version mode/);
+
+  const noBundletool = { ...sources, release: sources.release.replace('--bundletool', '--skip-bundle') };
+  assert.match(validateWorkflowSources(noBundletool).join('\n'), /AAB manifest with bundletool/);
+
+  const noLock = { ...sources, release: sources.release.replaceAll('refs/openhybrid/release-lock', 'refs/ignored') };
+  assert.match(validateWorkflowSources(noLock).join('\n'), /repository-wide release lock/);
+
+  const noTrap = { ...sources, release: sources.release.replace('trap cleanup EXIT', 'true') };
+  assert.match(validateWorkflowSources(noTrap).join('\n'), /cleaned up on exit/);
+
+  const noPrivateNotice = { ...sources, release: sources.release.replace('not private distribution', 'distribution') };
+  assert.match(validateWorkflowSources(noPrivateNotice).join('\n'), /non-private distribution/);
 });

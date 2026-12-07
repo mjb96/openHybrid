@@ -1404,6 +1404,32 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   90 s budget and offline/training-data coverage are unchanged. The production
   worker is not involved; Chromium retried the identical new script bytes after
   the failed attempt, so no byte-suppression workaround is needed.
+- Milestone releases: signed Android artifacts are built only for an owner-created
+  annotated `vMAJOR.MINOR.PATCH` tag on `main`, or a manual dispatch on that tag.
+  Main merges deploy the PWA but do not sign. `versionName` is the tag without
+  `v`; `versionCode` remains the repository commit count and must exceed the last
+  signed build (`1547`) and the previous GitHub Release. The guard refuses a
+  non-tag ref, a lightweight tag, a tag outside `main`, an existing release, a
+  semantic downgrade, a non-increasing versionCode and empty notes.
+  Pre-1.0.0 tags publish as GitHub **pre-releases**. Before publication the
+  signed APK is checked against the fixed application ID, embedded version
+  metadata and certificate; the AAB is independently checked for the same
+  version metadata via **bundletool**, a valid JAR signature via **jarsigner**
+  and the same certificate via keytool. The annotated tag object and version
+  ordering are revalidated immediately before `gh release create` while holding
+  the atomic `refs/openhybrid/release-lock`; a second publisher fails without
+  cancelling the first. A manual `publish=false` run builds and uploads the
+  signed APK/AAB and checksums without creating a release. It may target the
+  current `main` tip (versionName `0.0.0-main.<commitCount>`) or an existing
+  milestone tag. Signed workflow artifacts in this public repository are
+  downloadable by anyone with repository access and are **not private
+  distribution**. The release publishes the signed APK, AAB, a SHA-256 checksum
+  file, the notes and the exact source commit, and never overwrites an existing
+  release. There is deliberately no shared concurrency group: GitHub can
+  replace a pending run even when `cancel-in-progress` is false; duplicate
+  protection is the guard, the publication lock and the atomic
+  `gh release create`. `v0.2.0` is not published until TI3–TI5 are delivered and
+  the owner explicitly creates the tag.
 - Imported activities: FIT files are dated from the activity's own start
   (`sessionStartTs`, `js/garmin.js`) — a session `timestamp` is the END of the activity,
   so the duration is subtracted. That timestamp is persisted as `startTs` and is the
