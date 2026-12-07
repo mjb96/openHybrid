@@ -1395,6 +1395,15 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   setup caching is retained. Chromium installation is deliberately not cached:
   it measured ~21 s per shard, so a cache restore keyed to the lockfile adds
   comparable time and a stale-cache failure mode for no measured gain.
+- Installed-upgrade harness lifecycle: `scripts/performance-baseline.mjs` must
+  not fetch through the old controller while a new worker is installing or
+  waiting. The 300 ms module poll kept the old worker busy and starved
+  `skipWaiting` on loaded Linux runners: the new cache was complete and the new
+  worker waiting while the old controller still served the old module. Observe
+  the registration state and fetch only after it settles. The assertion, the
+  90 s budget and offline/training-data coverage are unchanged. The production
+  worker is not involved; Chromium retried the identical new script bytes after
+  the failed attempt, so no byte-suppression workaround is needed.
 - Imported activities: FIT files are dated from the activity's own start
   (`sessionStartTs`, `js/garmin.js`) — a session `timestamp` is the END of the activity,
   so the duration is subtracted. That timestamp is persisted as `startTs` and is the
