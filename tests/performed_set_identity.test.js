@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { wrapExport, parseImport } from '../js/state/route-portability.js';
 import { mergeStates } from '../js/state/import-merge.js';
 import { exercisePerformanceHistory } from '../js/workout/exercise-history.js';
+import { finishSession } from '../js/workout/session-status.js';
 
 function performedState() {
   return {
@@ -64,6 +65,23 @@ test('export/import preserves performed sets and the alternative as separate ide
   ]);
   assert.equal(exercisePerformanceHistory(merged.state, 'Cable Chest Fly').length, 0,
     'the unstarted alternative is not presented as performed history');
+});
+
+test('finishing the session does not rewrite performed or alternative sets', () => {
+  const source = performedState();
+  const week = source.weeks['1'];
+  const before = JSON.stringify(week.lifts.thu);
+  const result = finishSession(week, 'thu', {
+    anyLogged: true,
+    planned: { sets: 4 },
+    actual: { sets: 2 },
+    modified: true,
+  });
+  assert.equal(result.ok, true);
+  assert.equal(JSON.stringify(week.lifts.thu), before,
+    'the finish lifecycle record does not touch the performed or alternative rows');
+  assert.equal(week.sessionStatus.thu, 'finished');
+  assert.equal(week.sessionSummary.thu.completedSets, 2);
 });
 
 test('a later programme edit cannot recast the imported performed record', () => {
