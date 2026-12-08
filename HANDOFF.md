@@ -3,6 +3,16 @@
 *Snapshot: 2026-12-08, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## Cycle 3 design review · 8 December 2026
+
+The [Cycle 3 design package](docs/design/cycle-3/README.md) is proposed on
+`codex/cycle-3-design` from `1ce773fc04056b57afb70083dc502d0299912d5a`.
+The owner decision register covers Settings, photo preservation during JSON
+replacement, guarded PWA activation and Train entry. Start implementation only
+after owner approval of direction and slice. The design package is local review
+material. This work leaves the distributed APK 1554, outstanding APK1/G5
+physical verification and unpublished v0.2.0 in the separate release workflow.
+
 ## Design review addendum
 
 On 5 December the local repository opened clean on `main` at `a06a7c1`.

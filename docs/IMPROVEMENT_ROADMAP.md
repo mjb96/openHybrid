@@ -65,6 +65,14 @@ keep the entry docs aligned with their source owners. Remove only in focused
 batches with `npm run verify` and the relevant real-browser checks; no feature
 redesign, broad dependency upgrade, or speculative deletion in this pass.
 
+### Cycle 3 design proposal · 8 December 2026
+
+The [Cycle 3 review package](design/cycle-3/README.md) contains the baseline
+audit, proposed Studio 1.0 workflows, prototype, and ordered implementation
+specifications. It is pending owner design and slice approval and makes no
+implementation or publication claim. The approved application baseline and
+v0.2.0 release gate are recorded in [Handoff](../HANDOFF.md).
+
 ### Training intelligence design and handoff
 
 The owner accepted the direction and sequence in principle on 7 December 2026
