@@ -169,6 +169,39 @@ function sameExerciseIdentity(a, b) {
   return normaliseExerciseName(a) === normaliseExerciseName(b);
 }
 
+/**
+ * Validate a substitution/alternative against the exact stored day without
+ * mutating it. The picker calls this before registering a custom exercise, so a
+ * refused pick cannot leave a library entry behind; the mutation functions call
+ * the same boundary themselves and cannot be bypassed.
+ *
+ * @param {any} weekData
+ * @param {string} day
+ * @param {string} sourceName
+ * @param {string} newName
+ * @param {{ mode?: 'swap'|'alternative' }} [options]
+ * @returns {{ ok: boolean, mode: 'swap'|'alternative', reason?: 'missing'|'noop'|'duplicate'|'logged-work', duplicateKey?: string, loggedSets?: number }}
+ */
+export function validateExerciseSubstitution(weekData, day, sourceName, newName, options = {}) {
+  const mode = options.mode === 'alternative' ? 'alternative' : 'swap';
+  if (!sourceName || !newName || isUnsafeRecordKey(sourceName) || isUnsafeRecordKey(newName)) {
+    return { ok: false, mode, reason: 'missing' };
+  }
+  if (sameExerciseIdentity(sourceName, newName)) return { ok: false, mode, reason: 'noop' };
+
+  const dayLifts = weekData && weekData.lifts && weekData.lifts[day];
+  if (!dayLifts || !Array.isArray(dayLifts[sourceName])) return { ok: false, mode, reason: 'missing' };
+  const duplicateKey = Object.keys(dayLifts).find((name) =>
+    name !== sourceName && sameExerciseIdentity(name, newName));
+  if (duplicateKey) return { ok: false, mode, reason: 'duplicate', duplicateKey };
+
+  const loggedSets = dayLifts[sourceName].filter(isCompletedSet).length;
+  if (mode === 'swap' && loggedSets > 0) {
+    return { ok: false, mode, reason: 'logged-work', loggedSets };
+  }
+  return { ok: true, mode, loggedSets };
+}
+
 /** The shape a stored row will render as, including a blank facade row. */
 function rowModeForSwap(set, fallback) {
   if (!set || typeof set !== 'object') return fallback;
@@ -207,20 +240,11 @@ function blankSwapRow(set) {
  * @returns {{ ok: boolean, reason?: 'noop'|'missing'|'duplicate'|'logged-work', loggedSets?: number, setCount?: number, resetCount?: number }}
  */
 export function applyExerciseSwap(weekData, day, oldName, newName, blueprint, options = {}) {
-  if (!oldName || !newName || isUnsafeRecordKey(oldName) || isUnsafeRecordKey(newName)) {
-    return { ok: false, reason: 'missing' };
-  }
-  if (sameExerciseIdentity(oldName, newName)) return { ok: false, reason: 'noop' };
+  const validation = validateExerciseSubstitution(weekData, day, oldName, newName, { mode: 'swap' });
+  if (!validation.ok) return validation;
 
-  const dayLifts = weekData && weekData.lifts && weekData.lifts[day];
-  if (!dayLifts || !Array.isArray(dayLifts[oldName])) return { ok: false, reason: 'missing' };
-  const duplicateKey = Object.keys(dayLifts).find((name) => name !== oldName && sameExerciseIdentity(name, newName));
-  if (duplicateKey) return { ok: false, reason: 'duplicate' };
-
+  const dayLifts = weekData.lifts[day];
   const sourceSets = dayLifts[oldName];
-  const loggedSets = sourceSets.filter(isCompletedSet).length;
-  if (loggedSets > 0) return { ok: false, reason: 'logged-work', loggedSets };
-
   const oldMode = options.oldMode || defaultSetModeForExercise(oldName);
   const newMode = options.newMode || defaultSetModeForExercise(newName);
 
@@ -322,19 +346,15 @@ export function applyExerciseSwap(weekData, day, oldName, newName, blueprint, op
  * @param {string} sourceName
  * @param {string} newName
  * @param {{ lifts?: any[] }} [blueprint]
- * @returns {{ ok: boolean, reason?: 'noop'|'missing'|'duplicate', addedSets?: number }}
+ * @returns {{ ok: boolean, reason?: 'noop'|'missing'|'duplicate'|'logged-work', duplicateKey?: string, addedSets?: number }}
  */
 export function applyExerciseAlternative(weekData, day, sourceName, newName, blueprint) {
-  if (!sourceName || !newName || isUnsafeRecordKey(sourceName) || isUnsafeRecordKey(newName)) {
-    return { ok: false, reason: 'missing' };
+  const validation = validateExerciseSubstitution(weekData, day, sourceName, newName, { mode: 'alternative' });
+  if (!validation.ok) {
+    return { ok: false, reason: validation.reason, duplicateKey: validation.duplicateKey };
   }
-  if (sameExerciseIdentity(sourceName, newName)) return { ok: false, reason: 'noop' };
 
-  const dayLifts = weekData && weekData.lifts && weekData.lifts[day];
-  if (!dayLifts || !Array.isArray(dayLifts[sourceName])) return { ok: false, reason: 'missing' };
-  const duplicateKey = Object.keys(dayLifts).find((name) => name !== sourceName && sameExerciseIdentity(name, newName));
-  if (duplicateKey) return { ok: false, reason: 'duplicate' };
-
+  const dayLifts = weekData.lifts[day];
   const remainingSets = dayLifts[sourceName].filter((set) =>
     !isWarmupSet(set) && !isCompletedSet(set) && !set?.type).length;
   const addedSets = Math.max(1, remainingSets);

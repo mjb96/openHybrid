@@ -144,6 +144,59 @@ test('malformed row facts fall back to the stored set instead of blocking a vali
   assert.deepEqual(fill.changes, { w: '75', r: '8' });
 });
 
+test('strict validation rejects malformed historical numbers and repetitions', () => {
+  const cases = [
+    { prior: { w: '100kg', r: '8', c: true }, label: 'weight with a unit suffix' },
+    { prior: { w: '-10', r: '8', c: true }, label: 'negative weight' },
+    { prior: { w: '100', r: '8.5', c: true }, label: 'fractional reps' },
+    { prior: { w: '100', r: '8abc', c: true }, label: 'non-numeric reps' },
+    { prior: { w: '100', r: '0', c: true }, label: 'zero reps' },
+    { prior: { w: '10', sec: '90s', c: true, mode: 'time' }, label: 'malformed hold time' },
+    { prior: { w: '40', dist: '40m', c: true, mode: 'distance' }, label: 'malformed carry distance' },
+  ];
+  for (const { prior, label } of cases) {
+    const fill = previousValueFill({ w: '', r: '', c: false }, prior, {
+      mode: prior.mode || 'reps', loadMode: 'weighted', exerciseName: 'Back Squat',
+    });
+    assert.equal(fill.changed, false, label);
+    assert.equal(fill.reason, 'malformed', label);
+  }
+});
+
+test('a prior row with two live shape fields is ambiguous, not a fill source', () => {
+  const fill = previousValueFill(
+    { w: '', r: '', c: false },
+    { w: '100', r: '8', sec: 90, c: true, mode: 'reps' },
+    { mode: 'reps', loadMode: 'weighted', basis: 'total', exerciseName: 'Back Squat' },
+  );
+  assert.equal(fill.changed, false);
+  assert.equal(fill.reason, 'ambiguous-shape');
+});
+
+test('ambiguous load context never contributes a load but keeps a valid value', () => {
+  for (const prior of [
+    { w: '100', r: '8', c: true, loadMode: 'weighted', bw: true },
+    { w: '100', r: '8', c: true, basis: 'mystery' },
+    { w: '100', r: '8', c: true, loadMode: 'mystery' },
+  ]) {
+    const fill = previousValueFill({ w: '', r: '', c: false }, prior, {
+      mode: 'reps', loadMode: 'weighted', basis: 'total', exerciseName: 'Back Squat',
+    });
+    assert.equal(fill.changed, true, JSON.stringify(prior));
+    assert.equal(fill.changes.w, undefined, JSON.stringify(prior));
+    assert.equal(fill.changes.r, '8', JSON.stringify(prior));
+  }
+});
+
+test('the strict eligibility check never mutates the historical row', () => {
+  const prior = { w: '100', r: '8', c: true, rir: 2, mode: 'reps' };
+  const before = JSON.stringify(prior);
+  previousValueFill({ w: '', r: '', c: false }, prior, {
+    mode: 'reps', loadMode: 'weighted', basis: 'total', exerciseName: 'Back Squat',
+  });
+  assert.equal(JSON.stringify(prior), before);
+});
+
 test('missing or malformed inputs are a no-op, not a partial write', () => {
   assert.equal(previousValueFill(null, { w: '1' }).changed, false);
   assert.equal(previousValueFill({ w: '' }, null).changed, false);

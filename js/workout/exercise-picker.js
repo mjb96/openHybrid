@@ -29,7 +29,7 @@ import {
 } from '../exercises/catalog.js';
 import { bestE1rmLabel } from '../exercises/pr-label.js';
 import { activeWorkoutDay, activeWorkoutWeekKey, oneOffBlueprint } from './one-off-session.js';
-import { applyExerciseAlternative, applyExerciseSwap } from '../workout-order.js';
+import { applyExerciseAlternative, applyExerciseSwap, validateExerciseSubstitution } from '../workout-order.js';
 import { getSubstitutions } from './substitutions.js';
 import {
   getState as _getState,
@@ -221,9 +221,21 @@ export function addExerciseToDayFromLibrary(name) {
 // keeping its position and set count. After a completed set, the same sheet
 // becomes **Add Alternative**: the performed exercise keeps its exact identity
 // and sets, and the alternative is fresh work for the remaining plan.
-let _swapSourceLift = null;
-/** @type {'swap'|'alternative'} */
-let _swapMode = 'swap';
+/**
+ * The picker is bound to the exact workout it opened from. A week/day/session
+ * change, a replaced source row or any non-completion edit stops the pick
+ * rather than applying the same exercise name to a different workout.
+ * @type {{ weekKey: string, day: string, sourceLift: string, sessionId: string|null,
+ *   activationId: string|null, programId: string|null, mode: 'swap'|'alternative',
+ *   fingerprint: string } | null}
+ */
+let _swapContext = null;
+
+/**
+ * @typedef {{ ok: boolean, reason?: string, context?: any,
+ *   mode?: 'swap'|'alternative', loggedWork?: boolean,
+ *   duplicateKey?: string, loggedSets?: number }} SwapValidation
+ */
 
 // The library modal does double duty: it is the add picker and the swap
 // picker. One list means one owner for search, filters, favourites and the
@@ -240,6 +252,99 @@ function _sourceSets(appState, wk, day, liftName) {
 
 function _loggedSetCount(appState, wk, day, liftName) {
   return _sourceSets(appState, wk, day, liftName).filter(isCompletedSet).length;
+}
+
+function _contextFor(appState, weekKey, day, sourceLift, mode) {
+  const week = appState?.weeks?.[weekKey];
+  return {
+    weekKey: String(weekKey),
+    day,
+    sourceLift,
+    sessionId: week?.sessionId || null,
+    activationId: week?.activationId || null,
+    programId: week?.programId || appState?.activeProgramId || null,
+    mode,
+    fingerprint: JSON.stringify(week?.lifts?.[day]?.[sourceLift] ?? null),
+  };
+}
+
+/**
+ * Revalidate the bound workout before any confirmation. Returns the original
+ * context, the effective mode (a set completed while the sheet was open becomes
+ * an alternative) and a stale reason when the athlete is no longer acting on
+ * the same session.
+ */
+/** @returns {SwapValidation} */
+function _validateSwapContext(appState) {
+  const context = _swapContext;
+  if (!context) return { ok: false, reason: 'stale' };
+  if (String(activeWorkoutWeekKey(appState)) !== context.weekKey
+    || activeWorkoutDay(appState, _getSelectedDay()) !== context.day) {
+    return { ok: false, reason: 'stale' };
+  }
+  const week = appState?.weeks?.[context.weekKey];
+  if (!week) return { ok: false, reason: 'stale' };
+  if ((week.sessionId || null) !== context.sessionId
+    || (week.activationId || null) !== context.activationId
+    || (week.programId || appState.activeProgramId || null) !== context.programId) {
+    return { ok: false, reason: 'stale' };
+  }
+  const sets = week.lifts?.[context.day]?.[context.sourceLift];
+  if (!Array.isArray(sets)) return { ok: false, reason: 'stale' };
+  if (JSON.stringify(sets) !== context.fingerprint) {
+    const logged = sets.filter(isCompletedSet).length;
+    if (logged > 0 && context.mode === 'swap') return { ok: true, context, loggedWork: true };
+    return { ok: false, reason: 'stale' };
+  }
+  return { ok: true, context, loggedWork: false };
+}
+
+/** @returns {SwapValidation} */
+function _validateSwapRequest(newName, appState = _getState()) {
+  const validated = _validateSwapContext(appState);
+  if (!validated.ok) return validated;
+  const context = validated.context;
+  const mode = context.mode === 'alternative' || validated.loggedWork ? 'alternative' : 'swap';
+  const request = validateExerciseSubstitution(
+    appState.weeks?.[context.weekKey], context.day, context.sourceLift, newName, { mode },
+  );
+  return { ...request, context, mode, loggedWork: validated.loggedWork };
+}
+
+function _stopStaleSwap() {
+  closeSwapModal();
+  closeAddExerciseModal();
+  showToast('This workout changed. Reopen the exercise actions to try again.', true);
+}
+
+function _snapshotCustomExercises(appState) {
+  return {
+    existed: Array.isArray(appState?.customExercises),
+    value: Array.isArray(appState?.customExercises) ? [...appState.customExercises] : null,
+  };
+}
+
+function _restoreCustomExercises(appState, snapshot) {
+  if (!appState || !snapshot) return;
+  if (snapshot.existed) appState.customExercises = [...snapshot.value];
+  else delete appState.customExercises;
+}
+
+/**
+ * Register a typed custom name in memory, without its own write. The caller
+ * commits the library entry and the workout change in one save and restores
+ * this snapshot if that save fails or the pick is refused.
+ */
+function _registerCustomExercise(name, appState) {
+  const known = resolveExercise(name);
+  if (known) return { name: known.name, snapshot: null };
+  const snapshot = _snapshotCustomExercises(appState);
+  const plan = saveNewCustomExerciseToLibrary(name, { persist: false });
+  if (plan.ok || plan.reason === 'duplicate' || plan.reason === 'catalogue') {
+    return { name: plan.name || known?.name || name, snapshot: plan.ok ? snapshot : null };
+  }
+  showToast(plan.reason === 'empty' ? 'Type an exercise name first' : 'That exercise name can’t be used', true);
+  return { name: null, snapshot: null };
 }
 
 function _setSwapCopy(modal, liftName, mode, counts) {
@@ -299,6 +404,8 @@ function _refuseSwap(res, newName) {
     showToast(`${newName} is already in today's session`, true);
   } else if (res?.reason === 'noop') {
     showToast('That is already this exercise', true);
+  } else if (res?.reason === 'missing') {
+    showToast('That exercise name can’t be used', true);
   } else {
     closeSwapModal();
   }
@@ -308,17 +415,17 @@ function _refuseSwap(res, newName) {
  * Persist a swap/alternative, or restore the exact day snapshot when the local
  * write fails. The athlete never sees a change that did not reach storage.
  */
-async function _commitDayChange({ appState, wk, selectedDay, snapshot, newName, message }) {
+async function _commitDayChange({ appState, weekKey, selectedDay, snapshot, customSnapshot, newName, message }) {
   const saved = await _saveState(true);
   if (!saved) {
-    _restoreDay(appState.weeks?.[wk], selectedDay, snapshot);
+    _restoreDay(appState.weeks?.[weekKey], selectedDay, snapshot);
+    _restoreCustomExercises(appState, customSnapshot);
     rerenderWorkout();
     closeSwapModal();
     closeAddExerciseModal();
     showToast('Could not save the exercise change. Nothing was changed.', true);
     return false;
   }
-  _swapSourceLift = null;
   closeSwapModal();
   closeAddExerciseModal();
   rerenderWorkout();
@@ -327,15 +434,17 @@ async function _commitDayChange({ appState, wk, selectedDay, snapshot, newName, 
   return true;
 }
 
-async function _addAlternative({ oldName, newName, appState, selectedDay, wk, blueprint, snapshot }) {
-  const res = applyExerciseAlternative(appState.weeks?.[wk], selectedDay, oldName, newName, blueprint);
+async function _addAlternative({ context, newName, appState, blueprint, snapshot, customSnapshot }) {
+  const weekData = appState.weeks?.[context.weekKey];
+  const res = applyExerciseAlternative(weekData, context.day, context.sourceLift, newName, blueprint);
   if (!res.ok) {
-    _restoreDay(appState.weeks?.[wk], selectedDay, snapshot);
+    _restoreDay(weekData, context.day, snapshot);
+    _restoreCustomExercises(appState, customSnapshot);
     _refuseSwap(res, newName);
-    return;
+    return false;
   }
-  await _commitDayChange({
-    appState, wk, selectedDay, snapshot, newName,
+  return _commitDayChange({
+    appState, weekKey: context.weekKey, selectedDay: context.day, snapshot, customSnapshot, newName,
     message: `Added alternative: ${newName}`,
   });
 }
@@ -346,21 +455,24 @@ export function openSwapModal(liftName) {
   const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
   const wk = activeWorkoutWeekKey(appState);
   const sets = _sourceSets(appState, wk, selectedDay, liftName);
+  if (!Array.isArray(appState?.weeks?.[wk]?.lifts?.[selectedDay]?.[liftName])) {
+    showToast('That exercise is no longer in this workout.', true);
+    return;
+  }
   const logged = sets.filter(isCompletedSet).length;
-  _swapMode = logged > 0 ? 'alternative' : 'swap';
-  _swapSourceLift = liftName;
+  const mode = logged > 0 ? 'alternative' : 'swap';
+  _swapContext = _contextFor(appState, wk, selectedDay, liftName, mode);
   const modal = document.getElementById('swapExerciseModal');
   if (!modal) return;
   const planned = sets.filter((set) => !isWarmupSet(set)).length;
-  _setSwapCopy(modal, liftName, _swapMode, { logged, planned, total: sets.length });
+  _setSwapCopy(modal, liftName, mode, { logged, planned, total: sets.length });
   _renderSwapList(liftName);
   modal.classList.add('active');
   openManagedModal(modal);
 }
 
 export function closeSwapModal() {
-  _swapSourceLift = null;
-  _swapMode = 'swap';
+  _swapContext = null;
   const modal = document.getElementById('swapExerciseModal');
   if (!modal) return;
   modal.classList.remove('active');
@@ -409,35 +521,46 @@ function labelEquip(k) {
  * mutation boundary refuses to relabel it and this falls back to adding an
  * alternative.
  */
-export async function executeSwapExercise(newName) {
-  const oldName = _swapSourceLift;
-  if (!oldName || !newName) { closeSwapModal(); return; }
+export async function executeSwapExercise(newName, options = {}) {
   const appState = _getState();
-  const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
-  const wk = activeWorkoutWeekKey(appState);
-  const blueprint = oneOffBlueprint(appState,
-    getProgramById(appState.activeProgramId)?.days?.[selectedDay] || {});
-  const snapshot = _snapshotDay(appState.weeks?.[wk], selectedDay);
-
-  if (_swapMode === 'alternative' || _loggedSetCount(appState, wk, selectedDay, oldName) > 0) {
-    await _addAlternative({ oldName, newName, appState, selectedDay, wk, blueprint, snapshot });
-    return;
+  const customSnapshot = options.customSnapshot || null;
+  const validation = _validateSwapRequest(newName, appState);
+  if (!validation.ok) {
+    _restoreCustomExercises(appState, customSnapshot);
+    if (validation.reason === 'stale') _stopStaleSwap();
+    else _refuseSwap(validation, newName);
+    return false;
   }
 
-  const res = applyExerciseSwap(appState.weeks?.[wk], selectedDay, oldName, newName, blueprint, {
-    oldMode: preferredSetMode(appState, oldName),
+  const context = validation.context;
+  if (!context) {
+    _restoreCustomExercises(appState, customSnapshot);
+    _stopStaleSwap();
+    return false;
+  }
+  const weekData = appState.weeks?.[context.weekKey];
+  const blueprint = oneOffBlueprint(appState,
+    getProgramById(appState.activeProgramId)?.days?.[context.day] || {});
+  const snapshot = _snapshotDay(weekData, context.day);
+
+  if (validation.mode === 'alternative') {
+    return _addAlternative({ context, newName, appState, blueprint, snapshot, customSnapshot });
+  }
+
+  const res = applyExerciseSwap(weekData, context.day, context.sourceLift, newName, blueprint, {
+    oldMode: preferredSetMode(appState, context.sourceLift),
     newMode: preferredSetMode(appState, newName),
   });
   if (!res.ok) {
     if (res.reason === 'logged-work') {
-      await _addAlternative({ oldName, newName, appState, selectedDay, wk, blueprint, snapshot });
-      return;
+      return _addAlternative({ context, newName, appState, blueprint, snapshot, customSnapshot });
     }
+    _restoreCustomExercises(appState, customSnapshot);
     _refuseSwap(res, newName);
-    return;
+    return false;
   }
-  await _commitDayChange({
-    appState, wk, selectedDay, snapshot, newName,
+  return _commitDayChange({
+    appState, weekKey: context.weekKey, selectedDay: context.day, snapshot, customSnapshot, newName,
     message: `Swapped to ${newName}`,
   });
 }
@@ -457,19 +580,42 @@ function typedExerciseName(raw) {
   return sanitizeExerciseName(typed) || null;
 }
 
+/**
+ * Validate a typed name first, then register a new custom exercise in memory
+ * and let the single swap/alternative save commit both. A refused pick or a
+ * failed write restores the customExercises snapshot with the day snapshot.
+ */
+function _runTypedSwap(rawName, { closeLibrary = false } = {}) {
+  const name = typedExerciseName(rawName);
+  if (!name) {
+    showToast(_swapContext?.mode === 'alternative' ? 'Type an exercise name to add' : 'Type an exercise name to swap in');
+    return false;
+  }
+  const appState = _getState();
+  const validation = _validateSwapRequest(name, appState);
+  if (!validation.ok) {
+    if (validation.reason === 'stale') _stopStaleSwap();
+    else _refuseSwap(validation, name);
+    return false;
+  }
+  const registration = _registerCustomExercise(name, appState);
+  if (!registration.name) return false;
+
+  const finalValidation = _validateSwapRequest(registration.name, appState);
+  if (!finalValidation.ok) {
+    _restoreCustomExercises(appState, registration.snapshot);
+    if (finalValidation.reason === 'stale') _stopStaleSwap();
+    else _refuseSwap(finalValidation, registration.name);
+    return false;
+  }
+  if (closeLibrary) closeAddExerciseModal();
+  executeSwapExercise(registration.name, { customSnapshot: registration.snapshot });
+  return true;
+}
+
 export function confirmCustomSwap() {
   const input = /** @type {HTMLInputElement|null} */ (document.getElementById('swapCustomInput'));
-  const name = typedExerciseName(input?.value);
-  if (!name) {
-    showToast(_swapMode === 'alternative' ? 'Type an exercise name to add' : 'Type an exercise name to swap in');
-    return;
-  }
-  if (name === _swapSourceLift) { showToast('That is already this exercise', true); return; }
-  // Only an exercise the catalogue does not know is a custom exercise. Saving
-  // "squat" here used to add a duplicate custom entry beside "Back Squat".
-  if (!resolveExercise(name)) saveNewCustomExerciseToLibrary(name);
-  if (input) input.value = '';
-  executeSwapExercise(name);
+  if (_runTypedSwap(input?.value) && input) input.value = '';
 }
 
 /**
@@ -522,13 +668,16 @@ function openLibraryModal(mode) {
 
 /** From the swap sheet: browse the same library the add flow uses. */
 export function openSwapLibrary(liftName) {
-  const name = liftName || _swapSourceLift;
+  const name = _swapContext?.sourceLift || liftName;
   if (!name) return;
-  _swapSourceLift = name;
+  if (_swapContext && liftName && liftName !== _swapContext.sourceLift) {
+    _stopStaleSwap();
+    return;
+  }
   const swapRoot = document.getElementById('swapExerciseModal');
   const modal = prepareLibraryModal('swap', name);
   if (!modal) return;
-  if (_swapMode === 'alternative') {
+  if (_swapContext?.mode === 'alternative') {
     const title = modal.querySelector('.el-title');
     if (title) title.textContent = 'Add Alternative';
     modal.setAttribute('aria-label', `Add alternative to ${name}`);
@@ -591,17 +740,13 @@ export function confirmAddExercise() {
   const typed = customInput?.value;
   if (!typed || !String(typed).trim()) {
     showToast(_libraryMode === 'swap'
-      ? (_swapMode === 'alternative' ? 'Type an exercise name to add' : 'Type an exercise name to swap in')
+      ? (_swapContext?.mode === 'alternative' ? 'Type an exercise name to add' : 'Type an exercise name to swap in')
       : 'Type a custom exercise name first');
     return;
   }
   const name = typedExerciseName(typed);
   if (_libraryMode === 'swap') {
-    if (name === _swapSourceLift) { showToast('That is already this exercise', true); return; }
-    if (!resolveExercise(name)) saveNewCustomExerciseToLibrary(name);
-    if (customInput) customInput.value = '';
-    closeAddExerciseModal();
-    executeSwapExercise(name);
+    if (_runTypedSwap(name, { closeLibrary: true }) && customInput) customInput.value = '';
     return;
   }
   // A typed catalogue name must not become a duplicate custom exercise.

@@ -93,8 +93,9 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/set-row-browser-check.mjs', seconds: 108.3 },
   // C1 performed-set identity: completed work blocks substitution, Add
   // alternative keeps the original key, and a swapped carry cannot inherit a
-  // rep target. Measured locally before its first CI run.
-  { script: 'scripts/c1-performed-identity-browser-check.mjs', seconds: 24.0 },
+  // rep target. The review corrections add stale-context, persistence-failure,
+  // malformed-history and custom-rollback scenarios. Measured 33.0 s locally.
+  { script: 'scripts/c1-performed-identity-browser-check.mjs', seconds: 36.0 },
   { script: 'scripts/tap-audit-browser-check.mjs', seconds: 45.7 },
   // New check, measured locally (36.4 s); refresh the weight after its first CI run.
   { script: 'scripts/navigation-origins-browser-check.mjs', seconds: 36.4 },

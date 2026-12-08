@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { getSubstitutions, classifyMovement } from '../js/workout/substitutions.js';
 import {
   activeSessionLiftNames, applyExerciseAlternative, applyExerciseSwap,
+  validateExerciseSubstitution,
 } from '../js/workout-order.js';
 
 // ── Substitution engine ───────────────────────────────────────────────────────
@@ -82,6 +83,26 @@ test('a completed set blocks the swap instead of relabelling performed work', ()
   assert.equal(res.loggedSets, 1);
   assert.equal(JSON.stringify(wd.lifts.mon['Back Squat']), before, 'performed sets stay under the original exercise');
   assert.ok(!wd.lifts.mon['Goblet Squat'], 'no replacement key was created');
+});
+
+test('the substitution validator reports reasons without mutating the day', () => {
+  const wd = dayWithUnstartedSquat();
+  const before = JSON.stringify(wd);
+  assert.equal(validateExerciseSubstitution(wd, 'mon', 'Back Squat', 'Goblet Squat').ok, true);
+  assert.equal(validateExerciseSubstitution(wd, 'mon', 'Back Squat', 'Squat').reason, 'noop');
+  assert.equal(validateExerciseSubstitution(wd, 'mon', 'Back Squat', 'Bench Press').reason, 'duplicate');
+  assert.equal(validateExerciseSubstitution(wd, 'mon', 'Back Squat', '__proto__').reason, 'missing');
+  assert.equal(validateExerciseSubstitution(wd, 'mon', 'Ghost Lift', 'Goblet Squat').reason, 'missing');
+  assert.equal(JSON.stringify(wd), before, 'validation never writes the day');
+});
+
+test('the substitution validator exposes logged work only in swap mode', () => {
+  const wd = dayWithLoggedSquat();
+  const swap = validateExerciseSubstitution(wd, 'mon', 'Back Squat', 'Goblet Squat', { mode: 'swap' });
+  assert.equal(swap.ok, false);
+  assert.equal(swap.reason, 'logged-work');
+  assert.equal(swap.loggedSets, 1);
+  assert.equal(validateExerciseSubstitution(wd, 'mon', 'Back Squat', 'Goblet Squat', { mode: 'alternative' }).ok, true);
 });
 
 test('a completed warm-up is performed identity too and blocks the swap', () => {

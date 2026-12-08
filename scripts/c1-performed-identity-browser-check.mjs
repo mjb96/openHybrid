@@ -9,6 +9,10 @@
 //   • Cancel writes nothing;
 //   • a reload does not re-seed the replaced blueprint exercise;
 //   • an unstarted carry never receives rep/load targets;
+//   • a week/day/source change while the sheet is open stops safely;
+//   • a failed previous-value write is reported and keeps the unsaved draft;
+//   • malformed history is refused with a truthful message;
+//   • a failed custom swap rolls back the library entry and the day;
 //   • 320px at 200% text keeps the decision on screen without overflow.
 //
 // Real Chromium, real modal, real storage. Run with:
@@ -106,6 +110,41 @@ function unstartedFixture() {
   return state;
 }
 
+function contextChangeFixture() {
+  const state = unstartedFixture();
+  state.weeks['1'].dates.wed = '2026-11-18';
+  state.weeks['1'].lifts.wed = {
+    'Seated DB Shoulder Press': [
+      { w: '15', r: '10', c: false },
+      { w: '15', r: '10', c: false },
+    ],
+  };
+  state.weeks['1'].liftOrder.wed = ['Seated DB Shoulder Press'];
+  state.weeks['1'].liftMeta.wed = { 'Seated DB Shoulder Press': { origin: 'added' } };
+  return state;
+}
+
+function previousHistoryFixture(priorReps = '10') {
+  const state = baseState();
+  state.weeks['arch:old:1'] = {
+    activationId: 'old', programId: 'hybrid_engine',
+    dates: { thu: '2026-11-12' },
+    lifts: { thu: { Dips: [{ w: '20', r: priorReps, c: true }] } },
+    liftOrder: { thu: ['Dips'] }, liftMeta: { thu: {} },
+    runs: {}, runSessions: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {},
+  };
+  state.weeks['1'].sessionStatus = { thu: 'in_progress' };
+  state.weeks['1'].lifts.thu = {
+    Dips: [
+      { w: '', r: '', c: false },
+      { w: '', r: '', c: false },
+      { w: '', r: '', c: false },
+    ],
+  };
+  state.weeks['1'].liftOrder.thu = ['Dips'];
+  return state;
+}
+
 async function openApp(browser, state, { width = 390, height = 844 } = {}) {
   const context = await createBrowserContext(browser, {
     viewport: { width, height }, timezoneId: TZ, colorScheme: 'light',
@@ -134,6 +173,17 @@ const storedDay = (page) => page.evaluate((key) => {
   const state = JSON.parse(localStorage.getItem(key) || '{}');
   return state.weeks?.['1']?.lifts?.thu || {};
 }, STORAGE_KEY);
+
+async function previousValuesAction(page, liftName) {
+  const card = `.cockpit-exercise[data-liftname="${liftName}"]`;
+  if (await page.locator(`${card}.collapsed`).count()) {
+    await page.click(`${card} [data-action="toggle-accordion"]`);
+    await page.waitForTimeout(250);
+  }
+  const details = page.locator(`${card} details.previous-session`).first();
+  if (await details.count()) await details.evaluate((el) => { el.open = true; });
+  return page.locator(`${card} [data-action="use-previous-values"]`).first();
+}
 
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 
@@ -305,7 +355,254 @@ try {
     await context.close();
   }
 
-  // ── 4. 320px at 200% text: the decision reflows without overflow ──────────
+  // ── 3b. A draft edit to the source also invalidates the open picker ────────
+  {
+    const { context, page, errors } = await openApp(browser, unstartedFixture());
+    const card = '.cockpit-exercise[data-liftname="Seated DB Shoulder Press"]';
+    await page.click(`${card} [data-action="swap-exercise"]`);
+    await page.waitForSelector('#swapExerciseModal.active');
+    const replacement = await page.getAttribute('#swapList [data-action="swap-pick"]', 'data-exname');
+
+    await page.evaluate((selector) => {
+      const source = document.querySelector(selector);
+      const row = source?.querySelector('.cockpit-set-row');
+      if (!row) return;
+      const weight = row.querySelector('.input-weight-node');
+      const reps = row.querySelector('.input-reps-node');
+      weight.value = '20';
+      reps.value = '8';
+      weight.dispatchEvent(new Event('change', { bubbles: true }));
+      reps.dispatchEvent(new Event('change', { bubbles: true }));
+    }, card);
+    await page.waitForTimeout(300);
+
+    await page.click('#swapList [data-action="swap-pick"]');
+    await page.waitForTimeout(450);
+    const result = await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key) || '{}');
+      return {
+        source: state.weeks?.['1']?.lifts?.thu?.['Seated DB Shoulder Press'] || null,
+        day: state.weeks?.['1']?.lifts?.thu || {},
+        toast: document.getElementById('sysToast')?.textContent?.trim() || '',
+      };
+    }, STORAGE_KEY);
+    ok(result.source?.[0]?.w === '20' && result.source?.[0]?.r === '8',
+      'the draft edited while the sheet was open stays with the source exercise');
+    ok(!result.day[replacement], 'a non-completion source edit stops the swap instead of applying it');
+    ok(/workout changed|reopen/i.test(result.toast),
+      `the source edit is explained as a changed workout (${result.toast})`);
+    ok(errors.length === 0, `no page errors after the source edit (${errors.join(' | ') || 'none'})`);
+    await context.close();
+  }
+
+  // ── 4. A changed workout context stops instead of touching another day ────
+  {
+    const { context, page, errors } = await openApp(browser, contextChangeFixture());
+    const card = '.cockpit-exercise[data-liftname="Seated DB Shoulder Press"]';
+    await page.click(`${card} [data-action="swap-exercise"]`);
+    await page.waitForSelector('#swapExerciseModal.active');
+    const replacement = await page.getAttribute('#swapList [data-action="swap-pick"]', 'data-exname');
+
+    const before = await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key) || '{}');
+      return {
+        wed: state.weeks?.['1']?.lifts?.wed || {},
+        thu: state.weeks?.['1']?.lifts?.thu || {},
+      };
+    }, STORAGE_KEY);
+
+    // The sheet was opened on Thursday. Move the active workout to Wednesday
+    // behind it; the same exercise exists there with different drafts.
+    await page.evaluate(() => {
+      document.querySelector('#cockpitDaySelectorBar .day-pill[data-day="wed"]')?.click();
+    });
+    await page.waitForTimeout(350);
+    const activeDay = await page.evaluate(() =>
+      document.querySelector('#cockpitDaySelectorBar .day-pill.active')?.getAttribute('data-day'));
+    ok(activeDay === 'wed', 'the active workout changed to Wednesday while the sheet was open');
+
+    await page.click('#swapList [data-action="swap-pick"]');
+    await page.waitForTimeout(450);
+    const after = await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key) || '{}');
+      return {
+        wed: state.weeks?.['1']?.lifts?.wed || {},
+        thu: state.weeks?.['1']?.lifts?.thu || {},
+        toast: document.getElementById('sysToast')?.textContent?.trim() || '',
+      };
+    }, STORAGE_KEY);
+
+    ok(JSON.stringify(after.wed) === JSON.stringify(before.wed),
+      'the stale pick did not modify Wednesday, which contains the same exercise');
+    ok(JSON.stringify(after.thu) === JSON.stringify(before.thu),
+      'the stale pick did not modify Thursday either');
+    ok(!after.wed[replacement] && !after.thu[replacement],
+      'no replacement exercise was written to another session');
+    ok(/workout changed|reopen/i.test(after.toast),
+      `the stale pick explains that the workout changed (${after.toast})`);
+    ok(errors.length === 0, `no page errors after the stale context pick (${errors.join(' | ') || 'none'})`);
+    await context.close();
+  }
+
+  // ── 5. A failed previous-value save is reported, not claimed as success ───
+  {
+    const { context, page, errors } = await openApp(browser, previousHistoryFixture());
+    const action = await previousValuesAction(page, 'Dips');
+    ok(await action.count() > 0, 'the previous-values action is available');
+
+    const before = await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key) || '{}');
+      return JSON.stringify(state.weeks?.['1']?.lifts?.thu?.Dips || []);
+    }, STORAGE_KEY);
+
+    await page.evaluate((key) => {
+      window.__c1OriginalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function setItem(name, value) {
+        if (name === key) throw new Error('quota');
+        return window.__c1OriginalSetItem.call(this, name, value);
+      };
+    }, STORAGE_KEY);
+
+    await action.click();
+    await page.waitForTimeout(500);
+    const result = await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key) || '{}');
+      const row = document.querySelector('.cockpit-exercise[data-liftname="Dips"] .cockpit-set-row');
+      const toast = document.getElementById('sysToast');
+      return {
+        weight: row?.querySelector('.input-weight-node')?.value || '',
+        reps: row?.querySelector('.input-reps-node')?.value || '',
+        persisted: JSON.stringify(state.weeks?.['1']?.lifts?.thu?.Dips || []),
+        toast: toast && toast.classList.contains('show') ? toast.textContent.trim() : '',
+      };
+    }, STORAGE_KEY);
+
+    ok(result.reps === '10',
+      `the filled value remains visible as an unsaved draft (${JSON.stringify(result)})`);
+    ok(/not saved|storage is full/i.test(result.toast),
+      `the failed save is reported truthfully (${result.toast})`);
+    ok(!/Previous values added/i.test(result.toast), 'no success is claimed after a failed save');
+    ok(result.persisted === before, 'the failed fill was not written to local storage');
+
+    await page.evaluate(() => { Storage.prototype.setItem = window.__c1OriginalSetItem; });
+    ok(errors.length === 0, `no page errors after the failed save (${errors.join(' | ') || 'none'})`);
+    await context.close();
+  }
+
+  // ── 5b. Malformed history is refused in the real previous-values path ────
+  {
+    const { context, page, errors } = await openApp(browser, previousHistoryFixture('8.5'));
+    const action = await previousValuesAction(page, 'Dips');
+    const before = await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key) || '{}');
+      return JSON.stringify(state.weeks?.['1']?.lifts?.thu?.Dips || []);
+    }, STORAGE_KEY);
+    await action.click();
+    await page.waitForTimeout(350);
+    const result = await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key) || '{}');
+      const row = document.querySelector('.cockpit-exercise[data-liftname="Dips"] .cockpit-set-row');
+      const toast = document.getElementById('sysToast');
+      return {
+        weight: row?.querySelector('.input-weight-node')?.value || '',
+        reps: row?.querySelector('.input-reps-node')?.value || '',
+        persisted: JSON.stringify(state.weeks?.['1']?.lifts?.thu?.Dips || []),
+        toast: toast && toast.classList.contains('show') ? toast.textContent.trim() : '',
+      };
+    }, STORAGE_KEY);
+    ok(result.weight === '' && result.reps === '',
+      'a malformed prior rep count does not fill a new draft');
+    ok(/ambiguous or invalid/i.test(result.toast),
+      `the malformed history is explained truthfully (${result.toast})`);
+    ok(result.persisted === before, 'the malformed historical row and draft are unchanged');
+    ok(errors.length === 0, `no page errors after malformed history (${errors.join(' | ') || 'none'})`);
+    await context.close();
+  }
+
+  // ── 6. A failed custom swap rolls the library entry back with the day ─────
+  {
+    const { context, page, errors } = await openApp(browser, unstartedFixture());
+    const card = '.cockpit-exercise[data-liftname="Seated DB Shoulder Press"]';
+    const custom = 'C1 Rollback Probe';
+    await page.click(`${card} [data-action="swap-exercise"]`);
+    await page.waitForSelector('#swapExerciseModal.active');
+    await page.fill('#swapCustomInput', custom);
+    await page.evaluate((key) => {
+      window.__c1OriginalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function setItem(name, value) {
+        if (name === key) throw new Error('quota');
+        return window.__c1OriginalSetItem.call(this, name, value);
+      };
+    }, STORAGE_KEY);
+    await page.click('[data-action="swap-confirm-custom"]');
+    await page.waitForTimeout(500);
+
+    const failed = await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key) || '{}');
+      return {
+        lifts: state.weeks?.['1']?.lifts?.thu || {},
+        toast: document.getElementById('sysToast')?.textContent?.trim() || '',
+      };
+    }, STORAGE_KEY);
+    ok(Array.isArray(failed.lifts['Seated DB Shoulder Press']),
+      'the failed custom swap leaves the source exercise in place');
+    ok(!failed.lifts[custom], 'the failed custom swap did not add the custom exercise to the day');
+    ok(/Could not save|storage is full|not saved/i.test(failed.toast),
+      `the failed custom swap reports the persistence failure (${failed.toast})`);
+
+    await page.evaluate(() => { Storage.prototype.setItem = window.__c1OriginalSetItem; });
+    await page.click('[data-action="open-add-exercise"]');
+    await page.waitForSelector('#addExerciseModal.active');
+    await page.fill('#elSearchInput', custom);
+    await page.waitForTimeout(250);
+    const library = await page.evaluate((name) => ({
+      customRows: [...document.querySelectorAll('#elList .el-exercise-row--custom')]
+        .filter((row) => row.textContent.toLowerCase().includes(name.toLowerCase())).length,
+      stored: (JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').customExercises || [])
+        .filter((entry) => entry.toLowerCase() === name.toLowerCase()).length,
+    }), custom);
+    ok(library.customRows === 0, 'the failed transaction did not leave a custom library row');
+    ok(library.stored === 0, 'the failed transaction did not persist a custom exercise');
+    ok(errors.length === 0, `no page errors after the custom rollback (${errors.join(' | ') || 'none'})`);
+    await context.close();
+  }
+
+  // ── 7. An invalid custom name is refused before any library mutation ──────
+  {
+    const { context, page, errors } = await openApp(browser, unstartedFixture());
+    const card = '.cockpit-exercise[data-liftname="Seated DB Shoulder Press"]';
+    await page.click(`${card} [data-action="swap-exercise"]`);
+    await page.waitForSelector('#swapExerciseModal.active');
+    await page.fill('#swapCustomInput', '__proto__');
+    await page.click('[data-action="swap-confirm-custom"]');
+    await page.waitForTimeout(300);
+
+    const refused = await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key) || '{}');
+      const day = state.weeks?.['1']?.lifts?.thu || {};
+      return {
+        hasUnsafeKey: Object.hasOwn(day, '__proto__'),
+        toast: document.getElementById('sysToast')?.textContent?.trim() || '',
+      };
+    }, STORAGE_KEY);
+    ok(!refused.hasUnsafeKey, 'an unsafe custom name is refused before it can enter the day');
+    ok(/can’t be used|can't be used/i.test(refused.toast),
+      `the invalid custom name is explained (${refused.toast})`);
+
+    await page.click('[data-action="close-swap-exercise"]');
+    await page.click('[data-action="open-add-exercise"]');
+    await page.waitForSelector('#addExerciseModal.active');
+    await page.fill('#elSearchInput', '__proto__');
+    await page.waitForTimeout(250);
+    const rows = await page.evaluate(() =>
+      [...document.querySelectorAll('#elList .el-exercise-row--custom')]
+        .filter((row) => row.textContent.includes('__proto__')).length);
+    ok(rows === 0, 'the refused custom name was not registered in the library');
+    ok(errors.length === 0, `no page errors after the invalid name (${errors.join(' | ') || 'none'})`);
+    await context.close();
+  }
+
+  // ── 8. 320px at 200% text: the decision reflows without overflow ──────────
   {
     const { context, page, errors } = await openApp(browser, performedFixture(), { width: 320, height: 800 });
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });

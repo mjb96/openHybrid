@@ -1069,11 +1069,17 @@ settings: { name: '', weightUnit: 'kg', distanceUnit: 'km', progressionIncrement
  * doing nothing (the old function accepted markup and exact-duplicate only).
  * @param {string} exerciseName
  */
-export function saveNewCustomExerciseToLibrary(exerciseName) {
+/**
+ * @param {string} exerciseName
+ * @param {{ persist?: boolean }} [options] `persist:false` registers in memory
+ *   so a caller can commit the library entry and the workout change in ONE
+ *   local write, then roll both back together if that write fails.
+ */
+export function saveNewCustomExerciseToLibrary(exerciseName, options = {}) {
   if (!Array.isArray(appState.customExercises)) appState.customExercises = [];
   const plan = planCustomExercise(exerciseName, appState.customExercises);
   if (!plan.ok) return plan;
   appState.customExercises.push(plan.name);
-  saveStateToLocalStorage(true);
+  if (options.persist !== false) saveStateToLocalStorage(true);
   return plan;
 }

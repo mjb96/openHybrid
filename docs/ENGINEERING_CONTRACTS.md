@@ -1649,7 +1649,13 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   `liftMeta[day][new][origin:'swap', replaces:oldSlot]`; the reload/activation
   scaffolding pass skips that slot instead of re-seeding the replaced blueprint
   lift. Alternatives stamp `origin:'alternative'` and join
-  `activeSessionLiftNames` as explicit session work. Per-side **plate math**
+  `activeSessionLiftNames` as explicit session work. The picker is bound to the
+  exact week/day/session/activation and source-set fingerprint it opened from;
+  `validateExerciseSubstitution` re-runs at confirmation and a changed workout
+  stops with a reopen message instead of applying the same exercise name to
+  another session. A typed custom exercise is registered in memory only after
+  that validation, and one local write commits the library entry and the day;
+  a refused pick or failed write restores both snapshots. Per-side **plate math**
   (`js/workout/plates.js`), swipe between days (`neighborDay`). The swap sheet
   lists direct substitutes and one
   **Browse all exercises** control that opens the SAME library modal the add flow
@@ -1696,11 +1702,16 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   blank reps, while untouched derived display loads are not treated as edits.
   `Use previous values` (`js/workout/previous-values.js`) is shape-aware and
   blank-only: completed, warm-up, drop, failure and role rows are ineligible;
-  the prior set's shape must match; a load copies only into a weighted row whose
-  basis still means the same number; it never completes a set, starts rest or
-  changes a stored target. The tick completes an individual set;
-  `Log all at target` is a separate completion action that uses the same
-  set-entry verdict, counts only accepted
+  the prior set's shape must match; the prior row is validated by the same
+  strict `validateSetEntry` owner as the tick, so malformed numbers, fractional
+  or invalid repetitions, malformed times/distances and two live shape fields
+  are refused without touching the historical row; a load copies only into a
+  weighted row whose weighted mode and basis still mean the same number. It
+  never completes a set, starts rest or changes a stored target. If the local
+  write fails, the filled values remain visible as an unsaved draft and the UI
+  reports that they are not saved instead of claiming success. The tick
+  completes an individual set; `Log all at target` is a separate completion
+  action that uses the same set-entry verdict, counts only accepted
   sets, and never starts rest if the batch completes none. The previous-performance disclosure
   sits BELOW the set rows and is the one history surface; when the focus itself
   is the previous-only fallback it owns `Use last weights` and the disclosure
