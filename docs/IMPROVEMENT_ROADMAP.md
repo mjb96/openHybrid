@@ -74,6 +74,16 @@ The owner accepted the expanded design in principle at [draft PR #499](https://g
 2. **Then deliver the [ordered phases](design/cycle-3/implementation.md).** Correct record identity and observations, lay Studio and shell foundations, ship Settings/Data and the daily workout journeys, then Plans, evidence and secondary experiences. Flesh out the [assigned visual specifications](design/cycle-3/visual-spec-assignments.md) before routine creation, superset editing and peripheral leaves. Prove legacy-worker migration and guarded activation before shipping explicit restart. Validate C11 bounds and recovery on supported devices before claiming complete transfer.
 3. **Accept on observable evidence.** Exact-head green verification supplements real before/after renders, accessibility, adversarial data/lifecycle outcomes and owner hardware acceptance. Every implementation slice and merge require separate owner approval. Physical APK1/G5 remain NOT RUN and v0.2.0 remains a separate unpublished milestone. [Handoff](../HANDOFF.md)
 
+### V0 delivery — JSON Replace photo preservation · 8 December 2026
+
+[V0](design/cycle-3/replace-photo-safety.md) merged as `74b49fc` (PR [#500](https://github.com/mjb96/openHybrid/pull/500)) from approved head `7470cdb`; the merged tree `370e59ae235d4ab3198e9153ac5a50a7d8312c1a` matches the approved tree.
+
+- Both Replace and previous-copy restore keep validated local photo metadata and exact JPEG bytes. Imported JSON metadata is not adopted on Replace. JSON never carries photo images; the separate photo ZIP remains the image-transfer path.
+- Destructive GPS scope requires a supported envelope, the required payload fields, an explicit complete-route-read marker, a matching count and zero repaired/reserved records. Historical or incomplete exports preserve local routes. Verified route replacement is one route-store transaction; raw legacy fallback coverage is synthesized or rejected, and migration bookkeeping is preserved.
+- A pre-confirmation state revision and active-GPS check stop stale Replace before mutation. Weak legacy-run attribution is blocked when it could reach preserved routes; exact session-linked routes retain exact behavior. The real Android mirror result is inspected and partial/unconfirmed outcomes are reported.
+- Evidence: `npm run verify` 3,606 Node tests; `npm run preflight` 67/67 browser checks in 497.8 s (one unrelated timeout retry); exact-head CI `48046388377` and security `48046388670` green; [before/after gallery](screenshots/v0-photo-preservation/README.md). Production serves `sw.js` cache `openhybrid-v122-h533a2c8955a2` and matching affected modules. Post-merge security `48047966044` passed. No signed build, tag or release.
+- Residual: physical Android restore/reload and mirror witness **NOT RUN**; G5/APK1 hardware **NOT RUN**. A verified route transaction that fails after the state commit leaves prior routes and reports the partial outcome; cross-tab route writes and force-stop recovery remain V5a. Next slice: [V4a Backup truth](design/cycle-3/implementation.md).
+
 ### Training intelligence design and handoff
 
 The owner accepted the direction and sequence in principle on 7 December 2026
