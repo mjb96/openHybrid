@@ -109,6 +109,32 @@ test('a compatible time set fills seconds and a compatible carry fills metres', 
   assert.deepEqual(carry.changes, { w: '40', dist: '40' });
 });
 
+test('numeric, MM:SS and H:MM:SS holds fill canonical finite seconds', () => {
+  for (const [raw, expected] of [[90, 90], ['1:30', 90], ['1:02:05', 3725]]) {
+    const fill = previousValueFill(
+      { w: '', sec: '', c: false },
+      { w: '10', sec: raw, c: true, mode: 'time' },
+      { mode: 'time', loadMode: 'weighted', basis: 'total', exerciseName: 'Plank' },
+    );
+    assert.equal(fill.changed, true, String(raw));
+    assert.equal(fill.changes.sec, expected, String(raw));
+    assert.equal(Number.isFinite(fill.changes.sec), true, String(raw));
+  }
+});
+
+test('malformed formatted holds are rejected instead of persisting NaN', () => {
+  for (const raw of ['90s', '1:xx', '1:60', '0', '-90', '1:2:3:4']) {
+    const fill = previousValueFill(
+      { w: '', sec: '', c: false },
+      { w: '10', sec: raw, c: true, mode: 'time' },
+      { mode: 'time', loadMode: 'weighted', basis: 'total', exerciseName: 'Plank' },
+    );
+    assert.equal(fill.changed, false, String(raw));
+    assert.equal(fill.reason, 'malformed', String(raw));
+    assert.equal(fill.changes.sec, undefined, String(raw));
+  }
+});
+
 test('a bodyweight row does not inherit a free-weight load', () => {
   const fill = previousValueFill(
     { w: '', r: '', c: false, loadMode: 'bodyweight', bw: true },

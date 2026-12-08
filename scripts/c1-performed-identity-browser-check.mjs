@@ -124,6 +124,23 @@ function contextChangeFixture() {
   return state;
 }
 
+function formattedDurationFixture() {
+  const state = baseState();
+  state.weeks['arch:old:1'] = {
+    activationId: 'old', programId: 'hybrid_engine',
+    dates: { thu: '2026-11-12' },
+    lifts: { thu: { Dips: [{ w: '10', sec: '1:30', c: true, mode: 'time' }] } },
+    liftOrder: { thu: ['Dips'] }, liftMeta: { thu: {} },
+    runs: {}, runSessions: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {},
+  };
+  state.weeks['1'].sessionStatus = { thu: 'in_progress' };
+  state.weeks['1'].lifts.thu = {
+    Dips: [{ mode: 'time', sec: '', w: '', c: false, note: 'hold' }],
+  };
+  state.weeks['1'].liftOrder.thu = ['Dips'];
+  return state;
+}
+
 function previousHistoryFixture(priorReps = '10') {
   const state = baseState();
   state.weeks['arch:old:1'] = {
@@ -516,6 +533,29 @@ try {
       `the malformed history is explained truthfully (${result.toast})`);
     ok(result.persisted === before, 'the malformed historical row and draft are unchanged');
     ok(errors.length === 0, `no page errors after malformed history (${errors.join(' | ') || 'none'})`);
+    await context.close();
+  }
+
+  // ── 5c. A formatted hold saves canonical seconds, never NaN ──────────────
+  {
+    const { context, page, errors } = await openApp(browser, formattedDurationFixture());
+    const action = await previousValuesAction(page, 'Dips');
+    await action.click();
+    await page.waitForTimeout(450);
+    const result = await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key) || '{}');
+      const stored = state.weeks?.['1']?.lifts?.thu?.Dips?.[0] || {};
+      const row = document.querySelector('.cockpit-exercise[data-liftname="Dips"] .cockpit-set-row');
+      return {
+        sec: stored.sec,
+        finite: Number.isFinite(stored.sec),
+        input: row?.querySelector('.input-time-node')?.value || '',
+      };
+    }, STORAGE_KEY);
+    ok(result.sec === 90 && result.finite === true,
+      `MM:SS history persists canonical finite seconds (${JSON.stringify(result)})`);
+    ok(result.input === '1:30', `the hold input shows the canonical duration (${result.input})`);
+    ok(errors.length === 0, `no page errors after the duration fill (${errors.join(' | ') || 'none'})`);
     await context.close();
   }
 

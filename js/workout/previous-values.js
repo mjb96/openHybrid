@@ -11,7 +11,7 @@
 // PURE. No DOM, no state mutation. The workout router applies the returned
 // changes through its one draft writer.
 // =============================================================================
-import { isCompletedSet, isWarmupSet, setModeOf } from '../set-utils.js';
+import { isCompletedSet, isWarmupSet, parseDuration, setModeOf } from '../set-utils.js';
 import { resolvedLoadMode } from './load-mode.js';
 import { defaultBasisForExercise, normalizeBasis } from './load-basis.js';
 import { validateSetEntry } from './set-entry.js';
@@ -142,7 +142,11 @@ export function previousValueFill(current, prior, options = {}) {
   }
 
   if (rowMode === 'time') {
-    if (blank(current.sec)) changes.sec = Number(prior.sec);
+    // `validateSetEntry` accepts formatted holds (`1:30`, `1:02:05`). Store the
+    // canonical seconds from the SAME parser so a valid history never becomes
+    // `NaN` in the draft or the saved state.
+    const seconds = parseDuration(prior.sec);
+    if (blank(current.sec) && seconds != null) changes.sec = seconds;
   } else if (rowMode === 'distance') {
     if (blank(current.dist)) changes.dist = String(prior.dist);
   } else if (blank(current.r)) {

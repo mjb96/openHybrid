@@ -1705,8 +1705,10 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   the prior set's shape must match; the prior row is validated by the same
   strict `validateSetEntry` owner as the tick, so malformed numbers, fractional
   or invalid repetitions, malformed times/distances and two live shape fields
-  are refused without touching the historical row; a load copies only into a
-  weighted row whose weighted mode and basis still mean the same number. It
+  are refused without touching the historical row; a formatted hold such as
+  `1:30` or `1:02:05` is stored through `parseDuration` as canonical finite
+  seconds, never `Number(...)`/`NaN`; a load copies only into a weighted row
+  whose weighted mode and basis still mean the same number. It
   never completes a set, starts rest or changes a stored target. If the local
   write fails, the filled values remain visible as an unsaved draft and the UI
   reports that they are not saved instead of claiming success. The tick
