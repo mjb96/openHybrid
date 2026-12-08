@@ -10,6 +10,10 @@
 // day silently reverts. An explicit `liftOrder[day]` array is the source of
 // truth instead.
 // ==========================================
+import { canonicalExerciseId, normaliseExerciseName } from './exercises/catalog.js';
+import { isUnsafeRecordKey } from './util.js';
+import { isCompletedSet, isWarmupSet, setModeOf, SET_MODE } from './set-utils.js';
+import { defaultSetModeForExercise } from './workout/set-shape.js';
 
 /**
  * Resolve the display order of a day's exercises.
@@ -97,7 +101,9 @@ export function activeSessionLiftNames(weekData, day, blueprint, { oneOff = fals
 
   for (const name of ordered) {
     const origin = meta[name]?.origin;
-    if (origin === 'added' || origin === 'swap' || meta[name]?.groupId) allowed.add(name);
+    if (origin === 'added' || origin === 'swap' || origin === 'alternative' || meta[name]?.groupId) {
+      allowed.add(name);
+    }
   }
   return ordered.filter((name) => allowed.has(name));
 }
@@ -155,25 +161,139 @@ export function pickInheritedSet(sets, idx) {
   return null;
 }
 
+/** Catalogue aliases and unknown display names share one identity. */
+function sameExerciseIdentity(a, b) {
+  const aId = canonicalExerciseId(a);
+  const bId = canonicalExerciseId(b);
+  if (aId && bId) return aId === bId;
+  return normaliseExerciseName(a) === normaliseExerciseName(b);
+}
+
 /**
- * Swap one exercise for another within a day, in place. Pure data operation
- * (mutates weekData, returns a result) so the cockpit's executeSwapExercise is a
- * thin wrapper and this is unit-testable.
+ * Validate a substitution/alternative against the exact stored day without
+ * mutating it. The picker calls this before registering a custom exercise, so a
+ * refused pick cannot leave a library entry behind; the mutation functions call
+ * the same boundary themselves and cannot be bypassed.
  *
- * The sets array is re-keyed rather than rebuilt, so the prescribed target
- * (each set's tw/tr) and any already-logged sets (w/r) carry across untouched;
- * the exercise keeps its position in the day's display order; and any per-lift
- * meta (superset grouping) moves with it.
- *
- * @returns {{ ok: boolean, reason?: 'noop'|'missing'|'duplicate' }}
+ * @param {any} weekData
+ * @param {string} day
+ * @param {string} sourceName
+ * @param {string} newName
+ * @param {{ mode?: 'swap'|'alternative' }} [options]
+ * @returns {{ ok: boolean, mode: 'swap'|'alternative', reason?: 'missing'|'noop'|'duplicate'|'logged-work', duplicateKey?: string, loggedSets?: number }}
  */
-export function applyExerciseSwap(weekData, day, oldName, newName, blueprint) {
-  if (!oldName || !newName) return { ok: false, reason: 'missing' };
-  if (oldName === newName) return { ok: false, reason: 'noop' };
+export function validateExerciseSubstitution(weekData, day, sourceName, newName, options = {}) {
+  const mode = options.mode === 'alternative' ? 'alternative' : 'swap';
+  if (!sourceName || !newName || isUnsafeRecordKey(sourceName) || isUnsafeRecordKey(newName)) {
+    return { ok: false, mode, reason: 'missing' };
+  }
+  if (sameExerciseIdentity(sourceName, newName)) return { ok: false, mode, reason: 'noop' };
 
   const dayLifts = weekData && weekData.lifts && weekData.lifts[day];
-  if (!dayLifts || !Array.isArray(dayLifts[oldName])) return { ok: false, reason: 'missing' };
-  if (Array.isArray(dayLifts[newName])) return { ok: false, reason: 'duplicate' };
+  if (!dayLifts || !Array.isArray(dayLifts[sourceName])) return { ok: false, mode, reason: 'missing' };
+  const duplicateKey = Object.keys(dayLifts).find((name) =>
+    name !== sourceName && sameExerciseIdentity(name, newName));
+  if (duplicateKey) return { ok: false, mode, reason: 'duplicate', duplicateKey };
+
+  const loggedSets = dayLifts[sourceName].filter(isCompletedSet).length;
+  if (mode === 'swap' && loggedSets > 0) {
+    return { ok: false, mode, reason: 'logged-work', loggedSets };
+  }
+  return { ok: true, mode, loggedSets };
+}
+
+/** The shape a stored row will render as, including a blank facade row. */
+function rowModeForSwap(set, fallback) {
+  if (!set || typeof set !== 'object') return fallback;
+  const hasExplicitShape = set.mode === SET_MODE.REPS || set.mode === SET_MODE.TIME || set.mode === SET_MODE.DISTANCE
+    || String(set.sec ?? '').trim() !== ''
+    || String(set.dist ?? '').trim() !== ''
+    || String(set.r ?? '').trim() !== '';
+  return hasExplicitShape ? setModeOf(set) : fallback;
+}
+
+/** A blank replacement row that keeps only the warm-up structure. */
+function blankSwapRow(set) {
+  return set?.type === 'W'
+    ? { w: '', r: '', c: false, type: 'W' }
+    : { w: '', r: '', c: false };
+}
+
+/**
+ * Swap one UNSTARTED exercise for another within a day, in place. Pure data
+ * operation (mutates weekData, returns a result) so the cockpit's
+ * executeSwapExercise is a thin wrapper and this is unit-testable.
+ *
+ * This is a substitution of scaffolding, not a relabel of work. A completed set
+ * blocks the swap (`reason:'logged-work'`): the athlete adds an alternative
+ * instead, and the performed exercise keeps its exact identity. For an
+ * unstarted exercise the set count and position survive, but a different
+ * exercise never inherits the old load, equipment context, role stamps or an
+ * incompatible value shape. The explicit load is chosen again in the new card.
+ *
+ * @param {any} weekData
+ * @param {string} day
+ * @param {string} oldName
+ * @param {string} newName
+ * @param {{ lifts?: any[] }} [blueprint]
+ * @param {{ oldMode?: string, newMode?: string }} [options]
+ * @returns {{ ok: boolean, reason?: 'noop'|'missing'|'duplicate'|'logged-work', loggedSets?: number, setCount?: number, resetCount?: number }}
+ */
+export function applyExerciseSwap(weekData, day, oldName, newName, blueprint, options = {}) {
+  const validation = validateExerciseSubstitution(weekData, day, oldName, newName, { mode: 'swap' });
+  if (!validation.ok) return validation;
+
+  const dayLifts = weekData.lifts[day];
+  const sourceSets = dayLifts[oldName];
+  const oldMode = options.oldMode || defaultSetModeForExercise(oldName);
+  const newMode = options.newMode || defaultSetModeForExercise(newName);
+
+  let resetCount = 0;
+  const nextSets = [];
+  for (const set of sourceSets) {
+    // The old exercise's auto-generated ramp ladder is load-specific. It is not
+    // evidence and must not follow the new exercise as a set of blank warm-ups.
+    if (set?.ramp === true) continue;
+    const sourceMode = rowModeForSwap(set, oldMode);
+    if (sourceMode !== newMode) {
+      nextSets.push(blankSwapRow(set));
+      resetCount += 1;
+      continue;
+    }
+    const next = { ...set, w: '', c: false };
+    // A different exercise never reuses the old load or its equipment context.
+    delete next.tw;
+    delete next.tr;
+    delete next.loadMode;
+    delete next.bw;
+    delete next.band;
+    delete next.basis;
+    delete next.isPR;
+    delete next.prKind;
+    // Role stamps and special targets belong to the old exercise's plan. A new
+    // exercise starts with regular rows (warm-up structure is kept) rather than
+    // inheriting a drop/failure/AMRAP target or a draft effort rating.
+    delete next.role;
+    delete next.roleReps;
+    delete next.boPct;
+    delete next.boSrc;
+    delete next.failure;
+    delete next.rpe;
+    delete next.rir;
+    if (next.type && next.type !== 'W') delete next.type;
+    if (newMode === SET_MODE.TIME) {
+      delete next.r;
+      delete next.dist;
+    } else if (newMode === SET_MODE.DISTANCE) {
+      delete next.r;
+      delete next.sec;
+    } else {
+      delete next.sec;
+      delete next.dist;
+    }
+    nextSets.push(next);
+  }
+  if (!nextSets.some((set) => !isWarmupSet(set))) nextSets.push({ w: '', r: '', c: false });
 
   // Derive the display order BEFORE re-keying. If the saved order is missing,
   // `orderedLiftNames` reads the current lift keys; doing it after the delete
@@ -184,20 +304,80 @@ export function applyExerciseSwap(weekData, day, oldName, newName, blueprint) {
     order = orderedLiftNames(weekData, day, blueprint);
   }
 
-  // Re-key the sets array — this is what carries target + logged data across.
-  dayLifts[newName] = dayLifts[oldName];
+  dayLifts[newName] = nextSets;
   delete dayLifts[oldName];
 
   // Preserve position in the explicit display order.
   weekData.liftOrder[day] = order.map(n => (n === oldName ? newName : n));
 
-  // Carry any per-exercise meta (e.g. superset grouping).
+  // Carry structural meta (superset grouping, the athlete's set count), but not
+  // the old ramp stamp. `replaces` is the blueprint slot this swap owns, so a
+  // reload's scaffolding pass cannot re-seed the exercise it replaced.
   const meta = weekData.liftMeta && weekData.liftMeta[day];
   if (!weekData.liftMeta) weekData.liftMeta = {};
   if (!weekData.liftMeta[day]) weekData.liftMeta[day] = {};
   const oldMeta = meta?.[oldName] || {};
-  weekData.liftMeta[day][newName] = { ...oldMeta, origin: 'swap' };
+  const { autoRamp, alternativeFor, ...carriedMeta } = oldMeta;
+  const workingRows = nextSets.filter((set) => !isWarmupSet(set)).length;
+  weekData.liftMeta[day][newName] = {
+    ...carriedMeta,
+    origin: 'swap',
+    replaces: oldMeta.replaces || oldName,
+    // The substitution owns its materialised row count, so a later scaffolding
+    // pass cannot re-prescribe the replacement and discard the athlete's drafts.
+    plannedSets: workingRows,
+  };
   if (meta?.[oldName]) delete meta[oldName];
 
-  return { ok: true };
+  return { ok: true, setCount: nextSets.length, resetCount };
+}
+
+/**
+ * Add an alternative exercise for the remaining work. The source exercise is
+ * NEVER touched: its completed sets stay under its own name, and any unlogged
+ * rows remain available to tick or remove through the existing controls.
+ *
+ * The alternative is fresh work, not a renamed plan. It gets blank regular
+ * working rows (one per remaining unlogged source row, at least one) and no
+ * inherited target, role, load or equipment context.
+ *
+ * @param {any} weekData
+ * @param {string} day
+ * @param {string} sourceName
+ * @param {string} newName
+ * @param {{ lifts?: any[] }} [blueprint]
+ * @returns {{ ok: boolean, reason?: 'noop'|'missing'|'duplicate'|'logged-work', duplicateKey?: string, addedSets?: number }}
+ */
+export function applyExerciseAlternative(weekData, day, sourceName, newName, blueprint) {
+  const validation = validateExerciseSubstitution(weekData, day, sourceName, newName, { mode: 'alternative' });
+  if (!validation.ok) {
+    return { ok: false, reason: validation.reason, duplicateKey: validation.duplicateKey };
+  }
+
+  const dayLifts = weekData.lifts[day];
+  const remainingSets = dayLifts[sourceName].filter((set) =>
+    !isWarmupSet(set) && !isCompletedSet(set) && !set?.type).length;
+  const addedSets = Math.max(1, remainingSets);
+  dayLifts[newName] = Array.from({ length: addedSets }, () => ({ w: '', r: '', c: false }));
+
+  if (!weekData.liftOrder) weekData.liftOrder = {};
+  let order = weekData.liftOrder[day];
+  if (!Array.isArray(order) || !order.includes(sourceName)) {
+    order = orderedLiftNames(weekData, day, blueprint);
+  }
+  const sourceIndex = order.indexOf(sourceName);
+  const nextOrder = [...order];
+  nextOrder.splice(sourceIndex >= 0 ? sourceIndex + 1 : nextOrder.length, 0, newName);
+  weekData.liftOrder[day] = nextOrder;
+
+  if (!weekData.liftMeta) weekData.liftMeta = {};
+  if (!weekData.liftMeta[day]) weekData.liftMeta[day] = {};
+  // The alternative is not authored in the programme, so its materialised row
+  // count is the plan for this session. `plannedSets` keeps the card label and
+  // the rows from disagreeing (the same field the athlete's ✕ uses).
+  weekData.liftMeta[day][newName] = {
+    origin: 'alternative', alternativeFor: sourceName, plannedSets: addedSets,
+  };
+
+  return { ok: true, addedSets };
 }

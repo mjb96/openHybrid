@@ -286,7 +286,10 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
       <div class="append-set-secondary">
         <button class="btn-pad-link tactile-scale btn-append-warmup" data-action="append-warmup-set" data-liftname="${safeLiftName}">+ Warm-up</button>
         <button class="btn-pad-link tactile-scale btn-append-drop" data-action="append-drop-set" data-liftname="${safeLiftName}" aria-label="Add a drop set, 20 percent lighter than the last set">+ Drop</button>
-        <button class="btn-pad-link tactile-scale" data-action="swap-exercise" data-liftname="${safeLiftName}">⇄ Swap</button>
+        <button class="btn-pad-link tactile-scale btn-append-swap" data-action="swap-exercise" data-liftname="${safeLiftName}" aria-label="Substitute or add an alternative exercise">
+          <span class="swap-action-label swap-action-label--swap">⇄ Swap</span>
+          <span class="swap-action-label swap-action-label--alt">+ Alternative</span>
+        </button>
         <button class="btn-pad-link tactile-scale btn-append-logall" data-action="log-all-target" data-liftname="${safeLiftName}" aria-label="Log every remaining set at the suggested target">Log all at target</button>
       </div>
     </div>

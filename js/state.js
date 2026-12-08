@@ -409,6 +409,26 @@ export function determineDefaultCalendarDay() {
   selectedDay = crossMap[idx];
 }
 
+/**
+ * Blueprint exercises that this session has explicitly replaced. The swap's
+ * `replaces` stamp travels with the replacement, so a boot/reload cannot
+ * re-seed the old exercise beside it and turn one substitution into two.
+ * @param {any} week
+ * @param {string} day
+ */
+function replacedBlueprintNames(week, day) {
+  const names = new Set();
+  const meta = week?.liftMeta?.[day];
+  if (!meta || typeof meta !== 'object') return names;
+  for (const record of Object.values(meta)) {
+    if (record && typeof record === 'object' && record.origin === 'swap'
+      && typeof record.replaces === 'string' && record.replaces) {
+      names.add(record.replaces);
+    }
+  }
+  return names;
+}
+
 export function verifyWeekStorageSchema(wk) {
   const activeProgram = getProgramById(appState.activeProgramId);
   // An unknown/deleted/corrupt active ID is a recovery state, not permission to
@@ -465,7 +485,12 @@ export function verifyWeekStorageSchema(wk) {
   const modifier = getWeekModifier(activeProgram, wk);
   DEFAULT_DAYS.forEach((day) => {
     const blueprint = activeProgram.days?.[day];
+    const replaced = replacedBlueprintNames(week, day);
     for (const liftName of (blueprint?.lifts || [])) {
+      // A swapped-in exercise owns this blueprint slot. Re-seeding the old name
+      // here would duplicate the exercise on every reload; leave any suspect
+      // legacy rows exactly as stored rather than rewriting them.
+      if (replaced.has(liftName)) continue;
       // A set the athlete DELETED must not be padded back. This pass runs on
       // boot, week nav, run logging and GPS finish, so without this an ✕ in the
       // cockpit undid itself moments later — and removing an exercise's last set
@@ -494,6 +519,18 @@ export function verifyWeekStorageSchema(wk) {
 // sets seed w:'' with only a rep target, so they don't qualify.
 function liftHasLoggedData(sets) {
   return Array.isArray(sets) && sets.some(s => s && (isCompletedSet(s) || (s.w !== '' && s.w != null)));
+}
+
+/**
+ * An explicit session substitution/alternative is the athlete's decision for
+ * that day, not scaffolding. A later programme edit must not wipe it (and must
+ * not relabel its performed work), so the day is preserved like recorded work.
+ */
+function dayHasSessionCustomisation(week, day) {
+  const meta = week?.liftMeta?.[day];
+  if (!meta || typeof meta !== 'object') return false;
+  return Object.values(meta).some((record) => record && typeof record === 'object'
+    && (record.origin === 'swap' || record.origin === 'alternative'));
 }
 
 function dayHasRecordedActivity(week, day) {
@@ -531,7 +568,7 @@ export function reconcileActiveProgramEdits(programId) {
     if (!week.liftOrder || typeof week.liftOrder !== 'object') week.liftOrder = {};
     const modifier = getWeekModifier(program, wk);
     for (const day of DEFAULT_DAYS) {
-      if (dayHasRecordedActivity(week, day)) {
+      if (dayHasRecordedActivity(week, day) || dayHasSessionCustomisation(week, day)) {
         preservedDays++;
         continue;
       }
@@ -593,10 +630,23 @@ export function reseedActiveProgramIntoWeek(wk) {
     const blueprintLifts = (program.days[d]?.lifts || []).filter(n => typeof n === 'string' && n.trim());
     if (!week.lifts[d]) week.lifts[d] = {};
     const existing = week.lifts[d];
+    const dayMeta = week.liftMeta?.[d] || {};
+    const swapsByReplaced = new Map();
+    const explicitSessionLifts = new Set();
+    for (const [name, record] of Object.entries(dayMeta)) {
+      if (!record || typeof record !== 'object') continue;
+      if (record.origin === 'swap' && typeof record.replaces === 'string' && record.replaces) {
+        swapsByReplaced.set(record.replaces, name);
+      }
+      if (record.origin === 'swap' || record.origin === 'alternative') explicitSessionLifts.add(name);
+    }
 
-    // 1. Drop old, unlogged scaffolding that isn't in the new blueprint.
+    // 1. Drop old, unlogged scaffolding that isn't in the new blueprint. An
+    //    explicit swap/alternative is the athlete's session decision, not
+    //    scaffolding, so it survives even before its first completed set.
     for (const liftName of Object.keys(existing)) {
       if (blueprintLifts.includes(liftName)) continue;
+      if (explicitSessionLifts.has(liftName)) continue;
       if (!liftHasLoggedData(existing[liftName])) delete existing[liftName];
     }
     // 2. Seed new blueprint lifts, AND re-prescribe kept-but-unlogged ones so an
@@ -606,6 +656,10 @@ export function reseedActiveProgramIntoWeek(wk) {
     //    recomputes to the new one — the "Target: 3 × 8 but 4 rows" bug. Logged
     //    sets are never touched (liftHasLoggedData guard).
     blueprintLifts.forEach(liftName => {
+      // A swapped-in exercise owns this blueprint slot. Re-seeding the replaced
+      // name would put both exercises in the same position on every activation
+      // pass; the replacement stays exactly as the athlete left it.
+      if (swapsByReplaced.has(liftName)) return;
       if (!existing[liftName] || !liftHasLoggedData(existing[liftName])) {
         existing[liftName] = prescribeSetsForLift(wk, d, liftName, program.days[d]?.desc, weekModifier, { program, week: wk, dayKey: d });
         // Re-prescribed from this program+week's target — the athlete's own set
@@ -613,9 +667,18 @@ export function reseedActiveProgramIntoWeek(wk) {
         clearSessionSetPlan(week, d, liftName);
       }
     });
-    // 3. Rebuild order: blueprint order, then retained logged lifts (history).
-    const retained = Object.keys(existing).filter(n => !blueprintLifts.includes(n));
-    week.liftOrder[d] = [...blueprintLifts, ...retained];
+    // 3. Rebuild order: the blueprint with each swapped slot in place, then
+    //    explicit alternatives and retained logged lifts in their prior order.
+    const orderedBlueprint = blueprintLifts
+      .map((name) => swapsByReplaced.get(name) || name)
+      .filter((name) => name && Object.hasOwn(existing, name));
+    const priorOrder = Array.isArray(week.liftOrder?.[d]) ? week.liftOrder[d] : Object.keys(existing);
+    const retained = priorOrder.filter((name) =>
+      Object.hasOwn(existing, name) && !orderedBlueprint.includes(name));
+    for (const name of Object.keys(existing)) {
+      if (!orderedBlueprint.includes(name) && !retained.includes(name)) retained.push(name);
+    }
+    week.liftOrder[d] = [...orderedBlueprint, ...retained];
   });
 }
 
@@ -1006,11 +1069,17 @@ settings: { name: '', weightUnit: 'kg', distanceUnit: 'km', progressionIncrement
  * doing nothing (the old function accepted markup and exact-duplicate only).
  * @param {string} exerciseName
  */
-export function saveNewCustomExerciseToLibrary(exerciseName) {
+/**
+ * @param {string} exerciseName
+ * @param {{ persist?: boolean }} [options] `persist:false` registers in memory
+ *   so a caller can commit the library entry and the workout change in ONE
+ *   local write, then roll both back together if that write fails.
+ */
+export function saveNewCustomExerciseToLibrary(exerciseName, options = {}) {
   if (!Array.isArray(appState.customExercises)) appState.customExercises = [];
   const plan = planCustomExercise(exerciseName, appState.customExercises);
   if (!plan.ok) return plan;
   appState.customExercises.push(plan.name);
-  saveStateToLocalStorage(true);
+  if (options.persist !== false) saveStateToLocalStorage(true);
   return plan;
 }

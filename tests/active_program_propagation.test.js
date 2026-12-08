@@ -19,7 +19,7 @@ if (typeof globalThis.localStorage === 'undefined') {
 
 // Static named imports are LIVE bindings, so `appState` tracks setAppState's
 // reassignment (a destructured dynamic import would freeze the initial value).
-import { setAppState, appState, getProgramById, reconcileActiveProgramEdits, saveStateToLocalStorage, STORAGE_KEY } from '../js/state.js';
+import { setAppState, appState, getProgramById, reconcileActiveProgramEdits, reseedActiveProgramIntoWeek, saveStateToLocalStorage, verifyWeekStorageSchema, STORAGE_KEY } from '../js/state.js';
 
 function activeProgramState() {
   return {
@@ -124,6 +124,76 @@ test('the edited prescription survives a storage reload (hydration)', () => {
   assert.deepEqual(prog.days.mon.lifts, ['Dumbbell Bench Press', 'Face Pull'], 'definition persisted');
   assert.deepEqual(raw.weeks['2'].liftOrder.mon, ['Dumbbell Bench Press', 'Face Pull'], 'reseeded future week persisted');
   assert.deepEqual(raw.weeks['1'].lifts.mon['Bench Press'], [{ w: '80', r: '5', c: true }], 'completed history persisted unchanged');
+});
+
+test('a swapped blueprint slot is not re-seeded beside the replacement on reload', () => {
+  const state = activeProgramState();
+  state.weeks['2'] = {
+    activationId: 'act1',
+    lifts: { mon: {
+      'Incline DB Press': [{ w: '', r: '', c: false }],
+      'Barbell Row': [{ w: '', r: '', c: false }],
+    } },
+    liftOrder: { mon: ['Incline DB Press', 'Barbell Row'] },
+    liftMeta: { mon: { 'Incline DB Press': { origin: 'swap', replaces: 'Bench Press' } } },
+    runs: {}, runSessions: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {}, dates: {},
+  };
+  setAppState(state);
+  verifyWeekStorageSchema('2');
+
+  assert.ok(!appState.weeks['2'].lifts.mon['Bench Press'],
+    'the replaced blueprint lift is not re-added by the scaffolding pass');
+  assert.deepEqual(appState.weeks['2'].lifts.mon['Incline DB Press'], [{ w: '', r: '', c: false }],
+    'the swapped-in exercise and its unstarted scaffold are unchanged');
+  assert.deepEqual(appState.weeks['2'].liftOrder.mon, ['Incline DB Press', 'Barbell Row']);
+});
+
+test('the activation/reseed path keeps an explicit swap and alternative unstarted', () => {
+  const state = activeProgramState();
+  state.weeks['2'] = {
+    activationId: 'act1',
+    lifts: {
+      mon: {
+        'Incline DB Press': [{ w: '', r: '', c: false }],
+        'Cable Chest Fly': [{ w: '', r: '', c: false }],
+        'Barbell Row': [{ w: '', r: '', c: false }],
+      },
+    },
+    liftOrder: { mon: ['Incline DB Press', 'Cable Chest Fly', 'Barbell Row'] },
+    liftMeta: { mon: {
+      'Incline DB Press': { origin: 'swap', replaces: 'Bench Press' },
+      'Cable Chest Fly': { origin: 'alternative', alternativeFor: 'Bench Press' },
+    } },
+    runs: {}, runSessions: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {}, dates: {},
+  };
+  setAppState(state);
+  reseedActiveProgramIntoWeek('2');
+
+  assert.deepEqual(Object.keys(appState.weeks['2'].lifts.mon).sort(), [
+    'Barbell Row', 'Cable Chest Fly', 'Incline DB Press',
+  ], 'the replacement and alternative survive; the replaced blueprint lift does not return');
+  assert.deepEqual(appState.weeks['2'].lifts.mon['Incline DB Press'], [{ w: '', r: '', c: false }],
+    'the unstarted replacement is not re-prescribed as the old exercise');
+  assert.deepEqual(appState.weeks['2'].liftOrder.mon, ['Incline DB Press', 'Barbell Row', 'Cable Chest Fly'],
+    'the swapped slot stays in the blueprint position');
+});
+
+test('a programme edit preserves an explicit session swap instead of wiping it', () => {
+  const state = activeProgramState();
+  state.weeks['2'] = {
+    activationId: 'act1',
+    lifts: { mon: { 'Incline DB Press': [{ w: '', r: '', c: false }] } },
+    liftOrder: { mon: ['Incline DB Press'] },
+    liftMeta: { mon: { 'Incline DB Press': { origin: 'swap', replaces: 'Bench Press' } } },
+    runs: {}, runSessions: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {}, dates: {},
+  };
+  setAppState(state);
+  getProgramById('prog_active').days.mon.lifts = ['Dumbbell Bench Press', 'Face Pull'];
+  reconcileActiveProgramEdits('prog_active');
+
+  assert.deepEqual(appState.weeks['2'].lifts.mon, { 'Incline DB Press': [{ w: '', r: '', c: false }] },
+    'the athlete’s explicit session choice is not rebuilt from the edited programme');
+  assert.ok(!appState.weeks['2'].lifts.mon['Bench Press'], 'the replaced exercise does not return');
 });
 
 test('future prescriptions resolve through the stable program ID, not a copy', () => {

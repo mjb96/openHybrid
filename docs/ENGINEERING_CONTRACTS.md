@@ -1636,10 +1636,28 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   the day strip fades only the edge with more days (`is-scroll-left/right` set
   from scroll position); `LOG` is plain status text; the ungrouped superset
   control is a chain-link icon with its full accessible name; and the move
-  context plus the live score share ONE notice card. In-session **exercise swap** (`js/workout/substitutions.js` +
-  pure `applyExerciseSwap` in `workout-order.js`; re-keys the sets array to preserve
-  target+logged data), per-side **plate math** (`js/workout/plates.js`), swipe
-  between days (`neighborDay`). The swap sheet lists direct substitutes and one
+  context plus the live score share ONE notice card. In-session **exercise
+  substitution** (`js/workout/substitutions.js` + pure `applyExerciseSwap` /
+  `applyExerciseAlternative` in `workout-order.js`) is bounded by performed
+  work. A completed set refuses a swap (`reason:'logged-work'`); the same picker
+  becomes **Add alternative** and adds fresh blank rows beside the untouched
+  source, so the performed exercise keeps its exact name, date, load, reps,
+  effort and equipment context. An unstarted swap keeps the set count, position,
+  superset/planned-count meta and compatible rep/time/distance drafts, but never
+  reuses the old load, equipment/basis, role stamps or an incompatible shape —
+  a swapped-in carry gets no rep target. The replacement stamps
+  `liftMeta[day][new][origin:'swap', replaces:oldSlot]`; the reload/activation
+  scaffolding pass skips that slot instead of re-seeding the replaced blueprint
+  lift. Alternatives stamp `origin:'alternative'` and join
+  `activeSessionLiftNames` as explicit session work. The picker is bound to the
+  exact week/day/session/activation and source-set fingerprint it opened from;
+  `validateExerciseSubstitution` re-runs at confirmation and a changed workout
+  stops with a reopen message instead of applying the same exercise name to
+  another session. A typed custom exercise is registered in memory only after
+  that validation, and one local write commits the library entry and the day;
+  a refused pick or failed write restores both snapshots. Per-side **plate math**
+  (`js/workout/plates.js`), swipe between days (`neighborDay`). The swap sheet
+  lists direct substitutes and one
   **Browse all exercises** control that opens the SAME library modal the add flow
   uses, in `swap` mode (`pickExerciseFromLibrary` decides what a pick means), so
   search/filters/favourites have one owner and a custom lift (no movement
@@ -1682,8 +1700,20 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   reload restores it — WITHOUT completing a set, claiming a PR or starting rest.
   Accepting a weight-only rep-range draft persists the edited load even with
   blank reps, while untouched derived display loads are not treated as edits.
-  The tick completes an individual set; `Log all at target` is a separate
-  completion action that uses the same set-entry verdict, counts only accepted
+  `Use previous values` (`js/workout/previous-values.js`) is shape-aware and
+  blank-only: completed, warm-up, drop, failure and role rows are ineligible;
+  the prior set's shape must match; the prior row is validated by the same
+  strict `validateSetEntry` owner as the tick, so malformed numbers, fractional
+  or invalid repetitions, malformed times/distances and two live shape fields
+  are refused without touching the historical row; a formatted hold such as
+  `1:30` or `1:02:05` is stored through `parseDuration` as canonical finite
+  seconds, never `Number(...)`/`NaN`; a load copies only into a weighted row
+  whose weighted mode and basis still mean the same number. It
+  never completes a set, starts rest or changes a stored target. If the local
+  write fails, the filled values remain visible as an unsaved draft and the UI
+  reports that they are not saved instead of claiming success. The tick
+  completes an individual set; `Log all at target` is a separate completion
+  action that uses the same set-entry verdict, counts only accepted
   sets, and never starts rest if the batch completes none. The previous-performance disclosure
   sits BELOW the set rows and is the one history surface; when the focus itself
   is the previous-only fallback it owns `Use last weights` and the disclosure

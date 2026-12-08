@@ -1414,6 +1414,12 @@ html[data-theme="light"] .cockpit-focus__use {
    hidden until a working set is ticked (the same live class that hides Warmup). */
 .btn-append-drop { display: none; }
 .cockpit-exercise.has-logged-work .btn-append-drop { display: block; }
+/* Before any performed set the action substitutes the unstarted scaffold. After
+   one, the same picker adds an alternative and the performed exercise keeps its
+   identity. The class is refreshed on every tick, so the label never lies. */
+.swap-action-label--alt { display: none; }
+.cockpit-exercise.has-completed-set .swap-action-label--swap { display: none; }
+.cockpit-exercise.has-completed-set .swap-action-label--alt { display: inline; }
 
 .cockpit-set-row.is-complete {
   background: linear-gradient(90deg, var(--green-alpha), transparent);
