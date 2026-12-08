@@ -87,9 +87,25 @@ function onRootInput(event) {
 let _mode = 'merge';
 /** @type {string[]} */
 let _previewLines = [];
+/** @type {{verified?:boolean,source?:string,count?:number,reason?:string}|null} */
+let _routeScope = null;
+let _routeCount = 0;
 
 function bodyEl() { return /** @type {HTMLElement|null} */ (_root?.querySelector('#importSheetBody')); }
 function footEl() { return /** @type {HTMLElement|null} */ (_root?.querySelector('#importSheetFoot')); }
+
+/** The route consequence of THIS file, shown only for the destructive choice. */
+function routeScopeHint() {
+  if (!_routeScope) return '';
+  if (_routeScope.verified) {
+    return _routeCount > 0
+      ? `${_routeCount} GPS route${_routeCount === 1 ? '' : 's'} in this file replace the routes on this device.`
+      : 'This file confirms no GPS routes; routes on this device will be cleared for the replacement.';
+  }
+  return _routeScope.reason === 'route-repairs'
+    ? 'GPS routes on this device will be kept because this file\'s route data needs repair.'
+    : 'GPS routes on this device will be kept because this file does not confirm its GPS scope.';
+}
 
 function chooseMode(mode) {
   _mode = mode;
@@ -125,6 +141,8 @@ function renderPreview() {
       </button>
     </div>
     ${replace ? `
+      <p class="imp__hint">Progress photos already on this device stay here. This JSON does not contain photo images.</p>
+      ${routeScopeHint() ? `<p class="imp__hint">${esc(routeScopeHint())}</p>` : ''}
       <label class="imp__confirm">
         <span class="imp__confirm-label">Type ${CONFIRM_WORD} to confirm</span>
         <input class="imp__confirm-input" id="importConfirmInput" type="text" inputmode="text"
@@ -155,7 +173,7 @@ function confirmChoice() {
  * Ask the athlete what to do with a parsed file. Resolves to 'merge',
  * 'replace', or null when cancelled. Nothing is written by this call.
  *
- * @param {{ previewLines?: string[], fileName?: string, photoCount?: number }} [options]
+ * @param {{ previewLines?: string[], fileName?: string, photoCount?: number, routeScope?: any, routeCount?: number }} [options]
  * @returns {Promise<'merge'|'replace'|null>}
  */
 export function askImportMode(options = {}) {
@@ -165,12 +183,14 @@ export function askImportMode(options = {}) {
   // A second call while one is open: settle the first as cancelled.
   settle(null);
   _previewLines = Array.isArray(options.previewLines) ? options.previewLines : [];
+  _routeScope = options.routeScope || null;
+  _routeCount = Number(options.routeCount) || 0;
   if (Number(options.photoCount) > 0) {
     // Photo BYTES never travel in a JSON backup (they live in IndexedDB and are
     // restored from the photo archive). Say so at the moment the count is shown,
     // so "1 photo" is never read as "the picture is in this file".
     _previewLines = [..._previewLines,
-      'Photo entries restore as dates and notes only — image files travel in the photo archive, not in a JSON backup.'];
+      'Photo entries carry dates and notes only — image files travel in the photo archive, not in a JSON backup.'];
   }
   _mode = 'merge';
   root.setAttribute('data-modal-dismissible', 'true');

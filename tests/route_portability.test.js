@@ -256,3 +256,80 @@ test('an empty weeks map is still an openHybrid state', () => {
   assert.deepEqual(parsed.state.weeks, {});
   assert.equal(parsed.meta.schemaVersion, null);
 });
+
+test('route scope is verified only when the envelope proves coverage', () => {
+  const emptyV4 = parseImport(wrapExport(sampleState(), []));
+  assert.deepEqual(emptyV4.routeScope, {
+    verified: true, source: 'records', count: 0, reason: 'rich-records',
+  });
+
+  const richV4 = parseImport(wrapExport(sampleState(), sampleRecords()));
+  assert.deepEqual(richV4.routeScope, {
+    verified: true, source: 'records', count: 2, reason: 'rich-records',
+  });
+
+  const richV3 = parseImport({
+    format: EXPORT_FORMAT, version: 3, state: sampleState(), routeRecords: sampleRecords(),
+  });
+  assert.equal(richV3.routeScope.verified, true);
+  assert.equal(richV3.routeScope.count, 2);
+
+  const emptyV2 = parseImport({
+    format: EXPORT_FORMAT, version: 2, state: sampleState(), routes: {},
+  });
+  assert.deepEqual(emptyV2.routeScope, {
+    verified: true, source: 'routes', count: 0, reason: 'legacy-route-map',
+  });
+
+  const mapV2 = parseImport({
+    format: EXPORT_FORMAT, version: 2, state: sampleState(), routes: sampleRoutes(),
+  });
+  assert.deepEqual(mapV2.routeScope, {
+    verified: true, source: 'routes', count: 2, reason: 'legacy-route-map',
+  });
+
+  // `wrapExport` can carry a legacy map in a v4 envelope. The importer uses
+  // that map when there are no rich records, so the scope follows the payload
+  // that will actually be written.
+  const mapV4 = parseImport(wrapExport(sampleState(), sampleRoutes()));
+  assert.deepEqual(mapV4.routeScope, {
+    verified: true, source: 'routes', count: 2, reason: 'legacy-route-map',
+  });
+});
+
+test('missing, legacy or repaired route payloads never prove GPS coverage', () => {
+  const legacy = parseImport(sampleState());
+  assert.deepEqual(legacy.routeScope, {
+    verified: false, source: 'none', count: 0, reason: 'legacy-state',
+  });
+
+  const missingRecords = parseImport({
+    format: EXPORT_FORMAT, version: 4, state: sampleState(), routes: {},
+  });
+  assert.equal(missingRecords.routeScope.verified, false);
+  assert.equal(missingRecords.routeScope.reason, 'unsupported-route-scope');
+
+  const repaired = parseImport({
+    format: EXPORT_FORMAT,
+    version: 4,
+    state: sampleState(),
+    routeRecords: [
+      { id: 'route:bad', sessionId: 'wrong', week: '1', day: 'mon', coordinates: [[1, 2], [3, 4]] },
+    ],
+    routes: {},
+  });
+  assert.equal(repaired.routeScope.verified, false);
+  assert.equal(repaired.routeScope.reason, 'route-repairs');
+
+  // A clean rich list cannot authorise deletion when the same envelope also
+  // carries invalid legacy tracks: the payload as a whole is ambiguous.
+  const mixed = parseImport({
+    format: EXPORT_FORMAT,
+    version: 4,
+    state: sampleState(),
+    routeRecords: sampleRecords(),
+    routes: { 'invalid key': [[1, 2], [3, 4]] },
+  });
+  assert.equal(mixed.routeScope.verified, false);
+  assert.equal(mixed.routeScope.reason, 'route-repairs');
+});

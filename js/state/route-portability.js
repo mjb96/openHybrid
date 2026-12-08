@@ -281,7 +281,7 @@ export function wrapExport(state, routePayload = {}, meta = {}) {
  * schemaVersion is not a failure: the state's own version is the authority and
  * `migrateState` upgrades from any earlier one.
  * @param {any} parsed
- * @returns {{ state: any, routeRecords: any[], routes: Record<string, [number,number][]>, routeDrops?: Array<{kind:string,id:string,reason:string,count?:number}>, routeDropCount?: number, legacy: boolean, meta: { schemaVersion: number|null, appVersion: string|null, exportedAt: string|null, formatVersion: number|null } } | null}
+ * @returns {{ state: any, routeRecords: any[], routes: Record<string, [number,number][]>, routeDrops?: Array<{kind:string,id:string,reason:string,count?:number}>, routeDropCount?: number, routeScope: { verified: boolean, source: 'records'|'routes'|'none', count: number, reason: string }, legacy: boolean, meta: { schemaVersion: number|null, appVersion: string|null, exportedAt: string|null, formatVersion: number|null } } | null}
  */
 export function parseImport(parsed) {
   if (!parsed || typeof parsed !== 'object') return null;
@@ -292,12 +292,48 @@ export function parseImport(parsed) {
     if (!isAppState(parsed.state)) return null;
     const legacyRoutes = sanitizeRoutes(parsed.routes);
     const records = sanitizeRouteRecords(parsed.routeRecords);
+    const routeDropCount = legacyRoutes.dropped + records.dropped;
+    // A v3/v4 envelope's rich records are complete. A route map is complete when
+    // that is the payload the importer will actually use (v2, or a v4 file with
+    // no rich records). Anything else — a legacy state, a missing field, or any
+    // repair — cannot prove the old GPS scope and must never authorise deletion.
+    const formatVersion = Number.isInteger(parsed.version) ? parsed.version : 0;
+    const hasRouteRecords = Object.hasOwn(parsed, 'routeRecords');
+    const hasRoutes = Object.hasOwn(parsed, 'routes');
+    const richField = formatVersion >= 3 && hasRouteRecords && Array.isArray(parsed.routeRecords);
+    const mapField = hasRoutes && parsed.routes && typeof parsed.routes === 'object' && !Array.isArray(parsed.routes);
+    const recordCount = records.routeRecords.length;
+    const mapCount = Object.keys(legacyRoutes.routes).length;
+    const source = recordCount > 0 ? 'records'
+      : mapCount > 0 ? 'routes'
+        : formatVersion === 2 && mapField ? 'routes'
+          : formatVersion >= 3 && richField ? 'records'
+            : 'none';
+    const covered = source === 'records' ? richField : source === 'routes' ? mapField : false;
+    /** @type {{ verified: boolean, source: 'records'|'routes'|'none', count: number, reason: string }} */
+    let routeScope;
+    if (routeDropCount === 0 && covered) {
+      routeScope = {
+        verified: true,
+        source,
+        count: source === 'records' ? recordCount : mapCount,
+        reason: source === 'records' ? 'rich-records' : 'legacy-route-map',
+      };
+    } else {
+      routeScope = {
+        verified: false,
+        source: 'none',
+        count: 0,
+        reason: routeDropCount ? 'route-repairs' : 'unsupported-route-scope',
+      };
+    }
     return {
       state: parsed.state,
       routeRecords: records.routeRecords,
       routes: legacyRoutes.routes,
       routeDrops: [...legacyRoutes.issues, ...records.issues],
-      routeDropCount: legacyRoutes.dropped + records.dropped,
+      routeDropCount,
+      routeScope,
       legacy: false,
       meta: {
         schemaVersion: Number.isInteger(parsed.schemaVersion) ? parsed.schemaVersion : null,
@@ -314,6 +350,7 @@ export function parseImport(parsed) {
       state: parsed,
       routeRecords: [],
       routes: {},
+      routeScope: { verified: false, source: 'none', count: 0, reason: 'legacy-state' },
       legacy: true,
       meta: {
         schemaVersion: Number.isInteger(parsed.schemaVersion) ? parsed.schemaVersion : null,

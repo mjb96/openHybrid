@@ -85,6 +85,102 @@ async function newPage(state, { width = 390, theme = 'dark' } = {}) {
 
 const readStored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '{}'), STORAGE_KEY);
 
+const localPhotoMetadata = () => [
+  { id: 'photo:2026-11-10', date: '2026-11-10', note: 'Local chest', width: 400, height: 300, bytes: 40, updatedAt: 111 },
+  { id: 'photo:2026-11-17', date: '2026-11-17', note: 'Local waist', width: 400, height: 300, bytes: 41, updatedAt: 222 },
+];
+const photoMetadataKey = (photos) => JSON.stringify(
+  [...(Array.isArray(photos) ? photos : [])].sort((a, b) => String(a?.id).localeCompare(String(b?.id))),
+);
+const v0LocalState = (theme = 'dark') => ({
+  ...localState(theme),
+  settings: { ...localState(theme).settings, name: 'Local V0 Athlete' },
+  progressPhotos: localPhotoMetadata(),
+});
+const v0ImportedState = () => ({
+  ...localState('dark'),
+  settings: { ...localState('dark').settings, name: 'Imported V0 Athlete' },
+  activeActivationId: 'act_imported',
+  weeks: {
+    '1': {
+      activationId: 'act_imported',
+      dates: { mon: '2026-11-16' },
+      lifts: { mon: { 'Back Squat': [done(100), done(100)] } },
+      sessionStatus: { mon: 'finished' },
+    },
+  },
+  progressPhotos: [
+    { id: 'photo:2026-11-10', date: '2026-11-10', note: 'Foreign same date', width: 100, height: 100, bytes: 10, updatedAt: 999 },
+    { id: 'photo:2026-11-03', date: '2026-11-03', note: 'Foreign other date', width: 100, height: 100, bytes: 10, updatedAt: 999 },
+  ],
+});
+const v0Backup = (overrides = {}) => ({
+  format: 'openhybrid-export',
+  version: 4,
+  schemaVersion: 18,
+  state: v0ImportedState(),
+  routeRecords: [
+    { id: 'route:run_a', sessionId: 'run_a', activationId: 'act_imported', week: '1', day: 'mon', startTs: 100, coordinates: [[10, 10], [11, 11]] },
+    { id: 'route:run_b', sessionId: 'run_b', activationId: 'act_imported', week: '1', day: 'mon', startTs: 200, coordinates: [[12, 12], [13, 13]] },
+  ],
+  routes: {},
+  ...overrides,
+});
+const v0LocalRoutes = () => [
+  { week: '1', day: 'mon', coordinates: [[1, 1], [2, 2]], activationId: 'act_local', sessionId: 'run_local', startTs: 10 },
+];
+
+async function seedLocalMedia(page, { photos = [], routes = [] } = {}) {
+  return page.evaluate(async ({ photos, routes }) => {
+    const { putPhotoBlob, saveMapToDB } = await import('/js/db.js');
+    const stored = {};
+    for (const photo of photos) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 160;
+      canvas.height = 120;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = photo.color || '#0f766e';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+      await putPhotoBlob(photo.id, blob);
+      stored[photo.id] = Array.from(new Uint8Array(await blob.arrayBuffer()));
+    }
+    for (const route of routes) {
+      await saveMapToDB(route.week, route.day, route.coordinates, {
+        activationId: route.activationId, sessionId: route.sessionId, startTs: route.startTs,
+      });
+    }
+    return stored;
+  }, { photos, routes });
+}
+
+async function readLocalMedia(page, photoIds) {
+  return page.evaluate(async ({ photoIds }) => {
+    const { getPhotoBlob, getAllRouteRecords } = await import('/js/db.js');
+    const photos = {};
+    for (const id of photoIds) {
+      const blob = await getPhotoBlob(id);
+      photos[id] = blob ? Array.from(new Uint8Array(await blob.arrayBuffer())) : null;
+    }
+    const records = (await getAllRouteRecords()).map((record) => ({
+      id: record.id, sessionId: record.sessionId, week: record.week, day: record.day,
+      coordinates: record.coordinates,
+    }));
+    return { photos, records };
+  }, { photoIds });
+}
+
+async function openReplaceSheet(page, backup) {
+  await page.goto(`${base}/#/settings/data`, { waitUntil: 'load' });
+  await page.waitForSelector('[data-action="import-data"]');
+  await page.setInputFiles('#settingsImportFile', {
+    name: 'v0-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await page.waitForSelector('#importSheet.active', { timeout: 10000 });
+  await page.click('[data-imp-mode="replace"]');
+  await page.fill('#importConfirmInput', 'REPLACE');
+}
+
 try {
   // ── 1. Merge, then idempotency ────────────────────────────────────────────
   {
@@ -258,6 +354,223 @@ try {
     await context.close();
   }
 
+  // ── 5b. V0: Replace preserves local photos and replaces verified GPS ─────
+  {
+    const { context, page, errors } = await newPage(v0LocalState());
+    const photos = localPhotoMetadata();
+    const seeded = await seedLocalMedia(page, {
+      photos: [
+        { id: photos[0].id, color: '#0f766e' },
+        { id: photos[1].id, color: '#b45309' },
+      ],
+      routes: v0LocalRoutes(),
+    });
+    await openReplaceSheet(page, v0Backup());
+    const replaceCopy = await page.locator('#importSheetBody').innerText();
+    ok(/Progress photos already on this device stay here/.test(replaceCopy),
+      'Replace states that local photos stay');
+    ok(/2 GPS routes in this file replace/.test(replaceCopy),
+      'Replace states the verified GPS scope before confirmation');
+
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const outcome = await page.locator('#importSheet').innerText();
+    ok(/Progress photos already on this device were kept/.test(outcome),
+      'the result states local photos were kept');
+    ok(/2 GPS routes restored/.test(outcome), 'the result states the verified routes were restored');
+    ok(!/could not be restored/.test(outcome), 'a clean route replace is not reported as a failure');
+
+    const stored = await readStored(page);
+    ok(stored.settings.name === 'Imported V0 Athlete', 'Replace adopts the imported training');
+    ok(photoMetadataKey(stored.progressPhotos) === photoMetadataKey(photos),
+      'local photo metadata survives verbatim');
+    const media = await readLocalMedia(page, photos.map((photo) => photo.id));
+    ok(media.photos[photos[0].id]?.join(',') === seeded[photos[0].id].join(','),
+      'local photo A bytes survive');
+    ok(media.photos[photos[1].id]?.join(',') === seeded[photos[1].id].join(','),
+      'local photo B bytes survive');
+    ok(!media.photos['photo:2026-11-03'], 'a foreign JSON photo is not restored as an image');
+    ok(media.records.map((record) => record.id).sort().join(',') === 'route:run_a,route:run_b',
+      'verified routes replace the old route');
+
+    await page.click('#importReloadBtn');
+    await page.waitForSelector('#homeWeekStrip', { timeout: 20000 });
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForSelector('.bottom-nav [data-target="analytics"]');
+    await page.click('.bottom-nav [data-target="analytics"]');
+    await page.click('[data-band="body"] [data-context="measures"]');
+    await page.waitForSelector('#analytics-measures.active', { timeout: 15000 });
+    await page.waitForFunction(() => {
+      const images = [...document.querySelectorAll('#analytics-measures img[data-photo-thumb]')];
+      return images.length >= 2 && images.every((image) => image.src.startsWith('blob:'));
+    }, undefined, { timeout: 10000 });
+    ok(true, 'both local photos reopen from IndexedDB after reload');
+
+    // The previous-copy entry is state-only: it restores training, keeps the
+    // routes now on the device, and never touches photo bytes.
+    await page.goto(`${base}/#/settings/data`, { waitUntil: 'load' });
+    await page.waitForSelector('[data-action="restore-import-backup"]');
+    await page.click('[data-action="restore-import-backup"]');
+    await page.waitForSelector('.cmodal-overlay');
+    const restoreCopy = await page.locator('.cmodal__msg').innerText();
+    ok(/GPS routes and progress photos already on this device are kept/.test(restoreCopy),
+      'previous-copy confirmation states the kept stores');
+    await page.click('[data-cm="ok"]');
+    // The recovery path commits, then reloads after 1.2s. Wait past that window
+    // before reading IndexedDB so the reload cannot interrupt the assertions.
+    await page.waitForTimeout(1700);
+    await page.waitForLoadState('load').catch(() => {});
+    const restored = await readStored(page);
+    ok(restored.settings.name === 'Local V0 Athlete',
+      'previous-copy restore restores the local training state');
+    ok(photoMetadataKey(restored.progressPhotos) === photoMetadataKey(photos),
+      'previous-copy restore keeps local photo metadata');
+    const restoredMedia = await readLocalMedia(page, photos.map((photo) => photo.id));
+    ok(restoredMedia.photos[photos[0].id]?.join(',') === seeded[photos[0].id].join(','),
+      'previous-copy restore keeps photo A bytes');
+    ok(restoredMedia.records.map((record) => record.id).sort().join(',') === 'route:run_a,route:run_b',
+      'a state-only recovery copy does not purge the routes on this device');
+    ok(errors.length === 0, `V0 replace had no page errors (${errors.join('; ') || 'none'})`);
+    await context.close();
+  }
+
+  // ── 5c. Verified empty GPS clears routes, never the photos ───────────────
+  {
+    const { context, page } = await newPage(v0LocalState());
+    const photos = localPhotoMetadata();
+    const seeded = await seedLocalMedia(page, {
+      photos: [{ id: photos[0].id, color: '#0f766e' }],
+      routes: v0LocalRoutes(),
+    });
+    await openReplaceSheet(page, v0Backup({ routeRecords: [], routes: {} }));
+    const copy = await page.locator('#importSheetBody').innerText();
+    ok(/confirms no GPS routes/.test(copy), 'Replace distinguishes a verified empty GPS set');
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const outcome = await page.locator('#importSheet').innerText();
+    ok(/No GPS routes were in this backup/.test(outcome), 'the result states the explicit GPS zero');
+    const media = await readLocalMedia(page, [photos[0].id]);
+    ok(media.records.length === 0, 'an explicit GPS zero leaves no obsolete route records');
+    ok(media.photos[photos[0].id]?.join(',') === seeded[photos[0].id].join(','),
+      'an explicit GPS zero never deletes a local photo');
+    await context.close();
+  }
+
+  // ── 5d. Repaired GPS keeps local routes while training still commits ──────
+  {
+    const { context, page } = await newPage(v0LocalState());
+    const photos = localPhotoMetadata();
+    const seeded = await seedLocalMedia(page, {
+      photos: [{ id: photos[0].id, color: '#0f766e' }],
+      routes: v0LocalRoutes(),
+    });
+    await openReplaceSheet(page, v0Backup({
+      routeRecords: [
+        { id: 'route:bad', sessionId: 'wrong', activationId: 'act_imported', week: '1', day: 'mon', startTs: 100, coordinates: [[1, 2], [3, 4]] },
+      ],
+      routes: {},
+    }));
+    const copy = await page.locator('#importSheetBody').innerText();
+    ok(/route data needs repair/.test(copy), 'Replace warns that repaired GPS keeps local routes');
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const outcome = await page.locator('#importSheet').innerText();
+    ok(/route data needed repair/.test(outcome), 'the result explains why GPS was kept');
+    const stored = await readStored(page);
+    ok(stored.settings.name === 'Imported V0 Athlete', 'training still commits when GPS needs repair');
+    const media = await readLocalMedia(page, [photos[0].id]);
+    ok(media.records.map((record) => record.id).join(',') === 'route:run_local',
+      'repaired GPS never deletes the prior route');
+    ok(media.photos[photos[0].id]?.join(',') === seeded[photos[0].id].join(','),
+      'repaired GPS never deletes a local photo');
+    await context.close();
+  }
+
+  // ── 5e. A failed route transaction keeps the prior routes and photos ──────
+  {
+    const { context, page } = await newPage(v0LocalState());
+    const photos = localPhotoMetadata();
+    const seeded = await seedLocalMedia(page, {
+      photos: [{ id: photos[0].id, color: '#0f766e' }],
+      routes: v0LocalRoutes(),
+    });
+    await page.evaluate(() => {
+      const original = IDBObjectStore.prototype.put;
+      window.__restoreRoutePut = () => { IDBObjectStore.prototype.put = original; };
+      IDBObjectStore.prototype.put = function put(value, key) {
+        if (value && value.id === 'route:force-fail') throw new Error('quota');
+        return original.call(this, value, key);
+      };
+    });
+    await openReplaceSheet(page, v0Backup({
+      routeRecords: [
+        { id: 'route:run_ok', sessionId: 'run_ok', activationId: 'act_imported', week: '1', day: 'mon', startTs: 100, coordinates: [[5, 5], [6, 6]] },
+        { id: 'route:force-fail', sessionId: 'force-fail', activationId: 'act_imported', week: '1', day: 'mon', startTs: 200, coordinates: [[7, 7], [8, 8]] },
+      ],
+    }));
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const outcome = await page.locator('#importSheet').innerText();
+    ok(/could not be restored/.test(outcome) && /routes already on this device were kept/.test(outcome),
+      'a failed route transaction is reported without claiming a complete restore');
+    const stored = await readStored(page);
+    ok(stored.settings.name === 'Imported V0 Athlete', 'training remains committed after the route failure');
+    const media = await readLocalMedia(page, [photos[0].id]);
+    ok(media.records.map((record) => record.id).join(',') === 'route:run_local',
+      'an aborted route transaction leaves the prior route intact');
+    ok(media.photos[photos[0].id]?.join(',') === seeded[photos[0].id].join(','),
+      'a route failure never deletes a local photo');
+    await page.evaluate(() => window.__restoreRoutePut?.());
+    await context.close();
+  }
+
+  // ── 5f. An active GPS recording blocks Replace before any write ───────────
+  {
+    const { context, page } = await newPage(v0LocalState());
+    const photos = localPhotoMetadata();
+    const seeded = await seedLocalMedia(page, {
+      photos: [{ id: photos[0].id, color: '#0f766e' }],
+      routes: v0LocalRoutes(),
+    });
+    await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ sessionId: 'live' })),
+      `${STORAGE_KEY}_active_gps_session`);
+    const before = JSON.stringify(await readStored(page));
+    await openReplaceSheet(page, v0Backup());
+    await page.click('#importSheetPrimary');
+    await page.waitForFunction(() => /active GPS recording/i.test(document.getElementById('sysToast')?.innerText || ''));
+    ok(JSON.stringify(await readStored(page)) === before, 'an active GPS recording blocks Replace with no state write');
+    ok(await page.locator('#importSheet.active').count() === 0, 'the blocked Replace sheet closes');
+    const media = await readLocalMedia(page, [photos[0].id]);
+    ok(media.records.map((record) => record.id).join(',') === 'route:run_local',
+      'a blocked Replace leaves routes untouched');
+    ok(media.photos[photos[0].id]?.join(',') === seeded[photos[0].id].join(','),
+      'a blocked Replace leaves photos untouched');
+    await context.close();
+  }
+
+  // ── 5g. Missing metadata stays missing; orphan bytes stay untouched ───────
+  {
+    const missingMetadata = [
+      { id: 'photo:2026-11-30', date: '2026-11-30', note: 'Missing local bytes', width: 400, height: 300, bytes: 12, updatedAt: 333 },
+    ];
+    const { context, page } = await newPage({ ...v0LocalState(), progressPhotos: missingMetadata });
+    const seeded = await seedLocalMedia(page, {
+      photos: [{ id: 'photo:2026-11-01', color: '#0f766e' }],
+      routes: v0LocalRoutes(),
+    });
+    await openReplaceSheet(page, v0Backup());
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const stored = await readStored(page);
+    ok(photoMetadataKey(stored.progressPhotos) === photoMetadataKey(missingMetadata),
+      'explicitly valid missing photo metadata remains exactly as it was');
+    const media = await readLocalMedia(page, ['photo:2026-11-30', 'photo:2026-11-01']);
+    ok(media.photos['photo:2026-11-30'] === null, 'a missing photo is not invented');
+    ok(media.photos['photo:2026-11-01']?.join(',') === seeded['photo:2026-11-01'].join(','),
+      'pre-existing orphan bytes are left untouched');
+    await context.close();
+  }
+
   // ── 6. Corrupt JSON is refused with a message and no sheet ────────────────
   {
     const { context, page } = await newPage(localState());
@@ -291,6 +604,30 @@ try {
     ok(metrics.overflow <= 1, `no horizontal overflow at 320 (${metrics.overflow}px)`);
     ok(metrics.panelRight <= 320.5 && metrics.panelLeft >= -0.5, 'the sheet stays inside the viewport');
     ok(metrics.buttonCount >= 3 && metrics.minButton >= 43.5, `every control is 44px (${metrics.minButton.toFixed(1)}px)`);
+
+    // V0 adds two Replace-mode hints. Exercise them at 320 and 390 with 200%
+    // text, where long copy is most likely to escape the sheet.
+    await page.click('[data-imp-mode="replace"]');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const zoom = await page.evaluate(() => {
+        const panel = document.querySelector('#importSheet .imp__panel');
+        const buttons = [...document.querySelectorAll('#importSheet button')];
+        const rect = panel.getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          panelRight: rect.right,
+          panelLeft: rect.left,
+          minButton: Math.min(...buttons.map((button) => button.getBoundingClientRect().height)),
+          hints: document.querySelectorAll('#importSheet .imp__hint').length,
+        };
+      });
+      ok(zoom.overflow <= 1, `Replace copy has no horizontal overflow at ${width}px/200% (${zoom.overflow}px)`);
+      ok(zoom.panelRight <= width + 0.5 && zoom.panelLeft >= -0.5, `${width}px/200%: the sheet stays inside the viewport`);
+      ok(zoom.minButton >= 43.5, `${width}px/200%: every control is 44px (${zoom.minButton.toFixed(1)}px)`);
+      ok(zoom.hints >= 2, `${width}px/200%: both photo and GPS consequences remain visible`);
+    }
     await context.close();
   }
 } finally {

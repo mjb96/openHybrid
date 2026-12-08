@@ -32,6 +32,24 @@ export const PHOTOS_STORE = 'photos';
 // Surfaced so callers/diagnostics can tell a genuine failure from an empty DB.
 export const MIGRATION_META_KEY = '__migration_v2__';
 
+// Route mutations are serialised. A Replace is a read/delete/write decision and
+// must not interleave with a GPS save that started against the old data; the
+// queue makes the order deterministic instead of relying on transaction timing.
+let _routeMutationQueue = Promise.resolve();
+function enqueueRouteMutation(task) {
+  const run = _routeMutationQueue.then(task, task);
+  _routeMutationQueue = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+/** Legacy v2 route-map rows become one deterministic, idempotent rich record. */
+function importedLegacyRecords(routes) {
+  return legacyRecordsFromMap(routes).map((r) => {
+    const parsed = parseLegacyKey(r.legacyKey || '') || { week: r.week, day: r.day };
+    return { ...r, id: `imp:${parsed.week}:${parsed.day}` };
+  });
+}
+
 // Delete the entire IndexedDB database holding GPS route coordinates. Used by
 // account/data deletion — routes are sensitive location data and must not
 // survive a "delete everything" action. Resolves true on success, false if
@@ -178,7 +196,11 @@ function latest(records) {
 // one, so re-saving the same session never duplicates while different
 // activations get distinct records. Returns the record id (or null on failure).
 // ctx: { sessionId, activationId, programId, startTs, localDate, quality }
-export async function saveMapToDB(week, day, coordinates, ctx = {}) {
+export function saveMapToDB(week, day, coordinates, ctx = {}) {
+  return enqueueRouteMutation(() => saveMapToDBNow(week, day, coordinates, ctx));
+}
+
+async function saveMapToDBNow(week, day, coordinates, ctx = {}) {
   if (typeof indexedDB === 'undefined') return null;
   if (!Array.isArray(coordinates) || coordinates.length === 0) return null;
   let db;
@@ -329,13 +351,13 @@ export async function getAllRouteRecords() {
 // Restore routes from an export ({ "week_day": coords }). Idempotent: re-importing
 // the same file upserts the same `imported` slot rather than appending. `coords`
 // are already validated by sanitizeRoutes. Returns the number written.
-export async function putRoutes(routes) {
+export function putRoutes(routes) {
+  return enqueueRouteMutation(() => putRoutesNow(routes));
+}
+
+async function putRoutesNow(routes) {
   if (typeof indexedDB === 'undefined' || !routes) return 0;
-  const recs = legacyRecordsFromMap(routes).map((r) => {
-    // Deterministic id per imported slot so re-import overwrites (idempotent).
-    const parsed = parseLegacyKey(r.legacyKey || '') || { week: r.week, day: r.day };
-    return { ...r, id: `imp:${parsed.week}:${parsed.day}` };
-  });
+  const recs = importedLegacyRecords(routes);
   if (recs.length === 0) return 0;
   let db;
   try { db = await openDB(); } catch { return 0; }
@@ -352,11 +374,15 @@ export async function putRoutes(routes) {
 
 // Restore already-sanitized rich records. Stable ids make repeated imports
 // idempotent, while distinct session ids on one slot remain distinct.
-export async function putRouteRecords(records) {
+export function putRouteRecords(records) {
+  return enqueueRouteMutation(() => putRouteRecordsNow(records));
+}
+
+async function putRouteRecordsNow(records) {
   if (typeof indexedDB === 'undefined' || !Array.isArray(records) || records.length === 0) return 0;
   let db;
   try { db = await openDB(); } catch { return 0; }
-  const recs = records.map((r) => makeRouteRecord(r));
+  const recs = records.map((r) => makeRouteRecord(r)).filter((r) => r.id !== MIGRATION_META_KEY);
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(ROUTES_STORE, 'readwrite');
@@ -368,10 +394,74 @@ export async function putRouteRecords(records) {
   });
 }
 
+// Replace ALL route coverage in one transaction scoped to the route stores.
+// Used by a verified JSON Replace: rich records and legacy fallback rows are
+// cleared together, the migration bookkeeping row is kept, and an explicit
+// empty record list is a real zero rather than a no-op. On any failure the
+// transaction aborts and the previous route store remains intact.
+export function replaceRouteRecords(records) {
+  return enqueueRouteMutation(() => replaceRouteStoreNow(records));
+}
+
+export function replaceRoutes(routes) {
+  return enqueueRouteMutation(() => replaceRouteStoreNow(importedLegacyRecords(routes)));
+}
+
+async function replaceRouteStoreNow(records) {
+  if (typeof indexedDB === 'undefined' || !Array.isArray(records)) return { ok: false, written: 0 };
+  let recs;
+  try { recs = records.map((r) => makeRouteRecord(r)); }
+  catch { return { ok: false, written: 0 }; }
+  let db;
+  try { db = await openDB(); } catch { return { ok: false, written: 0 }; }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (result) => {
+      if (settled) return;
+      settled = true;
+      closeQuietly(db);
+      resolve(result);
+    };
+    try {
+      const stores = [ROUTES_STORE];
+      if (db.objectStoreNames.contains(STORE_NAME)) stores.push(STORE_NAME);
+      const tx = db.transaction(stores, 'readwrite');
+      const routeStore = tx.objectStore(ROUTES_STORE);
+      if (db.objectStoreNames.contains(STORE_NAME)) tx.objectStore(STORE_NAME).clear();
+      let written = 0;
+      const cursorReq = routeStore.openCursor();
+      cursorReq.onsuccess = (event) => {
+        try {
+          const cursor = event.target.result;
+          if (cursor) {
+            if (cursor.primaryKey !== MIGRATION_META_KEY) cursor.delete();
+            cursor.continue();
+            return;
+          }
+          for (const rec of recs) {
+            if (rec.id === MIGRATION_META_KEY) continue;
+            routeStore.put(rec);
+            written++;
+          }
+        } catch {
+          try { tx.abort(); } catch { done({ ok: false, written: 0 }); }
+        }
+      };
+      tx.oncomplete = () => done({ ok: true, written });
+      tx.onerror = () => done({ ok: false, written: 0 });
+      tx.onabort = () => done({ ok: false, written: 0 });
+    } catch { done({ ok: false, written: 0 }); }
+  });
+}
+
 // Delete the route(s) for a slot: the ctx.activationId record(s), plus the
 // legacy `runMaps` row and any migrated `legacy` record for the same week/day so
 // a "clear this day" leaves nothing behind.
-export async function deleteMapFromDB(week, day, ctx = {}) {
+export function deleteMapFromDB(week, day, ctx = {}) {
+  return enqueueRouteMutation(() => deleteMapFromDBNow(week, day, ctx));
+}
+
+async function deleteMapFromDBNow(week, day, ctx = {}) {
   if (typeof indexedDB === 'undefined') return;
   let db;
   try { db = await openDB(); } catch { return; }
