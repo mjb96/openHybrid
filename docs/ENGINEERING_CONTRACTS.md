@@ -1407,8 +1407,9 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
 - Milestone releases: signed Android artifacts are built only for an owner-created
   annotated `vMAJOR.MINOR.PATCH` tag on `main`, or a manual dispatch on that tag.
   Main merges deploy the PWA but do not sign. `versionName` is the tag without
-  `v`; `versionCode` remains the repository commit count and must exceed the last
-  signed build (`1547`) and the previous GitHub Release. The guard refuses a
+  `v`; `versionCode` remains the repository commit count and must exceed the
+  highest distributed signed build (`1554`, `docs/RELEASES.md`) and the previous
+  GitHub Release. The guard refuses a
   non-tag ref, a lightweight tag, a tag outside `main`, an existing release, a
   semantic downgrade, a non-increasing versionCode and empty notes.
   Pre-1.0.0 tags publish as GitHub **pre-releases**. Before publication the
@@ -1431,8 +1432,8 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   `gh release create`. The highest distributed versionCode is recorded in
   `docs/RELEASES.md`; every distributed build-only APK must be added there, and
   a milestone must use a later commit and higher versionCode than that ledger,
-  not merely a later GitHub Release. `v0.2.0` is not published until TI1–TI5 and the APK1 navigation
-  closeout are delivered and the owner explicitly creates the tag. See
+  not merely a later GitHub Release. `v0.2.0` is not published until TI1–TI5, APK1 and REL1 are delivered,
+  physical verification is complete and the owner explicitly creates the tag. See
   [the readiness checklist](design/v0.2.0-release-readiness.md).
 - Imported activities: FIT files are dated from the activity's own start
   (`sessionStartTs`, `js/garmin.js`) — a session `timestamp` is the END of the activity,
