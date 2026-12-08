@@ -35,10 +35,24 @@ export function parseBadgingPackage(output) {
 export function parseApkSignerCertificates(output) {
   const text = String(output ?? '');
   const values = [];
-  for (const match of text.matchAll(/Signer #\d+ certificate SHA-256 digest:\s*([0-9a-f:]+)/gi)) {
+  // build-tools <=36 printed `Signer #1 certificate SHA-256 digest: ...`.
+  // build-tools 37 prints `V2 Signer: certificate SHA-256 digest: ...` and
+  // `V3.0 Signer: certificate SHA-256 digest: ...`. Accept both so a toolchain
+  // upgrade cannot silently turn a valid signature into an empty certificate.
+  const pattern = /(?:Signer #\d+ certificate|V[\d.]+ Signer(?: #\d+)?: certificate) SHA-256 digest:\s*([0-9a-f:]+)/gi;
+  for (const match of text.matchAll(pattern)) {
     values.push(normaliseFingerprint(match[1]));
   }
   return values;
+}
+
+/** Safe shape summary for a failed parse; never includes certificate material. */
+export function describeApkSignerOutput(output) {
+  const text = String(output ?? '');
+  const labels = [...text.matchAll(/^(?:Signer #\d+|V[\d.]+ Signer(?: #\d+)?):?/gmi)]
+    .map((match) => match[0].replace(/:$/, ''))
+    .slice(0, 4);
+  return `lines=${text ? text.split(/\r?\n/).filter(Boolean).length : 0}, signerLabels=${labels.join('|') || 'none'}`;
 }
 
 /** @param {unknown} output */
@@ -160,9 +174,13 @@ function main() {
       'java', ['-jar', bundletool, 'dump', 'manifest', `--bundle=${aab}`], { encoding: 'utf8' },
     ));
     const aabSignature = execFileSync('jarsigner', ['-verify', aab], { encoding: 'utf8' });
-    const apkCertificates = parseApkSignerCertificates(execFileSync(
+    const apkSignerOutput = execFileSync(
       apksigner, ['verify', '--print-certs', apk], { encoding: 'utf8' },
-    ));
+    );
+    const apkCertificates = parseApkSignerCertificates(apkSignerOutput);
+    if (!apkCertificates.length) {
+      console.error(`apksigner diagnostic: exit 0; ${describeApkSignerOutput(apkSignerOutput)}`);
+    }
     const aabCertificates = parseKeytoolFingerprints(execFileSync(
       'keytool', ['-printcert', '-jarfile', aab], { encoding: 'utf8' },
     ));

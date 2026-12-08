@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import {
   normaliseFingerprint, parseApkSignerCertificates, parseBadgingPackage,
   parseBundleManifest, parseKeytoolFingerprints, verifyArtifactMetadata,
+  describeApkSignerOutput,
 } from '../scripts/verify-android-release.mjs';
 import {
   RELEASE_APPLICATION_ID, RELEASE_CERTIFICATE_SHA256,
@@ -45,6 +46,35 @@ test('apksigner and keytool fingerprints normalise to the same certificate', () 
   assert.deepEqual(parseApkSignerCertificates(apk), [RELEASE_CERTIFICATE_SHA256]);
   assert.deepEqual(parseKeytoolFingerprints(`Certificate[1]:\nSHA256: ${FINGERPRINT}\n`), [RELEASE_CERTIFICATE_SHA256]);
   assert.equal(normaliseFingerprint(FINGERPRINT.toUpperCase()), RELEASE_CERTIFICATE_SHA256);
+});
+
+test('build-tools 37 V2/V3 signer output is parsed instead of read as unsigned', () => {
+  const v2 = `Verifies\nVerified using v1 scheme (JAR signing): false\nVerified using v2 scheme (APK Signature Scheme v2): true\nV2 Signer: certificate DN: CN=Test\nV2 Signer: certificate SHA-256 digest: ${FINGERPRINT}\nV2 Signer: certificate SHA-1 digest: ${'ab:'.repeat(19)}ab\n`;
+  assert.deepEqual(parseApkSignerCertificates(v2), [RELEASE_CERTIFICATE_SHA256]);
+  const v30 = `V3.0 Signer: certificate DN: CN=Test\nV3.0 Signer: certificate SHA-256 digest: ${FINGERPRINT}\n`;
+  assert.deepEqual(parseApkSignerCertificates(v30), [RELEASE_CERTIFICATE_SHA256]);
+  assert.deepEqual(verifyArtifactMetadata({
+    appId: EXPECTED.appId,
+    versionCode: EXPECTED.versionCode,
+    versionName: EXPECTED.versionName,
+    aabAppId: EXPECTED.appId,
+    aabVersionCode: EXPECTED.versionCode,
+    aabVersionName: EXPECTED.versionName,
+    aabSignatureValid: true,
+    apkCertificates: parseApkSignerCertificates(v2),
+    aabCertificates: [RELEASE_CERTIFICATE_SHA256],
+    expected: EXPECTED,
+  }), []);
+  const multi = `V2 Signer #1: certificate SHA-256 digest: ${FINGERPRINT}\nV2 Signer #2: certificate SHA-256 digest: ${'ab:'.repeat(19)}ab\n`;
+  assert.equal(parseApkSignerCertificates(multi).length, 2);
+});
+
+test('an unparseable apksigner output stays fail-closed and reports only a safe shape', () => {
+  assert.deepEqual(parseApkSignerCertificates('DOES NOT VERIFY'), []);
+  const diagnostic = describeApkSignerOutput('DOES NOT VERIFY\n');
+  assert.match(diagnostic, /lines=1/);
+  assert.match(diagnostic, /signerLabels=none/);
+  assert.doesNotMatch(diagnostic, /[0-9a-f]{64}/i);
 });
 
 test('the correct metadata and certificate pass', () => {
