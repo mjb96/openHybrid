@@ -273,10 +273,11 @@ Post-merge security run [47956027563](https://github.com/mjb96/openHybrid/action
 passed. Production serves the merged `sw.js`
 (`openhybrid-v122-h4791450a9705`). No signed build, tag or release was created.
 
-### APK1 implementation — awaiting exact-head approval
+### APK1 implementation — delivered
 
-APK1 is the Cycle 2 Android navigation closeout on
-`codex/apk1-navigation-inset` from `49b8947`. The native shell now publishes
+APK1 merged as `952c398` (PR [#496](https://github.com/mjb96/openHybrid/pull/496))
+from approved head `782c4f3`; the merged tree matches. It is the Cycle 2
+Android navigation closeout on `codex/apk1-navigation-inset` from `49b8947`. The native shell now publishes
 `--app-safe-bottom` from the real `navigationBars()`/`mandatorySystemGestures()`
 union (gesture and three-button navigation) in addition to the existing top
 inset. The bottom navigation, rest timer, sheets and content clearance all use
@@ -291,6 +292,32 @@ Local evidence: `npm run verify` 3,565 Node tests; `npm run preflight` 67/67
 browser checks in 779.1 s (three bounded retries). The focused safe-area and
 UX1 active-workout checks passed. Android compilation/verification is the
 exact-head CI gate.
+
+Post-merge security run [47965280137](https://github.com/mjb96/openHybrid/actions/runs/47965280137)
+passed. Production serves the merged `sw.js`
+(`openhybrid-v122-hc19d33030512`). No signed build, tag or release was created.
+Cycle 2 implementation is complete; physical Android navigation remains
+**NOT RUN**.
+
+### REL1 implementation — awaiting exact-head approval
+
+REL1 corrects the release-verification parser on
+`codex/rel1-release-verification` from `952c398`. The build-only failure was
+diagnosed as a **format change in build-tools 37**, not a signing failure or an
+unsigned APK:
+
+- build-tools ≤36: `Signer #1 certificate SHA-256 digest: <hash>`
+- build-tools 37: `V2 Signer: certificate SHA-256 digest: <hash>` and
+  `V3.0 Signer: certificate SHA-256 digest: <hash>`
+
+The parser now accepts both formats. If a command succeeds but yields no
+parseable signer, verification prints only a safe shape diagnostic (line count
+and signer-label family; no certificate material or secrets) and remains
+fail-closed. No Gradle signing change, explicit re-sign, key rotation, identity
+relaxation or new dependency. Failed build-only run `47965626689` produced
+versionCode 1553 but was never distributed and remains outside the ledger. No
+signed build/tag/release; highest distributed versionCode is **1547**.
+Physical Android navigation and G5 remain **NOT RUN**.
 
 ## UX4 outcome
 
@@ -518,10 +545,10 @@ read shim, not a competing brief.
 | Item | State at this handoff |
 | --- | --- |
 | Repository | `mjb96/openHybrid`; public GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
-| Production baseline verified in this handoff | `49b8947` (TI5, PR [#495](https://github.com/mjb96/openHybrid/pull/495)), squash-merged 8 December Sydney from approved head `97e9b94`; merged tree matches. Previous product baselines: `a8c0933` (TI4, PR #494), `0ce4d1e` (TI3, PR #493), `6e648d6` (TI2, PR #486), `49f53f9` (TI1, PR #484), `4a9b187` (IM2, PR #480), `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
-| Last product feature head | TI5 merged from `codex/ti5-bodyweight-strength` (`97e9b94`) as `49b8947`; production serves the merged root. APK1 is implemented on `codex/apk1-navigation-inset` and awaiting exact-head approval. The highest distributed versionCode remains **1547** (`docs/RELEASES.md`); no signed build was created for TI3–TI5 or APK1. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
+| Production baseline verified in this handoff | `952c398` (APK1, PR [#496](https://github.com/mjb96/openHybrid/pull/496)), squash-merged 8 December Sydney from approved head `782c4f3`; merged tree matches. Previous product baselines: `49b8947` (TI5, PR #495), `a8c0933` (TI4, PR #494), `0ce4d1e` (TI3, PR #493), `6e648d6` (TI2, PR #486), `49f53f9` (TI1, PR #484), `4a9b187` (IM2, PR #480), `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
+| Last product feature head | TI5 merged from `codex/ti5-bodyweight-strength` (`97e9b94`) as `49b8947`; APK1 merged from `codex/apk1-navigation-inset` (`782c4f3`) as `952c398`; production serves the merged root. REL1 is on `codex/rel1-release-verification` and awaiting exact-head approval before the fresh build-only run. The highest distributed versionCode remains **1547** (`docs/RELEASES.md`); failed build-only 1553 was never distributed. No signed build was created for TI3–TI5 or APK1. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
 | Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471). The Studio cycle closeout is `05be494` (PR #481). The training intelligence design handoff merged as `864b088` (PR [#482](https://github.com/mjb96/openHybrid/pull/482)), including the Monday-only Progress fixture repair (briefly isolated as #483, now closed). A docs-only follow-up carries the TI1 closeout. |
-| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `49b8947` the root returns 200; served `sw.js` cache `openhybrid-v122-h4791450a9705` matches the merged staged root. Security scan `47956027563` passed. |
+| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `952c398` the root returns 200; served `sw.js` cache `openhybrid-v122-hc19d33030512` matches the merged staged root. Security scan `47965280137` passed. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
 | Worktree | At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
 
@@ -644,7 +671,7 @@ automatic retry and are treated as machine contention, not defects.
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
 | Deferred CI technical debt | **Fixed in INF1 (`0ee735b`, PR #488), INF2 (`39ddb13`, PR #489) and INF3 (`e6a8d492`, PR #491):** attempt-scoped shard evidence with run/attempt/head/PR-head provenance, conservative partial-cache recovery in `sw.js`, exact-token Chromium cleanup, measured timeout ceilings, one exact-head PR run, fail-closed docs-only classification and a single aggregate. INF3 makes signed builds milestone-only with APK/AAB identity checks, build-only mode and a publication lock; the installed-upgrade harness fix merged as `6ea5273`. See [Verification reliability handoff](#verification-reliability-handoff-inf1), [CI and agent workflow handoff](#ci-and-agent-workflow-handoff-inf2) and [Milestone release handoff](#milestone-release-handoff-inf3). |
-| Next UI/feature | TI1 (`49f53f9`), TI2 (`6e648d6`), TI3 (`0ce4d1e`), TI4 (`a8c0933`) and TI5 (`49b8947`) are delivered; Cycle 2 implementation is complete. APK1 is implemented and awaiting exact-head approval. The [v0.2.0 readiness checklist](docs/design/v0.2.0-release-readiness.md) gates the milestone; no tag or release is published. See the [training intelligence handoff](#training-intelligence-handoff). |
+| Next UI/feature | TI1 (`49f53f9`), TI2 (`6e648d6`), TI3 (`0ce4d1e`), TI4 (`a8c0933`), TI5 (`49b8947`) and APK1 (`952c398`) are delivered; Cycle 2 implementation is complete. REL1 is awaiting approval, then a fresh build-only APK; the [v0.2.0 readiness checklist](docs/design/v0.2.0-release-readiness.md) gates the milestone. No tag or release is published. See the [training intelligence handoff](#training-intelligence-handoff). |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 

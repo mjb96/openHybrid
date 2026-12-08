@@ -74,8 +74,8 @@ design package merged as `864b088` (PR #482); TI1 merged as `49f53f9` (PR
 approved head `42d0bfd`; TI3 merged as `0ce4d1e` (PR #493) from approved head
 `a161533`; TI4 merged as `a8c0933` (PR #494) from approved head `11ffdc7`;
 TI5 merged as `49b8947` (PR #495) from approved head `97e9b94`. Cycle 2
-implementation is complete; APK1 is the Android navigation closeout awaiting
-exact-head review. The
+implementation is complete; APK1 is delivered and REL1 is the release-verifier
+closeout awaiting exact-head review. The
 [design review](design/training-intelligence-review.md) records
 the principles, [owner decisions](design/training-intelligence-review.md#product-owner-decisions)
 and visual evidence. Delivery status is recorded here only for substantiated
@@ -88,7 +88,8 @@ work.
 | TI3 | [Programme block review](design/ti3-programme-block-review.md) | **DELIVERED** `0ce4d1e`; production verified. Residual 7px whole-page overflow at 320/200% is assigned to Cycle 3. |
 | TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) | **DELIVERED** `a8c0933`; production verified. No signed build/tag. |
 | TI5 | [Bodyweight alongside strength](design/ti5-bodyweight-strength-context.md) | **DELIVERED** `49b8947`; production verified. No signed build/tag. |
-| APK1 | Android navigation inset closeout (owner report; [v0.2.0 checklist](design/v0.2.0-release-readiness.md)) | **IN REVIEW** on `codex/apk1-navigation-inset`; awaiting exact-head approval. |
+| APK1 | Android navigation inset closeout (owner report; [v0.2.0 checklist](design/v0.2.0-release-readiness.md)) | **DELIVERED** `952c398`; production verified. No signed build/tag. |
+| REL1 | Release artifact verification correction (build-tools 37 signer output) | **IN REVIEW** on `codex/rel1-release-verification`; awaiting exact-head approval. |
 
 TI1 evidence: the scoped decision owner in `js/engine.js` requires an explicit
 finished lifecycle, the complete matching row count, uniform weighted load and
@@ -2545,6 +2546,14 @@ are unchanged by this handoff.
   - Focused Chromium evidence covers TI5 and Strength links, History list return, Escape and native Back, restored collisions and delete/Undo. It checks Light and Studio dark, 320 px and 200% text, and read-only return from History. Delivery remains subject to required verification and approval of the exact PR head.
   - Takeover preflight passed 3,564 Node tests and 67/67 browser checks in 538.4 seconds after restoring Running evidence's two-step History return. The settings navigation check passed on its one timeout retry. Progress and History tap maps reported zero defects, and an offline Chromium probe reopened the TI5 comparison and source workout without changing storage.
   - Merged as `49b8947` from approved head `97e9b94`; post-merge security run `47956027563` passed. Production serves `sw.js` cache `openhybrid-v122-h4791450a9705`. No signed Android build, tag or GitHub Release; highest distributed versionCode remains **1547**. G5 physical Android remains **NOT RUN**.
+
+- **2026-12-08 — APK1 delivered: Android navigation inset correction merged.**
+  - PR [#496](https://github.com/mjb96/openHybrid/pull/496) squash-merged as `952c398` from approved head `782c4f3`; merged tree matches. The native shell publishes the real bottom inset from navigation bars + mandatory gestures, and the Studio nav/rest timer/body clearance consume it.
+  - Exact-head CI run `47963273285` green; post-merge security run `47965280137` passed; production serves `sw.js` cache `openhybrid-v122-hc19d33030512`. No signed build/tag/release; highest distributed versionCode remains **1547**. Physical navigation remains **NOT RUN**.
+
+- **2026-12-08 — REL1 implemented: release-verifier parser correction awaiting exact-head approval.**
+  - The build-only failure in run `47965626689` was a build-tools 37 output-format change, not a signing failure: `V2 Signer: certificate SHA-256 digest:` and `V3.0 Signer:` instead of the older `Signer #1 certificate ...`. The parser now accepts both; a successful no-fingerprint parse prints only a safe shape diagnostic and remains fail-closed.
+  - Regression tests cover the old format, actual v37 V2/V3 output, multi-signer output and empty/unreadable output. No Gradle signing change, re-sign, key rotation or identity relaxation. Failed build-only 1553 was never distributed and is not in the ledger.
 
 - **2026-12-08 — APK1 implemented: Android navigation inset correction awaiting exact-head approval.**
   - The native shell now publishes `--app-safe-bottom` from the real `navigationBars()`/`mandatorySystemGestures()` union, alongside the existing status/cutout top inset. The Studio bottom bar, rest timer, sheets and body clearance consume the shared safe-area token; a full-width fill extends the navigation background through the inset. Ordinary browsers see 0px and installed PWAs use `max()` to avoid double padding.
