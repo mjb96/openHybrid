@@ -138,7 +138,9 @@ async function ensureBilateralOpen(target) {
   await target.waitForSelector('#measurementsSheet .ms-sheet-more[open]');
 }
 try {
-  const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: 'Australia/Sydney' });
+  const context = await createBrowserContext(browser, {
+    viewport: { width: 390, height: 844 }, timezoneId: 'Australia/Sydney', locale: 'en-US',
+  });
   await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(state)]);
   await context.addInitScript(pinClock, Date.parse(`${todayISO}T09:00:00+11:00`));
   const page = await context.newPage();
@@ -214,14 +216,16 @@ try {
   await contextLink.focus();
   const beforeLink = await page.evaluate(() => ({ stored: localStorage.getItem('hybrid_engine_v2_state'), scroll: window.scrollY }));
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => getComputedStyle(document.getElementById('activitiesScreen')).display !== 'none');
-  await page.waitForTimeout(120);
+  await page.waitForSelector('#activitiesScreen[data-view="detail"] .recap-date');
   const openedHistory = await page.evaluate(() => ({
     inert: document.getElementById('app-root')?.hasAttribute('inert') || false,
     focus: document.activeElement?.id || '',
     text: document.getElementById('activitiesContent')?.textContent || '',
+    date: document.querySelector('#activitiesScreen .recap-date')?.textContent,
+    expectedDate: new Date('2026-11-04T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
   }));
-  ok(/Back Squat/.test(openedHistory.text) && /4 Nov/.test(openedHistory.text), 'the estimate opens the exact saved workout');
+  ok(/Back Squat/.test(openedHistory.text) && openedHistory.date === `Wednesday, ${openedHistory.expectedDate}`,
+    `the estimate opens the exact saved workout (${openedHistory.date})`);
   ok(openedHistory.inert, 'opening History protects the background from interaction');
   ok(openedHistory.focus === 'activitiesBack', `opening History moves focus to Back (${openedHistory.focus})`);
   await page.keyboard.press('Tab');
