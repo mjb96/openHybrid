@@ -117,8 +117,13 @@ export async function buildCompleteBackup(state, deps = {}) {
   if (!Array.isArray(routeRecords)) {
     throw new Error('GPS routes could not be read; no backup was written.');
   }
-  const payload = wrapExport(state, routeRecords, { appVersion: deps.appVersion || APP_VERSION });
-  if (payload.routeRecords.length !== routeRecords.length) {
+  const payload = wrapExport(state, routeRecords, {
+    appVersion: deps.appVersion || APP_VERSION,
+    // This is the affirmative evidence that the route-store read completed.
+    // wrapExport still re-checks sanitizer drops and the exact count.
+    routeRead: { complete: true, count: routeRecords.length },
+  });
+  if (!payload.routeCoverage.complete || payload.routeRecords.length !== routeRecords.length) {
     throw new Error('Route validation did not preserve every route.');
   }
   return {

@@ -19,6 +19,14 @@
 
 export const ROUTE_RECORD_VERSION = 4;
 
+/** Reserved route-store key for migration bookkeeping; never imported as a route. */
+export const MIGRATION_META_KEY = '__migration_v2__';
+
+/** True for ids the route store reserves for internal bookkeeping. */
+export function isReservedRouteId(id) {
+  return id === MIGRATION_META_KEY;
+}
+
 /** Stable, collision-resistant id for one route. Uses crypto.randomUUID when
  *  available (secure-context browsers + the Android WebView + Node ≥ 16.7),
  *  with a time+random fallback so it never throws in an odd environment. */

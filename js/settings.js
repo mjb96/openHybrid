@@ -5,9 +5,16 @@ import {
   saveStateToLocalStorage, commitImportedState, cancelPendingLocalSave,
   setPersistenceSuspended, STORAGE_KEY, SAVED_AT_KEY, getProgramById,
 } from './state.js';
-import { writeMirror, clearMirror } from './state/mirror.js';
-import { putRouteRecords, putRoutes, clearRouteDatabase, saveMapToDB } from './db.js';
-import { isUnsupportedExportVersion, parseImport, wrapExport } from './state/route-portability.js';
+import {
+  writeMirrorConfirmed, mirrorSupported, mirrorImportNotice, clearMirror,
+} from './state/mirror.js';
+import {
+  putRouteRecords, putRoutes, replaceRouteRecords, replaceRoutes, clearRouteDatabase,
+  saveMapToDB, getRoutePreservationSnapshot,
+} from './db.js';
+import { isUnsupportedExportVersion, parseImport } from './state/route-portability.js';
+import { stateRevision, revisionChanged } from './state/import-safety.js';
+import { findPreservedRouteConflict } from './state/import-route-safety.js';
 import { CURRENT_SCHEMA_VERSION, isStateMigrationError, migrateState } from './state/migrations.js';
 import {
   describeImport, importPreviewLines, mergeStates, replacementReport, withImportDrops,
@@ -29,6 +36,7 @@ import { moduleEnabled, setModuleEnabled, applyModuleVisibility, hybridTrainingE
 import * as equipmentProfiles from './equipment-profiles.js';
 import { displayWeightString, normalizeWeightUnit, toCanonicalWeight } from './metrics/weight-unit.js';
 import { latestWeighIn } from './metrics/bodyweight.js';
+import { listPhotos } from './photos/library.js';
 import { applyPalette, normalizePalette } from './theme.js';
 import { applyThemeTokens } from './theme/tokens.js';
 import { applyMotionPreference, normalizeMotionPreference } from './ui/motion.js';
@@ -94,6 +102,8 @@ import { REST_PRESETS, restPresetFor } from './settings/rest-presets.js';
 import { DEFAULT_REST_TIERS } from './workout/rest-duration.js';
 
 let _getState;
+let _importInFlight = false;
+const ACTIVE_GPS_STORAGE_KEY = `${STORAGE_KEY}_active_gps_session`;
 let _autoBackupUiRequest = 0;
 let _settingsGroup = 'profile';
 let _settingsHashBound = false;
@@ -2076,6 +2086,10 @@ async function _prepareImport(rawText, { fileName = '', fileSize = 0 } = {}) {
     state: migratedState,
     routeRecords: result.routeRecords,
     routes: result.routes,
+    routeScope: result.routeScope,
+    routeCount: result.routeScope.source === 'routes'
+      ? Object.keys(result.routes).length
+      : result.routeRecords.length,
     legacy: result.legacy,
     meta,
     shape: describeImport(migratedState, meta),
@@ -2088,6 +2102,33 @@ async function _prepareImport(rawText, { fileName = '', fileSize = 0 } = {}) {
   };
 }
 
+/** The validated local photo metadata a JSON Replace must leave attached. */
+function _localPhotoMetadata(state) {
+  return listPhotos(state).map((photo) => ({ ...photo }));
+}
+
+/** A pending GPS recording owns route/state writes; Replace waits for it. */
+function _hasActiveGpsSession() {
+  try { return !!localStorage.getItem(ACTIVE_GPS_STORAGE_KEY); } catch { return false; }
+}
+
+/** The actionable stop message for a stale or unsafe Replace. */
+function _stopReplace(message) {
+  closeImportSheet();
+  showToast(message, true);
+  return false;
+}
+
+function _staleReplaceMessage() {
+  return 'Your data changed while preparing the import. The replace was stopped before changing anything. Review the backup again.';
+}
+
+function _routeConflictMessage(skipConfirm) {
+  return skipConfirm
+    ? 'This state-only copy contains runs that cannot be matched safely to the GPS routes on this device. The restore was stopped before changing your data. Import a backup with verified GPS instead.'
+    : 'This backup does not prove its GPS scope, and its runs could show GPS routes already on this device. The replace was stopped before changing your data. Choose Merge, or use a backup with verified GPS.';
+}
+
 /** The pre-import snapshot, with routes when they can be read safely. */
 async function _snapshotCurrentState(currentState) {
   try {
@@ -2095,8 +2136,10 @@ async function _snapshotCurrentState(currentState) {
     return built.content;
   } catch {
     // Routes are an IndexedDB read that can fail; a snapshot without them is
-    // still a complete copy of every logged set, which is the point.
-    try { return JSON.stringify(wrapExport(currentState, {})); }
+    // still a complete copy of every logged set, which is the point. Keep it in
+    // the legacy state-only shape: a v4 envelope with an empty route list would
+    // falsely claim verified GPS coverage.
+    try { return JSON.stringify(currentState); }
     catch { return null; }
   }
 }
@@ -2106,12 +2149,26 @@ async function _snapshotCurrentState(currentState) {
  * "restore previous import backup" action) the sheet is bypassed and the file
  * replaces the live state, exactly as the recovery path always did.
  */
-async function _importRawText(rawText, { skipConfirm = false, fileName = '', fileSize = 0 } = {}) {
+async function _importRawText(rawText, options = {}) {
+  if (_importInFlight) {
+    showToast('An import is already running.', true);
+    return false;
+  }
+  _importInFlight = true;
+  try {
+    return await _importRawTextNow(rawText, options);
+  } finally {
+    _importInFlight = false;
+  }
+}
+
+async function _importRawTextNow(rawText, { skipConfirm = false, fileName = '', fileSize = 0 } = {}) {
   const prepared = await _prepareImport(rawText, { fileName, fileSize });
   if (!prepared) return false;
 
   const current = _getState();
   if (!current) { showToast('Training data is not ready yet.', true); return false; }
+  const revisionAtStart = stateRevision(current);
 
   let mode = 'replace';
   if (!skipConfirm) {
@@ -2130,35 +2187,84 @@ async function _importRawText(rawText, { skipConfirm = false, fileName = '', fil
       fileName: prepared.fileName,
       photoCount: prepared.shape.photos,
       previewLines,
+      routeScope: prepared.routeScope,
+      routeCount: prepared.routeCount,
     });
     if (!mode) { closeImportSheet(); return false; }
     setImportBusy(mode === 'replace' ? 'Replacing your data…' : 'Merging your backup…');
   }
 
-  const routeCount = prepared.routeRecords.length || Object.keys(prepared.routes).length;
+  // A GPS recording owns the route/state write path. Replacing underneath it
+  // would let an older finishing save clobber the restored data, so fail closed
+  // before the first live write.
+  if (mode === 'replace' && _hasActiveGpsSession()) {
+    return _stopReplace('Finish or discard the active GPS recording before replacing data.');
+  }
+
+  const routeCount = prepared.routeCount;
 
   // Snapshot BEFORE any write. The rolling localStorage copy is what the
   // "Restore previous import backup" row restores; the downloadable JSON is
   // what the result sheet offers, so the snapshot is a real file, not a promise.
-  const snapshotJson = await _snapshotCurrentState(current);
+  // The recovery entry has no result sheet, so it skips that second route read.
+  const snapshotJson = skipConfirm ? null : await _snapshotCurrentState(current);
+
+  // The preview may have been open while a workout/photo/GPS save changed the
+  // live state, and the snapshot itself is asynchronous. Re-check the exact
+  // revision before any mutation; any change stops the replace untouched.
+  if (mode === 'replace') {
+    if (_getState() !== current || revisionChanged(current, revisionAtStart)) {
+      return _stopReplace(_staleReplaceMessage());
+    }
+    if (_hasActiveGpsSession()) {
+      return _stopReplace('Finish or discard the active GPS recording before replacing data.');
+    }
+    // Unverified scope keeps the local route store. Refuse the replace when an
+    // imported legacy/weak run could reach one of those preserved routes.
+    if (!prepared.routeScope.verified) {
+      let routeSnapshot;
+      try {
+        routeSnapshot = await getRoutePreservationSnapshot();
+      } catch {
+        return _stopReplace('GPS routes could not be read safely. The replace was stopped before changing your data.');
+      }
+      if (findPreservedRouteConflict(prepared.state, routeSnapshot)) {
+        return _stopReplace(_routeConflictMessage(skipConfirm));
+      }
+      // The route read is another async boundary; repeat the fence.
+      if (_getState() !== current || revisionChanged(current, revisionAtStart)) {
+        return _stopReplace(_staleReplaceMessage());
+      }
+      if (_hasActiveGpsSession()) {
+        return _stopReplace('Finish or discard the active GPS recording before replacing data.');
+      }
+    }
+  }
+
+  // Capture the local photo metadata only after the final fence. There is no
+  // await between this read and the state write, so it is the pre-commit copy.
+  const localPhotos = mode === 'replace' ? _localPhotoMetadata(current) : null;
   let merged = null;
   if (mode === 'merge') {
     merged = mergeStates(current, prepared.state);
   }
   const nextState = merged ? merged.state : prepared.state;
+  // JSON never carries photo bytes. A Replace keeps the local, addressable
+  // metadata verbatim and never adopts the file's metadata-only references.
+  if (mode === 'replace') nextState.progressPhotos = localPhotos;
   const report = withImportDrops(merged ? merged.report : replacementReport(nextState), prepared.dropped);
 
   // ── The write. Storage first, memory second: a quota failure leaves the
   // current state — in memory and on disk — untouched instead of adopting a
   // backup that was never saved. Only THIS block may claim "unchanged".
+  let importedJson = '';
   try {
     if (!skipConfirm) {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) localStorage.setItem(STORAGE_KEY + '_backup', stored);
     }
     cancelPendingLocalSave();
-    const importedJson = commitImportedState(nextState);
-    await writeMirror(importedJson);
+    importedJson = commitImportedState(nextState);
   } catch (error) {
     closeImportSheet();
     showToast(isStateMigrationError(error)
@@ -2169,20 +2275,85 @@ async function _importRawText(rawText, { skipConfirm = false, fileName = '', fil
 
   // ── After a successful commit nothing below may claim the data was untouched.
   if (!skipConfirm) setImportBusy('Restoring GPS routes…');
-  // Restore rich session-linked routes when present; v2 backups fall back to
-  // their legacy week/day map. Stable ids make either path idempotent. Replace
-  // means the old routes are gone with the old data, so clear first.
+  // A Replace only touches routes when the envelope proves its GPS scope. The
+  // replacement is one route-store transaction; unknown/ambiguous scope keeps
+  // the local routes and never falls back to deleting the shared database.
   let restoredRouteCount = 0;
   let routesFailed = false;
-  try {
-    if (mode === 'replace') await clearRouteDatabase();
-    restoredRouteCount = prepared.routeRecords.length
-      ? await putRouteRecords(prepared.routeRecords)
-      : await putRoutes(prepared.routes);
-  } catch { routesFailed = true; /* the sets are the data that matters */ }
+  let routeCountMismatch = false;
+  let routeOutcome = 'untouched';
+  if (mode === 'replace') {
+    if (prepared.routeScope.verified) {
+      try {
+        const result = prepared.routeScope.source === 'routes'
+          ? await replaceRoutes(prepared.routes)
+          : await replaceRouteRecords(prepared.routeRecords);
+        restoredRouteCount = result.written;
+        if (!result.ok) {
+          routesFailed = true;
+          routeOutcome = 'failed';
+        } else if (result.written !== prepared.routeScope.count) {
+          // The verified envelope promised this many records; a different count
+          // means the commit cannot be described as a complete route restore.
+          routesFailed = true;
+          routeCountMismatch = true;
+          routeOutcome = 'count-mismatch';
+        } else {
+          routeOutcome = result.written ? 'restored' : 'cleared-empty';
+        }
+      } catch {
+        routesFailed = true;
+        routeOutcome = 'failed';
+      }
+    } else {
+      routeOutcome = prepared.routeScope.reason === 'route-repairs' ? 'preserved-repairs' : 'preserved-unknown';
+    }
+  } else {
+    try {
+      restoredRouteCount = prepared.routeRecords.length
+        ? await putRouteRecords(prepared.routeRecords)
+        : await putRoutes(prepared.routes);
+      routeOutcome = restoredRouteCount ? 'restored' : 'untouched';
+    } catch {
+      routesFailed = true;
+      routeOutcome = 'failed';
+    }
+  }
+
+  // Inspect the real Android mirror result. Browser/PWA builds have no bridge;
+  // an applicable Android failure or a still-queued write is a partial outcome,
+  // not a complete cross-store restore.
+  let mirrorOutcome = { applicable: false, confirmed: true, status: 'unavailable' };
+  if (mirrorSupported()) {
+    try {
+      const result = await writeMirrorConfirmed(importedJson);
+      mirrorOutcome = {
+        applicable: true,
+        confirmed: result.status === 'saved' || result.status === 'unchanged',
+        status: result.status,
+        cause: result.cause || null,
+      };
+    } catch {
+      mirrorOutcome = { applicable: true, confirmed: false, status: 'error' };
+    }
+  }
+  const mirrorNote = mirrorImportNotice(mirrorOutcome);
 
   if (skipConfirm) {
-    showToast(restoredRouteCount ? `Import successful (${restoredRouteCount} routes) — reloading…` : 'Import successful — reloading…');
+    const routeCopy = routeCountMismatch
+      ? `The GPS route update committed ${restoredRouteCount} of ${prepared.routeScope.count} verified routes. Re-import the copy before relying on its maps.`
+      : routesFailed
+        ? 'GPS routes could not be updated; the routes already on this device were kept.'
+        : routeOutcome === 'preserved-unknown'
+          ? 'GPS routes and progress photos on this device were kept.'
+          : routeOutcome === 'preserved-repairs'
+            ? 'GPS routes on this device were kept because the copy needed route repair.'
+            : routeOutcome === 'cleared-empty'
+              ? 'The copy confirmed no GPS routes; routes on this device were cleared.'
+              : restoredRouteCount
+                ? `${restoredRouteCount} GPS route${restoredRouteCount === 1 ? '' : 's'} restored; progress photos on this device were kept.`
+                : 'Progress photos on this device were kept.';
+    showToast(`Training restored. ${routeCopy}${mirrorNote ? ` ${mirrorNote}` : ''} Reloading…`);
     setTimeout(() => location.reload(), 1200);
     return true;
   }
@@ -2194,17 +2365,48 @@ async function _importRawText(rawText, { skipConfirm = false, fileName = '', fil
     snapshotName: `openhybrid-before-import-${todayKey()}.json`,
     autoReload: true,
   });
-  // The route outcome is part of the result, not a silent extra.
+  // Training, GPS and photos each report their own outcome. Never let a
+  // committed training import read as a complete restore when routes or photos
+  // were kept or the route write failed.
   const summary = document.getElementById('importResultSummary');
   if (summary) {
-    const note = document.createElement('p');
-    note.className = routesFailed ? 'imp__warn' : 'imp__fact';
-    note.textContent = routesFailed && routeCount
-      ? `Your training imported, but ${routeCount} GPS route${routeCount === 1 ? '' : 's'} could not be restored. Re-import the file to try again.`
-      : restoredRouteCount
-        ? `${restoredRouteCount} GPS route${restoredRouteCount === 1 ? '' : 's'} restored`
-        : '';
-    if (note.textContent) summary.appendChild(note);
+    const notes = [];
+    if (routeCountMismatch) {
+      notes.push({
+        warning: true,
+        text: `Your training imported, but the GPS route update committed ${restoredRouteCount} of ${prepared.routeScope.count} verified routes. Re-import the file or restore the previous copy before relying on the maps.`,
+      });
+    } else if (routesFailed) {
+      notes.push({
+        warning: true,
+        text: routeCount
+          ? `Your training imported, but ${routeCount} GPS route${routeCount === 1 ? '' : 's'} could not be restored. The routes already on this device were kept. Re-import the file to try again.`
+          : 'Your training imported, but the GPS route update failed. The routes already on this device were kept.',
+      });
+    } else if (mode === 'replace' && routeOutcome === 'cleared-empty') {
+      notes.push({ warning: false, text: 'No GPS routes were in this backup. GPS routes on this device were cleared for the replacement.' });
+    } else if (mode === 'replace' && routeOutcome === 'preserved-unknown') {
+      notes.push({
+        warning: false,
+        text: prepared.routeScope.reason === 'legacy-state'
+          ? 'This copy is training state only; GPS routes already on this device were kept.'
+          : 'GPS routes already on this device were kept because this file does not confirm its GPS scope.',
+      });
+    } else if (mode === 'replace' && routeOutcome === 'preserved-repairs') {
+      notes.push({ warning: false, text: 'GPS routes already on this device were kept because this file\'s route data needed repair.' });
+    } else if (restoredRouteCount) {
+      notes.push({ warning: false, text: `${restoredRouteCount} GPS route${restoredRouteCount === 1 ? '' : 's'} restored` });
+    }
+    if (mode === 'replace') {
+      notes.push({ warning: false, text: 'Progress photos already on this device were kept; this JSON does not contain photo images.' });
+    }
+    if (mirrorNote) notes.push({ warning: true, text: mirrorNote });
+    for (const entry of notes) {
+      const note = document.createElement('p');
+      note.className = entry.warning ? 'imp__warn' : 'imp__fact';
+      note.textContent = entry.text;
+      summary.appendChild(note);
+    }
   }
   if (!report.totals.added && !report.totals.updated) {
     // An identical re-import is a success, not a silent no-op: the sheet says so.
@@ -2231,7 +2433,10 @@ export async function downloadImportBackup() {
     return;
   }
   let content = raw;
-  try { content = JSON.stringify(wrapExport(JSON.parse(raw), {}), null, 2); }
+  // The rolling copy is state-only. Wrapping it in a v4 envelope with an empty
+  // route list would look like verified zero GPS coverage and could erase routes
+  // on another device.
+  try { content = JSON.stringify(JSON.parse(raw), null, 2); }
   catch { /* keep the stored bytes exactly as they are */ }
   const result = await saveTextExport({
     filename: `openhybrid-before-import-${todayKey()}.json`,
@@ -2249,7 +2454,7 @@ export async function restoreImportBackup() {
   if (!raw) { showToast('No previous import backup was found', true); return; }
   const ok = await confirmModal({
     title: 'Restore the previous data?',
-    message: 'This replaces the current training data with the copy saved before your last import. Export a JSON backup first if you are unsure.',
+    message: 'This replaces the current training data with the copy saved before your last import. GPS routes and progress photos already on this device are kept; this copy is training state only. Export a JSON backup first if you are unsure.',
     confirmLabel: 'Restore previous data',
     cancelLabel: 'Cancel',
     danger: true,

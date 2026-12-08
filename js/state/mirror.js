@@ -21,6 +21,8 @@ let _seq = 0;
 let _writing = false;
 let _pendingJson = null;
 let _lastWritten = null;
+let _activeWrite = null;
+let _lastResult = { status: 'unavailable' };
 
 function _window() {
   return /** @type {any} */ (typeof window !== 'undefined' ? window : null);
@@ -95,7 +97,7 @@ export function writeMirror(json) {
   _pendingJson = json;
   if (_writing) return Promise.resolve({ status: 'queued' });
   _writing = true;
-  return (async () => {
+  _activeWrite = (async () => {
     let last = { status: 'unavailable' };
     try {
       while (_pendingJson != null) {
@@ -103,16 +105,54 @@ export function writeMirror(json) {
         _pendingJson = null;
         if (next === _lastWritten) {
           last = { status: 'unchanged' };
+          _lastResult = last;
           continue;
         }
         last = await _call('write', [next]);
+        _lastResult = last;
         if (last.status === 'saved') _lastWritten = next;
       }
       return last;
     } finally {
       _writing = false;
+      _activeWrite = null;
     }
   })();
+  return _activeWrite;
+}
+
+/**
+ * Write a mirror copy and wait for the queue, so an import can report a
+ * confirmed Android recovery result rather than a transient "queued".
+ * @param {string} json
+ * @returns {Promise<{ status: string, cause?: string, message?: string }>}
+ */
+export async function writeMirrorConfirmed(json) {
+  if (!mirrorSupported() || typeof json !== 'string' || !json) {
+    return { status: 'unavailable' };
+  }
+  const first = await writeMirror(json);
+  if (first.status !== 'queued') return first;
+  const active = _activeWrite;
+  if (active) {
+    try { await active; } catch { /* the result below is authoritative */ }
+  }
+  if (_lastWritten === json) return { status: 'saved' };
+  if (_lastResult.status === 'error') return { ..._lastResult };
+  return { status: 'unconfirmed', cause: _lastResult.status || 'queued' };
+}
+
+/**
+ * Truthful result copy for an applicable Android mirror that did not confirm.
+ * Browser/PWA builds have no mirror and return an empty string.
+ * @param {{ applicable?: boolean, confirmed?: boolean, status?: string }} [outcome]
+ */
+export function mirrorImportNotice(outcome) {
+  if (!outcome?.applicable || outcome.confirmed) return '';
+  if (outcome.status === 'unconfirmed') {
+    return 'The Android recovery copy is still catching up. Keep openHybrid open until it confirms.';
+  }
+  return 'Training is saved on this device, but the Android recovery copy could not be confirmed. Keep the app open and export a backup.';
 }
 
 /** Parse and shape-check a state document from either storage or the mirror. */

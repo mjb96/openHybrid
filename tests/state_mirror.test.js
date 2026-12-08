@@ -6,6 +6,8 @@ import {
   chooseMirrorRestore,
   restoreStateMirror,
   writeMirror,
+  writeMirrorConfirmed,
+  mirrorImportNotice,
   clearMirror,
 } from '../js/state/mirror.js';
 
@@ -93,7 +95,7 @@ class FakeStorage {
   }
 }
 
-function installBridge(mirror, onWrite = null) {
+function installBridge(mirror, onWrite = null, writeResult = { status: 'saved' }) {
   const w = {
     HybridStateMirrorBridge: {
       read(callbackId) {
@@ -104,7 +106,7 @@ function installBridge(mirror, onWrite = null) {
       write(json, callbackId) {
         if (onWrite) onWrite(json);
         queueMicrotask(() => {
-          w.__openhybridStateMirrorCB[callbackId](JSON.stringify({ status: 'saved' }));
+          w.__openhybridStateMirrorCB[callbackId](JSON.stringify(writeResult));
         });
       },
       clear(callbackId) {
@@ -121,6 +123,42 @@ function installBridge(mirror, onWrite = null) {
   };
   globalThis.window = w;
   return w;
+}
+
+function installDelayedBridge() {
+  const writes = [];
+  const pending = [];
+  const w = {
+    HybridStateMirrorBridge: {
+      read(callbackId) {
+        queueMicrotask(() => {
+          w.__openhybridStateMirrorCB[callbackId](JSON.stringify({ status: 'empty' }));
+        });
+      },
+      write(json, callbackId) {
+        writes.push(json);
+        pending.push(callbackId);
+      },
+      clear(callbackId) {
+        queueMicrotask(() => {
+          w.__openhybridStateMirrorCB[callbackId](JSON.stringify({ status: 'cleared' }));
+        });
+      },
+      status(callbackId) {
+        queueMicrotask(() => {
+          w.__openhybridStateMirrorCB[callbackId](JSON.stringify({ status: 'ok' }));
+        });
+      },
+    },
+  };
+  globalThis.window = w;
+  return {
+    writes,
+    release(result = { status: 'saved' }) {
+      const id = pending.shift();
+      if (id) w.__openhybridStateMirrorCB[id](JSON.stringify(result));
+    },
+  };
 }
 
 test('restoreStateMirror writes the winning mirror back to localStorage', async () => {
@@ -163,6 +201,71 @@ test('writeMirror sends the document once and skips an unchanged copy', async ()
     const second = await writeMirror(raw('one'));
     assert.equal(second.status, 'unchanged');
     assert.deepEqual(writes, [raw('one')], 'an unchanged document is not sent again');
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test('writeMirrorConfirmed distinguishes browser unavailability from an Android save', async () => {
+  delete globalThis.window;
+  assert.equal((await writeMirrorConfirmed(raw('browser'))).status, 'unavailable');
+
+  installBridge({ status: 'ok' });
+  try {
+    await clearMirror();
+    const saved = await writeMirrorConfirmed(raw('android-one'));
+    assert.equal(saved.status, 'saved');
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test('writeMirrorConfirmed waits for a queued Android write', async () => {
+  const bridge = installDelayedBridge();
+  try {
+    await clearMirror();
+    const first = writeMirror(raw('first'));
+    const confirmed = writeMirrorConfirmed(raw('second'));
+    bridge.release({ status: 'saved' });
+    await Promise.resolve();
+    bridge.release({ status: 'saved' });
+    assert.equal((await first).status, 'saved');
+    assert.equal((await confirmed).status, 'saved');
+    assert.deepEqual(bridge.writes, [raw('first'), raw('second')]);
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test('writeMirrorConfirmed reports a superseded queue as unconfirmed', async () => {
+  const bridge = installDelayedBridge();
+  try {
+    await clearMirror();
+    const first = writeMirror(raw('first'));
+    const confirmed = writeMirrorConfirmed(raw('second'));
+    void writeMirror(raw('third'));
+    bridge.release({ status: 'saved' });
+    await Promise.resolve();
+    bridge.release({ status: 'saved' });
+    await first;
+    const result = await confirmed;
+    assert.equal(result.status, 'unconfirmed');
+    assert.deepEqual(bridge.writes, [raw('first'), raw('third')]);
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test('an applicable mirror failure is reported and browser unavailability is silent', async () => {
+  installBridge({ status: 'ok' }, null, { status: 'error', message: 'disk full' });
+  try {
+    await clearMirror();
+    const result = await writeMirrorConfirmed(raw('mirror-error'));
+    assert.equal(result.status, 'error');
+    assert.match(mirrorImportNotice({ applicable: true, confirmed: false, status: 'error' }), /could not be confirmed/);
+    assert.match(mirrorImportNotice({ applicable: true, confirmed: false, status: 'unconfirmed' }), /still catching up/);
+    assert.equal(mirrorImportNotice({ applicable: false, confirmed: false, status: 'unavailable' }), '');
+    assert.equal(mirrorImportNotice({ applicable: true, confirmed: true, status: 'saved' }), '');
   } finally {
     delete globalThis.window;
   }

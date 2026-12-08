@@ -17,8 +17,10 @@
 // route written after the migration is activation-isolated.
 // =============================================================================
 import {
-  makeRouteRecord, legacyRecordsFromMap, slotKey, parseLegacyKey,
+  makeRouteRecord, legacyRecordsFromMap, slotKey, parseLegacyKey, MIGRATION_META_KEY,
 } from './state/route-identity.js';
+
+export { MIGRATION_META_KEY };
 
 const DB_NAME = 'HybridTrainingDB';
 const DB_VERSION = 3;
@@ -29,8 +31,23 @@ const SLOT_INDEX = 'by_slot';
 // metadata only (AGENTS.md), and deleting a record deletes its blob.
 export const PHOTOS_STORE = 'photos';
 
-// Surfaced so callers/diagnostics can tell a genuine failure from an empty DB.
-export const MIGRATION_META_KEY = '__migration_v2__';
+// Route mutations are serialised. A Replace is a read/delete/write decision and
+// must not interleave with a GPS save that started against the old data; the
+// queue makes the order deterministic instead of relying on transaction timing.
+let _routeMutationQueue = Promise.resolve();
+function enqueueRouteMutation(task) {
+  const run = _routeMutationQueue.then(task, task);
+  _routeMutationQueue = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+/** Legacy v2 route-map rows become one deterministic, idempotent rich record. */
+function importedLegacyRecords(routes) {
+  return legacyRecordsFromMap(routes).map((r) => {
+    const parsed = parseLegacyKey(r.legacyKey || '') || { week: r.week, day: r.day };
+    return { ...r, id: `imp:${parsed.week}:${parsed.day}` };
+  });
+}
 
 // Delete the entire IndexedDB database holding GPS route coordinates. Used by
 // account/data deletion — routes are sensitive location data and must not
@@ -178,7 +195,11 @@ function latest(records) {
 // one, so re-saving the same session never duplicates while different
 // activations get distinct records. Returns the record id (or null on failure).
 // ctx: { sessionId, activationId, programId, startTs, localDate, quality }
-export async function saveMapToDB(week, day, coordinates, ctx = {}) {
+export function saveMapToDB(week, day, coordinates, ctx = {}) {
+  return enqueueRouteMutation(() => saveMapToDBNow(week, day, coordinates, ctx));
+}
+
+async function saveMapToDBNow(week, day, coordinates, ctx = {}) {
   if (typeof indexedDB === 'undefined') return null;
   if (!Array.isArray(coordinates) || coordinates.length === 0) return null;
   let db;
@@ -284,17 +305,26 @@ export async function getAllRoutes() {
 }
 
 // Rich portable records preserve every same-day session instead of collapsing
-// to the latest `week_day` entry. The meta migration row is never exported.
+// to the latest `week_day` entry. The legitimate meta migration row is skipped;
+// every other record is returned raw so validation can reject/repair it rather
+// than this reader silently omitting it. Raw legacy rows with no represented
+// legacyKey become synthetic records so fallback coverage is not lost.
 //
-// A failed or aborted read REJECTS: a backup that silently omits routes is not
+// A failed, aborted or unavailable read REJECTS, and success resolves only when
+// the read transaction has completed: a backup that silently omits routes is not
 // a backup, and routes are the one dataset the athlete cannot recreate.
 export async function getAllRouteRecords() {
-  if (typeof indexedDB === 'undefined') return [];
+  if (typeof indexedDB === 'undefined') {
+    throw new Error('GPS routes could not be read because IndexedDB is unavailable.');
+  }
   let db;
   try { db = await openDB(); }
   catch { throw new Error('GPS routes could not be opened for backup.'); }
   return new Promise((resolve, reject) => {
+    /** @type {any[]} */
     const out = [];
+    /** @type {Array<[string, any]>} */
+    const legacyRows = [];
     let settled = false;
     const fail = (error) => {
       if (settled) return;
@@ -303,21 +333,63 @@ export async function getAllRouteRecords() {
       reject(error instanceof Error ? error : new Error('GPS routes could not be read for backup.'));
     };
     try {
-      const tx = db.transaction(ROUTES_STORE, 'readonly');
+      const hasLegacy = db.objectStoreNames.contains(STORE_NAME);
+      const stores = hasLegacy ? [ROUTES_STORE, STORE_NAME] : [ROUTES_STORE];
+      const tx = db.transaction(stores, 'readonly');
       const req = tx.objectStore(ROUTES_STORE).openCursor();
       req.onsuccess = (e) => {
         const cursor = e.target.result;
-        if (cursor) {
-          const r = cursor.value;
-          if (r && r.id !== MIGRATION_META_KEY && Array.isArray(r.coordinates) && r.coordinates.length) out.push(r);
+        if (!cursor) return; // wait for tx.oncomplete
+        const record = cursor.value;
+        const legitimateMeta = record && typeof record === 'object'
+          && record.id === MIGRATION_META_KEY
+          && !Object.hasOwn(record, 'coordinates');
+        if (!legitimateMeta) out.push(record);
+        cursor.continue();
+      };
+      req.onerror = () => fail(new Error('GPS routes could not be read for backup.'));
+      if (hasLegacy) {
+        const legacyReq = tx.objectStore(STORE_NAME).openCursor();
+        legacyReq.onsuccess = () => {
+          const cursor = legacyReq.result;
+          if (!cursor) return;
+          legacyRows.push([String(cursor.key), cursor.value]);
           cursor.continue();
-        } else if (!settled) {
+        };
+        legacyReq.onerror = () => fail(new Error('Legacy GPS routes could not be read for backup.'));
+      }
+      // Resolve only after the transaction is complete. A cursor's last success
+      // event is not proof that every queued read committed.
+      tx.oncomplete = () => {
+        if (settled) return;
+        try {
+          const represented = new Set(
+            out
+              .map((record) => (
+                record && typeof record === 'object' && typeof record.legacyKey === 'string'
+                  ? record.legacyKey
+                  : ''
+              ))
+              .filter(Boolean),
+          );
+          for (const [key, coordinates] of legacyRows) {
+            if (represented.has(key)) continue;
+            const parsed = parseLegacyKey(key);
+            out.push({
+              id: `route:legacy-raw:${key}`,
+              activationId: 'legacy',
+              week: parsed ? parsed.week : key,
+              day: parsed ? parsed.day : '',
+              legacyKey: key,
+              coordinates,
+              updatedTs: Date.now(),
+            });
+          }
           settled = true;
           closeQuietly(db);
           resolve(out);
-        }
+        } catch (error) { fail(error); }
       };
-      req.onerror = () => fail(new Error('GPS routes could not be read for backup.'));
       // An aborted transaction may never fire `req.onerror` (quota, version
       // change, evicted connection) — without this the backup hangs forever.
       tx.onabort = () => fail(new Error('The GPS route read was aborted.'));
@@ -326,16 +398,70 @@ export async function getAllRouteRecords() {
   });
 }
 
+// Read the route store and raw legacy keys as one snapshot. Used before a
+// Replace that cannot prove GPS coverage, so preserved routes can be checked
+// against the imported run attribution. Rejects on any read failure: the caller
+// must fail closed rather than assume there is nothing to misattribute.
+export async function getRoutePreservationSnapshot() {
+  if (typeof indexedDB === 'undefined') {
+    throw new Error('GPS routes could not be read because IndexedDB is unavailable.');
+  }
+  let db;
+  try { db = await openDB(); }
+  catch { throw new Error('GPS routes could not be read.'); }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      closeQuietly(db);
+      reject(error instanceof Error ? error : new Error('GPS routes could not be read.'));
+    };
+    try {
+      const stores = [ROUTES_STORE];
+      const hasLegacy = db.objectStoreNames.contains(STORE_NAME);
+      if (hasLegacy) stores.push(STORE_NAME);
+      const tx = db.transaction(stores, 'readonly');
+      /** @type {any[]} */
+      const records = [];
+      /** @type {string[]} */
+      let legacyKeys = [];
+      const routeReq = tx.objectStore(ROUTES_STORE).openCursor();
+      routeReq.onsuccess = () => {
+        const cursor = routeReq.result;
+        if (!cursor) return;
+        const record = cursor.value;
+        if (record && record.id !== MIGRATION_META_KEY) records.push(record);
+        cursor.continue();
+      };
+      routeReq.onerror = () => fail(new Error('GPS routes could not be read.'));
+      if (hasLegacy) {
+        const keyReq = tx.objectStore(STORE_NAME).getAllKeys();
+        keyReq.onsuccess = () => { legacyKeys = Array.isArray(keyReq.result) ? keyReq.result.map(String) : []; };
+        keyReq.onerror = () => fail(new Error('Legacy GPS routes could not be read.'));
+      }
+      tx.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        closeQuietly(db);
+        resolve({ records, legacyKeys });
+      };
+      tx.onerror = () => fail(new Error('GPS routes could not be read.'));
+      tx.onabort = () => fail(new Error('The GPS route read was aborted.'));
+    } catch (error) { fail(error); }
+  });
+}
+
 // Restore routes from an export ({ "week_day": coords }). Idempotent: re-importing
 // the same file upserts the same `imported` slot rather than appending. `coords`
 // are already validated by sanitizeRoutes. Returns the number written.
-export async function putRoutes(routes) {
+export function putRoutes(routes) {
+  return enqueueRouteMutation(() => putRoutesNow(routes));
+}
+
+async function putRoutesNow(routes) {
   if (typeof indexedDB === 'undefined' || !routes) return 0;
-  const recs = legacyRecordsFromMap(routes).map((r) => {
-    // Deterministic id per imported slot so re-import overwrites (idempotent).
-    const parsed = parseLegacyKey(r.legacyKey || '') || { week: r.week, day: r.day };
-    return { ...r, id: `imp:${parsed.week}:${parsed.day}` };
-  });
+  const recs = importedLegacyRecords(routes);
   if (recs.length === 0) return 0;
   let db;
   try { db = await openDB(); } catch { return 0; }
@@ -352,11 +478,15 @@ export async function putRoutes(routes) {
 
 // Restore already-sanitized rich records. Stable ids make repeated imports
 // idempotent, while distinct session ids on one slot remain distinct.
-export async function putRouteRecords(records) {
+export function putRouteRecords(records) {
+  return enqueueRouteMutation(() => putRouteRecordsNow(records));
+}
+
+async function putRouteRecordsNow(records) {
   if (typeof indexedDB === 'undefined' || !Array.isArray(records) || records.length === 0) return 0;
   let db;
   try { db = await openDB(); } catch { return 0; }
-  const recs = records.map((r) => makeRouteRecord(r));
+  const recs = records.map((r) => makeRouteRecord(r)).filter((r) => r.id !== MIGRATION_META_KEY);
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(ROUTES_STORE, 'readwrite');
@@ -368,10 +498,74 @@ export async function putRouteRecords(records) {
   });
 }
 
+// Replace ALL route coverage in one transaction scoped to the route stores.
+// Used by a verified JSON Replace: rich records and legacy fallback rows are
+// cleared together, the migration bookkeeping row is kept, and an explicit
+// empty record list is a real zero rather than a no-op. On any failure the
+// transaction aborts and the previous route store remains intact.
+export function replaceRouteRecords(records) {
+  return enqueueRouteMutation(() => replaceRouteStoreNow(records));
+}
+
+export function replaceRoutes(routes) {
+  return enqueueRouteMutation(() => replaceRouteStoreNow(importedLegacyRecords(routes)));
+}
+
+async function replaceRouteStoreNow(records) {
+  if (typeof indexedDB === 'undefined' || !Array.isArray(records)) return { ok: false, written: 0 };
+  let recs;
+  try { recs = records.map((r) => makeRouteRecord(r)); }
+  catch { return { ok: false, written: 0 }; }
+  let db;
+  try { db = await openDB(); } catch { return { ok: false, written: 0 }; }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (result) => {
+      if (settled) return;
+      settled = true;
+      closeQuietly(db);
+      resolve(result);
+    };
+    try {
+      const stores = [ROUTES_STORE];
+      if (db.objectStoreNames.contains(STORE_NAME)) stores.push(STORE_NAME);
+      const tx = db.transaction(stores, 'readwrite');
+      const routeStore = tx.objectStore(ROUTES_STORE);
+      if (db.objectStoreNames.contains(STORE_NAME)) tx.objectStore(STORE_NAME).clear();
+      let written = 0;
+      const cursorReq = routeStore.openCursor();
+      cursorReq.onsuccess = (event) => {
+        try {
+          const cursor = event.target.result;
+          if (cursor) {
+            if (cursor.primaryKey !== MIGRATION_META_KEY) cursor.delete();
+            cursor.continue();
+            return;
+          }
+          for (const rec of recs) {
+            if (rec.id === MIGRATION_META_KEY) continue;
+            routeStore.put(rec);
+            written++;
+          }
+        } catch {
+          try { tx.abort(); } catch { done({ ok: false, written: 0 }); }
+        }
+      };
+      tx.oncomplete = () => done({ ok: true, written });
+      tx.onerror = () => done({ ok: false, written: 0 });
+      tx.onabort = () => done({ ok: false, written: 0 });
+    } catch { done({ ok: false, written: 0 }); }
+  });
+}
+
 // Delete the route(s) for a slot: the ctx.activationId record(s), plus the
 // legacy `runMaps` row and any migrated `legacy` record for the same week/day so
 // a "clear this day" leaves nothing behind.
-export async function deleteMapFromDB(week, day, ctx = {}) {
+export function deleteMapFromDB(week, day, ctx = {}) {
+  return enqueueRouteMutation(() => deleteMapFromDBNow(week, day, ctx));
+}
+
+async function deleteMapFromDBNow(week, day, ctx = {}) {
   if (typeof indexedDB === 'undefined') return;
   let db;
   try { db = await openDB(); } catch { return; }
