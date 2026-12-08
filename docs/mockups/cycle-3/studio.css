@@ -209,3 +209,8 @@ dialog .button.back { padding-inline: 8px; }
   .dock [aria-current]::before { content: none; }
   .nav-context { inset: auto 24px 20px auto; width: min(100%,320px); border: 1px solid var(--hairline); border-radius: 10px; }
 }
+
+.home-outline ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.home-outline .row { min-block-size: 40px; font-size: .89rem; border-color: var(--hairline); }
+.home-outline .row small { flex: 0 1 auto; text-align: end; min-inline-size: 4ch; }
+.home-outline .button { padding-inline: 0 8px; text-align: start; }

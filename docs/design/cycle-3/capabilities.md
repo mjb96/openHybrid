@@ -21,7 +21,7 @@ Targeted source review against the approved application baseline `1ce773fc04056b
 
 ## 1. Essential corrections
 
-V4a/V5a backup truth and replacement, V9a reflow and V15a/b safe installed updates remain essential. The two findings below are from source review and get focused regression tests before their proposed implementation.
+V0 photo preservation is the first mandatory standalone safety correction. V4a/V5a backup truth and cross-store recovery, V9a reflow and V15a/b safe installed updates remain essential. [V0 specification](replace-photo-safety.md) The two findings below are from source review and get focused regression tests before their proposed implementation.
 
 ### C1 · Protect performed sets during swaps and fills
 
@@ -44,7 +44,7 @@ V4a/V5a backup truth and replacement, V9a reflow and V15a/b safe installed updat
 ### C3 · One decision from Today to Train
 
 - **Limitation and benefit.** A second Start tap and inconsistent preview/context waste time on the most common path. A workout initiated from either tab should act on the same session while keeping the full plan readable. [Today model](../../../js/home/today-card.js) · [Move sheet](../../../js/home/move-day-sheet.js)
-- **Interaction.** Today and Train share date, plan identity, status and the Start/Resume/Review decision. Keep the full prescription inline and the quiet **Choose another workout** path. The week rail opens the existing planned detail and eligible **Move workout** action. Progress uses the earlier design's managed overflow for secondary actions while keeping headings, filters and evidence readable. Reuse Studio layouts and named Back controls. [Design specification](experience.md)
+- **Interaction.** Today and Train share date, plan identity, status and the Start/Resume/Review decision. Show three planned exercises by default and two in Home’s Compact mode, with all remaining exercises and targets inline. Keep the quiet **Choose another workout** path in Train. The week rail opens the existing planned detail and eligible **Move workout** action. Progress uses the earlier design's managed overflow for secondary actions while keeping headings, filters and evidence readable. Reuse Studio layouts and named Back controls. [Design specification](experience.md)
 - **Architecture, integrity and offline.** Reuse schedule resolution, workout identity and route/focus owners. Keep existing move eligibility and Undo, including logged and occupied dates. No additional programme store or new scope for moving dates. Updates and draws remain local.
 - **Dependencies and agent.** Medium, Flash after V2/V3 through V7 and V9a. V9a can ship separately.
 - **Acceptance.** A moved or partially completed workout has the same date, target and identity in both tabs, week rail and History after offline finish. Verify occupied days, Sunday-start, no plan, alternate routine and one-off resume. At 320 px and 200% both themes retain the complete list and keyboard access to all Progress header actions with no whole-document overflow.
@@ -98,7 +98,7 @@ V4a/V5a backup truth and replacement, V9a reflow and V15a/b safe installed updat
 - **Limitation and benefit.** Exercise detail shows a latest comparison and a session list. Picking two named occurrences lets athletes see which sets changed, including on a same-date double session. [Exercise model](../../../js/analytics/exercise-detail.js) · [Evidence view](../../../js/analytics/views/view-strength-entity.js)
 - **Interaction.** Add **Compare sessions** beside Session history. Pick twice from that exercise's dated exact records. Show names/date, relevant provenance and labeled working-set values, and links to both exact records. Use existing estimate/basis rules only when genuinely comparable; otherwise show “Different setups · review each record” with raw values. Stack the two labeled columns at narrow/large text. No new metric or suggested programme action.
 - **Architecture, integrity and offline.** Read existing exercise/record owners by exact activity ID and use existing comparability policy. Keep selections transient and preserve originating range. Same-day selections may both be displayed without counting as independent TI trend samples. Unknown gear or ambiguous alias cannot qualify for a comparative inference. No writes or network.
-- **Dependencies and agent.** Medium, Flash after V9b/V11 with Codex evidence review. C1 protects new logging.
+- **Dependencies and agent.** Medium, Flash after V9b/V11 using established evidence contracts. Escalate a material new evidence rule for Codex review. C1 protects new logging.
 - **Acceptance.** Exact same-day and archived records resolve independently. Deletion or ambiguous IDs report the source unavailable. Unknown or mismatched basis shows factual sets without an estimate delta. Valid comparable data follows existing bounds and units. State reload and Back never pick another record, and return restores range and focus. Offline works with zero writes.
 
 ### C10 · Correct the date of an independent session
@@ -114,7 +114,7 @@ V4a/V5a backup truth and replacement, V9a reflow and V15a/b safe installed updat
 - **Limitation and benefit.** JSON and photo ZIP work independently. A move that successfully completes only one operation can lose part of the athlete's history on the destination. One transfer file helps when changing device. [Backup scopes](trust.md#what-the-app-can-recover-today) · [ZIP reader and writer](../../../js/portability/zip.js)
 - **Interaction.** After V5a, add **Save transfer archive** under Data with verified item counts, format, private location/photo scope and bounded size where available. Restore uses the established preview/confirm path and separately reports training, routes and photo images. Missing bytes prevent a “complete” result. Retain standalone formats under Other export formats.
 - **Architecture, integrity and offline.** Propose a versioned container for existing JSON and JPEG payloads after verifying device limits and transaction safety. Use existing ZIP and restore owners where their bounds fit. Retain backwards compatibility, stage verified components, use durable exact outcomes and do not expose native private state files. Same offline and local file boundary.
-- **Dependencies and agent.** High, Codex after V5a/V5b and hardware transfer proof, Flash for chooser/result UI. Optional after C8/C9 and compete with C10 for capacity. Safe independent JSON plus photo ZIP remains the release requirement.
+- **Dependencies and agent.** High, Codex after V5a/V5b and hardware transfer proof, Flash for chooser/result UI. Prioritised conditional candidate ahead of C10. Proceed to complete restore only after feasibility and recovery evidence. Safe independent JSON plus photo ZIP remains the release requirement.
 - **Acceptance.** Across Android and PWA, restore routes and exact image bytes from an archive, export again and prove idempotent re-import. Test bounded large files, malformed/future manifest, unreadable images, quota, provider cancel, interruption and retry. No false completion or altered source file.
 
 ## 5. Larger capabilities for later cycles
@@ -192,4 +192,4 @@ The table classifies every existing and added proposal against the expanded revi
 - **Acceptance.** Reorder Week and Check-in using keyboard and touch, hide a card and reload offline. Home reflects changes while Today still resolves exact session and all recorded observations remain in their owners. Restore defaults, remove/disable an optional module, test sparse and returning fixtures and verify 200% text.
 
 
-C1–C9 remain the core. Recommend C12–C16 as part of the expanded 1.0 experience. C11 is the conditional transfer candidate and C10 remains optional after safe records. [Sequencing](implementation.md) · [Owner decisions](README.md#product-owner-decisions)
+C1–C9 and C12–C16 are the owner-accepted core. C11 is the conditional transfer candidate and C10 remains optional after safe records. [Sequencing](implementation.md) · [Owner decisions](README.md#product-owner-decisions)

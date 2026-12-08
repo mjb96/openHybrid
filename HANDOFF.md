@@ -3,19 +3,14 @@
 *Snapshot: 2026-12-08, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
-## Cycle 3 design review · 8 December 2026
 
-The [Cycle 3 design package](docs/design/cycle-3/README.md) is proposed on
-`codex/cycle-3-design` from `1ce773fc04056b57afb70083dc502d0299912d5a`.
-The owner decision register covers Settings, photo preservation during JSON
-replacement, guarded PWA activation and Train entry. The [capability review](docs/design/cycle-3/capabilities.md)
-adds two safety corrections, improvements to the frequent training flow and
-two proposed new workflows. The owner authorised proposals including existing
-running and Android improvements. Direction and individual implementation
-slices remain for owner approval. The expanded review adds a revised Studio
-shell, Settings and Data centre, a conditional complete transfer design, and
-an interactive walkthrough of the proposed training and planning flows. This work leaves the distributed APK 1554, outstanding APK1/G5
-physical verification and unpublished v0.2.0 in the separate release workflow.
+## Cycle 3 design closeout · 8 December 2026
+
+The owner accepted the [expanded direction](docs/design/cycle-3/README.md) in principle in draft PR #499 at `3fe4540d1d29668cadb8a062262971bea9a56a92`: four destinations, Studio decision surfaces and desktop rail, searchable six-category Settings, Data centre and the C1–C9 / C12–C16 core. Today shows three planned exercises by default or two in Compact, with the full list inline. C11 is prioritised for measured feasibility and recoverable restore; C10 stays optional. Multi-client PWA restart requires legacy-worker migration proof. Physical APK1/G5 remain **NOT RUN** and APK 1554 / unpublished v0.2.0 are separate.
+
+1. [V0 JSON Replace photo preservation](docs/design/cycle-3/replace-photo-safety.md) is the first standalone production safety correction, independent of broader Studio/Settings/backup work. Codex owns the storage boundary; Flash handles bounded UI, tests and evidence.
+2. Follow the [ordered phases](docs/design/cycle-3/implementation.md) for record safeguards, Studio/shell, Settings/Data, daily/workout/Plans, evidence and running, updates and final acceptance. Flash leads routine delivery. [Visual specifications](docs/design/cycle-3/visual-spec-assignments.md) for routine creation, superset editing, Settings leaves and other named flows are required before their dependent feature work.
+3. Each implementation slice and exact head require separate owner authorisation, actual comparative product and accessibility renders, adversarial state tests and required green CI. This closeout is design only.
 
 ## Design review addendum
 

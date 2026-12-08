@@ -63,7 +63,7 @@ function reset() {
   prefs = {
     name:'Sam Morgan', goal:'Strength', units:'kg', distance:'km', workoutRest:true, running:true,
     equipment:'Main gym', experience:'Intermediate', showCheckin:true, showCoaching:true, showWeek:true,
-    homeOrder:'Training week first', weekStart:'Monday', restSeconds:'90', effortDock:true, warmup:true, previousScope:'Same programme',
+    homeOrder:'Training week first', homePreview:'Standard (3 exercises)', weekStart:'Monday', restSeconds:'90', effortDock:true, warmup:true, previousScope:'Same programme',
   };
   if (fixture.value==='active') {
     Object.assign(state.exerciseSets[0][0], {load:'82.5',reps:'5',done:true});

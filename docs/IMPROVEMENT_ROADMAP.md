@@ -65,18 +65,14 @@ keep the entry docs aligned with their source owners. Remove only in focused
 batches with `npm run verify` and the relevant real-browser checks; no feature
 redesign, broad dependency upgrade, or speculative deletion in this pass.
 
-### Cycle 3 design proposal · 8 December 2026
 
-The [Cycle 3 review package](design/cycle-3/README.md) contains the baseline
-audit, proposed Studio 1.0 workflows, prototype, and ordered implementation
-specifications. The [capability review](design/cycle-3/capabilities.md) proposes
-workout identity and measurement corrections, faster recurring interactions,
-durable run recovery, selected future-week editing and exact-session comparison.
-The expanded design adds the Studio shell, Settings and Data centre, a
-conditional portable archive candidate and a larger interactive prototype.
-It is pending owner design and slice approval and makes no
-implementation or publication claim. The approved application baseline and
-v0.2.0 release gate are recorded in [Handoff](../HANDOFF.md).
+### Cycle 3 accepted direction · 8 December 2026
+
+The owner accepted the expanded design in principle at [draft PR #499](https://github.com/mjb96/openHybrid/pull/499), approved direction head `3fe4540d1d29668cadb8a062262971bea9a56a92`. Retain Home, Train, Progress and Plans, Studio decision surfaces and desktop rail, six-category Settings and a dedicated Data centre. C1–C9 and C12–C16 are core. C11 complete transfer feasibility and recoverable restore are prioritised conditional work; C10 remains optional. The [decision register](design/cycle-3/README.md) records the full closeout.
+
+1. **First standalone safety slice.** [V0 Preserve photos during JSON Replace](design/cycle-3/replace-photo-safety.md). Cover normal Replace and the previous-copy restore, preserve matching local metadata/JPEG bytes and stage route writes without deleting the shared database. Proceed only after separate implementation approval.
+2. **Then deliver the [ordered phases](design/cycle-3/implementation.md).** Correct record identity and observations, lay Studio and shell foundations, ship Settings/Data and the daily workout journeys, then Plans, evidence and secondary experiences. Flesh out the [assigned visual specifications](design/cycle-3/visual-spec-assignments.md) before routine creation, superset editing and peripheral leaves. Prove legacy-worker migration and guarded activation before shipping explicit restart. Validate C11 bounds and recovery on supported devices before claiming complete transfer.
+3. **Accept on observable evidence.** Exact-head green verification supplements real before/after renders, accessibility, adversarial data/lifecycle outcomes and owner hardware acceptance. Every implementation slice and merge require separate owner approval. Physical APK1/G5 remain NOT RUN and v0.2.0 remains a separate unpublished milestone. [Handoff](../HANDOFF.md)
 
 ### Training intelligence design and handoff
 

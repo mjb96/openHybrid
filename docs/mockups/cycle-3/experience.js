@@ -25,13 +25,25 @@ function homeDay() {
   if (fixture.value==='rest') return panel('Today · 30 November','Rest day','Next planned workout is Lower strength on Wednesday.',action('checkin',state.checkin?'Edit check-in':'Log check-in','primary full'));
   if (fixture.value==='returning') return panel('Your last session · 28 September','Welcome back','Start a new workout or choose a programme when you’re ready.',action('empty-workout','Start empty workout','primary full'),link('history','Review your history'));
   if (noProgramme()) return panel('Today · 30 November','No active programme','Start from a routine, an empty session or a personal programme.',link('routines','Choose a workout','primary full'));
-  return panel('Today',scheduleTitle(),'Base Strength · Week 5 of 8 · 4 exercises',action('start','Start workout','primary full'),`<details><summary>Show workout outline</summary>${outlineRows()}</details>`);
+  return panel('Today',scheduleTitle(),`Base Strength · Week 5 of 8 · ${exerciseNames.length} exercises`,action('start','Start workout','primary full'),homeOutline());
 }
 function scheduleTitle() {
   return state.plannedWorkout ? 'Upper strength' : 'Independent workout';
 }
 function outlineRows() {
   return detailBody(exerciseNames.map((name,i)=>`<div class="row"><strong>${escapeHTML(name)}</strong><small>${state.exerciseSets[i].length} × ${i?8:5}</small></div>`).join(''));
+}
+function homeOutline() {
+  const limit = prefs.homePreview==='Compact (2 exercises)' ? 2 : 3;
+  const canExpand = exerciseNames.length>limit;
+  const expanded = canExpand && !!state.homeOutlineOpen;
+  const items = exerciseNames.map((name,index)=>{
+    const reps=name==='Barbell bench press'?5:8;
+    return `<li class="row" ${!expanded&&index>=limit?'hidden':''}>
+      <strong>${escapeHTML(name)}</strong><small aria-label="${state.exerciseSets[index].length} sets of ${reps} reps">${state.exerciseSets[index].length} × ${reps}</small>
+    </li>`;
+  }).join('');
+  return `<div class="home-outline"><ul id="home-plan-exercises" aria-label="Today’s planned exercises">${items}</ul>${canExpand?action('home-outline',expanded?'Show fewer exercises':`Show all ${exerciseNames.length} exercises`,'quiet',`aria-expanded="${expanded}" aria-controls="home-plan-exercises"`):''}</div>`;
 }
 function weekRail() {
   const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -235,7 +247,7 @@ Object.assign(views,{
   growth:(origin)=>heading('Goals',{back:origin,desc:'Your goals guide what to review. You choose what to change.'})+
     `<div class="fields">${choices('Training focus','goal',['Strength','Hybrid','Endurance'])}${field('Bodyweight target','goalWeight','Optional')}${field('Strength target note','goalStrength','e.g. Bench 90 kg')}</div>`+
     detailBody(row('running-settings','Running targets','Threshold pace supported in this preview')+row('measures','Review bodyweight','See recorded values and trend')),
-  'home-layout':origin=>heading('Home content',{back:origin,desc:'Today’s workout decision remains first.'})+`<div class="fields">${toggle('Show this week','showWeek')}${toggle('Show daily check-in','showCheckin')}${toggle('Show training insight','showCoaching')}${choices('After Today','homeOrder',['Training week first','Check-in first'])}</div>`,
+  'home-layout':origin=>heading('Home content',{back:origin,desc:'Today’s workout decision remains first.'})+`<div class="fields">${toggle('Show this week','showWeek')}${toggle('Show daily check-in','showCheckin')}${toggle('Show training insight','showCoaching')}${choices('After Today','homeOrder',['Training week first','Check-in first'])}${choices('Today workout preview','homePreview',['Standard (3 exercises)','Compact (2 exercises)'])}</div>`,
   equipment:origin=>heading('Equipment profiles',{back:origin})+`<div class="fields">${choices('Active profile','equipment',['Main gym','Home setup','Hotel gym'])}</div>`+
     note(currentEquipment(),prefs.equipment==='Main gym'?'Barbell, dumbbells and cable station.':prefs.equipment==='Home setup'?'Dumbbells and resistance bands.':'Dumbbells and cable station.')+helper('Changing the active profile updates future plate hints and alternatives. Entered sets keep their values.'),
   'workout-settings':origin=>heading('Workout defaults',{back:origin})+`<div class="fields">${choices('Previous values','previousScope',['Same programme','All eligible sessions'])}${toggle('Show optional warm-up','warmup')}${toggle('Effort action during rest','effortDock')}</div>`+
@@ -386,6 +398,10 @@ Object.assign(actions,{
     state.savedSession={title:scheduleTitle(),unit:unit(),notes:state.workoutNote,count:logged().length,
       exercises:exerciseNames.map((name,i)=>({name,entries:state.exerciseSets[i].filter(set=>set.done).map(set=>({...set}))}))};
     originalFinish();
+  },
+  'home-outline':()=>{
+    state.homeOutlineOpen=!state.homeOutlineOpen;
+    redraw('home-outline');
   },
   'select-day':button=>{
     state.pickedDay=Number(button.dataset.day);
