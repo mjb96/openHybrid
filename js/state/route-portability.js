@@ -252,19 +252,36 @@ export function isUnsupportedExportVersion(parsed) {
  * from. They are deliberately separate — a v4 envelope can carry a v12 state,
  * and the migration chain, not the envelope, decides how to read it.
  *
+ * `meta.routeRead` must come from the owner of a successful, complete route-store
+ * read (currently buildCompleteBackup). Without that evidence, the envelope
+ * explicitly records incomplete coverage and can never authorise a destructive
+ * GPS replacement.
+ *
  * @param {any} state
  * @param {Record<string, [number,number][]>|any[]} [routePayload]
- * @param {{ appVersion?: string }} [meta]
+ * @param {{ appVersion?: string, routeRead?: { complete: boolean, count: number } }} [meta]
  */
 export function wrapExport(state, routePayload = {}, meta = {}) {
-  const { routeRecords } = sanitizeRouteRecords(Array.isArray(routePayload) ? routePayload : []);
-  const { routes } = sanitizeRoutes(Array.isArray(routePayload) ? {} : routePayload);
+  const recordInput = Array.isArray(routePayload) ? routePayload : [];
+  const routeInput = Array.isArray(routePayload) ? {} : routePayload;
+  const recordResult = sanitizeRouteRecords(recordInput);
+  const routeResult = sanitizeRoutes(routeInput);
+  const { routeRecords } = recordResult;
+  const { routes } = routeResult;
   const recordCount = routeRecords.length;
   const routeCount = Object.keys(routes).length;
-  // This marker is the envelope's proof that the exporter read the complete
-  // route store. Without it, an empty v4 envelope is indistinguishable from a
-  // historical state-only snapshot and must never authorise route deletion.
   const source = recordCount > 0 || routeCount === 0 ? 'records' : 'routes';
+  const count = source === 'records' ? recordCount : routeCount;
+  // Completeness is affirmative evidence from the caller's route-store read,
+  // not an assumption from the sanitized payload. Any sanitizer drop, count
+  // mismatch, missing read result or failed read makes the marker false.
+  const read = meta.routeRead;
+  const complete = !!read
+    && read.complete === true
+    && Number.isInteger(read.count)
+    && read.count === count
+    && recordResult.dropped === 0
+    && routeResult.dropped === 0;
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
@@ -275,9 +292,10 @@ export function wrapExport(state, routePayload = {}, meta = {}) {
     routeRecords,
     routes,
     routeCoverage: {
-      complete: true,
+      complete,
       source,
-      count: source === 'records' ? recordCount : routeCount,
+      count,
+      reason: complete ? 'complete-route-read' : 'route-read-unverified',
     },
   };
 }

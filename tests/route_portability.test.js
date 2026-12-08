@@ -20,6 +20,8 @@ const sampleRoutes = () => ({
   '1_mon': [[51.5, -0.12], [51.51, -0.13], [51.52, -0.14]],
   '3_wed': [[40.0, -70.0], [40.01, -70.01]],
 });
+const completeRead = (count) => ({ routeRead: { complete: true, count } });
+
 const sampleRecords = () => ([
   {
     id: 'route:run_one', sessionId: 'run_one', activationId: 'act_1', programId: 'hybrid',
@@ -258,31 +260,58 @@ test('an empty weeks map is still an openHybrid state', () => {
   assert.equal(parsed.meta.schemaVersion, null);
 });
 
-test('wrapExport records an explicit complete coverage marker', () => {
-  assert.deepEqual(wrapExport(sampleState(), []).routeCoverage, {
-    complete: true, source: 'records', count: 0,
+test('wrapExport records complete coverage only from affirmative route-read evidence', () => {
+  assert.deepEqual(wrapExport(sampleState(), [], completeRead(0)).routeCoverage, {
+    complete: true, source: 'records', count: 0, reason: 'complete-route-read',
   });
-  assert.deepEqual(wrapExport(sampleState(), sampleRecords()).routeCoverage, {
-    complete: true, source: 'records', count: 2,
+  assert.deepEqual(wrapExport(sampleState(), sampleRecords(), completeRead(2)).routeCoverage, {
+    complete: true, source: 'records', count: 2, reason: 'complete-route-read',
   });
-  assert.deepEqual(wrapExport(sampleState(), sampleRoutes()).routeCoverage, {
-    complete: true, source: 'routes', count: 2,
+  assert.deepEqual(wrapExport(sampleState(), sampleRoutes(), completeRead(2)).routeCoverage, {
+    complete: true, source: 'routes', count: 2, reason: 'complete-route-read',
   });
+
+  // No evidence, a failed read, a count mismatch or a sanitizer repair must
+  // never produce a complete marker.
+  assert.equal(wrapExport(sampleState(), sampleRecords()).routeCoverage.complete, false);
+  assert.equal(wrapExport(sampleState(), [], { routeRead: { complete: false, count: 0 } }).routeCoverage.complete, false);
+  assert.equal(wrapExport(sampleState(), sampleRecords(), completeRead(3)).routeCoverage.complete, false);
+  const repaired = wrapExport(sampleState(), [
+    ...sampleRecords(),
+    { id: 'route:bad', week: '1', day: 'mon', coordinates: [[1, 2]] },
+  ], completeRead(3));
+  assert.equal(repaired.routeCoverage.complete, false);
+  assert.equal(repaired.routeCoverage.count, 2);
+});
+
+test('an incomplete export cannot authorise destructive GPS replacement', () => {
+  const repaired = wrapExport(sampleState(), [
+    ...sampleRecords(),
+    { id: 'route:bad', week: '1', day: 'mon', coordinates: [[1, 2]] },
+  ], completeRead(3));
+  const repairedParsed = parseImport(repaired);
+  assert.equal(repairedParsed.routeScope.verified, false);
+
+  const truncated = wrapExport(sampleState(), sampleRecords(), completeRead(3));
+  assert.equal(parseImport(truncated).routeScope.verified, false);
+
+  const unavailable = wrapExport(sampleState(), [], { routeRead: { complete: false, count: 0 } });
+  assert.equal(parseImport(unavailable).routeScope.verified, false);
 });
 
 test('route scope is verified only with a supported version, required fields and a matching marker', () => {
-  const emptyV4 = parseImport(wrapExport(sampleState(), []));
+  const emptyV4 = parseImport(wrapExport(sampleState(), [], completeRead(0)));
   assert.deepEqual(emptyV4.routeScope, {
     verified: true, source: 'records', count: 0, reason: 'rich-records',
   });
 
-  const richV4 = parseImport(wrapExport(sampleState(), sampleRecords()));
+  const richV4 = parseImport(wrapExport(sampleState(), sampleRecords(), completeRead(2)));
   assert.deepEqual(richV4.routeScope, {
     verified: true, source: 'records', count: 2, reason: 'rich-records',
   });
 
   // A v4 map-only export follows the payload that is actually written.
-  const mapV4 = parseImport(wrapExport(sampleState(), sampleRoutes()));
+  const mapV4 = parseImport(wrapExport(sampleState(), sampleRoutes(), completeRead(2)));
   assert.deepEqual(mapV4.routeScope, {
     verified: true, source: 'routes', count: 2, reason: 'legacy-route-map',
   });

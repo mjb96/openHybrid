@@ -17,6 +17,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
+import { wrapExport } from '../js/state/route-portability.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = await resolveChromium();
@@ -625,7 +626,35 @@ try {
     await context.close();
   }
 
-  // ── 5i. Weak legacy-run attribution blocks Replace before mutation ────────
+  // ── 5i. An incomplete wrapped export cannot authorise route deletion ─────
+  {
+    const { context, page } = await newPage(v0LocalState());
+    const photos = localPhotoMetadata();
+    await seedLocalMedia(page, {
+      photos: [{ id: photos[0].id, color: '#0f766e' }],
+      routes: v0LocalRoutes(),
+    });
+    const incomplete = wrapExport(v0ImportedState(), [
+      { id: 'route:run_incomplete', sessionId: 'run_incomplete', activationId: 'act_imported', week: '1', day: 'mon', startTs: 100, coordinates: [[10, 10], [11, 11]] },
+      { id: 'route:bad', sessionId: 'bad', activationId: 'act_imported', week: '1', day: 'tue', startTs: 200, coordinates: [[1, 2]] },
+    ], { routeRead: { complete: true, count: 2 } });
+    ok(incomplete.routeCoverage.complete === false,
+      'wrapExport refuses to mark a repaired read complete');
+    await openReplaceSheet(page, incomplete);
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const outcome = await page.locator('#importSheet').innerText();
+    ok(/does not confirm its GPS scope/.test(outcome),
+      'an incomplete export cannot clear the existing GPS scope');
+    ok((await readStored(page)).settings.name === 'Imported V0 Athlete',
+      'an incomplete export still imports its training');
+    const media = await readLocalMedia(page, [photos[0].id]);
+    ok(media.records.map((record) => record.id).join(',') === 'route:run_local',
+      'an incomplete export leaves the local route untouched');
+    await context.close();
+  }
+
+  // ── 5j. Weak legacy-run attribution blocks Replace before mutation ────────
   {
     const { context, page } = await newPage(v0LocalState());
     const photos = localPhotoMetadata();
@@ -652,7 +681,7 @@ try {
     await context.close();
   }
 
-  // ── 5j. Exact session-linked runs never use weak slot fallback ────────────
+  // ── 5k. Exact session-linked runs never use weak slot fallback ────────────
   {
     const { context, page } = await newPage(v0LocalState());
     const photos = localPhotoMetadata();
@@ -678,7 +707,7 @@ try {
     await context.close();
   }
 
-  // ── 5k. Stale confirmation after a concurrent photo/state change ──────────
+  // ── 5l. Stale confirmation after a concurrent photo/state change ──────────
   {
     const { context, page } = await newPage(v0LocalState());
     const photos = localPhotoMetadata();
@@ -707,7 +736,7 @@ try {
     await context.close();
   }
 
-  // ── 5l. An applicable Android mirror failure is reported as partial ──────
+  // ── 5m. An applicable Android mirror failure is reported as partial ──────
   {
     const { context, page } = await newPage(v0LocalState(), { mirror: 'error' });
     const photos = localPhotoMetadata();
@@ -726,7 +755,7 @@ try {
     await context.close();
   }
 
-  // ── 5m. GPS activity starting during preparation stops the Replace ───────
+  // ── 5n. GPS activity starting during preparation stops the Replace ───────
   {
     const { context, page } = await newPage(v0LocalState());
     const photos = localPhotoMetadata();

@@ -107,11 +107,30 @@ test('complete backup is the portable v4 envelope and includes every GPS route',
   assert.equal(parsed.routeRecords.length, 1);
   assert.equal(parsed.routeRecords[0].id, 'route:run_1');
   assert.equal(complete.routeCount, 1);
+  assert.deepEqual(parsed.routeCoverage, {
+    complete: true, source: 'records', count: 1, reason: 'complete-route-read',
+  });
+});
+
+test('a successful complete empty route read preserves verified-empty coverage', async () => {
+  const complete = await buildCompleteBackup(state(), { getRoutes: async () => [] });
+  const parsed = JSON.parse(complete.content);
+  assert.deepEqual(parsed.routeCoverage, {
+    complete: true, source: 'records', count: 0, reason: 'complete-route-read',
+  });
 });
 
 test('complete backup refuses a partial route export', async () => {
   await assert.rejects(
     buildCompleteBackup(state(), { getRoutes: async () => [route(), { id: 'invalid' }] }),
+    /did not preserve every route/,
+  );
+});
+
+test('complete backup refuses a repaired route even when the record count is unchanged', async () => {
+  const repaired = { ...route(), coordinates: [[-33.86, 151.20], ['bad', 2], [-33.85, 151.21]] };
+  await assert.rejects(
+    buildCompleteBackup(state(), { getRoutes: async () => [repaired] }),
     /did not preserve every route/,
   );
 });

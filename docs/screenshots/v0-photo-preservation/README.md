@@ -27,6 +27,7 @@ Baseline probe result: `localPhoto10: missing`, `localPhoto17: missing`, `foreig
 ## Review corrections
 
 - A destructive GPS scope now requires a supported envelope version, the fields that version requires, exactly one non-empty payload, a complete `routeCoverage` marker whose count matches, and zero repaired/reserved records. Historical empty v4 snapshots without the marker preserve routes.
+- Completeness is affirmative evidence from a successful, complete route-store read. `wrapExport` records `complete: false` when the read result is missing/failed, when sanitization dropped or repaired records, or when the read count does not match. `buildCompleteBackup` refuses to write such a file. An incomplete exported envelope is therefore unverified and cannot authorise destructive route replacement.
 - Preserved routes are checked against every imported run that could use activation or legacy week/day fallback. A legacy/weak run with a matching preserved route blocks the Replace before mutation with actionable guidance. Exact session-linked runs never use the fallback.
 - The pre-commit fence compares a state revision captured before confirmation and again after the asynchronous snapshot/route read. A concurrent photo/state change, an active GPS recording that starts during preparation, or an unreadable route store stops the Replace untouched.
 - The actual Android mirror result is inspected. Browser unavailability is silent; an applicable mirror error or an unconfirmed queued write is reported as a partial outcome rather than a complete restore.
