@@ -22,6 +22,18 @@ Evidence: `npm run verify` passed 3,606 Node tests; `npm run preflight` passed *
 
 **Residual and device gates:** physical Android restore/reload and mirror witness are **NOT RUN**; G5 and APK1 hardware remain **NOT RUN**. A verified route transaction that fails after the state commit leaves the prior routes and reports the partial outcome; cross-tab route writes and force-stop recovery remain V5a. Next bounded slice: **V4a Backup truth**.
 
+## V4a Backup truth — delivered 8 December 2026
+
+V4a merged as `b967e66` (PR [#501](https://github.com/mjb96/openHybrid/pull/501)) from approved head `645d304`; the merged tree `43c7f18ce791917beb867d90e96ff215af9bf37c` matches the approved tree. The PR also carried the separate V0 documentation closeout; no V0 code changed.
+
+Data now leads with **Create backup** and names the JSON scope (training, settings and GPS routes), the absence of photo images and the separate photo ZIP path. The Reset copy requires JSON for training/settings/routes and the ZIP for images and states that both leave the device. The storage row is labelled **App state text** rather than implying a combined size. **Last export activity** replaces “last manual backup”: a confirmed save or started download is recorded; Cancel and failure leave the timestamp untouched. The Save adapter states whether it confirms the save or only that the download started.
+
+Automatic folder status comes from the native `getStatus` result: configured, last successful write, previous write failure, not configured, unavailable bridge and **status unknown** after a timeout, malformed response or native exception. A `status:error` without `configured` is never reported as an unconfigured folder; the native message is preserved, the copy states the setting was not changed and the folder picker is not invited. Android-only rows are omitted in browsers, and denied folder selection reports its own outcome. No schema, archive format, Data-centre redesign or V5a recovery change.
+
+Evidence: `npm run verify` 3,613 Node tests; focused `backup-import`, `settings-components`, `settings-scroll`, `settings-interaction` and `settings-nav` browser checks passed; exact-head Required verification `48058561756` and security `48058561814` passed; post-merge security `48131660948` passed. Production serves `sw.js` cache `openhybrid-v122-hee122150f168`; affected modules and worker match `b967e66`; staged root 409 files. [Gallery](docs/screenshots/v4a-backup-truth/README.md). No signed build, tag or release.
+
+**Residual and device gates:** the single activity timestamp is not a verified-save/download history; that needs a separate storage decision. Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. Next bounded slice: **C1 Performed-set identity** (implementation PR in review, not merged).
+
 ## Design review addendum
 
 On 5 December the local repository opened clean on `main` at `a06a7c1`.
