@@ -74,8 +74,8 @@ design package merged as `864b088` (PR #482); TI1 merged as `49f53f9` (PR
 approved head `42d0bfd`; TI3 merged as `0ce4d1e` (PR #493) from approved head
 `a161533`; TI4 merged as `a8c0933` (PR #494) from approved head `11ffdc7`;
 TI5 merged as `49b8947` (PR #495) from approved head `97e9b94`. Cycle 2
-implementation is complete; APK1 is delivered and REL1 is the release-verifier
-closeout awaiting exact-head review. The
+implementation is complete; APK1 and REL1 are delivered, and build-only APK
+1554 is distributed for physical testing. The
 [design review](design/training-intelligence-review.md) records
 the principles, [owner decisions](design/training-intelligence-review.md#product-owner-decisions)
 and visual evidence. Delivery status is recorded here only for substantiated
@@ -89,7 +89,7 @@ work.
 | TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) | **DELIVERED** `a8c0933`; production verified. No signed build/tag. |
 | TI5 | [Bodyweight alongside strength](design/ti5-bodyweight-strength-context.md) | **DELIVERED** `49b8947`; production verified. No signed build/tag. |
 | APK1 | Android navigation inset closeout (owner report; [v0.2.0 checklist](design/v0.2.0-release-readiness.md)) | **DELIVERED** `952c398`; production verified. No signed build/tag. |
-| REL1 | Release artifact verification correction (build-tools 37 signer output) | **IN REVIEW** on `codex/rel1-release-verification`; awaiting exact-head approval. |
+| REL1 | Release artifact verification correction (build-tools 37 signer output) | **DELIVERED** `c6e6756`; build-only APK 1554 distributed for physical testing. No tag/release. |
 
 TI1 evidence: the scoped decision owner in `js/engine.js` requires an explicit
 finished lifecycle, the complete matching row count, uniform weighted load and
@@ -2539,6 +2539,7 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
+
 - **2026-12-08 — TI5 delivered: bodyweight alongside strength merged and production-verified.**
   - On `codex/ti5-bodyweight-strength` from `a8c0933`, the existing Weight trend gains a flat **Bodyweight and strength** section for the same 21-day window. The shared fitted rate, weigh-in count, up to two dated comparable-lift rows, exact History links and insufficient/error states are owned by `js/analytics/bodyweight-strength.js`; bodyweight, e1RM, history and date owners are reused.
   - Strength evidence requires explicit finishes, the current activation or routine-provenanced one-offs, matching weekday/prescription/basis, and at least three dates across both halves. No schema, goal/programme write or causal/body-composition claim; no signed build or tag.
@@ -2551,9 +2552,10 @@ are unchanged by this handoff.
   - PR [#496](https://github.com/mjb96/openHybrid/pull/496) squash-merged as `952c398` from approved head `782c4f3`; merged tree matches. The native shell publishes the real bottom inset from navigation bars + mandatory gestures, and the Studio nav/rest timer/body clearance consume it.
   - Exact-head CI run `47963273285` green; post-merge security run `47965280137` passed; production serves `sw.js` cache `openhybrid-v122-hc19d33030512`. No signed build/tag/release; highest distributed versionCode remains **1547**. Physical navigation remains **NOT RUN**.
 
-- **2026-12-08 — REL1 implemented: release-verifier parser correction awaiting exact-head approval.**
-  - The build-only failure in run `47965626689` was a build-tools 37 output-format change, not a signing failure: `V2 Signer: certificate SHA-256 digest:` and `V3.0 Signer:` instead of the older `Signer #1 certificate ...`. The parser now accepts both; a successful no-fingerprint parse prints only a safe shape diagnostic and remains fail-closed.
-  - Regression tests cover the old format, actual v37 V2/V3 output, multi-signer output and empty/unreadable output. No Gradle signing change, re-sign, key rotation or identity relaxation. Failed build-only 1553 was never distributed and is not in the ledger.
+- **2026-12-08 — REL1 delivered and build-only APK 1554 distributed.**
+  - PR [#497](https://github.com/mjb96/openHybrid/pull/497) squash-merged as `c6e6756` from approved head `d1c8b27`; merged tree matches. The earlier build-only failure in run `47965626689` was a build-tools 37 output-format change, not a signing failure: `V2 Signer: certificate SHA-256 digest:` and `V3.0 Signer:` instead of the older `Signer #1 certificate ...`. The parser accepts both; a successful no-fingerprint parse prints only a safe shape diagnostic and remains fail-closed.
+  - Exact-head CI run `47969394976` and post-merge security run `47970501215` passed. Regression tests cover the old format, actual v37 V2/V3 output, multi-signer output and empty/unreadable output. No Gradle signing change, re-sign, key rotation or identity relaxation. Failed build-only 1553 was never distributed and is not in the ledger.
+  - Fresh build-only run [47970576855](https://github.com/mjb96/openHybrid/actions/runs/47970576855) built from `c6e6756` with `publish=false` and succeeded: `com.mjb96.openhybrid 0.0.0-main.1554 (1554)`, certificate `170ad09e…8a7af0`, matching APK/AAB SHA-256 sums and a valid `jarsigner` AAB signature. The signed APK/AAB are in artifact `openhybrid-0.0.0-main.1554-47970576855` ([artifact page](https://github.com/mjb96/openHybrid/actions/runs/47970576855/artifacts/16127583351)); no GitHub Release or tag was created. Recorded in `docs/RELEASES.md` as the highest distributed versionCode **1554**; `v0.2.0` must use a later commit and a higher versionCode. Physical navigation and G5 remain **NOT RUN**.
 
 - **2026-12-08 — APK1 implemented: Android navigation inset correction awaiting exact-head approval.**
   - The native shell now publishes `--app-safe-bottom` from the real `navigationBars()`/`mandatorySystemGestures()` union, alongside the existing status/cutout top inset. The Studio bottom bar, rest timer, sheets and body clearance consume the shared safe-area token; a full-width fill extends the navigation background through the inset. Ordinary browsers see 0px and installed PWAs use `max()` to avoid double padding.
@@ -2592,35 +2594,4 @@ are unchanged by this handoff.
   - Post-merge: CodeQL run [47756155942](https://github.com/mjb96/openHybrid/actions/runs/47756155942) passed (the repository is public, so Semgrep is skipped by its existing condition); release run [47756155999](https://github.com/mjb96/openHybrid/actions/runs/47756155999) built signed versionCode 1544 / versionName 1.0.1544 with the unchanged certificate `170ad09e…8a7af0`, APK `16032069656` and AAB `16033095482`; production serves the merged `sw.js` (`72e02af3…`) and `index.html` (`f00b168b…`) bytes.
   - Residual: every code-branch push still ran a second full verification beside its PR (two runs, 12 jobs, ~5m15s each) until INF2; local preflight wall-clock still varies with desktop load under the single bounded timeout retry. TI3 remains paused at `d6e93b2`; G5 physical Android is still NOT RUN.
 
-- **2026-12-07 — TI2 delivered: one coaching action merged, released and verified.**
-  - PR [#486](https://github.com/mjb96/openHybrid/pull/486) squash-merged as `6e648d6` from approved head `42d0bfd`; the merged tree matches the approved head. The owner accepted the Home placement deviation: advice keeps its established place after Today and the quick actions, and the TI2 specification records the superseded wording.
-  - Release run [47737824342](https://github.com/mjb96/openHybrid/actions/runs/47737824342) built signed versionCode 1543 / versionName 1.0.1543 with the unchanged certificate SHA-256 `170ad09e…8a7af0`; APK/AAB artifacts are on that run. Production returns 200 and serves `sw.js` cache `openhybrid-v122-h0cf441c453a5` with matching index, strength-insight, styles, weekly-review, share-card and app hashes. Security run [47737824329](https://github.com/mjb96/openHybrid/actions/runs/47737824329) passed.
-  - Local `npm run verify` and 67/67 `npm run preflight` passed; exact-head required run [47734682062](https://github.com/mjb96/openHybrid/actions/runs/47734682062) passed after rerunning the documented `performance-baseline` flake, and push run [47734664786](https://github.com/mjb96/openHybrid/actions/runs/47734664786) passed. G5 physical-device verification and deferred CI debt remain unchanged.
-
-- **2026-12-07 — TI1 delivered: next-session target merged and released.**
-  - Design handoff PR #482 squash-merged as `864b088`; TI1 PR #484 merged as `49f53f9` from approved head `f835824`. The merged tree matches `f835824` and the preserved implementation head `726464c`; no design commits were duplicated.
-  - Release run `47721436144` built signed versionCode 1541 / versionName 1.0.1541 with the unchanged certificate SHA-256 `170ad09e…8a7af0`. Production returns 200 and serves `sw.js` cache `openhybrid-v122-ha65a1a060d79` with matching module/CSS hashes.
-  - Local `npm run verify` passed 3,425 tests and `npm run preflight` passed 67/67 checks in 583.0 s (two automatic timeout retries); exact-head required run `47719530980`, CodeQL run `47719530912` and push run `47719527098` passed. The documented `performance-baseline` flake recurred on earlier attempts; no TI1-specific check failed. G5 physical-device verification and deferred CI debt remain unchanged. TI2–TI5 remain proposed.
-- **2026-12-07 — TI1 implemented on a stacked branch; training-intelligence design handoff in PR #482.**
-  - The design package was pushed as PR #482 (docs, five specs, contract, review, prototype and 48 screenshots), including one test-only gate repair because the Progress hub fixture placed a Tuesday session in the future on Mondays. It is awaiting owner merge approval.
-  - The product owner approved TI1's barbell scope, 21-day cutoff, complete matching prescription, same activation/planned-slot comparison, eligible-lift body-goal removal and one shared Train/receipt decision. TI1 is implemented on `codex/ti1-explain-next-target`, stacked on the design handoff; **TI2–TI5 are not started**.
-  - The scoped engine decision requires an explicit finished lifecycle, complete matching row count, uniform weighted load/basis and the same stamped rep ceiling. A return beyond 21 local days suppresses advice. Double, Linear and Rep-first retain their miss rules; repeated miss and validated failure/RIR evidence hold; equipment must offer a real plate rung. Train and the saved receipt share the decision; the receipt projects only the next verified slot and cuts evidence off at the described workout.
-  - Evidence: 38 focused model/receipt cases, extended finish/active-workout Chromium checks, before/after 320/390/412 Light and Studio dark, 200% text, pre-start, partial, returning, hard-effort and receipt states at [docs/screenshots/ti1-next-target](screenshots/ti1-next-target/README.md). No schema, dependency, network, permission or programme write. Local gates: `npm run verify` green (3,425 tests); `npm run preflight` green, 67/67 required browser checks in 583.0 s (two automatic timeout retries passed). The G5 physical-device gate and deferred CI debt are unchanged.
-- **2026-12-07 — Training intelligence direction accepted in principle.**
-  - The owner set the order **TI1 → TI2 → TI3 → TI4 → TI5**. The five specs, visual comparisons and approved principles are in the [design review](design/training-intelligence-review.md). The thresholds and per-slice scope still require owner approval.
-  - The documentation package stays local on `codex/training-intelligence-design`. OpenCode starts TI1 after specification approval. The runtime and deployment are unchanged.
-- **2026-12-06 — Studio cycle complete: UX4 → G5 → PL9 → IM3 → IM2.**
-  - Merged and release-built each approved slice: UX4 `c9129d9` (1530), G5 `2908479` (1534), PL9 `87b9167` (1536), IM3 `d63c680` (1537) and IM2 `4a9b187` (1538). The signed APKs/AABs kept the same certificate and packaged the merged staged web roots; production serves the matching roots.
-  - IM3 made recorded effort coverage-first with an inclusive RIR split, provenance, lower-bound 4+ mean, calendar trend and explicit empty/error states. IM2 made selected-period credited sets the Muscle load answer, with six rows + Show more, a lazy same-period body diagram, a separate current-week guide, hub/detail total agreement and explicit no-work/no-mapping/mixed states.
-  - **G5 physical Android delivery is still NOT RUN** and remains the one release gate. The docs-only G5 aggregation failure/stale shard artifact remains deferred technical debt. No later product slice is authorised; Codex will set the next design assignment.
-- **2026-12-06 — G5: closed-app rest alerts delivered.**
-  - Squash-merged PR #476 as `2908479` from approved head `d44900d`; the merged tree matches the approved head. The rest timer mirrors one validated snapshot to one native `AlarmManager` alarm (`SCHEDULE_EXACT_ALARM`, inexact fallback), suppresses the system notification while the app is resumed, keeps a stable rest identity, cancels on every transition and drops delivery after 120 seconds late.
-  - Notification permission and the Rest Timer channel are both reported in one Settings row; boot resumes a future rest, foreground expiry leaves the UX4 dock as the only surface, and no service, wakelock, polling, dependency or network surface was added.
-  - All required PR checks green, including 3,379 Node tests, 67 real-browser checks, Android verification and the signed release run `47590658869`: versionCode 1534, same certificate SHA-256 `170ad09e…8a7af0`, APK/AAB `assets/www` matching the staged root, production serving the merged `sw.js` digest.
-  - **Physical Android verification is NOT RUN.** The owner deferred it after merge; the [device matrix](design/g5-android-device-matrix.md) remains the release gate and CI is not device evidence.
-- **2026-12-06 — UX4: keep the next set clear during rest.**
-  - Merged the design handoff as `332f51c` (PR #471), then merged the approved first slice as `c9129d9` (PR #472) at approved head `3058fe9`. The dock uses the 16px content gutter, clears the nav by 8px, reserves its measured height in the workout scroller and reveals the focused next row with at most one immediate correction.
-  - Kept the five set columns, row-anchored kind-aware PR badge, timer duration/precedence, pause/resume/±15/Skip, reload persistence and workout data. Live PRs now use one polite per-exercise/kind announcement instead of the floating toast; Settings says **Live PR alerts** while the `livePR` key and legacy search terms remain.
-  - Real-browser evidence covers 320/390/412 in Light and Studio dark, 200% text, a 48px bottom inset, paused/complete states, zero horizontal overflow and four 44px controls. Screenshots and the Codex proposal comparison are in [docs/screenshots/ux4-workout-rest](screenshots/ux4-workout-rest/README.md).
-  - Post-merge run `47561686516` passed all required jobs and built signed **versionCode 1530 / versionName 1.0.1530**. Signing continuity holds (certificate SHA-256 `170ad09e…8a7af0`), packaged `assets/www` matches the merged staged root, and production serves matching `sw.js`, `js/timers.js`, `js/workout.js` and `css/styles.css` hashes. G5 and all later slices remain unstarted.
-- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 7 December 2026).
+- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 8 December 2026).
