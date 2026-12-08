@@ -12,7 +12,7 @@ import { buildBodyweightStrengthContext } from '../bodyweight-strength.js';
 import { esc } from './screen-kit.js';
 import { getProgramById } from '../../state.js';
 import { buildMeasurementModel, cmToDisplay, roundDisplay } from '../../metrics/measurements.js';
-import { addDaysISO, formatDayMonth, formatDayMonthShort, todayKey } from '../../dates.js';
+import { formatDayMonth, formatDayMonthShort, todayKey } from '../../dates.js';
 import { displayWeightString, fromCanonicalWeight } from '../../metrics/weight-unit.js';
 
 let rangeDays = 90;
@@ -43,15 +43,10 @@ const signed = (value) => `${value > 0 ? '+' : ''}${value.toFixed(2)}`;
 
 /**
  * @param {ReturnType<typeof buildBodyweightModel>} model
- * @param {any} state
  */
-function summaryHtml(model, state) {
+function summaryHtml(model) {
   if (!model.latest) return '<p class="bw-summary__note">Log a weigh-in to start the trend.</p>';
   const unit = model.unit;
-  const log = (state.bodyWeightLog || []).filter((entry) => entry && entry.date && Number(entry.weight) > 0);
-  const cutoffKey = addDaysISO(model.rate.to || todayKey(), -6);
-  const recent = log.filter((entry) => entry.date >= cutoffKey).map((entry) => Number(entry.weight));
-  const avg7 = recent.length ? recent.reduce((sum, value) => sum + value, 0) / recent.length : model.latest.weight;
   const first = model.points[0]?.weight;
   const delta = first != null ? model.latest.weight - first : null;
   const rate = model.rate;
@@ -79,7 +74,7 @@ function summaryHtml(model, state) {
 
   return `<div class="bw-summary" aria-live="polite">
     <div class="bw-summary__row"><span>Latest · ${formatDayMonth(model.latest.date)}</span><strong>${fmtWeight(model.latest.weight, unit)}</strong></div>
-    <div class="bw-summary__row"><span>7-day average</span><strong>${fmtWeight(avg7, unit)}</strong></div>
+    <div class="bw-summary__row"><span>7-day average</span><strong>${model.average7 == null ? '—' : fmtWeight(model.average7, unit)}</strong></div>
     <div class="bw-summary__row"><span>Change over this range</span><strong>${delta == null ? '—' : `${signed(toDisplayUnit(delta, unit))} ${unit}`}</strong></div>
     ${rate.enough ? '' : `<div class="bw-summary__row"><span>${rateText}</span></div>`}
     <div class="bw-summary__row"><span>${goalText}</span><strong>${corridor}</strong></div>
@@ -264,14 +259,16 @@ function estimateText(kg, unit) {
 }
 
 /** @param {any} row @param {number} index @param {string} unit */
-function strengthRowHTML(row, index, unit) {
-  const evidence = (entries, half) => entries.map((entry, dateIndex) => {
-    const id = `bwStrengthLink-${index}-${half}-${dateIndex}`;
-    const load = `${displayWeightString(entry.weight, unit, { decimals: 1 })} ${unit} × ${entry.reps}`;
+function strengthRowHTML(row, unit) {
+  const key = encodeURIComponent(row.exerciseId || row.exercise);
+  const summaryId = `bwStrengthSummary-${key}`;
+  const evidence = (entries) => entries.map((entry) => {
+    const id = `bwStrengthLink-${key}-${encodeURIComponent(entry.activityId)}`;
+    const load = `${displayWeightString(entry.weight, unit)} ${unit} × ${entry.reps}`;
     if (!entry.sourceAvailable || !entry.activityId) {
       return `<span class="bw-strength__unavailable">${esc(formatDayMonth(entry.date))} · ${esc(load)} · Source workout unavailable</span>`;
     }
-    return `<button type="button" class="bw-strength__link" id="${id}" data-action="open-activity-detail" data-activity-id="${esc(entry.activityId)}" data-coaching-return="1">
+    return `<button type="button" class="bw-strength__link" id="${id}" data-action="open-activity-detail" data-activity-id="${esc(entry.activityId)}" data-week="${esc(entry.weekKey)}" data-day="${esc(entry.day)}" data-coaching-return="1" data-coaching-fallback="${summaryId} bwStrengthTitle bwLogWeight">
       <span>${esc(formatDayMonth(entry.date))}</span>
       <span>${esc(load)}</span>
     </button>`;
@@ -282,11 +279,11 @@ function strengthRowHTML(row, index, unit) {
       <span class="bw-strength__value">${esc(estimateText(row.first, unit))} → ${esc(estimateText(row.last, unit))} estimated 1RM · ${esc(directionLabel(row.direction))}</span>
     </div>
     ${row.halfNote ? `<p class="pg-band__sub">${esc(row.halfNote)}</p>` : ''}
-    <details class="bw-strength__details" id="bwStrengthDetails-${index}">
-      <summary>Show comparison data</summary>
+    <details class="bw-strength__details" id="bwStrengthDetails-${key}">
+      <summary id="${summaryId}">Show comparison data</summary>
       <div class="bw-strength__halves">
-        <div><p class="pg-band__sub">Earlier</p>${evidence(row.earlier, 'earlier')}</div>
-        <div><p class="pg-band__sub">Later</p>${evidence(row.later, 'later')}</div>
+        <div><p class="pg-band__sub">Earlier</p>${evidence(row.earlier)}</div>
+        <div><p class="pg-band__sub">Later</p>${evidence(row.later)}</div>
       </div>
     </details>
   </div>`;
@@ -304,14 +301,14 @@ export function bodyweightStrengthHTML(context, model, { unit = model.unit } = {
   const status = rateStatusLabel(model.status);
   const rows = Array.isArray(context?.rows) ? context.rows : [];
   return `<section class="bw-context" id="bwStrengthSection" aria-labelledby="bwStrengthTitle">
-    <h3 class="bw-context__title" id="bwStrengthTitle">Bodyweight and strength</h3>
+    <h3 class="bw-context__title" id="bwStrengthTitle" tabindex="-1">Bodyweight and strength</h3>
     <p class="bw-context__range">${esc(formatDayMonthShort(rate.from))} to ${esc(formatDayMonthShort(rate.to))} · same 21 days</p>
     <div class="bw-summary__row"><span>Bodyweight trend</span><strong>${esc(signedRate(rate.perWeek, unit))} ${esc(unit)}/week (estimated)</strong></div>
     ${status ? `<p class="pg-band__sub">${esc(status)}</p>` : ''}
     <p class="pg-band__sub">${Number(rate.n)} weigh-ins · fitted trend</p>
     ${context?.small ? '<p class="bw-context__note">Estimated change is small over this period.</p>' : ''}
     ${rows.length
-      ? `${rows.map((row, index) => strengthRowHTML(row, index, unit)).join('')}
+      ? `${rows.map((row) => strengthRowHTML(row, unit)).join('')}
         <p class="pg-band__sub">These trends describe the same period. They can’t tell you what caused the change.</p>`
       : '<p class="bw-context__note">There aren’t enough comparable lifts in these 21 days.</p>'}
   </section>`;
@@ -320,7 +317,7 @@ export function bodyweightStrengthHTML(context, model, { unit = model.unit } = {
 /** @param {ReturnType<typeof buildBodyweightModel>} model @param {string} unit */
 function strengthContextErrorHTML(model, unit) {
   return `<section class="bw-context" id="bwStrengthSection" aria-labelledby="bwStrengthTitle">
-    <h3 class="bw-context__title" id="bwStrengthTitle">Bodyweight and strength</h3>
+    <h3 class="bw-context__title" id="bwStrengthTitle" tabindex="-1">Bodyweight and strength</h3>
     <p class="bw-context__range">${esc(formatDayMonthShort(model.rate.from))} to ${esc(formatDayMonthShort(model.rate.to))} · same 21 days</p>
     <div class="bw-summary__row"><span>Bodyweight trend</span><strong>${esc(signedRate(model.rate.perWeek, unit))} ${esc(unit)}/week (estimated)</strong></div>
     <p class="bw-context__note">Strength context unavailable.</p>
@@ -359,7 +356,7 @@ export function renderBodyWeightAnalytics(_data, getState) {
   if (container) renderBodyWeightWithMA(container, model.points, { unit, goal: model.targetWeight });
 
   const summary = document.getElementById('bwSummary');
-  if (summary) summary.innerHTML = summaryHtml(model, state);
+  if (summary) summary.innerHTML = summaryHtml(model);
 
   const contextHost = document.getElementById('bwStrengthContext');
   if (contextHost) {

@@ -3,7 +3,7 @@
 // ACTIVITIES — full-screen history and exact activity detail/deletion.
 // =============================================================================
 import {
-  activityDestinationForDate, buildActivityHistory, filterActivityHistory, searchActivityHistory,
+  activityDestinationForDate, buildActivityHistory, filterActivityHistory, findUniqueActivity, searchActivityHistory,
 } from './activities/model.js';
 import {
   MONTH_NAMES, buildActivityCalendar, latestActivityMonth, shiftCalendarMonth,
@@ -23,7 +23,7 @@ import { getProgramById, showToast } from './state.js';
 import { getWeekModifier } from './schema.js';
 import { prescribeSetsForLift } from './engine.js';
 import { showUndo as showUndoBar, runUndo } from './ui/undo-bar.js';
-import { openManagedModal, closeManagedModal } from './ui/modal-stack.js';
+import { openManagedModal, closeManagedModal, modalStackDepth } from './ui/modal-stack.js';
 import { icon } from './ui/icons.js';
 
 let _getState = null;
@@ -39,8 +39,9 @@ let _view = 'list';
 let _search = '';
 let _calendar = null;
 let _dayDate = null;
-let _activitiesPreviousFocus = null;
-let _activitiesReturnScroll = 0;
+let _historyOrigin = null;
+let _historyListOrigin = null;
+let _directDetail = false;
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({
@@ -93,6 +94,11 @@ export function initActivities(getStateFn, saveStateFn) {
   _getState = getStateFn;
   _saveState = saveStateFn;
 
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || modalStackDepth()) return;
+    if (requestActivitiesBack()) event.preventDefault();
+  });
+
   document.addEventListener('change', (event) => {
     const select = /** @type {HTMLSelectElement|null} */ (event.target);
     if (!select || select.id !== 'historySourceFilter') return;
@@ -128,30 +134,50 @@ export function isActivitiesOpen() {
   return !!screen && screen.style.display !== 'none';
 }
 
-/** One entry path for the History overlay: focus enters, background is inert. */
-function enterActivitiesScreen(screen) {
-  const wasHidden = !screen || screen.style.display === 'none';
-  if (wasHidden) {
-    _activitiesPreviousFocus = document.activeElement;
-    _activitiesReturnScroll = typeof window !== 'undefined' ? (window.scrollY || 0) : 0;
-    document.getElementById('app-root')?.setAttribute('inert', '');
-    document.querySelector('.bottom-nav')?.setAttribute('inert', '');
+/** Escape and native Back use the same Back action as the History header. */
+export function requestActivitiesBack() {
+  if (!isActivitiesOpen()) return false;
+  const menu = document.getElementById('activityActionMenu');
+  if (menu && !menu.hidden) {
+    menu.hidden = true;
+    const trigger = document.querySelector('#activitiesScreen [data-action="toggle-activity-menu"]');
+    trigger?.setAttribute('aria-expanded', 'false');
+    if (trigger instanceof HTMLElement) trigger.focus();
+  } else {
+    document.getElementById('activitiesBack')?.click();
   }
-  if (screen) {
-    screen.removeAttribute('inert');
-    screen.setAttribute('aria-hidden', 'false');
-    screen.setAttribute('aria-label', 'History');
-    screen.style.display = 'block';
-    screen.scrollTop = 0;
-  }
-  return wasHidden;
+  return true;
 }
 
-export function openActivities(options = {}) {
+function focusHistoryBack() {
+  document.getElementById('activitiesBack')?.focus({ preventScroll: true });
+}
+
+/** The History destination keeps its own list/detail Back and shared sheets. */
+function presentActivities(screen, trigger) {
+  if (!isActivitiesOpen()) {
+    const background = [...document.querySelectorAll('#app-root, .bottom-nav')];
+    _historyOrigin = {
+      trigger: trigger || document.activeElement,
+      scroll: window.scrollY,
+      background: background.map((element) => ({ element, inert: element.hasAttribute('inert') })),
+    };
+    for (const element of background) element.setAttribute('inert', '');
+  }
+  screen.removeAttribute('inert');
+  screen.setAttribute('aria-hidden', 'false');
+  screen.style.display = 'block';
+  screen.scrollTop = 0;
+  renderActivities();
+  focusHistoryBack();
+}
+
+export function openActivities(options = {}, trigger = null) {
   const screen = document.getElementById('activitiesScreen');
   if (!screen || !_getState) return;
-  const wasHidden = enterActivitiesScreen(screen);
   _selected = null;
+  _directDetail = false;
+  _historyListOrigin = null;
   _detailTab = 'summary';
   _dateFilter = options.date || null;
   _activationFilter = options.activationId || null;
@@ -172,38 +198,46 @@ export function openActivities(options = {}) {
     _selected = activityDestinationForDate(activityRows(), _dateFilter).activity;
   }
   closeHistoryDaySheet();
-  renderActivities();
-  if (wasHidden) requestAnimationFrame(() => document.getElementById('activitiesBack')?.focus?.());
+  presentActivities(screen, trigger);
 }
 
 export function closeActivities(options = {}) {
   closeHistoryDaySheet();
-  if (_selected && !options.force) {
+  const screen = document.getElementById('activitiesScreen');
+  if (!screen || !isActivitiesOpen()) return;
+  if (_selected && !_directDetail && !options.force) {
+    const origin = _historyListOrigin;
     _selected = null;
+    _historyListOrigin = null;
     renderList();
+    const controls = [...screen.querySelectorAll('button')];
+    const control = !origin ? null : origin.date
+      ? controls.find((button) => button.dataset.action === 'history-calendar-day' && button.dataset.date === origin.date)
+      : controls.find((button) => button.dataset.activityId === origin?.id
+        && button.dataset.week === origin?.week && button.dataset.day === origin?.day);
+    if (origin) screen.scrollTop = origin.scroll;
+    if (control) control.focus({ preventScroll: true });
+    else focusHistoryBack();
     return;
   }
   _selected = null;
-  const screen = document.getElementById('activitiesScreen');
-  const wasOpen = !!screen && screen.style.display !== 'none';
-  if (screen) screen.style.display = 'none';
-  if (!wasOpen) return;
+  _directDetail = false;
+  _historyListOrigin = null;
+  screen.style.display = 'none';
   screen.setAttribute('aria-hidden', 'true');
-  document.getElementById('app-root')?.removeAttribute('inert');
-  document.querySelector('.bottom-nav')?.removeAttribute('inert');
-  const previous = _activitiesPreviousFocus;
-  const y = _activitiesReturnScroll;
-  _activitiesPreviousFocus = null;
-  _activitiesReturnScroll = 0;
-  requestAnimationFrame(() => {
-    try { window.scrollTo(0, y); } catch { /* best effort */ }
-    try { previous?.focus?.(); } catch { /* best effort */ }
-  });
+  screen.setAttribute('inert', '');
+  const origin = _historyOrigin;
+  _historyOrigin = null;
+  if (!origin) return;
+  for (const { element, inert } of origin.background) element.toggleAttribute('inert', inert);
+  if (options.restoreFocus === false) return;
+  if (origin.trigger instanceof HTMLElement) origin.trigger.focus({ preventScroll: true });
+  window.scrollTo(0, origin.scroll);
 }
 
 function renderRow(row) {
   const showBadge = row.provenance && row.provenance !== row.subtitle;
-  return `<button class="activity-history-row activity-history-row--${row.kind}" data-action="open-activity-detail" data-activity-id="${esc(row.id)}">
+  return `<button class="activity-history-row activity-history-row--${row.kind}" data-action="open-activity-detail" data-activity-id="${esc(row.id)}" data-week="${esc(row.week)}" data-day="${esc(row.day)}">
     <span class="activity-history-icon" aria-hidden="true">${activityIcon(row.kind)}</span>
     <span class="activity-history-main">
       <span class="activity-history-title">${esc(row.title)}${showBadge ? ` <span class="activity-source-badge">${esc(row.provenance)}</span>` : ''}</span>
@@ -429,8 +463,20 @@ function renderList() {
     ${body}`;
 }
 
-function findSelected(activityId) {
-  return activityRows().find((row) => row.id === activityId) || null;
+function openActivityDetail(activity, trigger, { returnToOrigin = false } = {}) {
+  if (!activity) { showToast('Source workout unavailable', true); return; }
+  const screen = document.getElementById('activitiesScreen');
+  if (!screen) return;
+  const listDate = trigger.closest('#historyDaySheet') ? _dayDate : null;
+  closeHistoryDaySheet();
+  const fromList = isActivitiesOpen();
+  _directDetail = !fromList && returnToOrigin;
+  _historyListOrigin = !fromList ? null : {
+    id: activity.id, week: activity.week, day: activity.day, date: listDate, scroll: screen.scrollTop,
+  };
+  _selected = activity;
+  _detailTab = 'summary';
+  presentActivities(screen, trigger);
 }
 
 function paintDetail() {
@@ -446,7 +492,7 @@ function paintDetail() {
   if (title) title.textContent = 'History';
   if (back) {
     back.textContent = '‹';
-    back.setAttribute('aria-label', 'Back to history');
+    back.setAttribute('aria-label', _directDetail ? 'Close history' : 'Back to history');
   }
   if (actions) actions.innerHTML = `<button class="activity-menu-btn" data-action="toggle-activity-menu" aria-label="Activity actions" aria-expanded="false">•••</button>`;
 
@@ -458,16 +504,17 @@ function paintDetail() {
   // Quiet, one-tap actions sit under the date. Repeat used to be a filled
   // full-width button ABOVE the date; Share/Edit lived only behind •••, which
   // now keeps Save as routine and Delete.
+  const source = `data-activity-id="${esc(_selected.id)}" data-week="${esc(_selected.week)}" data-day="${esc(_selected.day)}"`;
   const detailActions = [
     _selected.kind === 'strength'
-      ? `<button type="button" data-action="copy-past-workout" data-activity-id="${esc(_selected.id)}">Repeat</button>`
+      ? `<button type="button" data-action="copy-past-workout" ${source}>Repeat</button>`
       : '',
     '<button type="button" data-action="share-activity">Share</button>',
     `<button type="button" data-action="edit-activity">Edit ${_selected.kind === 'run' ? 'run' : 'workout'}</button>`,
   ].filter(Boolean).join('');
   content.innerHTML = `
     <div class="activity-action-menu" id="activityActionMenu" hidden>
-      ${_selected.kind === 'strength' ? `<button data-action="save-as-routine" data-activity-id="${esc(_selected.id)}">Save as routine</button>` : ''}
+      ${_selected.kind === 'strength' ? `<button data-action="save-as-routine" ${source}>Save as routine</button>` : ''}
       <button data-action="delete-activity" class="activity-action-delete">${deleteActivityButtonLabel(_selected)}</button>
     </div>
     <div class="activity-detail-shell">${renderSessionRecapHTML(recap, [], state.thresholdPaceSeconds || null, _detailTab, {
@@ -510,6 +557,7 @@ function showUndo(label, undoFn, finalizeFn) {
   showUndoBar(`${label} deleted`, async () => {
     await Promise.resolve(undoFn());
     renderList();
+    if (isActivitiesOpen()) focusHistoryBack();
     document.dispatchEvent(new CustomEvent('session:deleted', { detail: { restored: true } }));
     showToast('Activity restored');
   }, finalizeFn);
@@ -560,6 +608,7 @@ async function deleteSelectedActivity() {
 
   _selected = null;
   renderList();
+  if (isActivitiesOpen()) focusHistoryBack();
   document.dispatchEvent(new CustomEvent('session:deleted', { detail: {
     week: activity.week, day: activity.day, sessionId: activity.sessionId, kind: activity.kind,
   } }));
@@ -578,7 +627,7 @@ export function handleActivityAction(action, element) {
     }
     return true;
   }
-  if (action === 'open-activities') { openActivities(); return true; }
+  if (action === 'open-activities') { openActivities({}, element); return true; }
   // G3: a past strength session. The date prompt and the day-collision choice
   // happen here; app.js owns creating the one-off session and opening the
   // cockpit, so the plan and the active week are never touched.
@@ -586,7 +635,7 @@ export function handleActivityAction(action, element) {
   // G4: any dated cell (the year heatmap) opens History filtered to that day.
   if (action === 'open-activities-day') {
     const date = element.getAttribute('data-date');
-    openActivities({ date: date || null });
+    openActivities({ date: date || null }, element);
     return true;
   }
   if (action === 'close-activities') { closeActivities(); return true; }
@@ -629,14 +678,12 @@ export function handleActivityAction(action, element) {
     renderList(); return true;
   }
   if (action === 'open-activity-detail') {
-    closeHistoryDaySheet();
-    const found = findSelected(element.getAttribute('data-activity-id'));
-    if (found) {
-      const screen = document.getElementById('activitiesScreen');
-      const wasHidden = enterActivitiesScreen(screen);
-      _selected = found; _detailTab = 'summary'; paintDetail();
-      if (wasHidden) requestAnimationFrame(() => document.getElementById('activitiesBack')?.focus?.());
-    }
+    const slot = { week: element.getAttribute('data-week'), day: element.getAttribute('data-day') };
+    const fromHistory = element.classList.contains('activity-history-row');
+    const found = findUniqueActivity(activityRows(), element.getAttribute('data-activity-id'), fromHistory ? slot : undefined);
+    const matchesSlot = found && (slot.week == null || found.week === slot.week)
+      && (slot.day == null || found.day === slot.day);
+    openActivityDetail(matchesSlot ? found : null, element, { returnToOrigin: !!element.closest('[data-coaching-return]') });
     return true;
   }
   if (action === 'open-session-detail') {
@@ -645,11 +692,7 @@ export function handleActivityAction(action, element) {
     const found = activityRows().find((row) =>
       row.kind === 'strength' && String(row.week) === String(week) && row.day === day
     );
-    if (found) {
-      const screen = document.getElementById('activitiesScreen');
-      if (screen) { screen.style.display = 'block'; screen.scrollTop = 0; }
-      _selected = found; _detailTab = 'summary'; paintDetail();
-    }
+    openActivityDetail(found, element, { returnToOrigin: true });
     return true;
   }
   if (action === 'toggle-activity-menu') {

@@ -206,12 +206,14 @@ try {
 
   // The exact workout behind a dated estimate opens History and Back returns to
   // the same bodyweight range/context without writing anything.
+  await page.click('[data-action="bw-range"][data-days="30"]');
   await page.click('#bwStrengthContext .bw-strength__details summary');
   await page.waitForSelector('#bwStrengthContext .bw-strength__details[open]');
   const contextLink = page.locator('#bwStrengthContext [data-action="open-activity-detail"]').first();
   const linkId = await contextLink.getAttribute('id');
-  const beforeLink = await page.evaluate(() => localStorage.getItem('hybrid_engine_v2_state'));
-  await contextLink.click();
+  await contextLink.focus();
+  const beforeLink = await page.evaluate(() => ({ stored: localStorage.getItem('hybrid_engine_v2_state'), scroll: window.scrollY }));
+  await page.keyboard.press('Enter');
   await page.waitForFunction(() => getComputedStyle(document.getElementById('activitiesScreen')).display !== 'none');
   await page.waitForTimeout(120);
   const openedHistory = await page.evaluate(() => ({
@@ -219,26 +221,53 @@ try {
     focus: document.activeElement?.id || '',
     text: document.getElementById('activitiesContent')?.textContent || '',
   }));
-  ok(openedHistory.text.length > 0, 'the estimate opens the exact saved workout');
+  ok(/Back Squat/.test(openedHistory.text) && /4 Nov/.test(openedHistory.text), 'the estimate opens the exact saved workout');
   ok(openedHistory.inert, 'opening History protects the background from interaction');
   ok(openedHistory.focus === 'activitiesBack', `opening History moves focus to Back (${openedHistory.focus})`);
-  await page.click('#activitiesBack');
-  await page.waitForFunction(() => document.getElementById('view-analytics')?.classList.contains('active'));
+  await page.keyboard.press('Tab');
+  ok(await page.evaluate(() => !!document.activeElement?.closest('#activitiesScreen')), 'Tab stays in History');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#activitiesScreen', { state: 'hidden' });
   await page.waitForTimeout(250);
-  const returned = await page.evaluate((id) => ({
+  const returned = await page.evaluate(() => ({
     focus: document.activeElement?.id || '',
     inert: document.getElementById('app-root')?.hasAttribute('inert') || false,
     context: document.getElementById('bwStrengthContext')?.textContent || '',
     stored: localStorage.getItem('hybrid_engine_v2_state'),
-  }), linkId);
+    range: document.querySelector('[data-action="bw-range"].active')?.getAttribute('data-days'),
+    scroll: window.scrollY,
+  }));
   ok(returned.focus === linkId, `Back returns focus to the strength evidence link (${returned.focus} vs ${linkId})`);
   ok(!returned.inert, 'Back restores background interaction');
   ok(/Bodyweight and strength/.test(returned.context), 'Back keeps the bodyweight context visible');
-  ok(returned.stored === beforeLink, 'opening the workout and returning writes nothing');
+  ok(returned.stored === beforeLink.stored, 'opening the workout and returning writes nothing');
+  ok(returned.range === '30' && Math.abs(returned.scroll - beforeLink.scroll) < 2, 'Escape restores the original range and scroll');
 
-  await page.click('[data-action="bw-range"][data-days="30"]');
-  await page.waitForFunction(() => document.querySelector('[data-action="bw-range"][data-days="30"]')?.classList.contains('active'));
-  ok(await page.locator('[data-action="bw-range"][data-days="30"]').evaluate((el) => el.classList.contains('active')), 'the 30-day range selects');
+  await contextLink.click();
+  await page.click('#activitiesScreen [data-action="toggle-activity-menu"]');
+  await page.click('#activitiesScreen [data-action="delete-activity"]');
+  await page.waitForSelector('.cmodal [data-cm="ok"]');
+  await page.click('.cmodal [data-cm="ok"]');
+  await page.waitForFunction(() => !document.querySelector('#bwStrengthSection [data-activity-id="strength:bw4:wed"]'));
+  ok(!/Back Squat/.test(await page.locator('#bwStrengthSection').textContent()), 'deleting a source removes the unsupported comparison');
+  await page.click('#activityUndoBar [data-action="undo-activity-delete"]');
+  await page.waitForFunction(() => !!document.querySelector('#bwStrengthSection [data-activity-id="strength:bw4:wed"]'));
+  await page.click('#activitiesBack');
+  await page.waitForFunction((id) => document.activeElement?.id === id, linkId);
+  ok(/Back Squat/.test(await page.locator('#bwStrengthSection').innerText()), 'Undo restores the exact TI5 evidence and returns focus to it');
+
+  await page.evaluate(async () => (await import('./js/app.js')).openAnalyticsView('strength'));
+  const strengthChip = page.locator('#analytics-strength [data-action="open-session-detail"]').first();
+  await strengthChip.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#activitiesScreen[data-view="detail"]:visible');
+  ok(await page.evaluate(() => document.getElementById('activitiesScreen')?.getAttribute('aria-hidden') === 'false'
+    && document.activeElement?.id === 'activitiesBack' && document.getElementById('app-root')?.hasAttribute('inert')
+    && document.querySelector('.bottom-nav')?.hasAttribute('inert')), 'the existing Strength chip reopens accessible History');
+  await page.evaluate(() => Reflect.get(window, '__onAndroidBack')());
+  await page.waitForSelector('#activitiesScreen', { state: 'hidden' });
+  ok(await strengthChip.evaluate((el) => el === document.activeElement), 'native Back returns to the exact Strength chip');
+  await page.evaluate(async () => (await import('./js/app.js')).openAnalyticsView('bodyweight'));
 
   ok(/Last 85\.9 kg/.test(await page.locator('#bwLastHint').innerText()), 'the log button shows the last weight');
 
@@ -695,12 +724,22 @@ try {
   // must still fit a 320px phone without pushing the card sideways.
   const narrowState = {
     ...state,
+    bodyWeightLog: [...state.bodyWeightLog, { date: '2026-11-19', weight: true },
+      { date: '2026-11-20', weight: 400 }, { date: '2026-11-18', weight: 700 }],
+    weeks: structuredClone(state.weeks),
     bodyMeasurements: [
       { date: '2026-11-05', arm: 36, thigh: 58 },
       { date: '2026-11-10', arm_l: 33 },
       { date: '2026-11-19', arm_l: 34, waist: 84.5 },
     ],
   };
+  for (const key of ['bw1', 'bw2', 'bw3']) {
+    Object.assign(narrowState.weeks[key], { sessionId: `str_${key}`, sessionKind: 'copy', sourceRoutineId: 'routine_bench' });
+  }
+  const legacyWeek = narrowState.weeks.bw1;
+  legacyWeek.dates.wed = '2026-11-18';
+  legacyWeek.lifts.wed = { Deadlift: [{ w: '150', r: '5', tr: 5, c: true }] };
+  legacyWeek.sessionStatus.wed = 'finished';
   const narrowContext = await createBrowserContext(browser, { viewport: { width: 320, height: 700 }, timezoneId: 'Australia/Sydney' });
   await narrowContext.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(narrowState)]);
   await narrowContext.addInitScript(pinClock, Date.parse(`${todayISO}T09:00:00+11:00`));
@@ -711,6 +750,14 @@ try {
   await narrowPage.waitForSelector('#view-analytics.active');
   await narrowPage.click('#view-analytics [data-action="open-analytics"][data-context="bodyweight"]:visible');
   await narrowPage.waitForSelector('#analytics-bodyweight.active');
+  ok(/7-day average\s+86\.1 kg/.test(await narrowPage.locator('#bwSummary').innerText()),
+    'the real seven-day summary excludes invalid duplicate, future and over-limit readings');
+  const legacyBench = narrowPage.locator('.bw-strength-row').filter({ hasText: 'Barbell Bench Press' });
+  await legacyBench.locator('summary').click();
+  ok(/2\/11.*Source workout unavailable/.test(await legacyBench.innerText())
+    && await legacyBench.locator('[data-activity-id="strength:str_bw1"]').count() === 0,
+  'two strength days with the same restored ID leave their evidence visible without a link');
+  await legacyBench.locator('summary').click();
   const narrowArm = '#bwMeasurements [data-action="measurement-site"][data-site="arm_l"]';
   await narrowPage.click(narrowArm);
   await narrowPage.waitForSelector('#bwMsTrend svg');

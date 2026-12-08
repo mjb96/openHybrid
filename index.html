@@ -1174,7 +1174,7 @@
         </div>
         <article class="card-dark p-3 mb-4">
           <div class="bw-log-row">
-            <button type="button" class="btn-action-block btn-blue mt-0" data-action="open-bw-sheet">Log weight</button>
+            <button type="button" id="bwLogWeight" class="btn-action-block btn-blue mt-0" data-action="open-bw-sheet">Log weight</button>
             <span class="bw-log-hint" id="bwLastHint"></span>
           </div>
           <div id="bwChartContainer">
@@ -1619,7 +1619,7 @@
   </section>
 
   <!-- Activities — separate history rows and exact strength/run detail -->
-  <section id="activitiesScreen" style="display:none;" aria-label="History">
+  <section id="activitiesScreen" style="display:none;" aria-label="History" aria-hidden="true" inert>
     <header class="activities-topbar">
       <button id="activitiesBack" class="subview-back-btn" data-action="close-activities" aria-label="Close history">‹</button>
       <h1 id="activitiesTitle">History</h1>

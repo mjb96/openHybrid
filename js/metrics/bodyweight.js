@@ -255,6 +255,11 @@ export function buildBodyweightModel(state, { now = Date.now(), rangeDays = 90, 
   const from = rangeDays > 0 ? addDaysISO(today, -(rangeDays - 1)) : '';
   const points = from ? log.filter((entry) => entry.date >= from) : log;
   const latest = log.length ? log[log.length - 1] : null;
+  const recentFrom = addDaysISO(today, -6);
+  const recent = log.filter((entry) => entry.date >= recentFrom);
+  const average7 = recent.length
+    ? recent.reduce((sum, entry) => sum + entry.weight, 0) / recent.length
+    : null;
   const rate = weightRate(log, { now, tz });
   const goal = rateCorridor(state?.settings?.rateGoal);
   const status = rateStatus(rate, state?.settings?.rateGoal);
@@ -266,6 +271,7 @@ export function buildBodyweightModel(state, { now = Date.now(), rangeDays = 90, 
     unit,
     points,
     latest,
+    average7,
     weekly: weeklyWeights(points, state?.settings?.weekStartDay),
     rate,
     corridor: goal,

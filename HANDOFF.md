@@ -238,22 +238,34 @@ Bodyweight, e1RM, history and date owners are reused; no schema, goal or
 programme write, and no causal or body-composition claim. No signed build,
 tag or release; G5 physical Android remains **NOT RUN**.
 
-Codex review corrections are implemented in the same branch: real calendar-date
-and bounded-decimal validation before dedupe; local-calendar 21-day window and
-DST-safe regression coordinates; the shared comparable weighted-set contract
-before best-set selection; latest-unambiguous same-day occurrence selection
-with activation/routine/equipment/finish checks; unique History source
-resolution with **Source workout unavailable** for ambiguity; and AA
-supporting-copy contrast in both themes. The History overlay now uses the
-existing navigation owner for focus, background inerting and return focus.
+The review follow-up keeps the validated 21-day calendar fit, set eligibility and
+AA supporting copy. The same validated, corrected log now supplies the
+seven-day average. An empty seven-day window has no average. Summary-only
+finishes require a real ISO timestamp and positive whole set counts. The latest
+unambiguous workout for an exercise and date supplies at most one occurrence.
+Cohorts use recorded equipment and distinguish stamped target reps from
+unstamped logged reps. Metric evidence retains microplate precision. History
+checks actual activity rows for uniqueness and shows **Source workout
+unavailable** for ambiguous evidence.
 
-Local evidence: `npm run verify` 3,557 Node tests; `npm run preflight` 67/67
-required browser checks in 608.3 s (two bounded retries). The bodyweight browser
-check covers the shared 21-day window, exact workout link and Back focus,
-edit/delete refresh, light and 320/200% layout, no writes and no horizontal
-overflow inside the bodyweight view; `tests/bodyweight_strength.test.js`
-covers the rate/window intersection, both halves, one-offs, activation/plan/
-equipment changes, inferred finishes and sparse/error states.
+History list, detail and Strength chips share entry setup in `js/activities.js`.
+Escape, Android Back and the History header restore the corresponding origin.
+The History list and calendar can still open restored records by their exact
+slots. TI5 return focus follows workout identity through evidence reranking and
+Undo. The focused bodyweight and History Chromium checks cover these paths,
+including the restored collision and return without a write. Light and Studio
+dark screenshots were inspected at 390 px, plus 412 px Light and 320 px Studio
+dark at 200% text. G5 physical Android verification remains **NOT RUN**.
+Highest distributed versionCode is **1547**.
+
+Takeover verification passed 277 focused Node tests and full `npm run
+preflight` with 3,564 Node tests and 67 browser checks in 538.4 seconds.
+The first preflight exposed the Running evidence Back regression. Restoring
+its two-step History return passed the focused Running check and the full
+rerun. The settings navigation check passed on its single timeout retry.
+The Progress and History tap maps reported zero defects. An independent
+Chromium probe reopened the populated TI5 comparison offline and confirmed
+exact History, Escape return and unchanged storage.
 
 ## UX4 outcome
 

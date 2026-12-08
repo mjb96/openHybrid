@@ -137,6 +137,13 @@ try {
   const back = page.locator('#activitiesBack');
   check((await back.textContent()).trim() === '‹', 'the back control is not a chevron');
   check((await back.getAttribute('aria-label')) === 'Close history', 'the back control has no accessible name');
+  check(await back.evaluate((el) => el === document.activeElement
+    && document.getElementById('app-root')?.hasAttribute('inert')), 'Home opens the History list with focus and an inert background');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#activitiesScreen', { state: 'hidden' });
+  check(await page.locator('#homeQuickActions [data-action="open-activities"]').evaluate((el) => el === document.activeElement
+    && !document.getElementById('app-root')?.hasAttribute('inert')), 'Escape returns to the Home History action');
+  await openHistoryFromHome(page);
 
   await page.selectOption('#historySourceFilter', 'imported');
   await page.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 3);
@@ -200,7 +207,9 @@ try {
 
   // Repeat a stored strength workout: History closes, a blank one-off copy opens
   // in the cockpit, and the logged sets are not re-completed in the copy.
-  await page.click('#activitiesBack');
+  await page.keyboard.press('Escape');
+  check(await page.locator('#activitiesContent .activity-history-row:has-text("Treadmill")').evaluate((el) => el === document.activeElement
+    && document.getElementById('app-root')?.hasAttribute('inert')), 'Escape in a list detail focuses its exact History row and keeps History open');
   await page.fill('#historySearchInput', 'Imported Lower');
   await page.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 1);
   await page.click('#activitiesContent .activity-history-row:has-text("Imported Lower")');

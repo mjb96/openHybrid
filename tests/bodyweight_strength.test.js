@@ -7,6 +7,7 @@ import { buildBodyweightModel, weightRate } from '../js/metrics/bodyweight.js';
 import { buildBodyweightStrengthContext, isSmallBodyweightChange } from '../js/analytics/bodyweight-strength.js';
 import { comparableWeightedSet } from '../js/strength/e1rm.js';
 import { bodyweightStrengthHTML } from '../js/analytics/views/view-bodyweight.js';
+import { validateImport } from '../js/state/import-validate.js';
 
 const NOW = Date.parse('2026-11-19T12:00:00');
 const PROGRAM = {
@@ -164,6 +165,7 @@ test('an incompatible or unverifiable equipment profile is not joined', () => {
   for (const [key, value] of weeks) {
     if (['1', '2', '3'].includes(key)) value.equipmentProfileId = 'gym';
   }
+  weeks[0][1].equipmentProfileId = 'home';
   const state = stateWith(weeks);
   state.settings.activeEquipmentProfileId = null;
   const model = buildBodyweightModel(state, { now: NOW });
@@ -310,7 +312,7 @@ test('ambiguous activity sources are shown as unavailable, not linked', () => {
   assert.match(html, /Source workout unavailable/);
 });
 
-test('logged evidence loads use the existing one-decimal weight formatter', () => {
+test('logged evidence loads preserve metric precision and use the imperial formatter', () => {
   const state = stateWith(baseWeeks());
   const model = buildBodyweightModel(state, { now: NOW });
   const context = {
@@ -322,6 +324,101 @@ test('logged evidence loads use the existing one-decimal weight formatter', () =
     }],
   };
   const html = bodyweightStrengthHTML(context, model, { unit: 'kg' });
-  assert.match(html, /100\.3 kg × 5/);
-  assert.doesNotMatch(html, /100\.25 kg/);
+  assert.match(html, /100\.25 kg × 5/);
+  assert.match(bodyweightStrengthHTML(context, model, { unit: 'lb' }), /221 lb × 5/);
+});
+
+function benchComparison(state) {
+  const { rate } = buildBodyweightModel(state, { now: NOW });
+  return buildBodyweightStrengthContext(state, { rate, program: PROGRAM }).rows
+    .find((row) => row.exercise === 'Barbell Bench Press');
+}
+
+test('restored finish snapshots need real timestamps and positive whole set counts', () => {
+  const state = stateWith(baseWeeks().slice(0, 3));
+  for (const stored of Object.values(state.weeks)) stored.sessionStatus = {};
+  assert.equal(benchComparison(state)?.total, 3, 'valid saved snapshots qualify with no status');
+  for (const bad of [
+    { finishedAt: '5' }, { finishedAt: '2026-11-31T09:00:00Z' },
+    { finishedAt: '2026-11-02T24:00:00Z' }, { finishedAt: '2026-11-21T09:00:00Z' },
+    { plannedSets: true }, { completedSets: true }, { completedSets: [3] },
+    { completedSets: '3 sets' }, { completedSets: 1.25 }, { completedSets: 0 },
+    { completedSets: -1 }, { completedSets: Number.MAX_SAFE_INTEGER + 1 },
+  ]) {
+    const invalid = structuredClone(state);
+    Object.assign(invalid.weeks['1'].sessionSummary.mon, bad);
+    assert.equal(benchComparison(invalid), undefined, JSON.stringify(bad));
+  }
+  state.weeks['1'].sessionStatus.mon = 'in_progress';
+  assert.equal(benchComparison(state), undefined, 'the live status overrides a valid snapshot');
+});
+
+test('equipment compatibility follows recorded source workouts across settings changes', () => {
+  const state = stateWith(baseWeeks().slice(0, 3));
+  for (const stored of Object.values(state.weeks)) stored.equipmentProfileId = 'gym';
+  state.settings.activeEquipmentProfileId = 'home';
+  assert.equal(benchComparison(state)?.total, 3);
+  delete state.settings.activeEquipmentProfileId;
+  assert.equal(benchComparison(state)?.total, 3);
+  state.weeks['1'].equipmentProfileId = 'home';
+  assert.equal(benchComparison(state), undefined);
+  delete state.weeks['1'].equipmentProfileId;
+  assert.equal(benchComparison(state), undefined, 'an unknown profile cannot be attributed to Gym');
+  for (const stored of Object.values(state.weeks)) delete stored.equipmentProfileId;
+  assert.equal(benchComparison(state)?.total, 3, 'all-legacy canonical barbell evidence is still comparable');
+});
+
+function routineBenchWeeks() {
+  return ['2026-11-02', '2026-11-09', '2026-11-16'].map((date, index) => week({
+    key: String(index + 1), day: 'mon', date, lift: 'Bench Press', weight: 90,
+    oneOff: { sessionId: `str_${index}`, sessionKind: 'copy', sourceRoutineId: 'routine_a' },
+  }));
+}
+
+test('unstamped routine workouts compare by recorded reps in a distinct cohort', () => {
+  const state = stateWith(routineBenchWeeks());
+  state.weeks['1'].lifts.mon['Bench Press'] = sets(90, { tr: null });
+  state.weeks['2'].lifts.mon['Bench Press'] = sets(90, { reps: 3 });
+  state.weeks['3'].lifts.mon['Bench Press'] = sets(90, { reps: 3 });
+  assert.equal(benchComparison(state), undefined);
+  for (const stored of Object.values(state.weeks)) stored.lifts.mon['Bench Press'] = sets(90, { tr: null });
+  assert.equal(benchComparison(state)?.total, 3, 'three matching unstamped workouts qualify');
+  state.weeks['3'].lifts.mon['Bench Press'] = sets(90, { reps: 3, tr: null });
+  assert.equal(benchComparison(state), undefined);
+});
+
+test('same-day ordering applies across exercise cohorts and rejects malformed timestamps', () => {
+  const state = stateWith(routineBenchWeeks());
+  state.weeks['1'].startedAt = '2026-11-02T09:00:00+11:00';
+  const later = structuredClone(state.weeks['1']);
+  later.sessionId = 'str_later';
+  later.sourceRoutineId = 'routine_b';
+  later.startedAt = '2026-11-02T16:00:00+11:00';
+  state.weeks.later = later;
+  assert.equal(benchComparison(state), undefined, 'the latest workout from another routine consumes that date');
+  later.startedAt = '2026-11-02T08:00:00+11:00';
+  assert.equal(benchComparison(state)?.dates[0].activityId, 'strength:str_0');
+  for (const invalid of [true, [123], '5/2', '2026-11-31T08:00:00Z']) {
+    later.startedAt = invalid;
+    assert.equal(benchComparison(state), undefined, 'ambiguous timestamp excludes the date');
+  }
+});
+
+test('two real strength days sharing an ID within one restored week have no evidence link', () => {
+  const raw = stateWith(routineBenchWeeks());
+  raw.currentWeek = '1';
+  const first = raw.weeks['1'];
+  first.dates.wed = '2026-11-18';
+  first.lifts.wed = { Deadlift: sets(150) };
+  first.sessionStatus.wed = 'finished';
+  const restored = validateImport(raw);
+  assert.equal(restored.ok, true);
+  const { state } = restored;
+  const bench = benchComparison(state);
+  assert.equal(bench.dates[0].activityId, 'strength:str_0');
+  assert.equal(bench.dates[0].sourceAvailable, false);
+  const body = buildBodyweightModel(state, { now: NOW });
+  const html = bodyweightStrengthHTML({ rows: [bench] }, body);
+  assert.match(html, /2\/11 · 90 kg × 5 · Source workout unavailable/);
+  assert.doesNotMatch(html, /data-activity-id="strength:str_0"/);
 });

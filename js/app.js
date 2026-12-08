@@ -119,7 +119,7 @@ import {
   selectAutomaticBackupFolder, backupNow, turnOffAutomaticBackup,
 } from './settings.js';
 import { initAthleteProfile, renderAthleteProfile, handleProfileAction } from './athlete-profile.js';
-import { initActivities, openActivities, closeActivities, isActivitiesOpen, handleActivityAction } from './activities.js';
+import { initActivities, openActivities, closeActivities, isActivitiesOpen, handleActivityAction, requestActivitiesBack } from './activities.js';
 import { initCustomizeSheet } from './ui/customize-sheet.js';
 import { initGpsTracker, startTracking, pauseTracking, resumeTracking, stopTracking, cancelTracking, onWorkoutTabActivated } from './gps-tracker.js';
 import { renderRunMap } from './workout-map.js';
@@ -133,7 +133,7 @@ import { newRunSessionId, runDaySummary, upsertRunSession, findImportedRunSessio
 import { FASTING_ACTIONS, handleFastingClickAction } from './fasting/fasting-actions.js';
 import { initNotifications, requestNotificationPermission, requestRestAlertPermissions } from './notifications.js';
 import { buildProgramSessionChoices } from './workout/program-session-picker.js';
-import { buildActivityHistory } from './activities/model.js';
+import { buildActivityHistory, findUniqueActivity } from './activities/model.js';
 import {
   clearActiveOneOffSession, createOneOffStrengthSession, activeOneOffSession,
 } from './workout/one-off-session.js';
@@ -285,8 +285,10 @@ function restoreCoachingReturn() {
         const details = document.getElementById(id);
         if (details instanceof HTMLDetailsElement) details.open = true;
       }
-      const target = document.getElementById(context.focusId);
-      if (target instanceof HTMLElement && target.getClientRects().length) target.focus();
+      const target = [context.focusId, ...(context.fallbackIds || [])]
+        .map((id) => document.getElementById(id))
+        .find((element) => element instanceof HTMLElement && element.getClientRects().length);
+      target?.focus({ preventScroll: true });
       if (Number.isFinite(context.scrollY)) window.scrollTo(0, context.scrollY);
     }, 80);
   } else if (Number.isFinite(context.scrollY)) {
@@ -642,7 +644,8 @@ export function startBackdatedSession(dateISO) {
   const session = createOneOffStrengthSession(appState, { now: noon, title: 'Logged session' });
   setSelectedDay(session.day);
   saveStateToLocalStorage(true);
-  if (isActivitiesOpen()) closeActivities({ force: true });
+  if (isActivitiesOpen()) closeActivities({ force: true, restoreFocus: false });
+  _coachingReturn = null;
   closeProgramWorkoutPicker();
   launchActiveWorkoutCockpit();
 }
@@ -654,20 +657,21 @@ export function showCopyWorkouts() {
   const rows = buildActivityHistory(appState).filter((row) => row.kind === 'strength').slice(0, 20);
   if (title) title.textContent = 'Copy past workout';
   list.innerHTML = `<button class="program-workout-picker__back" data-action="show-program-workouts">← Choose workout</button>
-    ${rows.length ? rows.map((row) => `<button class="program-workout-choice" data-action="copy-past-workout" data-activity-id="${escapeHtml(row.id)}">
+    ${rows.length ? rows.map((row) => `<button class="program-workout-choice" data-action="copy-past-workout" data-activity-id="${escapeHtml(row.id)}" data-week="${escapeHtml(row.week)}" data-day="${escapeHtml(row.day)}">
       <span class="program-workout-choice__day">${escapeHtml(row.localDate ? new Date(`${row.localDate}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : 'Past')}</span>
       <span class="program-workout-choice__main"><strong>${escapeHtml(row.title)}</strong><span>${escapeHtml(row.subtitle || row.dateLabel)} · ${row.workingSets || 0} ${plural(row.workingSets || 0, 'set')}</span></span>
       <span class="program-workout-choice__chev" aria-hidden="true">›</span>
     </button>`).join('') : '<p class="program-workout-picker-empty">Complete a strength workout first, then it can be copied here.</p>'}`;
 }
 
-export function copyPastWorkout(activityId) {
+export function copyPastWorkout(activityId, slot) {
   // The copy can be launched from History's detail view or the workout picker;
   // History must be fully dismissed either way or it covers the cockpit.
-  if (isActivitiesOpen()) closeActivities({ force: true });
-  const row = buildActivityHistory(appState).find((item) => item.kind === 'strength' && item.id === activityId);
+  const row = findUniqueActivity(buildActivityHistory(appState), activityId, slot);
   const sourceWeek = row && appState.weeks?.[row.week];
-  if (!row || !sourceWeek) { showToast('That workout could not be found', true); return; }
+  if (row?.kind !== 'strength' || !sourceWeek) { showToast('That workout could not be found', true); return; }
+  if (isActivitiesOpen()) closeActivities({ force: true, restoreFocus: false });
+  _coachingReturn = null;
   const sourceTitle = row.title === 'Strength Workout' ? row.subtitle || 'Workout' : row.title;
   const session = createOneOffStrengthSession(appState, {
     kind: 'copy', title: `Copy of ${sourceTitle}`, sourceWeek, sourceDay: row.day,
@@ -683,7 +687,7 @@ export function copyPastWorkout(activityId) {
 // template, not a programme: it is appended to its own root array (never
 // customPrograms), writes no week slot, and leaves the active programme and all
 // logged history exactly where they are. History stays open behind the prompt.
-export async function saveActivityAsRoutine(activityId) {
+export async function saveActivityAsRoutine(activityId, slot) {
   const menu = document.getElementById('activityActionMenu');
   if (menu) menu.hidden = true;
   document.querySelector('[data-action="toggle-activity-menu"]')?.setAttribute('aria-expanded', 'false');
@@ -693,9 +697,9 @@ export async function saveActivityAsRoutine(activityId) {
     return;
   }
 
-  const row = buildActivityHistory(appState).find((item) => item.kind === 'strength' && item.id === activityId);
+  const row = findUniqueActivity(buildActivityHistory(appState), activityId, slot);
   const sourceWeek = row && appState.weeks?.[row.week];
-  if (!row || !sourceWeek) { showToast('That workout could not be found', true); return; }
+  if (row?.kind !== 'strength' || !sourceWeek) { showToast('That workout could not be found', true); return; }
 
   // Suggest the program day's real name ("Push A") rather than the generic
   // "Strength Workout" fallback, then let the athlete name it.
@@ -1816,6 +1820,7 @@ document.addEventListener('click', (e) => {
       _coachingReturn = {
         tab: activeTab,
         focusId: source.id || source.getAttribute('data-coaching-focus') || '',
+        fallbackIds: (source.getAttribute('data-coaching-fallback') || '').split(/\s+/).filter(Boolean),
         detailsIds,
         returnContext: source.closest('#blockReviewContainer')
           ? 'monthly-report'
@@ -1830,7 +1835,10 @@ document.addEventListener('click', (e) => {
     }
   }
 
-  if (handleActivityAction(action, target)) return;
+  if (handleActivityAction(action, target)) {
+    if (action === 'open-activity-detail' && !isActivitiesOpen()) _coachingReturn = null;
+    return;
+  }
 
   // Tab & Navigation
   if (action === 'switch-tab') {
@@ -1902,9 +1910,13 @@ document.addEventListener('click', (e) => {
   else if (action === 'start-empty-workout') startEmptyWorkout();
   else if (action === 'show-copy-workouts') showCopyWorkouts();
   else if (action === 'show-program-workouts') openProgramWorkoutPicker();
-  else if (action === 'copy-past-workout') copyPastWorkout(target.getAttribute('data-activity-id'));
+  else if (action === 'copy-past-workout') copyPastWorkout(target.getAttribute('data-activity-id'), {
+    week: target.getAttribute('data-week'), day: target.getAttribute('data-day'),
+  });
   else if (action === 'save-as-routine') {
-    saveActivityAsRoutine(target.getAttribute('data-activity-id')).catch((error) => {
+    saveActivityAsRoutine(target.getAttribute('data-activity-id'), {
+      week: target.getAttribute('data-week'), day: target.getAttribute('data-day'),
+    }).catch((error) => {
       console.warn('Save as routine failed:', error);
       showToast('That routine could not be saved', true);
     });
@@ -1933,7 +1945,7 @@ document.addEventListener('click', (e) => {
     if (activationId) openActivities({
       activationId,
       label: `${program?.name || 'Previous program'} history`,
-    });
+    }, target);
   }
   else if (action === 'open-builder') openBuilder(progId);
   else if (action === 'delete-program') executeDeleteProgram(progId);
@@ -2784,11 +2796,7 @@ if (typeof window !== 'undefined') {
     if (requestCloseTopModal()) return 'handled';
 
     // 0) Full-screen history/detail and session recap sit above everything.
-    if (isActivitiesOpen()) {
-      if (_coachingReturn) { closeActivities({ force: true }); restoreCoachingReturn(); }
-      else closeActivities();
-      return 'handled';
-    }
+    if (requestActivitiesBack()) return 'handled';
     if (isSessionRecapOpen()) { closeSessionRecap(); return 'handled'; }
 
     // 0b) Quick Start Activity tracker — back cancels the in-progress activity.

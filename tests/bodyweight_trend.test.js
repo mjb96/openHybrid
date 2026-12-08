@@ -173,3 +173,24 @@ test('the window edges are inclusive and one day outside is excluded', () => {
   assert.equal(rate.n, 6);
   assert.equal(rate.spanDays, 20);
 });
+
+test('the seven-day average uses the corrected, valid readings ending today', () => {
+  const bodyWeightLog = [
+    entry('2026-11-12', 300),
+    entry('2026-11-13', 86),
+    entry('2026-11-16', 89),
+    entry('2026-11-16', '85'),
+    entry('2026-11-16', true),
+    entry('2026-11-17', 700),
+    entry('2026-11-19', 84),
+    entry('2026-11-20', 400),
+  ];
+  const now = Date.parse('2026-11-19T00:15:00+11:00');
+  for (const rangeDays of [1, 30, 0]) {
+    const model = buildBodyweightModel({ bodyWeightLog }, { now, rangeDays, tz: 'Australia/Sydney' });
+    assert.equal(model.average7, 85);
+    assert.equal(model.latest.weight, 84);
+  }
+  const old = buildBodyweightModel({ bodyWeightLog: bodyWeightLog.slice(0, 1) }, { now, tz: 'Australia/Sydney' });
+  assert.equal(old.average7, null, 'an old latest value is not a seven-day average');
+});

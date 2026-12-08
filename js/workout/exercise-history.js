@@ -8,7 +8,8 @@
 // attributed only by its persisted local date and explicit catalogue aliases;
 // unknown custom exercises retain exact-name identity. Dates are never invented.
 // =============================================================================
-import { localDayKey } from '../dates.js';
+import { localDayKey, parseISOTimestamp } from '../dates.js';
+import { strengthActivityId } from '../activities/model.js';
 import { isValidWorkingSet } from '../set-utils.js';
 import { canonicalExerciseId, exerciseStatForName } from '../exercises/catalog.js';
 import { estimatedE1rmForSet, isE1rmExercise } from '../strength/e1rm.js';
@@ -26,11 +27,10 @@ function explicitSessionTimestamp(week, day) {
     week?.startedAt,
   ];
   for (const value of candidates) {
-    if (value == null || value === '') continue;
-    const numeric = Number(value);
-    if (Number.isFinite(numeric) && numeric > 0) return numeric;
-    const parsed = Date.parse(String(value));
-    if (Number.isFinite(parsed)) return parsed;
+    const numeric = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+    if (typeof numeric === 'number' && Number.isSafeInteger(numeric) && numeric > 0) return numeric;
+    const parsed = parseISOTimestamp(value);
+    if (parsed != null) return parsed;
   }
   return null;
 }
@@ -137,9 +137,7 @@ export function exercisePerformanceHistory(state, exerciseName, options = {}) {
         activationId: week.activationId || null,
         programId: week.programId || null,
         sessionId: week.sessionId || null,
-        activityId: week.sessionId
-          ? `strength:${week.sessionId}`
-          : `strength:${encodeURIComponent(weekKey)}:${day}`,
+        activityId: strengthActivityId(weekKey, day, week.sessionId),
         sessionTimestamp: explicitSessionTimestamp(week, day),
         workingSets,
         ...best,

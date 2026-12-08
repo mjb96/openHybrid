@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  activityDestinationForDate, buildActivityHistory, filterActivityHistory, searchActivityHistory,
+  activityDestinationForDate, buildActivityHistory, filterActivityHistory, findUniqueActivity, indexStrengthActivitySources, searchActivityHistory,
   strengthSessionTitle,
 } from '../js/activities/model.js';
 import {
@@ -81,6 +81,21 @@ test('a date with one activity opens it directly', () => {
   const single = activityDestinationForDate(onlyStrength, '2026-07-13');
   assert.equal(single.mode, 'detail');
   assert.equal(single.activity.kind, 'strength');
+});
+
+test('only an exact History slot can open a strength row with a colliding ID', () => {
+  const state = fixture();
+  const week = state.weeks['1'];
+  week.sessionId = 'legacy_collision';
+  week.lifts.wed = { Deadlift: [{ c: true, w: '120', r: '5' }] };
+  week.dates.wed = '2026-07-15';
+  const id = 'strength:legacy_collision';
+  const rows = buildActivityHistory(state);
+  assert.equal(findUniqueActivity(rows, id), null);
+  assert.equal(findUniqueActivity(rows, id, { week: '1', day: 'mon' })?.localDate, '2026-07-13');
+  assert.equal(findUniqueActivity(rows, id, { week: '1', day: 'wed' })?.localDate, '2026-07-15');
+  const sources = indexStrengthActivitySources(state, [{ activityId: id, weekKey: '1' }]);
+  assert.equal(sources.get(id), null);
 });
 
 test('multiple same-day activities stay as a chooser instead of picking arbitrarily', () => {

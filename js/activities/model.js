@@ -87,6 +87,51 @@ export function hasStrengthActivity(week, day) {
     .some((key) => stats[key] != null && String(stats[key]).trim() !== '');
 }
 
+export function strengthActivityId(weekKey, day, sessionId) {
+  return sessionId ? `strength:${sessionId}` : `strength:${encodeURIComponent(weekKey)}:${day}`;
+}
+
+function historyDays(week) {
+  return new Set([
+    ...DAY_ORDER,
+    ...Object.keys(week.lifts || {}),
+    ...Object.keys(week.runSessions || {}),
+    ...Object.keys(week.runs || {}),
+  ]);
+}
+
+/**
+ * Resolve the requested strength IDs to real History slots. A colliding ID can
+ * occur within one stored week, so inspect activity days only in relevant weeks.
+ * @param {any} state
+ * @param {Array<{activityId:string, weekKey:string}>} evidence
+ */
+export function indexStrengthActivitySources(state, evidence) {
+  const ids = new Set(evidence.map((entry) => entry.activityId));
+  const weekKeys = new Set(evidence.map((entry) => entry.weekKey));
+  /** @type {Map<string, {week:string, day:string}|null>} */
+  const sources = new Map();
+  for (const [weekKey, week] of Object.entries(state?.weeks || {})) {
+    if (!week || typeof week !== 'object') continue;
+    if (!weekKeys.has(weekKey) && !(week.sessionId && ids.has(strengthActivityId(weekKey, '', week.sessionId)))) continue;
+    for (const day of historyDays(week)) {
+      const id = strengthActivityId(weekKey, day, week.sessionId);
+      if (!ids.has(id) || !hasStrengthActivity(week, day)) continue;
+      sources.set(id, sources.has(id) ? null : { week: weekKey, day });
+    }
+  }
+  return sources;
+}
+
+/** An ID alone must name one activity. A History row can also supply its slot. */
+export function findUniqueActivity(rows, id, { week = null, day = null } = {}) {
+  if (!id) return null;
+  const matches = rows.filter((row) => row.id === id
+    && (week == null || row.week === week)
+    && (day == null || row.day === day));
+  return matches.length === 1 ? matches[0] : null;
+}
+
 function activityDateLabel(localDate) {
   if (!localDate) return 'Date unavailable';
   const parsed = new Date(`${localDate}T12:00:00`);
@@ -113,13 +158,7 @@ export function buildActivityHistory(state, options = {}) {
   let fallbackIndex = 0;
   for (const [weekKey, week] of Object.entries(state?.weeks || {})) {
     if (!week || typeof week !== 'object') continue;
-    const days = new Set([
-      ...DAY_ORDER,
-      ...Object.keys(week.lifts || {}),
-      ...Object.keys(week.runSessions || {}),
-      ...Object.keys(week.runs || {}),
-    ]);
-    for (const day of days) {
+    for (const day of historyDays(week)) {
       const localDate = week.dates?.[day] || null;
       const strengthActivity = hasStrengthActivity(week, day);
       const sessions = runSessionsForDay(week, day);
@@ -136,7 +175,7 @@ export function buildActivityHistory(state, options = {}) {
           || strengthSessionTitle(programTitle, blueprint, sessions.some(isRunWork))
           || 'Strength Workout';
         rows.push({
-          id: week.sessionId ? `strength:${week.sessionId}` : `strength:${encodeURIComponent(weekKey)}:${day}`,
+          id: strengthActivityId(weekKey, day, week.sessionId),
           kind: 'strength', week: weekKey, day, sessionId: week.sessionId || null,
           activationId: week.activationId || null,
           localDate, dateLabel: activityDateLabel(localDate),
