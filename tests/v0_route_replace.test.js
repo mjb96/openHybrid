@@ -15,6 +15,7 @@ import {
   getMapFromDB,
   getAllRoutes,
   getAllRouteRecords,
+  getRoutePreservationSnapshot,
   putRouteRecords,
   replaceRouteRecords,
   replaceRoutes,
@@ -172,6 +173,14 @@ test('a route transaction failure rolls back to the previous routes and keeps ph
   assert.deepEqual(await getMapFromDB(1, 'mon', { activationId: 'act_local', sessionId: 'run_old' }), [[7, 7], [8, 8]]);
   assert.deepEqual((await getAllRouteRecords()).map((entry) => entry.id), ['route:run_old']);
   await expectPhotoIntact('photo:2026-11-12');
+});
+
+test('the preservation snapshot reads rich records and raw legacy keys together', async () => {
+  await saveMapToDB(1, 'mon', [[1, 1], [2, 2]], { activationId: 'act_local', sessionId: 'run_local' });
+  await seedLegacyMap({ '2_tue': [[3, 3], [4, 4]] });
+  const snapshot = await getRoutePreservationSnapshot();
+  assert.deepEqual(snapshot.records.map((entry) => entry.id), ['route:run_local']);
+  assert.deepEqual(snapshot.legacyKeys, ['2_tue']);
 });
 
 test('an imported route cannot overwrite the migration bookkeeping row', async () => {

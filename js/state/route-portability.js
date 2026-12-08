@@ -13,7 +13,7 @@
 // Everything here is pure (no IndexedDB / DOM) so it is fully unit-tested. The
 // IndexedDB read/write lives in js/db.js.
 // =============================================================================
-import { makeRouteRecord } from './route-identity.js';
+import { makeRouteRecord, isReservedRouteId } from './route-identity.js';
 import { sanitizeGpsQuality } from '../gps/route-quality.js';
 
 export const EXPORT_FORMAT = 'openhybrid-export';
@@ -186,6 +186,11 @@ export function sanitizeRouteRecords(raw, limits = ROUTE_LIMITS) {
     const week = typeof value.week === 'number' ? String(value.week) : safeMeta(value.week);
     const day = safeMeta(value.day, 16);
     const clean = sanitizePoints(value.coordinates, limits);
+    if (id && isReservedRouteId(id)) {
+      dropped++;
+      addRouteIssue(issues, { kind: 'route', id: id.slice(0, 128), reason: 'Reserved GPS route id' });
+      continue;
+    }
     if (!id || seen.has(id) || !week || !/^\d+$/.test(week) || !day || !/^[A-Za-z0-9]+$/.test(day) || !clean.points) {
       dropped++;
       addRouteIssue(issues, { kind: 'route', id: routeIssueId(value, index), reason: 'Invalid or duplicate GPS route record' });
@@ -254,6 +259,12 @@ export function isUnsupportedExportVersion(parsed) {
 export function wrapExport(state, routePayload = {}, meta = {}) {
   const { routeRecords } = sanitizeRouteRecords(Array.isArray(routePayload) ? routePayload : []);
   const { routes } = sanitizeRoutes(Array.isArray(routePayload) ? {} : routePayload);
+  const recordCount = routeRecords.length;
+  const routeCount = Object.keys(routes).length;
+  // This marker is the envelope's proof that the exporter read the complete
+  // route store. Without it, an empty v4 envelope is indistinguishable from a
+  // historical state-only snapshot and must never authorise route deletion.
+  const source = recordCount > 0 || routeCount === 0 ? 'records' : 'routes';
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
@@ -263,6 +274,11 @@ export function wrapExport(state, routePayload = {}, meta = {}) {
     state,
     routeRecords,
     routes,
+    routeCoverage: {
+      complete: true,
+      source,
+      count: source === 'records' ? recordCount : routeCount,
+    },
   };
 }
 
@@ -293,40 +309,60 @@ export function parseImport(parsed) {
     const legacyRoutes = sanitizeRoutes(parsed.routes);
     const records = sanitizeRouteRecords(parsed.routeRecords);
     const routeDropCount = legacyRoutes.dropped + records.dropped;
-    // A v3/v4 envelope's rich records are complete. A route map is complete when
-    // that is the payload the importer will actually use (v2, or a v4 file with
-    // no rich records). Anything else — a legacy state, a missing field, or any
-    // repair — cannot prove the old GPS scope and must never authorise deletion.
+    // Destructive GPS scope needs ALL of: a supported version, the fields that
+    // version requires, exactly one non-empty payload, a complete coverage
+    // marker whose count matches, and zero repairs. Historical state-only copies
+    // were wrapped as empty v4 envelopes without this marker and therefore stay
+    // in the preserve-routes path.
     const formatVersion = Number.isInteger(parsed.version) ? parsed.version : 0;
     const hasRouteRecords = Object.hasOwn(parsed, 'routeRecords');
     const hasRoutes = Object.hasOwn(parsed, 'routes');
-    const richField = formatVersion >= 3 && hasRouteRecords && Array.isArray(parsed.routeRecords);
+    const richField = (formatVersion === 3 || formatVersion === 4)
+      && hasRouteRecords && Array.isArray(parsed.routeRecords);
     const mapField = hasRoutes && parsed.routes && typeof parsed.routes === 'object' && !Array.isArray(parsed.routes);
     const recordCount = records.routeRecords.length;
     const mapCount = Object.keys(legacyRoutes.routes).length;
-    const source = recordCount > 0 ? 'records'
-      : mapCount > 0 ? 'routes'
-        : formatVersion === 2 && mapField ? 'routes'
-          : formatVersion >= 3 && richField ? 'records'
-            : 'none';
-    const covered = source === 'records' ? richField : source === 'routes' ? mapField : false;
-    /** @type {{ verified: boolean, source: 'records'|'routes'|'none', count: number, reason: string }} */
-    let routeScope;
-    if (routeDropCount === 0 && covered) {
-      routeScope = {
-        verified: true,
-        source,
-        count: source === 'records' ? recordCount : mapCount,
-        reason: source === 'records' ? 'rich-records' : 'legacy-route-map',
-      };
-    } else {
-      routeScope = {
-        verified: false,
-        source: 'none',
-        count: 0,
-        reason: routeDropCount ? 'route-repairs' : 'unsupported-route-scope',
-      };
+    const supportedVersion = formatVersion === 2 || formatVersion === 3 || formatVersion === 4;
+    const coverage = parsed.routeCoverage;
+    const coverageShape = !!coverage && typeof coverage === 'object' && !Array.isArray(coverage)
+      && coverage.complete === true
+      && (coverage.source === 'records' || coverage.source === 'routes')
+      && Number.isInteger(coverage.count) && coverage.count >= 0;
+    const ambiguous = recordCount > 0 && mapCount > 0;
+    let shapeOk = false;
+    /** @type {'records'|'routes'|'none'} */
+    let expectedSource = 'none';
+    if (formatVersion === 2) {
+      // v2 is a legacy week/day map only.
+      shapeOk = mapField && recordCount === 0;
+      expectedSource = 'routes';
+    } else if (formatVersion === 3) {
+      // v3 is rich records only.
+      shapeOk = richField && mapCount === 0;
+      expectedSource = 'records';
+    } else if (formatVersion === 4) {
+      // v4 always carries both fields; exactly one may be populated.
+      shapeOk = richField && mapField;
+      expectedSource = recordCount > 0 ? 'records' : mapCount > 0 ? 'routes' : 'records';
     }
+    const coverageMatches = coverageShape && coverage.source === expectedSource
+      && coverage.count === (coverage.source === 'records' ? recordCount : mapCount);
+    let reason = '';
+    if (routeDropCount) reason = 'route-repairs';
+    else if (!supportedVersion) reason = 'unsupported-version';
+    else if (!coverageShape) reason = 'missing-coverage';
+    else if (ambiguous) reason = 'ambiguous-payload';
+    else if (!shapeOk) reason = 'incomplete-payload';
+    else if (!coverageMatches) reason = 'coverage-mismatch';
+    /** @type {{ verified: boolean, source: 'records'|'routes'|'none', count: number, reason: string }} */
+    const routeScope = reason
+      ? { verified: false, source: 'none', count: 0, reason }
+      : {
+          verified: true,
+          source: expectedSource,
+          count: expectedSource === 'records' ? recordCount : mapCount,
+          reason: expectedSource === 'records' ? 'rich-records' : 'legacy-route-map',
+        };
     return {
       state: parsed.state,
       routeRecords: records.routeRecords,

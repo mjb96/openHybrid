@@ -102,9 +102,13 @@ function routeScopeHint() {
       ? `${_routeCount} GPS route${_routeCount === 1 ? '' : 's'} in this file replace the routes on this device.`
       : 'This file confirms no GPS routes; routes on this device will be cleared for the replacement.';
   }
-  return _routeScope.reason === 'route-repairs'
-    ? 'GPS routes on this device will be kept because this file\'s route data needs repair.'
-    : 'GPS routes on this device will be kept because this file does not confirm its GPS scope.';
+  if (_routeScope.reason === 'route-repairs') {
+    return 'GPS routes on this device will be kept because this file\'s route data needs repair.';
+  }
+  if (_routeScope.reason === 'legacy-state') {
+    return 'This copy is training state only; GPS routes on this device will be kept.';
+  }
+  return 'GPS routes on this device will be kept because this file does not prove a complete GPS scope. Use Merge to keep both.';
 }
 
 function chooseMode(mode) {

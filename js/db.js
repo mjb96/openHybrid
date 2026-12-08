@@ -17,8 +17,10 @@
 // route written after the migration is activation-isolated.
 // =============================================================================
 import {
-  makeRouteRecord, legacyRecordsFromMap, slotKey, parseLegacyKey,
+  makeRouteRecord, legacyRecordsFromMap, slotKey, parseLegacyKey, MIGRATION_META_KEY,
 } from './state/route-identity.js';
+
+export { MIGRATION_META_KEY };
 
 const DB_NAME = 'HybridTrainingDB';
 const DB_VERSION = 3;
@@ -28,9 +30,6 @@ const SLOT_INDEX = 'by_slot';
 // v3: progress-photo blobs. Blobs never enter appState/localStorage; state holds
 // metadata only (AGENTS.md), and deleting a record deletes its blob.
 export const PHOTOS_STORE = 'photos';
-
-// Surfaced so callers/diagnostics can tell a genuine failure from an empty DB.
-export const MIGRATION_META_KEY = '__migration_v2__';
 
 // Route mutations are serialised. A Replace is a read/delete/write decision and
 // must not interleave with a GPS save that started against the old data; the
@@ -344,6 +343,58 @@ export async function getAllRouteRecords() {
       // change, evicted connection) — without this the backup hangs forever.
       tx.onabort = () => fail(new Error('The GPS route read was aborted.'));
       tx.onerror = () => fail(new Error('The GPS route read failed.'));
+    } catch (error) { fail(error); }
+  });
+}
+
+// Read the route store and raw legacy keys as one snapshot. Used before a
+// Replace that cannot prove GPS coverage, so preserved routes can be checked
+// against the imported run attribution. Rejects on any read failure: the caller
+// must fail closed rather than assume there is nothing to misattribute.
+export async function getRoutePreservationSnapshot() {
+  if (typeof indexedDB === 'undefined') return { records: [], legacyKeys: [] };
+  let db;
+  try { db = await openDB(); }
+  catch { throw new Error('GPS routes could not be read.'); }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      closeQuietly(db);
+      reject(error instanceof Error ? error : new Error('GPS routes could not be read.'));
+    };
+    try {
+      const stores = [ROUTES_STORE];
+      const hasLegacy = db.objectStoreNames.contains(STORE_NAME);
+      if (hasLegacy) stores.push(STORE_NAME);
+      const tx = db.transaction(stores, 'readonly');
+      /** @type {any[]} */
+      const records = [];
+      /** @type {string[]} */
+      let legacyKeys = [];
+      const routeReq = tx.objectStore(ROUTES_STORE).openCursor();
+      routeReq.onsuccess = () => {
+        const cursor = routeReq.result;
+        if (!cursor) return;
+        const record = cursor.value;
+        if (record && record.id !== MIGRATION_META_KEY) records.push(record);
+        cursor.continue();
+      };
+      routeReq.onerror = () => fail(new Error('GPS routes could not be read.'));
+      if (hasLegacy) {
+        const keyReq = tx.objectStore(STORE_NAME).getAllKeys();
+        keyReq.onsuccess = () => { legacyKeys = Array.isArray(keyReq.result) ? keyReq.result.map(String) : []; };
+        keyReq.onerror = () => fail(new Error('Legacy GPS routes could not be read.'));
+      }
+      tx.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        closeQuietly(db);
+        resolve({ records, legacyKeys });
+      };
+      tx.onerror = () => fail(new Error('GPS routes could not be read.'));
+      tx.onabort = () => fail(new Error('The GPS route read was aborted.'));
     } catch (error) { fail(error); }
   });
 }

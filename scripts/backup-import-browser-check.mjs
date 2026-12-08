@@ -67,13 +67,26 @@ const browser = await chromium.launch({ headless: true, executablePath });
 const failures = [];
 const ok = (condition, label) => { if (condition) console.log(`  ok · ${label}`); else { failures.push(label); console.error(`FAIL: ${label}`); } };
 
-async function newPage(state, { width = 390, theme = 'dark' } = {}) {
+async function newPage(state, { width = 390, theme = 'dark', mirror = null } = {}) {
   const context = await createBrowserContext(browser, { viewport: { width, height: 844 }, colorScheme: theme, timezoneId: 'Australia/Sydney', acceptDownloads: true });
   await context.addInitScript(([key, value]) => {
     if (sessionStorage.getItem('importCheckSeeded')) return;
     localStorage.setItem(key, value);
     sessionStorage.setItem('importCheckSeeded', '1');
   }, [STORAGE_KEY, JSON.stringify(state)]);
+  if (mirror) {
+    await context.addInitScript((mode) => {
+      const reply = (id, payload) => queueMicrotask(() => {
+        window.__openhybridStateMirrorCB?.[id]?.(JSON.stringify(payload));
+      });
+      window.HybridStateMirrorBridge = {
+        read(id) { reply(id, { status: 'empty' }); },
+        write(json, id) { void json; reply(id, mode === 'error' ? { status: 'error', message: 'disk full' } : { status: 'saved' }); },
+        clear(id) { reply(id, { status: 'cleared' }); },
+        status(id) { reply(id, { status: 'ok' }); },
+      };
+    }, mirror);
+  }
   await context.addInitScript(pinClock, Date.parse('2026-11-30T09:00:00+11:00'));
   const page = await context.newPage();
   const errors = [];
@@ -114,18 +127,31 @@ const v0ImportedState = () => ({
     { id: 'photo:2026-11-03', date: '2026-11-03', note: 'Foreign other date', width: 100, height: 100, bytes: 10, updatedAt: 999 },
   ],
 });
-const v0Backup = (overrides = {}) => ({
-  format: 'openhybrid-export',
-  version: 4,
-  schemaVersion: 18,
-  state: v0ImportedState(),
-  routeRecords: [
+const v0Backup = (overrides = {}) => {
+  const routeRecords = overrides.routeRecords || [
     { id: 'route:run_a', sessionId: 'run_a', activationId: 'act_imported', week: '1', day: 'mon', startTs: 100, coordinates: [[10, 10], [11, 11]] },
     { id: 'route:run_b', sessionId: 'run_b', activationId: 'act_imported', week: '1', day: 'mon', startTs: 200, coordinates: [[12, 12], [13, 13]] },
-  ],
-  routes: {},
-  ...overrides,
-});
+  ];
+  const routes = overrides.routes || {};
+  const recordCount = routeRecords.length;
+  const mapCount = Object.keys(routes).length;
+  const source = recordCount > 0 || mapCount === 0 ? 'records' : 'routes';
+  return {
+    format: 'openhybrid-export',
+    version: 4,
+    schemaVersion: 18,
+    state: overrides.state || v0ImportedState(),
+    routeRecords,
+    routes,
+    routeCoverage: { complete: true, source, count: source === 'records' ? recordCount : mapCount },
+    ...overrides,
+  };
+};
+const withoutCoverage = (backup) => {
+  const copy = { ...backup };
+  delete copy.routeCoverage;
+  return copy;
+};
 const v0LocalRoutes = () => [
   { week: '1', day: 'mon', coordinates: [[1, 1], [2, 2]], activationId: 'act_local', sessionId: 'run_local', startTs: 10 },
 ];
@@ -571,6 +597,158 @@ try {
     await context.close();
   }
 
+  // ── 5h. Historical empty v4 without a coverage marker preserves routes ───
+  {
+    const { context, page } = await newPage(v0LocalState());
+    const photos = localPhotoMetadata();
+    const seeded = await seedLocalMedia(page, {
+      photos: [{ id: photos[0].id, color: '#0f766e' }],
+      routes: v0LocalRoutes(),
+    });
+    const historical = withoutCoverage(v0Backup({ routeRecords: [], routes: {} }));
+    await openReplaceSheet(page, historical);
+    const copy = await page.locator('#importSheetBody').innerText();
+    ok(/does not prove a complete GPS scope/.test(copy),
+      'a historical empty v4 is not treated as verified zero');
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const outcome = await page.locator('#importSheet').innerText();
+    ok(/does not confirm its GPS scope/.test(outcome),
+      'a historical empty v4 result keeps the existing routes');
+    ok((await readStored(page)).settings.name === 'Imported V0 Athlete',
+      'a historical empty v4 still imports its training');
+    const media = await readLocalMedia(page, [photos[0].id]);
+    ok(media.records.map((record) => record.id).join(',') === 'route:run_local',
+      'a historical empty v4 never deletes the local route');
+    ok(media.photos[photos[0].id]?.join(',') === seeded[photos[0].id].join(','),
+      'a historical empty v4 never deletes the local photo');
+    await context.close();
+  }
+
+  // ── 5i. Weak legacy-run attribution blocks Replace before mutation ────────
+  {
+    const { context, page } = await newPage(v0LocalState());
+    const photos = localPhotoMetadata();
+    const seeded = await seedLocalMedia(page, {
+      photos: [{ id: photos[0].id, color: '#0f766e' }],
+      routes: [{ week: '1', day: 'mon', coordinates: [[1, 1], [2, 2]], activationId: 'act_imported', sessionId: 'run_local', startTs: 10 }],
+    });
+    const weakState = v0ImportedState();
+    weakState.weeks['1'].runs = { mon: { dist: '5', time: '25:00' } };
+    const backup = withoutCoverage(v0Backup({ routeRecords: [], routes: {}, state: weakState }));
+    const before = JSON.stringify(await readStored(page));
+    await openReplaceSheet(page, backup);
+    await page.click('#importSheetPrimary');
+    await page.waitForFunction(() => /stopped before changing/i.test(document.getElementById('sysToast')?.innerText || ''));
+    ok(JSON.stringify(await readStored(page)) === before,
+      'weak legacy-run attribution blocks with no state write');
+    ok(await page.locator('#importSheet.active').count() === 0,
+      'the blocked weak-attribution sheet closes');
+    const media = await readLocalMedia(page, [photos[0].id]);
+    ok(media.records.map((record) => record.id).join(',') === 'route:run_local',
+      'weak legacy-run attribution leaves the route untouched');
+    ok(media.photos[photos[0].id]?.join(',') === seeded[photos[0].id].join(','),
+      'weak legacy-run attribution leaves the photo untouched');
+    await context.close();
+  }
+
+  // ── 5j. Exact session-linked runs never use weak slot fallback ────────────
+  {
+    const { context, page } = await newPage(v0LocalState());
+    const photos = localPhotoMetadata();
+    const seeded = await seedLocalMedia(page, {
+      photos: [{ id: photos[0].id, color: '#0f766e' }],
+      routes: [{ week: '1', day: 'mon', coordinates: [[1, 1], [2, 2]], activationId: 'act_imported', sessionId: 'run_local', startTs: 10 }],
+    });
+    const modernState = v0ImportedState();
+    modernState.weeks['1'].runSessions = { mon: [{ sessionId: 'run_new', dist: '5', time: '25:00' }] };
+    const backup = withoutCoverage(v0Backup({ routeRecords: [], routes: {}, state: modernState }));
+    await openReplaceSheet(page, backup);
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    ok(/does not confirm its GPS scope/.test(await page.locator('#importSheet').innerText()),
+      'an exact-session file still preserves unrelated routes');
+    ok((await readStored(page)).settings.name === 'Imported V0 Athlete',
+      'an exact-session Replace still imports training');
+    const media = await readLocalMedia(page, [photos[0].id]);
+    ok(media.records.map((record) => record.id).join(',') === 'route:run_local',
+      'an exact-session Replace leaves the unrelated route untouched');
+    ok(media.photos[photos[0].id]?.join(',') === seeded[photos[0].id].join(','),
+      'an exact-session Replace leaves the local photo untouched');
+    await context.close();
+  }
+
+  // ── 5k. Stale confirmation after a concurrent photo/state change ──────────
+  {
+    const { context, page } = await newPage(v0LocalState());
+    const photos = localPhotoMetadata();
+    const seeded = await seedLocalMedia(page, {
+      photos: [{ id: photos[0].id, color: '#0f766e' }],
+      routes: v0LocalRoutes(),
+    });
+    const before = JSON.stringify(await readStored(page));
+    await openReplaceSheet(page, v0Backup());
+    await page.evaluate(async () => {
+      const { appState } = await import('/js/state.js');
+      appState.progressPhotos = [...(Array.isArray(appState.progressPhotos) ? appState.progressPhotos : []), {
+        id: 'photo:2026-12-01', date: '2026-12-01', note: 'Concurrent change',
+        width: 1, height: 1, bytes: 1, updatedAt: 1,
+      }];
+    });
+    await page.click('#importSheetPrimary');
+    await page.waitForFunction(() => /data changed while preparing/i.test(document.getElementById('sysToast')?.innerText || ''));
+    ok(JSON.stringify(await readStored(page)) === before,
+      'a stale confirmation writes no state');
+    const media = await readLocalMedia(page, [photos[0].id]);
+    ok(media.records.map((record) => record.id).join(',') === 'route:run_local',
+      'a stale confirmation leaves the route untouched');
+    ok(media.photos[photos[0].id]?.join(',') === seeded[photos[0].id].join(','),
+      'a stale confirmation leaves the photo untouched');
+    await context.close();
+  }
+
+  // ── 5l. An applicable Android mirror failure is reported as partial ──────
+  {
+    const { context, page } = await newPage(v0LocalState(), { mirror: 'error' });
+    const photos = localPhotoMetadata();
+    await seedLocalMedia(page, {
+      photos: [{ id: photos[0].id, color: '#0f766e' }],
+      routes: v0LocalRoutes(),
+    });
+    await openReplaceSheet(page, v0Backup());
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const outcome = await page.locator('#importSheet').innerText();
+    ok(/Android recovery copy could not be confirmed/.test(outcome),
+      'an applicable Android mirror failure is reported as a partial outcome');
+    ok((await readStored(page)).settings.name === 'Imported V0 Athlete',
+      'training still commits when the Android mirror fails');
+    await context.close();
+  }
+
+  // ── 5m. GPS activity starting during preparation stops the Replace ───────
+  {
+    const { context, page } = await newPage(v0LocalState());
+    const photos = localPhotoMetadata();
+    await seedLocalMedia(page, {
+      photos: [{ id: photos[0].id, color: '#0f766e' }],
+      routes: v0LocalRoutes(),
+    });
+    const before = JSON.stringify(await readStored(page));
+    await openReplaceSheet(page, v0Backup());
+    await page.evaluate((key) => {
+      setTimeout(() => localStorage.setItem(key, JSON.stringify({ sessionId: 'live' })), 0);
+    }, `${STORAGE_KEY}_active_gps_session`);
+    await page.click('#importSheetPrimary');
+    await page.waitForFunction(() => /active GPS recording/i.test(document.getElementById('sysToast')?.innerText || ''));
+    ok(JSON.stringify(await readStored(page)) === before,
+      'GPS activity during preparation blocks with no state write');
+    const media = await readLocalMedia(page, [photos[0].id]);
+    ok(media.records.map((record) => record.id).join(',') === 'route:run_local',
+      'GPS activity during preparation leaves the route untouched');
+    await context.close();
+  }
+
   // ── 6. Corrupt JSON is refused with a message and no sheet ────────────────
   {
     const { context, page } = await newPage(localState());
@@ -640,4 +818,4 @@ if (failures.length) {
   for (const failure of failures) console.error(`  - ${failure}`);
   process.exit(1);
 }
-console.log('\nbackup-import-browser-check: PASS — preview, merge, replace, snapshot, refusal and layout.');
+console.log('\nbackup-import-browser-check: PASS — preview, merge, replace, photo/route preservation, safety fences and layout.');

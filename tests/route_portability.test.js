@@ -13,6 +13,7 @@ import {
   wrapExport, parseImport, sanitizeRoutes, sanitizeRouteRecords,
   isUnsupportedExportVersion, EXPORT_FORMAT, EXPORT_VERSION, ROUTE_LIMITS,
 } from '../js/state/route-portability.js';
+import { MIGRATION_META_KEY } from '../js/state/route-identity.js';
 
 const sampleState = () => ({ currentWeek: '3', weeks: { 1: { lifts: {} }, 3: { runs: {} } } });
 const sampleRoutes = () => ({
@@ -257,7 +258,19 @@ test('an empty weeks map is still an openHybrid state', () => {
   assert.equal(parsed.meta.schemaVersion, null);
 });
 
-test('route scope is verified only when the envelope proves coverage', () => {
+test('wrapExport records an explicit complete coverage marker', () => {
+  assert.deepEqual(wrapExport(sampleState(), []).routeCoverage, {
+    complete: true, source: 'records', count: 0,
+  });
+  assert.deepEqual(wrapExport(sampleState(), sampleRecords()).routeCoverage, {
+    complete: true, source: 'records', count: 2,
+  });
+  assert.deepEqual(wrapExport(sampleState(), sampleRoutes()).routeCoverage, {
+    complete: true, source: 'routes', count: 2,
+  });
+});
+
+test('route scope is verified only with a supported version, required fields and a matching marker', () => {
   const emptyV4 = parseImport(wrapExport(sampleState(), []));
   assert.deepEqual(emptyV4.routeScope, {
     verified: true, source: 'records', count: 0, reason: 'rich-records',
@@ -268,46 +281,97 @@ test('route scope is verified only when the envelope proves coverage', () => {
     verified: true, source: 'records', count: 2, reason: 'rich-records',
   });
 
+  // A v4 map-only export follows the payload that is actually written.
+  const mapV4 = parseImport(wrapExport(sampleState(), sampleRoutes()));
+  assert.deepEqual(mapV4.routeScope, {
+    verified: true, source: 'routes', count: 2, reason: 'legacy-route-map',
+  });
+
   const richV3 = parseImport({
-    format: EXPORT_FORMAT, version: 3, state: sampleState(), routeRecords: sampleRecords(),
+    format: EXPORT_FORMAT,
+    version: 3,
+    state: sampleState(),
+    routeRecords: sampleRecords(),
+    routeCoverage: { complete: true, source: 'records', count: 2 },
   });
   assert.equal(richV3.routeScope.verified, true);
   assert.equal(richV3.routeScope.count, 2);
 
   const emptyV2 = parseImport({
-    format: EXPORT_FORMAT, version: 2, state: sampleState(), routes: {},
+    format: EXPORT_FORMAT,
+    version: 2,
+    state: sampleState(),
+    routes: {},
+    routeCoverage: { complete: true, source: 'routes', count: 0 },
   });
   assert.deepEqual(emptyV2.routeScope, {
     verified: true, source: 'routes', count: 0, reason: 'legacy-route-map',
   });
 
   const mapV2 = parseImport({
-    format: EXPORT_FORMAT, version: 2, state: sampleState(), routes: sampleRoutes(),
+    format: EXPORT_FORMAT,
+    version: 2,
+    state: sampleState(),
+    routes: sampleRoutes(),
+    routeCoverage: { complete: true, source: 'routes', count: 2 },
   });
   assert.deepEqual(mapV2.routeScope, {
     verified: true, source: 'routes', count: 2, reason: 'legacy-route-map',
   });
-
-  // `wrapExport` can carry a legacy map in a v4 envelope. The importer uses
-  // that map when there are no rich records, so the scope follows the payload
-  // that will actually be written.
-  const mapV4 = parseImport(wrapExport(sampleState(), sampleRoutes()));
-  assert.deepEqual(mapV4.routeScope, {
-    verified: true, source: 'routes', count: 2, reason: 'legacy-route-map',
-  });
 });
 
-test('missing, legacy or repaired route payloads never prove GPS coverage', () => {
+test('historical, missing, ambiguous or repaired payloads never prove GPS coverage', () => {
   const legacy = parseImport(sampleState());
   assert.deepEqual(legacy.routeScope, {
     verified: false, source: 'none', count: 0, reason: 'legacy-state',
   });
 
-  const missingRecords = parseImport({
-    format: EXPORT_FORMAT, version: 4, state: sampleState(), routes: {},
+  // The old state-only snapshot was wrapped as an empty v4 envelope.
+  const historicalEmpty = parseImport({
+    format: EXPORT_FORMAT, version: 4, state: sampleState(), routeRecords: [], routes: {},
   });
-  assert.equal(missingRecords.routeScope.verified, false);
-  assert.equal(missingRecords.routeScope.reason, 'unsupported-route-scope');
+  assert.equal(historicalEmpty.routeScope.verified, false);
+  assert.equal(historicalEmpty.routeScope.reason, 'missing-coverage');
+
+  // A non-empty payload without the marker is still not allowed to delete.
+  const historicalRich = parseImport({
+    format: EXPORT_FORMAT, version: 4, state: sampleState(), routeRecords: sampleRecords(), routes: {},
+  });
+  assert.equal(historicalRich.routeScope.verified, false);
+  assert.equal(historicalRich.routeScope.reason, 'missing-coverage');
+
+  const missingField = parseImport({
+    format: EXPORT_FORMAT,
+    version: 4,
+    state: sampleState(),
+    routeRecords: sampleRecords(),
+    routeCoverage: { complete: true, source: 'records', count: 2 },
+  });
+  assert.equal(missingField.routeScope.verified, false);
+  assert.equal(missingField.routeScope.reason, 'incomplete-payload');
+
+  const countMismatch = parseImport({
+    format: EXPORT_FORMAT,
+    version: 4,
+    state: sampleState(),
+    routeRecords: sampleRecords(),
+    routes: {},
+    routeCoverage: { complete: true, source: 'records', count: 1 },
+  });
+  assert.equal(countMismatch.routeScope.verified, false);
+  assert.equal(countMismatch.routeScope.reason, 'coverage-mismatch');
+
+  // Both rich records and a legacy map cannot be one unambiguous scope.
+  const mixed = parseImport({
+    format: EXPORT_FORMAT,
+    version: 4,
+    state: sampleState(),
+    routeRecords: sampleRecords(),
+    routes: sampleRoutes(),
+    routeCoverage: { complete: true, source: 'records', count: 2 },
+  });
+  assert.equal(mixed.routeScope.verified, false);
+  assert.equal(mixed.routeScope.reason, 'ambiguous-payload');
 
   const repaired = parseImport({
     format: EXPORT_FORMAT,
@@ -317,19 +381,42 @@ test('missing, legacy or repaired route payloads never prove GPS coverage', () =
       { id: 'route:bad', sessionId: 'wrong', week: '1', day: 'mon', coordinates: [[1, 2], [3, 4]] },
     ],
     routes: {},
+    routeCoverage: { complete: true, source: 'records', count: 1 },
   });
   assert.equal(repaired.routeScope.verified, false);
   assert.equal(repaired.routeScope.reason, 'route-repairs');
 
-  // A clean rich list cannot authorise deletion when the same envelope also
-  // carries invalid legacy tracks: the payload as a whole is ambiguous.
-  const mixed = parseImport({
+  const unsupported = parseImport({
+    format: EXPORT_FORMAT,
+    version: 1,
+    state: sampleState(),
+    routeRecords: sampleRecords(),
+    routes: {},
+    routeCoverage: { complete: true, source: 'records', count: 2 },
+  });
+  assert.equal(unsupported.routeScope.verified, false);
+  assert.equal(unsupported.routeScope.reason, 'unsupported-version');
+});
+
+test('reserved migration ids are dropped before they can establish coverage', () => {
+  const reserved = sanitizeRouteRecords([{
+    id: MIGRATION_META_KEY, week: '1', day: 'mon', coordinates: [[1, 2], [3, 4]],
+  }]);
+  assert.deepEqual(reserved.routeRecords, []);
+  assert.equal(reserved.dropped, 1);
+  assert.match(reserved.issues[0].reason, /reserved/i);
+
+  const parsed = parseImport({
     format: EXPORT_FORMAT,
     version: 4,
     state: sampleState(),
-    routeRecords: sampleRecords(),
-    routes: { 'invalid key': [[1, 2], [3, 4]] },
+    routeRecords: [{
+      id: MIGRATION_META_KEY, week: '1', day: 'mon', coordinates: [[1, 2], [3, 4]],
+    }],
+    routes: {},
+    routeCoverage: { complete: true, source: 'records', count: 1 },
   });
-  assert.equal(mixed.routeScope.verified, false);
-  assert.equal(mixed.routeScope.reason, 'route-repairs');
+  assert.equal(parsed.routeScope.verified, false);
+  assert.equal(parsed.routeScope.reason, 'route-repairs');
+  assert.equal(parsed.routeDropCount, 1);
 });

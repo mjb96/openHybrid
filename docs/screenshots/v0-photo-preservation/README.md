@@ -18,11 +18,20 @@ Baseline probe result: `localPhoto10: missing`, `localPhoto17: missing`, `foreig
 | [replace-light-390.png](replace-light-390.png) | Replace confirmation states that local photos stay and that the file's two verified GPS routes replace the device routes. |
 | [replace-dark-390.png](replace-dark-390.png) | The same confirmation in Studio dark. |
 | [replace-light-320-200.png](replace-light-320-200.png) | 320 px at 200% text. The photo and GPS consequences remain visible; the sheet and controls stay inside the viewport. |
+| [replace-unverified-light-390.png](replace-unverified-light-390.png) | A historical empty v4 envelope without the coverage marker is not treated as a verified zero; the sheet says existing GPS routes will be kept and points to Merge. |
 | [result-light-390.png](result-light-390.png) | Result reports the two restored routes and states that progress photos on the device were kept. |
 | [result-dark-390.png](result-dark-390.png) | The same result in Studio dark. |
 | [photos-after-reload-light-390.png](photos-after-reload-light-390.png) | Both local photos render from IndexedDB after reload. Their metadata, IDs and exact JPEG bytes match the pre-Replace values. |
 | [previous-copy-light-390.png](previous-copy-light-390.png) | The previous-copy confirmation states that GPS routes and progress photos already on the device are kept; the copy is training state only. |
 
-The focused `scripts/backup-import-browser-check.mjs --required` run also covers verified-empty GPS, repaired GPS, a failed route transaction, a blocked active GPS recording, missing-photo metadata and pre-existing orphan bytes.
+## Review corrections
+
+- A destructive GPS scope now requires a supported envelope version, the fields that version requires, exactly one non-empty payload, a complete `routeCoverage` marker whose count matches, and zero repaired/reserved records. Historical empty v4 snapshots without the marker preserve routes.
+- Preserved routes are checked against every imported run that could use activation or legacy week/day fallback. A legacy/weak run with a matching preserved route blocks the Replace before mutation with actionable guidance. Exact session-linked runs never use the fallback.
+- The pre-commit fence compares a state revision captured before confirmation and again after the asynchronous snapshot/route read. A concurrent photo/state change, an active GPS recording that starts during preparation, or an unreadable route store stops the Replace untouched.
+- The actual Android mirror result is inspected. Browser unavailability is silent; an applicable mirror error or an unconfirmed queued write is reported as a partial outcome rather than a complete restore.
+- Reserved migration ids are dropped by the route sanitizer and cannot establish destructive coverage. Verified route counts are compared with the committed route record count.
+
+The focused `scripts/backup-import-browser-check.mjs --required` run covers all of the above plus verified-empty GPS, repaired GPS, a failed route transaction, missing-photo metadata, pre-existing orphan bytes, stale confirmation, weak attribution, exact-session attribution and Android mirror failure.
 
 No horizontal document overflow was measured at 320 or 390 px with 200% text. All controls remained at least 44 px.
