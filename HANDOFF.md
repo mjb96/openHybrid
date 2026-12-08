@@ -1,6 +1,6 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-08, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-09, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
 
@@ -33,6 +33,18 @@ Automatic folder status comes from the native `getStatus` result: configured, la
 Evidence: `npm run verify` 3,613 Node tests; focused `backup-import`, `settings-components`, `settings-scroll`, `settings-interaction` and `settings-nav` browser checks passed; exact-head Required verification `48058561756` and security `48058561814` passed; post-merge security `48131660948` passed. Production serves `sw.js` cache `openhybrid-v122-hee122150f168`; affected modules and worker match `b967e66`; staged root 409 files. [Gallery](docs/screenshots/v4a-backup-truth/README.md). No signed build, tag or release.
 
 **Residual and device gates:** the single activity timestamp is not a verified-save/download history; that needs a separate storage decision. Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. Next bounded slice: **C1 Performed-set identity** (implementation PR in review, not merged).
+
+## C1 Performed-set identity — implementation in review · 9 December 2026
+
+C1 is implemented on `codex/c1-performed-identity` from merged main `b967e66`. The implementation commit is `4fccda4`; the V4a closeout is the separate docs commit `bf4d465`. The PR is **OPEN and not merged**, and this slice is **not deployed**. Owner approval must name the final review head.
+
+**Baseline reproduced before changing the boundary.** The old `applyExerciseSwap` re-keyed the entire set array, so completed barbell sets moved under the replacement exercise. The old previous-value writer assigned weight before checking the set shape: a browser probe seeded a reps history `20×10` and a current time-shaped row; `Use previous values` wrote `w:"20"` onto the time row while leaving its seconds blank.
+
+**Delivered.** A completed set (including a completed warm-up) refuses substitution with `reason:'logged-work'`; the same picker becomes **Add alternative**, which adds fresh blank regular rows for the remaining work and leaves the source sets byte-identical. An unstarted swap keeps its position, set count and compatible rep/time/distance drafts, but clears the old load, basis/equipment context, role stamps, effort, failure/drop markers and an incompatible value shape; a swapped-in carry renders distance and receives no rep target. The replacement records `liftMeta[day][new] = { origin:'swap', replaces:oldSlot, plannedSets }`. `verifyWeekStorageSchema` and `reseedActiveProgramIntoWeek` skip the replaced blueprint slot, so reload/activation cannot re-seed the old exercise or discard the replacement's drafts; `reconcileActiveProgramEdits` preserves an explicit swap/alternative day. Alternatives use `origin:'alternative'` and join `activeSessionLiftNames`. `Use previous values` now uses the pure `js/workout/previous-values.js` policy: only blank fields of an uncompleted regular working row, only a matching prior shape, and a load only when the weighted mode and basis still agree. The mutation boundary also refuses unsafe record keys. No schema migration, archive-format change or metric-owner change.
+
+**Evidence.** `npm run verify` passed **3,637** Node tests plus typecheck, precache, workflow/theme guards and smoke. Focused real-Chromium checks passed: `c1-performed-identity` (performed identity, Cancel zero writes, stale pick, reload, carry shape, 320/200%), `tap-audit` (7/7 budgets), `workout-history`, `ux-active-workout`, `set-row`, `active-program-edit`, `exercise-picker` and `touch-target`. The full local browser suite was started before the final edits; focused checks were rerun at the final tree, and exact-head CI remains authoritative. Gallery: [C1 performed identity](docs/screenshots/c1-performed-identity/README.md).
+
+**Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The local browser suite and exact-head Required verification/CodeQL are recorded on the PR; do not merge a pending or failed head. No signed build, tag or release.
 
 ## Design review addendum
 
