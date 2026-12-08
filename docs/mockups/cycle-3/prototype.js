@@ -81,7 +81,8 @@ reset();
 const empty = () => fixture.value === 'empty' && !state.receipt;
 const offline = () => fixture.value === 'offline';
 const android = () => fixture.value === 'android';
-const unit = () => prefs.units;
+// DOM-sourced preference text is untrusted; render only a known unit token.
+const unit = () => prefs.units === 'lb' ? 'lb' : 'kg';
 const previous = () => unit()==='kg' ? '80' : '176.4';
 const target = () => unit()==='kg' ? '82.5' : '181.9';
 const logged = () => state.exerciseSets.flat().filter(s=>s.done);

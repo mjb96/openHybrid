@@ -520,7 +520,7 @@ views['run-start']=origin=>heading('Run or walk',{back:origin,desc:'Record an ac
   action('run-begin',state.runStatus==='paused'?'Resume recording':'Start recording','primary full')+row('endurance','Running progress','Recent recorded runs and walks');
 views['run-live']=origin=>heading(prefs.activityType==='Walk'?'Walking':'Running',{back:origin,desc:state.runStatus==='paused'?'Recording paused':'GPS recording · sample'})+
   panel('Elapsed time','12:38','2.10 km · Captured distance',action('run-toggle',state.runStatus==='paused'?'Resume':'Pause','primary full'))+action('run-finish','Finish activity','line');
-views['run-receipt']=origin=>heading('Activity saved',{back:origin,desc:`${prefs.activityType||'Run'} · 2.10 km · 12:38`})+
+views['run-receipt']=origin=>heading('Activity saved',{back:origin,desc:`${escapeHTML(prefs.activityType||'Run')} · 2.10 km · 12:38`})+
   (state.routeSaved?note('Route saved','The location record is linked to this activity.','success'):note('Activity saved · Route needs recovery','A protected Android copy is available for this recording.','warning')+action('run-retry','Retry route save','primary full'))+
   row('sampleRun','Open exact activity record','The recording saved in this preview');
 views.sampleRun=origin=>heading('Recorded activity',{back:origin,desc:'30 November · GPS sample · 2.10 km'})+
@@ -541,6 +541,7 @@ document.addEventListener('change',event=>{
   const input=event.target;
   if(input.dataset.pref){
     prefs[input.dataset.pref]=input.type==='checkbox'?input.checked:input.value;
+    if(input.dataset.pref==='activityType') prefs.activityType=input.value==='Walk'?'Walk':'Run';
     if(['equipment','activityType'].includes(input.dataset.pref)){
       render();
       screen.querySelector(`[data-pref="${input.dataset.pref}"]`)?.focus();
