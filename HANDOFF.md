@@ -8,8 +8,11 @@ session. A handoff records observed facts; it does not authorize scope by itself
 The [Cycle 3 design package](docs/design/cycle-3/README.md) is proposed on
 `codex/cycle-3-design` from `1ce773fc04056b57afb70083dc502d0299912d5a`.
 The owner decision register covers Settings, photo preservation during JSON
-replacement, guarded PWA activation and Train entry. Start implementation only
-after owner approval of direction and slice. The design package is local review
+replacement, guarded PWA activation and Train entry. The [capability review](docs/design/cycle-3/capabilities.md)
+adds two safety corrections, improvements to the frequent training flow and
+two proposed new workflows. The owner authorised proposals including existing
+running and Android improvements. Direction and individual implementation
+slices remain for owner approval. The design package is local review
 material. This work leaves the distributed APK 1554, outstanding APK1/G5
 physical verification and unpublished v0.2.0 in the separate release workflow.
 

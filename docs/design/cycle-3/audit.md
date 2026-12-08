@@ -15,6 +15,8 @@
 | Medium · Redundant entry steps | **Observed** Train planned card uses “Open workout” and provides an alternate picker. Existing Studio walkthrough measured Open workout then Start Workout; Home’s primary is already direct. **Design.** Use one Start for the eligible planned path and keep a reachable preview. [Train baseline](../studio-athlete-review.md) | Reduce one tap on a common path while retaining explicit session choice, valid draft and module gating. |
 | Medium · Learning the evidence hierarchy | **Observed** Progress bands have multiple navigation affordances and strong exact exercise cues; History lists strength and individual activities on the same dates. **Design.** Keep answers in Progress, one contextual action on Home and exact records in History. Preserve range and focus on back. [Progress owner](../../../js/analytics/progress-sections.js) · [History owner](../../../js/activities/model.js) | Athletes can locate a record without knowing the metric or app subsystem names. |
 
+Follow-up source review found that substitution can move completed sets to a different exercise and the new measurement forms can turn a prior or missing value into a dated observation. The proposed [workout identity](capabilities.md#c1--protect-performed-sets-during-swaps-and-fills) and [measurement corrections](capabilities.md#c2--require-an-observation-before-saving-a-measurement) document precise source boundaries and future regression tests. The original browser audit was not repeated.
+
 ## Screen and interaction coverage
 
 | Surface / related states | Coverage and what to carry forward |

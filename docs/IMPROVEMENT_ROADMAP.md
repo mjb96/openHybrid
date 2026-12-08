@@ -69,7 +69,10 @@ redesign, broad dependency upgrade, or speculative deletion in this pass.
 
 The [Cycle 3 review package](design/cycle-3/README.md) contains the baseline
 audit, proposed Studio 1.0 workflows, prototype, and ordered implementation
-specifications. It is pending owner design and slice approval and makes no
+specifications. The [capability review](design/cycle-3/capabilities.md) proposes
+workout identity and measurement corrections, faster recurring interactions,
+durable run recovery, selected future-week editing and exact-session comparison.
+It is pending owner design and slice approval and makes no
 implementation or publication claim. The approved application baseline and
 v0.2.0 release gate are recorded in [Handoff](../HANDOFF.md).
 
