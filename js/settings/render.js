@@ -18,6 +18,8 @@ import { DEFAULT_REST_TIERS } from '../workout/rest-duration.js';
 import { normalizeSyncFields } from '../health/health-fields.js';
 import { notificationPermissionState, restAlertPermissionState } from '../notifications.js';
 import { describeLastBackup } from '../portability/backup-status.js';
+import { currentExportAdapter, exportAdapterSummary } from '../portability/export-service.js';
+import { automaticBackupSupported } from '../portability/auto-backup.js';
 import {
   SETTINGS_PAGES, settingsEntry, settingsForPage, settingsPageForRoute, settingsPagesForSection,
   settingEnabled, settingSummary, settingVisible, settingsRegistryKeys, settingsPageById,
@@ -496,28 +498,39 @@ function dataPage(state) {
   const backup = describeLastBackup(state?.lastBackupAt);
   const raw = (() => { try { return localStorage.getItem('hybrid_engine_v2_state') || ''; } catch { return ''; } })();
   const kb = raw ? Math.max(1, Math.round(new Blob([raw]).size / 1024)) : 0;
+  const saveMethod = exportAdapterSummary(currentExportAdapter());
+  const autoBackupRows = automaticBackupSupported() ? [
+    settingsRow({ id: 'settingsAutoBackupFolderRow', label: 'Backup folder', icon: 'download', tone: 'blue', control: '<button type="button" class="s-action" id="settingsAutoBackupFolderBtn" data-action="auto-backup-folder">Choose</button>' }),
+    settingsRow({ id: 'settingsAutoBackupNowRow', label: 'Manual backup', icon: 'download', tone: 'green', control: '<button type="button" class="s-action" id="settingsAutoBackupNowBtn" data-action="auto-backup-now" style="display:none;">Back up now</button>' }),
+    settingsRow({ id: 'settingsAutoBackupDisableRow', label: 'Automatic backup', icon: 'activity', tone: 'slate', control: '<button type="button" class="s-action" id="settingsAutoBackupDisableBtn" data-action="auto-backup-disable" style="display:none;">Turn off</button>' }),
+  ] : [];
   return `
+    ${settingsGroup({
+      label: 'Backup',
+      rows: [
+        settingsRow({ label: 'Create backup', icon: 'download', tone: 'teal', summary: 'JSON · training, settings and GPS routes', nav: true, action: 'export-data' }),
+        settingsRow({ label: 'Last export activity', icon: 'clock', tone: backup.stale ? 'orange' : 'green', summary: backup.detail }),
+        settingsRow({ label: 'Save method', icon: 'download', tone: 'slate', summary: saveMethod }),
+      ],
+      footnote: 'JSON does not include progress photo images. Use Progress → Measures → Export photos for the separate photo ZIP. Both files are unencrypted.',
+    })}
     ${settingsGroup({
       label: 'Automatic backup',
       rows: [
         `<div class="s-status" id="settingsAutoBackupStatus"><span class="auto-backup-status__indicator" id="settingsAutoBackupIndicator" aria-hidden="true"></span><span><strong id="settingsAutoBackupLabel">Checking automatic backup…</strong><small id="settingsAutoBackupDetail"></small></span></div>`,
-        settingsRow({ label: 'Choose folder', icon: 'download', tone: 'blue', control: '<button type="button" class="s-action" id="settingsAutoBackupFolderBtn" data-action="auto-backup-folder">Choose</button>' }),
-        settingsRow({ label: 'Back up now', icon: 'download', tone: 'green', control: '<button type="button" class="s-action" id="settingsAutoBackupNowBtn" data-action="auto-backup-now" style="display:none;">Back up</button>' }),
-        settingsRow({ label: 'Turn off automatic backup', icon: 'activity', tone: 'slate', control: '<button type="button" class="s-action" id="settingsAutoBackupDisableBtn" data-action="auto-backup-disable" style="display:none;">Turn off</button>' }),
+        ...autoBackupRows,
       ],
-      footnote: 'Complete portable JSON including GPS routes, stored unencrypted in the folder you choose.',
+      footnote: 'On Android, complete portable JSON including GPS routes can be stored unencrypted in a folder you choose. Photo images use the separate ZIP.',
     })}
     ${settingsGroup({
-      label: 'Export',
+      label: 'Other exports',
       rows: [
-        settingsRow({ label: 'Last manual backup', icon: 'clock', tone: backup.stale ? 'orange' : 'green', summary: backup.detail }),
-        settingsRow({ label: 'Training data (JSON)', icon: 'download', tone: 'blue', summary: 'Everything, including routes', nav: true, action: 'export-data' }),
         settingsRow({ label: 'Training context (JSON)', icon: 'book', tone: 'purple', summary: 'Compact, no personal data', nav: true, action: 'export-training-context' }),
         settingsRow({ label: 'Spreadsheet (CSV)', icon: 'download', tone: 'green', summary: 'Workout history', nav: true, action: 'export-csv' }),
         settingsRow({ label: 'Bodyweight (CSV)', icon: 'scale', tone: 'teal', summary: 'Date and weight', nav: true, action: 'export-bodyweight-csv' }),
         settingsRow({ label: 'Measurements (CSV)', icon: 'scale', tone: 'teal', summary: 'Tape and body fat', nav: true, action: 'export-measurements-csv' }),
       ],
-      footnote: 'Progress photos are not inside the JSON. Back them up in Progress → Measures → Export photos.',
+      footnote: 'These are separate from the backup JSON and are not designed to restore the whole app.',
     })}
     ${settingsGroup({
       label: 'Import',
@@ -532,11 +545,11 @@ function dataPage(state) {
     })}
     ${settingsGroup({
       label: 'Storage',
-      rows: [settingsRow({ label: 'On this device', icon: 'download', tone: 'slate', summary: kb ? `${kb.toLocaleString('en-AU')} KB` : 'Empty' })],
+      rows: [settingsRow({ label: 'App state text', icon: 'download', tone: 'slate', summary: kb ? `${kb.toLocaleString('en-AU')} KB · routes and photos are separate` : 'Empty' })],
     })}
     ${settingsGroup({
       label: 'Danger zone',
-      rows: [dangerRow({ label: 'Reset all data', description: 'Delete every workout, measurement and setting. Export first.', action: 'reset-all-data' })],
+      rows: [dangerRow({ label: 'Reset all data', description: 'Delete every workout, run, route, measurement, setting and progress photo. Export JSON and the separate photo ZIP first.', action: 'reset-all-data' })],
     })}
     <input type="file" id="settingsImportFile" aria-label="Choose backup file to import" accept=".json,application/json,application/octet-stream,text/plain" class="hidden-input">
     <input type="file" id="settingsExternalCsvFile" aria-label="Choose a workout CSV" accept=".csv,text/csv" class="hidden-input">

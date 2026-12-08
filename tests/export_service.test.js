@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { exportResultMessage, saveBinaryExport, saveTextExport } from '../js/portability/export-service.js';
+import {
+  currentExportAdapter,
+  exportAdapterLabel,
+  exportAdapterSummary,
+  exportResultMessage,
+  saveBinaryExport,
+  saveTextExport,
+} from '../js/portability/export-service.js';
 
 function timers() {
   return { setTimeout: () => 1, clearTimeout: () => {} };
@@ -121,6 +128,23 @@ test('anchor fallback says download started and revokes its object URL', async (
   assert.equal(result.status, 'started');
   assert.equal(exportResultMessage(result).message, 'Download started — check your Downloads folder.');
   assert.deepEqual(events, ['append', 'click', 'remove', 'revoke:blob:test']);
+});
+
+test('the current adapter names what it can confirm', () => {
+  assert.equal(currentExportAdapter({ window: { HybridFileExportBridge: { saveTextFile() {} } } }), 'android');
+  assert.equal(currentExportAdapter({ window: { showSaveFilePicker() {} } }), 'browser-picker');
+  assert.equal(currentExportAdapter({ window: {} }), 'browser-download');
+  assert.equal(exportAdapterLabel('android'), 'Android file picker');
+  assert.equal(exportAdapterLabel('browser-picker'), 'browser save picker');
+  assert.equal(exportAdapterLabel('browser-download'), 'browser download');
+  assert.match(exportAdapterSummary('android'), /confirms the save/);
+  assert.match(exportAdapterSummary('browser-download'), /only confirms it started/);
+});
+
+test('saved copy states the adapter that confirmed the write', () => {
+  assert.match(exportResultMessage({ status: 'saved', adapter: 'android' }, 'Data').message, /Android confirmed/);
+  assert.match(exportResultMessage({ status: 'saved', adapter: 'browser-picker' }, 'Data').message, /browser confirmed/);
+  assert.equal(exportResultMessage({ status: 'saved', adapter: 'browser-download' }, 'Data').message, 'Data saved ✓');
 });
 
 test('a photo archive is written through the native binary bridge', async () => {

@@ -68,13 +68,57 @@ const browser = await chromium.launch({ headless: true, executablePath });
 const failures = [];
 const ok = (condition, label) => { if (condition) console.log(`  ok · ${label}`); else { failures.push(label); console.error(`FAIL: ${label}`); } };
 
-async function newPage(state, { width = 390, theme = 'dark', mirror = null } = {}) {
+async function newPage(state, { width = 390, theme = 'dark', mirror = null, bridges = {} } = {}) {
   const context = await createBrowserContext(browser, { viewport: { width, height: 844 }, colorScheme: theme, timezoneId: 'Australia/Sydney', acceptDownloads: true });
   await context.addInitScript(([key, value]) => {
     if (sessionStorage.getItem('importCheckSeeded')) return;
     localStorage.setItem(key, value);
     sessionStorage.setItem('importCheckSeeded', '1');
   }, [STORAGE_KEY, JSON.stringify(state)]);
+  if (bridges.exportStatus) {
+    await context.addInitScript((status) => {
+      window.HybridFileExportBridge = {
+        saveTextFile(filename, content, mime, callbackId) {
+          void content; void mime;
+          queueMicrotask(() => {
+            const payload = status === 'saved'
+              ? { status: 'saved', filename }
+              : status === 'cancelled'
+                ? { status: 'cancelled' }
+                : { status: 'error', message: 'The file could not be written.' };
+            window.__fileExportCB?.[callbackId]?.(JSON.stringify(payload));
+          });
+        },
+      };
+    }, bridges.exportStatus);
+  }
+  if (bridges.forceDownload) {
+    await context.addInitScript(() => { window.showSaveFilePicker = undefined; });
+  }
+  if (bridges.autoBackup) {
+    await context.addInitScript((config) => {
+      const reply = (id, payload) => queueMicrotask(() => {
+        window.__autoBackupCB?.[id]?.(JSON.stringify(payload));
+      });
+      window.HybridAutoBackupBridge = {
+        getStatus(id) {
+          reply(id, {
+            status: 'ready', available: true, configured: config.configured === true,
+            folderName: 'Test folder', lastBackupAt: config.lastBackupAt || null,
+            lastError: config.lastError || null,
+          });
+        },
+        chooseFolder(id) {
+          if (config.denied) reply(id, { status: 'error', message: 'Could not open the folder picker.' });
+          else reply(id, { status: 'cancelled' });
+        },
+        writeAutomaticBackup(_content, dayKey, _weekKey, _reason, id) {
+          reply(id, { status: 'saved', configured: true, lastBackupDay: dayKey, lastBackupAt: new Date().toISOString() });
+        },
+        disable(id) { reply(id, { status: 'disabled', configured: false }); },
+      };
+    }, bridges.autoBackup);
+  }
   if (mirror) {
     await context.addInitScript((mode) => {
       const reply = (id, payload) => queueMicrotask(() => {
@@ -209,6 +253,96 @@ async function openReplaceSheet(page, backup) {
 }
 
 try {
+  // ── 0. Data page names the right files, adapter and activity ─────────────
+  {
+    const { context, page } = await newPage(localState(), { bridges: { exportStatus: 'saved' } });
+    const text = await page.locator('body').innerText();
+    ok(/Create backup/.test(text), 'Data leads with Create backup');
+    ok(text.indexOf('Create backup') < text.indexOf('Automatic backup'), 'manual backup appears before automatic backup');
+    ok(/Last export activity/.test(text), 'the timestamp is named as export activity');
+    ok(/No export recorded yet/.test(text), 'no history is stated honestly');
+    ok(/Save method/.test(text) && /Android file picker · confirms the save/.test(text),
+      'the save method states what the adapter can confirm');
+    ok(/JSON does not include progress photo images/.test(text), 'the JSON excludes photo images');
+    ok(/separate photo ZIP/.test(text), 'the separate photo ZIP is named');
+    ok(/App state text/.test(text) && /routes and photos are separate/.test(text),
+      'storage copy does not imply a combined size');
+    ok(/Delete every workout, run, route, measurement, setting and progress photo/.test(text),
+      'Reset copy names the stored domains');
+    ok(/Available in the Android app/.test(text)
+      && !/Choose folder/.test(text)
+      && !/Back up now/.test(text)
+      && !/Turn off automatic backup/.test(text),
+      'browser status hides inapplicable folder actions');
+    await context.close();
+  }
+
+  // ── 0b. Native save, browser download, cancel and failure outcomes ───────
+  {
+    const { context, page } = await newPage(localState(), { bridges: { exportStatus: 'saved' } });
+    await page.click('.s-row[data-action="export-data"]');
+    await page.waitForFunction(() => /android confirmed/i.test(document.getElementById('sysToast')?.innerText || ''));
+    const stored = await readStored(page);
+    ok(Boolean(stored.lastBackupAt), 'a confirmed Android save records export activity');
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('.s-row[data-action="export-data"]');
+    ok(/Last export activity today/i.test(await page.locator('body').innerText()),
+      'the recorded activity is shown on Data after reload');
+    await context.close();
+  }
+  {
+    const { context, page } = await newPage(localState(), { bridges: { forceDownload: true } });
+    ok(/Browser download · only confirms it started/i.test(await page.locator('body').innerText()),
+      'the download fallback is labelled as start-only');
+    await page.click('.s-row[data-action="export-data"]');
+    await page.waitForFunction(() => /Download started — check your Downloads folder/i.test(document.getElementById('sysToast')?.innerText || ''));
+    ok(Boolean((await readStored(page)).lastBackupAt), 'a started browser download records export activity');
+    await context.close();
+  }
+  {
+    const { context, page } = await newPage(localState(), { bridges: { exportStatus: 'cancelled' } });
+    const before = (await readStored(page)).lastBackupAt || null;
+    await page.click('.s-row[data-action="export-data"]');
+    await page.waitForFunction(() => /Export cancelled/i.test(document.getElementById('sysToast')?.innerText || ''));
+    ok(((await readStored(page)).lastBackupAt || null) === before, 'a cancelled export leaves the timestamp untouched');
+    await context.close();
+  }
+  {
+    const { context, page } = await newPage(localState(), { bridges: { exportStatus: 'error' } });
+    const before = (await readStored(page)).lastBackupAt || null;
+    await page.click('.s-row[data-action="export-data"]');
+    await page.waitForFunction(() => /could not be written/i.test(document.getElementById('sysToast')?.innerText || ''));
+    ok(((await readStored(page)).lastBackupAt || null) === before, 'a failed export leaves the timestamp untouched');
+    await context.close();
+  }
+
+  // ── 0c. Automatic folder status and denied-folder outcome ────────────────
+  {
+    const { context, page } = await newPage(localState(), { bridges: { autoBackup: { configured: true, lastBackupAt: '2026-11-29T09:00:00Z' } } });
+    await page.waitForFunction(() => /Automatic JSON backup on/i.test(document.getElementById('settingsAutoBackupLabel')?.innerText || ''));
+    const status = await page.locator('#settingsAutoBackupStatus').innerText();
+    ok(/Test folder · Last saved yesterday/i.test(status), 'folder status shows the last successful write');
+    await context.close();
+  }
+  {
+    const { context, page } = await newPage(localState(), { bridges: { autoBackup: { configured: false, denied: true } } });
+    await page.waitForFunction(() => /Automatic backup not configured/i.test(document.getElementById('settingsAutoBackupLabel')?.innerText || ''));
+    await page.click('[data-action="auto-backup-folder"]');
+    await page.waitForFunction(() => /Could not open the folder picker/i.test(document.getElementById('sysToast')?.innerText || ''));
+    ok(true, 'a denied automatic-backup folder reports its own outcome');
+    await context.close();
+  }
+
+  // ── 0d. Data page reflow at 320/390 with 200% text ───────────────────────
+  for (const width of [320, 390]) {
+    const { context, page } = await newPage(localState(), { width });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    ok(overflow <= 1, `Data page has no horizontal overflow at ${width}px/200% (${overflow}px)`);
+    await context.close();
+  }
+
   // ── 1. Merge, then idempotency ────────────────────────────────────────────
   {
     const { context, page, errors } = await newPage(localState());

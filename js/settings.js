@@ -51,6 +51,7 @@ import { parseFitBuffer } from './garmin.js';
 import { upsertRunSession, findImportedRunSession } from './state/run-sessions.js';
 import { resolveExercise, EXERCISES } from './exercises/catalog.js';
 import { exportResultMessage, saveTextExport } from './portability/export-service.js';
+import { describeAutomaticBackupStatus, exportActivityRecorded } from './portability/backup-status.js';
 import {
   automaticBackupSupported,
   getAutomaticBackupStatus,
@@ -957,31 +958,40 @@ function _syncSettingsUI() {
   _syncHealthConnectUI();
 }
 
-function _friendlyBackupTime(value) {
-  if (!value) return 'No backup written yet';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Last backup time unavailable' : `Last backup ${date.toLocaleString()}`;
+function _paintAutomaticBackupStatus(model) {
+  const label = document.getElementById('settingsAutoBackupLabel');
+  const detail = document.getElementById('settingsAutoBackupDetail');
+  const indicator = document.getElementById('settingsAutoBackupIndicator');
+  const folderRow = document.getElementById('settingsAutoBackupFolderRow');
+  const nowRow = document.getElementById('settingsAutoBackupNowRow');
+  const disableRow = document.getElementById('settingsAutoBackupDisableRow');
+  const folderBtn = document.getElementById('settingsAutoBackupFolderBtn');
+  const nowBtn = document.getElementById('settingsAutoBackupNowBtn');
+  const disableBtn = document.getElementById('settingsAutoBackupDisableBtn');
+  const profileStatus = document.getElementById('settingsProfileStatus');
+  if (profileStatus) profileStatus.textContent = model.profile;
+  if (label) label.textContent = model.label;
+  if (detail) detail.textContent = model.detail;
+  indicator?.classList.toggle('is-on', model.indicatorOn);
+  if (folderRow) folderRow.style.display = model.showFolder ? '' : 'none';
+  if (nowRow) nowRow.style.display = model.showNow ? '' : 'none';
+  if (disableRow) disableRow.style.display = model.showDisable ? '' : 'none';
+  if (folderBtn) {
+    folderBtn.style.display = model.showFolder ? '' : 'none';
+    folderBtn.textContent = model.folderAction;
+  }
+  if (nowBtn) nowBtn.style.display = model.showNow ? '' : 'none';
+  if (disableBtn) disableBtn.style.display = model.showDisable ? '' : 'none';
 }
 
 async function _syncAutomaticBackupUI() {
   const request = ++_autoBackupUiRequest;
   const label = document.getElementById('settingsAutoBackupLabel');
   const detail = document.getElementById('settingsAutoBackupDetail');
-  const indicator = document.getElementById('settingsAutoBackupIndicator');
-  const folderBtn = document.getElementById('settingsAutoBackupFolderBtn');
-  const nowBtn = document.getElementById('settingsAutoBackupNowBtn');
-  const disableBtn = document.getElementById('settingsAutoBackupDisableBtn');
   if (!label || !detail) return;
 
-  const profileStatus = document.getElementById('settingsProfileStatus');
   if (!automaticBackupSupported()) {
-    if (profileStatus) profileStatus.textContent = 'All data stays on this phone';
-    label.textContent = 'Available in the Android app';
-    detail.textContent = 'Manual JSON export remains available in this browser.';
-    indicator?.classList.remove('is-on');
-    if (folderBtn) folderBtn.style.display = 'none';
-    if (nowBtn) nowBtn.style.display = 'none';
-    if (disableBtn) disableBtn.style.display = 'none';
+    _paintAutomaticBackupStatus(describeAutomaticBackupStatus(null, { supported: false }));
     return;
   }
 
@@ -989,23 +999,7 @@ async function _syncAutomaticBackupUI() {
   detail.textContent = '';
   const status = await getAutomaticBackupStatus();
   if (request !== _autoBackupUiRequest) return;
-  const configured = status?.configured === true;
-  if (profileStatus) {
-    profileStatus.textContent = configured
-      ? (status.lastBackupAt ? `Backed up ${_friendlyBackupTime(status.lastBackupAt)}` : 'Automatic backup on')
-      : 'All data stays on this phone';
-  }
-  indicator?.classList.toggle('is-on', configured);
-  label.textContent = configured ? 'Automatic JSON backup on' : 'Automatic backup not configured';
-  detail.textContent = configured
-    ? `${status.folderName || 'Selected folder'} · ${status.lastError || _friendlyBackupTime(status.lastBackupAt)}`
-    : 'Choose a folder once; openHybrid will keep latest, seven daily and four weekly files.';
-  if (folderBtn) {
-    folderBtn.style.display = '';
-    folderBtn.textContent = configured ? 'Change Automatic Backup Folder' : 'Choose Automatic Backup Folder';
-  }
-  if (nowBtn) nowBtn.style.display = configured ? '' : 'none';
-  if (disableBtn) disableBtn.style.display = configured ? '' : 'none';
+  _paintAutomaticBackupStatus(describeAutomaticBackupStatus(status, { supported: true }));
 }
 
 function _setToggleActive(groupSelector, activeSelector) {
@@ -1664,9 +1658,9 @@ export async function exportData() {
     mime: 'application/json',
   });
   const n = backup.routeCount;
-  // ST9: a backup is only "taken" when the platform confirmed it was saved or
-  // started. A cancelled/failed export must not refresh the timestamp.
-  if (result?.status === 'saved' || result?.status === 'started') {
+  // The timestamp records export ACTIVITY: a confirmed save or a browser
+  // download that only started. Cancelled/failed exports leave it untouched.
+  if (exportActivityRecorded(result)) {
     appState.lastBackupAt = new Date().toISOString();
     saveStateToLocalStorage(true);
     // Let Home drop its backup nudge without waiting for the next visit.
@@ -1699,7 +1693,10 @@ export async function exportTrainingContext() {
 
 export async function selectAutomaticBackupFolder() {
   const selected = await chooseAutomaticBackupFolder();
-  if (selected?.status === 'cancelled') return;
+  if (selected?.status === 'cancelled') {
+    showToast('Folder selection cancelled. Automatic backup is unchanged.');
+    return;
+  }
   if (!selected?.configured) {
     showToast(selected?.message || 'Automatic backup folder was not selected.', true);
     void _syncAutomaticBackupUI();
@@ -1716,9 +1713,14 @@ export async function selectAutomaticBackupFolder() {
 export async function backupNow() {
   showToast('Writing complete JSON backup…');
   const result = await runAutomaticBackup('manual', { force: true });
-  showToast(result?.status === 'saved'
+  const copy = result?.status === 'saved'
     ? 'Automatic JSON backup saved ✓'
-    : result?.message || 'Automatic backup failed.', result?.status !== 'saved');
+    : result?.status === 'not-configured'
+      ? 'Choose a backup folder first.'
+      : result?.status === 'current'
+        ? 'Automatic backup is already current for today.'
+        : result?.message || 'Automatic backup failed.';
+  showToast(copy, result?.status !== 'saved' && result?.status !== 'current');
   void _syncAutomaticBackupUI();
 }
 
@@ -2466,13 +2468,13 @@ export async function restoreImportBackup() {
 export async function confirmResetAllData() {
   const ok = await confirmModal({
     title: 'Reset all training data?',
-    message: 'Every logged workout, run and setting in openHybrid on this device will be cleared. JSON files already saved in your chosen folder are not deleted and can be imported again.',
+    message: 'Every workout, run, route, measurement, setting and progress photo on this device will be cleared. The previous import recovery copy is removed too. Files you already exported are not deleted.',
     confirmLabel: 'Reset everything', danger: true,
   });
   if (!ok) return;
   const typed = await textPromptModal({
     title: 'Type DELETE to confirm',
-    message: 'Logged training, settings, GPS routes and progress photos will be deleted from this device. A JSON backup is the only way to restore them. Export one first if you have not already.',
+    message: 'JSON restores training, settings and GPS routes. Progress photos need the separate photo ZIP. Both are removed from this device by Reset, so export them first if you have not already.',
     label: 'Confirmation word',
     placeholder: 'DELETE',
     confirmLabel: 'Delete all data',
