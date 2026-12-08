@@ -7,18 +7,31 @@ import { readFileSync } from 'node:fs';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 
-test('a manual backup is recorded only when the platform confirmed it', () => {
+test('export activity is recorded only for a confirmed save or started download', () => {
   const settings = read('js/settings.js');
-  assert.match(settings, /result\?\.status === 'saved' \|\| result\?\.status === 'started'/);
+  assert.match(settings, /exportActivityRecorded\(result\)/);
   assert.match(settings, /appState\.lastBackupAt = new Date\(\)\.toISOString\(\)/);
   assert.doesNotMatch(settings, /lastBackupAt[\s\S]{0,80}cancelled/);
 });
 
-test('Data shows the last manual backup and the stale wording', () => {
+test('Data leads with Create backup and shows truthful activity and adapter provenance', () => {
   const render = read('js/settings/render.js');
   assert.match(render, /describeLastBackup\(state\?\.lastBackupAt\)/);
-  assert.match(render, /label: 'Last manual backup'/);
+  assert.match(render, /label: 'Create backup'/);
+  assert.match(render, /label: 'Last export activity'/);
+  assert.match(render, /label: 'Save method'/);
+  assert.match(render, /exportAdapterSummary\(currentExportAdapter\(\)\)/);
+  assert.match(render, /JSON does not include progress photo images/);
   assert.match(render, /backup\.detail/);
+});
+
+test('Reset and storage copy name JSON, photo ZIP and the real state size', () => {
+  const settings = read('js/settings.js');
+  const render = read('js/settings/render.js');
+  assert.match(settings, /Progress photos need the separate photo ZIP/);
+  assert.match(settings, /previous import recovery copy is removed/);
+  assert.match(render, /label: 'App state text'/);
+  assert.match(render, /routes and photos are separate/);
 });
 
 test('the timestamp is metadata at the root, not a new setting', () => {

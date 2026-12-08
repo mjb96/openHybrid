@@ -12,6 +12,16 @@ The owner accepted the [expanded direction](docs/design/cycle-3/README.md) in pr
 2. Follow the [ordered phases](docs/design/cycle-3/implementation.md) for record safeguards, Studio/shell, Settings/Data, daily/workout/Plans, evidence and running, updates and final acceptance. Flash leads routine delivery. [Visual specifications](docs/design/cycle-3/visual-spec-assignments.md) for routine creation, superset editing, Settings leaves and other named flows are required before their dependent feature work.
 3. Each implementation slice and exact head require separate owner authorisation, actual comparative product and accessibility renders, adversarial state tests and required green CI. This closeout is design only.
 
+## V0 JSON Replace photo preservation — delivered 8 December 2026
+
+V0 merged as `74b49fc` (PR [#500](https://github.com/mjb96/openHybrid/pull/500)) from approved head `7470cdb`; the merged tree `370e59ae235d4ab3198e9153ac5a50a7d8312c1a` matches the approved tree. Both Replace and **Restore previous import backup** now keep validated local photo metadata and exact JPEG bytes; imported JSON photo metadata is not adopted on Replace. JSON never contains photo images; the separate photo ZIP remains the image-transfer path.
+
+The route boundary now requires a supported envelope version, required fields, an explicit successful complete route-read marker and a matching sanitized count before destructive replacement. Historical, incomplete, repaired or reserved-id payloads preserve local routes. Verified route replacement clears rich records and obsolete legacy fallback rows in one route-store transaction, preserves migration bookkeeping, and rejects unrepresented/malformed routes rather than silently omitting them. A state revision captured before confirmation is rechecked across the asynchronous snapshot and route read; active GPS, weak legacy-run attribution and stale photo/state changes stop Replace before mutation. The actual Android mirror result is inspected; browser unavailability is silent and applicable error/unconfirmed outcomes are partial, never a complete cross-store claim.
+
+Evidence: `npm run verify` passed 3,606 Node tests; `npm run preflight` passed **67/67** browser checks in 497.8 s (one unrelated `theme-visibility` timeout retry); focused `backup-import-browser-check.mjs --required` passed. Exact-head CI run `48046388377`, CodeQL run `48046388670` and post-merge security run `48047966044` passed. Production serves `sw.js` cache `openhybrid-v122-h533a2c8955a2` and matching affected modules; the staged root is 409 files, with the two new state modules. [Before/after evidence](docs/screenshots/v0-photo-preservation/README.md). No signed build, tag or release.
+
+**Residual and device gates:** physical Android restore/reload and mirror witness are **NOT RUN**; G5 and APK1 hardware remain **NOT RUN**. A verified route transaction that fails after the state commit leaves the prior routes and reports the partial outcome; cross-tab route writes and force-stop recovery remain V5a. Next bounded slice: **V4a Backup truth**.
+
 ## Design review addendum
 
 On 5 December the local repository opened clean on `main` at `a06a7c1`.

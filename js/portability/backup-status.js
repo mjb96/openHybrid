@@ -33,7 +33,7 @@ export function describeLastBackup(value, { todayISO } = {}) {
       stale: true,
       days: null,
       label: 'Never',
-      detail: 'No manual backup yet — export a JSON copy when you are ready.',
+      detail: 'No export recorded yet — create a JSON copy when you are ready.',
     };
   }
   const days = Math.max(0, daysBetween(date, today) ?? 0);
@@ -45,8 +45,140 @@ export function describeLastBackup(value, { todayISO } = {}) {
     days,
     label: when,
     detail: stale
-      ? `Last manual backup ${when.toLowerCase()} — worth refreshing.`
-      : `Last manual backup ${when.toLowerCase()}.`,
+      ? `Last export activity ${when.toLowerCase()} — worth refreshing.`
+      : `Last export activity ${when.toLowerCase()}.`,
+  };
+}
+
+/**
+ * A timestamp is recorded for a confirmed save AND for a browser download that
+ * has only started. Both are export activity, never a claim that a file landed.
+ * Cancelled and failed exports leave the previous timestamp untouched.
+ * @param {{ status?: string }|null|undefined} result
+ */
+export function exportActivityRecorded(result) {
+  return result?.status === 'saved' || result?.status === 'started';
+}
+
+/**
+ * One honest reading of the Android automatic-backup folder. The native bridge
+ * clears a folder whose permission was withdrawn, so "not configured" is the
+ * observable access-lost state; never invent a separate stored status.
+ *
+ * @param {any} status native getStatus payload
+ * @param {{ supported?: boolean, todayISO?: string }} [options]
+ * @returns {{
+ *   state: 'browser'|'unavailable'|'not-configured'|'configured'|'configured-error'|'error'|'unknown',
+ *   reason?: string,
+ *   label: string,
+ *   detail: string,
+ *   profile: string,
+ *   indicatorOn: boolean,
+ *   showFolder: boolean,
+ *   showNow: boolean,
+ *   showDisable: boolean,
+ *   folderAction: string,
+ * }}
+ */
+export function describeAutomaticBackupStatus(status, { supported = true, todayISO } = {}) {
+  if (!supported) {
+    return {
+      state: 'browser',
+      label: 'Available in the Android app',
+      detail: 'Manual JSON export remains available in this browser.',
+      profile: 'All data stays on this phone',
+      indicatorOn: false,
+      showFolder: false,
+      showNow: false,
+      showDisable: false,
+      folderAction: 'Choose',
+    };
+  }
+  if (status?.available === false || status?.status === 'unavailable') {
+    return {
+      state: 'unavailable',
+      label: 'Automatic backup unavailable',
+      detail: status?.message || 'Android did not expose folder backup. Manual JSON export remains available.',
+      profile: 'All data stays on this phone',
+      indicatorOn: false,
+      showFolder: true,
+      showNow: false,
+      showDisable: false,
+      folderAction: 'Choose',
+    };
+  }
+  const configured = status?.configured;
+  if (configured === false) {
+    return {
+      state: 'not-configured',
+      label: 'Automatic backup not configured',
+      detail: 'Choose a folder once. If a folder was already selected, Android may have withdrawn access; choose it again.',
+      profile: 'All data stays on this phone',
+      indicatorOn: false,
+      showFolder: true,
+      showNow: false,
+      showDisable: false,
+      folderAction: 'Choose',
+    };
+  }
+  if (configured !== true) {
+    // A timeout, malformed response or native exception can produce status:error
+    // without a configured field. That is an unknown configuration state, not a
+    // confirmed empty one; never imply that an existing folder was lost.
+    const message = status?.message || 'Android did not report whether a folder is configured.';
+    return {
+      state: 'unknown',
+      reason: status?.status === 'error' ? 'request-failed' : 'missing-status',
+      label: 'Couldn’t check automatic backup',
+      detail: `${message} Your folder setting was not changed. Reopen Settings to try again.`,
+      profile: 'Automatic backup status unavailable',
+      indicatorOn: false,
+      showFolder: false,
+      showNow: false,
+      showDisable: false,
+      folderAction: 'Choose',
+    };
+  }
+
+  const folder = status?.folderName || 'Selected folder';
+  const last = describeLastBackup(status?.lastBackupAt, { todayISO });
+  const lastCopy = last.hasBackup ? `Last saved ${last.label.toLowerCase()}` : 'No backup written yet';
+  if (status?.lastError) {
+    return {
+      state: 'error',
+      label: 'Automatic JSON backup needs attention',
+      detail: `${folder} · ${status.lastError}${last.hasBackup ? ` · ${lastCopy}` : ''}`,
+      profile: `${folder} · backup needs attention`,
+      indicatorOn: false,
+      showFolder: true,
+      showNow: true,
+      showDisable: true,
+      folderAction: 'Change',
+    };
+  }
+  if (status?.status === 'error') {
+    return {
+      state: 'configured-error',
+      label: 'Automatic backup configured · status needs attention',
+      detail: `${folder} · ${status.message || 'The status check did not complete.'} Your folder setting was not changed.`,
+      profile: `${folder} · status needs attention`,
+      indicatorOn: false,
+      showFolder: true,
+      showNow: true,
+      showDisable: true,
+      folderAction: 'Change',
+    };
+  }
+  return {
+    state: 'configured',
+    label: 'Automatic JSON backup on',
+    detail: `${folder} · ${lastCopy}`,
+    profile: `${folder} · ${lastCopy}`,
+    indicatorOn: true,
+    showFolder: true,
+    showNow: true,
+    showDisable: true,
+    folderAction: 'Change',
   };
 }
 

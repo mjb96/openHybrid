@@ -199,8 +199,14 @@ try {
   await page.waitForFunction(() => location.hash === '#/settings');
   await openPage(page, 'data.backup');
   const dataActions = await page.evaluate(() => [...document.querySelectorAll('#settingsPageHost [data-action]')].map((el) => el.getAttribute('data-action')));
-  for (const action of ['auto-backup-folder', 'export-data', 'export-training-context', 'export-csv', 'import-data', 'import-external-csv', 'import-fit-files', 'reset-all-data']) {
+  const autoBackupSupported = await page.evaluate(() => !!window.HybridAutoBackupBridge);
+  const expectedActions = ['export-data', 'export-training-context', 'export-csv', 'import-data', 'import-external-csv', 'import-fit-files', 'reset-all-data'];
+  if (autoBackupSupported) expectedActions.push('auto-backup-folder');
+  for (const action of expectedActions) {
     ok(dataActions.includes(action), `Data & backup has ${action}`);
+  }
+  if (!autoBackupSupported) {
+    ok(!dataActions.includes('auto-backup-folder'), 'a browser omits the Android-only automatic-backup folder action');
   }
   ok(await page.locator('#settingsPageHost #settingsImportFile').count() === 1, 'the import file input exists');
 

@@ -134,9 +134,43 @@ export async function saveTextExport(file, providedRuntime = {}) {
   return downloadSave(normalized, runtime);
 }
 
+/** The adapter saveTextExport will use on this device, in the same order. */
+export function currentExportAdapter(providedRuntime = {}) {
+  const runtime = { ...runtimeDefaults(), ...providedRuntime };
+  const win = /** @type {any} */ (runtime.window);
+  if (win?.HybridFileExportBridge && typeof win.HybridFileExportBridge.saveTextFile === 'function') {
+    return 'android';
+  }
+  if (typeof win?.showSaveFilePicker === 'function') return 'browser-picker';
+  return 'browser-download';
+}
+
+/** Short name for the adapter that handled a save. */
+export function exportAdapterLabel(adapter) {
+  if (adapter === 'android') return 'Android file picker';
+  if (adapter === 'browser-picker') return 'browser save picker';
+  if (adapter === 'browser-download') return 'browser download';
+  return 'file save';
+}
+
+/** What the current adapter can actually confirm, stated before Save. */
+export function exportAdapterSummary(adapter) {
+  if (adapter === 'android') return 'Android file picker · confirms the save';
+  if (adapter === 'browser-picker') return 'Browser save picker · confirms the save';
+  if (adapter === 'browser-download') return 'Browser download · only confirms it started';
+  return 'File saving is unavailable';
+}
+
 /** Honest user copy for each platform-confirmed outcome. */
 export function exportResultMessage(result, label = 'Data') {
-  if (result?.status === 'saved') return { message: `${label} exported ✓`, error: false };
+  if (result?.status === 'saved') {
+    const confirmation = result.adapter === 'android'
+      ? ' · Android confirmed'
+      : result.adapter === 'browser-picker'
+        ? ' · browser confirmed'
+        : '';
+    return { message: `${label} saved ✓${confirmation}`, error: false };
+  }
   if (result?.status === 'started') return { message: 'Download started — check your Downloads folder.', error: false };
   if (result?.status === 'cancelled') return { message: 'Export cancelled.', error: false };
   return { message: result?.message || 'Export failed. Please try again.', error: true };
