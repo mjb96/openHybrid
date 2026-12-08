@@ -16,6 +16,7 @@ The focused `scripts/backup-import-browser-check.mjs --required` run also covers
 - browser/PWA automatic-backup unavailability, with inapplicable folder actions hidden;
 - a confirmed Android save, a started browser download, Cancel and a failed export, including timestamp behavior;
 - configured folder status with the last successful write;
+- a failed status request: unknown configuration, native error preserved, no implication that the folder was lost and no new-folder prompt;
 - a denied automatic-backup folder;
 - the Data page at 320 and 390 px with 200% text and no horizontal overflow.
 

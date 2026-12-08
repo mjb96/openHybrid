@@ -90,6 +90,40 @@ test('automatic backup status distinguishes browser, unconfigured, configured an
   assert.equal(unavailable.showFolder, true);
 });
 
+test('a failed status request is unknown, not a lost folder configuration', () => {
+  const timeout = describeAutomaticBackupStatus({
+    status: 'error', message: 'Automatic backup timed out.',
+  }, { todayISO: today });
+  assert.equal(timeout.state, 'unknown');
+  assert.equal(timeout.reason, 'request-failed');
+  assert.match(timeout.label, /Couldn’t check automatic backup/);
+  assert.doesNotMatch(timeout.label, /not configured/i);
+  assert.match(timeout.detail, /timed out/);
+  assert.match(timeout.detail, /folder setting was not changed/);
+  assert.equal(timeout.showFolder, false);
+  assert.equal(timeout.showNow, false);
+  assert.equal(timeout.showDisable, false);
+
+  const missing = describeAutomaticBackupStatus({ status: 'ready' }, { todayISO: today });
+  assert.equal(missing.state, 'unknown');
+  assert.equal(missing.reason, 'missing-status');
+  assert.match(missing.detail, /did not report whether a folder is configured/);
+  assert.doesNotMatch(missing.label, /not configured/i);
+});
+
+test('a configured folder keeps its identity when a later status check fails', () => {
+  const configuredError = describeAutomaticBackupStatus({
+    status: 'error', configured: true, folderName: 'openHybrid', message: 'Status check timed out.',
+  }, { todayISO: today });
+  assert.equal(configuredError.state, 'configured-error');
+  assert.match(configuredError.detail, /openHybrid/);
+  assert.match(configuredError.detail, /Status check timed out/);
+  assert.match(configuredError.detail, /folder setting was not changed/);
+  assert.equal(configuredError.showFolder, true);
+  assert.equal(configuredError.showNow, true);
+  assert.equal(configuredError.showDisable, true);
+});
+
 test('junk is never presented as a backup date', () => {
   for (const value of ['', 'not-a-date', 42, {}, undefined]) {
     const status = describeLastBackup(value, { todayISO: today });

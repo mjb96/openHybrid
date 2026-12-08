@@ -68,7 +68,8 @@ export function exportActivityRecorded(result) {
  * @param {any} status native getStatus payload
  * @param {{ supported?: boolean, todayISO?: string }} [options]
  * @returns {{
- *   state: 'browser'|'unavailable'|'not-configured'|'configured'|'error',
+ *   state: 'browser'|'unavailable'|'not-configured'|'configured'|'configured-error'|'error'|'unknown',
+ *   reason?: string,
  *   label: string,
  *   detail: string,
  *   profile: string,
@@ -106,8 +107,8 @@ export function describeAutomaticBackupStatus(status, { supported = true, todayI
       folderAction: 'Choose',
     };
   }
-  const configured = status?.configured === true;
-  if (!configured) {
+  const configured = status?.configured;
+  if (configured === false) {
     return {
       state: 'not-configured',
       label: 'Automatic backup not configured',
@@ -115,6 +116,24 @@ export function describeAutomaticBackupStatus(status, { supported = true, todayI
       profile: 'All data stays on this phone',
       indicatorOn: false,
       showFolder: true,
+      showNow: false,
+      showDisable: false,
+      folderAction: 'Choose',
+    };
+  }
+  if (configured !== true) {
+    // A timeout, malformed response or native exception can produce status:error
+    // without a configured field. That is an unknown configuration state, not a
+    // confirmed empty one; never imply that an existing folder was lost.
+    const message = status?.message || 'Android did not report whether a folder is configured.';
+    return {
+      state: 'unknown',
+      reason: status?.status === 'error' ? 'request-failed' : 'missing-status',
+      label: 'Couldn’t check automatic backup',
+      detail: `${message} Your folder setting was not changed. Reopen Settings to try again.`,
+      profile: 'Automatic backup status unavailable',
+      indicatorOn: false,
+      showFolder: false,
       showNow: false,
       showDisable: false,
       folderAction: 'Choose',
@@ -130,6 +149,19 @@ export function describeAutomaticBackupStatus(status, { supported = true, todayI
       label: 'Automatic JSON backup needs attention',
       detail: `${folder} · ${status.lastError}${last.hasBackup ? ` · ${lastCopy}` : ''}`,
       profile: `${folder} · backup needs attention`,
+      indicatorOn: false,
+      showFolder: true,
+      showNow: true,
+      showDisable: true,
+      folderAction: 'Change',
+    };
+  }
+  if (status?.status === 'error') {
+    return {
+      state: 'configured-error',
+      label: 'Automatic backup configured · status needs attention',
+      detail: `${folder} · ${status.message || 'The status check did not complete.'} Your folder setting was not changed.`,
+      profile: `${folder} · status needs attention`,
       indicatorOn: false,
       showFolder: true,
       showNow: true,

@@ -102,6 +102,10 @@ async function newPage(state, { width = 390, theme = 'dark', mirror = null, brid
       });
       window.HybridAutoBackupBridge = {
         getStatus(id) {
+          if (config.error) {
+            reply(id, { status: 'error', message: config.message || 'Automatic backup timed out.' });
+            return;
+          }
           reply(id, {
             status: 'ready', available: true, configured: config.configured === true,
             folderName: 'Test folder', lastBackupAt: config.lastBackupAt || null,
@@ -330,6 +334,19 @@ try {
     await page.click('[data-action="auto-backup-folder"]');
     await page.waitForFunction(() => /Could not open the folder picker/i.test(document.getElementById('sysToast')?.innerText || ''));
     ok(true, 'a denied automatic-backup folder reports its own outcome');
+    await context.close();
+  }
+  {
+    const { context, page } = await newPage(localState(), {
+      bridges: { autoBackup: { error: true, message: 'Automatic backup timed out.' } },
+    });
+    await page.waitForFunction(() => /Couldn.t check automatic backup/i.test(document.getElementById('settingsAutoBackupLabel')?.innerText || ''));
+    const status = await page.locator('#settingsAutoBackupStatus').innerText();
+    ok(/timed out/i.test(status) && /not changed/i.test(status),
+      'a failed status request preserves its error and does not imply a lost folder');
+    ok(!/not configured/i.test(status), 'a failed status request is not reported as unconfigured');
+    ok(await page.locator('#settingsAutoBackupFolderRow').isHidden(),
+      'a failed status request does not invite a new folder selection');
     await context.close();
   }
 
