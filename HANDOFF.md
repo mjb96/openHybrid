@@ -36,8 +36,8 @@ TI2 was approved after TI1 closeout and merged as `6e648d6` (PR
 [#486](https://github.com/mjb96/openHybrid/pull/486)) from approved head
 `42d0bfd`; it is released and production-verified. TI3 merged as `0ce4d1e`
 from approved head `a161533`; TI4 merged as `a8c0933` from approved head
-`11ffdc7`. Both are production-verified. TI5 is approved and implemented on
-`codex/ti5-bodyweight-strength` pending exact-head review. See the
+`11ffdc7`. TI5 merged as `49b8947` from approved head `97e9b94`; all three are
+production-verified. APK1 is the remaining Android navigation closeout. See the
 [design review](docs/design/training-intelligence-review.md), [shared contract](docs/design/training-intelligence-contract.md),
 [TI1 specification](docs/design/ti1-explain-next-session-target.md),
 [TI2 specification](docs/design/ti2-one-coaching-action.md),
@@ -224,10 +224,12 @@ and the absent advisory and mutation controls; `program-preview-consistency`
 proves the saved label resolves to the same `2 × 5` in plan detail and the
 cockpit.
 
-### TI5 implementation — awaiting exact-head approval
+### TI5 implementation — delivered
 
-TI5 is implemented on `codex/ti5-bodyweight-strength` from `a8c0933` under the
-approved [TI5 specification](docs/design/ti5-bodyweight-strength-context.md).
+TI5 merged as `49b8947` (PR [#495](https://github.com/mjb96/openHybrid/pull/495))
+from approved head `97e9b94`; the cycle-2 implementation is complete. It was
+implemented on `codex/ti5-bodyweight-strength` from `a8c0933` under the approved
+[TI5 specification](docs/design/ti5-bodyweight-strength-context.md).
 The existing Weight trend gains a flat **Bodyweight and strength** section for
 the same 21-day window: the shared fitted rate and weigh-in count, up to two
 dated comparable-lift rows with Higher/Similar/Lower estimates, exact History
@@ -266,6 +268,29 @@ rerun. The settings navigation check passed on its single timeout retry.
 The Progress and History tap maps reported zero defects. An independent
 Chromium probe reopened the populated TI5 comparison offline and confirmed
 exact History, Escape return and unchanged storage.
+
+Post-merge security run [47956027563](https://github.com/mjb96/openHybrid/actions/runs/47956027563)
+passed. Production serves the merged `sw.js`
+(`openhybrid-v122-h4791450a9705`). No signed build, tag or release was created.
+
+### APK1 implementation — awaiting exact-head approval
+
+APK1 is the Cycle 2 Android navigation closeout on
+`codex/apk1-navigation-inset` from `49b8947`. The native shell now publishes
+`--app-safe-bottom` from the real `navigationBars()`/`mandatorySystemGestures()`
+union (gesture and three-button navigation) in addition to the existing top
+inset. The bottom navigation, rest timer, sheets and content clearance all use
+the shared safe-area token, and a body-level fill extends the Studio navigation
+background through the system inset. The fill is 0px in ordinary browsers and
+`max()` prevents double padding in installed PWAs. The focused safe-area check
+covers 24px gesture and 48px three-button insets, keyboard-safe resize, rotation
+via the insets re-fire, and zero-inset desktop parity. No schema, signed build,
+tag or release. Physical Android navigation verification remains **NOT RUN**.
+
+Local evidence: `npm run verify` 3,565 Node tests; `npm run preflight` 67/67
+browser checks in 709.6 s (three bounded retries). The focused safe-area and
+UX1 active-workout checks passed. Android compilation/verification is the
+exact-head CI gate.
 
 ## UX4 outcome
 
@@ -348,8 +373,8 @@ skip browser/Android only through the fail-closed aggregate. Signed Android
 builds are milestone-only; the highest distributed versionCode is recorded in
 `docs/RELEASES.md`, and the next milestone must use a later commit and a higher
 versionCode. No milestone tag or GitHub Release was created by INF3. TI3 merged
-as `0ce4d1e`; TI4 merged as `a8c0933`; TI5 is implemented and awaiting exact-head
-approval.
+as `0ce4d1e`; TI4 merged as `a8c0933`; TI5 merged as `49b8947`. APK1 is the
+remaining navigation closeout; no signed build or `v0.2.0` tag exists.
 
 ## Verification reliability handoff (INF1)
 
@@ -473,8 +498,8 @@ only; the shared web app and continuous PWA deployment are unchanged:
   verification workflow groups non-PR runs by run id, so a milestone build is
   never replaced.
 - **Publication gate.** `v0.2.0` is **not tagged or published**. The owner tags
-  after TI3–TI5 and explicit publication approval; the tag message is the
-  release notes. The highest distributed versionCode (1547) is recorded in
+  after APK1 and explicit publication approval; the tag message is the release
+  notes. See [the v0.2.0 readiness checklist](docs/design/v0.2.0-release-readiness.md). The highest distributed versionCode (1547) is recorded in
   `docs/RELEASES.md`; every distributed build-only APK must be added there, and
   a milestone must use a later commit and higher versionCode than that ledger,
   not merely a later GitHub Release.
@@ -493,10 +518,10 @@ read shim, not a competing brief.
 | Item | State at this handoff |
 | --- | --- |
 | Repository | `mjb96/openHybrid`; public GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
-| Production baseline verified in this handoff | `a8c0933` (TI4, PR [#494](https://github.com/mjb96/openHybrid/pull/494)), squash-merged 8 December Sydney from approved head `11ffdc7`; merged tree matches. Previous product baselines: `0ce4d1e` (TI3, PR #493), `6e648d6` (TI2, PR #486), `49f53f9` (TI1, PR #484), `4a9b187` (IM2, PR #480), `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
-| Last product feature head | TI4 merged from `codex/ti4-lighter-week` (`11ffdc7`) as `a8c0933`; production serves the merged root. TI5 is implemented on `codex/ti5-bodyweight-strength` and awaiting exact-head approval. The highest distributed versionCode remains **1547** (`docs/RELEASES.md`); no signed build was created for TI3 or TI4. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
+| Production baseline verified in this handoff | `49b8947` (TI5, PR [#495](https://github.com/mjb96/openHybrid/pull/495)), squash-merged 8 December Sydney from approved head `97e9b94`; merged tree matches. Previous product baselines: `a8c0933` (TI4, PR #494), `0ce4d1e` (TI3, PR #493), `6e648d6` (TI2, PR #486), `49f53f9` (TI1, PR #484), `4a9b187` (IM2, PR #480), `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
+| Last product feature head | TI5 merged from `codex/ti5-bodyweight-strength` (`97e9b94`) as `49b8947`; production serves the merged root. APK1 is implemented on `codex/apk1-navigation-inset` and awaiting exact-head approval. The highest distributed versionCode remains **1547** (`docs/RELEASES.md`); no signed build was created for TI3–TI5 or APK1. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
 | Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471). The Studio cycle closeout is `05be494` (PR #481). The training intelligence design handoff merged as `864b088` (PR [#482](https://github.com/mjb96/openHybrid/pull/482)), including the Monday-only Progress fixture repair (briefly isolated as #483, now closed). A docs-only follow-up carries the TI1 closeout. |
-| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `a8c0933` the root returns 200; served `sw.js` cache `openhybrid-v122-hf6dc282988d7` matches the merged staged root. Security scan `47927033186` passed. |
+| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `49b8947` the root returns 200; served `sw.js` cache `openhybrid-v122-h4791450a9705` matches the merged staged root. Security scan `47956027563` passed. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
 | Worktree | At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
 
@@ -619,7 +644,7 @@ automatic retry and are treated as machine contention, not defects.
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
 | Deferred CI technical debt | **Fixed in INF1 (`0ee735b`, PR #488), INF2 (`39ddb13`, PR #489) and INF3 (`e6a8d492`, PR #491):** attempt-scoped shard evidence with run/attempt/head/PR-head provenance, conservative partial-cache recovery in `sw.js`, exact-token Chromium cleanup, measured timeout ceilings, one exact-head PR run, fail-closed docs-only classification and a single aggregate. INF3 makes signed builds milestone-only with APK/AAB identity checks, build-only mode and a publication lock; the installed-upgrade harness fix merged as `6ea5273`. See [Verification reliability handoff](#verification-reliability-handoff-inf1), [CI and agent workflow handoff](#ci-and-agent-workflow-handoff-inf2) and [Milestone release handoff](#milestone-release-handoff-inf3). |
-| Next UI/feature | TI1 (`49f53f9`), TI2 (`6e648d6`), TI3 (`0ce4d1e`) and TI4 (`a8c0933`) are delivered. TI5 is implemented on `codex/ti5-bodyweight-strength` and awaiting exact-head approval. See the [training intelligence handoff](#training-intelligence-handoff) and [Verification reliability handoff](#verification-reliability-handoff-inf1). |
+| Next UI/feature | TI1 (`49f53f9`), TI2 (`6e648d6`), TI3 (`0ce4d1e`), TI4 (`a8c0933`) and TI5 (`49b8947`) are delivered; Cycle 2 implementation is complete. APK1 is implemented and awaiting exact-head approval. The [v0.2.0 readiness checklist](docs/design/v0.2.0-release-readiness.md) gates the milestone; no tag or release is published. See the [training intelligence handoff](#training-intelligence-handoff). |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 

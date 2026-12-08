@@ -23,8 +23,10 @@ No build-only main/tag APK has been distributed yet.
   to prove this.
 - Milestone tags are annotated `vMAJOR.MINOR.PATCH` tags on `main`; the tag
   message is the release notes. Pre-1.0.0 tags publish as GitHub pre-releases.
-- Publication is owner-authorised only. `v0.2.0` is not published until TI4–TI5
-  are delivered and the owner explicitly approves publication.
+- Publication is owner-authorised only. TI1–TI5 are delivered; APK1 is the
+  remaining Android navigation closeout. `v0.2.0` is not tagged or published
+  until APK1 is delivered and the owner explicitly approves the exact commit
+  and publication. Use the [v0.2.0 readiness checklist](design/v0.2.0-release-readiness.md).
 - Build-only workflow artifacts in this public repository are downloadable by
   anyone with repository access; they are **not private distribution**.
 

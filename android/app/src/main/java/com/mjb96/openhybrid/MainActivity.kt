@@ -65,6 +65,7 @@ class MainActivity : AppCompatActivity() {
      * alone cannot know how far down the content must start.
      */
     private var safeTopCssPx = 0f
+    private var safeBottomCssPx = 0f
 
     // Pending geolocation permission callback — held while the OS permission dialog is shown.
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
@@ -294,35 +295,47 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Publishes the real top system inset to CSS as `--app-safe-top`.
+     * Publishes the real top and bottom system insets to CSS as
+     * `--app-safe-top` / `--app-safe-bottom`.
      *
-     * Re-fires on rotation and on any inset change, so portrait/landscape both
-     * stay correct. The listener returns the insets unconsumed so nothing else
-     * in the view tree is starved of them.
+     * Top unions status bars and display cutouts. Bottom unions the navigation
+     * bar with mandatory system gestures so three-button and gesture navigation
+     * both reserve the real area. IME is deliberately not included: the activity
+     * uses adjustResize, so the WebView viewport already excludes the keyboard
+     * and adding it here would double-count. Re-fires on rotation and on any
+     * inset change; insets are returned unconsumed so the rest of the tree keeps
+     * its edge-to-edge layout.
      */
     private fun installSafeAreaBridge() {
         ViewCompat.setOnApplyWindowInsetsListener(webView) { _, insets ->
             val top = insets.getInsets(
                 WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
             ).top
+            val bottom = insets.getInsets(
+                WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.mandatorySystemGestures()
+            ).bottom
             val density = resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
-            val cssPx = top / density
-            if (cssPx != safeTopCssPx) {
-                safeTopCssPx = cssPx
-                applySafeTopToDocument()
+            val topCssPx = top / density
+            val bottomCssPx = bottom / density
+            if (topCssPx != safeTopCssPx || bottomCssPx != safeBottomCssPx) {
+                safeTopCssPx = topCssPx
+                safeBottomCssPx = bottomCssPx
+                applySafeAreaToDocument()
             }
             insets
         }
     }
 
     /**
-     * Sets `--app-safe-top` on the document element. Formatted with Locale.US so
-     * a comma-decimal locale can't emit an invalid CSS length ("24,5px").
+     * Sets both CSS inset variables. Formatted with Locale.US so a
+     * comma-decimal locale can't emit an invalid CSS length ("24,5px").
      */
-    private fun applySafeTopToDocument() {
-        val value = String.format(Locale.US, "%.2fpx", safeTopCssPx)
+    private fun applySafeAreaToDocument() {
+        val topValue = String.format(Locale.US, "%.2fpx", safeTopCssPx)
+        val bottomValue = String.format(Locale.US, "%.2fpx", safeBottomCssPx)
         webView.evaluateJavascript(
-            "document.documentElement.style.setProperty('--app-safe-top', '$value');",
+            "document.documentElement.style.setProperty('--app-safe-top', '$topValue');" +
+                "document.documentElement.style.setProperty('--app-safe-bottom', '$bottomValue');",
             null,
         )
     }
@@ -388,7 +401,7 @@ class MainActivity : AppCompatActivity() {
         override fun onPageFinished(view: WebView, url: String) {
             // The insets listener usually fires before there is a document to set
             // the property on, so republish the current value once the page exists.
-            applySafeTopToDocument()
+            applySafeAreaToDocument()
         }
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

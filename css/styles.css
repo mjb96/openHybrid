@@ -580,6 +580,23 @@ select.native-select {
 
 
 /* --- 5d. Navigation --- */
+/* The Android shell publishes the real bottom system inset (gesture or
+   three-button) as --app-safe-bottom. Fill that inset with the navigation
+   background so the system bar never sits over page content; it is 0px in a
+   desktop browser and max() keeps installed PWAs from double-padding. */
+body::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--safe-bottom);
+  background: var(--bg);
+  pointer-events: none;
+  z-index: calc(var(--z-nav) - 1);
+}
+html.settings-route body::after { display: none; }
+
 .bottom-nav {
   position: fixed;
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
@@ -10526,9 +10543,9 @@ html[data-theme="light"] .activity-filter--active { color: #07566b; }
          does nothing and content sits under the status bar.
      max() takes whichever is actually reporting. Both are 0px in a desktop
      browser, so desktop layout is byte-identical to before these tokens.
-     --app-safe-bottom has no publisher yet; it resolves to 0px, leaving
-     --safe-bottom equal to today's env()-only behaviour while giving the
-     Android shell a one-line place to report a gesture-bar inset later.
+     --app-safe-bottom is published by the Android shell from the union of the
+     navigation bar and mandatory system gestures, so gesture and three-button
+     navigation both clear it. It resolves to 0px in ordinary browsers.
      tests/safe_area_guard.test.js fails if a top-anchored surface stops
      consulting --safe-top. */
   --safe-top:    max(env(safe-area-inset-top, 0px),    var(--app-safe-top, 0px));

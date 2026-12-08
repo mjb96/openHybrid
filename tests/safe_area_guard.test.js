@@ -210,6 +210,16 @@ test('the Android shell publishes --app-safe-top from the real status-bar inset'
   assert.match(kt, /override fun onPageFinished/, 'the value must be republished on page load');
 });
 
+test('the Android shell publishes the bottom inset from navigation and gesture areas', () => {
+  const kt = read('android/app/src/main/java/com/mjb96/openhybrid/MainActivity.kt');
+  assert.match(
+    kt,
+    /Type\.navigationBars\(\)\s*or\s*WindowInsetsCompat\.Type\.mandatorySystemGestures\(\)/,
+    'bottom inset must union the navigation bar and mandatory system gestures',
+  );
+  assert.match(kt, /setProperty\('--app-safe-bottom'/, 'MainActivity must publish the bottom inset');
+});
+
 test('the Android shell stays edge-to-edge (the reason the inset is needed)', () => {
   assert.match(
     read('android/app/src/main/java/com/mjb96/openhybrid/MainActivity.kt'),
