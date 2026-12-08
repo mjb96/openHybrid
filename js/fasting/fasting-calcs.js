@@ -3,6 +3,7 @@
 // Pure functions. No DOM, no side effects.
 // ==========================================
 import { FASTING_ZONES, getCurrentZone, getFastingHours } from '../fasting.js';
+import { wellnessValuePresent } from '../metrics/wellness.js';
 
 function _dayKey(date) {
   const d = date instanceof Date ? date : new Date(date);
@@ -408,8 +409,8 @@ function _sleepCorrelation(history, wellnessLog) {
   if (!wellnessLog?.length || wellnessLog.length < 5 || history.length < 5)
     return { hasData: false };
   const fastDaySet = new Set(history.map(h => _dayKey(new Date(h.endTime))));
-  const onFast  = wellnessLog.filter(e => fastDaySet.has(e.date) && e.sleep > 0);
-  const offFast = wellnessLog.filter(e => !fastDaySet.has(e.date) && e.sleep > 0);
+  const onFast  = wellnessLog.filter((entry) => fastDaySet.has(entry.date) && wellnessValuePresent(entry, 'sleep'));
+  const offFast = wellnessLog.filter((entry) => !fastDaySet.has(entry.date) && wellnessValuePresent(entry, 'sleep'));
   if (onFast.length < 2 || offFast.length < 2) return { hasData: false };
   const fastSleep    = onFast.reduce((s, e) => s + e.sleep, 0) / onFast.length;
   const nonFastSleep = offFast.reduce((s, e) => s + e.sleep, 0) / offFast.length;

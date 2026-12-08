@@ -90,10 +90,15 @@ try {
       value: /** @type {HTMLInputElement|null} */ (document.getElementById('bwSheetWeight'))?.value || '',
       unit: document.getElementById('bwSheetUnit')?.textContent?.trim() || '',
       recent: document.getElementById('bwSheetRecent')?.textContent?.trim() || '',
+      last: document.getElementById('bwSheetLast')?.textContent?.trim() || '',
     }));
     if (sheet.unit !== 'lbs') fail(`${tag}: weigh-in sheet labels ${sheet.unit}, expected lbs`);
-    if (Number(sheet.value) !== 200) fail(`${tag}: weigh-in sheet shows ${sheet.value}, expected 200`);
+    if (sheet.value !== '') fail(`${tag}: a new weigh-in date should start blank (${sheet.value})`);
+    if (!/200/.test(sheet.last)) fail(`${tag}: last recorded does not show pounds (${sheet.last})`);
     if (!/200/.test(sheet.recent)) fail(`${tag}: the recent row does not show pounds (${sheet.recent})`);
+    await page.click('#bwSheetUseLast');
+    const used = await page.locator('#bwSheetWeight').inputValue();
+    if (Number(used) !== 200) fail(`${tag}: Use last value shows ${used}, expected 200`);
     await page.click('#bwSheet [data-action="close-bw-sheet"]');
     await page.waitForFunction(() => !document.getElementById('bwSheet')?.classList.contains('active'), null, { timeout: 4000 });
 

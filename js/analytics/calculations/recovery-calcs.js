@@ -5,38 +5,34 @@
 // ==========================================
 import { rollingAverage, pctChange, clamp } from './math-utils.js';
 import { addDaysISO, todayKey } from '../../dates.js';
+import { wellnessValuePresent } from '../../metrics/wellness.js';
 
 const cutoffDay = (days, todayISO = todayKey()) => addDaysISO(todayISO, -days);
 
-// Extract last N days of sleep data from wellnessLog.
-// Returns [{ date, hours }, ...] sorted ascending.
-export function sleepSeries(wellnessLog, days = 28, todayISO = todayKey()) {
+/** One dated wellness series. Presence decides missing vs explicit zero. */
+function wellnessSeries(wellnessLog, field, days, todayISO) {
   if (!Array.isArray(wellnessLog) || wellnessLog.length === 0) return [];
   const cutoff = cutoffDay(days, todayISO);
   return wellnessLog
-    .filter(e => e.date >= cutoff && e.sleep > 0)
+    .filter((entry) => entry?.date >= cutoff && entry?.date <= todayISO && wellnessValuePresent(entry, field))
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map(e => ({ date: e.date, value: e.sleep }));
+    .map((entry) => ({ date: entry.date, value: Number(entry[field]) }));
+}
+
+// Extract last N days of sleep data from wellnessLog.
+// Returns [{ date, value }, ...] sorted ascending. Explicit 0 h sleep is real.
+export function sleepSeries(wellnessLog, days = 28, todayISO = todayKey()) {
+  return wellnessSeries(wellnessLog, 'sleep', days, todayISO);
 }
 
 // Extract mood series from wellnessLog.
 export function moodSeries(wellnessLog, days = 28, todayISO = todayKey()) {
-  if (!Array.isArray(wellnessLog) || wellnessLog.length === 0) return [];
-  const cutoff = cutoffDay(days, todayISO);
-  return wellnessLog
-    .filter(e => e.date >= cutoff && e.mood > 0)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map(e => ({ date: e.date, value: e.mood }));
+  return wellnessSeries(wellnessLog, 'mood', days, todayISO);
 }
 
 // Extract soreness series from wellnessLog.
 export function sorenessSeries(wellnessLog, days = 28, todayISO = todayKey()) {
-  if (!Array.isArray(wellnessLog) || wellnessLog.length === 0) return [];
-  const cutoff = cutoffDay(days, todayISO);
-  return wellnessLog
-    .filter(e => e.date >= cutoff && e.soreness > 0)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map(e => ({ date: e.date, value: e.soreness }));
+  return wellnessSeries(wellnessLog, 'soreness', days, todayISO);
 }
 
 // HRV trend series from Health Connect data.

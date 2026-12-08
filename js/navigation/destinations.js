@@ -519,6 +519,7 @@ export const MUTATE_ACTIONS = Object.freeze([
   'browse-kind',
   'bw-range',
   'bw-step',
+  'bw-use-last',
   'clear-activity-date',
   'clear-browse-filters',
   'clear-routine-filter',

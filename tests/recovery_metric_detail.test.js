@@ -140,8 +140,8 @@ test('no previous period is stated, not filled in', () => {
 test('future-dated and implausible readings are excluded and counted', () => {
   const log = [
     { date: day(-3), sleep: 8 },     // future
-    { date: day(1), sleep: 40 },     // implausible: 40h night
-    { date: day(2), sleep: 0.1 },    // implausible: below the floor
+    { date: day(1), sleep: 19 },     // implausible: above the plausible ceiling
+    { date: day(2), sleep: 20 },     // implausible: above the plausible ceiling
     { date: day(3), sleep: 7 },
     { date: day(4), sleep: 8 },
     { date: day(5), sleep: 7.5 },
