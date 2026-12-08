@@ -1,5 +1,7 @@
 # Studio 1.0 product and interaction specification
 
+The [Studio evolution review](experience-evolution.md) supersedes the first-pass page compositions in this document. The [six-category Settings directory](settings-architecture.md) supersedes the earlier four-group map below. Existing identity, routing, measured layout and evidence contracts still apply unless the new spec explicitly extends them.
+
 ## One design system
 
 Use the warm paper and white grouping of Light, charcoal and moss-neutral grouping of Studio dark, and teal actions. The prototype reproduces the principal pairings below. Production must use the existing tokens, alternate palette selectors and matching JavaScript theme map. Retain the stored `midnight` identifier and show “Studio” consistently. No webfont, decorative panels, gradients, new icon library or new styling layer.

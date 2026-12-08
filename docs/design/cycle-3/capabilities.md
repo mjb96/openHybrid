@@ -127,4 +127,69 @@ V4a/V5a backup truth and replacement, V9a reflow and V15a/b safe installed updat
 | Encrypted transfer, cloud sync or accounts | Optional user-held export encryption warrants a separate key and recovery design. Cloud services conflict with current local-first scope unless separately approved. |
 | Exercise media and persistent equipment identity | Rights-cleared technique and comparable machine history may help. Consider separate licences, offline payload and additive history/import policy. The current active equipment profile cannot prove old setup identity. |
 
-C1–C9 are the recommended scope alongside the existing release roadmap. C8 and C9 are the two proposed new workflows for the release. C10 and C11 are alternatives if capacity and evidence allow. [Sequencing](implementation.md) · [Owner decisions](README.md#product-owner-decisions)
+## Additional proposals from the screen review
+
+The table classifies every existing and added proposal against the expanded review categories. The details above remain the specifications for C1–C11. C11’s data contract, feasibility and required evidence now live in [Portable transfer](portable-transfer.md).
+
+| Proposal | Class | Recommended scope |
+| --- | --- | --- |
+| C1 · Performed sets and compatible fill | Essential correction | Mandatory |
+| C2 · Explicit observations | Essential correction | Mandatory |
+| C3 · Today and Train decision | UX improvement | Mandatory |
+| C4 · Rate during rest | Existing feature enhancement | Mandatory |
+| C5 · Contextual equipment | Existing feature enhancement | Mandatory |
+| C6 · Quick check-in | Existing feature enhancement | Mandatory |
+| C7 · Actionable run outcomes | Existing feature enhancement | Mandatory; new journal retry only after proven |
+| C8 · Selected future-week edit | New 1.0 capability | Mandatory |
+| C9 · Two exact performances | New 1.0 capability | Mandatory |
+| C10 · Correct manual-session date | New 1.0 capability | Optional after identity feasibility |
+| C11 · Complete transfer archive | New 1.0 capability | Serious conditional candidate, prioritized above C10. Safe separate backups mandatory |
+| C12 · Decision-first Studio | UI refinement | Mandatory |
+| C13 · First workout without setup | UX improvement | Mandatory |
+| C14 · Find exact workouts | Existing feature enhancement | Mandatory |
+| C15 · Workout continuity across tabs and pushed views | UX improvement | Mandatory |
+| C16 · Personalise the lower Home sections | Existing feature enhancement | Mandatory within the current storage owner |
+| Earlier later-cycle items | Deferred future capability | No 1.0 dependency |
+
+### C12 · Decision-first Studio
+
+- **Limitation and benefit.** Inconsistent header, title, surface and selection treatment makes it harder to find the next action under time pressure. Establish one strong first action and consistent reading order.
+- **Interaction and visual treatment.** Adopt the [Studio evolution spec](experience-evolution.md#visual-system-and-shell), with a shallow decision surface, flat lists, numeric emphasis, exact evidence links and a single desktop/mobile shell. Consolidate Progress summaries behind a topical index and preserve existing evidence routes. Use Light and Studio dark treatment with semantic status contrast.
+- **Ownership and offline.** Existing tokens/theme, templates and feature CSS, navigation/focus and chart owners. No changed persistence or remote assets. Keep offline views equivalent and CSS safe under zoom.
+- **Complexity, dependency and agent.** Medium/High, Flash for token/feature adoption after shared visual acceptance in V1. Codex reviews architecture and extracts the bounded shell design in V2 only where needed.
+- **Acceptance.** From the five first-decision screens, the athlete can identify the next action and data state without scrolling past an unrelated card. Test Light/Studio dark, existing alternate palettes when tokens change, 320/200%, desktop/mobile and inset/keyboard behavior. Assert local viewport geometry including exact focus/selected contrast. Desktop and mobile reach identical routes.
+
+### C13 · First workout without setup
+
+- **Limitation and benefit.** Setup choices are important but can delay the first useful action. New users need a safe restore path while experienced athletes should be able to start immediately.
+- **Interaction and visual treatment.** One welcome says where data lives and offers **Start a workout** first with equally findable Restore, plus optional Equipment/Profile and Choose a programme. Skip future decisions until context makes them useful. Preserve the real stored athlete if a prior installation or staged recovery exists. After a first saved session, offer exact History and sparse Progress with an honest first-session state.
+- **Ownership and offline.** Reuse onboarding guard, workout session owner, preference paths and validated restore. No forced account, permission, goal or programme. Starting without setup creates one independent session and no synthetic rows.
+- **Complexity, dependency and agent.** Medium, Flash after V3, V5a, V7 and V8.
+- **Acceptance.** A clean offline install can start and finish a real workout without filling a profile. An existing/corrupt install with recovery available cannot be overwritten by welcome. Cancel Restore returns to the same choice. A single session does not create a trend, and after reload Back leads to valid contexts.
+
+### C14 · Find exact workouts by date, exercise and programme
+
+- **Limitation and benefit.** Quick search and activity filters work, but a long history needs a precise way to recall a dated performance or programmed work without guessing the title.
+- **Interaction and visual treatment.** History keeps one list and visible search. Offer a compact **Filters** disclosure for local date/range, exact exercise and eligible programme/activation, with active filters and Clear. Use search aliases only for candidate exercise selection. Show dated results and start time/provenance where observed. Preserve the preceding selection and query on exact-detail Back.
+- **Ownership and offline.** Use the canonical activity model and catalogue. Join verified programme/activation IDs, preserving distinct imported/independent rows and no fallback to a same-name plan. No data mutation, cloud index or stored search history. Keep efficient scoped collection from real local records.
+- **Complexity, dependency and agent.** Medium, Flash after V2 and V11, alongside C9.
+- **Acceptance.** Filter a same-day strength session and two separate runs by date and activity without conflating them. Archived and current same-name programmes remain distinct. Deleting or relabelling a filtered record updates the view without silently selecting a neighbour. Large history uses bounded rendering and local response remains usable. Check Clear, alias/custom exercises, Back and large text.
+
+### C15 · Resume one workout across the shell
+
+- **Limitation and benefit.** Context links matter while lifting but returning from another primary destination can cost multiple navigation actions. An active athlete needs a reliable way back without losing drafts.
+- **Interaction and visual treatment.** Show a quiet **Resume workout** strip above the mobile dock on Progress/Plans and a corresponding wide-screen action. At short screen heights or large text, allow in-flow header placement with equivalent priority. Home and Train continue to lead with Resume, so the strip is unnecessary there. Preserve exact exercise, pending field and rest clock.
+- **Ownership and offline.** Use the single active-session owner and existing router with stable identity, no extra workout state. Use existing measured insets and clear status messaging. Drafts and rest recover through the existing device/offline lifecycle.
+- **Complexity, dependency and agent.** Medium/High, Flash builds view after C1, V2 and V8; Codex reviews lifecycle implications where V15b reads the same guard.
+- **Acceptance.** From a worked set with timer active, visit equipment, Plans and Progress, then Resume offline. The same exact draft, focus target and timer survive. The strip disappears on confirmed Finish/Discard, never obscures a form nor starts another workout. Verify gesture, three-button and keyboard conditions on the owner’s Android device alongside V16.
+
+### C16 · Personalise lower Home sections
+
+- **Limitation and benefit.** Athletes who only lift or who track primarily weight need different supporting information after Today. Existing configuration is useful when a person can find it and predict the resulting change.
+- **Interaction and visual treatment.** Provide **Customise Home** from the lower Home or Personalisation. A preview has show/hide and keyboard-accessible move up/down controls for supported optional sections. Today and active Resume stay first. Show no inactive training module in preview, preserve the first supported focus target after reorder.
+- **Ownership and offline.** Reuse Settings layout owner and stable section IDs, with existing defaults for never configured installations. Hiding a section has no effect on its observations or evidence. Avoid a new Home-schema contract unless a stored key genuinely cannot be safely mapped.
+- **Complexity, dependency and agent.** Medium, Flash after V3/V7 and C6. Small UI-only unless a persistent representation change is independently required.
+- **Acceptance.** Reorder Week and Check-in using keyboard and touch, hide a card and reload offline. Home reflects changes while Today still resolves exact session and all recorded observations remain in their owners. Restore defaults, remove/disable an optional module, test sparse and returning fixtures and verify 200% text.
+
+
+C1–C9 remain the core. Recommend C12–C16 as part of the expanded 1.0 experience. C11 is the conditional transfer candidate and C10 remains optional after safe records. [Sequencing](implementation.md) · [Owner decisions](README.md#product-owner-decisions)

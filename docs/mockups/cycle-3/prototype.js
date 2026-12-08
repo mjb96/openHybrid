@@ -24,7 +24,7 @@ const section = (label,body) => `<section class="group"><h2>${label}</h2>${body}
 const note = (title,detail,tone='') => `<div class="callout"><strong class="${tone}">${title}</strong><p>${detail}</p></div>`;
 const back = (label) => action('back',`<span aria-hidden="true">‹</span> ${label}`,'back');
 const heading = (title,options={}) => `<header class="head ${options.compact ? 'small' : ''}">${options.back ? back(options.back) : ''}<div class="heading"><h1 tabindex="-1">${title}</h1>${options.side || ''}</div>${options.desc ? `<p class="lead">${options.desc}</p>` : ''}</header>`;
-const exerciseNames = ['Barbell bench press','Barbell row','Overhead press','Incline dumbbell press'];
+let exerciseNames = ['Barbell bench press','Barbell row','Overhead press','Incline dumbbell press'];
 const settingsGroups = [
   ['You', [['profile','Athlete profile','Name and training goal','name goals strength bodyweight running athlete'],['units','Units & language','kg · km · cm','weight pounds inches locale'],['appearance','Appearance & layout','Theme, text size, motion and layout','dark studio color font home progress']]],
   ['Training', [['workout-settings','Workout','Logging, progression and rest','rest next target timer volume'],['equipment','Equipment','Gym and home profiles','plates bands dumbbell barbell'],['schedule','Plan & schedule','Training days and week start','monday weekdays'],['running-settings','Running','Pace and GPS preferences','running gps threshold endurance']]],
@@ -52,19 +52,33 @@ let exerciseQuery = '';
 const makeSets = () => Array.from({length:3},()=>({load:'',reps:'',done:false}));
 function reset() {
   clearTimeout(timer);
+  exerciseNames = ['Barbell bench press','Barbell row','Overhead press','Incline dumbbell press'];
   state = {
-    active:fixture.value==='offline', exerciseSets:exerciseNames.map(makeSets), deadline:0, restHeld:0,
+    active:['offline','active'].includes(fixture.value), exerciseSets:exerciseNames.map(makeSets), deadline:0, restHeld:0,
     receipt:false, published:false, imported:false, backup:'No manual export recorded', updates:'idle',
-    replace:false, replacementLocked:true, range:'30D', mode:'all',
+    replace:false, replacementLocked:true, range:'30D', mode:'all', checkin:null, weighIn:null, weekTargets:{5:3,6:3,7:3,8:2},
+    planEdit:null, compareA:'recordOlder', compareB:'record', historySearch:'', historyFilter:'All', runStatus:'idle',
+    lastSet:null, archivePrepared:false, plannedWorkout:true, workoutNote:'', savedSession:null, busyTab:fixture.value==='busy-tab',
   };
-  prefs = {name:'Sam Morgan', goal:'Strength', units:'kg', workoutRest:true, running:true};
+  prefs = {
+    name:'Sam Morgan', goal:'Strength', units:'kg', distance:'km', workoutRest:true, running:true,
+    equipment:'Main gym', experience:'Intermediate', showCheckin:true, showCoaching:true, showWeek:true,
+    homeOrder:'Training week first', weekStart:'Monday', restSeconds:'90', effortDock:true, warmup:true, previousScope:'Same programme',
+  };
+  if (fixture.value==='active') {
+    Object.assign(state.exerciseSets[0][0], {load:'82.5',reps:'5',done:true});
+    state.lastSet = {exercise:0,index:0};
+    state.restHeld=75;
+  }
+  if (fixture.value==='interrupted') state.updates='interrupted';
+  if (state.busyTab) state.updates='ready';
   exercise = 0;
   settingsQuery = '';
   exerciseQuery = '';
   document.documentElement.dataset.scale = fixture.value==='large' ? 'large' : '';
 }
 reset();
-const empty = () => fixture.value === 'empty';
+const empty = () => fixture.value === 'empty' && !state.receipt;
 const offline = () => fixture.value === 'offline';
 const android = () => fixture.value === 'android';
 const unit = () => prefs.units;
@@ -99,6 +113,7 @@ function render({focus=false,y=scrollY,trigger} = {}) {
   const id = route();
   const origin = history.state?.from||parent[id]||'home';
   if (renderedRoute!==id) status.textContent='';
+  document.documentElement.dataset.route = id;
   renderedRoute = id;
   screen.innerHTML = views[id](mainTitle(origin));
   drawNav(id);
@@ -177,14 +192,15 @@ function dataPage(origin) {
     + section('Storage & recovery',`<p class="meta">Training records and settings live in local app storage. GPS routes and photo images use a separate local database.${android() ? ' Android also keeps a private state recovery copy, which cannot be moved between installations.' : ''}</p>${row('recoveryFile','Previous import recovery','A local pre-import state copy if available')}${action('reset-prompt','Reset all data','danger')}`);
 }
 function updatePage(origin) {
-  const blocked = state.active;
+  const blocked = state.busyTab || state.active || ['active','paused'].includes(state.runStatus);
   const states = {
     idle:['Ready to check','OpenHybrid checks when you launch or return to the app.'],
     checking:['Checking for updates…','Keep using OpenHybrid while it checks.'],
     available:['Update available','Preparing happens in the background.'],
     preparing:['Preparing update…','You can keep training while the new version downloads.'],
-    ready:['Update ready',blocked ? 'Finish or end the active workout before restarting.' : 'Restart OpenHybrid to apply the downloaded version.'],
+    ready:['Update ready',state.busyTab ? 'Another open OpenHybrid tab has unsaved work. Finish there before restarting.' : blocked ? 'Finish or end the active workout before restarting.' : 'Restart OpenHybrid to apply the downloaded version.'],
     applied:['Update applied','OpenHybrid reopened with the prepared build.'],
+    interrupted:['Preparation interrupted','The working build is still installed. Check again to prepare a fresh update.'],
     failure:['Couldn’t check for updates','Your current build is still available. Try again when you’re ready.'],
     current:['Up to date','This check found no newer build.'],
     offline:['You’re offline','Connect to check. Your current build and local training are available.'],
@@ -193,9 +209,9 @@ function updatePage(origin) {
   const [title,copy] = states[key];
   return heading('App updates',{back:origin})
     + `<p class="eyebrow">Installed version</p><h2>${android() ? 'Android preview · build 1554' : `OpenHybrid 1.0 · build ${state.published ? 'c24b9d' : 'b18f02'}`}</h2><p class="lead">${android() ? 'Bundled Android app' : 'Installed web app'}</p>`
-    + (android() ? note('Update via your APK source','Web update checks are available in the web app. Use the same trusted release source for an Android update.') : `<div aria-live="polite">${note(title,copy,['failure','offline'].includes(key) ? 'warning' : '')}</div>`
+    + (android() ? note('Update via your APK source','Web update checks are available in the web app. Use the same trusted release source for an Android update.') : `<div aria-live="polite">${note(title,copy,['failure','interrupted','offline'].includes(key) ? 'warning' : '')}</div>`
       + (key==='ready' ? action('apply-update','Restart to update','primary full',blocked ? 'disabled' : '')+link('train','Go to Train')
-      : action('check-update',['failure','current'].includes(key) ? 'Check again' : 'Check for updates','primary full',['offline','checking','available','preparing'].includes(key) ? 'disabled' : '')));
+      : action('check-update',['failure','interrupted','current'].includes(key) ? 'Check again' : 'Check for updates','primary full',['offline','checking','available','preparing'].includes(key) ? 'disabled' : '')));
 }
 const views = {
   home:()=>`${heading('<span class="brand">Open<span>Hybrid</span></span>',{compact:true,side:link('settings',`${icon('gear')}<span class="meta">Settings</span>`,'icon quiet')})}
@@ -292,7 +308,7 @@ function drawRestoreMethod() {
   sheet.querySelector('[data-action="merge-mode"]').setAttribute('aria-pressed',String(!state.replace));
   sheet.querySelector('[data-action="replace-mode"]').setAttribute('aria-pressed',String(state.replace));
   sheet.querySelector('#restore-method').innerHTML = state.replace
-    ? note('Replace records on this installation','Save your current JSON and photo ZIP first. Replacement may remove local photos and routes.','warning')+
+    ? note('Replace records on this installation','Save your current JSON and photo ZIP first. Existing local photo images are preserved. Routes in the JSON replace the covered route data after validation.','warning')+
       '<div class="fields"><label>Type REPLACE to confirm<input id="replace-word" autocomplete="off"></label></div>'+action('commit-import','Replace data','danger-fill full','disabled')
     : '<p>Existing records stay. Identical records are skipped; conflicts are handled by the existing merge rules and reported after import.</p>'+action('commit-import','Merge backup','primary full');
 }
@@ -308,7 +324,7 @@ function completeRestore() {
     row('recoveryFile','Previous import recovery','Review what can be restored')+action('close','Done','primary full'));
 }
 function checkUpdate() {
-  if (offline() || android() || ['checking','available','preparing'].includes(state.updates)) return;
+  if (offline() || android() || ['checking','available','preparing','ready'].includes(state.updates)) return;
   const session = state;
   const stages = fixture.value==='failure' ? ['failure'] : fixture.value==='current' ? ['current'] : ['available','preparing','ready'];
   state.updates='checking';
@@ -350,7 +366,8 @@ function tick(button) {
   }
   status.textContent='';
   set.done=true;
-  if (prefs.workoutRest) {state.deadline=Date.now()+90000; state.restHeld=0;}
+  state.lastSet={exercise,index};
+  if (prefs.workoutRest) {state.deadline=Date.now()+Number(prefs.restSeconds)*1000; state.restHeld=0;}
   render();
   const next=state.exerciseSets[exercise].findIndex(s=>!s.done);
   (screen.querySelector(`[data-set="${next}"]`)||screen.querySelector('[data-action="exercise-next"]:enabled')||screen.querySelector('[data-to="finish"]'))?.focus();
@@ -463,7 +480,3 @@ fixture.addEventListener('change',()=>{
   render({y:0});
 });
 theme.addEventListener('click',getTheme);
-history.scrollRestoration='manual';
-history.replaceState({key:navId},'',location.hash||'#home');
-render();
-setInterval(refreshClock,250);

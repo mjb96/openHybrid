@@ -1,15 +1,24 @@
-# Cycle 3 annotated screenshot gallery
+# Cycle 3 visual review
 
-8 December 2026 · rendered in Chromium · fictional records. Baseline images are from approved baseline `1ce773fc04056b57afb70083dc502d0299912d5a`. Proposed images render the [interactive prototype](../../mockups/cycle-3/index.html), whose files and scenario data are separate from the application. Different names and figures come from the two fixtures; compare hierarchy and controls.
+The current captures use the fictional athlete at the approved application baseline. Proposed captures come from the [interactive Studio 1.0 prototype](../../mockups/cycle-3/index.html). Compare hierarchy and flow. Data figures come from distinct fixtures. The top fixture/theme strip belongs to the review tool.
 
-| View | Annotation and review question |
-| --- | --- |
-| **Today** · [Current Light 390](current-home.png) · [Proposed Light 390](proposal-home.png) | The [first-score interstitial](current-home-score.png) covers the baseline Start action. In the proposal the programme and explicit 51 px Start occupy the first section. Every exercise remains reachable from the disclosure. Coaching and optional context follow Today. Can the athlete still distinguish plan and actual record? |
-| **Settings** · [Current approved Light](../studio-light-settings.png) · [Proposed Light 390](proposal-settings.png) | Follow the named Back, search, then purpose-led groups. Group rows name the destination and add a summary where it helps. Check that data and app update entries are easy to find by search and by scanning. |
-| **Data ownership** · [Current Light 390](current-data.png) · [Proposed Light 390](proposal-data.png) | Read scope and last export status before the CTA. The separate photo archive appears close to Restore and Create backup. No automatic folder control appears on a plain PWA. |
-| **Restore results** · [Invalid JSON, Light 390](proposal-import-error.png) · [Route warning, Light 390](proposal-import-partial.png) | The invalid file has a clear no-write result. The route warning says training is already saved, identifies the failed domain and gives recovery. Close is available as a named button and Escape; the result remains visible until dismissed. |
-| **Workout** · [Current Studio dark](../studio-current-active-dark.png) · [Proposed Studio dark 390](proposal-workout-dark.png) | Check the use-target evidence and next editable row. The rest timer follows as a reserved block in this illustration, with actual Pause, +15 and Skip controls. Implementation keeps the foreground dock reachable with the Android keyboard and safe-area contracts. |
-| **Progress reflow** · [Current Light 320, 200%](current-progress-320.png) · [Proposed Studio dark 320, 200%](proposal-progress-320-dark-200.png) | Review the wrapped heading/range and chart text disclosure. Baseline scroll width measured 326–328 px across passes. Prototype measured 320 px at this width; document geometry also passed 390, 412, landscape and desktop. This view does not demonstrate the full current analytics catalogue or settle production clipping. |
-| **PWA update** · [Ready, Light 390](proposal-update-ready.png) · [Workout blocks restart, Light 390](proposal-update-workout.png) | Same staged build, different eligibility. First inspect installed identity, then observed status, one next action and reason for deferral. The prototype simulates installation and restart; the spec requires a real waiting worker and a safe acknowledgement. |
+## Before and after
 
-Keyboard and layout paths were exercised separately from screenshot capture. See [Audit](../../design/cycle-3/audit.md) and [review scope](../../design/cycle-3/README.md).
+| Surface | Current | Proposed and what changed |
+| --- | --- | --- |
+| Home | [Current Light 390](current-home.png) · [Score interruption](current-home-score.png) | [Proposed Light 390](proposal-home.png) puts the next workout and one Start first, then the real week, check-in and evidence. The preparation and insight regions remain distinct. |
+| Workout | [Current Studio dark](../studio-current-active-dark.png) | [Proposed Studio dark 390](proposal-workout-dark.png) keeps the current lift and set in focus, places broad exercise navigation overhead, and gives the reserved rest region optional RIR. Substituting keeps performed work in exact History. |
+| Progress | [Current Light overview](../studio-light-populated-progress.png) · [320, 200%](current-progress-320.png) | [Proposed Light 390](proposal-progress.png) gives one date range and a readable strength example, then evidence and a topic index. [Proposed Studio dark 320, 200%](proposal-progress-320-dark-200.png) reflows heading/range and the summary. |
+| Plans | [Current Light](../studio-light-plans.png) | [Proposed Light 390](proposal-plans.png) puts the active week first and separates routines, libraries and archives. [Desktop Studio dark](proposal-plans-desktop.png) moves the same four destinations to a narrow rail and retains a bounded content column. |
+| Settings | [Current Light](../studio-light-settings.png) | [Proposed Light 390](proposal-settings.png) offers a direct six-category directory plus local search, with coherent secondary screens. |
+| Data & storage | [Current Light 390](current-data.png) | [Proposed Light 390](proposal-data.png) leads with verified category scope and a clear backup action. Transfer, standalone formats and recovery are distinguishable. |
+
+## New decisions in the prototype
+
+- [Compare sessions](proposal-compare.png) pairs chosen exact working records with each source link and explicit comparability.
+- [Future-week preview](proposal-week-edit.png) shows changes to selected weeks and excludes started or lighter weeks. Apply and Undo are interactive.
+- [Daily check-in](proposal-checkin.png) demonstrates explicit observations, optional fields and a separate path for bodyweight.
+- [Portable transfer](proposal-transfer.png) lists training, route and verified image coverage, an estimated example size and the destination stage. [Invalid archive](proposal-import-error.png) and [partial JSON result](proposal-import-partial.png) show different outcomes. They are file simulations.
+- [Update ready](proposal-update-ready.png) and [workout blocks restart](proposal-update-workout.png) share installed build identity. A separate fixture demonstrates another tab blocking restart and an interrupted preparation.
+
+The gallery uses representative 390 px Light and Studio dark captures plus the 320/200% and wide-screen cases. Use the theme switch to inspect any workflow in either treatment. See [verification and limits](../../design/cycle-3/README.md#verification-and-limits).

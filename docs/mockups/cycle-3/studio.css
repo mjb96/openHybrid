@@ -138,3 +138,74 @@ dialog { background: var(--bg); color: var(--ink); border: 1px solid var(--contr
 dialog::backdrop { background: var(--scrim); }
 #status:not(:empty) { position: fixed; right: 12px; bottom: calc(66px + var(--bottom)); z-index: 3; max-inline-size: min(400px,calc(100% - 24px)); padding: 8px 12px; color: var(--ink); background: var(--surface); box-shadow: 0 4px 16px var(--scrim); border-radius: 10px; }
 body:has(.workout-top) #status { position: static; box-shadow: none; max-inline-size: 568px; margin: auto; }
+
+/* Cycle 3 preview. The app owns no production selectors or assets. */
+:root { --lifted: #e9efe7; --hairline: #cbd3c8; --soft-ink: #293f35; }
+:root[data-theme="dark"] { --lifted: #252f28; --hairline: #39493d; --soft-ink: #dfebe0; }
+.app { max-inline-size: 680px; }
+.demo { max-inline-size: 680px; background: var(--shade); }
+.head { margin-block: 4px 26px; }
+h1 { font-size: 2.28rem; letter-spacing: -.065em; line-height: .99; font-weight: 780; }
+h2 { font-size: 1.28rem; line-height: 1.17; letter-spacing: -.05em; }
+.group { margin-block: 24px; }
+.section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-block-end: 8px; }
+.label-line { color: var(--quiet); font-size: .81rem; margin: 0 0 8px; }
+.appbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-block-end: 18px; }
+.focus-panel { background: var(--lifted); color: var(--soft-ink); border: 1px solid var(--hairline); border-radius: 16px; padding: 16px; }
+.focus-panel h2 { font-size: 1.72rem; margin-block: 4px; }
+.focus-panel .lead { color: inherit; margin-block: 6px 14px; }
+.focus-panel .button.primary { min-block-size: 51px; }
+.focus-panel.fold { padding-block: 10px; }
+.focus-panel summary { display: flex; align-items: center; gap: 8px; }
+.focus-panel summary::before { content: '+'; font-size: 1.13em; }
+.focus-panel[open] summary::before { content: '−'; }
+.flat-list { border-block-start: 1px solid var(--line); }
+.flat-list .row:first-child { border-block-start: none; }
+.pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.tile { text-align: start; display: grid; align-content: center; color: var(--ink); text-decoration: none; min-block-size: 84px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.tile:hover { background: var(--shade); }
+.tile strong { font-weight: 750; line-height: 1.1; }
+.tile .meta { margin-block-start: 4px; }
+.status-label { color: var(--accent-text); font-size: .82rem; font-weight: 700; }
+.stroke-chart { margin-block: 10px 4px; border-block-end: 1px solid var(--hairline); }
+.value-display { font-size: 2.42rem; line-height: 1; font-weight: 770; letter-spacing: -.055em; font-variant-numeric: tabular-nums; margin-block: 8px 4px; }
+.rail { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+.rail button { display: grid; justify-items: center; gap: 3px; background: none; padding: 4px 1px; min-inline-size: 44px; border-radius: 7px; text-align: center; font-size: .8rem; }
+.rail button[aria-pressed="true"] { background: var(--lifted); color: var(--accent-text); }
+.rail button:not([aria-pressed="true"]):hover { background: var(--shade); }
+.rail small { font-size: .72em; }
+.nav-context { position: fixed; z-index: 3; inset: auto 0 calc(58px + var(--bottom)); margin: auto; inline-size: min(100%,680px); background: var(--lifted); color: var(--soft-ink); border-block-start: 1px solid var(--hairline); padding: 0 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: 8px; }
+.app:has(.nav-context) main { padding-bottom: calc(148px + var(--bottom)); }
+.workout-top { margin-block: -4px 10px; }
+.training-strip { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
+.exercise-rail { display: flex; flex-wrap: wrap; gap: 4px; padding-block: 4px 12px; }
+.exercise-rail button { border-radius: 8px; border: 1px solid var(--control); padding-inline: 10px; color: var(--quiet); }
+.exercise-rail [aria-pressed="true"] { color: var(--accent-text); border-color: var(--accent); background: var(--lifted); }
+.cockpit-title { font-size: 1.85rem; }
+.set { min-block-size: 61px; }
+.set.headings { min-block-size: 28px; }
+.set.next { background: var(--lifted); border-radius: 8px; }
+.rest { background: var(--lifted); border: 1px solid var(--hairline); padding: 8px 12px; }
+.rest .inline { justify-content: space-between; }
+.rest .time-large { font-size: 1.52rem; font-weight: 750; min-inline-size: 4ch; }
+.group .checks { margin-block: 4px 12px; }
+.setting-category { border-block-start: 1px solid var(--line); padding-block: 2px; }
+.setting-category a { padding-inline: 0; }
+.setting-category .row { min-block-size: 64px; }
+.compare { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit,minmax(min(100%,10rem),1fr)); }
+.compare > section { min-inline-size: 0; border-block-start: 1px solid var(--hairline); padding-block-start: 8px; }
+dialog .button.back { padding-inline: 8px; }
+@media (max-width:24rem) { .rail { grid-template-columns: repeat(4,minmax(44px,1fr)); } }
+@media (max-width:19rem) { .pair { grid-template-columns: 1fr; } }
+@media (min-width:54rem) {
+  .app { max-inline-size: 1060px; }
+  .demo { max-inline-size: 1060px; }
+  .app:has(.dock:not([hidden])) main { margin-inline-start: 184px; }
+  main { max-inline-size: 760px; margin: auto; padding: 32px 24px 48px; }
+  .app:has(.dock:not([hidden])) main { padding-block-end: 48px; }
+  .dock { width: 144px; height: fit-content; top: 100px; bottom: auto; margin: 0; left: max(16px,calc(50% - 530px)); right: auto; border: 0; display: grid; grid-template-columns: 1fr; gap: 4px; }
+  .dock a { display: flex; justify-content: start; align-items: center; padding: 8px 12px; gap: 10px; border-radius: 10px; font-size: .9rem; }
+  .dock [aria-current] { background: var(--lifted); }
+  .dock [aria-current]::before { content: none; }
+  .nav-context { inset: auto 24px 20px auto; width: min(100%,320px); border: 1px solid var(--hairline); border-radius: 10px; }
+}

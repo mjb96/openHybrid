@@ -12,8 +12,9 @@ replacement, guarded PWA activation and Train entry. The [capability review](doc
 adds two safety corrections, improvements to the frequent training flow and
 two proposed new workflows. The owner authorised proposals including existing
 running and Android improvements. Direction and individual implementation
-slices remain for owner approval. The design package is local review
-material. This work leaves the distributed APK 1554, outstanding APK1/G5
+slices remain for owner approval. The expanded review adds a revised Studio
+shell, Settings and Data centre, a conditional complete transfer design, and
+an interactive walkthrough of the proposed training and planning flows. This work leaves the distributed APK 1554, outstanding APK1/G5
 physical verification and unpublished v0.2.0 in the separate release workflow.
 
 ## Design review addendum

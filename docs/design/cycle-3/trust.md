@@ -27,7 +27,7 @@ From **Settings → Data & backup**, show portable backup first, then Import & e
 
 The visible flow is designed; cross-store atomicity is a prerequisite, not an existing guarantee. Prefer preflight/quota checks, idempotent staged route writes using stable IDs, rollback snapshots and a recoverable transaction boundary in the existing state owner. A transient UI flag is insufficient on force stop. If a durable operation marker is necessary, propose its storage, expiry, restart behaviour and compatibility for separate approval. Failure tests must inject quota, blocked IDB, mirror failure and interruption at each irreversible step. Protect stored notes, routes and images from accidental disclosure through previews, downloadable diagnostics and logs. [Current restore and reset controller](../../../js/settings.js) · [Database owner](../../../js/db.js) · [Existing snapshot and merge rules](../../../js/state/import-merge.js)
 
-A [single transfer archive](capabilities.md#c11--offer-one-portable-archive-for-device-transfer) is an optional capability proposal. It follows proven safe JSON and photo ZIP transfer, verified device file bounds and proven recoverable writes. The two current formats remain the core release path.
+The [complete transfer design](portable-transfer.md) specifies archive v1 and the staged feasibility and recovery gates. C11 is a serious conditional 1.0 candidate. Verified standalone JSON plus photo ZIP remains a core release path.
 
 ## PWA updates and restart safety
 
