@@ -3,6 +3,15 @@
 *Snapshot: 2026-12-08, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+
+## Cycle 3 design closeout · 8 December 2026
+
+The owner accepted the [expanded direction](docs/design/cycle-3/README.md) in principle in draft PR #499 at `3fe4540d1d29668cadb8a062262971bea9a56a92`: four destinations, Studio decision surfaces and desktop rail, searchable six-category Settings, Data centre and the C1–C9 / C12–C16 core. Today shows three planned exercises by default or two in Compact, with the full list inline. C11 is prioritised for measured feasibility and recoverable restore; C10 stays optional. Multi-client PWA restart requires legacy-worker migration proof. Physical APK1/G5 remain **NOT RUN** and APK 1554 / unpublished v0.2.0 are separate.
+
+1. [V0 JSON Replace photo preservation](docs/design/cycle-3/replace-photo-safety.md) is the first standalone production safety correction, independent of broader Studio/Settings/backup work. Codex owns the storage boundary; Flash handles bounded UI, tests and evidence.
+2. Follow the [ordered phases](docs/design/cycle-3/implementation.md) for record safeguards, Studio/shell, Settings/Data, daily/workout/Plans, evidence and running, updates and final acceptance. Flash leads routine delivery. [Visual specifications](docs/design/cycle-3/visual-spec-assignments.md) for routine creation, superset editing, Settings leaves and other named flows are required before their dependent feature work.
+3. Each implementation slice and exact head require separate owner authorisation, actual comparative product and accessibility renders, adversarial state tests and required green CI. This closeout is design only.
+
 ## Design review addendum
 
 On 5 December the local repository opened clean on `main` at `a06a7c1`.
