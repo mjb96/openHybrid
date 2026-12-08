@@ -119,6 +119,8 @@ const BASELINE_PROBE = () => {
     settingsHeaderTop: read('.settings-header', 'paddingTop'),
     settingsBodyBottom: read('.settings-body', 'paddingBottom'),
     modalOverlayTop: read('.modal-overlay', 'paddingTop'),
+    bodyBottom: read('body', 'paddingBottom'),
+    navInsetFill: document.body ? getComputedStyle(document.body, '::after').height : null,
   };
 };
 
@@ -163,7 +165,7 @@ try {
     const baseline = await page.evaluate(BASELINE_PROBE);
     console.log('Zero-inset baseline:', JSON.stringify(baseline));
 
-    const EXPECTED = { viewContainerTop: '20px', settingsHeaderTop: '20px', settingsBodyBottom: '40px', modalOverlayTop: '20px' };
+    const EXPECTED = { viewContainerTop: '20px', settingsHeaderTop: '20px', settingsBodyBottom: '40px', modalOverlayTop: '20px', bodyBottom: '120px', navInsetFill: '0px' };
     for (const [key, want] of Object.entries(EXPECTED)) {
       if (baseline[key] !== want) {
         failures.push(`zero-inset baseline changed: ${key} is ${baseline[key]}, expected ${want} (the tokens must not reflow non-inset layouts)`);
@@ -196,6 +198,45 @@ try {
       console.log(`${width}px/${theme} ${target}: padTop=${pad} occluded=${offenders.length}`);
       if (offenders.length) {
         failures.push(`${width}px/${theme} ${target}: ${offenders.length} control(s) under the status bar: ${JSON.stringify(offenders.slice(0, 4))}`);
+      }
+    }
+
+    // Bottom navigation: both a compact gesture inset and a three-button bar
+    // must sit above the system area, and the nav background must fill it.
+    for (const bottomInset of [24, 48]) {
+      await page.evaluate((px) => {
+        document.documentElement.style.setProperty('--app-safe-bottom', `${px}px`);
+      }, bottomInset);
+      await page.waitForTimeout(80);
+      const bottom = await page.evaluate(() => {
+        const nav = document.querySelector('.bottom-nav');
+        const after = getComputedStyle(document.body, '::after');
+        return {
+          navBottom: Math.round(nav?.getBoundingClientRect().bottom || 0),
+          labelBottom: Math.round(Math.max(...[...(nav?.querySelectorAll('.nav-item') || [])].map((el) => el.getBoundingClientRect().bottom))),
+          viewport: innerHeight,
+          fillHeight: Number.parseFloat(after.height) || 0,
+          fillBg: after.backgroundColor,
+          navCssBottom: getComputedStyle(nav).bottom,
+          safeBottom: getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'),
+          bodyPad: Number.parseFloat(getComputedStyle(document.body).paddingBottom) || 0,
+        };
+      });
+      console.log(`${width}px/${theme} bottom ${bottomInset}: nav=${bottom.navBottom}/${bottom.viewport} label=${bottom.labelBottom} fill=${bottom.fillHeight} cssBottom=${bottom.navCssBottom} safe=${bottom.safeBottom}`);
+      if (bottom.navBottom > bottom.viewport - bottomInset + 0.5) {
+        failures.push(`${width}px/${theme}: bottom nav overlaps a ${bottomInset}px system inset (${bottom.navBottom}px)`);
+      }
+      if (bottom.labelBottom > bottom.viewport - bottomInset + 0.5) {
+        failures.push(`${width}px/${theme}: nav labels overlap a ${bottomInset}px system inset (${bottom.labelBottom}px)`);
+      }
+      if (Math.abs(bottom.fillHeight - bottomInset) > 0.5) {
+        failures.push(`${width}px/${theme}: navigation inset fill is ${bottom.fillHeight}px, expected ${bottomInset}px`);
+      }
+      if (/rgba?\(0,\s*0,\s*0,\s*0\)/.test(bottom.fillBg)) {
+        failures.push(`${width}px/${theme}: navigation inset fill is transparent`);
+      }
+      if (bottom.bodyPad < 120 + bottomInset - 0.5) {
+        failures.push(`${width}px/${theme}: body padding-bottom is ${bottom.bodyPad}px, expected at least ${120 + bottomInset}px`);
       }
     }
 

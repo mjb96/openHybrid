@@ -72,8 +72,10 @@ and approved TI1's scope, thresholds and implementation on the same date. The
 design package merged as `864b088` (PR #482); TI1 merged as `49f53f9` (PR
 #484) from approved head `f835824`; TI2 merged as `6e648d6` (PR #486) from
 approved head `42d0bfd`; TI3 merged as `0ce4d1e` (PR #493) from approved head
-`a161533`. TI4 is approved and implemented on `codex/ti4-lighter-week` pending
-exact-head review; TI5 remains **proposed pending owner approval**. The
+`a161533`; TI4 merged as `a8c0933` (PR #494) from approved head `11ffdc7`;
+TI5 merged as `49b8947` (PR #495) from approved head `97e9b94`. Cycle 2
+implementation is complete; APK1 is the Android navigation closeout awaiting
+exact-head review. The
 [design review](design/training-intelligence-review.md) records
 the principles, [owner decisions](design/training-intelligence-review.md#product-owner-decisions)
 and visual evidence. Delivery status is recorded here only for substantiated
@@ -85,7 +87,8 @@ work.
 | TI2 | [One coaching action from recent training](design/ti2-one-coaching-action.md) | **DELIVERED** `6e648d6`; release 1.0.1543; production verified. |
 | TI3 | [Programme block review](design/ti3-programme-block-review.md) | **DELIVERED** `0ce4d1e`; production verified. Residual 7px whole-page overflow at 320/200% is assigned to Cycle 3. |
 | TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) | **DELIVERED** `a8c0933`; production verified. No signed build/tag. |
-| TI5 | [Bodyweight alongside strength](design/ti5-bodyweight-strength-context.md) | **IN REVIEW** on `codex/ti5-bodyweight-strength`; awaiting exact-head approval. |
+| TI5 | [Bodyweight alongside strength](design/ti5-bodyweight-strength-context.md) | **DELIVERED** `49b8947`; production verified. No signed build/tag. |
+| APK1 | Android navigation inset closeout (owner report; [v0.2.0 checklist](design/v0.2.0-release-readiness.md)) | **IN REVIEW** on `codex/apk1-navigation-inset`; awaiting exact-head approval. |
 
 TI1 evidence: the scoped decision owner in `js/engine.js` requires an explicit
 finished lifecycle, the complete matching row count, uniform weighted load and
@@ -2535,12 +2538,17 @@ acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
 ## 23. Session log
-- **2026-12-08 — TI5 implemented: bodyweight alongside strength awaiting exact-head approval.**
+- **2026-12-08 — TI5 delivered: bodyweight alongside strength merged and production-verified.**
   - On `codex/ti5-bodyweight-strength` from `a8c0933`, the existing Weight trend gains a flat **Bodyweight and strength** section for the same 21-day window. The shared fitted rate, weigh-in count, up to two dated comparable-lift rows, exact History links and insufficient/error states are owned by `js/analytics/bodyweight-strength.js`; bodyweight, e1RM, history and date owners are reused.
   - Strength evidence requires explicit finishes, the current activation or routine-provenanced one-offs, matching weekday/prescription/basis, and at least three dates across both halves. No schema, goal/programme write or causal/body-composition claim; no signed build or tag.
   - Codex review follow-up uses the shared valid log for the seven-day average, validates saved finish snapshots and compares recorded equipment and prescription evidence. It keeps one unambiguous workout per exercise and date. Exact History checks real activity rows for collisions, including two strength days in one restored week. Logged load precision, AA copy, the inclusive DST-safe window and high-rep isolation are covered.
   - Focused Chromium evidence covers TI5 and Strength links, History list return, Escape and native Back, restored collisions and delete/Undo. It checks Light and Studio dark, 320 px and 200% text, and read-only return from History. Delivery remains subject to required verification and approval of the exact PR head.
   - Takeover preflight passed 3,564 Node tests and 67/67 browser checks in 538.4 seconds after restoring Running evidence's two-step History return. The settings navigation check passed on its one timeout retry. Progress and History tap maps reported zero defects, and an offline Chromium probe reopened the TI5 comparison and source workout without changing storage.
+  - Merged as `49b8947` from approved head `97e9b94`; post-merge security run `47956027563` passed. Production serves `sw.js` cache `openhybrid-v122-h4791450a9705`. No signed Android build, tag or GitHub Release; highest distributed versionCode remains **1547**. G5 physical Android remains **NOT RUN**.
+
+- **2026-12-08 — APK1 implemented: Android navigation inset correction awaiting exact-head approval.**
+  - The native shell now publishes `--app-safe-bottom` from the real `navigationBars()`/`mandatorySystemGestures()` union, alongside the existing status/cutout top inset. The Studio bottom bar, rest timer, sheets and body clearance consume the shared safe-area token; a full-width fill extends the navigation background through the inset. Ordinary browsers see 0px and installed PWAs use `max()` to avoid double padding.
+  - Focused safe-area coverage exercises 24px gesture and 48px three-button insets, zero-inset parity, content clearance and the inset background. Native insets re-fire on rotation; IME is deliberately excluded from the bottom token because `adjustResize` already handles the keyboard. `npm run verify` 3,565 Node tests; `npm run preflight` 67/67 in 779.1 s (three bounded retries); UX1 active-workout and focused safe-area checks pass. No schema, signed build, tag or release; physical Android navigation verification remains **NOT RUN**.
 
 - **2026-12-08 — TI4 delivered: review a lighter week merged and production-verified.**
   - PR [#494](https://github.com/mjb96/openHybrid/pull/494) squash-merged as `a8c0933` from approved head `11ffdc7`; the merged tree matches the approved tree (`587df0c8…`). The independent review corrections are included: real nested target-week protection, attributable planned/full-set occurrences, shared effort validation, independent TI4 cohort selection with TI3 display selection untouched, and explicit finishes for TI4 evidence while TI3 keeps its inferred-completion reporting.
