@@ -288,7 +288,7 @@ via the insets re-fire, and zero-inset desktop parity. No schema, signed build,
 tag or release. Physical Android navigation verification remains **NOT RUN**.
 
 Local evidence: `npm run verify` 3,565 Node tests; `npm run preflight` 67/67
-browser checks in 709.6 s (three bounded retries). The focused safe-area and
+browser checks in 779.1 s (three bounded retries). The focused safe-area and
 UX1 active-workout checks passed. Android compilation/verification is the
 exact-head CI gate.
 
