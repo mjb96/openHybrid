@@ -58,6 +58,7 @@ import { completionPresentation, evaluateSessionCompletion } from './workout/com
 import { rescheduledWorkoutContext } from './workout/program-session-picker.js';
 import { applyBandLoad, applyLoadMode, resolvedLoadMode } from './workout/load-mode.js';
 import { compareWithPrevious, ghostForRow, validateSetEntry, primarySetEntryMessage } from './workout/set-entry.js';
+import { previousValueFill } from './workout/previous-values.js';
 import { deleteDayWorkoutData, hasDayWorkoutDraft, snapshotDayWorkoutData, restoreDayWorkoutData } from './workout/delete-day.js';
 import { explicitSessionStatus, finishSession, markSessionInProgress, SESSION_STATUS } from './workout/session-status.js';
 import { syncWorkoutWakeLock } from './workout/keep-awake.js';
@@ -415,6 +416,11 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
   const isCompleted = setsArr.length > 0 && setsArr.every(isCompletedSet);
   const exCard = document.createElement('div');
   exCard.className = `cockpit-exercise${isCollapsed ? ' collapsed' : ''}${isCompleted ? ' completed' : ''}`;
+  // Any completed set (including a warm-up) owns performed identity, so the
+  // substitution affordance must become "Add alternative" even when no working
+  // set is logged. This is deliberately separate from `has-logged-work`, which
+  // also governs the warm-up/drop shortcuts.
+  exCard.classList.toggle('has-completed-set', (setsArr || []).some(isCompletedSet));
   exCard.setAttribute('data-liftname', liftName);
   exCard.setAttribute('draggable', 'true');
 
@@ -1704,24 +1710,34 @@ export function usePreviousValues(liftName) {
     const prior = previous[previousIndex++];
     if (!prior) return;
     const row = card.querySelector(`.cockpit-set-row[data-set-index="${setIndex}"]`);
-    const weightInput = row?.querySelector('.input-weight-node');
-    const valueInput = row ? _setValueInput(row) : null;
-    const rowMode = row?.getAttribute('data-set-mode') || SET_MODE.REPS;
-    const priorMode = setModeOf(prior);
-    let changed = false;
-    if (!String(set?.w || '').trim() && String(prior?.w || '').trim()) {
-      set.w = prior.w; if (weightInput) weightInput.value = displayWeight(appState, prior.w); changed = true;
+    if (!row) return;
+    const weightInput = row.querySelector('.input-weight-node');
+    const valueInput = _setValueInput(row);
+    const fillOptions = {
+      mode: row.getAttribute('data-set-mode') || SET_MODE.REPS,
+      loadMode: row.getAttribute('data-load-mode') || resolvedLoadMode(set, liftName),
+      basis: row.getAttribute('data-load-basis') || undefined,
+      exerciseName: liftName,
+    };
+    const fill = previousValueFill(set, prior, fillOptions);
+    if (!fill.changed) return;
+    if (fill.changes.w != null) {
+      set.w = fill.changes.w;
+      if (weightInput) weightInput.value = displayWeight(appState, fill.changes.w);
     }
-    if (priorMode === rowMode) {
-      if (rowMode === SET_MODE.TIME && !String(set?.sec ?? '').trim() && Number(prior.sec) > 0) {
-        set.sec = prior.sec; if (valueInput) valueInput.value = formatDuration(prior.sec); changed = true;
-      } else if (rowMode === SET_MODE.DISTANCE && !String(set?.dist ?? '').trim() && Number(prior.dist) > 0) {
-        set.dist = prior.dist; if (valueInput) valueInput.value = formatDistance(prior.dist); changed = true;
-      } else if (rowMode === SET_MODE.REPS && !String(set?.r || '').trim() && String(prior?.r || '').trim()) {
-        set.r = prior.r; if (valueInput) valueInput.value = String(prior.r); changed = true;
-      }
+    if (fill.changes.r != null) {
+      set.r = fill.changes.r;
+      if (valueInput) valueInput.value = fill.changes.r;
     }
-    if (changed) filled++;
+    if (fill.changes.sec != null) {
+      set.sec = fill.changes.sec;
+      if (valueInput) valueInput.value = formatDuration(fill.changes.sec);
+    }
+    if (fill.changes.dist != null) {
+      set.dist = fill.changes.dist;
+      if (valueInput) valueInput.value = formatDistance(fill.changes.dist);
+    }
+    filled++;
   });
   if (!filled) { showToast('Current values already filled'); return; }
   markSessionInProgress(appState.weeks[wk], selectedDay);
@@ -2384,9 +2400,12 @@ export function refreshSessionOutline() {
  */
 export function refreshContextualRowActions() {
   document.querySelectorAll('.cockpit-exercise').forEach((card) => {
-    const logged = Array.from(card.querySelectorAll('.cockpit-set-row'))
-      .some((row) => !row.classList.contains('type-warmup') && row.querySelector('.gym-check')?.checked);
+    const rows = Array.from(card.querySelectorAll('.cockpit-set-row'));
+    const logged = rows.some((row) => !row.classList.contains('type-warmup')
+      && row.querySelector('.gym-check')?.checked);
+    const completed = rows.some((row) => row.querySelector('.gym-check')?.checked);
     card.classList.toggle('has-logged-work', logged);
+    card.classList.toggle('has-completed-set', completed);
   });
   refreshCardProgress();
 }
