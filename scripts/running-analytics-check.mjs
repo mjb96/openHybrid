@@ -216,13 +216,21 @@ try {
     }
 
     if (width === 390) {
-      await page.click('#analytics-running-metric [data-activity-id="run:current-five"]');
+      const source = page.locator('#analytics-running-metric [data-activity-id="run:current-five"]');
+      await source.click();
       await page.waitForSelector('#activitiesScreen .activity-detail-shell');
       const activityText = await page.textContent('#activitiesScreen');
       if (!/Lunch 5K/.test(activityText || '')) failures.push('evidence row did not open the exact source activity');
       await page.click('#activitiesBack');
+      await page.waitForSelector('#activitiesScreen[data-view="list"]:visible');
+      if (!await page.locator('#activitiesBack').evaluate((el) => el === document.activeElement)) {
+        failures.push('Backing out of a run evidence detail does not focus the History list');
+      }
       await page.click('#activitiesBack');
       await page.waitForSelector('#analytics-running-metric.active');
+      if (!await source.evaluate((el) => el === document.activeElement)) {
+        failures.push('Closing History did not restore focus to the Running evidence row');
+      }
     }
 
     await page.click('#view-analytics .subview-back-btn');

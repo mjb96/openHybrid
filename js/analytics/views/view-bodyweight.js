@@ -8,9 +8,12 @@
 // ==========================================
 import { renderBodyWeightWithMA, renderSiteTrend } from '../charts.js';
 import { buildBodyweightModel, rateStatusLabel } from '../../metrics/bodyweight.js';
+import { buildBodyweightStrengthContext } from '../bodyweight-strength.js';
+import { esc } from './screen-kit.js';
+import { getProgramById } from '../../state.js';
 import { buildMeasurementModel, cmToDisplay, roundDisplay } from '../../metrics/measurements.js';
-import { formatDayMonth, todayKey } from '../../dates.js';
-import { fromCanonicalWeight } from '../../metrics/weight-unit.js';
+import { formatDayMonth, formatDayMonthShort, todayKey } from '../../dates.js';
+import { displayWeightString, fromCanonicalWeight } from '../../metrics/weight-unit.js';
 
 let rangeDays = 90;
 /** The model the last full render built, so a site tap never re-collects state. */
@@ -40,16 +43,10 @@ const signed = (value) => `${value > 0 ? '+' : ''}${value.toFixed(2)}`;
 
 /**
  * @param {ReturnType<typeof buildBodyweightModel>} model
- * @param {any} state
  */
-function summaryHtml(model, state) {
+function summaryHtml(model) {
   if (!model.latest) return '<p class="bw-summary__note">Log a weigh-in to start the trend.</p>';
   const unit = model.unit;
-  const log = (state.bodyWeightLog || []).filter((entry) => entry && entry.date && Number(entry.weight) > 0);
-  const cutoff = new Date(Date.now() - 7 * 86400000);
-  const cutoffKey = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
-  const recent = log.filter((entry) => entry.date >= cutoffKey).map((entry) => Number(entry.weight));
-  const avg7 = recent.length ? recent.reduce((sum, value) => sum + value, 0) / recent.length : model.latest.weight;
   const first = model.points[0]?.weight;
   const delta = first != null ? model.latest.weight - first : null;
   const rate = model.rate;
@@ -64,7 +61,6 @@ function summaryHtml(model, state) {
         // weigh-ins exist.
         ? `Add ${missing} more weigh-in${missing === 1 ? '' : 's'} in the last 10 days for a weekly rate — earlier entries still appear in the graph.`
         : `Need ${missing} more weigh-in${missing === 1 ? '' : 's'} across 10 days for a weekly trend.`;
-  const statusText = rateStatusLabel(model.status);
   const goalText = model.targetWeight
     ? `Goal ${fmtWeight(model.targetWeight, unit)} · ${Math.abs(toDisplayUnit(model.latest.weight, unit) - toDisplayUnit(model.targetWeight, unit)).toFixed(1)} ${unit} to go`
     : 'No goal weight set';
@@ -78,9 +74,9 @@ function summaryHtml(model, state) {
 
   return `<div class="bw-summary" aria-live="polite">
     <div class="bw-summary__row"><span>Latest · ${formatDayMonth(model.latest.date)}</span><strong>${fmtWeight(model.latest.weight, unit)}</strong></div>
-    <div class="bw-summary__row"><span>7-day average</span><strong>${fmtWeight(avg7, unit)}</strong></div>
+    <div class="bw-summary__row"><span>7-day average</span><strong>${model.average7 == null ? '—' : fmtWeight(model.average7, unit)}</strong></div>
     <div class="bw-summary__row"><span>Change over this range</span><strong>${delta == null ? '—' : `${signed(toDisplayUnit(delta, unit))} ${unit}`}</strong></div>
-    <div class="bw-summary__row"><span>${rateText}</span>${statusText ? `<strong class="bw-summary__status" style="color:${model.status === 'in' ? 'var(--color-green)' : 'var(--color-amber)'}">${statusText}</strong>` : ''}</div>
+    ${rate.enough ? '' : `<div class="bw-summary__row"><span>${rateText}</span></div>`}
     <div class="bw-summary__row"><span>${goalText}</span><strong>${corridor}</strong></div>
   </div>`;
 }
@@ -242,6 +238,92 @@ function measurementsHtml(model) {
   </article>`;
 }
 
+/** Signed one-decimal display of a canonical weekly rate. */
+function signedRate(kgPerWeek, unit) {
+  const value = Number((fromCanonicalWeight(kgPerWeek, unit) ?? 0).toFixed(1));
+  if (value > 0) return `+${value.toFixed(1)}`;
+  if (value < 0) return `−${Math.abs(value).toFixed(1)}`;
+  return '0.0';
+}
+
+/** @param {string} direction */
+function directionLabel(direction) {
+  if (direction === 'higher') return 'Higher estimate';
+  if (direction === 'lower') return 'Lower estimate';
+  return 'Similar estimate';
+}
+
+/** @param {number} kg @param {string} unit */
+function estimateText(kg, unit) {
+  return `${(fromCanonicalWeight(kg, unit) ?? 0).toFixed(1)} ${unit}`;
+}
+
+/** @param {any} row @param {number} index @param {string} unit */
+function strengthRowHTML(row, unit) {
+  const key = encodeURIComponent(row.exerciseId || row.exercise);
+  const summaryId = `bwStrengthSummary-${key}`;
+  const evidence = (entries) => entries.map((entry) => {
+    const id = `bwStrengthLink-${key}-${encodeURIComponent(entry.activityId)}`;
+    const load = `${displayWeightString(entry.weight, unit)} ${unit} × ${entry.reps}`;
+    if (!entry.sourceAvailable || !entry.activityId) {
+      return `<span class="bw-strength__unavailable">${esc(formatDayMonth(entry.date))} · ${esc(load)} · Source workout unavailable</span>`;
+    }
+    return `<button type="button" class="bw-strength__link" id="${id}" data-action="open-activity-detail" data-activity-id="${esc(entry.activityId)}" data-week="${esc(entry.weekKey)}" data-day="${esc(entry.day)}" data-coaching-return="1" data-coaching-fallback="${summaryId} bwStrengthTitle bwLogWeight">
+      <span>${esc(formatDayMonth(entry.date))}</span>
+      <span>${esc(load)}</span>
+    </button>`;
+  }).join('');
+  return `<div class="bw-strength-row">
+    <div class="bw-strength__head">
+      <strong>${esc(row.exercise)}</strong>
+      <span class="bw-strength__value">${esc(estimateText(row.first, unit))} → ${esc(estimateText(row.last, unit))} estimated 1RM · ${esc(directionLabel(row.direction))}</span>
+    </div>
+    ${row.halfNote ? `<p class="pg-band__sub">${esc(row.halfNote)}</p>` : ''}
+    <details class="bw-strength__details" id="bwStrengthDetails-${key}">
+      <summary id="${summaryId}">Show comparison data</summary>
+      <div class="bw-strength__halves">
+        <div><p class="pg-band__sub">Earlier</p>${evidence(row.earlier)}</div>
+        <div><p class="pg-band__sub">Later</p>${evidence(row.later)}</div>
+      </div>
+    </details>
+  </div>`;
+}
+
+/**
+ * The flat Bodyweight and strength section. Pure HTML so tests can inspect it.
+ * @param {any} context
+ * @param {ReturnType<typeof buildBodyweightModel>} model
+ * @param {{ unit?: string }} [options]
+ */
+export function bodyweightStrengthHTML(context, model, { unit = model.unit } = {}) {
+  const rate = model.rate;
+  if (!rate?.enough) return '';
+  const status = rateStatusLabel(model.status);
+  const rows = Array.isArray(context?.rows) ? context.rows : [];
+  return `<section class="bw-context" id="bwStrengthSection" aria-labelledby="bwStrengthTitle">
+    <h3 class="bw-context__title" id="bwStrengthTitle" tabindex="-1">Bodyweight and strength</h3>
+    <p class="bw-context__range">${esc(formatDayMonthShort(rate.from))} to ${esc(formatDayMonthShort(rate.to))} · same 21 days</p>
+    <div class="bw-summary__row"><span>Bodyweight trend</span><strong>${esc(signedRate(rate.perWeek, unit))} ${esc(unit)}/week (estimated)</strong></div>
+    ${status ? `<p class="pg-band__sub">${esc(status)}</p>` : ''}
+    <p class="pg-band__sub">${Number(rate.n)} weigh-ins · fitted trend</p>
+    ${context?.small ? '<p class="bw-context__note">Estimated change is small over this period.</p>' : ''}
+    ${rows.length
+      ? `${rows.map((row) => strengthRowHTML(row, unit)).join('')}
+        <p class="pg-band__sub">These trends describe the same period. They can’t tell you what caused the change.</p>`
+      : '<p class="bw-context__note">There aren’t enough comparable lifts in these 21 days.</p>'}
+  </section>`;
+}
+
+/** @param {ReturnType<typeof buildBodyweightModel>} model @param {string} unit */
+function strengthContextErrorHTML(model, unit) {
+  return `<section class="bw-context" id="bwStrengthSection" aria-labelledby="bwStrengthTitle">
+    <h3 class="bw-context__title" id="bwStrengthTitle" tabindex="-1">Bodyweight and strength</h3>
+    <p class="bw-context__range">${esc(formatDayMonthShort(model.rate.from))} to ${esc(formatDayMonthShort(model.rate.to))} · same 21 days</p>
+    <div class="bw-summary__row"><span>Bodyweight trend</span><strong>${esc(signedRate(model.rate.perWeek, unit))} ${esc(unit)}/week (estimated)</strong></div>
+    <p class="bw-context__note">Strength context unavailable.</p>
+  </section>`;
+}
+
 /**
  * @param {any} model
  * @param {any} state
@@ -274,7 +356,23 @@ export function renderBodyWeightAnalytics(_data, getState) {
   if (container) renderBodyWeightWithMA(container, model.points, { unit, goal: model.targetWeight });
 
   const summary = document.getElementById('bwSummary');
-  if (summary) summary.innerHTML = summaryHtml(model, state);
+  if (summary) summary.innerHTML = summaryHtml(model);
+
+  const contextHost = document.getElementById('bwStrengthContext');
+  if (contextHost) {
+    if (!model.rate.enough) {
+      contextHost.innerHTML = '';
+    } else {
+      try {
+        const program = getProgramById(state?.activeProgramId);
+        const context = buildBodyweightStrengthContext(state, { rate: model.rate, program });
+        contextHost.innerHTML = bodyweightStrengthHTML(context, model, { unit });
+      } catch (error) {
+        console.error('Bodyweight strength context failed to render', error);
+        contextHost.innerHTML = strengthContextErrorHTML(model, unit);
+      }
+    }
+  }
 
   const weekly = document.getElementById('bwWeeklyStats');
   if (weekly) weekly.innerHTML = weeklyHtml(model);

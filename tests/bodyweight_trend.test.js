@@ -109,3 +109,88 @@ test('buildBodyweightModel filters the range, carries the goal and unit', () => 
   // `lose` keeps a signed min/max corridor in the stored unit.
   assert.ok(Math.abs(model.corridor.min - -0.5) < 0.001, `corridor min ${model.corridor.min}`);
 });
+
+test('weigh-ins validate real calendar dates and bounded decimal values before deduping', () => {
+  const log = [
+    { date: '2026-02-28', weight: 80 },
+    { date: '2026-02-28', weight: '80.55' },
+    { date: '2026-02-28', weight: '80kg' },
+    { date: '2026-02-28', weight: true },
+    { date: '2026-02-28', weight: 501 },
+    { date: '2026-02-28', weight: NaN },
+    { date: '2026-02-30', weight: 81 },
+    { date: '2026-02-29', weight: 82 },
+  ];
+  assert.deepEqual(normalizeWeighIns(log), [{ date: '2026-02-28', weight: 80.55 }]);
+});
+
+test('malformed imported weigh-ins cannot crash Weight trend or replace valid readings', () => {
+  const hostile = {
+    date: '2026-02-28',
+    get weight() { throw new Error('bad import'); },
+  };
+  const log = [null, 'nope', { date: '2026-02-28', weight: 80 }, hostile, { date: '2026-02-28', weight: {} }];
+  assert.doesNotThrow(() => normalizeWeighIns(log));
+  assert.deepEqual(normalizeWeighIns(log), [{ date: '2026-02-28', weight: 80 }]);
+  assert.doesNotThrow(() => weightRate(log, { now: Date.parse('2026-03-01T12:00:00') }));
+});
+
+test('the 21-day window uses local calendar days across both Sydney DST transitions', () => {
+  // DST ends in Sydney on 5 April 2026. The window ends on 6 April and starts
+  // on 17 March (inclusive); DST must not move either boundary or the slope.
+  const endLog = [[0, 80], [3, 79.7], [6, 79.4], [9, 79.1], [12, 78.8], [15, 78.5], [18, 78.2], [20, 78.0]]
+    .map(([offset, weight]) => ({ date: new Date(Date.UTC(2026, 2, 17 + offset)).toISOString().slice(0, 10), weight }));
+  const endRate = weightRate(endLog, { now: Date.parse('2026-04-06T09:00:00+10:00'), tz: 'Australia/Sydney' });
+  assert.equal(endRate.from, '2026-03-17');
+  assert.equal(endRate.to, '2026-04-06');
+  assert.equal(endRate.n, 8);
+  assert.ok(Math.abs(endRate.perWeek - -0.7) < 1e-9, `Sydney DST end rate ${endRate.perWeek}`);
+
+  // DST starts in Sydney on 4 October 2026. Same calendar sequence, same slope.
+  const startLog = [[0, 80], [3, 79.7], [6, 79.4], [9, 79.1], [12, 78.8], [15, 78.5], [18, 78.2], [20, 78.0]]
+    .map(([offset, weight]) => ({ date: new Date(Date.UTC(2026, 8, 15 + offset)).toISOString().slice(0, 10), weight }));
+  const startRate = weightRate(startLog, { now: Date.parse('2026-10-05T09:00:00+11:00'), tz: 'Australia/Sydney' });
+  assert.equal(startRate.from, '2026-09-15');
+  assert.equal(startRate.to, '2026-10-05');
+  assert.equal(startRate.n, 8);
+  assert.ok(Math.abs(startRate.perWeek - -0.7) < 1e-9, `Sydney DST start rate ${startRate.perWeek}`);
+});
+
+test('the window edges are inclusive and one day outside is excluded', () => {
+  const log = [
+    { date: '2026-03-16', weight: 80.3 },
+    { date: '2026-03-17', weight: 80.2 },
+    { date: '2026-03-20', weight: 79.9 },
+    { date: '2026-03-24', weight: 79.5 },
+    { date: '2026-03-28', weight: 79.1 },
+    { date: '2026-04-01', weight: 78.7 },
+    { date: '2026-04-06', weight: 78.1 },
+    { date: '2026-04-07', weight: 78.0 },
+  ];
+  const rate = weightRate(log, { now: Date.parse('2026-04-06T12:00:00+10:00'), tz: 'Australia/Sydney' });
+  assert.equal(rate.from, '2026-03-17');
+  assert.equal(rate.to, '2026-04-06');
+  assert.equal(rate.n, 6);
+  assert.equal(rate.spanDays, 20);
+});
+
+test('the seven-day average uses the corrected, valid readings ending today', () => {
+  const bodyWeightLog = [
+    entry('2026-11-12', 300),
+    entry('2026-11-13', 86),
+    entry('2026-11-16', 89),
+    entry('2026-11-16', '85'),
+    entry('2026-11-16', true),
+    entry('2026-11-17', 700),
+    entry('2026-11-19', 84),
+    entry('2026-11-20', 400),
+  ];
+  const now = Date.parse('2026-11-19T00:15:00+11:00');
+  for (const rangeDays of [1, 30, 0]) {
+    const model = buildBodyweightModel({ bodyWeightLog }, { now, rangeDays, tz: 'Australia/Sydney' });
+    assert.equal(model.average7, 85);
+    assert.equal(model.latest.weight, 84);
+  }
+  const old = buildBodyweightModel({ bodyWeightLog: bodyWeightLog.slice(0, 1) }, { now, tz: 'Australia/Sydney' });
+  assert.equal(old.average7, null, 'an old latest value is not a seven-day average');
+});

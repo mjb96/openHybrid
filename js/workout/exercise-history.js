@@ -8,7 +8,8 @@
 // attributed only by its persisted local date and explicit catalogue aliases;
 // unknown custom exercises retain exact-name identity. Dates are never invented.
 // =============================================================================
-import { localDayKey } from '../dates.js';
+import { localDayKey, parseISOTimestamp } from '../dates.js';
+import { strengthActivityId } from '../activities/model.js';
 import { isValidWorkingSet } from '../set-utils.js';
 import { canonicalExerciseId, exerciseStatForName } from '../exercises/catalog.js';
 import { estimatedE1rmForSet, isE1rmExercise } from '../strength/e1rm.js';
@@ -26,11 +27,10 @@ function explicitSessionTimestamp(week, day) {
     week?.startedAt,
   ];
   for (const value of candidates) {
-    if (value == null || value === '') continue;
-    const numeric = Number(value);
-    if (Number.isFinite(numeric) && numeric > 0) return numeric;
-    const parsed = Date.parse(String(value));
-    if (Number.isFinite(parsed)) return parsed;
+    const numeric = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+    if (typeof numeric === 'number' && Number.isSafeInteger(numeric) && numeric > 0) return numeric;
+    const parsed = parseISOTimestamp(value);
+    if (parsed != null) return parsed;
   }
   return null;
 }
@@ -83,6 +83,7 @@ function inScope(state, week, scope, activationId, programId) {
  *   programId?: string|null,
  *   exclude?: {weekKey?:string|number, day?:string},
  *   beforeDate?: string|Date,
+ *   afterDate?: string|Date,
  *   days?: string[],
  * }} [options]
  */
@@ -93,6 +94,7 @@ export function exercisePerformanceHistory(state, exerciseName, options = {}) {
   const activationId = options.activationId ?? state?.activeActivationId ?? null;
   const programId = options.programId ?? state?.activeProgramId ?? null;
   const beforeDate = options.beforeDate ? localDayKey(options.beforeDate) : null;
+  const afterDate = options.afterDate ? localDayKey(options.afterDate) : null;
   const excludedWeek = options.exclude?.weekKey == null ? null : String(options.exclude.weekKey);
   const excludedDay = options.exclude?.day;
   const dayFilter = Array.isArray(options.days) && options.days.length
@@ -103,12 +105,18 @@ export function exercisePerformanceHistory(state, exerciseName, options = {}) {
   for (const [weekKey, week] of Object.entries(state?.weeks || {})) {
     if (!week || typeof week !== 'object') continue;
     if (!inScope(state, week, scope, activationId, programId)) continue;
+    if (afterDate || beforeDate) {
+      const weekDates = Object.values(week.dates || {}).map((value) => localDayKey(value)).filter(Boolean);
+      if (!weekDates.length) continue;
+      if (afterDate && weekDates.every((date) => date < afterDate)) continue;
+      if (beforeDate && weekDates.every((date) => date > beforeDate)) continue;
+    }
     const dayKeys = Object.keys(week.lifts || {});
     for (const day of dayKeys) {
       if (dayFilter && !dayFilter.has(day)) continue;
       if (weekKey === excludedWeek && (!excludedDay || day === excludedDay)) continue;
       const date = localDayKey(week.dates?.[day]);
-      if (!date || (beforeDate && date > beforeDate)) continue;
+      if (!date || (beforeDate && date > beforeDate) || (afterDate && date < afterDate)) continue;
       const matchingEntries = Object.entries(week.lifts?.[day] || {}).filter(([storedName, sets]) =>
         Array.isArray(sets) && (requestedId
           ? canonicalExerciseId(storedName) === requestedId
@@ -129,9 +137,7 @@ export function exercisePerformanceHistory(state, exerciseName, options = {}) {
         activationId: week.activationId || null,
         programId: week.programId || null,
         sessionId: week.sessionId || null,
-        activityId: week.sessionId
-          ? `strength:${week.sessionId}`
-          : `strength:${encodeURIComponent(weekKey)}:${day}`,
+        activityId: strengthActivityId(weekKey, day, week.sessionId),
         sessionTimestamp: explicitSessionTimestamp(week, day),
         workingSets,
         ...best,

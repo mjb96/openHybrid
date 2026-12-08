@@ -11,11 +11,13 @@
 // No DOM and no state mutation; the view and its tests share this vocabulary.
 // =============================================================================
 
-import { calendarWeekStart, dateKey } from '../dates.js';
+import { addDaysISO, calendarWeekStart, dateKey, daysBetween, localDayKey } from '../dates.js';
 
 export const RATE_WINDOW_DAYS = 21;
 export const RATE_MIN_WEIGHINS = 6;
 export const RATE_MIN_SPAN_DAYS = 10;
+/** Canonical-kilogram ceiling shared by the sheet and imported readings. */
+export const MAX_BODYWEIGHT_KG = 500;
 
 /**
  * @typedef {{ date: string, weight: number }} WeighIn
@@ -44,10 +46,16 @@ export function normalizeWeighIns(log) {
   /** @type {Map<string, number>} */
   const byDate = new Map();
   for (const entry of Array.isArray(log) ? log : []) {
-    const date = typeof entry?.date === 'string' ? entry.date.trim() : '';
-    const weight = Number(entry?.weight);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(weight) || weight <= 0) continue;
-    byDate.set(date, weight);
+    try {
+      const rawDate = typeof entry?.date === 'string' ? entry.date.trim() : '';
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? localDayKey(rawDate) : null;
+      const rawWeight = entry?.weight;
+      const weight = typeof rawWeight === 'number'
+        ? rawWeight
+        : (typeof rawWeight === 'string' && /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(rawWeight.trim()) ? Number(rawWeight) : NaN);
+      if (!date || !Number.isFinite(weight) || weight <= 0 || weight > MAX_BODYWEIGHT_KG) continue;
+      byDate.set(date, weight);
+    } catch { /* malformed imported row: ignore, never replace a valid reading */ }
   }
   return [...byDate.entries()]
     .map(([date, weight]) => ({ date, weight }))
@@ -93,9 +101,10 @@ export function latestWeighIn(log) {
   return null;
 }
 
-/** @param {string} dateISO */
-function noon(dateISO) {
-  return new Date(`${dateISO}T12:00:00`).getTime();
+/** Integer local-calendar day index; DST cannot change the regression slope. */
+function calendarDayNumber(dateISO) {
+  const [year, month, day] = dateISO.split('-').map(Number);
+  return Date.UTC(year, month - 1, day) / 86400000;
 }
 
 /**
@@ -143,19 +152,20 @@ export function weeklyWeights(log, weekStartDay = 'mon') {
  * Returns `{ enough: false }` until there are enough readings spread far enough
  * apart; a single salty dinner must not produce a confident weekly rate.
  * @param {any} log
- * @param {{ now?: number, days?: number }} [options]
+ * @param {{ now?: number, days?: number, tz?: string }} [options]
  */
-export function weightRate(log, { now = Date.now(), days = RATE_WINDOW_DAYS } = {}) {
-  const fromKey = dateKey(new Date(now - (days - 1) * 86400000));
-  const toKey = dateKey(new Date(now));
+export function weightRate(log, { now = Date.now(), days = RATE_WINDOW_DAYS, tz = undefined } = {}) {
+  const toKey = dateKey(new Date(now), tz);
+  const fromKey = addDaysISO(toKey, -(days - 1));
+  if (!fromKey || !toKey) return { enough: /** @type {const} */ (false), n: 0, spanDays: 0, days };
   const points = normalizeWeighIns(log)
     .filter((entry) => entry.date >= fromKey && entry.date <= toKey)
-    .map((entry) => ({ x: noon(entry.date) / 86400000, y: entry.weight }));
+    .map((entry) => ({ date: entry.date, x: calendarDayNumber(entry.date), y: entry.weight }));
 
   const n = points.length;
-  const spanDays = n ? Math.max(...points.map((p) => p.x)) - Math.min(...points.map((p) => p.x)) : 0;
+  const spanDays = n ? daysBetween(points[0].date, points[n - 1].date) : 0;
   if (n < RATE_MIN_WEIGHINS || spanDays < RATE_MIN_SPAN_DAYS - 0.5) {
-    return { enough: /** @type {const} */ (false), n, spanDays, days };
+    return { enough: /** @type {const} */ (false), n, spanDays, days, from: fromKey, to: toKey };
   }
 
   const meanX = points.reduce((sum, p) => sum + p.x, 0) / n;
@@ -233,19 +243,24 @@ export function rateStatusLabel(status) {
 /**
  * Everything the Progress bodyweight view needs.
  * @param {any} state
- * @param {{ now?: number, rangeDays?: number }} [options]
+ * @param {{ now?: number, rangeDays?: number, tz?: string }} [options]
  */
-export function buildBodyweightModel(state, { now = Date.now(), rangeDays = 90 } = {}) {
-  const today = dateKey(new Date(now));
+export function buildBodyweightModel(state, { now = Date.now(), rangeDays = 90, tz = undefined } = {}) {
+  const today = dateKey(new Date(now), tz);
   // A weigh-in dated in the future is a data-entry or import artefact; it must
   // never become "latest" or drive the change for a window that ends today.
   const log = normalizeWeighIns(state?.bodyWeightLog).filter((entry) => entry.date <= today);
   const unit = state?.settings?.weightUnit === 'lbs' ? 'lb' : 'kg';
   // Inclusive window: 30 days ENDING today is today-29 … today, not 31 days.
-  const from = rangeDays > 0 ? dateKey(new Date(now - (rangeDays - 1) * 86400000)) : '';
+  const from = rangeDays > 0 ? addDaysISO(today, -(rangeDays - 1)) : '';
   const points = from ? log.filter((entry) => entry.date >= from) : log;
   const latest = log.length ? log[log.length - 1] : null;
-  const rate = weightRate(log, { now });
+  const recentFrom = addDaysISO(today, -6);
+  const recent = log.filter((entry) => entry.date >= recentFrom);
+  const average7 = recent.length
+    ? recent.reduce((sum, entry) => sum + entry.weight, 0) / recent.length
+    : null;
+  const rate = weightRate(log, { now, tz });
   const goal = rateCorridor(state?.settings?.rateGoal);
   const status = rateStatus(rate, state?.settings?.rateGoal);
   const target = Number(state?.settings?.targetWeight);
@@ -256,6 +271,7 @@ export function buildBodyweightModel(state, { now = Date.now(), rangeDays = 90 }
     unit,
     points,
     latest,
+    average7,
     weekly: weeklyWeights(points, state?.settings?.weekStartDay),
     rate,
     corridor: goal,

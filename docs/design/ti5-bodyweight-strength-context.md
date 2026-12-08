@@ -1,6 +1,6 @@
 # TI5 Bodyweight alongside strength
 
-**PROPOSED pending owner approval · 6 December 2026 · Product baseline `4a9b187`.** Product owner approval, OpenCode implementation, Codex review. Lineage [Body composition](../IMPROVEMENT_ROADMAP.md#cp3--body-composition) and [H5](../IMPROVEMENT_ROADMAP.md#181-strength-progression-coaching-h5).
+**APPROVED 8 December 2026 · implementation on `codex/ti5-bodyweight-strength` · Product baseline `a8c0933`.** Owner-approved scope; OpenCode implementation and Codex review. Lineage [Body composition](../IMPROVEMENT_ROADMAP.md#cp3--body-composition) and [H5](../IMPROVEMENT_ROADMAP.md#181-strength-progression-coaching-h5).
 
 ## Objective and scope
 

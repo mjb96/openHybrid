@@ -34,6 +34,15 @@ function validDateOnly(value) {
   return probe.getUTCFullYear() === y && probe.getUTCMonth() === m - 1 && probe.getUTCDate() === d;
 }
 
+/** Parse an explicit ISO timestamp, rejecting normalized dates and times. */
+export function parseISOTimestamp(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+  if (!match || !validDateOnly(match[1])) return null;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
 /**
  * Canonical local calendar-day key (YYYY-MM-DD) for a stored date/timestamp.
  * Date-only strings are intentional calendar days and are never reparsed through

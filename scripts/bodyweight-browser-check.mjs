@@ -45,10 +45,27 @@ const state = {
     targetWeight: 80, rateGoal: { dir: 'lose', by: '%', lo: 0.5, hi: 1 },
   },
   customPrograms: [],
-  weeks: { '1': {
-    activationId: 'act_bw', programId: 'hybrid_engine',
-    dates: {}, lifts: {}, runs: {}, sessionStatus: {}, sessionSummary: {}, runSessions: {}, liftOrder: {}, liftMeta: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {},
-  } },
+  weeks: {
+    '1': {
+      activationId: 'act_bw', programId: 'hybrid_engine',
+      dates: {}, lifts: {}, runs: {}, sessionStatus: {}, sessionSummary: {}, runSessions: {}, liftOrder: {}, liftMeta: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {},
+    },
+    ...Object.fromEntries([
+      ['bw1', 'mon', '2026-11-02', 'Bench Press', 100],
+      ['bw2', 'mon', '2026-11-09', 'Bench Press', 100],
+      ['bw3', 'mon', '2026-11-16', 'Bench Press', 100],
+      ['bw4', 'wed', '2026-11-04', 'Back Squat', 140],
+      ['bw5', 'wed', '2026-11-11', 'Back Squat', 145],
+      ['bw6', 'wed', '2026-11-18', 'Back Squat', 145],
+    ].map(([key, day, date, lift, weight]) => [key, {
+      activationId: 'act_bw', programId: 'hybrid_engine',
+      dates: { [day]: date },
+      lifts: { [day]: { [lift]: [0, 1, 2, 3].map(() => ({ w: String(weight), r: '5', tr: 5, c: true })) } },
+      sessionStatus: { [day]: 'finished' },
+      sessionSummary: { [day]: { plannedSets: 4, completedSets: 4, finishedAt: `${date}T09:00:00Z` } },
+      runs: {}, runSessions: {}, liftOrder: {}, liftMeta: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {},
+    }])),
+  },
   bodyWeightLog: [
     { date: '2026-10-30', weight: 88.2 }, { date: '2026-11-02', weight: 87.8 },
     { date: '2026-11-05', weight: 87.5 }, { date: '2026-11-08', weight: 87.1 },
@@ -65,6 +82,54 @@ const state = {
 const browser = await chromium.launch({ headless: true, executablePath });
 const failures = [];
 const ok = (condition, label) => { if (condition) console.log(`  ok · ${label}`); else { failures.push(label); console.error(`FAIL: ${label}`); } };
+
+/** WCAG AA for the TI5 supporting copy on the actual painted card. */
+async function measureStrengthContrast(page) {
+  return page.evaluate(() => {
+    const parse = (value) => {
+      const match = String(value).match(/rgba?\(([^)]+)\)/);
+      if (!match) return null;
+      const parts = match[1].split(',').map((part) => Number.parseFloat(part.trim()));
+      return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+    };
+    const composite = (fg, bg) => ({
+      r: fg.r * fg.a + bg.r * (1 - fg.a),
+      g: fg.g * fg.a + bg.g * (1 - fg.a),
+      b: fg.b * fg.a + bg.b * (1 - fg.a),
+      a: 1,
+    });
+    const luminance = (c) => {
+      const channel = (value) => {
+        const v = value / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+    };
+    const ratio = (a, b) => {
+      const la = luminance(a);
+      const lb = luminance(b);
+      return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    };
+    const section = document.getElementById('bwStrengthSection');
+    const card = section?.closest('.card-dark') || section;
+    let bg = parse(getComputedStyle(card).backgroundColor);
+    let node = card;
+    while (bg && bg.a < 1 && node?.parentElement) {
+      node = node.parentElement;
+      const next = parse(getComputedStyle(node).backgroundColor);
+      if (next) bg = composite(bg, next);
+    }
+    if (!bg) return [];
+    return [...section.querySelectorAll('.bw-context__range, .bw-context__note, .pg-band__sub, .bw-strength__value')]
+      .map((el) => {
+        if (!el.getClientRects().length) return null;
+        const fg = parse(getComputedStyle(el).color);
+        if (!fg) return null;
+        return { text: el.textContent.trim().slice(0, 40), color: getComputedStyle(el).color, bg: `rgb(${Math.round(bg.r)}, ${Math.round(bg.g)}, ${Math.round(bg.b)})`, ratio: Math.round(ratio(composite(fg, bg), bg) * 100) / 100 };
+      })
+      .filter(Boolean);
+  });
+}
 /** @param {import('playwright').Page} target */
 async function ensureBilateralOpen(target) {
   const open = await target.locator('#measurementsSheet .ms-sheet-more').evaluate((el) => /** @type {HTMLDetailsElement} */ (el).open);
@@ -73,7 +138,9 @@ async function ensureBilateralOpen(target) {
   await target.waitForSelector('#measurementsSheet .ms-sheet-more[open]');
 }
 try {
-  const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: 'Australia/Sydney' });
+  const context = await createBrowserContext(browser, {
+    viewport: { width: 390, height: 844 }, timezoneId: 'Australia/Sydney', locale: 'en-US',
+  });
   await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(state)]);
   await context.addInitScript(pinClock, Date.parse(`${todayISO}T09:00:00+11:00`));
   const page = await context.newPage();
@@ -124,15 +191,87 @@ try {
   ok((chart.match(/<circle /g) || []).length >= 8, 'every weigh-in has a dot');
 
   const summary = await page.locator('#bwSummary').innerText();
-  ok(/Trend/.test(summary), 'the weekly trend is shown');
-  ok(/On pace/.test(summary), 'the rate corridor reports on pace');
+  ok(!/Bodyweight trend/.test(summary), 'the fitted rate moves out of the summary when shared');
   ok(/7-day average/.test(summary), 'the 7-day average is summarised');
+  const strengthContext = await page.locator('#bwStrengthContext').innerText();
+  ok(/Bodyweight and strength/.test(strengthContext), 'the joint bodyweight/strength section is shown');
+  ok(/Bodyweight trend/.test(strengthContext) && /On pace/.test(strengthContext), 'the fitted rate and goal status live beside strength');
+  ok(/same 21 days/.test(strengthContext), 'the shared window is labelled');
+  ok(/8 weigh-ins · fitted trend/.test(strengthContext), 'the weigh-in count is transparent');
+  ok(/Barbell Bench Press/.test(strengthContext) && /Back Squat/.test(strengthContext), 'both comparable lifts are shown');
+  ok(/estimated 1RM/.test(strengthContext) && /Show comparison data/.test(strengthContext), 'the dated strength estimates and evidence disclosure are shown');
+  ok(/These trends describe the same period/.test(strengthContext), 'the section refuses causal interpretation');
+  const darkStrengthContrast = await measureStrengthContrast(page);
+  ok(darkStrengthContrast.length >= 3 && darkStrengthContrast.every((entry) => entry.ratio >= 4.5), `the dark supporting copy meets WCAG AA (${darkStrengthContrast.map((entry) => entry.ratio).join(', ')})`);
 
   ok((await page.locator('#bwWeeklyStats .bw-week-row').count()) >= 3, 'weekly averages are listed');
 
+  // The exact workout behind a dated estimate opens History and Back returns to
+  // the same bodyweight range/context without writing anything.
   await page.click('[data-action="bw-range"][data-days="30"]');
-  await page.waitForFunction(() => document.querySelector('[data-action="bw-range"][data-days="30"]')?.classList.contains('active'));
-  ok(await page.locator('[data-action="bw-range"][data-days="30"]').evaluate((el) => el.classList.contains('active')), 'the 30-day range selects');
+  await page.click('#bwStrengthContext .bw-strength__details summary');
+  await page.waitForSelector('#bwStrengthContext .bw-strength__details[open]');
+  const contextLink = page.locator('#bwStrengthContext [data-action="open-activity-detail"]').first();
+  const linkId = await contextLink.getAttribute('id');
+  await contextLink.focus();
+  const beforeLink = await page.evaluate(() => ({ stored: localStorage.getItem('hybrid_engine_v2_state'), scroll: window.scrollY }));
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#activitiesScreen[data-view="detail"] .recap-date');
+  const openedHistory = await page.evaluate(() => ({
+    inert: document.getElementById('app-root')?.hasAttribute('inert') || false,
+    focus: document.activeElement?.id || '',
+    text: document.getElementById('activitiesContent')?.textContent || '',
+    date: document.querySelector('#activitiesScreen .recap-date')?.textContent,
+    expectedDate: new Date('2026-11-04T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
+  }));
+  ok(/Back Squat/.test(openedHistory.text) && openedHistory.date === `Wednesday, ${openedHistory.expectedDate}`,
+    `the estimate opens the exact saved workout (${openedHistory.date})`);
+  ok(openedHistory.inert, 'opening History protects the background from interaction');
+  ok(openedHistory.focus === 'activitiesBack', `opening History moves focus to Back (${openedHistory.focus})`);
+  await page.keyboard.press('Tab');
+  ok(await page.evaluate(() => !!document.activeElement?.closest('#activitiesScreen')), 'Tab stays in History');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#activitiesScreen', { state: 'hidden' });
+  await page.waitForTimeout(250);
+  const returned = await page.evaluate(() => ({
+    focus: document.activeElement?.id || '',
+    inert: document.getElementById('app-root')?.hasAttribute('inert') || false,
+    context: document.getElementById('bwStrengthContext')?.textContent || '',
+    stored: localStorage.getItem('hybrid_engine_v2_state'),
+    range: document.querySelector('[data-action="bw-range"].active')?.getAttribute('data-days'),
+    scroll: window.scrollY,
+  }));
+  ok(returned.focus === linkId, `Back returns focus to the strength evidence link (${returned.focus} vs ${linkId})`);
+  ok(!returned.inert, 'Back restores background interaction');
+  ok(/Bodyweight and strength/.test(returned.context), 'Back keeps the bodyweight context visible');
+  ok(returned.stored === beforeLink.stored, 'opening the workout and returning writes nothing');
+  ok(returned.range === '30' && Math.abs(returned.scroll - beforeLink.scroll) < 2, 'Escape restores the original range and scroll');
+
+  await contextLink.click();
+  await page.click('#activitiesScreen [data-action="toggle-activity-menu"]');
+  await page.click('#activitiesScreen [data-action="delete-activity"]');
+  await page.waitForSelector('.cmodal [data-cm="ok"]');
+  await page.click('.cmodal [data-cm="ok"]');
+  await page.waitForFunction(() => !document.querySelector('#bwStrengthSection [data-activity-id="strength:bw4:wed"]'));
+  ok(!/Back Squat/.test(await page.locator('#bwStrengthSection').textContent()), 'deleting a source removes the unsupported comparison');
+  await page.click('#activityUndoBar [data-action="undo-activity-delete"]');
+  await page.waitForFunction(() => !!document.querySelector('#bwStrengthSection [data-activity-id="strength:bw4:wed"]'));
+  await page.click('#activitiesBack');
+  await page.waitForFunction((id) => document.activeElement?.id === id, linkId);
+  ok(/Back Squat/.test(await page.locator('#bwStrengthSection').innerText()), 'Undo restores the exact TI5 evidence and returns focus to it');
+
+  await page.evaluate(async () => (await import('./js/app.js')).openAnalyticsView('strength'));
+  const strengthChip = page.locator('#analytics-strength [data-action="open-session-detail"]').first();
+  await strengthChip.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#activitiesScreen[data-view="detail"]:visible');
+  ok(await page.evaluate(() => document.getElementById('activitiesScreen')?.getAttribute('aria-hidden') === 'false'
+    && document.activeElement?.id === 'activitiesBack' && document.getElementById('app-root')?.hasAttribute('inert')
+    && document.querySelector('.bottom-nav')?.hasAttribute('inert')), 'the existing Strength chip reopens accessible History');
+  await page.evaluate(() => Reflect.get(window, '__onAndroidBack')());
+  await page.waitForSelector('#activitiesScreen', { state: 'hidden' });
+  ok(await strengthChip.evaluate((el) => el === document.activeElement), 'native Back returns to the exact Strength chip');
+  await page.evaluate(async () => (await import('./js/app.js')).openAnalyticsView('bodyweight'));
 
   ok(/Last 85\.9 kg/.test(await page.locator('#bwLastHint').innerText()), 'the log button shows the last weight');
 
@@ -163,6 +302,7 @@ try {
     return !stored.bodyWeightLog?.some((entry) => entry.date === date);
   }, [STORAGE_KEY, deleteDate]);
   ok(true, 'delete removes a recent weigh-in');
+  ok(/7 weigh-ins · fitted trend/.test(await page.locator('#bwStrengthContext').innerText()), 'deleting a weigh-in refreshes the fitted context count');
   await page.waitForFunction(() => !document.getElementById('bwSheet')?.classList.contains('active'));
 
   await page.click('.bw-goal-editor summary');
@@ -588,12 +728,22 @@ try {
   // must still fit a 320px phone without pushing the card sideways.
   const narrowState = {
     ...state,
+    bodyWeightLog: [...state.bodyWeightLog, { date: '2026-11-19', weight: true },
+      { date: '2026-11-20', weight: 400 }, { date: '2026-11-18', weight: 700 }],
+    weeks: structuredClone(state.weeks),
     bodyMeasurements: [
       { date: '2026-11-05', arm: 36, thigh: 58 },
       { date: '2026-11-10', arm_l: 33 },
       { date: '2026-11-19', arm_l: 34, waist: 84.5 },
     ],
   };
+  for (const key of ['bw1', 'bw2', 'bw3']) {
+    Object.assign(narrowState.weeks[key], { sessionId: `str_${key}`, sessionKind: 'copy', sourceRoutineId: 'routine_bench' });
+  }
+  const legacyWeek = narrowState.weeks.bw1;
+  legacyWeek.dates.wed = '2026-11-18';
+  legacyWeek.lifts.wed = { Deadlift: [{ w: '150', r: '5', tr: 5, c: true }] };
+  legacyWeek.sessionStatus.wed = 'finished';
   const narrowContext = await createBrowserContext(browser, { viewport: { width: 320, height: 700 }, timezoneId: 'Australia/Sydney' });
   await narrowContext.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(narrowState)]);
   await narrowContext.addInitScript(pinClock, Date.parse(`${todayISO}T09:00:00+11:00`));
@@ -604,6 +754,14 @@ try {
   await narrowPage.waitForSelector('#view-analytics.active');
   await narrowPage.click('#view-analytics [data-action="open-analytics"][data-context="bodyweight"]:visible');
   await narrowPage.waitForSelector('#analytics-bodyweight.active');
+  ok(/7-day average\s+86\.1 kg/.test(await narrowPage.locator('#bwSummary').innerText()),
+    'the real seven-day summary excludes invalid duplicate, future and over-limit readings');
+  const legacyBench = narrowPage.locator('.bw-strength-row').filter({ hasText: 'Barbell Bench Press' });
+  await legacyBench.locator('summary').click();
+  ok(/2\/11.*Source workout unavailable/.test(await legacyBench.innerText())
+    && await legacyBench.locator('[data-activity-id="strength:str_bw1"]').count() === 0,
+  'two strength days with the same restored ID leave their evidence visible without a link');
+  await legacyBench.locator('summary').click();
   const narrowArm = '#bwMeasurements [data-action="measurement-site"][data-site="arm_l"]';
   await narrowPage.click(narrowArm);
   await narrowPage.waitForSelector('#bwMsTrend svg');
@@ -625,6 +783,48 @@ try {
   ok(narrowTrend.left >= 0 && narrowTrend.right <= narrowTrend.viewport, `the trend fits a 320px card (${Math.round(narrowTrend.left)}–${Math.round(narrowTrend.right)} of ${narrowTrend.viewport})`);
   ok(narrowTrend.svgWidth > 0 && narrowTrend.svgWidth <= narrowTrend.viewport, `the trend SVG scales to the phone (${Math.round(narrowTrend.svgWidth)}px)`);
   ok(narrowTrend.scrollWidth <= narrowTrend.viewport + 1, `the 320px bodyweight card does not overflow sideways (${narrowTrend.scrollWidth}px)`);
+  const narrowStrength = await narrowPage.evaluate(() => {
+    const section = document.getElementById('bwStrengthContext');
+    const summary = section?.querySelector('.bw-strength__details summary');
+    return {
+      visible: !!section && section.getBoundingClientRect().height > 0,
+      sectionOverflow: (section?.scrollWidth || 0) > (section?.clientWidth || 0) + 1,
+      documentOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      summaryHeight: Math.round(summary?.getBoundingClientRect().height || 0),
+      title: section?.querySelector('.bw-context__title')?.textContent || '',
+    };
+  });
+  ok(narrowStrength.visible && narrowStrength.title === 'Bodyweight and strength', 'the 320px strength context is present');
+  ok(!narrowStrength.sectionOverflow && !narrowStrength.documentOverflow, 'the 320px strength context does not overflow sideways');
+  ok(narrowStrength.summaryHeight >= 44, `the 320px comparison disclosure is ${narrowStrength.summaryHeight}px, at least 44px`);
+  await narrowPage.click('#bwStrengthContext .bw-strength__details summary');
+  await narrowPage.waitForSelector('#bwStrengthContext .bw-strength__details[open]');
+  const narrowEvidence = await narrowPage.evaluate(() => {
+    const link = document.querySelector('#bwStrengthContext .bw-strength__link');
+    return {
+      height: Math.round(link?.getBoundingClientRect().height || 0),
+      text: link?.textContent?.replace(/\s+/g, ' ').trim() || '',
+    };
+  });
+  ok(narrowEvidence.height >= 44 && /×/.test(narrowEvidence.text), 'the 320px evidence link stays a real 44px target');
+  await narrowPage.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await narrowPage.waitForTimeout(200);
+  const narrowZoom = await narrowPage.evaluate(() => {
+    const view = document.getElementById('analytics-bodyweight');
+    const section = document.getElementById('bwStrengthContext');
+    return {
+      viewOverflow: (view?.scrollWidth || 0) > (view?.clientWidth || 0) + 1,
+      sectionOverflow: (section?.scrollWidth || 0) > (section?.clientWidth || 0) + 1,
+      section: section?.getBoundingClientRect().width || 0,
+      viewport: document.documentElement.clientWidth,
+    };
+  });
+  ok(!narrowZoom.viewOverflow && !narrowZoom.sectionOverflow && narrowZoom.section <= narrowZoom.viewport + 1, `the 320/200% strength context stays within the viewport (${Math.round(narrowZoom.section)} of ${narrowZoom.viewport}; view ${narrowZoom.viewOverflow}, section ${narrowZoom.sectionOverflow})`);
+  await narrowPage.evaluate(() => {
+    for (const style of document.querySelectorAll('style')) {
+      if (style.textContent?.includes('font-size: 200%')) style.remove();
+    }
+  });
   await narrowPage.click(narrowArm);
   await narrowPage.waitForFunction(() => document.getElementById('bwMsTrend')?.hidden === true);
   await narrowPage.click('#analytics-bodyweight [data-action="open-ms-sheet"]');
@@ -675,6 +875,8 @@ try {
   await lightPage.waitForSelector('#view-analytics.active');
   await lightPage.click('#view-analytics [data-action="open-analytics"][data-context="bodyweight"]:visible');
   await lightPage.waitForSelector('#analytics-bodyweight.active');
+  const lightStrengthContrast = await measureStrengthContrast(lightPage);
+  ok(lightStrengthContrast.length >= 3 && lightStrengthContrast.every((entry) => entry.ratio >= 4.5), `the light supporting copy meets WCAG AA (${lightStrengthContrast.map((entry) => entry.ratio).join(', ')})`);
   await lightPage.click('#bwMeasurements [data-action="measurement-site"][data-site="waist"]');
   await lightPage.waitForSelector('#bwMsTrend svg');
   await lightPage.click('#analytics-bodyweight [data-action="open-ms-sheet"]');
@@ -767,4 +969,4 @@ if (failures.length) {
   console.error(`bodyweight-browser-check: FAIL — ${failures.length} failure(s)`);
   process.exit(1);
 }
-console.log('bodyweight-browser-check: PASS — graph, goal line, weekly rate, range, weight entry, measurements and body fat.');
+console.log('bodyweight-browser-check: PASS — graph, goal line, weekly rate, range, weight entry, measurements, body fat and the dated bodyweight/strength context.');

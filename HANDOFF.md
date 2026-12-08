@@ -35,14 +35,15 @@ and its closeout merged as `1736c615` (PR [#485](https://github.com/mjb96/openHy
 TI2 was approved after TI1 closeout and merged as `6e648d6` (PR
 [#486](https://github.com/mjb96/openHybrid/pull/486)) from approved head
 `42d0bfd`; it is released and production-verified. TI3 merged as `0ce4d1e`
-from approved head `a161533` and is production-verified. TI4 is approved and
-implemented on `codex/ti4-lighter-week` pending exact-head review; TI5 remains
-**proposed** and requires its own authorization. See the
+from approved head `a161533`; TI4 merged as `a8c0933` from approved head
+`11ffdc7`. Both are production-verified. TI5 is approved and implemented on
+`codex/ti5-bodyweight-strength` pending exact-head review. See the
 [design review](docs/design/training-intelligence-review.md), [shared contract](docs/design/training-intelligence-contract.md),
 [TI1 specification](docs/design/ti1-explain-next-session-target.md),
 [TI2 specification](docs/design/ti2-one-coaching-action.md),
 [TI3 specification](docs/design/ti3-programme-block-review.md),
-[TI4 specification](docs/design/ti4-review-lighter-week.md) and
+[TI4 specification](docs/design/ti4-review-lighter-week.md),
+[TI5 specification](docs/design/ti5-bodyweight-strength-context.md) and
 [canonical sequence](docs/IMPROVEMENT_ROADMAP.md#training-intelligence-design-and-handoff).
 
 ### TI1 implementation — delivered
@@ -184,15 +185,24 @@ overflow from page chrome outside Block Review. The Block Review host and its
 descendants have no offender and their scoped assertion passes. The whole-page
 audit is assigned to Cycle 3; whole-page overflow is **not** claimed resolved.
 
-### TI4 implementation — awaiting exact-head approval
+### TI4 implementation — delivered
 
-TI4 is implemented on `codex/ti4-lighter-week` from `0ce4d1e` under the approved
+TI4 merged as `a8c0933` (PR [#494](https://github.com/mjb96/openHybrid/pull/494))
+from approved head `11ffdc7`; the merged tree matches (`587df0c8…`). It was
+implemented on `codex/ti4-lighter-week` under the approved
 [TI4 specification](docs/design/ti4-review-lighter-week.md). It replaces the
 Block Review direct deload action with an evidence-gated **Review a lighter
 week** preview, writes only the target week's `intensityLabel`, and offers exact
 Undo. The Home advisory deload card and the warning's direct current-week
 mutation are retired; the warning evidence/dismiss and the editor's manual
 deload remain. No schema or history mutation, no signed build, no tag.
+
+Exact-head CI run [47923972471](https://github.com/mjb96/openHybrid/actions/runs/47923972471)
+passed all three browser shards, Android, web static, classification, CodeQL and
+Required verification; post-merge security run
+[47927033186](https://github.com/mjb96/openHybrid/actions/runs/47927033186)
+passed. Production serves the merged `sw.js`
+(`openhybrid-v122-hf6dc282988d7`) and key module/CSS/index bytes.
 
 Local evidence after review corrections: `npm run verify` passed 3,535 Node
 tests plus typecheck, precache, workflow/theme guards and smoke; `npm run
@@ -213,6 +223,49 @@ duplicate suppression, the one-label write, exact Undo, failed Undo save and
 and the absent advisory and mutation controls; `program-preview-consistency`
 proves the saved label resolves to the same `2 × 5` in plan detail and the
 cockpit.
+
+### TI5 implementation — awaiting exact-head approval
+
+TI5 is implemented on `codex/ti5-bodyweight-strength` from `a8c0933` under the
+approved [TI5 specification](docs/design/ti5-bodyweight-strength-context.md).
+The existing Weight trend gains a flat **Bodyweight and strength** section for
+the same 21-day window: the shared fitted rate and weigh-in count, up to two
+dated comparable-lift rows with Higher/Similar/Lower estimates, exact History
+links, and insufficient/error states. Strength evidence requires explicit
+finishes, the current activation or routine-provenanced one-offs, matching
+weekday/prescription/basis, and at least three dates across both halves.
+Bodyweight, e1RM, history and date owners are reused; no schema, goal or
+programme write, and no causal or body-composition claim. No signed build,
+tag or release; G5 physical Android remains **NOT RUN**.
+
+The review follow-up keeps the validated 21-day calendar fit, set eligibility and
+AA supporting copy. The same validated, corrected log now supplies the
+seven-day average. An empty seven-day window has no average. Summary-only
+finishes require a real ISO timestamp and positive whole set counts. The latest
+unambiguous workout for an exercise and date supplies at most one occurrence.
+Cohorts use recorded equipment and distinguish stamped target reps from
+unstamped logged reps. Metric evidence retains microplate precision. History
+checks actual activity rows for uniqueness and shows **Source workout
+unavailable** for ambiguous evidence.
+
+History list, detail and Strength chips share entry setup in `js/activities.js`.
+Escape, Android Back and the History header restore the corresponding origin.
+The History list and calendar can still open restored records by their exact
+slots. TI5 return focus follows workout identity through evidence reranking and
+Undo. The focused bodyweight and History Chromium checks cover these paths,
+including the restored collision and return without a write. Light and Studio
+dark screenshots were inspected at 390 px, plus 412 px Light and 320 px Studio
+dark at 200% text. G5 physical Android verification remains **NOT RUN**.
+Highest distributed versionCode is **1547**.
+
+Takeover verification passed 277 focused Node tests and full `npm run
+preflight` with 3,564 Node tests and 67 browser checks in 538.4 seconds.
+The first preflight exposed the Running evidence Back regression. Restoring
+its two-step History return passed the focused Running check and the full
+rerun. The settings navigation check passed on its single timeout retry.
+The Progress and History tap maps reported zero defects. An independent
+Chromium probe reopened the populated TI5 comparison offline and confirmed
+exact History, Escape return and unchanged storage.
 
 ## UX4 outcome
 
@@ -295,7 +348,8 @@ skip browser/Android only through the fail-closed aggregate. Signed Android
 builds are milestone-only; the highest distributed versionCode is recorded in
 `docs/RELEASES.md`, and the next milestone must use a later commit and a higher
 versionCode. No milestone tag or GitHub Release was created by INF3. TI3 merged
-as `0ce4d1e`; TI4 is implemented and awaiting exact-head approval.
+as `0ce4d1e`; TI4 merged as `a8c0933`; TI5 is implemented and awaiting exact-head
+approval.
 
 ## Verification reliability handoff (INF1)
 
@@ -439,10 +493,10 @@ read shim, not a competing brief.
 | Item | State at this handoff |
 | --- | --- |
 | Repository | `mjb96/openHybrid`; public GitHub repository, AGPL-3.0-only source. Local-first static PWA and Android wrapper. |
-| Production baseline verified in this handoff | `0ce4d1e` (TI3, PR [#493](https://github.com/mjb96/openHybrid/pull/493)), squash-merged 8 December Sydney from approved head `a161533`. Previous product baselines: `6e648d6` (TI2, PR #486), `49f53f9` (TI1, PR #484), `4a9b187` (IM2, PR #480), `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
-| Last product feature head | TI3 merged from `codex/ti3-programme-block-review` (`a161533`) as `0ce4d1e`; production serves the merged root. TI4 is implemented on `codex/ti4-lighter-week` and awaiting exact-head approval; TI5 is not started. The highest distributed versionCode remains **1547** (`docs/RELEASES.md`); no signed build was created for TI3 or TI4. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
+| Production baseline verified in this handoff | `a8c0933` (TI4, PR [#494](https://github.com/mjb96/openHybrid/pull/494)), squash-merged 8 December Sydney from approved head `11ffdc7`; merged tree matches. Previous product baselines: `0ce4d1e` (TI3, PR #493), `6e648d6` (TI2, PR #486), `49f53f9` (TI1, PR #484), `4a9b187` (IM2, PR #480), `d63c680` (IM3, PR #479), `87b9167` (PL9, PR #477), `2908479` (G5, PR #476), `c9129d9` (UX4, PR #472). |
+| Last product feature head | TI4 merged from `codex/ti4-lighter-week` (`11ffdc7`) as `a8c0933`; production serves the merged root. TI5 is implemented on `codex/ti5-bodyweight-strength` and awaiting exact-head approval. The highest distributed versionCode remains **1547** (`docs/RELEASES.md`); no signed build was created for TI3 or TI4. The earlier UX3 head `94c724f` and release-fix head `68f1fb8` are also merged; do not cherry-pick them again. |
 | Documentation work | Agent handoff merged as `a18260f` (PR #469). The Studio design review merged as `332f51c` (PR #471). The Studio cycle closeout is `05be494` (PR #481). The training intelligence design handoff merged as `864b088` (PR [#482](https://github.com/mjb96/openHybrid/pull/482)), including the Monday-only Progress fixture repair (briefly isolated as #483, now closed). A docs-only follow-up carries the TI1 closeout. |
-| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `0ce4d1e` the root returns 200; served `sw.js` cache `openhybrid-v122-h96ebbf4edb3b` matches the merged staged root. Security scan `47894483492` passed; production build `c09ef271-5663-4bcf-83ed-1b3587012730` completed. |
+| Production | [openhybrid.app](https://openhybrid.app/) on Cloudflare Workers. For `a8c0933` the root returns 200; served `sw.js` cache `openhybrid-v122-hf6dc282988d7` matches the merged staged root. Security scan `47927033186` passed. |
 | Toolchain | Declared Node `>=20 <23`; GitHub runs Node 20. The handoff workstation now selects **Node 22.23.5** via Homebrew `node@22` (keg-only, `/opt/homebrew/opt/node@22/bin`, npm 10.9.9) with a clean `npm ci`. The pre-existing system Node 24.16.0 at `/usr/local/bin/node` is intact and unmodified; `brew unlink node@22` reverts the PATH default. Do not alter `engines` to accommodate a local version. Observed macOS 15.6.1, Chromium for Testing 1255 (Playwright 1.65.1). Android JDK 17 / Gradle 8.13 in CI. |
 | Worktree | At session start run `git status --short`, `git branch --show-current`, `git log --oneline -15` and check the actual remote/PR if authorized. Keep other agents' WIP intact. Do not push to the default branch. |
 
@@ -565,7 +619,7 @@ automatic retry and are treated as machine contention, not defects.
 | Replacement movement animation | Blocked on source/licensing/design approval; keep written guidance and no media. Lead/owner decides before implementation. |
 | Cloudflare injected analytics | **Confirmed present** in the 2026-12-05 production smoke: Cloudflare injects its Web Analytics beacon into the response and strict CSP blocks it (console error, no telemetry sent). Dashboard matter, not permission to allow it. Recheck/disable only with owner authorization. |
 | Deferred CI technical debt | **Fixed in INF1 (`0ee735b`, PR #488), INF2 (`39ddb13`, PR #489) and INF3 (`e6a8d492`, PR #491):** attempt-scoped shard evidence with run/attempt/head/PR-head provenance, conservative partial-cache recovery in `sw.js`, exact-token Chromium cleanup, measured timeout ceilings, one exact-head PR run, fail-closed docs-only classification and a single aggregate. INF3 makes signed builds milestone-only with APK/AAB identity checks, build-only mode and a publication lock; the installed-upgrade harness fix merged as `6ea5273`. See [Verification reliability handoff](#verification-reliability-handoff-inf1), [CI and agent workflow handoff](#ci-and-agent-workflow-handoff-inf2) and [Milestone release handoff](#milestone-release-handoff-inf3). |
-| Next UI/feature | TI1 (`49f53f9`), TI2 (`6e648d6`) and TI3 (`0ce4d1e`) are delivered. TI4 is implemented on `codex/ti4-lighter-week` and awaiting exact-head approval; TI5 remains proposed. See the [training intelligence handoff](#training-intelligence-handoff) and [Verification reliability handoff](#verification-reliability-handoff-inf1). |
+| Next UI/feature | TI1 (`49f53f9`), TI2 (`6e648d6`), TI3 (`0ce4d1e`) and TI4 (`a8c0933`) are delivered. TI5 is implemented on `codex/ti5-bodyweight-strength` and awaiting exact-head approval. See the [training intelligence handoff](#training-intelligence-handoff) and [Verification reliability handoff](#verification-reliability-handoff-inf1). |
 
 ### R-PWA-FIX-1 — outcome (merged 2026-12-05 as `4886f8b`)
 
