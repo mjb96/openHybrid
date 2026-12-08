@@ -305,17 +305,26 @@ export async function getAllRoutes() {
 }
 
 // Rich portable records preserve every same-day session instead of collapsing
-// to the latest `week_day` entry. The meta migration row is never exported.
+// to the latest `week_day` entry. The legitimate meta migration row is skipped;
+// every other record is returned raw so validation can reject/repair it rather
+// than this reader silently omitting it. Raw legacy rows with no represented
+// legacyKey become synthetic records so fallback coverage is not lost.
 //
-// A failed or aborted read REJECTS: a backup that silently omits routes is not
+// A failed, aborted or unavailable read REJECTS, and success resolves only when
+// the read transaction has completed: a backup that silently omits routes is not
 // a backup, and routes are the one dataset the athlete cannot recreate.
 export async function getAllRouteRecords() {
-  if (typeof indexedDB === 'undefined') return [];
+  if (typeof indexedDB === 'undefined') {
+    throw new Error('GPS routes could not be read because IndexedDB is unavailable.');
+  }
   let db;
   try { db = await openDB(); }
   catch { throw new Error('GPS routes could not be opened for backup.'); }
   return new Promise((resolve, reject) => {
+    /** @type {any[]} */
     const out = [];
+    /** @type {Array<[string, any]>} */
+    const legacyRows = [];
     let settled = false;
     const fail = (error) => {
       if (settled) return;
@@ -324,21 +333,63 @@ export async function getAllRouteRecords() {
       reject(error instanceof Error ? error : new Error('GPS routes could not be read for backup.'));
     };
     try {
-      const tx = db.transaction(ROUTES_STORE, 'readonly');
+      const hasLegacy = db.objectStoreNames.contains(STORE_NAME);
+      const stores = hasLegacy ? [ROUTES_STORE, STORE_NAME] : [ROUTES_STORE];
+      const tx = db.transaction(stores, 'readonly');
       const req = tx.objectStore(ROUTES_STORE).openCursor();
       req.onsuccess = (e) => {
         const cursor = e.target.result;
-        if (cursor) {
-          const r = cursor.value;
-          if (r && r.id !== MIGRATION_META_KEY && Array.isArray(r.coordinates) && r.coordinates.length) out.push(r);
+        if (!cursor) return; // wait for tx.oncomplete
+        const record = cursor.value;
+        const legitimateMeta = record && typeof record === 'object'
+          && record.id === MIGRATION_META_KEY
+          && !Object.hasOwn(record, 'coordinates');
+        if (!legitimateMeta) out.push(record);
+        cursor.continue();
+      };
+      req.onerror = () => fail(new Error('GPS routes could not be read for backup.'));
+      if (hasLegacy) {
+        const legacyReq = tx.objectStore(STORE_NAME).openCursor();
+        legacyReq.onsuccess = () => {
+          const cursor = legacyReq.result;
+          if (!cursor) return;
+          legacyRows.push([String(cursor.key), cursor.value]);
           cursor.continue();
-        } else if (!settled) {
+        };
+        legacyReq.onerror = () => fail(new Error('Legacy GPS routes could not be read for backup.'));
+      }
+      // Resolve only after the transaction is complete. A cursor's last success
+      // event is not proof that every queued read committed.
+      tx.oncomplete = () => {
+        if (settled) return;
+        try {
+          const represented = new Set(
+            out
+              .map((record) => (
+                record && typeof record === 'object' && typeof record.legacyKey === 'string'
+                  ? record.legacyKey
+                  : ''
+              ))
+              .filter(Boolean),
+          );
+          for (const [key, coordinates] of legacyRows) {
+            if (represented.has(key)) continue;
+            const parsed = parseLegacyKey(key);
+            out.push({
+              id: `route:legacy-raw:${key}`,
+              activationId: 'legacy',
+              week: parsed ? parsed.week : key,
+              day: parsed ? parsed.day : '',
+              legacyKey: key,
+              coordinates,
+              updatedTs: Date.now(),
+            });
+          }
           settled = true;
           closeQuietly(db);
           resolve(out);
-        }
+        } catch (error) { fail(error); }
       };
-      req.onerror = () => fail(new Error('GPS routes could not be read for backup.'));
       // An aborted transaction may never fire `req.onerror` (quota, version
       // change, evicted connection) — without this the backup hangs forever.
       tx.onabort = () => fail(new Error('The GPS route read was aborted.'));
@@ -352,7 +403,9 @@ export async function getAllRouteRecords() {
 // against the imported run attribution. Rejects on any read failure: the caller
 // must fail closed rather than assume there is nothing to misattribute.
 export async function getRoutePreservationSnapshot() {
-  if (typeof indexedDB === 'undefined') return { records: [], legacyKeys: [] };
+  if (typeof indexedDB === 'undefined') {
+    throw new Error('GPS routes could not be read because IndexedDB is unavailable.');
+  }
   let db;
   try { db = await openDB(); }
   catch { throw new Error('GPS routes could not be read.'); }
