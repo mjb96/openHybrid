@@ -156,7 +156,7 @@ The owner accepted the expanded design in principle at [draft PR #499](https://g
 
 ### W2 in review — Everyday feedback and recovery clarity · 10 December 2026
 
-[W2](screenshots/w2-feedback-clarity/README.md) is implemented on `codex/w2-feedback-clarity` from main `b5be142`; the PR is **OPEN and not merged**, and owner approval must name the exact review head.
+[W2](screenshots/w2-feedback-clarity/README.md) is implemented on `codex/w2-feedback-clarity` from main `b5be142` in PR [#508](https://github.com/mjb96/openHybrid/pull/508); the PR is **OPEN and not merged**, and owner approval must name the exact review head. The implementation head `32a0f98` passed exact-head Required verification [48429953499](https://github.com/mjb96/openHybrid/actions/runs/48429953499); this walkthrough update is a docs-only follow-up.
 
 - **W2a readiness confidence:** the Recovery Stats hero reads the shared `readiness.status` and `readiness.confidence` instead of the nervous-system label. A one-signal read now says **Limited signal** with “one signal is not enough for a firm verdict”; it cannot say **Primed** while the ring says limited. Tone is neutral for low/moderate confidence. No scoring or threshold change.
 - **W2b sleep clarity:** the panel is labelled **Self-reported sleep · 28 days**. Zero readings say no self-reported sleep yet; one reading shows its value and states “a data point, not a trend”; two or more render the chart. Every state names Health Connect as the separate device-sleep source. A saved check-in no longer triggers “Log sleep data to see trends.”
@@ -164,6 +164,7 @@ The owner accepted the expanded design in principle at [draft PR #499](https://g
 - Measured: hero 397.8 → 413.5 px at 390 (the new explanation adds 15.7 px); one-reading sleep 112 → 156.8 px at 390; every captured state reports zero horizontal overflow, including 320/200%.
 - Evidence: `npm run verify` 3,658 Node tests; focused `c2-observation` (one-signal hero, zero/one/three sleep states, source distinction, new/edited/imperial weigh-in success, failed-save no-success), `home-today`, `progress-hub`, `recovery-performance`, `recovery-metric`, `touch-target`, `core-ergonomics`, `contrast-audit` (all five modes 0 P0/P1/P2). Gallery: [W2 feedback clarity](screenshots/w2-feedback-clarity/README.md). Exact-head CI is authoritative.
 - Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**; History top-bar wrap remains V11. No signed build, tag or release.
+- Active-workout walkthrough candidates (not implemented): the toast starts with hidden false text “Session Saved ✓” in an assertive live region; Rest complete keeps a dead **Pause** control; Rest complete forces the progress fill to 100% while the clock says 0:00. The finish review itself passed the walkthrough.
 
 ### Training intelligence design and handoff
 

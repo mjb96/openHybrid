@@ -137,6 +137,17 @@ W2 is implemented on `codex/w2-feedback-clarity` from main `b5be142` and is **no
 
 **Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release.
 
+### Active-workout walkthrough — W3 candidates
+
+Walkthrough at 390 Light/dark and 320/200% across start, set logging, rest, expiry and finish. These are findings, not implemented:
+
+1. **The toast starts with a false success message (high value, trivial risk).** `#sysToast` has `role="alert"`, `aria-live="assertive"` and initial text “Session Saved ✓” while `opacity: 0`. The text stays in the accessibility tree on every load, including a first run. The toast should start empty; success/error text is written only when an action happens.
+2. **Rest complete keeps a dead Pause control (medium value, low risk).** At 0:00 the 44 px control still says “Pause rest timer”, but `toggleRestPause` correctly refuses to pause a finished timer. The completion state needs a truthful action (for example a Done/dismiss control) and no dead pause affordance.
+3. **Rest complete forces the progress fill to 100% (medium value, low risk).** `.global-timer-bar.rest-done .rest-progress-fill` sets `width: 100% !important` while the clock reads 0:00 and the status reads “Rest complete”; a full green bar reads as a full rest remaining. The completed indicator should agree with the clock.
+4. **The rest bar does not name the next set (optional).** The highlighted row carries the next target, but the fixed bar shows only “Rest” and the clock. A compact “Next: S3 · 82.5 kg × 5” would keep the target visible while resting. This needs a small data hand-off; hold unless the owner prioritises it.
+
+The finish review itself holds up: one dominant **Finish Workout** action, separated destructive discard with Undo, saved recap with PR/next-time evidence, and no overflow at 320/200%.
+
 ## Design review addendum
 
 On 5 December the local repository opened clean on `main` at `a06a7c1`.
