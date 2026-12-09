@@ -195,14 +195,17 @@ export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = '
   // With zero signals, readiness is "no data", NOT low recovery: a brand-new
   // user must not be told their recovery is Suppressed before logging anything.
   const noSignal = readiness.score === null;
+  // W2a: the hero must use the SAME confidence-aware status the ring, Home and
+  // Progress band read. A single elevated HRV reading used to paint this hero
+  // "Primed" while the ring said "Limited signal".
   const primaryStatus = noSignal
     ? 'No signal yet'
-    : (recov.nsStatus?.status
-      || (readiness.score >= 75 ? 'Primed' : readiness.score >= 50 ? 'Balanced' : 'Suppressed'));
-  const primaryTone = noSignal
+    : (readiness.status || readinessStatus(readiness.score));
+  // Low/moderate confidence is an early read, not a verdict: keep its tone
+  // neutral even when the provisional score happens to be high.
+  const primaryTone = noSignal || readiness.confidence === 'low' || readiness.confidence === 'moderate'
     ? 'neutral'
-    : (recov.nsStatus?.tone
-      || (readiness.score >= 75 ? 'progress' : readiness.score >= 50 ? 'neutral' : 'caution'));
+    : readiness.tone === 'good' ? 'progress' : readiness.tone === 'rest' ? 'caution' : 'neutral';
 
   const effort = calendarWeekRpe(appState);
   const rpeCount = effort.count;
@@ -237,7 +240,7 @@ export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = '
     <article class="rec-card rec-hero">
       <span class="rec-hero__eyebrow">Today's status</span>
       <div class="rec-hero__status rec-tone--${toneClass(primaryTone)}">${esc(primaryStatus)}</div>
-      <p class="rec-hero__meta">${esc(_recoveryStatusWhy(primaryStatus, recov, la))}</p>
+      <p class="rec-hero__meta">${esc(_recoveryStatusWhy(primaryStatus, readiness, recov, la))}</p>
       <div id="readinessRingContainer" class="rec-hero__ring"></div>
       <p class="rec-hero__meta">${esc(readiness.confidence)} confidence · ${esc(String(readiness.inputCount))} signal${readiness.inputCount === 1 ? '' : 's'} · ${esc(readiness.scope)}</p>
       <p class="rec-hero__advice">${esc(readiness.recommendation)}</p>
@@ -326,12 +329,19 @@ export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = '
       ${recStat({ label: 'Recent load ratio', value: la.currentCTL > 0 ? la.currentRatio.toFixed(2) : '—', sub: `ACWR · ${la.loadStatus.status}`, tone: la.currentRatio < 1.3 ? 'warn' : 'bad' })}
     </div>`;
 
-  // Sleep trend
+  // Sleep trend. This chart is self-reported check-in sleep only; device sleep
+  // from Health Connect is a separate evidence source. One reading is stated as
+  // a data point, never as a trend.
   _ensureDiv(section, 'sleepTrendSection');
+  const sleepReadings = recov.sleepData.length;
+  const sleepPanelValue = sleepReadings === 0
+    ? ''
+    : sleepReadings === 1
+      ? `${recov.sleepData[0].value.toFixed(1)} h · 1 reading`
+      : recov.sleep28dBaseline ? `${recov.sleep28dBaseline.toFixed(1)} h 28-day avg` : '';
   qs('sleepTrendSection').innerHTML = `
     <h2 class="section-header">Sleep</h2>
-    ${recPanel('Sleep trend · 28 days', '<div id="sleepTrendChart"></div>',
-      recov.sleep28dBaseline ? `${recov.sleep28dBaseline.toFixed(1)} h 28-day avg` : '')}`;
+    ${recPanel('Self-reported sleep · 28 days', '<div id="sleepTrendChart"></div>', sleepPanelValue)}`;
   renderSleepTrendChart(qs('sleepTrendChart'), recov.sleepData, recov.sleep28dBaseline);
 
   // HRV + RHR trends
@@ -391,18 +401,25 @@ export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = '
   _syncLegacyIds(readiness, rpeFactor, avgRpe, la);
 }
 
-function _recoveryStatusWhy(status, recov, la) {
+function _recoveryStatusWhy(status, readiness, recov, la) {
   if (status === 'No signal yet') return 'Log a wellness check-in or a session to generate readiness';
-  if (status === 'Primed') return recov.nsStatus ? 'HRV elevated above baseline — nervous system recovered' : 'Readiness signals are positive';
-  if (status === 'Balanced') return 'All recovery signals within normal range';
-  if (status === 'Suppressed') {
+  const labels = (readiness.evidence || []).map((item) => item.label).filter(Boolean);
+  const evidence = labels.length > 0 ? labels.join(' + ') : 'one available signal';
+  if (readiness.confidence === 'low') {
+    return `Only ${evidence} so far — one signal is not enough for a firm verdict`;
+  }
+  if (readiness.confidence === 'moderate') {
+    return `${evidence} — the read is still developing`;
+  }
+  if (status === 'Peak' || status === 'Ready') return 'Readiness signals are positive';
+  if (status === 'Moderate' || status === 'Low' || status === 'Rest Advised') {
     const reasons = [];
     if (recov.hrvStat?.status === 'suppressed') reasons.push('HRV below baseline');
     if (recov.sleepDev?.pct < -10) reasons.push('sleep below average');
     if (la.currentRatio > 1.3) reasons.push('high training load');
     return reasons.length > 0 ? reasons.join(' · ') : 'Recovery signals below normal';
   }
-  return 'Multiple signals below optimal range';
+  return 'Readiness signals are positive';
 }
 
 function _nsStatusCard(recov) {

@@ -187,6 +187,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
   margin-bottom: 10px;
 }
 .rec-panel__label {
@@ -217,6 +218,23 @@
   line-height: 1.45;
   color: var(--text-muted);
 }
+/* W2b: zero/one-reading sleep states and the self-reported source note. */
+.rec-chart-state {
+  margin: 8px 0 2px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+.rec-chart-state strong { font-weight: 900; }
+.rec-chart-state__detail,
+.rec-chart-note {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.rec-chart-note { margin-top: 8px; }
 
 /* ---------------------------------------------------------------- BASELINE */
 .rec-baseline { display: flex; flex-direction: column; gap: 10px; }

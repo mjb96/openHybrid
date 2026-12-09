@@ -141,17 +141,29 @@ The owner accepted the expanded design in principle at [draft PR #499](https://g
 - Closeout: post-merge security `48409290046` passed; production serves `sw.js` cache `openhybrid-v122-h1c4af308d8c9` and matching affected bytes; staged root 411 files.
 - Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**; the History top-bar wrap remains V11. No signed build, tag or release.
 
-### W1 in review — Wellness check-in completion · 10 December 2026
+### W1 delivery — Wellness check-in completion · 10 December 2026
 
-[W1](screenshots/w1-wellness-checkin/README.md) is implemented on `codex/w1-wellness-checkin` from main `85a750e`; the PR is **OPEN and not merged**, and owner approval must name the exact review head.
+[W1](screenshots/w1-wellness-checkin/README.md) merged as `b5be142` (PR [#507](https://github.com/mjb96/openHybrid/pull/507)) from approved head `f1a17ab29bde1f42dd34bcc2dc6f3df18f627d6a`; the merged tree `0f2cae24a72bfcfab2bd403cccd6616aa37045ff` matches the approved tree. The initial implementation is `90f304b`; the test-only correction is `cf27391`; the Light-mode cascade correction is `f1a17ab`.
 
 - A completed check-in now opens a compact saved card with a check mark, **Check-in saved for today**, date/observation count, one row per observed field and a 44 px **Edit check-in** action. The full form no longer stays open.
 - Edit shows Save changes/Cancel and an inline status for editing, unsaved, saving and failed states. Save is disabled/`aria-busy` while in flight, so a double click creates one record; a failed save keeps the exact draft and re-enables Save.
 - Home shows `✓ Done today` for any observation, including sleep-only, and a rest-day **Review wellness check-in** action. The completed state survives reload and offline reload. C2 validation, missing-versus-zero and recovery calculations are unchanged.
 - Measured: section 420 → 204 px at 390, 737 → 523 px at 320/200, 649 → 497 px at 390/200; all captured modes zero horizontal overflow; Edit 44 px.
 - Evidence: `npm run verify` 3,658 Node tests; focused `c2-observation`, `home-today`, `recovery-performance`, `recovery-metric`, `touch-target`, `core-ergonomics`, `contrast-audit` and theme guard. The Light-mode legacy analytics paragraph rule is overridden only for W1: actual contrast 7.68:1 saved confirmation, 5.98:1 date/neutral status/hint, 8.31:1 invalid/failure. Gallery: [W1 wellness completion](screenshots/w1-wellness-checkin/README.md). Exact-head CI is authoritative.
-- Usability walkthrough candidates: Recovery Stats hero says “Primed” with “Limited signal” confidence; Sleep trend copy ignores a self-reported check-in; weigh-in save closes without confirmation; History top-bar wrap remains V11. None require architecture.
+- Usability walkthrough candidates: Recovery Stats hero says “Primed” with “Limited signal” confidence; Sleep trend copy ignores a self-reported check-in; weigh-in save closes without confirmation; History top-bar wrap remains V11. None require architecture. W2 implements the first three; the History wrap stays V11.
+- Closeout: exact-head Required verification [48422717639](https://github.com/mjb96/openHybrid/actions/runs/48422717639) passed; post-merge security [48426331490](https://github.com/mjb96/openHybrid/actions/runs/48426331490) passed; production serves `sw.js` cache `openhybrid-v122-h54f26eda3d4d` and matching affected bytes; staged root 411 files.
 - Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. No signed build, tag or release.
+
+### W2 in review — Everyday feedback and recovery clarity · 10 December 2026
+
+[W2](screenshots/w2-feedback-clarity/README.md) is implemented on `codex/w2-feedback-clarity` from main `b5be142`; the PR is **OPEN and not merged**, and owner approval must name the exact review head.
+
+- **W2a readiness confidence:** the Recovery Stats hero reads the shared `readiness.status` and `readiness.confidence` instead of the nervous-system label. A one-signal read now says **Limited signal** with “one signal is not enough for a firm verdict”; it cannot say **Primed** while the ring says limited. Tone is neutral for low/moderate confidence. No scoring or threshold change.
+- **W2b sleep clarity:** the panel is labelled **Self-reported sleep · 28 days**. Zero readings say no self-reported sleep yet; one reading shows its value and states “a data point, not a trend”; two or more render the chart. Every state names Health Connect as the separate device-sleep source. A saved check-in no longer triggers “Log sleep data to see trends.”
+- **W2c weigh-in feedback:** a successful new or edited weigh-in shows **Weight logged** / **Weight updated** with the recorded value, unit and date, after persistence succeeds. Failures retain the existing error and show no success. C2 validation, date identity and rollback are unchanged.
+- Measured: hero 397.8 → 413.5 px at 390 (the new explanation adds 15.7 px); one-reading sleep 112 → 156.8 px at 390; every captured state reports zero horizontal overflow, including 320/200%.
+- Evidence: `npm run verify` 3,658 Node tests; focused `c2-observation` (one-signal hero, zero/one/three sleep states, source distinction, new/edited/imperial weigh-in success, failed-save no-success), `home-today`, `progress-hub`, `recovery-performance`, `recovery-metric`, `touch-target`, `core-ergonomics`, `contrast-audit` (all five modes 0 P0/P1/P2). Gallery: [W2 feedback clarity](screenshots/w2-feedback-clarity/README.md). Exact-head CI is authoritative.
+- Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**; History top-bar wrap remains V11. No signed build, tag or release.
 
 ### Training intelligence design and handoff
 

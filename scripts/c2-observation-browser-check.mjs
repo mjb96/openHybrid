@@ -8,6 +8,13 @@
 //   • a date change loads that date or blanks, and preserves the typed draft;
 //   • invalid/future dates never fall back to today;
 //   • failed persistence keeps the sheet and draft, and reports it.
+// W2 everyday feedback:
+//   • a one-signal Recovery Stats hero uses the shared "Limited signal" status,
+//     never the old "Primed" nervous-system label;
+//   • sleep distinguishes no reading, one reading and a real trend, and names
+//     self-reported check-ins separately from Health Connect device sleep;
+//   • a saved/edited weigh-in confirms the recorded value and unit only after
+//     persistence succeeds.
 // Wellness (C2 + W1 completion experience):
 //   • an untouched form creates no record;
 //   • explicit 0 h sleep is stored and distinct from missing;
@@ -167,6 +174,11 @@ async function openWellness(page) {
 const storedState = (page) => page.evaluate((key) =>
   JSON.parse(localStorage.getItem(key) || '{}'), STORAGE_KEY);
 
+const visibleToast = (page) => page.evaluate(() => {
+  const node = document.getElementById('sysToast');
+  return node && node.classList.contains('show') ? node.textContent.trim() : '';
+});
+
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 
 try {
@@ -288,6 +300,9 @@ try {
       return state.bodyWeightLog?.some((entry) => entry.date === '2026-11-19' && entry.weight === 85.7);
     }, STORAGE_KEY);
     ok(true, 'the new weigh-in saves in canonical kilograms');
+    const loggedToast = await visibleToast(page);
+    ok(/weight logged/i.test(loggedToast) && /85\.7 kg/.test(loggedToast) && /19 Nov/.test(loggedToast),
+      `a successful weigh-in confirms the recorded value and unit (${loggedToast})`);
     await page.waitForFunction(() => !document.getElementById('bwSheet')?.classList.contains('active'));
 
     await openWeighIn(page);
@@ -303,6 +318,9 @@ try {
       return rows.length === 1 && rows[0].weight === 85.6;
     }, STORAGE_KEY);
     ok(true, 'editing a dated weigh-in updates exactly one record');
+    const updatedToast = await visibleToast(page);
+    ok(/weight updated/i.test(updatedToast) && /85\.6 kg/.test(updatedToast) && /19 Nov/.test(updatedToast),
+      `an edited weigh-in confirms the updated value and unit (${updatedToast})`);
     await page.waitForFunction(() => !document.getElementById('bwSheet')?.classList.contains('active'));
 
     await page.reload({ waitUntil: 'networkidle' });
@@ -361,6 +379,7 @@ try {
     ok(failed.weight === '84', 'a failed weigh-in save preserves the typed draft');
     ok(!failed.stored, 'a failed weigh-in save writes no record');
     ok(/not saved|storage is full/i.test(failed.toast), `the failed weigh-in save is reported (${failed.toast})`);
+    ok(!/weight logged|weight updated/i.test(failed.toast), 'a failed weigh-in never shows success');
     await page.evaluate(() => { Storage.prototype.setItem = window.__c2OriginalSetItem; });
     ok(errors.length === 0, `no page errors after the failed weigh-in save (${errors.join(' | ') || 'none'})`);
     await context.close();
@@ -381,6 +400,9 @@ try {
     const expected = toCanonicalWeight(187.4, 'lbs');
     ok(Math.abs(Number(stored.weight) - expected) < 1e-9,
       `187.4 lb persists as the canonical kilogram value (${stored.weight})`);
+    const imperialToast = await visibleToast(page);
+    ok(/weight logged/i.test(imperialToast) && /187\.4 lb/.test(imperialToast),
+      `the imperial confirmation names the entered unit (${imperialToast})`);
     ok(errors.length === 0, `no page errors in the imperial flow (${errors.join(' | ') || 'none'})`);
     await context.close();
   }
@@ -767,6 +789,92 @@ try {
     await page.waitForSelector('#wellnessEditBtn');
     ok(true, '320/200 Cancel returns to the compact completed state');
     ok(errors.length === 0, `no page errors at 320/200 wellness (${errors.join(' | ') || 'none'})`);
+    await context.close();
+  }
+
+  // ── 4d. W2a: Recovery Stats hero uses the shared readiness confidence ────
+  {
+    const state = stateFor();
+    // A single elevated HRV reading: the old Stats hero said "Primed" from the
+    // nervous-system label while the ring and meta said "Limited signal".
+    state.healthConnect = {
+      connected: true,
+      hrv: [{ date: '2026-11-17', rmssd: 60 }, { date: '2026-11-18', rmssd: 80 }],
+      restingHR: [], sleep: [], steps: [], vo2max: [],
+    };
+    const { context, page, errors } = await openApp(browser, state);
+    await openWellness(page);
+    const hero = await page.evaluate(() => {
+      const dashboard = document.getElementById('readinessDashboard');
+      const metas = [...(dashboard?.querySelectorAll('.rec-hero__meta') || [])]
+        .map((node) => node.textContent.trim());
+      const ring = document.getElementById('readinessRingContainer');
+      return {
+        status: dashboard?.querySelector('.rec-hero__status')?.textContent?.trim() || '',
+        metas,
+        ringLabel: ring?.getAttribute('aria-label') || '',
+        ringText: ring?.textContent?.trim() || '',
+        advice: dashboard?.querySelector('.rec-hero__advice')?.textContent?.trim() || '',
+      };
+    });
+    ok(hero.status === 'Limited signal', `W2a one-signal hero says Limited signal (${hero.status})`);
+    ok(!/primed/i.test(hero.status), 'W2a the one-signal hero is not labelled Primed');
+    ok(/one signal is not enough for a firm verdict/i.test(hero.metas[0] || ''),
+      `W2a the hero explains the limited evidence (${hero.metas[0] || ''})`);
+    ok(/low confidence · 1 signal/i.test(hero.metas[1] || ''),
+      `W2a the hero names low confidence and one signal (${hero.metas[1] || ''})`);
+    ok(/Limited signal/.test(hero.ringLabel), `W2a the ring agrees with the hero (${hero.ringLabel})`);
+    ok(/early estimate/i.test(hero.advice), `W2a the advice stays an early estimate (${hero.advice})`);
+    ok(errors.length === 0, `no page errors on the one-signal hero (${errors.join(' | ') || 'none'})`);
+    await context.close();
+  }
+
+  // ── 4e. W2b: sleep states distinguish zero, one and a real trend ─────────
+  for (const scenario of [
+    { label: 'no readings', wellness: [], expect: 'No self-reported sleep yet.', panel: '', svg: false },
+    {
+      label: 'one reading',
+      wellness: [{ date: TODAY, sleep: 7.5, mood: 4, soreness: 2 }],
+      expect: 'one self-reported check-in', panel: '7.5 h · 1 reading', svg: false,
+    },
+    {
+      label: 'three readings',
+      wellness: [
+        { date: '2026-11-10', sleep: 6.5, mood: 3, soreness: 4 },
+        { date: '2026-11-18', sleep: 8, mood: 3, soreness: 3 },
+        { date: TODAY, sleep: 7.5, mood: 4, soreness: 2 },
+      ],
+      expect: 'Self-reported check-ins', panel: '28-day avg', svg: true,
+    },
+  ]) {
+    const { context, page, errors } = await openApp(browser, stateFor({ wellnessLog: scenario.wellness }));
+    await openWellness(page);
+    const sleep = await page.evaluate(() => {
+      const section = document.getElementById('sleepTrendSection');
+      const chart = document.getElementById('sleepTrendChart');
+      return {
+        label: section?.querySelector('.rec-panel__label')?.textContent?.trim() || '',
+        value: section?.querySelector('.rec-panel__value')?.textContent?.trim() || '',
+        text: chart?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        svg: !!chart?.querySelector('svg'),
+        note: chart?.querySelector('.rec-chart-note')?.textContent?.trim() || '',
+        detail: chart?.querySelector('.rec-chart-state__detail')?.textContent?.trim() || '',
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    ok(sleep.label === 'Self-reported sleep · 28 days',
+      `W2b ${scenario.label} names self-reported sleep (${sleep.label})`);
+    ok(sleep.text.includes(scenario.expect),
+      `W2b ${scenario.label} states its own state (${sleep.text})`);
+    ok(!/Log sleep data to see trends/i.test(sleep.text),
+      `W2b ${scenario.label} never asks an athlete who has logged sleep to log sleep`);
+    ok(/Health Connect/.test(`${sleep.detail} ${sleep.note}`),
+      `W2b ${scenario.label} separates device sleep from self-reported sleep`);
+    ok(sleep.value === scenario.panel || sleep.value.includes(scenario.panel),
+      `W2b ${scenario.label} labels the value honestly (${sleep.value})`);
+    ok(sleep.svg === scenario.svg, `W2b ${scenario.label} ${scenario.svg ? 'renders the trend' : 'does not invent a trend'}`);
+    ok(sleep.overflow === 0, `W2b ${scenario.label} has no horizontal overflow (${sleep.overflow}px)`);
+    ok(errors.length === 0, `no page errors in the ${scenario.label} sleep state (${errors.join(' | ') || 'none'})`);
     await context.close();
   }
 

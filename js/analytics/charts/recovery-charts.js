@@ -90,11 +90,27 @@ function renderTrendChart({ container, series, label, color, valueLabel, yMin, y
   container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">${defs}${grid}${optBandSvg}${refSvg}${baselineSvg}${area}${line}${maLine}${dots}${xLbl}${legend}</svg>`;
 }
 
-// Sleep trend (hours per night). baseline = personal 28d avg.
+// Sleep trend (hours per night). These are self-reported check-in readings;
+// device sleep from Health Connect is a separate evidence source. zero, one and
+// two-or-more readings are distinct states: one reading is not a trend.
 export function renderSleepTrendChart(container, sleepData, baseline = null) {
+  if (!container) return;
+  const series = Array.isArray(sleepData) ? sleepData : [];
+  if (series.length === 0) {
+    container.innerHTML = `<p class="rec-chart-state">No self-reported sleep yet.</p>
+      <p class="rec-chart-state__detail">Add sleep to a wellness check-in to start a trend. Device sleep from Health Connect is kept separate.</p>`;
+    return;
+  }
+  if (series.length === 1) {
+    const only = series[0];
+    const value = Number(only?.value);
+    container.innerHTML = `<p class="rec-chart-state"><strong>${Number.isFinite(value) ? value.toFixed(1) : '—'} h</strong> from one self-reported check-in.</p>
+      <p class="rec-chart-state__detail">One reading is a data point, not a trend. Your next check-in adds the next point. Device sleep from Health Connect is kept separate.</p>`;
+    return;
+  }
   renderTrendChart({
     container,
-    series:        sleepData,
+    series:        series,
     label:         'Sleep',
     color:         'var(--domain-strength)',
     valueLabel:    'Sleep (hours)',
@@ -107,6 +123,7 @@ export function renderSleepTrendChart(container, sleepData, baseline = null) {
     baselineLabel: baseline ? `28d avg ${baseline.toFixed(1)}h` : '',
     optimalBand:   { min: 7, max: 9, color: 'var(--domain-strength)' },
   });
+  container.insertAdjacentHTML('beforeend', '<p class="rec-chart-note">Self-reported check-ins. Device sleep from Health Connect is kept separate.</p>');
 }
 
 // HRV trend (RMSSD ms). baseline = 30d average.

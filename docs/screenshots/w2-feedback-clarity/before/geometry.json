@@ -1,0 +1,159 @@
+[
+  {
+    "id": "hero",
+    "width": 390,
+    "theme": "light",
+    "scale": 1,
+    "errors": [],
+    "state": {
+      "status": "Primed",
+      "metas": [
+        "Readiness signals are positive",
+        "low confidence · 1 signal · today"
+      ],
+      "ring": "Readiness 100 out of 100 · Limited signal",
+      "height": 397.796875,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "sleep-one",
+    "width": 390,
+    "theme": "light",
+    "scale": 1,
+    "errors": [],
+    "state": {
+      "label": "Sleep trend · 28 days",
+      "value": "7.5 h 28-day avg",
+      "text": "Log sleep data to see trends.",
+      "svg": false,
+      "height": 112,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "sleep-none",
+    "width": 390,
+    "theme": "light",
+    "scale": 1,
+    "errors": [],
+    "state": {
+      "label": "Sleep trend · 28 days",
+      "value": "",
+      "text": "Log sleep data to see trends.",
+      "svg": false,
+      "height": 109,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "hero",
+    "width": 390,
+    "theme": "dark",
+    "scale": 1,
+    "errors": [],
+    "state": {
+      "status": "Primed",
+      "metas": [
+        "Readiness signals are positive",
+        "low confidence · 1 signal · today"
+      ],
+      "ring": "Readiness 100 out of 100 · Limited signal",
+      "height": 397.796875,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "sleep-one",
+    "width": 390,
+    "theme": "dark",
+    "scale": 1,
+    "errors": [],
+    "state": {
+      "label": "Sleep trend · 28 days",
+      "value": "7.5 h 28-day avg",
+      "text": "Log sleep data to see trends.",
+      "svg": false,
+      "height": 112,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "sleep-none",
+    "width": 390,
+    "theme": "dark",
+    "scale": 1,
+    "errors": [],
+    "state": {
+      "label": "Sleep trend · 28 days",
+      "value": "",
+      "text": "Log sleep data to see trends.",
+      "svg": false,
+      "height": 109,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "hero",
+    "width": 320,
+    "theme": "light",
+    "scale": 2,
+    "errors": [],
+    "state": {
+      "status": "Primed",
+      "metas": [
+        "Readiness signals are positive",
+        "low confidence · 1 signal · today"
+      ],
+      "ring": "Readiness 100 out of 100 · Limited signal",
+      "height": 770.640625,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "sleep-one",
+    "width": 320,
+    "theme": "light",
+    "scale": 2,
+    "errors": [],
+    "state": {
+      "label": "Sleep trend · 28 days",
+      "value": "7.5 h 28-day avg",
+      "text": "Log sleep data to see trends.",
+      "svg": false,
+      "height": 232,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "sleep-none",
+    "width": 320,
+    "theme": "light",
+    "scale": 2,
+    "errors": [],
+    "state": {
+      "label": "Sleep trend · 28 days",
+      "value": "",
+      "text": "Log sleep data to see trends.",
+      "svg": false,
+      "height": 181,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "weighin-toast",
+    "width": 390,
+    "theme": "light",
+    "scale": 1,
+    "errors": [],
+    "state": ""
+  },
+  {
+    "id": "weighin-toast",
+    "width": 390,
+    "theme": "dark",
+    "scale": 1,
+    "errors": [],
+    "state": ""
+  }
+]
