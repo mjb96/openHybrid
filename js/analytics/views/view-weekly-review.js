@@ -128,7 +128,7 @@ export function renderReview(data, getState, getDays, onTabChange) {
       <h2 class="section-header mt-4">Consistency Log</h2>
       ${consistencyChartHTML(data)}
       <article class="card-dark p-3 mb-4">
-        <div class="table-wrapper">
+        <div class="table-wrapper" role="region" aria-label="Training History table" tabindex="0">
           <table aria-label="Training History">
             <thead><tr><th scope="col">Week</th><th scope="col">Sessions</th><th scope="col">Volume</th><th scope="col">Distance</th></tr></thead>
             <tbody id="analyticsTimelineTableBody"></tbody>

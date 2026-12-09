@@ -84,6 +84,18 @@ V1 merged as `d10af3a` (PR [#504](https://github.com/mjb96/openHybrid/pull/504))
 
 **Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top bar still wraps its short title mid-word at 320/200%; that pre-existing issue remains owned by V11, while V9a fixes the Progress/Block Review reflow. Next slice: V9a Progress reflow on `codex/v9a-progress-reflow`.
 
+## V9a Progress reflow — implementation in review · 10 December 2026
+
+V9a is implemented on `codex/v9a-progress-reflow` from main `d10af3a`. The V1 delivery closeout is `76305f0`; the V9a implementation commit is recorded on the PR. The PR is **OPEN and not merged**, and this slice is **not deployed**. Owner approval must name the exact review head.
+
+**Baseline reproduced before changing the layout.** At 320 px with 200% root text, the synthetic athlete made `documentElement.scrollWidth` 326 against a 320 px viewport (**6 px** whole-document overflow); the hub's content overflowed its own box by 22 px. Exercise names were squeezed to 17–33 px while carrying 169–319 px of text, and one PR badge sat at x 304–335, outside the viewport. Review → Month had **15 px** internal overflow, 12-week bar labels outside their columns, a two-column stats grid, and a table wrapper at `tabindex="-1"`.
+
+**Delivered.** The stacked-chart buckets and 12-week columns are now containing blocks, so their absolute `.sr-only` labels are clipped by the scoped rail instead of widening the document. The exercise row has a title wrapper so the PR badge stays visible; at 200% a `14em` container query puts the name on its own line and the sparkline/delta below it. On phone-width one-line rows the decorative sparkline is hidden so the name and PR badge stay readable; the delta and metadata remain the text evidence. The band headline wraps its unit instead of colliding with Details. The 12-week chart is a scoped `overflow-x: auto` rail, the Review stats reflow to one column, and the exact Review table is a focusable `role="region"` with a visible focus ring. No metric model, navigation, schema, storage or dependency change.
+
+**Evidence.** `npm run verify` passed typecheck, precache, workflow/theme guards, **3,658** Node tests and smoke. `npm run preflight` passed **69/69** browser checks in 579.2 s (two timeout retries: `theme-visibility` and `recovery-performance`, both passed on retry). `progress-hub-browser-check` now reproduces the synthetic-athlete 320/200% case and asserts: document/body/hub overflow 0; every exercise name has `scrollWidth <= clientWidth`; every PR badge is inside the viewport; both stacks are `overflow-x: auto`; Review and Block Review overflow 0; the 12-week rail is scoped; stats are one column; the table is `tabindex="0"` with `overflow-x: auto` and a visible 2 px focus ring. The TI3 fixture also asserts page/review/block overflow 0 and table keyboard access at 320/200%. `touch-target` measured 2,063 controls with one documented floor; `core-ergonomics` passed AA/44 px/200%; `contrast-audit` measured all five modes with 0 P0/P1/P2; the theme guard passed. Gallery: [V9a Progress reflow](docs/screenshots/v9a-progress-reflow/README.md). Exact-head CI is authoritative.
+
+**Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release. Next: owner approval of the exact V9a head.
+
 ## Design review addendum
 
 On 5 December the local repository opened clean on `main` at `a06a7c1`.
