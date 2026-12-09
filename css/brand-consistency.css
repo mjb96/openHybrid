@@ -289,7 +289,9 @@ html[data-theme="light"] .home-quick-btn, html[data-theme="light"] .home-quick-b
   padding-inline: 0;
 }
 .tl-today__title { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.035em; }
-.tl-title, .hub-title, .plans-home__title { font-size: 2rem; font-weight: 700; letter-spacing: -0.04em; }
+.tl-title, .hub-title, .plans-home__title, .activity-history-hero h2 {
+  font-size: 2rem; font-weight: 700; letter-spacing: -0.04em;
+}
 .tl-today__primary { text-align: left; padding-inline: 16px; }
 .tl-quick { gap: 0; border-block: 1px solid var(--divider); }
 .tl-quick__item { border: 0; border-radius: 0; background: transparent; }
@@ -363,7 +365,6 @@ html[data-theme="light"] .cockpit-body { background: var(--surface-1) !important
 .s-row--danger .s-icon { color: var(--danger-text); }
 .s-search { border-color: transparent; border-radius: var(--radius-md); background: var(--surface-2); }
 .activity-history-hero { border-radius: 0; border: 0; background: transparent; box-shadow: none; }
-.activity-history-hero h2 { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.035em; }
 .mbrief, html[data-theme="light"] .mbrief { border-radius: var(--radius-lg); background: var(--surface-1); border-color: var(--divider); }
 .mbrief__mission { background: var(--accent-subtle); border-color: var(--divider); }
 .mbrief__mission-k { color: var(--accent-text); }
@@ -401,6 +402,16 @@ input[type="number"]:focus, input[type="text"]:focus, input[type="email"]:focus,
 input[type="password"]:focus, textarea:focus, select:focus {
   border-color: var(--accent) !important;
   box-shadow: 0 0 0 2px var(--accent-subtle);
+}
+/* Keyboard focus always adds the measured ring; pointer focus keeps the quiet
+   accent border. Settings controls below already declare their own outline. */
+input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 :focus-visible { outline-color: var(--focus-ring); }
 

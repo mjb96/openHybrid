@@ -70,6 +70,18 @@ Wellness uses `js/metrics/wellness.js`: unanswered fields are omitted, an explic
 
 **Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. Next slice: V1 Studio primitives on `codex/v1-studio-foundations`.
 
+## V1 Studio primitives — implementation in review · 9 December 2026
+
+V1 is implemented on `codex/v1-studio-foundations` from main `66c5cea`. The implementation commit is recorded on the PR; this closeout is the final review head. The PR is **OPEN and not merged**, and this slice is **not deployed**. Owner visual acceptance must name the final review head.
+
+**Baseline reproduced before changing the primitives.** Computed styles and real renders showed four shared inconsistencies: Light keyboard focus used `accent-pressed` (`#065D51`) instead of `--focus-ring` (`#087465`); filled `.btn-action-block.btn-blue` used pale accent with dark ink in Studio dark and remained uppercase 800 at 13 px radius, unlike the approved Home/Train primary; white `.btn-green`/`.btn-amber`/`.btn-danger` text on bright dark-mode fills measured 1.9–2.8:1; and Settings status text used base warning/danger hues while the whole disabled row was dimmed, taking the reason to roughly 2.5:1 in Light. Settings row rules were 4% `--border-subtle`, not the semantic `--divider`, and the segment label was 11.52 px.
+
+**Delivered.** One shared action treatment: `.btn-action-block` is sentence case, 650 weight, `--radius-md`, at least 48 px, with `--action-fill`/`--action-ink`; `.btn-blue` follows it. Filled status actions use `--text-inverse` (dark ink in dark mode, white in Light), fixing green/amber/danger contrast. Keyboard focus on shared controls, inputs, disclosures and actions is 2 px solid `--focus-ring`; the legacy `accent-pressed`, indigo and translucent-orange focus overrides were removed. Settings status explanations use `--warning-text`/`--danger-text` at full opacity while only the unavailable control dims. Settings rows, select rows and the page header use `--divider`. Segmented labels are 12 px with `--accent-text` selection. The History page title joins the shared 2 rem top-level heading rule. No schema, dependency, typeface, route, navigation or storage change.
+
+**Evidence.** `npm run verify` passed typecheck, precache, workflow/theme guards, **3,658** Node tests and smoke. `npm run preflight` passed **69/69** browser checks in 523.4 s (one timeout retry). The Settings components contract now asserts the action fill/ink, 48 px sentence-case geometry, status text tokens, effective-opacity/AA contrast, and 2 px `--focus-ring` focus on the row, chip, stepper, input, back and switch across Light, Midnight, Slate, Forest and Ember. `contrast-audit` measured all five modes with 0 P0/P1/P2 rows; `touch-target` measured 2,063 controls with one documented floor; `core-ergonomics` passed AA/44 px/200%; the performance baseline and installed offline/update checks passed. The computed before/after ledger and representative renders are in the gallery; exact-head CI is authoritative. Gallery: [V1 Studio primitives](docs/screenshots/v1-studio-foundations/README.md).
+
+**Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top bar still wraps its short title mid-word at 320/200%; that pre-existing V9a/V11 reflow issue is recorded, not fixed here. No signed build, tag or release. Next: owner visual acceptance of the exact V1 head; do not merge without it.
+
 ## Design review addendum
 
 On 5 December the local repository opened clean on `main` at `a06a7c1`.
