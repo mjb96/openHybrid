@@ -14,6 +14,7 @@ import { buildDayRecap } from './week-view.js';
 import { sessionExercisePreview } from '../workout/session-preview.js';
 import { hasAnyStoredTraining } from '../analytics/logged-days.js';
 import { moduleEnabled } from '../modules.js';
+import { wellnessHasObservation } from '../metrics/wellness.js';
 
 const DAY_NAMES = Object.freeze({
   mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday',
@@ -411,7 +412,14 @@ export function buildTodayCardModel(options) {
 function restDayActions(card, state) {
   const choose = { action: 'open-program-workout-picker', label: 'Choose another workout' };
   if (moduleEnabled(state, 'recovery')) {
-    card.primary = { action: 'open-wellness-checkin', label: 'Log wellness check-in' };
+    const today = dateKey();
+    const wellnessDone = (state.wellnessLog || []).some(
+      (entry) => entry?.date === today && wellnessHasObservation(entry),
+    );
+    card.primary = {
+      action: 'open-wellness-checkin',
+      label: wellnessDone ? 'Review wellness check-in' : 'Log wellness check-in',
+    };
     card.secondary = choose;
   } else {
     card.primary = { ...choose, label: 'Choose a workout' };

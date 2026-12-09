@@ -8,11 +8,15 @@
 //   • a date change loads that date or blanks, and preserves the typed draft;
 //   • invalid/future dates never fall back to today;
 //   • failed persistence keeps the sheet and draft, and reports it.
-// Wellness:
+// Wellness (C2 + W1 completion experience):
 //   • an untouched form creates no record;
 //   • explicit 0 h sleep is stored and distinct from missing;
-//   • invalid sleep is refused without rewriting the draft;
-//   • failed persistence keeps the form and reports it.
+//   • a successful save shows a compact completed state with the observations,
+//     an Edit action and no permanently open form;
+//   • saving, unsaved, invalid and failed states are explicit; duplicate
+//     clicks create one record; a failed save keeps the draft;
+//   • the completed state survives reload and an offline reload, and Home
+//     reflects any saved observation (including sleep-only).
 // =============================================================================
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -125,9 +129,9 @@ async function openWellness(page) {
   });
   await page.waitForSelector('#analytics-recovery.active');
   await page.waitForSelector('#wellnessFormSection .rec-wellness', { timeout: 5000 }).catch(() => {});
-  if (!(await page.locator('#wellnessSaveBtn').count())) {
+  if (!(await page.locator('#wellnessSaveBtn').count()) && !(await page.locator('#wellnessEditBtn').count())) {
     await page.click('#analytics-recovery [data-an-tab="stats"]').catch(() => {});
-    await page.waitForSelector('#wellnessSaveBtn', { timeout: 5000 });
+    await page.waitForSelector('#wellnessSaveBtn, #wellnessEditBtn', { timeout: 5000 });
   }
 }
 
@@ -352,86 +356,133 @@ try {
     await context.close();
   }
 
-  // ── 4. Wellness: no blank record, explicit zero, invalid and failure ─────
+  // ── 4. Wellness: compact completion, zero/missing, edit, failure, offline ──
   {
     const { context, page, errors } = await openApp(browser, stateFor());
     await openWellness(page);
+    const readSaved = () => page.evaluate(() => ({
+      saved: !!document.querySelector('#wellnessFormSection .rec-wellness--saved'),
+      title: document.querySelector('#wellnessFormSection .rec-wellness__saved-title')?.textContent?.trim() || '',
+      rows: [...document.querySelectorAll('#wellnessFormSection .rec-wellness__observation')].map((row) => ({
+        label: row.querySelector('dt')?.textContent?.trim() || '',
+        value: row.querySelector('dd')?.textContent?.trim() || '',
+      })),
+      edit: !!document.getElementById('wellnessEditBtn'),
+      form: !!document.getElementById('wellnessSaveBtn'),
+    }));
+    const readStatus = () => page.locator('#wellnessFormStatus').innerText().catch(() => '');
+    const toastText = () => page.evaluate(() => {
+      const node = document.getElementById('sysToast');
+      return node && node.classList.contains('show') ? node.textContent.trim() : '';
+    });
+
     const before = await page.evaluate(() => ({
       sleep: document.getElementById('wellnessSleepInput')?.value || '',
       pressed: document.querySelectorAll('#wellnessFormSection [data-wellness][aria-pressed="true"]').length,
+      status: document.getElementById('wellnessFormStatus')?.textContent?.trim() || '',
     }));
     ok(before.sleep === '' && before.pressed === 0, 'a new check-in starts unanswered');
+    ok(/not saved yet/i.test(before.status), `a new check-in states it is unsaved (${before.status})`);
 
     await page.evaluate(() => document.getElementById('wellnessSaveBtn')?.click());
     await page.waitForTimeout(250);
     let state = await storedState(page);
-    let toast = await page.evaluate(() => {
-      const node = document.getElementById('sysToast');
-      return node && node.classList.contains('show') ? node.textContent.trim() : '';
-    });
+    let toast = await toastText();
     ok((state.wellnessLog || []).length === 0, 'an untouched wellness form creates no record');
     ok(/at least one observation/i.test(toast), `the empty check-in is explained (${toast})`);
+    ok(/at least one observation/i.test(await readStatus()), 'the empty check-in is explained inline');
 
     await page.fill('#wellnessSleepInput', '0');
-    await page.evaluate(() => document.getElementById('wellnessSaveBtn')?.click());
-    await page.waitForFunction((key) => {
-      const value = JSON.parse(localStorage.getItem(key) || '{}');
-      return value.wellnessLog?.some((entry) => entry.date === '2026-11-19');
-    }, STORAGE_KEY);
+    // A double click must still create one record and the first save must be
+    // guarded by the disabled/saving state.
+    await page.evaluate(() => {
+      const btn = document.getElementById('wellnessSaveBtn');
+      btn?.click();
+      btn?.click();
+    });
+    await page.waitForSelector('#wellnessEditBtn', { timeout: 5000 });
     state = await storedState(page);
-    let entry = state.wellnessLog.find((row) => row.date === '2026-11-19');
+    let entry = state.wellnessLog.find((row) => row.date === TODAY);
     ok(entry?.sleep === 0 && entry?.sleepObserved === true,
       'explicit zero sleep is stored as zero with an observation marker');
     ok(!Object.hasOwn(entry || {}, 'mood') && !Object.hasOwn(entry || {}, 'soreness'),
       'unanswered ratings are omitted, not written as zero');
+    ok(state.wellnessLog.filter((row) => row.date === TODAY).length === 1,
+      'double-clicking Save creates exactly one check-in');
+    let saved = await readSaved();
+    ok(saved.saved && /saved for today/i.test(saved.title), 'a successful save shows the compact saved state');
+    ok(saved.rows.some((row) => row.label === 'Sleep' && row.value === '0 h'),
+      'the compact state shows explicit zero sleep');
+    ok(!saved.form, 'the completed form is not left open');
+    ok(saved.edit, 'Edit check-in is available in the saved state');
 
+    await page.click('#wellnessEditBtn');
+    await page.waitForSelector('#wellnessSleepInput');
+    ok((await page.locator('#wellnessSleepInput').inputValue()) === '0',
+      'Edit opens the saved sleep value');
+    ok(/editing today/i.test(await readStatus()), 'Edit shows the editing state');
     await page.click('#wellnessMoodBtns [data-wellness="mood"][data-val="4"]');
-    await page.evaluate(() => document.getElementById('wellnessSaveBtn')?.click());
-    await page.waitForFunction((key) => {
-      const value = JSON.parse(localStorage.getItem(key) || '{}');
-      return value.wellnessLog?.some((entry) => entry.date === '2026-11-19' && entry.mood === 4);
-    }, STORAGE_KEY);
-    await page.waitForFunction(() => document.getElementById('wellnessSleepInput')?.value === '0');
+    ok(/unsaved changes/i.test(await readStatus()), 'a change shows the unsaved state');
+    await page.click('#wellnessSaveBtn');
+    await page.waitForSelector('#wellnessEditBtn', { timeout: 5000 });
     state = await storedState(page);
-    entry = state.wellnessLog.find((row) => row.date === '2026-11-19');
+    entry = state.wellnessLog.find((row) => row.date === TODAY);
     ok(entry?.sleep === 0 && entry?.mood === 4 && !Object.hasOwn(entry || {}, 'soreness'),
       'saving a rating keeps the explicit zero and leaves soreness missing');
+    saved = await readSaved();
+    ok(saved.rows.some((row) => row.label === 'Sleep' && row.value === '0 h')
+      && saved.rows.some((row) => row.label === 'Mood' && row.value === '4 / 5'),
+      'the compact state lists the saved observations');
+    ok(!saved.rows.some((row) => row.label === 'Soreness'), 'unanswered soreness is not shown as zero');
 
+    await page.reload({ waitUntil: 'networkidle' });
+    await openWellness(page);
+    saved = await readSaved();
+    ok(saved.saved && saved.rows.some((row) => row.label === 'Mood' && row.value === '4 / 5'),
+      'the completed check-in survives reload');
+    await page.click('#wellnessEditBtn');
+    await page.waitForSelector('#wellnessSleepInput');
+    ok((await page.locator('#wellnessSleepInput').inputValue()) === '0'
+      && await page.locator('#wellnessMoodBtns [data-wellness="mood"][data-val="4"]').getAttribute('aria-pressed') === 'true',
+      'Edit restores the saved values after reload');
+    await page.click('#wellnessCancelBtn');
+    await page.waitForSelector('#wellnessEditBtn');
+    ok((await readSaved()).saved, 'Cancel returns to the compact saved state');
+
+    await page.click('#wellnessEditBtn');
+    await page.waitForSelector('#wellnessSleepInput');
     await page.evaluate(() => {
       const input = document.getElementById('wellnessSleepInput');
+      // Direct assignment bypasses the app-wide max clamp so the validator is
+      // exercised, just as a pasted/imported invalid value would be.
       if (input) input.value = '13';
       document.getElementById('wellnessSaveBtn')?.click();
     });
     await page.waitForTimeout(250);
     state = await storedState(page);
-    toast = await page.evaluate(() => {
-      const node = document.getElementById('sysToast');
-      return node && node.classList.contains('show') ? node.textContent.trim() : '';
-    });
-    ok(state.wellnessLog.find((row) => row.date === '2026-11-19')?.sleep === 0,
+    toast = await toastText();
+    ok(state.wellnessLog.find((row) => row.date === TODAY)?.sleep === 0,
       'invalid sleep does not rewrite the stored observation');
     ok((await page.locator('#wellnessSleepInput').inputValue()) === '13', 'invalid sleep keeps the typed draft');
     ok(/between 0 and 12/i.test(toast), `invalid sleep is explained (${toast})`);
+    ok(/between 0 and 12/i.test(await readStatus()), 'invalid sleep is explained inline');
+    ok(await page.locator('#wellnessSleepInput').getAttribute('aria-invalid') === 'true',
+      'invalid sleep marks the field invalid');
 
     await page.fill('#wellnessSleepInput', '');
     await page.evaluate(() => document.getElementById('wellnessSaveBtn')?.click());
-    await page.waitForFunction((key) => {
-      const value = JSON.parse(localStorage.getItem(key) || '{}');
-      const row = value.wellnessLog?.find((entry) => entry.date === '2026-11-19');
-      return row && row.mood === 4 && !Object.hasOwn(row, 'sleep');
-    }, STORAGE_KEY);
-    await page.waitForFunction(() => document.getElementById('wellnessSleepInput')?.value === '');
-    ok(true, 'clearing sleep removes it while keeping the answered rating');
+    await page.waitForSelector('#wellnessEditBtn', { timeout: 5000 });
+    state = await storedState(page);
+    entry = state.wellnessLog.find((row) => row.date === TODAY);
+    ok(entry && entry.mood === 4 && !Object.hasOwn(entry, 'sleep'),
+      'clearing sleep removes it while keeping the answered rating');
+    saved = await readSaved();
+    ok(!saved.rows.some((row) => row.label === 'Sleep'), 'the compact state omits the cleared sleep');
+    ok(saved.rows.some((row) => row.label === 'Mood' && row.value === '4 / 5'),
+      'the compact state keeps the answered mood');
 
-    await page.reload({ waitUntil: 'networkidle' });
-    await openWellness(page);
-    const reloadedWellness = await page.evaluate(() => ({
-      sleep: document.getElementById('wellnessSleepInput')?.value || '',
-      mood: document.querySelector('#wellnessMoodBtns [data-wellness="mood"][aria-pressed="true"]')?.getAttribute('data-val') || '',
-    }));
-    ok(reloadedWellness.sleep === '' && reloadedWellness.mood === '4',
-      'the saved check-in survives a reload with missing sleep still missing');
-
+    await page.click('#wellnessEditBtn');
+    await page.waitForSelector('#wellnessSleepInput');
     await page.click('#wellnessMoodBtns [data-wellness="mood"][data-val="5"]');
     await page.evaluate((key) => {
       window.__c2OriginalSetItem = Storage.prototype.setItem;
@@ -443,16 +494,49 @@ try {
     await page.evaluate(() => document.getElementById('wellnessSaveBtn')?.click());
     await page.waitForTimeout(450);
     state = await storedState(page);
-    toast = await page.evaluate(() => {
-      const node = document.getElementById('sysToast');
-      return node && node.classList.contains('show') ? node.textContent.trim() : '';
-    });
-    ok(state.wellnessLog.find((row) => row.date === '2026-11-19')?.mood === 4,
+    toast = await toastText();
+    ok(state.wellnessLog.find((row) => row.date === TODAY)?.mood === 4,
       'a failed wellness save does not rewrite the stored check-in');
     ok(await page.locator('#wellnessMoodBtns [data-wellness="mood"][data-val="5"]').getAttribute('aria-pressed') === 'true',
       'a failed wellness save keeps the selected draft');
     ok(/not saved|storage is full/i.test(toast), `the failed wellness save is reported (${toast})`);
+    ok(/couldn’t save/i.test(await readStatus()), 'the failed save is stated inline');
+    ok(!(await page.locator('#wellnessSaveBtn').isDisabled()), 'the save control is usable again after failure');
     await page.evaluate(() => { Storage.prototype.setItem = window.__c2OriginalSetItem; });
+    await page.click('#wellnessCancelBtn');
+    await page.waitForSelector('#wellnessEditBtn');
+    saved = await readSaved();
+    ok(saved.saved && saved.rows.some((row) => row.label === 'Mood' && row.value === '4 / 5'),
+      'Cancel after a failure returns to the last saved observations');
+
+    // Offline reload: the installed worker must serve the shell, and the saved
+    // check-in must still render as the compact completed state.
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), null, { timeout: 30000 }).catch(() => {});
+    const controlled = await page.evaluate(() => Boolean(navigator.serviceWorker?.controller));
+    ok(controlled, 'the installed worker controls the page before the offline reload');
+    if (controlled) {
+      await context.setOffline(true);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#view-home.active', { timeout: 60000 });
+      await openWellness(page);
+      saved = await readSaved();
+      ok(saved.saved && saved.rows.some((row) => row.label === 'Mood' && row.value === '4 / 5'),
+        'offline reload retains the completed check-in');
+      await context.setOffline(false);
+    }
+
+    await page.evaluate(() => document.querySelector('.nav-item[data-target="home"]')?.click());
+    await page.waitForSelector('#view-home.active', { timeout: 15000 });
+    await page.waitForTimeout(300);
+    const homeCheckin = await page.evaluate(() => ({
+      sub: document.getElementById('qaCheckinSub')?.textContent?.trim() || '',
+      done: document.getElementById('qaCheckin')?.classList.contains('home-quick-btn--done') || false,
+      aria: document.getElementById('qaCheckin')?.getAttribute('aria-label') || '',
+    }));
+    ok(/✓ Done today/.test(homeCheckin.sub) && homeCheckin.done,
+      'Home reflects the completed check-in on return');
+    ok(/done today/i.test(homeCheckin.aria), 'the Home check-in action announces its done state');
+
     ok(errors.length === 0, `no page errors in the wellness flow (${errors.join(' | ') || 'none'})`);
     await context.close();
   }
@@ -464,24 +548,102 @@ try {
     }));
     await openWellness(page);
     const imported = await page.evaluate(() => ({
+      saved: !!document.querySelector('#wellnessFormSection .rec-wellness--saved'),
+      edit: !!document.getElementById('wellnessEditBtn'),
+      rows: [...document.querySelectorAll('#wellnessFormSection .rec-wellness__observation')].map((row) => ({
+        label: row.querySelector('dt')?.textContent?.trim() || '',
+        value: row.querySelector('dd')?.textContent?.trim() || '',
+      })),
+    }));
+    ok(imported.saved && imported.edit, 'an imported check-in opens in its compact completed state');
+    ok(imported.rows.some((row) => row.label === 'Sleep' && row.value === '7.5 h')
+      && imported.rows.some((row) => row.label === 'Mood' && row.value === '4 / 5')
+      && imported.rows.some((row) => row.label === 'Soreness' && row.value === '2 / 5'),
+      'numeric-string notes render as the existing check-in');
+    await page.click('#wellnessEditBtn');
+    await page.waitForSelector('#wellnessSleepInput');
+    const importedForm = await page.evaluate(() => ({
       sleep: document.getElementById('wellnessSleepInput')?.value || '',
       mood: document.querySelector('#wellnessMoodBtns [data-wellness="mood"][aria-pressed="true"]')?.dataset.val || '',
       soreness: document.querySelector('#wellnessSorenessBtns [data-wellness="soreness"][aria-pressed="true"]')?.dataset.val || '',
       save: document.getElementById('wellnessSaveBtn')?.textContent || '',
     }));
-    ok(imported.sleep === '7.5' && imported.mood === '4' && imported.soreness === '2',
-      'numeric-string notes render as the existing check-in');
-    ok(/save changes/i.test(imported.save), 'an imported check-in opens in edit mode');
+    ok(importedForm.sleep === '7.5' && importedForm.mood === '4' && importedForm.soreness === '2',
+      'Edit renders the imported numeric-string values');
+    ok(/save changes/i.test(importedForm.save), 'an imported check-in opens in edit mode');
 
     await page.fill('#wellnessSleepInput', '8');
     await page.evaluate(() => document.getElementById('wellnessSaveBtn')?.click());
+    await page.waitForSelector('#wellnessEditBtn', { timeout: 5000 });
     await page.waitForFunction((key) => {
       const state = JSON.parse(localStorage.getItem(key) || '{}');
       const row = state.wellnessLog?.find((entry) => entry.date === '2026-11-19');
       return row?.sleep === 8 && row?.mood === 4 && row?.soreness === 2;
     }, STORAGE_KEY);
     ok(true, 'editing sleep preserves imported mood and soreness ratings');
+    const importedSaved = await page.evaluate(() => ({
+      sleep: [...document.querySelectorAll('#wellnessFormSection .rec-wellness__observation')]
+        .find((row) => row.querySelector('dt')?.textContent?.trim() === 'Sleep')?.querySelector('dd')?.textContent?.trim() || '',
+    }));
+    ok(importedSaved.sleep === '8 h', 'the compact state updates the edited imported sleep');
     ok(errors.length === 0, `no page errors after the imported rating edit (${errors.join(' | ') || 'none'})`);
+    await context.close();
+  }
+
+  // ── 4c. 320px at 200% text: the compact check-in and Edit form reflow ────
+  {
+    const { context, page, errors } = await openApp(browser, stateFor({
+      wellnessLog: [{ date: TODAY, sleep: 7.5, mood: 4, soreness: 2 }],
+    }), { width: 320, height: 900 });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await openWellness(page);
+    await page.waitForSelector('#wellnessEditBtn');
+    const savedLayout = await page.evaluate(() => {
+      const card = document.querySelector('#wellnessFormSection .rec-wellness--saved');
+      const edit = document.getElementById('wellnessEditBtn');
+      const rows = [...document.querySelectorAll('#wellnessFormSection .rec-wellness__observation')];
+      const rect = card?.getBoundingClientRect();
+      return {
+        docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        insideViewport: !!rect && rect.left >= -1 && rect.right <= window.innerWidth + 1,
+        editHeight: edit?.getBoundingClientRect().height || 0,
+        rows: rows.length,
+        rowText: rows.map((row) => `${row.querySelector('dt')?.textContent?.trim() || ''} ${row.querySelector('dd')?.textContent?.trim() || ''}`).join(' | '),
+        formAbsent: !document.getElementById('wellnessSleepInput'),
+      };
+    });
+    ok(savedLayout.docOverflow === 0, `320/200 compact check-in has no horizontal overflow (${savedLayout.docOverflow}px)`);
+    ok(savedLayout.insideViewport, '320/200 compact check-in stays inside the viewport');
+    ok(savedLayout.editHeight >= 44, `320/200 Edit check-in keeps a 44px target (${savedLayout.editHeight}px)`);
+    ok(savedLayout.rows === 3 && /Sleep 7\.5 h/.test(savedLayout.rowText)
+      && /Mood 4 \/ 5/.test(savedLayout.rowText) && /Soreness 2 \/ 5/.test(savedLayout.rowText),
+      `320/200 compact check-in lists the observations (${savedLayout.rowText})`);
+    ok(savedLayout.formAbsent, '320/200 completed check-in does not leave the form open');
+
+    await page.click('#wellnessEditBtn');
+    await page.waitForSelector('#wellnessSleepInput');
+    const editLayout = await page.evaluate(() => {
+      const card = document.querySelector('#wellnessFormSection .rec-wellness');
+      const save = document.getElementById('wellnessSaveBtn');
+      const cancel = document.getElementById('wellnessCancelBtn');
+      const rect = card?.getBoundingClientRect();
+      return {
+        docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        insideViewport: !!rect && rect.left >= -1 && rect.right <= window.innerWidth + 1,
+        saveHeight: save?.getBoundingClientRect().height || 0,
+        cancelHeight: cancel?.getBoundingClientRect().height || 0,
+        status: document.getElementById('wellnessFormStatus')?.textContent?.trim() || '',
+      };
+    });
+    ok(editLayout.docOverflow === 0, `320/200 edit form has no horizontal overflow (${editLayout.docOverflow}px)`);
+    ok(editLayout.insideViewport, '320/200 edit form stays inside the viewport');
+    ok(editLayout.saveHeight >= 48 && editLayout.cancelHeight >= 44,
+      `320/200 edit actions keep their targets (${editLayout.saveHeight}/${editLayout.cancelHeight})`);
+    ok(/editing today/i.test(editLayout.status), `320/200 edit form states its mode (${editLayout.status})`);
+    await page.click('#wellnessCancelBtn');
+    await page.waitForSelector('#wellnessEditBtn');
+    ok(true, '320/200 Cancel returns to the compact completed state');
+    ok(errors.length === 0, `no page errors at 320/200 wellness (${errors.join(' | ') || 'none'})`);
     await context.close();
   }
 

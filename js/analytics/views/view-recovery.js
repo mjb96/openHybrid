@@ -17,7 +17,7 @@ import { saveStateToLocalStorage } from '../../state.js';
 import { escapeHtml } from '../../util.js';
 import { showToast } from '../../toast.js';
 import {
-  wellnessEntryFromInput, wellnessHasObservation, wellnessRatingValue, wellnessValuePresent,
+  wellnessEntryFromInput, wellnessHasObservation, wellnessRatingValue, wellnessSleepValue, wellnessValuePresent,
 } from '../../metrics/wellness.js';
 import {
   renderSleepTrendChart,
@@ -43,7 +43,7 @@ import {
   renderInsightsHTML,
   deloadInsight,
 } from '../insights/insight-engine.js';
-import { todayKey } from '../../dates.js';
+import { formatDayMonthShort, todayKey } from '../../dates.js';
 import { isProgramDeloadWeek } from '../../brain/day-verdict.js';
 import { screenTabBar, mountScreenTabs } from './screen-kit.js';
 import { calendarWeekRpe } from '../recovery-calendar.js';
@@ -550,87 +550,219 @@ function _renderWellnessForm(formParent, getState, getDays, data) {
     formParent.appendChild(formEl);
   }
 
-  const appState = getState();
   const today = todayKey();
-  const existing = (appState.wellnessLog || []).find((entry) => entry.date === today) || {};
-  const hasExisting = wellnessHasObservation(existing);
-  const existingSleep = wellnessValuePresent(existing, 'sleep') ? existing.sleep : '';
+  const existing = (getState().wellnessLog || []).find((entry) => entry.date === today) || null;
+  let hasExisting = wellnessHasObservation(existing);
+  let mode = hasExisting ? 'saved' : 'edit';
+  let saving = false;
+  let dirty = false;
+  let lastEntry = hasExisting ? existing : null;
+
   // Imported ratings can be numeric strings; normalise them before comparing
   // with the 1–5 buttons so editing another field cannot silently drop them.
-  const existingMood = wellnessRatingValue(existing.mood);
-  const existingSoreness = wellnessRatingValue(existing.soreness);
+  const valuesFor = (entry) => ({
+    sleep: wellnessValuePresent(entry, 'sleep') ? String(wellnessSleepValue(entry.sleep)) : '',
+    mood: wellnessRatingValue(entry?.mood),
+    soreness: wellnessRatingValue(entry?.soreness),
+  });
 
-  const ratingBtns = (name, current, max) => Array.from({ length: max }, (_, index) => {
+  const summaryRows = (entry) => {
+    const rows = [];
+    if (wellnessValuePresent(entry, 'sleep')) {
+      rows.push({ label: 'Sleep', value: `${wellnessSleepValue(entry.sleep)} h` });
+    }
+    if (wellnessValuePresent(entry, 'mood')) {
+      rows.push({ label: 'Mood', value: `${wellnessRatingValue(entry.mood)} / 5` });
+    }
+    if (wellnessValuePresent(entry, 'soreness')) {
+      rows.push({ label: 'Soreness', value: `${wellnessRatingValue(entry.soreness)} / 5` });
+    }
+    return rows;
+  };
+
+  const ratingBtns = (name, current) => Array.from({ length: 5 }, (_, index) => {
     const value = index + 1;
     const pressed = (current || 0) === value;
     return `<button type="button" class="rec-rating__btn" data-wellness="${name}" data-val="${value}" aria-pressed="${pressed}">${value}</button>`;
   }).join('');
 
-  formEl.innerHTML = `
-    <h2 class="section-header">Daily wellness check-in</h2>
-    <article class="rec-card rec-wellness">
-      <p class="rec-wellness__hint">Record only what you observed. Leave anything else blank; 0 hours of sleep is a real entry.</p>
-      <label class="rec-field">
-        <span class="rec-field__label">Sleep last night (hours)</span>
-        <input id="wellnessSleepInput" class="rec-input" type="number" min="0" max="12" step="0.5"
-          value="${escapeHtml(existingSleep)}" placeholder="e.g. 7.5" inputmode="decimal" />
-      </label>
-      <div class="rec-field">
-        <span class="rec-field__label" id="wellnessMoodLabel">Mood (1 = low, 5 = great)</span>
-        <div class="rec-rating" id="wellnessMoodBtns" role="group" aria-labelledby="wellnessMoodLabel">${ratingBtns('mood', existingMood, 5)}</div>
-      </div>
-      <div class="rec-field">
-        <span class="rec-field__label" id="wellnessSorenessLabel">Muscle soreness (1 = none, 5 = very sore)</span>
-        <div class="rec-rating" id="wellnessSorenessBtns" role="group" aria-labelledby="wellnessSorenessLabel">${ratingBtns('soreness', existingSoreness, 5)}</div>
-      </div>
-      <button id="wellnessSaveBtn" class="btn-action-block btn-blue rec-save" type="button">${hasExisting ? 'Save changes' : 'Save check-in'}</button>
-      ${hasExisting ? '<p class="rec-done" role="status">✓ Check-in saved for today</p>' : ''}
-    </article>`;
+  const statusText = () => {
+    if (saving) return 'Saving check-in…';
+    if (dirty) return 'Unsaved changes.';
+    if (mode === 'edit') return hasExisting ? 'Editing today’s check-in.' : 'Not saved yet.';
+    return 'Not saved yet.';
+  };
 
-  formEl.querySelectorAll('[data-wellness]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const name = btn.dataset.wellness;
-      formEl.querySelectorAll(`[data-wellness="${name}"]`).forEach((other) => {
-        other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
+  const savedHTML = (entry) => {
+    const rows = summaryRows(entry);
+    return `
+      <h2 class="section-header">Daily wellness check-in</h2>
+      <article class="rec-card rec-wellness rec-wellness--saved">
+        <div class="rec-wellness__saved-head">
+          <span class="rec-wellness__check" aria-hidden="true">✓</span>
+          <div>
+            <p class="rec-wellness__saved-title" role="status">Check-in saved for today</p>
+            <p class="rec-wellness__saved-date">Today · ${escapeHtml(formatDayMonthShort(today))} · ${rows.length} observation${rows.length === 1 ? '' : 's'}</p>
+          </div>
+        </div>
+        <dl class="rec-wellness__observations">
+          ${rows.map((row) => `<div class="rec-wellness__observation"><dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(row.value)}</dd></div>`).join('')}
+        </dl>
+        <button type="button" class="rec-wellness__edit" id="wellnessEditBtn" aria-label="Edit today's wellness check-in">Edit check-in</button>
+      </article>`;
+  };
+
+  const formHTML = (entry) => {
+    const values = valuesFor(entry);
+    const editing = hasExisting && mode === 'edit';
+    return `
+      <h2 class="section-header">Daily wellness check-in</h2>
+      <article class="rec-card rec-wellness" aria-busy="${saving ? 'true' : 'false'}">
+        <p class="rec-wellness__hint">Record only what you observed. Leave anything else blank; 0 hours of sleep is a real entry.</p>
+        <label class="rec-field">
+          <span class="rec-field__label">Sleep last night (hours)</span>
+          <input id="wellnessSleepInput" class="rec-input" type="number" min="0" max="12" step="0.5"
+            value="${escapeHtml(values.sleep)}" placeholder="e.g. 7.5" inputmode="decimal"
+            aria-invalid="false" aria-describedby="wellnessFormStatus" />
+        </label>
+        <div class="rec-field">
+          <span class="rec-field__label" id="wellnessMoodLabel">Mood (1 = low, 5 = great)</span>
+          <div class="rec-rating" id="wellnessMoodBtns" role="group" aria-labelledby="wellnessMoodLabel">${ratingBtns('mood', values.mood)}</div>
+        </div>
+        <div class="rec-field">
+          <span class="rec-field__label" id="wellnessSorenessLabel">Muscle soreness (1 = none, 5 = very sore)</span>
+          <div class="rec-rating" id="wellnessSorenessBtns" role="group" aria-labelledby="wellnessSorenessLabel">${ratingBtns('soreness', values.soreness)}</div>
+        </div>
+        <div class="rec-wellness__actions">
+          <button id="wellnessSaveBtn" class="btn-action-block btn-blue rec-save" type="button" ${saving ? 'disabled' : ''}>${saving ? 'Saving…' : (editing ? 'Save changes' : 'Save check-in')}</button>
+          ${editing ? '<button type="button" class="rec-wellness__cancel" id="wellnessCancelBtn">Cancel</button>' : ''}
+        </div>
+        <p class="rec-wellness__status" id="wellnessFormStatus" role="status" aria-live="polite">${statusText()}</p>
+      </article>`;
+  };
+
+  const setStatus = (text, tone = '') => {
+    const el = qs('wellnessFormStatus');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle('rec-wellness__status--error', tone === 'error');
+  };
+
+  const setFormBusy = (busy) => {
+    const card = formEl.querySelector('.rec-wellness');
+    card?.setAttribute('aria-busy', busy ? 'true' : 'false');
+    formEl.querySelectorAll('input, button').forEach((el) => {
+      if (el instanceof HTMLInputElement || el instanceof HTMLButtonElement) el.disabled = busy;
+    });
+    const saveBtn = qs('wellnessSaveBtn');
+    if (saveBtn) {
+      saveBtn.disabled = busy;
+      saveBtn.textContent = busy ? 'Saving…' : (hasExisting ? 'Save changes' : 'Save check-in');
+    }
+  };
+
+  const markDirty = () => {
+    dirty = true;
+    setStatus('Unsaved changes.');
+  };
+
+  const wireSaved = () => {
+    qs('wellnessEditBtn')?.addEventListener('click', () => {
+      mode = 'edit';
+      dirty = false;
+      render();
+      requestAnimationFrame(() => qs('wellnessSleepInput')?.focus());
+    });
+  };
+
+  const wireForm = () => {
+    const sleep = qs('wellnessSleepInput');
+    sleep?.addEventListener('input', () => {
+      sleep.setAttribute('aria-invalid', 'false');
+      markDirty();
+    });
+    formEl.querySelectorAll('[data-wellness]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const name = btn.dataset.wellness;
+        formEl.querySelectorAll(`[data-wellness="${name}"]`).forEach((other) => {
+          other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
+        });
+        markDirty();
       });
     });
-  });
-
-  qs('wellnessSaveBtn')?.addEventListener('click', async () => {
-    const state = getState();
-    const rawSleep = String(qs('wellnessSleepInput')?.value ?? '').trim();
-    const selectedMood = formEl.querySelector('[data-wellness="mood"][aria-pressed="true"]')?.dataset.val;
-    const selectedSoreness = formEl.querySelector('[data-wellness="soreness"][aria-pressed="true"]')?.dataset.val;
-    const built = wellnessEntryFromInput({
-      date: today,
-      sleep: rawSleep === '' ? null : rawSleep,
-      mood: selectedMood ?? null,
-      soreness: selectedSoreness ?? null,
+    qs('wellnessCancelBtn')?.addEventListener('click', () => {
+      mode = 'saved';
+      dirty = false;
+      render();
+      requestAnimationFrame(() => qs('wellnessEditBtn')?.focus());
     });
-    if (!built.ok) {
-      const message = built.reason === 'sleep' ? 'Enter sleep between 0 and 12 hours.'
-        : built.reason === 'empty' ? 'Record at least one observation before saving.'
-          : 'That check-in value is not valid.';
-      showToast(message, true);
-      return;
-    }
 
-    const prior = Array.isArray(state.wellnessLog) ? [...state.wellnessLog] : [];
-    if (!state.wellnessLog) state.wellnessLog = [];
-    const idx = state.wellnessLog.findIndex((entry) => entry.date === today);
-    if (idx >= 0) state.wellnessLog[idx] = built.entry;
-    else state.wellnessLog.push(built.entry);
+    qs('wellnessSaveBtn')?.addEventListener('click', async () => {
+      if (saving || mode === 'saved') return;
+      const state = getState();
+      const rawSleep = String(qs('wellnessSleepInput')?.value ?? '').trim();
+      const selectedMood = formEl.querySelector('[data-wellness="mood"][aria-pressed="true"]')?.dataset.val;
+      const selectedSoreness = formEl.querySelector('[data-wellness="soreness"][aria-pressed="true"]')?.dataset.val;
+      const built = wellnessEntryFromInput({
+        date: today,
+        sleep: rawSleep === '' ? null : rawSleep,
+        mood: selectedMood ?? null,
+        soreness: selectedSoreness ?? null,
+      });
+      if (!built.ok) {
+        const message = built.reason === 'sleep' ? 'Enter sleep between 0 and 12 hours.'
+          : built.reason === 'empty' ? 'Record at least one observation before saving.'
+            : 'That check-in value is not valid.';
+        setStatus(message, 'error');
+        if (built.reason === 'sleep' && sleep) sleep.setAttribute('aria-invalid', 'true');
+        showToast(message, true);
+        (sleep || qs('wellnessFormStatus'))?.focus();
+        return;
+      }
 
-    let saved = false;
-    try { saved = await saveStateToLocalStorage(true); } catch (error) { console.warn('Wellness save failed:', error); }
-    if (saved === false) {
-      state.wellnessLog = prior;
-      showToast('Check-in not saved on this device yet. Try again.', true);
-      return;
-    }
-    // Re-render the mounted Recovery surface (Stats owns the form). Calling the
-    // detail renderer with its default id updated a different section.
-    renderRecoveryLoad(data, getState, getDays);
-    requestAnimationFrame(() => document.getElementById('wellnessSaveBtn')?.focus());
-  });
+      saving = true;
+      dirty = false;
+      setFormBusy(true);
+      setStatus('Saving check-in…');
+
+      const prior = Array.isArray(state.wellnessLog) ? [...state.wellnessLog] : [];
+      if (!state.wellnessLog) state.wellnessLog = [];
+      const idx = state.wellnessLog.findIndex((entry) => entry.date === today);
+      if (idx >= 0) state.wellnessLog[idx] = built.entry;
+      else state.wellnessLog.push(built.entry);
+
+      let saved = false;
+      try { saved = await saveStateToLocalStorage(true); } catch (error) { console.warn('Wellness save failed:', error); }
+      if (saved === false) {
+        state.wellnessLog = prior;
+        saving = false;
+        setFormBusy(false);
+        setStatus('Couldn’t save on this device. Your entries are still here — try again.', 'error');
+        showToast('Check-in not saved on this device yet. Try again.', true);
+        qs('wellnessSaveBtn')?.focus();
+        return;
+      }
+
+      hasExisting = true;
+      lastEntry = built.entry;
+      const scrollY = window.scrollY;
+      // Re-render the mounted Recovery surface so readiness and trends update;
+      // then return to the same page position and the compact saved state.
+      renderRecoveryLoad(data, getState, getDays);
+      try { document.dispatchEvent(new CustomEvent('app:wellness-saved', { detail: { date: today, entry: built.entry } })); } catch (_) { /* no DOM */ }
+      showToast('Check-in saved for today');
+      requestAnimationFrame(() => {
+        window.scrollTo(0, scrollY);
+        qs('wellnessEditBtn')?.focus();
+      });
+    });
+  };
+
+  const render = () => {
+    formEl.innerHTML = mode === 'saved' && lastEntry ? savedHTML(lastEntry) : formHTML(lastEntry);
+    wireSaved();
+    wireForm();
+  };
+
+  render();
 }

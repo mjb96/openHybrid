@@ -141,6 +141,18 @@ The owner accepted the expanded design in principle at [draft PR #499](https://g
 - Closeout: post-merge security `48409290046` passed; production serves `sw.js` cache `openhybrid-v122-h1c4af308d8c9` and matching affected bytes; staged root 411 files.
 - Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**; the History top-bar wrap remains V11. No signed build, tag or release.
 
+### W1 in review — Wellness check-in completion · 10 December 2026
+
+[W1](screenshots/w1-wellness-checkin/README.md) is implemented on `codex/w1-wellness-checkin` from main `85a750e`; the PR is **OPEN and not merged**, and owner approval must name the exact review head.
+
+- A completed check-in now opens a compact saved card with a check mark, **Check-in saved for today**, date/observation count, one row per observed field and a 44 px **Edit check-in** action. The full form no longer stays open.
+- Edit shows Save changes/Cancel and an inline status for editing, unsaved, saving and failed states. Save is disabled/`aria-busy` while in flight, so a double click creates one record; a failed save keeps the exact draft and re-enables Save.
+- Home shows `✓ Done today` for any observation, including sleep-only, and a rest-day **Review wellness check-in** action. The completed state survives reload and offline reload. C2 validation, missing-versus-zero and recovery calculations are unchanged.
+- Measured: section 420 → 204 px at 390, 737 → 523 px at 320/200, 649 → 497 px at 390/200; all captured modes zero horizontal overflow; Edit 44 px.
+- Evidence: `npm run verify` 3,658 Node tests; focused `c2-observation`, `home-today`, `recovery-performance`, `recovery-metric`, `touch-target`, `core-ergonomics`, `contrast-audit` and theme guard. Gallery: [W1 wellness completion](screenshots/w1-wellness-checkin/README.md). Exact-head CI is authoritative.
+- Usability walkthrough candidates: Recovery Stats hero says “Primed” with “Limited signal” confidence; Sleep trend copy ignores a self-reported check-in; weigh-in save closes without confirmation; History top-bar wrap remains V11. None require architecture.
+- Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. No signed build, tag or release.
+
 ### Training intelligence design and handoff
 
 The owner accepted the direction and sequence in principle on 7 December 2026

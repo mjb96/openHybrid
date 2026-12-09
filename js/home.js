@@ -32,6 +32,7 @@ import { openMoveDaySheet } from './home/move-day-sheet.js';
 import { showUndo } from './ui/undo-bar.js';
 import { buildVolumeGuideModel, hasExplicitMusclePriorities } from './analytics/volume-guide.js';
 import { moduleEnabled } from './modules.js';
+import { wellnessHasObservation } from './metrics/wellness.js';
 
 let _getState;
 let _getSelectedDay;
@@ -222,10 +223,13 @@ function updateQuickActions(model) {
   }
   const checkBtn = document.getElementById('qaCheckin');
   if (checkBtn) {
-    // The check-in is the one readiness signal the athlete can add today: it
-    // feeds readiness directly and raises its confidence. It shows a done state
-    // so the same row stops asking once the day's entry is in.
-    const done = ((model.ready && model.ready.available) || []).includes('wellness');
+    // The check-in is complete when ANY observation is saved, including an
+    // explicit 0 h sleep. Readiness only counts mood/soreness, so using its
+    // `available` list would leave a sleep-only check-in asking again.
+    const today = todayKey();
+    const done = ((_getState?.()?.wellnessLog) || []).some(
+      (entry) => entry?.date === today && wellnessHasObservation(entry),
+    );
     const sub = document.getElementById('qaCheckinSub');
     if (sub) sub.textContent = done ? '✓ Done today' : 'Sleep · mood · soreness';
     checkBtn.classList.toggle('home-quick-btn--done', done);
@@ -933,5 +937,11 @@ document.addEventListener('click', (e) => {
 
 // A completed export makes the reminder untrue immediately, not on next visit.
 document.addEventListener('app:backup-exported', () => {
+  if (document.getElementById('view-home')?.classList.contains('active')) renderHome();
+});
+
+// A saved check-in changes Home's quick-action done state and, on a rest day,
+// the Today card's action label. Refresh it if Home is the active surface.
+document.addEventListener('app:wellness-saved', () => {
   if (document.getElementById('view-home')?.classList.contains('active')) renderHome();
 });
