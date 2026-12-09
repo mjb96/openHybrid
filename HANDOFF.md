@@ -84,9 +84,9 @@ V1 merged as `d10af3a` (PR [#504](https://github.com/mjb96/openHybrid/pull/504))
 
 **Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top bar still wraps its short title mid-word at 320/200%; that pre-existing issue remains owned by V11, while V9a fixes the Progress/Block Review reflow. Next slice: V9a Progress reflow on `codex/v9a-progress-reflow`.
 
-## V9a Progress reflow — implementation in review · 10 December 2026
+## V9a Progress reflow — delivered 10 December 2026
 
-V9a is implemented on `codex/v9a-progress-reflow` from main `d10af3a`. The V1 delivery closeout is `76305f0`; the V9a implementation commit is recorded on the PR. The PR is **OPEN and not merged**, and this slice is **not deployed**. Owner approval must name the exact review head.
+V9a merged as `0b31c3c` (PR [#505](https://github.com/mjb96/openHybrid/pull/505)) from approved head `0e53afc6ce32e581c007453fade6a55bdbef39b9`; the merged tree `bc93075e6db9402a34475d749799039c3adc6523` matches the approved tree. The initial V9a implementation is `fea5455`; the Linux-font correction is `0e53afc`; the V1 delivery closeout is `76305f0`.
 
 **Baseline reproduced before changing the layout.** At 320 px with 200% root text, the synthetic athlete made `documentElement.scrollWidth` 326 against a 320 px viewport (**6 px** whole-document overflow); the hub's content overflowed its own box by 22 px. Exercise names were squeezed to 17–33 px while carrying 169–319 px of text, and one PR badge sat at x 304–335, outside the viewport. Review → Month had **15 px** internal overflow, 12-week bar labels outside their columns, a two-column stats grid, and a table wrapper at `tabindex="-1"`.
 
@@ -94,7 +94,9 @@ V9a is implemented on `codex/v9a-progress-reflow` from main `d10af3a`. The V1 de
 
 **Evidence.** `npm run verify` passed typecheck, precache, workflow/theme guards, **3,658** Node tests and smoke. `npm run preflight` passed **69/69** browser checks in 579.2 s (two timeout retries: `theme-visibility` and `recovery-performance`, both passed on retry) on the implementation tree; the final Linux-font title/reviews adjustment is covered by the focused `progress-hub` check, a Verdana-width stress probe and exact-head CI. `progress-hub-browser-check` now reproduces the synthetic-athlete 320/200% case and asserts: document/body/hub overflow 0; every exercise name has `scrollWidth <= clientWidth`; every PR badge is inside the viewport; both stacks are `overflow-x: auto`; Review and Block Review overflow 0; the 12-week rail is scoped; stats are one column; the table is `tabindex="0"` with `overflow-x: auto` and a visible 2 px focus ring. The TI3 fixture also asserts page/review/block overflow 0 and table keyboard access at 320/200%. A Verdana-width stress probe reproduced the CI Linux-metric failure: the 2rem single-word title was 297 px against the 288 px hub; after the 1.8rem title/stacked Reviews reflow, hub overflow is 0. `touch-target` measured 2,063 controls with one documented floor; `core-ergonomics` passed AA/44 px/200%; `contrast-audit` measured all five modes with 0 P0/P1/P2; the theme guard passed. Gallery: [V9a Progress reflow](docs/screenshots/v9a-progress-reflow/README.md). Exact-head CI is authoritative.
 
-**Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release. Next: owner approval of the exact V9a head.
+**Closeout.** Exact-head Required verification [48401506266](https://github.com/mjb96/openHybrid/actions/runs/48401506266) passed, including all three browser shards, Android, Web static verification, CodeQL 0 alerts and the Workers preview. Post-merge security `48409290046` passed. Production `openhybrid.app` serves `sw.js` SHA-256 `9a30fb11935595b52a6ab2dbf4c382d51eb8ab566fbf266e1a02f06bd47854cd`, cache `openhybrid-v122-h1c4af308d8c9`; the affected `css/progress.css`, `css/styles.css`, `js/analytics/views/view-exercises.js`, `js/analytics/views/view-weekly-review.js` and `index.html` bytes match the merged tree. The staged root remains 411 files. The final-tree local preflight also passed **69/69** browser checks in 698.9 s (three timeout retries, all passed on retry). This closes the TI3 7 px whole-page 320/200% finding; the History top-bar wrap remains V11. No signed build, tag or release.
+
+**Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release.
 
 ## Design review addendum
 
@@ -275,10 +277,12 @@ passed 67/67 in 556.8 s with one successful retry. Exact-head CI run
 `openhybrid-v122-h96ebbf4edb3b`; security run `47894483492` passed. No signed
 Android build, tag or GitHub Release was created.
 
-**Residual:** the 320px/200% text audit found a 7px whole-page horizontal
-overflow from page chrome outside Block Review. The Block Review host and its
-descendants have no offender and their scoped assertion passes. The whole-page
-audit is assigned to Cycle 3; whole-page overflow is **not** claimed resolved.
+**Residual (closed by V9a, `0b31c3c`):** the 320px/200% text audit found a
+7px whole-page horizontal overflow from page chrome outside Block Review. V9a
+removed it: the synthetic-athlete 320/200% case now reports document/body/hub
+overflow 0, the Progress and Review assertions cover the whole page, and the
+scoped chart rails contain their visually hidden labels. The History top-bar
+mid-word wrap remains separately owned by V11.
 
 ### TI4 implementation — delivered
 
