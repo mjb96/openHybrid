@@ -96,6 +96,9 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   // rep target. The review corrections add stale-context, persistence-failure,
   // malformed-history and custom-rollback scenarios. Measured 33.0 s locally.
   { script: 'scripts/c1-performed-identity-browser-check.mjs', seconds: 36.0 },
+  // C2 observation ownership: blank new weigh-ins, explicit use-last, dated
+  // drafts, no today fallback, canonical kg, and missing-vs-zero wellness.
+  { script: 'scripts/c2-observation-browser-check.mjs', seconds: 24.0 },
   { script: 'scripts/tap-audit-browser-check.mjs', seconds: 45.7 },
   // New check, measured locally (36.4 s); refresh the weight after its first CI run.
   { script: 'scripts/navigation-origins-browser-check.mjs', seconds: 36.4 },

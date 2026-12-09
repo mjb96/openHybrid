@@ -68,7 +68,7 @@ import { backdatedNoon } from './workout/backdated-session.js';
 import { renderBlockReview } from './analytics/views/view-block-review.js';
 import { openRecordsSheet } from './analytics/records-sheet.js';
 import { showMeasurementTrend } from './analytics/views/view-bodyweight.js';
-import { initBodyweightSheet, openBodyweightSheet, closeBodyweightSheet, stepBodyweight, saveBodyweightSheet, deleteBodyweightEntry } from './bodyweight-sheet.js';
+import { initBodyweightSheet, openBodyweightSheet, closeBodyweightSheet, stepBodyweight, useLastBodyweight, saveBodyweightSheet, deleteBodyweightEntry } from './bodyweight-sheet.js';
 import {
   initMeasurementsSheet, openMeasurementsSheet, closeMeasurementsSheet, saveMeasurementsSheet,
   deleteMeasurementEntry, setMeasurementUnit,
@@ -2236,6 +2236,7 @@ else if (action === 'export-bodyweight-csv') triggerBodyweightCSVExport();
   else if (action === 'open-bw-sheet') openBodyweightSheet();
   else if (action === 'close-bw-sheet') closeBodyweightSheet();
   else if (action === 'bw-step') stepBodyweight(target.getAttribute('data-delta'));
+  else if (action === 'bw-use-last') useLastBodyweight();
   else if (action === 'save-bw-sheet') saveBodyweightSheet();
   else if (action === 'edit-bw-row') openBodyweightSheet(target.getAttribute('data-date') || undefined);
   else if (action === 'delete-bw-row') deleteBodyweightEntry(target.getAttribute('data-date') || '');

@@ -10,15 +10,19 @@
 // it, so an empty period is a true "no check-ins", never a misleading zero.
 // =============================================================================
 import { localDayKey, todayKey } from '../dates.js';
+import { wellnessValuePresent } from '../metrics/wellness.js';
 import { buildPeriodTotals, PERIOD_RANGES } from './period-totals.js';
 
 export const RECOVERY_PERFORMANCE_RANGES = PERIOD_RANGES;
 
-export const RECOVERY_PERFORMANCE_METRICS = Object.freeze([
-  { id: 'sleep', label: 'Sleep', field: 'sleep', inverse: false },
-  { id: 'mood', label: 'Mood', field: 'mood', inverse: false },
-  { id: 'soreness', label: 'Soreness', field: 'soreness', inverse: true },
-]);
+export const RECOVERY_PERFORMANCE_METRICS = Object.freeze(
+  /** @type {ReadonlyArray<{ id: 'sleep'|'mood'|'soreness', label: string,
+   *   field: 'sleep'|'mood'|'soreness', inverse: boolean }>} */ ([
+    { id: 'sleep', label: 'Sleep', field: 'sleep', inverse: false },
+    { id: 'mood', label: 'Mood', field: 'mood', inverse: false },
+    { id: 'soreness', label: 'Soreness', field: 'soreness', inverse: true },
+  ]),
+);
 
 function metricDef(id) {
   return RECOVERY_PERFORMANCE_METRICS.find((item) => item.id === id) || RECOVERY_PERFORMANCE_METRICS[0];
@@ -50,13 +54,17 @@ export function buildRecoveryPerformance(state, options = {}) {
   let future = 0;
   for (const entry of log) {
     const date = localDayKey(entry?.date);
-    const value = Number(entry?.[def.field]) || 0;
-    if (value <= 0) continue;            // this metric was not recorded that day
+    if (!wellnessValuePresent(entry, def.field)) continue; // absent != explicit zero
     if (!date) { undated++; continue; }
     if (date > today) { future++; continue; }
     if (seen.has(date)) continue;        // one check-in per day owns the date
     seen.add(date);
-    eligible.push({ localDate: date, sleep: Number(entry.sleep) || 0, mood: Number(entry.mood) || 0, soreness: Number(entry.soreness) || 0 });
+    eligible.push({
+      localDate: date,
+      sleep: wellnessValuePresent(entry, 'sleep') ? Number(entry.sleep) : 0,
+      mood: wellnessValuePresent(entry, 'mood') ? Number(entry.mood) : 0,
+      soreness: wellnessValuePresent(entry, 'soreness') ? Number(entry.soreness) : 0,
+    });
   }
 
   const core = buildPeriodTotals({

@@ -32,11 +32,11 @@ Automatic folder status comes from the native `getStatus` result: configured, la
 
 Evidence: `npm run verify` 3,613 Node tests; focused `backup-import`, `settings-components`, `settings-scroll`, `settings-interaction` and `settings-nav` browser checks passed; exact-head Required verification `48058561756` and security `48058561814` passed; post-merge security `48131660948` passed. Production serves `sw.js` cache `openhybrid-v122-hee122150f168`; affected modules and worker match `b967e66`; staged root 409 files. [Gallery](docs/screenshots/v4a-backup-truth/README.md). No signed build, tag or release.
 
-**Residual and device gates:** the single activity timestamp is not a verified-save/download history; that needs a separate storage decision. Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. Next bounded slice: **C1 Performed-set identity** (implementation PR in review, not merged).
+**Residual and device gates:** the single activity timestamp is not a verified-save/download history; that needs a separate storage decision. Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. C1 Performed-set identity is delivered; next bounded slice: **C2 Observation before measurement**.
 
-## C1 Performed-set identity — implementation in review · 9 December 2026
+## C1 Performed-set identity — delivered 9 December 2026
 
-C1 is implemented on `codex/c1-performed-identity` from merged main `b967e66`. The original implementation commit is `4fccda4`; the four review corrections are `c81dde7`; the final hold-duration correction is `1786330`; the V4a closeout is the separate docs commit `bf4d465`. The PR is **OPEN and not merged**, and this slice is **not deployed**. Owner approval must name the final review head.
+C1 merged as `c7d16d4` (PR [#502](https://github.com/mjb96/openHybrid/pull/502)) from approved head `b81cfc7`; the merged tree `e69f5c500077b5b645e65a2b6ec78a1b8829c445` matches the approved tree. The original implementation was `4fccda4`, the four review corrections `c81dde7`, and the final hold-duration correction `1786330`. The V4a closeout is `bf4d465`.
 
 **Baseline reproduced before changing the boundary.** The old `applyExerciseSwap` re-keyed the entire set array, so completed barbell sets moved under the replacement exercise. The old previous-value writer assigned weight before checking the set shape: a browser probe seeded a reps history `20×10` and a current time-shaped row; `Use previous values` wrote `w:"20"` onto the time row while leaving its seconds blank.
 
@@ -48,7 +48,25 @@ C1 is implemented on `codex/c1-performed-identity` from merged main `b967e66`. T
 
 **Evidence.** `npm run verify` passed **3,646** Node tests plus typecheck, precache, workflow/theme guards and smoke. Focused real-Chromium checks passed: `c1-performed-identity` (performed identity, Cancel zero writes, stale tick/context/source edit, reload, carry shape, failed previous-value save, malformed history, formatted-duration persistence, custom rollback, unsafe name, 320/200%), `tap-audit` (7/7 budgets), `touch-target`, `exercise-picker`, `modal-accessibility`, `workout-history`, `ux-active-workout`, `active-program-edit`, `set-row` and `finish-review`. The full local browser suite was started before the final edits; focused checks were rerun at the final tree, and exact-head CI remains authoritative. Gallery: [C1 performed identity](docs/screenshots/c1-performed-identity/README.md).
 
-**Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The local browser suite and exact-head Required verification/CodeQL are recorded on the PR; do not merge a pending or failed head. No signed build, tag or release.
+**Closeout.** Exact-head Required verification `48168899928`, security `48168899904` and post-merge security `48170537421` passed. Production serves `sw.js` cache `openhybrid-v122-hc3338b50f46d`; affected modules and worker match `c7d16d4`; the staged root is 410 files with `js/workout/previous-values.js`. [Gallery](docs/screenshots/c1-performed-identity/README.md).
+
+**Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. No signed build, tag or release. Next slice: **C2 Observation before measurement**, implemented on `codex/c2-observation` from `c7d16d4` in a separate review PR.
+
+## C2 Observation before measurement — implementation in review · 9 December 2026
+
+C2 is implemented on `codex/c2-observation` from updated main `c7d16d4`. The implementation commit is `7e89e14`; the review corrections are `d683813`; this handoff closeout is the final review head. The PR is **OPEN and not merged**, and this slice is **not deployed**. Owner approval must name the final review head.
+
+**Baseline reproduced before implementation.** A new weigh-in sheet opened at the latest 85.9 kg even with no record for the chosen date, and had no separate goal/last context. Setting the date field empty and pressing Save silently wrote that value as today. An untouched wellness form wrote `{sleep:0,mood:0,soreness:0}`, so missing and explicit zero were indistinguishable.
+
+**Delivered.** A new weigh-in date starts blank; an existing date opens its own value with **Save changes**. Last recorded and Goal are separate read-only context and never prefill the field; **Use last value** is an explicit action. Date changes load that date or a blank field and keep typed values per date; invalid/future dates revert or refuse without becoming today. Storage remains canonical kilograms. A failed bodyweight save/delete keeps the sheet/draft and reports it.
+
+Wellness uses `js/metrics/wellness.js`: unanswered fields are omitted, an explicit 0 h sleep carries `sleepObserved: true`, and at least one real observation is required. Readers, export/import and merge preserve the marker; a legacy unmarked `sleep: 0` stays missing, while a legacy positive sleep remains real. Older records are left as stored. A failed wellness save restores the prior record and keeps the form draft with a truthful error. The form re-renders the mounted Recovery Stats surface after success. No schema version bump, metric-owner change, C6, V5a or Recovery redesign.
+
+**Review corrections (`d683813`).** Wellness presence now validates the raw value before numeric conversion: numbers and canonical decimal/integer strings are accepted, while null, blank strings, booleans, arrays, objects, exponent/hex forms and malformed values are rejected. Imported numeric-string ratings (`"4"`, `"4.0"`) render as pressed and survive editing another field; readiness and fasting readers use the same strict owner. Recent-row **Edit** and reopening an already-active sheet now use the same draft-safe transition as the date picker, so a typed value under another date is restored exactly. Unit and real-browser regressions cover malformed imported records reaching readers, numeric-string ratings and per-date draft restoration.
+
+**Evidence.** `npm run verify` passed **3,658** Node tests plus typecheck, precache, workflow/theme guards and smoke. Focused Chromium checks passed: `c2-observation` (blank start, context, Use last, recent Edit/reopen drafts, invalid/future save refusal, canonical kg, imperial round trip, explicit zero, invalid sleep, numeric-string ratings, save failures, 320/200%), `bodyweight`, `weight-unit`, `progress-hub`, `recovery-performance`, `recovery-metric` and `touch-target`. Gallery: [C2 observation](docs/screenshots/c2-observation/README.md). Exact-head Required verification/CodeQL and the full local browser result are recorded on the PR; exact-head CI is authoritative.
+
+**Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. No signed build, tag or release. Next: owner approval of the exact C2 head; do not merge without it.
 
 ## Design review addendum
 

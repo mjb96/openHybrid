@@ -1,16 +1,17 @@
 // =============================================================================
 // WEIGH-IN SHEET (js/bodyweight-sheet.js)
 //
-// A weigh-in is a number the athlete already knows. The old inline form asked
-// them to type it (and the date) every time; openGym's sheet opens at the last
-// weight with ±0.1 / ±0.5 / ±1 steppers, remembers today's entry, and keeps the
-// recent readings one tap away. This module owns that sheet; the Progress view
-// owns the graph.
+// A weigh-in is an observation the athlete actually made. A NEW date starts
+// blank; an existing date opens its own value for editing. Last recorded and
+// Goal are separate read-only context, and Use last value is an explicit action
+// — neither context pre-fills the field. The sheet keeps recent readings and
+// per-date typed drafts one tap away. This module owns that sheet; the Progress
+// view owns the graph.
 // =============================================================================
 import { appState, saveStateToLocalStorage } from './state.js';
 import { openManagedModal, closeManagedModal } from './ui/modal-stack.js';
 import { confirmModal } from './ui/confirm-modal.js';
-import { formatDayMonth, localDayKey, todayKey } from './dates.js';
+import { formatDayMonth, formatDayMonthShort, localDayKey, todayKey } from './dates.js';
 import { showToast } from './toast.js';
 import { MAX_BODYWEIGHT_KG, normalizeWeighIns, upsertWeighIn } from './metrics/bodyweight.js';
 import {
@@ -22,10 +23,18 @@ import {
 const MAX_WEIGHT = MAX_BODYWEIGHT_KG;
 
 let _render = () => {};
+let _currentDate = null;
+/** Unsaved typed values, keyed by local date, so a date change never discards them. */
+const _drafts = new Map();
+let _saving = false;
+let _listenersBound = false;
 
 /** @param {() => void} render */
 export function initBodyweightSheet(render) {
   _render = typeof render === 'function' ? render : () => {};
+  if (_listenersBound) return;
+  _listenersBound = true;
+  document.getElementById('bwSheetDate')?.addEventListener('change', _onDateChange);
 }
 
 function unit() {
@@ -41,42 +50,141 @@ function entries() {
   return normalizeWeighIns(appState.bodyWeightLog).sort((a, b) => b.date.localeCompare(a.date));
 }
 
+function goalWeight() {
+  const value = Number(appState.settings?.targetWeight);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** Paint the read-only last-record and goal context. */
+function paintContext(latest) {
+  const last = document.getElementById('bwSheetLast');
+  const goal = document.getElementById('bwSheetGoal');
+  const useLast = /** @type {HTMLButtonElement|null} */ (document.getElementById('bwSheetUseLast'));
+  if (last) {
+    last.textContent = latest
+      ? `${displayWeightString(latest.weight, unit(), { decimals: 1 })} ${unit()} · ${formatDayMonthShort(latest.date)}`
+      : 'No weigh-ins yet';
+  }
+  const target = goalWeight();
+  if (goal) {
+    goal.textContent = target == null
+      ? 'Not set'
+      : `${displayWeightString(target, unit(), { decimals: 1 })} ${unit()}`;
+  }
+  if (useLast) useLast.hidden = !latest;
+}
+
+function paintMode(existing) {
+  const title = document.getElementById('bwSheetTitle');
+  if (title) title.textContent = existing ? 'Edit weigh-in' : 'Log body weight';
+  const save = document.querySelector('[data-action="save-bw-sheet"]');
+  if (save) save.textContent = existing ? 'Save changes' : 'Log weight';
+}
+
 /**
- * Open the sheet on a date, prefilled with that day's weight or the latest one.
+ * Open the sheet on a date. An existing date opens its own value; a new date
+ * starts blank. Last recorded and Goal are read-only context, never a prefill.
  * @param {string} [date]
  */
 export function openBodyweightSheet(date) {
   const sheet = document.getElementById('bwSheet');
   const backdrop = document.getElementById('bwSheetBackdrop');
   if (!sheet) return;
+  const explicitDate = String(date || '').trim();
+  if (explicitDate && !validDate(explicitDate)) {
+    showToast('Choose a valid weigh-in date', true);
+    return;
+  }
+  if (explicitDate && explicitDate > todayKey()) {
+    showToast('Choose today or an earlier date', true);
+    return;
+  }
+  const chosen = explicitDate || todayKey();
+  // The sheet is a draft workspace: reopening it or using a recent Edit while
+  // active must use the same draft-safe transition as the date picker, never
+  // clear unsaved per-date values.
+  if (sheet.classList.contains('active') && _currentDate) {
+    _switchToDate(chosen);
+    return;
+  }
+  _drafts.clear();
+  _currentDate = chosen;
   const entriesNewest = entries();
-  const chosen = validDate(date) ? date : todayKey();
   const existing = entriesNewest.find((entry) => entry.date === chosen);
-  const latest = entriesNewest[0];
-  // A fresh athlete has NO body weight: pre-filling 70 kg put a fabricated
-  // number one tap from being saved. The sheet opens blank and asks them to type.
-  const weight = existing?.weight ?? latest?.weight ?? appState.settings?.targetWeight ?? null;
+  const latest = entriesNewest[0] || null;
 
   const dateInput = /** @type {HTMLInputElement|null} */ (document.getElementById('bwSheetDate'));
   if (dateInput) { dateInput.value = chosen; dateInput.max = todayKey(); }
   const weightInput = /** @type {HTMLInputElement|null} */ (document.getElementById('bwSheetWeight'));
   if (weightInput) {
-    weightInput.value = weight == null ? '' : displayWeightString(weight, unit(), { decimals: 1 });
-    weightInput.placeholder = unit() === 'lbs' ? 'e.g. 180' : 'e.g. 80';
+    weightInput.value = existing
+      ? displayWeightString(existing.weight, unit(), { decimals: 1 })
+      : '';
+    weightInput.placeholder = unit() === 'lbs' ? '180' : '80';
   }
   const unitLabel = document.getElementById('bwSheetUnit');
   if (unitLabel) unitLabel.textContent = unit();
-  const title = document.getElementById('bwSheetTitle');
-  if (title) title.textContent = existing ? 'Edit weigh-in' : 'Log body weight';
+  paintContext(latest);
+  paintMode(existing);
 
   renderRecent(entriesNewest.filter((entry) => entry.date !== chosen).slice(0, 4));
   sheet.classList.add('active');
   backdrop?.classList.add('active');
   // Focus the close button, NOT the weight input. Autofocusing a number field
   // raised the mobile keyboard the moment the sheet opened, covering the
-  // steppers and the recent list — the athlete is usually adjusting the
-  // prefilled value with ±0.1/±0.5/±1, not typing. The input stays one tap away.
+  // steppers and the recent list — the athlete chooses a value explicitly.
   openManagedModal(sheet, { initialFocus: '.sheet-close-btn' });
+}
+
+/**
+ * One draft-safe transition for the date picker, recent Edit and an already
+ * active sheet. The current typed value is retained under its own date before
+ * the target date's draft/record/blank value is loaded.
+ */
+function _switchToDate(next) {
+  const dateInput = /** @type {HTMLInputElement|null} */ (document.getElementById('bwSheetDate'));
+  const weightInput = /** @type {HTMLInputElement|null} */ (document.getElementById('bwSheetWeight'));
+  if (!validDate(next) || next > todayKey()) {
+    showToast('Choose today or an earlier date', true);
+    return false;
+  }
+  if (next === _currentDate) return true;
+
+  if (_currentDate) _drafts.set(_currentDate, weightInput?.value ?? '');
+  _currentDate = next;
+  const entriesNewest = entries();
+  const existing = entriesNewest.find((entry) => entry.date === next);
+  const latest = entriesNewest[0] || null;
+  const draft = _drafts.get(next);
+  if (dateInput) dateInput.value = next;
+  if (weightInput) {
+    weightInput.value = draft != null
+      ? draft
+      : existing ? displayWeightString(existing.weight, unit(), { decimals: 1 }) : '';
+  }
+  paintContext(latest);
+  paintMode(existing);
+  renderRecent(entriesNewest.filter((entry) => entry.date !== next).slice(0, 4));
+  return true;
+}
+
+function _onDateChange() {
+  const dateInput = /** @type {HTMLInputElement|null} */ (document.getElementById('bwSheetDate'));
+  const next = String(dateInput?.value || '');
+  if (!_switchToDate(next) && dateInput) {
+    dateInput.value = _currentDate || todayKey();
+  }
+}
+
+/** Explicit athlete action: copy the last recorded value into the editable field. */
+export function useLastBodyweight() {
+  const latest = entries()[0] || null;
+  if (!latest) return false;
+  const input = /** @type {HTMLInputElement|null} */ (document.getElementById('bwSheetWeight'));
+  if (!input) return false;
+  input.value = displayWeightString(latest.weight, unit(), { decimals: 1 });
+  input.focus();
+  return true;
 }
 
 /** @param {Array<{date:string, weight:number}>} recent */
@@ -122,6 +230,8 @@ function renderRecent(recent) {
 }
 
 export function closeBodyweightSheet() {
+  _drafts.clear();
+  _currentDate = null;
   const sheet = document.getElementById('bwSheet');
   document.getElementById('bwSheetBackdrop')?.classList.remove('active');
   sheet?.classList.remove('active');
@@ -143,10 +253,19 @@ export function stepBodyweight(delta) {
   input.value = next.toFixed(1);
 }
 
-export function saveBodyweightSheet() {
+export async function saveBodyweightSheet() {
+  if (_saving) return;
   const dateInput = /** @type {HTMLInputElement|null} */ (document.getElementById('bwSheetDate'));
   const weightInput = /** @type {HTMLInputElement|null} */ (document.getElementById('bwSheetWeight'));
-  const date = validDate(dateInput?.value) ? dateInput.value : todayKey();
+  const date = String(dateInput?.value || '');
+  if (!validDate(date)) {
+    showToast('Choose a valid date', true);
+    return;
+  }
+  if (date > todayKey()) {
+    showToast('Choose today or an earlier date', true);
+    return;
+  }
   const entered = parseFloat(weightInput?.value || '');
   // Same bound the Measures entry uses, expressed in the unit being typed: one
   // mistyped 9999 permanently rescales every chart, mean and rate.
@@ -157,13 +276,28 @@ export function saveBodyweightSheet() {
   }
   // The input is the athlete's unit; storage is canonical kilograms.
   const weight = toCanonicalWeight(entered, unit());
-  if (date > todayKey()) {
-    showToast('Choose today or an earlier date');
+  if (!Number.isFinite(weight) || weight <= 0) {
+    showToast('Enter a valid weight', true);
     return;
   }
+  const prior = Array.isArray(appState.bodyWeightLog)
+    ? appState.bodyWeightLog.map((row) => ({ ...row }))
+    : null;
   if (!Array.isArray(appState.bodyWeightLog)) appState.bodyWeightLog = [];
   appState.bodyWeightLog = upsertWeighIn(appState.bodyWeightLog, date, weight);
-  saveStateToLocalStorage(true);
+
+  _saving = true;
+  let saved = false;
+  try { saved = await saveStateToLocalStorage(true); }
+  catch (error) { console.warn('Weigh-in save failed:', error); }
+  finally { _saving = false; }
+  if (saved === false) {
+    if (prior) appState.bodyWeightLog = prior;
+    else delete appState.bodyWeightLog;
+    // Keep the sheet and typed draft open; the next attempt can succeed.
+    showToast('Weigh-in not saved on this device yet. Try again.', true);
+    return;
+  }
   closeBodyweightSheet();
   _render();
 }
@@ -179,8 +313,18 @@ export async function deleteBodyweightEntry(date) {
     danger: true,
   });
   if (!confirmed) return;
+  const prior = Array.isArray(appState.bodyWeightLog)
+    ? appState.bodyWeightLog.map((row) => ({ ...row }))
+    : null;
   appState.bodyWeightLog = (appState.bodyWeightLog || []).filter((row) => row?.date !== date);
-  saveStateToLocalStorage(true);
+  let saved = false;
+  try { saved = await saveStateToLocalStorage(true); }
+  catch (error) { console.warn('Weigh-in delete failed:', error); }
+  if (saved === false) {
+    if (prior) appState.bodyWeightLog = prior;
+    showToast('Weigh-in was not deleted on this device. Try again.', true);
+    return;
+  }
   closeBodyweightSheet();
   _render();
 }

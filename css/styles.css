@@ -11465,6 +11465,22 @@ html[data-hybrid="off"] [data-hybrid] {
 /* Weigh-in sheet — prefilled, stepper-first, no repeated typing. */
 .bw-log-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .bw-log-hint { color: var(--text-muted); font-size: .72rem; }
+.bw-sheet-context {
+  display: grid; gap: 0; margin: 0 0 8px;
+  border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);
+}
+.bw-sheet-context__row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 44px;
+  padding: 4px 0; border-bottom: 1px solid var(--border-subtle);
+}
+.bw-sheet-context__row:last-child { border-bottom: 0; }
+.bw-sheet-context__label { color: var(--text-muted); font-size: .72rem; font-weight: 750; flex: 0 0 auto; }
+.bw-sheet-context__value { color: var(--text-primary); font-size: .82rem; font-weight: 700; margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+.bw-sheet-use-last {
+  min-height: 44px; min-width: 44px; padding: 0 2px; border: 0; background: transparent;
+  color: var(--accent-text); font-size: .72rem; font-weight: 800;
+}
+.bw-sheet-use-last[hidden] { display: none; }
 .bw-sheet-step {
   display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; gap: 10px; align-items: stretch;
   margin: 6px 0 8px;
@@ -11481,7 +11497,7 @@ html[data-hybrid="off"] [data-hybrid] {
 }
 .bw-sheet-read input {
   width: 100%; min-width: 0; border: 0; background: transparent; color: var(--text-primary);
-  font-size: 2rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums;
+  font-size: min(2rem, 8vw); font-weight: 800; text-align: center; font-variant-numeric: tabular-nums;
   outline: none; appearance: textfield; -moz-appearance: textfield;
 }
 .bw-sheet-read input::-webkit-outer-spin-button,
@@ -11495,10 +11511,14 @@ html[data-hybrid="off"] [data-hybrid] {
 .bw-sheet-recent { margin-top: 8px; }
 .bw-sheet-recent-title { color: var(--text-muted); font-size: .7rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; margin: 10px 0 4px; }
 .bw-sheet-recent-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  min-height: 44px; border-bottom: 1px solid var(--border-subtle); font-size: .78rem;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px;
+  min-height: 44px; padding: 2px 0; border-bottom: 1px solid var(--border-subtle); font-size: .78rem;
 }
 .bw-sheet-recent-row:last-child { border-bottom: none; }
+.bw-sheet-recent-row > span:last-child {
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px 6px;
+  margin-left: auto; min-width: 0;
+}
 .bw-sheet-recent-row strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .bw-sheet-recent-row button {
   min-height: 44px; min-width: 44px; border: 0; background: transparent;

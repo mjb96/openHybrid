@@ -1962,6 +1962,17 @@
       <h3 id="bwSheetTitle" class="bottom-sheet-title">Log body weight</h3>
       <button class="sheet-close-btn" data-action="close-bw-sheet" aria-label="Close">✕</button>
     </div>
+    <div class="bw-sheet-context">
+      <div class="bw-sheet-context__row">
+        <span class="bw-sheet-context__label">Last recorded</span>
+        <span class="bw-sheet-context__value" id="bwSheetLast">No weigh-ins yet</span>
+        <button type="button" class="bw-sheet-use-last" id="bwSheetUseLast" data-action="bw-use-last" hidden>Use last value</button>
+      </div>
+      <div class="bw-sheet-context__row">
+        <span class="bw-sheet-context__label">Goal</span>
+        <span class="bw-sheet-context__value" id="bwSheetGoal">Not set</span>
+      </div>
+    </div>
     <div class="bw-sheet-step">
       <button type="button" class="bw-sheet-pm" data-action="bw-step" data-delta="-0.1" aria-label="Decrease by 0.1">−</button>
       <label class="bw-sheet-read">

@@ -18,13 +18,24 @@ test('7D Recovery averages the metric and reports check-in count', () => {
 
 test('a metric is only counted on days it was actually recorded', () => {
   const state = { wellnessLog: [
-    entry('2026-07-20', 8, 0, 0),   // only sleep logged
-    entry('2026-07-21', 0, 4, 0),   // only mood logged
+    { date: '2026-07-20', sleep: 8 },   // only sleep logged
+    { date: '2026-07-21', mood: 4 },    // only mood logged
   ] };
   const sleep = buildRecoveryPerformance(state, { today: '2026-07-23', range: '7d', metric: 'sleep' });
   const mood = buildRecoveryPerformance(state, { today: '2026-07-23', range: '7d', metric: 'mood' });
   assert.equal(sleep.recordCount, 1, 'only the day with a sleep value counts for sleep');
   assert.equal(mood.recordCount, 1, 'only the day with a mood value counts for mood');
+});
+
+test('explicit zero sleep is an observation; an absent field is not', () => {
+  const state = { wellnessLog: [
+    { date: '2026-07-20', sleep: 0, sleepObserved: true },
+    { date: '2026-07-21', mood: 4 },
+  ] };
+  const sleep = buildRecoveryPerformance(state, { today: '2026-07-23', range: '7d', metric: 'sleep' });
+  assert.equal(sleep.recordCount, 1, 'zero-hour sleep counts');
+  assert.equal(sleep.total, 0, 'the average keeps the explicit zero');
+  assert.equal(sleep.formattedTotal, '0.0 h');
 });
 
 test('soreness is inverse: a decrease is favourable', () => {

@@ -15,6 +15,10 @@
 import { renderRpeChart } from '../charts.js';
 import { saveStateToLocalStorage } from '../../state.js';
 import { escapeHtml } from '../../util.js';
+import { showToast } from '../../toast.js';
+import {
+  wellnessEntryFromInput, wellnessHasObservation, wellnessRatingValue, wellnessValuePresent,
+} from '../../metrics/wellness.js';
 import {
   renderSleepTrendChart,
   renderHRVTrendChart,
@@ -549,6 +553,12 @@ function _renderWellnessForm(formParent, getState, getDays, data) {
   const appState = getState();
   const today = todayKey();
   const existing = (appState.wellnessLog || []).find((entry) => entry.date === today) || {};
+  const hasExisting = wellnessHasObservation(existing);
+  const existingSleep = wellnessValuePresent(existing, 'sleep') ? existing.sleep : '';
+  // Imported ratings can be numeric strings; normalise them before comparing
+  // with the 1–5 buttons so editing another field cannot silently drop them.
+  const existingMood = wellnessRatingValue(existing.mood);
+  const existingSoreness = wellnessRatingValue(existing.soreness);
 
   const ratingBtns = (name, current, max) => Array.from({ length: max }, (_, index) => {
     const value = index + 1;
@@ -559,21 +569,22 @@ function _renderWellnessForm(formParent, getState, getDays, data) {
   formEl.innerHTML = `
     <h2 class="section-header">Daily wellness check-in</h2>
     <article class="rec-card rec-wellness">
+      <p class="rec-wellness__hint">Record only what you observed. Leave anything else blank; 0 hours of sleep is a real entry.</p>
       <label class="rec-field">
         <span class="rec-field__label">Sleep last night (hours)</span>
         <input id="wellnessSleepInput" class="rec-input" type="number" min="0" max="12" step="0.5"
-          value="${escapeHtml(existing.sleep ?? '')}" placeholder="e.g. 7.5" inputmode="decimal" />
+          value="${escapeHtml(existingSleep)}" placeholder="e.g. 7.5" inputmode="decimal" />
       </label>
       <div class="rec-field">
         <span class="rec-field__label" id="wellnessMoodLabel">Mood (1 = low, 5 = great)</span>
-        <div class="rec-rating" id="wellnessMoodBtns" role="group" aria-labelledby="wellnessMoodLabel">${ratingBtns('mood', existing.mood, 5)}</div>
+        <div class="rec-rating" id="wellnessMoodBtns" role="group" aria-labelledby="wellnessMoodLabel">${ratingBtns('mood', existingMood, 5)}</div>
       </div>
       <div class="rec-field">
         <span class="rec-field__label" id="wellnessSorenessLabel">Muscle soreness (1 = none, 5 = very sore)</span>
-        <div class="rec-rating" id="wellnessSorenessBtns" role="group" aria-labelledby="wellnessSorenessLabel">${ratingBtns('soreness', existing.soreness, 5)}</div>
+        <div class="rec-rating" id="wellnessSorenessBtns" role="group" aria-labelledby="wellnessSorenessLabel">${ratingBtns('soreness', existingSoreness, 5)}</div>
       </div>
-      <button id="wellnessSaveBtn" class="btn-action-block btn-blue rec-save" type="button">Save check-in</button>
-      ${existing.sleep || existing.mood || existing.soreness ? '<p class="rec-done" role="status">✓ Check-in saved for today</p>' : ''}
+      <button id="wellnessSaveBtn" class="btn-action-block btn-blue rec-save" type="button">${hasExisting ? 'Save changes' : 'Save check-in'}</button>
+      ${hasExisting ? '<p class="rec-done" role="status">✓ Check-in saved for today</p>' : ''}
     </article>`;
 
   formEl.querySelectorAll('[data-wellness]').forEach((btn) => {
@@ -585,17 +596,41 @@ function _renderWellnessForm(formParent, getState, getDays, data) {
     });
   });
 
-  qs('wellnessSaveBtn')?.addEventListener('click', () => {
+  qs('wellnessSaveBtn')?.addEventListener('click', async () => {
     const state = getState();
-    const sleepVal = parseFloat(qs('wellnessSleepInput')?.value) || 0;
-    const moodVal = parseInt(formEl.querySelector('[data-wellness="mood"][aria-pressed="true"]')?.dataset.val || existing.mood || 0, 10);
-    const soreVal = parseInt(formEl.querySelector('[data-wellness="soreness"][aria-pressed="true"]')?.dataset.val || existing.soreness || 0, 10);
+    const rawSleep = String(qs('wellnessSleepInput')?.value ?? '').trim();
+    const selectedMood = formEl.querySelector('[data-wellness="mood"][aria-pressed="true"]')?.dataset.val;
+    const selectedSoreness = formEl.querySelector('[data-wellness="soreness"][aria-pressed="true"]')?.dataset.val;
+    const built = wellnessEntryFromInput({
+      date: today,
+      sleep: rawSleep === '' ? null : rawSleep,
+      mood: selectedMood ?? null,
+      soreness: selectedSoreness ?? null,
+    });
+    if (!built.ok) {
+      const message = built.reason === 'sleep' ? 'Enter sleep between 0 and 12 hours.'
+        : built.reason === 'empty' ? 'Record at least one observation before saving.'
+          : 'That check-in value is not valid.';
+      showToast(message, true);
+      return;
+    }
+
+    const prior = Array.isArray(state.wellnessLog) ? [...state.wellnessLog] : [];
     if (!state.wellnessLog) state.wellnessLog = [];
     const idx = state.wellnessLog.findIndex((entry) => entry.date === today);
-    const entry = { date: today, sleep: sleepVal, mood: moodVal, soreness: soreVal };
-    if (idx >= 0) state.wellnessLog[idx] = entry;
-    else state.wellnessLog.push(entry);
-    saveStateToLocalStorage(true);
-    renderRecoveryScoreDetail(data, getState, getDays);
+    if (idx >= 0) state.wellnessLog[idx] = built.entry;
+    else state.wellnessLog.push(built.entry);
+
+    let saved = false;
+    try { saved = await saveStateToLocalStorage(true); } catch (error) { console.warn('Wellness save failed:', error); }
+    if (saved === false) {
+      state.wellnessLog = prior;
+      showToast('Check-in not saved on this device yet. Try again.', true);
+      return;
+    }
+    // Re-render the mounted Recovery surface (Stats owns the form). Calling the
+    // detail renderer with its default id updated a different section.
+    renderRecoveryLoad(data, getState, getDays);
+    requestAnimationFrame(() => document.getElementById('wellnessSaveBtn')?.focus());
   });
 }

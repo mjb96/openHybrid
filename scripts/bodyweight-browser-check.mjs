@@ -160,7 +160,7 @@ try {
     };
   });
   ok(bwCard.rowHeight >= 44, `the card row is ${Math.round(bwCard.rowHeight)}px, at least 44px`);
-  ok(bwCard.action === 'open-bw-sheet' && bwCard.sheetOpeners === 1, 'one row opens the prefilled weigh-in sheet');
+  ok(bwCard.action === 'open-bw-sheet' && bwCard.sheetOpeners === 1, 'one row opens the weigh-in sheet');
   ok(bwCard.nestedButtons === 0, 'the row contains no nested button');
   const homeChart = await page.locator('#homeBodyweightCard .home-bw__spark').innerHTML();
   ok((homeChart.match(/<circle /g) || []).length >= 8, 'the Home chart plots every weigh-in, not just a trend line');
@@ -171,7 +171,18 @@ try {
   ok(/85\.9 kg/.test(await page.locator('#homeBodyweightCard').innerText()), 'Home shows the latest weigh-in');
   await page.click('#homeBodyweightCard [data-action="open-bw-sheet"]');
   await page.waitForSelector('#bwSheet.active');
-  ok((await page.locator('#bwSheetWeight').inputValue()) === '85.9', 'Home Log opens the prefilled sheet');
+  ok((await page.locator('#bwSheetWeight').inputValue()) === '85.9',
+    'Home Log opens today’s existing weigh-in with its own value');
+  ok((await page.locator('#bwSheetTitle').innerText()) === 'Edit weigh-in', 'an existing date opens in edit mode');
+  ok(/save changes/i.test(await page.locator('[data-action="save-bw-sheet"]').innerText()), 'an existing date offers Save changes');
+  const homeContext = await page.evaluate(() => ({
+    last: document.getElementById('bwSheetLast')?.textContent || '',
+    goal: document.getElementById('bwSheetGoal')?.textContent || '',
+    useLast: !document.getElementById('bwSheetUseLast')?.hidden,
+  }));
+  ok(/85\.9 kg/.test(homeContext.last) && /19 Nov/.test(homeContext.last), 'last recorded is named separately with its date');
+  ok(/80 kg/.test(homeContext.goal), 'the goal is named separately from the observation');
+  ok(homeContext.useLast === true, 'Use last value is available as an explicit action');
   // The soft keyboard must not open on its own: focus belongs on the sheet's
   // close button, not the number field. (A focused input is what raises it.)
   ok((await page.evaluate(() => document.activeElement?.id)) !== 'bwSheetWeight', 'opening the weigh-in sheet does not focus the weight input');
@@ -277,8 +288,9 @@ try {
 
   await page.click('#analytics-bodyweight [data-action="open-bw-sheet"]');
   await page.waitForSelector('#bwSheet.active');
-  ok((await page.locator('#bwSheetWeight').inputValue()) === '85.9', 'the sheet prefills the last weight');
+  ok((await page.locator('#bwSheetWeight').inputValue()) === '85.9', 'today’s existing date opens with its own weight');
   ok((await page.locator('#bwSheetDate').inputValue()) === '2026-11-19', 'the sheet opens on today');
+  ok((await page.locator('#bwSheetTitle').innerText()) === 'Edit weigh-in', 'today’s saved record stays editable');
   await page.click('[data-action="bw-step"][data-delta="-0.1"]');
   ok((await page.locator('#bwSheetWeight').inputValue()) === '85.8', 'the stepper adjusts by 0.1');
   await page.click('[data-action="save-bw-sheet"]');
@@ -719,7 +731,7 @@ try {
     placeholder: /** @type {HTMLInputElement|null} */ (document.getElementById('bwSheetWeight'))?.placeholder ?? '',
   }));
   ok(fresh.value === '', `a fresh weigh-in sheet opens blank (got "${fresh.value}")`);
-  ok(/e\.g\./.test(fresh.placeholder), 'the blank field tells the athlete what to type');
+  ok(/^\d+$/.test(fresh.placeholder), 'the blank field tells the athlete what to type');
   await freshPage.click('[data-action="bw-step"][data-delta="0.5"]');
   ok((await freshPage.locator('#bwSheetWeight').inputValue()) === '', 'the stepper cannot invent a starting weight');
   await freshContext.close();

@@ -27,6 +27,7 @@
 // =============================================================================
 
 import { addDaysISO, formatDayMonthShort, localDayKey, todayKey } from '../dates.js';
+import { wellnessValuePresent } from '../metrics/wellness.js';
 import { comparePeriodValues } from './period-comparison.js';
 
 export const RECOVERY_RANGE_OPTIONS = Object.freeze([
@@ -78,7 +79,7 @@ export const RECOVERY_METRICS = Object.freeze([
   metric('recovery.sleep', 'Sleep', 'hours', SOURCE_KIND.SELF,
     'Mean logged sleep duration across the days in the selected period that have an entry. Days without an entry are skipped, never counted as zero.', {
       color: 'var(--data-5)',
-      plausible: [0.5, 18],
+      plausible: [0, 18],
       limitations: ['Duration is not sleep quality; a long night of poor sleep still reads as a long night.'],
     }),
   metric('recovery.hrv', 'HRV', 'ms', SOURCE_KIND.DEVICE,
@@ -134,10 +135,10 @@ function rawReadings(state, definition) {
   if (definition.sourceKind === SOURCE_KIND.SELF) {
     const field = { 'recovery.sleep': 'sleep', 'recovery.soreness': 'soreness', 'recovery.mood': 'mood' }[definition.id];
     for (const entry of Array.isArray(state?.wellnessLog) ? state.wellnessLog : []) {
-      const value = Number(entry?.[field]);
+      if (!wellnessValuePresent(entry, field)) continue;
       const date = localDayKey(entry?.date);
-      if (!date || !Number.isFinite(value)) continue;
-      out.push({ date, value, sourceLabel: 'Wellness check-in' });
+      if (!date) continue;
+      out.push({ date, value: Number(entry[field]), sourceLabel: 'Wellness check-in' });
     }
     return out;
   }
