@@ -337,6 +337,22 @@
 .rec-wellness__edit:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
 .rec-save[disabled] { opacity: 0.65; cursor: default; }
 
+/* The legacy light-mode analytics copy rule paints every #analytics-recovery p
+   with an important low-contrast grey. Keep only the W1 check-in paragraphs on
+   their semantic, readable tokens; do not change the rest of the analytics
+   cascade. */
+html[data-theme="light"] #analytics-recovery .rec-wellness__saved-title {
+  color: var(--success-text) !important;
+}
+html[data-theme="light"] #analytics-recovery .rec-wellness__saved-date,
+html[data-theme="light"] #analytics-recovery .rec-wellness__status,
+html[data-theme="light"] #analytics-recovery .rec-wellness__hint {
+  color: var(--text-2) !important;
+}
+html[data-theme="light"] #analytics-recovery .rec-wellness__status--error {
+  color: var(--danger-text) !important;
+}
+
 /* ------------------------------------------------------------------ LISTS */
 .rec-rows { display: flex; flex-direction: column; gap: 10px; }
 .rec-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 0.8rem; }

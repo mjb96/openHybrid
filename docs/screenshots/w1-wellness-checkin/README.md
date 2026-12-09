@@ -38,6 +38,23 @@ At 320/390/412 and at 200% text the saved card and edit form report zero
 horizontal overflow. The compact card shows only observed fields: explicit
 `0 h` sleep is a real row, while an unanswered field is omitted.
 
+## Light-mode legacy cascade
+
+The existing `html[data-theme="light"] #analytics-recovery p` rule paints every
+paragraph inside Recovery with an important low-contrast grey. W1 overrides it
+only for its own paragraphs, rather than changing the analytics cascade:
+
+| W1 text | Rendered token | Measured contrast |
+| --- | --- | --- |
+| Saved confirmation | `--success-text` | **7.68:1** |
+| Saved date | `--text-2` | **5.98:1** |
+| Neutral form status / hint | `--text-2` | **5.98:1** |
+| Invalid / failed-save status | `--danger-text` | **8.31:1** |
+
+`c2-observation-browser-check` reads the computed colours and measures those
+contrast values against the card background, so the legacy `!important` rule
+cannot silently regress the W1 completion states.
+
 ## Committed images
 
 - `wellness-saved-{light,dark}-390.png`, `wellness-saved-{light,dark}-412.png`,

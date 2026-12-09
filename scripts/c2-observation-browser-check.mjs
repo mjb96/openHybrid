@@ -57,6 +57,35 @@ const ok = (condition, label) => {
   else { failures.push(label); console.error(`FAIL: ${label}`); }
 };
 
+/** Parse rgb()/rgba() and composite alpha text over its actual card. */
+function contrastRatio(fgValue, bgValue) {
+  const parse = (value) => {
+    const match = String(value).match(/rgba?\(([^)]+)\)/);
+    if (!match) return null;
+    const parts = match[1].split(/[,/ ]+/).filter(Boolean).map(Number);
+    if (parts.length < 3 || parts.some((n) => !Number.isFinite(n))) return null;
+    return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+  };
+  const fg = parse(fgValue);
+  const bg = parse(bgValue);
+  if (!fg || !bg) return null;
+  const over = {
+    r: fg.r * fg.a + bg.r * (1 - fg.a),
+    g: fg.g * fg.a + bg.g * (1 - fg.a),
+    b: fg.b * fg.a + bg.b * (1 - fg.a),
+  };
+  const luminance = (c) => {
+    const channels = [c.r, c.g, c.b].map((v) => {
+      const x = v / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const a = luminance(over);
+  const b = luminance(bg);
+  return Number(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2));
+}
+
 function stateFor({ weightUnit = 'kg', bodyWeightLog = [], wellnessLog = [] } = {}) {
   return {
     schemaVersion: 18,
@@ -416,11 +445,65 @@ try {
     ok(!saved.form, 'the completed form is not left open');
     ok(saved.edit, 'Edit check-in is available in the saved state');
 
+    // The legacy light-mode analytics rule paints every #analytics-recovery p
+    // rgba(0,0,0,.45)!important. Assert the W1 states keep their semantic
+    // colours after the real cascade, and measure the painted contrast.
+    const savedColours = await page.evaluate(() => {
+      const token = (name) => {
+        const el = document.createElement('span');
+        el.style.color = `var(${name})`;
+        document.body.appendChild(el);
+        const value = getComputedStyle(el).color;
+        el.remove();
+        return value;
+      };
+      const card = document.querySelector('#wellnessFormSection .rec-card');
+      return {
+        bg: card ? getComputedStyle(card).backgroundColor : '',
+        title: getComputedStyle(document.querySelector('.rec-wellness__saved-title')).color,
+        date: getComputedStyle(document.querySelector('.rec-wellness__saved-date')).color,
+        tokens: { success: token('--success-text'), text2: token('--text-2') },
+      };
+    });
+    ok(savedColours.title === savedColours.tokens.success,
+      `saved confirmation uses --success-text (${savedColours.title})`);
+    ok(savedColours.date === savedColours.tokens.text2,
+      `saved date uses --text-2 (${savedColours.date})`);
+    ok(contrastRatio(savedColours.title, savedColours.bg) >= 4.5,
+      `saved confirmation contrast is AA (${contrastRatio(savedColours.title, savedColours.bg)}:1)`);
+    ok(contrastRatio(savedColours.date, savedColours.bg) >= 4.5,
+      `saved date contrast is AA (${contrastRatio(savedColours.date, savedColours.bg)}:1)`);
+
     await page.click('#wellnessEditBtn');
     await page.waitForSelector('#wellnessSleepInput');
     ok((await page.locator('#wellnessSleepInput').inputValue()) === '0',
       'Edit opens the saved sleep value');
     ok(/editing today/i.test(await readStatus()), 'Edit shows the editing state');
+    const editColours = await page.evaluate(() => {
+      const token = (name) => {
+        const el = document.createElement('span');
+        el.style.color = `var(${name})`;
+        document.body.appendChild(el);
+        const value = getComputedStyle(el).color;
+        el.remove();
+        return value;
+      };
+      const card = document.querySelector('#wellnessFormSection .rec-card');
+      return {
+        bg: card ? getComputedStyle(card).backgroundColor : '',
+        status: getComputedStyle(document.getElementById('wellnessFormStatus')).color,
+        hint: getComputedStyle(document.querySelector('.rec-wellness__hint')).color,
+        tokens: { text2: token('--text-2') },
+      };
+    });
+    ok(editColours.status === editColours.tokens.text2,
+      `neutral form status uses --text-2 (${editColours.status})`);
+    ok(editColours.hint === editColours.tokens.text2,
+      `check-in hint uses --text-2 (${editColours.hint})`);
+    ok(contrastRatio(editColours.status, editColours.bg) >= 4.5,
+      `neutral form status contrast is AA (${contrastRatio(editColours.status, editColours.bg)}:1)`);
+    ok(contrastRatio(editColours.hint, editColours.bg) >= 4.5,
+      `check-in hint contrast is AA (${contrastRatio(editColours.hint, editColours.bg)}:1)`);
     await page.click('#wellnessMoodBtns [data-wellness="mood"][data-val="4"]');
     ok(/unsaved changes/i.test(await readStatus()), 'a change shows the unsaved state');
     await page.click('#wellnessSaveBtn');
@@ -468,6 +551,26 @@ try {
     ok(/between 0 and 12/i.test(await readStatus()), 'invalid sleep is explained inline');
     ok(await page.locator('#wellnessSleepInput').getAttribute('aria-invalid') === 'true',
       'invalid sleep marks the field invalid');
+    const invalidColours = await page.evaluate(() => {
+      const token = (name) => {
+        const el = document.createElement('span');
+        el.style.color = `var(${name})`;
+        document.body.appendChild(el);
+        const value = getComputedStyle(el).color;
+        el.remove();
+        return value;
+      };
+      const card = document.querySelector('#wellnessFormSection .rec-card');
+      return {
+        bg: card ? getComputedStyle(card).backgroundColor : '',
+        status: getComputedStyle(document.getElementById('wellnessFormStatus')).color,
+        danger: token('--danger-text'),
+      };
+    });
+    ok(invalidColours.status === invalidColours.danger,
+      `invalid-state copy uses --danger-text (${invalidColours.status})`);
+    ok(contrastRatio(invalidColours.status, invalidColours.bg) >= 4.5,
+      `invalid-state contrast is AA (${contrastRatio(invalidColours.status, invalidColours.bg)}:1)`);
 
     await page.fill('#wellnessSleepInput', '');
     await page.evaluate(() => document.getElementById('wellnessSaveBtn')?.click());
@@ -501,6 +604,26 @@ try {
       'a failed wellness save keeps the selected draft');
     ok(/not saved|storage is full/i.test(toast), `the failed wellness save is reported (${toast})`);
     ok(/couldn’t save/i.test(await readStatus()), 'the failed save is stated inline');
+    const failedColours = await page.evaluate(() => {
+      const token = (name) => {
+        const el = document.createElement('span');
+        el.style.color = `var(${name})`;
+        document.body.appendChild(el);
+        const value = getComputedStyle(el).color;
+        el.remove();
+        return value;
+      };
+      const card = document.querySelector('#wellnessFormSection .rec-card');
+      return {
+        bg: card ? getComputedStyle(card).backgroundColor : '',
+        status: getComputedStyle(document.getElementById('wellnessFormStatus')).color,
+        danger: token('--danger-text'),
+      };
+    });
+    ok(failedColours.status === failedColours.danger,
+      `failed-save copy uses --danger-text (${failedColours.status})`);
+    ok(contrastRatio(failedColours.status, failedColours.bg) >= 4.5,
+      `failed-save contrast is AA (${contrastRatio(failedColours.status, failedColours.bg)}:1)`);
     ok(!(await page.locator('#wellnessSaveBtn').isDisabled()), 'the save control is usable again after failure');
     await page.evaluate(() => { Storage.prototype.setItem = window.__c2OriginalSetItem; });
     await page.click('#wellnessCancelBtn');
