@@ -33,6 +33,7 @@ mode's viewport geometry to `geometry.json`.
 | 12-week chart | labels overflow their columns | scoped `overflow-x: auto` rail with 83 px columns |
 | Review stats | 2 columns, 136/156 px | 1 column, 288 px |
 | Exact Review table | `tabindex="-1"` | `tabindex="0"`, `role="region"`, focus ring |
+| Wide-font hub (Verdana stress) | 9–11 px from the 2 rem “Progress” title | 0 px; title 1.8 rem and Reviews stacked at 200% |
 | Block Review | 0 px page overflow | 0 px page and block overflow (the 15 px Review overflow above was the Month surface, now 0) |
 
 At 100% text the hub and Block Review already had equal viewport/scroll widths;
