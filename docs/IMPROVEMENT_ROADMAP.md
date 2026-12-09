@@ -118,16 +118,27 @@ The owner accepted the expanded design in principle at [draft PR #499](https://g
 - Evidence: `npm run verify` 3,658 Node tests; focused `c2-observation`, `bodyweight`, `weight-unit`, `progress-hub`, `recovery-performance`, `recovery-metric` and `touch-target`; exact-head Required verification `48197467589`, security `48197467443`, CodeQL 0 alerts and post-merge security `48229731717` green. Production serves `sw.js` cache `openhybrid-v122-h657cfb5642af`; staged root 411 files with `js/metrics/wellness.js`. Gallery: [C2 observation](screenshots/c2-observation/README.md). No signed build, tag or release.
 - Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. Next slice: V1 Studio primitives.
 
-### V1 in review — Studio primitives · 9 December 2026
+### V1 delivery — Studio primitives · 10 December 2026
 
-[V1](design/cycle-3/implementation.md) is implemented on `codex/v1-studio-foundations` from main `66c5cea`. The PR is **OPEN and not merged**; owner visual acceptance must name the exact review head and merging is not authorised here.
+[V1](design/cycle-3/implementation.md) merged as `d10af3a` (PR [#504](https://github.com/mjb96/openHybrid/pull/504)) from approved head `f21604d4ebf8f6bcb7e8208c4b759ef794ed43ed`; the merged tree `78dae969fee486c63cd9a55de7c502847cec1d84` matches the approved tree. The owner approved the exact head after visual review.
 
 - One action treatment: `.btn-action-block` is sentence case 650, `--radius-md`, 48 px minimum and uses `--action-fill`/`--action-ink`; `.btn-blue` follows it. Filled green/amber/danger actions use `--text-inverse`, fixing white-on-bright-status text measured at 1.9–2.8:1 in Studio dark.
 - Keyboard focus on shared controls, inputs, disclosures and actions is 2 px solid `--focus-ring`; the Light `accent-pressed` override and legacy indigo/translucent-orange focus rules are removed.
 - Settings status explanations use `--warning-text`/`--danger-text` at full opacity while only the unavailable control dims. Row/select/header rules use `--divider`; segmented labels are 12 px with `--accent-text` selection; the History title joins the shared 2 rem top-level heading rule.
 - No schema, dependency, typeface, route, navigation or storage change. The Settings contract now asserts action/status/focus geometry and AA across Light, Midnight, Slate, Forest and Ember.
-- Evidence: `npm run verify` passed 3,658 Node tests; `npm run preflight` passed **69/69** browser checks in 523.4 s (one timeout retry); `contrast-audit` all five modes 0 P0/P1/P2; `touch-target` 2,063 controls with one documented floor; `core-ergonomics` AA/44 px/200%; Settings components contract green. Exact-head CI is authoritative. Gallery: [V1 Studio primitives](screenshots/v1-studio-foundations/README.md).
-- Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**; the pre-existing History top-bar mid-word wrap at 320/200% remains owned by V9a/V11. No signed build, tag or release.
+- Evidence: `npm run verify` passed 3,658 Node tests; `npm run preflight` passed **69/69** browser checks in 523.4 s (one timeout retry); `contrast-audit` all five modes 0 P0/P1/P2; `touch-target` 2,063 controls with one documented floor; `core-ergonomics` AA/44 px/200%; Settings components contract green. Gallery: [V1 Studio primitives](screenshots/v1-studio-foundations/README.md).
+- Closeout: exact-head Required verification [48236132307](https://github.com/mjb96/openHybrid/actions/runs/48236132307) passed (all browser shards, Android, static, CodeQL 0 alerts, Workers preview); post-merge security [48385174779](https://github.com/mjb96/openHybrid/actions/runs/48385174779) passed. Production serves `sw.js` cache `openhybrid-v122-hee764d035e90`; key CSS/JS/index bytes match `d10af3a`; staged root 411 files.
+- Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**; the pre-existing History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release. Next: V9a Progress reflow.
+
+### V9a in review — Progress reflow · 10 December 2026
+
+[V9a](design/cycle-3/implementation.md) is implemented on `codex/v9a-progress-reflow` from main `d10af3a`. The V1 delivery closeout is `76305f0`; the PR is **OPEN and not merged**, and owner approval must name the exact review head.
+
+- Baseline at 320/200% with the synthetic athlete: **6 px** whole-document overflow, **22 px** hub overflow, exercise names squeezed to 17–33 px of 169–319 px content, one PR badge outside the viewport, and **15 px** Review overflow with a non-focusable exact table.
+- The fix contains `.sr-only` labels inside the scoped chart rails, keeps the PR badge outside the truncating name, reflows the exercise row at `14em`, hides the decorative sparkline only on phone-width one-line rows, wraps the band unit, reduces the single-word title to 1.8rem and stacks Reviews at 200%, scopes the 12-week rail, reflows Review stats to one column, and makes the exact table a keyboard-scrollable region with a focus ring.
+- No metric model, navigation, schema, storage or dependency change.
+- Evidence: `npm run verify` 3,658 Node tests; `npm run preflight` **69/69** browser checks in 579.2 s (two timeout retries: `theme-visibility` and `recovery-performance`, both passed on retry) on the implementation tree; the final Linux-font title/reviews adjustment is covered by the focused check, a Verdana stress probe and exact-head CI; `progress-hub-browser-check` asserts document/body/hub 0, names unclipped, PR badges inside the viewport, stacks `auto`, Review/Block Review 0, scoped 12-week rail, one-column stats and keyboard table at 320/200%; `touch-target` 2,063 controls with one documented floor; `core-ergonomics` AA/44 px/200%; `contrast-audit` all five modes 0 P0/P1/P2. Gallery: [V9a Progress reflow](screenshots/v9a-progress-reflow/README.md). Exact-head CI is authoritative.
+- Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**; the History top-bar wrap remains V11. No signed build, tag or release.
 
 ### Training intelligence design and handoff
 

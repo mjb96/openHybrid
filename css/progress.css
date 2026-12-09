@@ -27,6 +27,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -52,12 +53,16 @@
   letter-spacing: -0.02em;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .pg-band__unit {
+  display: inline-block;
+  max-width: 100%;
   margin-left: 6px;
   font-size: 0.8rem;
   font-weight: 700;
+  overflow-wrap: anywhere;
   color: var(--text-secondary);
 }
 
@@ -691,6 +696,9 @@ html[data-theme="light"] .pg-focus__chip.is-selected { color: #0f172a; border-bo
   align-items: center;
   gap: 5px;
   min-width: 30px;
+  /* The visually hidden label is absolute; without a containing block here it
+     escaped the stack's scroller and widened the whole document. */
+  position: relative;
 }
 
 .pg-stack__bar {
@@ -730,7 +738,7 @@ html[data-theme="light"] .pg-focus__chip.is-selected { color: #0f172a; border-bo
   height: 92px;
   margin: 0 0 4px;
 }
-.wrev-bars__col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.wrev-bars__col { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .wrev-bars__track { flex: 1; display: flex; align-items: flex-end; justify-content: center; }
 .wrev-bars__bar { width: 100%; max-width: 18px; background: var(--data-2); border-radius: 3px 3px 0 0; }
 .wrev-bars__label { font-size: 0.5rem; text-align: center; color: var(--text-muted); white-space: nowrap; }
@@ -770,11 +778,12 @@ html[data-theme="light"] .pg-segment__chip.is-selected { color: #155e75; }
 .pg-ex__hit:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 8px; }
 
 .pg-ex__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.pg-ex__name { font-size: 0.74rem; font-weight: 800; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-ex__title { display: flex; align-items: baseline; gap: 4px; min-width: 0; flex: 1 1 auto; }
+.pg-ex__name { min-width: 0; font-size: 0.74rem; font-weight: 800; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Decorative weekly e1RM shape; the row's delta/meta are the text evidence. */
 .pg-ex__spark { flex: 0 0 auto; width: 44px; height: 16px; margin-left: auto; }
 .pg-ex__spark path { fill: none; stroke: var(--text-secondary); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
-.pg-ex__pr { margin-left: 4px; padding: 1px 5px; border-radius: 999px; background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--color-green); font-size: 0.5rem; font-weight: 800; }
+.pg-ex__pr { flex: 0 0 auto; padding: 1px 5px; border-radius: 999px; background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--color-green); font-size: 0.5rem; font-weight: 800; }
 .pg-ex__delta { font-size: 0.64rem; font-weight: 800; white-space: nowrap; }
 .pg-ex__meta { font-size: 0.6rem; color: var(--text-secondary); }
 .pg-ex__spark { width: 100%; max-width: 120px; }
@@ -1106,7 +1115,11 @@ html[data-theme="light"] .customize-order__btn { color: #475569; }
 .pg-band .session-map__label { font-size: 0.52rem; }
 
 /* The hub owns its own bottom breathing room so the last band clears the nav. */
-#analytics-hub { padding-bottom: calc(96px + var(--safe-bottom, 0px)); }
+#analytics-hub {
+  padding-bottom: calc(96px + var(--safe-bottom, 0px));
+  container-type: inline-size;
+}
+#analytics-weekly-review { container-type: inline-size; }
 
 /* Pulse: rail + heat map side by side (see view-pulse.js). */
 .pg-pulse__top { display: grid; grid-template-columns: minmax(0, 1fr) 124px; gap: 10px; align-items: start; }
@@ -1409,3 +1422,42 @@ html[data-theme="light"] .se-entry__chevron { color: #475569; }
 .ml-disclosure > summary::before { content: '▸'; color: var(--text-2); }
 .ml-disclosure[open] > summary::before { content: '▾'; }
 #volumeGuideHeading:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+
+/* ------------------------------------------- 24. LARGE-TEXT REFLOW
+   At 200% root text the hub is about 9em wide. Labels must reflow instead of
+   being squeezed to initials, and the 12-week bar labels need their own
+   scoped rail. The `em` queries follow the root text size: phone-width
+   one-line rows drop the decorative sparkline, while 200% reflows the row. */
+@container (min-width: 14em) and (max-width: 24em) {
+  /* The sparkline is decorative; at phone width the delta/meta are the text
+     evidence, and dropping it keeps the exercise name and PR badge readable
+     on one line. At 200% the row already reflows, so the shape stays. */
+  .pg-ex__spark { display: none; }
+}
+
+@container (max-width: 14em) {
+  /* "Progress" is one word; at 9em a small display-size reduction keeps it
+     whole without widening the page. The default 2rem remains at 100%. */
+  #analytics-hub .hub-title { font-size: 1.8rem; }
+  .pg-reviews { grid-template-columns: 1fr; }
+  .pg-ex__head { flex-wrap: wrap; row-gap: 2px; }
+  .pg-ex__title { flex: 1 1 100%; flex-wrap: wrap; }
+  .pg-ex__name {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+  .pg-ex__spark { flex: 1 1 auto; width: auto; max-width: none; margin-left: 0; }
+  .pg-ex__delta { flex: 0 0 auto; }
+  .pg-band__head { row-gap: 4px; }
+  .pg-band__details { margin-left: auto; }
+
+  .wrev-bars { overflow-x: auto; padding-bottom: 4px; }
+  .wrev-bars__col { flex: 0 0 2.6rem; }
+  .wrev-bars__label { white-space: normal; overflow-wrap: anywhere; }
+  .wrev-stats { grid-template-columns: 1fr; }
+  .wrev-stat__v { overflow-wrap: anywhere; }
+  .an-tabbar { min-width: 0; }
+  .an-tab { min-width: 0; padding-inline: 2px; overflow-wrap: normal; }
+}

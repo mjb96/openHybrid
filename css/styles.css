@@ -1887,6 +1887,7 @@ input[type="checkbox"].gym-check:checked ~ .gym-check-icon { opacity: 1; }
   background: rgba(0, 0, 0, 0.18);
   border: 1px solid var(--glass-border);
 }
+.table-wrapper:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 table { width: 100%; border-collapse: collapse; font-size: var(--text-base); text-align: left; }
 th {
   padding: 14px 12px;

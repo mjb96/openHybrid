@@ -6,13 +6,16 @@
 // no "More detail" footer, header History/info icons, a Details control on every
 // band with a drilldown, the single Reviews Week | Month | Year row, origin-aware
 // Back to the band, Customize rows/toggles/reorder/Open, a hidden-section case,
-// 44px controls, 320–412px, light/dark and 200% text.
+// 44px controls, 320–412px, light/dark and 200% text. V9a adds the
+// whole-document 320/200% assertion for the hub and Block Review, plus the
+// synthetic athlete's PR badge, long lift names and keyboard-scrollable table.
 // =============================================================================
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
+import { buildSyntheticAthleteState, SYNTHETIC_STORAGE_KEY, SYNTHETIC_CLOCK_MS } from './lib/synthetic-athlete.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = process.argv.includes('--required');
@@ -1253,13 +1256,42 @@ try {
         const rect = el.getBoundingClientRect();
         return (rect.width || rect.height) && rect.right > vw + 1 && !clipped(el);
       }).slice(0, 5).map((el) => `${el.tagName.toLowerCase()}.${String(el.className || '').split(' ').join('.')}`);
+      const docOverflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      const bodyOverflow = document.body.scrollWidth - document.body.clientWidth;
+      const wide = [...document.querySelectorAll('#view-analytics *')].flatMap((el) => {
+        const rect = el.getBoundingClientRect();
+        if (!rect.width && !rect.height) return [];
+        if (el.closest('[inert], [aria-hidden="true"]')) return [];
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return [];
+        if (rect.right <= vw + 1 && el.scrollWidth <= el.clientWidth + 1) return [];
+        return [{
+          tag: el.tagName.toLowerCase(),
+          cls: String(el.className || '').slice(0, 80),
+          id: el.id || '',
+          right: Math.round(rect.right),
+          width: Math.round(rect.width),
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+          position: cs.position,
+          overflowX: cs.overflowX,
+          text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+        }];
+      }).slice(0, 20);
       return {
         overflow: overflowers.length > 0,
         actionsRight: actions ? Math.round(actions.right) : 0,
         vw,
         overflowers,
+        docOverflow,
+        bodyOverflow,
+        wide,
       };
     });
+    console.log('200% hub geometry', JSON.stringify({ vw: zoom.vw, docOverflow: zoom.docOverflow, bodyOverflow: zoom.bodyOverflow }));
+    if (zoom.docOverflow > 0 || zoom.bodyOverflow > 0) {
+      failures.push(`200% text: whole-document overflow ${zoom.docOverflow}/${zoom.bodyOverflow}px — ${zoom.wide.map((row) => `${row.cls || row.tag}|${row.right}`).join(' ; ')}`);
+    }
     if (zoom.overflow) failures.push(`200% text: horizontal overflow — ${zoom.overflowers.join(' ; ')}`);
     if (zoom.actionsRight > zoom.vw + 1) failures.push(`200% text: header actions leave the viewport (${zoom.actionsRight}/${zoom.vw})`);
     // Linux's wider system font pushed Endurance out of the 320px viewport
@@ -1307,6 +1339,110 @@ try {
       failures.push(`200% text: period totals must stay inside their cells — ${JSON.stringify(summaryFit)}`);
     }
     if (errors.length) failures.push(`200% text: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // V9a: the synthetic athlete's PR badges and long lift names reproduced a
+  // whole-document overflow at 320/200%. The document, hub and exercise names
+  // must all stay inside the viewport, and the exact Review table must be
+  // keyboard-reachable.
+  {
+    const context = await mainContext(browser, { viewport: { width: 320, height: 900 }, timezoneId: TZ, colorScheme: 'light' });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [
+      SYNTHETIC_STORAGE_KEY,
+      JSON.stringify(buildSyntheticAthleteState({ theme: 'light', palette: 'midnight' })),
+    ]);
+    await context.addInitScript(pinClock, SYNTHETIC_CLOCK_MS);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-home.active', { timeout: 15000 });
+    await page.evaluate(() => document.querySelector('.celebration-overlay')?.click());
+    await page.locator('button', { hasText: 'NOT YET' }).click({ timeout: 500 }).catch(() => {});
+    await page.waitForTimeout(250);
+    await openHub(page);
+    await page.waitForSelector('#analytics-hub.active .pg-band', { timeout: 15000 });
+    await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+    await page.waitForTimeout(400);
+
+    const hubFit = await page.evaluate(() => {
+      const hub = document.getElementById('analytics-hub');
+      const vw = document.documentElement.clientWidth;
+      return {
+        docOverflow: document.documentElement.scrollWidth - vw,
+        bodyOverflow: document.body.scrollWidth - vw,
+        hubOverflow: hub.scrollWidth - hub.clientWidth,
+        names: [...hub.querySelectorAll('.pg-ex__name')].map((el) => ({
+          text: el.textContent.trim().slice(0, 40),
+          width: el.clientWidth,
+          scrollWidth: el.scrollWidth,
+        })),
+        prs: [...hub.querySelectorAll('.pg-ex__pr')].map((el) => {
+          const rect = el.getBoundingClientRect();
+          return { text: el.textContent.trim(), left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width) };
+        }),
+        stacks: [...hub.querySelectorAll('.pg-stack')].map((el) => getComputedStyle(el).overflowX),
+        vw,
+      };
+    });
+    console.log('V9a synthetic 320/200 hub', JSON.stringify(hubFit));
+    if (hubFit.docOverflow > 0 || hubFit.bodyOverflow > 0) {
+      failures.push(`V9a 320/200: whole-document overflow ${hubFit.docOverflow}/${hubFit.bodyOverflow}px`);
+    }
+    if (hubFit.hubOverflow > 1) failures.push(`V9a 320/200: the hub overflows by ${hubFit.hubOverflow}px`);
+    const clippedNames = hubFit.names.filter((name) => name.scrollWidth > name.width + 1);
+    if (clippedNames.length) failures.push(`V9a 320/200: exercise names are clipped — ${JSON.stringify(clippedNames)}`);
+    if (!hubFit.prs.length) failures.push('V9a 320/200: the PR badge did not render');
+    if (hubFit.prs.some((pr) => pr.width === 0 || pr.right > hubFit.vw + 1)) {
+      failures.push(`V9a 320/200: the PR badge leaves the viewport — ${JSON.stringify(hubFit.prs)}`);
+    }
+    if (hubFit.stacks.some((overflow) => overflow !== 'auto')) {
+      failures.push(`V9a 320/200: a chart stack is not a scoped rail — ${hubFit.stacks.join(',')}`);
+    }
+
+    await page.click('.pg-reviews__seg[data-context="weekly-review"]');
+    await page.waitForSelector('#analytics-weekly-review.active', { timeout: 4000 });
+    await page.click('#analytics-weekly-review [data-an-tab="month"]');
+    await page.waitForSelector('#blockReviewContainer .pg-block', { timeout: 4000 });
+    await page.waitForTimeout(300);
+    const reviewFit = await page.evaluate(() => {
+      const review = document.getElementById('analytics-weekly-review');
+      const bars = review?.querySelector('.wrev-bars');
+      const table = review?.querySelector('.table-wrapper');
+      const stats = review?.querySelector('.wrev-stats');
+      return {
+        docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        reviewOverflow: review ? review.scrollWidth - review.clientWidth : null,
+        barsOverflowX: bars ? getComputedStyle(bars).overflowX : '',
+        statsColumns: stats ? getComputedStyle(stats).gridTemplateColumns : '',
+        tableTabIndex: table ? table.tabIndex : null,
+        tableOverflowX: table ? getComputedStyle(table).overflowX : '',
+      };
+    });
+    console.log('V9a synthetic 320/200 review', JSON.stringify(reviewFit));
+    if (reviewFit.docOverflow > 0) failures.push(`V9a 320/200 review: whole-document overflow ${reviewFit.docOverflow}px`);
+    if (reviewFit.reviewOverflow > 1) failures.push(`V9a 320/200 review: the review overflows by ${reviewFit.reviewOverflow}px`);
+    if (reviewFit.barsOverflowX !== 'auto') failures.push('V9a 320/200 review: the 12-week chart is not a scoped rail');
+    if (reviewFit.statsColumns.split(' ').length !== 1) failures.push(`V9a 320/200 review: the stats did not reflow to one column (${reviewFit.statsColumns})`);
+    if (reviewFit.tableTabIndex !== 0 || reviewFit.tableOverflowX !== 'auto') {
+      failures.push(`V9a 320/200 review: the exact table is not keyboard-scrollable (${reviewFit.tableTabIndex}/${reviewFit.tableOverflowX})`);
+    }
+    await page.keyboard.press('Tab');
+    const tableFocus = await page.evaluate(() => {
+      const el = document.querySelector('#analytics-weekly-review .table-wrapper');
+      el.focus();
+      const cs = getComputedStyle(el);
+      return {
+        focused: document.activeElement === el,
+        focusVisible: el.matches(':focus-visible'),
+        outline: `${cs.outlineWidth} ${cs.outlineStyle} ${cs.outlineColor}`,
+      };
+    });
+    if (!tableFocus.focused || !tableFocus.focusVisible || !tableFocus.outline.startsWith('2px solid')) {
+      failures.push(`V9a 320/200 review: the table focus ring is not visible (${JSON.stringify(tableFocus)})`);
+    }
+    if (errors.length) failures.push(`V9a synthetic: browser errors: ${errors.join(' | ')}`);
     await context.close();
   }
 
@@ -2044,18 +2180,27 @@ try {
       const blockOverflowBy = host
         ? Math.max(0, host.scrollWidth - host.clientWidth, Math.ceil((hostRect?.right || 0) - vw))
         : 0;
+      const review = document.getElementById('analytics-weekly-review');
+      const tableWrap = review?.querySelector('.table-wrapper');
       return {
         overflow: blockOverflowBy > 1,
         overflowBy: blockOverflowBy,
         overflowers,
         pageOverflowBy: document.documentElement.scrollWidth - vw,
+        reviewOverflowBy: review ? review.scrollWidth - review.clientWidth : 0,
         summaryHeight: summary?.getBoundingClientRect().height || 0,
         linkHeight: link?.getBoundingClientRect().height || 0,
         tableOverflow: table ? table.scrollWidth > table.clientWidth + 1 : false,
+        tableTabIndex: tableWrap ? tableWrap.tabIndex : null,
+        tableOverflowX: tableWrap ? getComputedStyle(tableWrap).overflowX : '',
         countOverflow: count ? count.scrollWidth > count.clientWidth + 1 : false,
         lbs: /lbs estimated 1RM/.test(host?.textContent || ''),
       };
     });
+    console.log('TI3 320/200 geometry', JSON.stringify({ pageOverflowBy: fit.pageOverflowBy, reviewOverflowBy: fit.reviewOverflowBy, blockOverflowBy: fit.overflowBy, overflowers: fit.overflowers }));
+    if (fit.pageOverflowBy > 0) failures.push(`TI3 block 320/200%: whole-document overflow by ${fit.pageOverflowBy}px`);
+    if (fit.reviewOverflowBy > 1) failures.push(`TI3 block 320/200%: the review overflows by ${fit.reviewOverflowBy}px`);
+    if (fit.tableTabIndex !== 0 || fit.tableOverflowX !== 'auto') failures.push(`TI3 block 320/200%: the exact table is not keyboard-scrollable (${fit.tableTabIndex}/${fit.tableOverflowX})`);
     if (fit.overflow) failures.push(`TI3 block 320/200%: horizontal overflow by ${fit.overflowBy}px — ${fit.overflowers.join(' ; ')}`);
     if (fit.summaryHeight < 44 || fit.linkHeight < 44) failures.push(`TI3 block 320/200%: action targets are ${fit.summaryHeight}/${fit.linkHeight}`);
     if (fit.tableOverflow) failures.push('TI3 block 320/200%: evidence table overflows');
