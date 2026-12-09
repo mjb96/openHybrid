@@ -31,6 +31,39 @@ export const WELLNESS_FIELDS = Object.freeze(
 const hasOwn = (entry, field) => !!entry && typeof entry === 'object' && Object.hasOwn(entry, field);
 
 /**
+ * Strict numeric read BEFORE any coercion. Numbers and canonical decimal
+ * strings are accepted; null, blank strings, booleans, arrays, objects,
+ * exponent/hex forms and other malformed values are not observations.
+ * @param {any} value
+ * @param {{ integer?: boolean }} [options]
+ * @returns {number|null}
+ */
+function strictNumber(value, { integer = false } = {}) {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return null;
+    if (integer && !Number.isInteger(value)) return null;
+    return value;
+  }
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!text) return null;
+  // Ratings may arrive as "4" or "4.0"; both still mean the integer 4.
+  const pattern = integer ? /^\d+(?:\.0+)?$/ : /^(?:\d+(?:\.\d+)?|\.\d+)$/;
+  if (!pattern.test(text)) return null;
+  const number = Number(text);
+  if (!Number.isFinite(number) || (integer && !Number.isInteger(number))) return null;
+  return number;
+}
+
+export function wellnessSleepValue(value) {
+  return strictNumber(value);
+}
+
+export function wellnessRatingValue(value) {
+  return strictNumber(value, { integer: true });
+}
+
+/**
  * True when the field is a real observation, not a missing value.
  * @param {any} entry
  * @param {'sleep'|'mood'|'soreness'} field
@@ -38,16 +71,16 @@ const hasOwn = (entry, field) => !!entry && typeof entry === 'object' && Object.
 export function wellnessValuePresent(entry, field) {
   if (!hasOwn(entry, field)) return false;
   if (field === 'sleep') {
-    const hours = Number(entry.sleep);
-    if (!Number.isFinite(hours) || hours < 0 || hours > WELLNESS_SLEEP_READ_MAX) return false;
+    const hours = wellnessSleepValue(entry.sleep);
+    if (hours == null || hours < 0 || hours > WELLNESS_SLEEP_READ_MAX) return false;
     // New writers mark every supplied sleep value, including 0. A positive
     // legacy value is still a real observation; a legacy unmarked 0 is the old
     // "unanswered" encoding and must stay missing.
     return entry.sleepObserved === true || hours > 0;
   }
   if (field === 'mood' || field === 'soreness') {
-    const value = Number(entry[field]);
-    return Number.isInteger(value) && value >= 1 && value <= 5;
+    const value = wellnessRatingValue(entry[field]);
+    return value != null && value >= 1 && value <= 5;
   }
   return false;
 }
@@ -72,9 +105,10 @@ export function wellnessEntryFromInput(input = {}) {
   /** @type {{ date: string, sleep?: number, sleepObserved?: true, mood?: number, soreness?: number }} */
   const entry = { date };
 
-  if (input.sleep !== null && input.sleep !== undefined && String(input.sleep).trim() !== '') {
-    const hours = Number(input.sleep);
-    if (!Number.isFinite(hours) || hours < 0 || hours > WELLNESS_SLEEP_MAX) {
+  const rawSleep = input.sleep;
+  if (rawSleep !== null && rawSleep !== undefined && !(typeof rawSleep === 'string' && rawSleep.trim() === '')) {
+    const hours = wellnessSleepValue(rawSleep);
+    if (hours == null || hours < 0 || hours > WELLNESS_SLEEP_MAX) {
       return { ok: false, reason: 'sleep' };
     }
     entry.sleep = hours;
@@ -83,9 +117,9 @@ export function wellnessEntryFromInput(input = {}) {
 
   for (const field of /** @type {const} */ (['mood', 'soreness'])) {
     const raw = input[field];
-    if (raw === null || raw === undefined || String(raw).trim() === '') continue;
-    const value = Number(raw);
-    if (!Number.isInteger(value) || value < 1 || value > 5) {
+    if (raw === null || raw === undefined || (typeof raw === 'string' && raw.trim() === '')) continue;
+    const value = wellnessRatingValue(raw);
+    if (value == null || value < 1 || value > 5) {
       return { ok: false, reason: field };
     }
     entry[field] = value;

@@ -5,6 +5,7 @@
 // Garmin-style 0–100 readiness incorporating multiple signals.
 // ==========================================
 import { clamp } from '../calculations/math-utils.js';
+import { wellnessRatingValue, wellnessValuePresent } from '../../metrics/wellness.js';
 
 // Component weights for composite readiness score.
 // When fewer signals available, weights are redistributed.
@@ -105,14 +106,16 @@ function restingHrComponent(restingHrValues) {
 
 // Wellness component: 0–100 from today's check-in.
 function wellnessComponent(todayWellness) {
-  if (!todayWellness || (!todayWellness.mood && !todayWellness.soreness)) return null;
+  if (!todayWellness) return null;
+  const mood = wellnessValuePresent(todayWellness, 'mood') ? wellnessRatingValue(todayWellness.mood) : null;
+  const soreness = wellnessValuePresent(todayWellness, 'soreness') ? wellnessRatingValue(todayWellness.soreness) : null;
   let score = 0, n = 0;
-  if (todayWellness.mood > 0) {
-    score += (todayWellness.mood / 5) * 100;
+  if (mood != null) {
+    score += (mood / 5) * 100;
     n++;
   }
-  if (todayWellness.soreness > 0) {
-    score += ((6 - todayWellness.soreness) / 5) * 100;
+  if (soreness != null) {
+    score += ((6 - soreness) / 5) * 100;
     n++;
   }
   return n > 0 ? Math.round(score / n) : null;

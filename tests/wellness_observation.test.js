@@ -7,11 +7,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  wellnessEntryFromInput, wellnessHasObservation, wellnessValuePresent,
+  wellnessEntryFromInput, wellnessHasObservation, wellnessRatingValue, wellnessSleepValue,
+  wellnessValuePresent,
 } from '../js/metrics/wellness.js';
 import { sleepSeries, moodSeries, sorenessSeries } from '../js/analytics/calculations/recovery-calcs.js';
 import { buildRecoveryPerformance } from '../js/analytics/recovery-performance.js';
 import { buildRecoveryMetricDetail } from '../js/analytics/recovery-detail.js';
+import { computeReadiness } from '../js/analytics/scoring/readiness-scoring.js';
 import { wrapExport, parseImport } from '../js/state/route-portability.js';
 import { mergeStates } from '../js/state/import-merge.js';
 import { buildBodyweightModel } from '../js/metrics/bodyweight.js';
@@ -48,6 +50,54 @@ test('wellness input rejects invalid dates, sleep and ratings', () => {
   assert.equal(wellnessEntryFromInput({ date: TODAY, mood: 6 }).reason, 'mood');
   assert.equal(wellnessEntryFromInput({ date: TODAY, mood: 2.5 }).reason, 'mood');
   assert.equal(wellnessEntryFromInput({ date: TODAY, soreness: 0 }).reason, 'soreness');
+});
+
+test('strict parsing rejects null, blank, boolean, array and malformed values before Number coercion', () => {
+  for (const value of [null, '', '   ', true, false, [], [0], [4], {}, 'abc', '0x10', '1e2', 'NaN', Infinity]) {
+    assert.equal(wellnessSleepValue(value), null, `sleep ${JSON.stringify(value)}`);
+    assert.equal(wellnessRatingValue(value), null, `rating ${JSON.stringify(value)}`);
+    assert.equal(wellnessValuePresent({ sleep: value, sleepObserved: true }, 'sleep'), false,
+      `marked sleep ${JSON.stringify(value)}`);
+    assert.equal(wellnessValuePresent({ mood: value }, 'mood'), false,
+      `mood ${JSON.stringify(value)}`);
+  }
+  assert.equal(wellnessValuePresent({ sleep: -1 }, 'sleep'), false, 'negative sleep');
+  assert.equal(wellnessValuePresent({ sleep: 25 }, 'sleep'), false, 'sleep above the read ceiling');
+  assert.equal(wellnessValuePresent({ mood: -1 }, 'mood'), false, 'negative mood');
+  assert.equal(wellnessValuePresent({ soreness: 6 }, 'soreness'), false, 'rating above 5');
+});
+
+test('valid numeric-string sleep and ratings remain observations', () => {
+  assert.equal(wellnessSleepValue('7.5'), 7.5);
+  assert.equal(wellnessSleepValue('0'), 0);
+  assert.equal(wellnessValuePresent({ sleep: '7.5' }, 'sleep'), true);
+  assert.equal(wellnessValuePresent({ sleep: '0', sleepObserved: true }, 'sleep'), true);
+  assert.equal(wellnessValuePresent({ sleep: '0' }, 'sleep'), false, 'legacy unmarked zero stays missing');
+  assert.equal(wellnessRatingValue('4'), 4);
+  assert.equal(wellnessRatingValue('4.0'), 4);
+  assert.equal(wellnessValuePresent({ mood: '4' }, 'mood'), true);
+  assert.equal(wellnessValuePresent({ soreness: '2' }, 'soreness'), true);
+});
+
+test('malformed imported wellness rows do not reach analytics or readiness', () => {
+  const malformed = [
+    { date: '2026-11-18', sleep: null, sleepObserved: true, mood: true, soreness: [4] },
+    { date: '2026-11-19', sleep: ' ', mood: '', soreness: 'abc' },
+  ];
+  assert.deepEqual(sleepSeries(malformed, 7, TODAY), []);
+  assert.deepEqual(moodSeries(malformed, 7, TODAY), []);
+  assert.deepEqual(sorenessSeries(malformed, 7, TODAY), []);
+  assert.equal(buildRecoveryPerformance({ wellnessLog: malformed }, {
+    today: TODAY, range: '7d', metric: 'sleep',
+  }).recordCount, 0);
+
+  const read = computeReadiness({ todayWellness: malformed[0] });
+  assert.equal(read.components.wellness, undefined);
+  assert.deepEqual(read.available, []);
+
+  const validStrings = computeReadiness({ todayWellness: { date: TODAY, mood: '4', soreness: '2' } });
+  assert.equal(validStrings.components.wellness, 80);
+  assert.ok(validStrings.available.includes('wellness'));
 });
 
 test('recovery series include explicit zero sleep and skip missing fields', () => {

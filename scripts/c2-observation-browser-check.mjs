@@ -198,6 +198,26 @@ try {
     ok((await page.locator('#bwSheetDate').inputValue()) === '2026-11-19',
       'a future date reverts instead of being accepted');
 
+    // Recent Edit is the same draft-safe transition as the date picker.
+    await page.click('#bwSheetRecent [data-action="edit-bw-row"][data-date="2026-11-17"]');
+    ok((await page.locator('#bwSheetDate').inputValue()) === '2026-11-17'
+      && (await page.locator('#bwSheetWeight').inputValue()) === '86.1',
+      'recent Edit opens the chosen existing date');
+
+    // Reopening the already-active sheet returns to today and restores the
+    // exact unsaved draft rather than clearing it.
+    await page.evaluate(() => {
+      const btn = document.createElement('button');
+      btn.setAttribute('data-action', 'open-bw-sheet');
+      btn.style.display = 'none';
+      document.body.appendChild(btn);
+      btn.click();
+      btn.remove();
+    });
+    ok((await page.locator('#bwSheetDate').inputValue()) === '2026-11-19'
+      && (await page.locator('#bwSheetWeight').inputValue()) === '85.7',
+      'reopening an active sheet restores the exact per-date draft');
+
     // The save path itself must not fall back to today when the date field is
     // malformed/future (programmatic or stale input).
     await page.evaluate(() => { document.getElementById('bwSheetDate').value = ''; });
@@ -434,6 +454,34 @@ try {
     ok(/not saved|storage is full/i.test(toast), `the failed wellness save is reported (${toast})`);
     await page.evaluate(() => { Storage.prototype.setItem = window.__c2OriginalSetItem; });
     ok(errors.length === 0, `no page errors in the wellness flow (${errors.join(' | ') || 'none'})`);
+    await context.close();
+  }
+
+  // ── 4b. Imported numeric-string ratings survive an unrelated edit ────────
+  {
+    const { context, page, errors } = await openApp(browser, stateFor({
+      wellnessLog: [{ date: TODAY, sleep: '7.5', mood: '4', soreness: '2' }],
+    }));
+    await openWellness(page);
+    const imported = await page.evaluate(() => ({
+      sleep: document.getElementById('wellnessSleepInput')?.value || '',
+      mood: document.querySelector('#wellnessMoodBtns [data-wellness="mood"][aria-pressed="true"]')?.dataset.val || '',
+      soreness: document.querySelector('#wellnessSorenessBtns [data-wellness="soreness"][aria-pressed="true"]')?.dataset.val || '',
+      save: document.getElementById('wellnessSaveBtn')?.textContent || '',
+    }));
+    ok(imported.sleep === '7.5' && imported.mood === '4' && imported.soreness === '2',
+      'numeric-string notes render as the existing check-in');
+    ok(/save changes/i.test(imported.save), 'an imported check-in opens in edit mode');
+
+    await page.fill('#wellnessSleepInput', '8');
+    await page.evaluate(() => document.getElementById('wellnessSaveBtn')?.click());
+    await page.waitForFunction((key) => {
+      const state = JSON.parse(localStorage.getItem(key) || '{}');
+      const row = state.wellnessLog?.find((entry) => entry.date === '2026-11-19');
+      return row?.sleep === 8 && row?.mood === 4 && row?.soreness === 2;
+    }, STORAGE_KEY);
+    ok(true, 'editing sleep preserves imported mood and soreness ratings');
+    ok(errors.length === 0, `no page errors after the imported rating edit (${errors.join(' | ') || 'none'})`);
     await context.close();
   }
 

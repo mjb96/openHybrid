@@ -100,6 +100,13 @@ export function openBodyweightSheet(date) {
     return;
   }
   const chosen = explicitDate || todayKey();
+  // The sheet is a draft workspace: reopening it or using a recent Edit while
+  // active must use the same draft-safe transition as the date picker, never
+  // clear unsaved per-date values.
+  if (sheet.classList.contains('active') && _currentDate) {
+    _switchToDate(chosen);
+    return;
+  }
   _drafts.clear();
   _currentDate = chosen;
   const entriesNewest = entries();
@@ -129,24 +136,27 @@ export function openBodyweightSheet(date) {
   openManagedModal(sheet, { initialFocus: '.sheet-close-btn' });
 }
 
-function _onDateChange() {
+/**
+ * One draft-safe transition for the date picker, recent Edit and an already
+ * active sheet. The current typed value is retained under its own date before
+ * the target date's draft/record/blank value is loaded.
+ */
+function _switchToDate(next) {
   const dateInput = /** @type {HTMLInputElement|null} */ (document.getElementById('bwSheetDate'));
   const weightInput = /** @type {HTMLInputElement|null} */ (document.getElementById('bwSheetWeight'));
-  const next = String(dateInput?.value || '');
-  if (next === _currentDate) return;
   if (!validDate(next) || next > todayKey()) {
     showToast('Choose today or an earlier date', true);
-    if (dateInput) dateInput.value = _currentDate || todayKey();
-    return;
+    return false;
   }
+  if (next === _currentDate) return true;
 
-  // Keep the current typed value under its own date before switching.
   if (_currentDate) _drafts.set(_currentDate, weightInput?.value ?? '');
   _currentDate = next;
   const entriesNewest = entries();
   const existing = entriesNewest.find((entry) => entry.date === next);
   const latest = entriesNewest[0] || null;
   const draft = _drafts.get(next);
+  if (dateInput) dateInput.value = next;
   if (weightInput) {
     weightInput.value = draft != null
       ? draft
@@ -155,6 +165,15 @@ function _onDateChange() {
   paintContext(latest);
   paintMode(existing);
   renderRecent(entriesNewest.filter((entry) => entry.date !== next).slice(0, 4));
+  return true;
+}
+
+function _onDateChange() {
+  const dateInput = /** @type {HTMLInputElement|null} */ (document.getElementById('bwSheetDate'));
+  const next = String(dateInput?.value || '');
+  if (!_switchToDate(next) && dateInput) {
+    dateInput.value = _currentDate || todayKey();
+  }
 }
 
 /** Explicit athlete action: copy the last recorded value into the editable field. */

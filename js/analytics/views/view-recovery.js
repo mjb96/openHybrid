@@ -16,7 +16,9 @@ import { renderRpeChart } from '../charts.js';
 import { saveStateToLocalStorage } from '../../state.js';
 import { escapeHtml } from '../../util.js';
 import { showToast } from '../../toast.js';
-import { wellnessEntryFromInput, wellnessHasObservation, wellnessValuePresent } from '../../metrics/wellness.js';
+import {
+  wellnessEntryFromInput, wellnessHasObservation, wellnessRatingValue, wellnessValuePresent,
+} from '../../metrics/wellness.js';
 import {
   renderSleepTrendChart,
   renderHRVTrendChart,
@@ -553,6 +555,10 @@ function _renderWellnessForm(formParent, getState, getDays, data) {
   const existing = (appState.wellnessLog || []).find((entry) => entry.date === today) || {};
   const hasExisting = wellnessHasObservation(existing);
   const existingSleep = wellnessValuePresent(existing, 'sleep') ? existing.sleep : '';
+  // Imported ratings can be numeric strings; normalise them before comparing
+  // with the 1–5 buttons so editing another field cannot silently drop them.
+  const existingMood = wellnessRatingValue(existing.mood);
+  const existingSoreness = wellnessRatingValue(existing.soreness);
 
   const ratingBtns = (name, current, max) => Array.from({ length: max }, (_, index) => {
     const value = index + 1;
@@ -571,11 +577,11 @@ function _renderWellnessForm(formParent, getState, getDays, data) {
       </label>
       <div class="rec-field">
         <span class="rec-field__label" id="wellnessMoodLabel">Mood (1 = low, 5 = great)</span>
-        <div class="rec-rating" id="wellnessMoodBtns" role="group" aria-labelledby="wellnessMoodLabel">${ratingBtns('mood', existing.mood, 5)}</div>
+        <div class="rec-rating" id="wellnessMoodBtns" role="group" aria-labelledby="wellnessMoodLabel">${ratingBtns('mood', existingMood, 5)}</div>
       </div>
       <div class="rec-field">
         <span class="rec-field__label" id="wellnessSorenessLabel">Muscle soreness (1 = none, 5 = very sore)</span>
-        <div class="rec-rating" id="wellnessSorenessBtns" role="group" aria-labelledby="wellnessSorenessLabel">${ratingBtns('soreness', existing.soreness, 5)}</div>
+        <div class="rec-rating" id="wellnessSorenessBtns" role="group" aria-labelledby="wellnessSorenessLabel">${ratingBtns('soreness', existingSoreness, 5)}</div>
       </div>
       <button id="wellnessSaveBtn" class="btn-action-block btn-blue rec-save" type="button">${hasExisting ? 'Save changes' : 'Save check-in'}</button>
       ${hasExisting ? '<p class="rec-done" role="status">✓ Check-in saved for today</p>' : ''}

@@ -360,9 +360,11 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   edit/delete) in `js/bodyweight-sheet.js`. A new date starts BLANK; an existing
   date opens its own value with **Save changes**; **Last recorded** and **Goal**
   are separate read-only context and neither prefills the field. **Use last
-  value** is an explicit action and stays editable. A date change loads that
-  date's record or a blank field and keeps unsaved typed values per date; an
-  invalid/future date reverts instead of becoming today. Canonical kilograms are
+  value** is an explicit action and stays editable. A date change, a recent-row
+  **Edit** and reopening an already-active sheet all use the same draft-safe
+  transition: the typed value is kept under its own date and restored exactly
+  when returning. An invalid/future date reverts instead of becoming today.
+  Canonical kilograms are
   the storage unit. A failed local write keeps the sheet and draft open and is
   reported, never shown as saved. Home and Progress draw the SAME chart through
   `bodyWeightChartSVG` (the Home card passes compact geometry and keeps the
@@ -1137,10 +1139,14 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   in the form (older/imported readings up to 24 h remain readable). Readers use
   `wellnessValuePresent`, so a marked 0 is a real reading while a legacy
   unmarked `sleep: 0` (the old unanswered encoding) stays missing; mood and
-  soreness 0 are outside the 1–5 scale and stay missing. Older records are left
-  byte-for-byte as stored. Import/merge and export round-trip preserve the
-  marker. A failed write restores the prior record and keeps the form draft with
-  a truthful error.
+  soreness 0 are outside the 1–5 scale and stay missing. Parsing is strict
+  before numeric conversion: null, blank strings, booleans, arrays, objects and
+  malformed/exponent/hex strings never become observations. Canonical decimal
+  strings such as `"7.5"` and integer rating strings such as `"4"`/`"4.0"` are
+  preserved; the rating renderer normalises them so editing another field does
+  not drop an imported rating. Older records are left byte-for-byte as stored.
+  Import/merge and export round-trip preserve the marker. A failed write restores
+  the prior record and keeps the form draft with a truthful error.
 - Progress photos (P6b landed): metadata in `appState.progressPhotos` (schema
   **v16**), JPEG bytes in the IndexedDB `photos` store (**DB v3**) — never base64 in
   state. `js/photos/library.js` owns add/replace/delete/export/import; the id IS the

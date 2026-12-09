@@ -253,8 +253,8 @@ function _recoveryCorrelation(history, wellnessLog) {
   if (onFast.length < 2 || offFast.length < 2) return { hasData: false };
 
   const avg = (arr, key) => {
-    const valid = arr.filter(e => e[key] > 0);
-    return valid.length ? valid.reduce((s, e) => s + e[key], 0) / valid.length : 0;
+    const valid = arr.filter((entry) => wellnessValuePresent(entry, key));
+    return valid.length ? valid.reduce((sum, entry) => sum + Number(entry[key]), 0) / valid.length : 0;
   };
 
   const fastMood    = avg(onFast, 'mood');
@@ -412,8 +412,8 @@ function _sleepCorrelation(history, wellnessLog) {
   const onFast  = wellnessLog.filter((entry) => fastDaySet.has(entry.date) && wellnessValuePresent(entry, 'sleep'));
   const offFast = wellnessLog.filter((entry) => !fastDaySet.has(entry.date) && wellnessValuePresent(entry, 'sleep'));
   if (onFast.length < 2 || offFast.length < 2) return { hasData: false };
-  const fastSleep    = onFast.reduce((s, e) => s + e.sleep, 0) / onFast.length;
-  const nonFastSleep = offFast.reduce((s, e) => s + e.sleep, 0) / offFast.length;
+  const fastSleep    = onFast.reduce((sum, entry) => sum + Number(entry.sleep), 0) / onFast.length;
+  const nonFastSleep = offFast.reduce((sum, entry) => sum + Number(entry.sleep), 0) / offFast.length;
   const diff = fastSleep - nonFastSleep;
   return {
     hasData:       true,
