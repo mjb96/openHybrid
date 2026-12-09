@@ -276,7 +276,82 @@
 }
 .rec-rating__btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .rec-save { width: 100%; }
-.rec-done { margin: 0; text-align: center; font-size: 0.7rem; font-weight: 700; color: var(--success-text); }
+.rec-wellness__actions { display: flex; flex-direction: column; gap: 4px; }
+.rec-wellness__cancel {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.rec-wellness__cancel:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
+.rec-wellness__status {
+  min-height: 1.2em;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+.rec-wellness__status--error { color: var(--danger-text); }
+.rec-wellness__saved-head { display: flex; align-items: flex-start; gap: 10px; }
+.rec-wellness__check {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--success-subtle);
+  color: var(--success-text);
+  font-size: 0.95rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.rec-wellness__saved-title { margin: 0; color: var(--success-text); font-size: 0.9rem; font-weight: 750; }
+.rec-wellness__saved-date { margin: 2px 0 0; color: var(--text-secondary); font-size: 0.72rem; }
+.rec-wellness__observations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+  gap: 8px 12px;
+  margin: 0;
+}
+.rec-wellness__observation { display: grid; gap: 2px; min-width: 0; padding-top: 8px; border-top: 1px solid var(--divider); }
+.rec-wellness__observation dt { color: var(--text-secondary); font-size: 0.68rem; font-weight: 650; }
+.rec-wellness__observation dd { margin: 0; color: var(--text-primary); font-size: 0.9rem; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rec-wellness__edit {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.rec-wellness__edit:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
+.rec-save[disabled] { opacity: 0.65; cursor: default; }
+
+/* The legacy light-mode analytics copy rule paints every #analytics-recovery p
+   with an important low-contrast grey. Keep only the W1 check-in paragraphs on
+   their semantic, readable tokens; do not change the rest of the analytics
+   cascade. */
+html[data-theme="light"] #analytics-recovery .rec-wellness__saved-title {
+  color: var(--success-text) !important;
+}
+html[data-theme="light"] #analytics-recovery .rec-wellness__saved-date,
+html[data-theme="light"] #analytics-recovery .rec-wellness__status,
+html[data-theme="light"] #analytics-recovery .rec-wellness__hint {
+  color: var(--text-2) !important;
+}
+html[data-theme="light"] #analytics-recovery .rec-wellness__status--error {
+  color: var(--danger-text) !important;
+}
 
 /* ------------------------------------------------------------------ LISTS */
 .rec-rows { display: flex; flex-direction: column; gap: 10px; }

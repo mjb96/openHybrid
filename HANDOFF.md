@@ -98,6 +98,31 @@ V9a merged as `0b31c3c` (PR [#505](https://github.com/mjb96/openHybrid/pull/505)
 
 **Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release.
 
+## W1 Wellness check-in completion — implementation in review · 10 December 2026
+
+W1 is implemented on `codex/w1-wellness-checkin` from main `85a750e`. The branch is submitted as a PR and is **not merged**; owner approval must name the exact review head.
+
+**Baseline.** A completed check-in still rendered the full form at all times: 420 px tall at 390, 737 px at 320/200 and 649 px at 390/200. The only confirmation was a small `✓ Check-in saved for today` line under Save; saving, unsaved and failed states had no inline treatment; duplicate saves were not guarded; Home's quick action and rest-day action could still ask for the check-in.
+
+**Delivered.** A completed check-in now opens a compact saved card: check mark, **Check-in saved for today**, date/observation count, one row per observed field, and a 44 px **Edit check-in** action. Edit opens the form with **Save changes** and **Cancel**; a status line states “Editing today’s check-in”, “Unsaved changes”, “Saving check-in…” or a save failure. Save is disabled and `aria-busy` while in flight, so a double click creates one record. A failed save keeps the form and the exact draft, re-enables Save, and states the failure inline as well as in the toast. A successful save returns to the compact card at the same page position and focuses Edit; Home shows `✓ Done today` for any observation (including sleep-only) and a rest-day **Review wellness check-in** action. The completed state survives reload and an offline reload. C2’s validation, missing-versus-zero semantics and recovery calculations are unchanged; no schema, navigation or dependency change.
+
+**Measured.** The check-in section is 420 → 204 px at 390, 737 → 523 px at 320/200 and 649 → 497 px at 390/200. The compact state shows all three observations in one row at 390 and one column at 320/200; Edit is 44 px; every captured mode reports zero horizontal overflow.
+
+**Evidence.** `npm run verify` passed typecheck, precache, workflow/theme guards, **3,658** Node tests and smoke. Focused real-Chromium checks passed: `c2-observation` (compact state, Edit/Cancel, saved rows, unsaved/saving/failure, duplicate guard, zero/missing, imported numeric strings, reload, offline reload, Home reflection, 320/200), `home-today` (done state, rest-day Review, sleep-only, long/large layouts), `recovery-performance`, `recovery-metric`, `touch-target`, `core-ergonomics`, `contrast-audit` (all five modes 0 P0/P1/P2) and the theme guard. The Light-mode legacy `#analytics-recovery p` important grey is overridden only for the W1 paragraphs; actual computed contrast is **7.68:1** for the saved confirmation, **5.98:1** for the date/neutral status/hint and **8.31:1** for invalid/failure text. Gallery: [W1 wellness completion](docs/screenshots/w1-wellness-checkin/README.md). Exact-head Required verification is authoritative and recorded on the PR.
+
+**Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release.
+
+### W1 usability walkthrough — candidate next work
+
+Practical walkthrough at 390/320/200% in Light and Studio dark across Home, Train, active workout, Progress, Plans, History, Recovery and Settings. The highest-value, lowest-risk findings:
+
+1. **Recovery Stats hero confidence wording (high value, low risk).** With one wellness signal, the hero says “Primed” while the ring says “Limited signal” and the meta says “low confidence · 1 signal”. Use the shared readiness status/confidence in the hero so Home, Progress and Recovery tell the same story; presentation only.
+2. **Sleep trend copy after a self-reported check-in (medium value, low risk).** A 7.5 h check-in sleep produces “7.5 h 28-day avg” but the body still says “Log sleep data to see trends.” Say that one self-reported reading is not a trend yet and name Health Connect as the device-sleep path; keep the calculations.
+3. **Weigh-in save closes without confirmation (medium value, low risk).** The sheet closes on success with no completed summary or success toast. A brief “Weight logged” confirmation (or a compact saved state) would match W1 and reduce doubt.
+4. **History top bar mid-word wrap at 320/200% (known, V11).** Retained as an existing V11 reflow issue, not a W1 regression.
+
+No architecture change is proposed for these.
+
 ## Design review addendum
 
 On 5 December the local repository opened clean on `main` at `a06a7c1`.

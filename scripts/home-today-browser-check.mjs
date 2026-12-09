@@ -656,7 +656,7 @@ try {
   const expected = {
     in_progress: 'Resume workout',
     completed: 'Review workout',
-    rest: 'Log wellness check-in',
+    rest: 'Review wellness check-in',
     unresolved: 'Resume workout',
   };
   for (const [state, label] of Object.entries(expected)) {
@@ -831,8 +831,48 @@ try {
     ok(/✓ Done today/.test(await page.locator('#qaCheckinSub').textContent()), 'a logged check-in shows its done state');
     await checkIn.click();
     await page.waitForSelector('#wellnessFormSection');
-    const formVisible = await page.locator('#wellnessFormSection').isVisible();
-    ok(formVisible, 'the check-in action opens the wellness form');
+    const savedCheckin = await page.evaluate(() => ({
+      visible: (document.getElementById('wellnessFormSection')?.getBoundingClientRect().height || 0) > 0,
+      saved: !!document.querySelector('#wellnessFormSection .rec-wellness--saved'),
+      edit: !!document.getElementById('wellnessEditBtn'),
+      form: !!document.getElementById('wellnessSaveBtn'),
+      rows: [...document.querySelectorAll('#wellnessFormSection .rec-wellness__observation')].map((row) => ({
+        label: row.querySelector('dt')?.textContent?.trim() || '',
+        value: row.querySelector('dd')?.textContent?.trim() || '',
+      })),
+    }));
+    ok(savedCheckin.visible && savedCheckin.saved && savedCheckin.edit && !savedCheckin.form,
+      'a logged check-in opens its compact completed state');
+    ok(savedCheckin.rows.some((row) => row.label === 'Mood' && row.value === '4 / 5')
+      && savedCheckin.rows.some((row) => row.label === 'Soreness' && row.value === '2 / 5'),
+      'the completed state shows the recorded observations');
+    await page.click('#wellnessEditBtn');
+    await page.waitForSelector('#wellnessSleepInput');
+    ok(await page.locator('#wellnessFormSection .rec-wellness').isVisible(),
+      'Edit check-in opens the form');
+    await context.close();
+  }
+
+  {
+    // The same rest day without a saved check-in still asks for the check-in.
+    const seed = fixture({ state: 'rest', theme: 'dark' });
+    seed.wellnessLog = [];
+    const { context, page } = await openState({ state: 'rest', customState: seed });
+    ok((await page.locator('#homePrimaryCta').textContent())?.trim() === 'Log wellness check-in',
+      'a rest day with no check-in still offers Log');
+    await context.close();
+  }
+
+  {
+    // Sleep-only is a real observation even though readiness's wellness
+    // component only uses mood/soreness; Home must still show it as done.
+    const seed = fixture({ state: 'rest', theme: 'dark' });
+    seed.wellnessLog = [{ date: todayISO, sleep: 0, sleepObserved: true }];
+    const { context, page } = await openState({ state: 'rest', customState: seed });
+    ok(/✓ Done today/.test(await page.locator('#qaCheckinSub').textContent()),
+      'a sleep-only check-in shows its done state');
+    ok((await page.locator('#homePrimaryCta').textContent())?.trim() === 'Review wellness check-in',
+      'a sleep-only check-in changes the rest action to Review');
     await context.close();
   }
 
