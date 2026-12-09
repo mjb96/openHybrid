@@ -130,14 +130,15 @@ The owner accepted the expanded design in principle at [draft PR #499](https://g
 - Closeout: exact-head Required verification [48236132307](https://github.com/mjb96/openHybrid/actions/runs/48236132307) passed (all browser shards, Android, static, CodeQL 0 alerts, Workers preview); post-merge security [48385174779](https://github.com/mjb96/openHybrid/actions/runs/48385174779) passed. Production serves `sw.js` cache `openhybrid-v122-hee764d035e90`; key CSS/JS/index bytes match `d10af3a`; staged root 411 files.
 - Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**; the pre-existing History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release. Next: V9a Progress reflow.
 
-### V9a in review — Progress reflow · 10 December 2026
+### V9a delivery — Progress reflow · 10 December 2026
 
-[V9a](design/cycle-3/implementation.md) is implemented on `codex/v9a-progress-reflow` from main `d10af3a`. The V1 delivery closeout is `76305f0`; the PR is **OPEN and not merged**, and owner approval must name the exact review head.
+[V9a](design/cycle-3/implementation.md) merged as `0b31c3c` (PR [#505](https://github.com/mjb96/openHybrid/pull/505)) from approved head `0e53afc6ce32e581c007453fade6a55bdbef39b9`; the merged tree `bc93075e6db9402a34475d749799039c3adc6523` matches the approved tree. The initial implementation is `fea5455`; the Linux-font correction is `0e53afc`; the V1 delivery closeout is `76305f0`.
 
 - Baseline at 320/200% with the synthetic athlete: **6 px** whole-document overflow, **22 px** hub overflow, exercise names squeezed to 17–33 px of 169–319 px content, one PR badge outside the viewport, and **15 px** Review overflow with a non-focusable exact table.
 - The fix contains `.sr-only` labels inside the scoped chart rails, keeps the PR badge outside the truncating name, reflows the exercise row at `14em`, hides the decorative sparkline only on phone-width one-line rows, wraps the band unit, reduces the single-word title to 1.8rem and stacks Reviews at 200%, scopes the 12-week rail, reflows Review stats to one column, and makes the exact table a keyboard-scrollable region with a focus ring.
-- No metric model, navigation, schema, storage or dependency change.
-- Evidence: `npm run verify` 3,658 Node tests; `npm run preflight` **69/69** browser checks in 579.2 s (two timeout retries: `theme-visibility` and `recovery-performance`, both passed on retry) on the implementation tree; the final Linux-font title/reviews adjustment is covered by the focused check, a Verdana stress probe and exact-head CI; `progress-hub-browser-check` asserts document/body/hub 0, names unclipped, PR badges inside the viewport, stacks `auto`, Review/Block Review 0, scoped 12-week rail, one-column stats and keyboard table at 320/200%; `touch-target` 2,063 controls with one documented floor; `core-ergonomics` AA/44 px/200%; `contrast-audit` all five modes 0 P0/P1/P2. Gallery: [V9a Progress reflow](screenshots/v9a-progress-reflow/README.md). Exact-head CI is authoritative.
+- No metric model, navigation, schema, storage or dependency change. This **closes the TI3 7 px whole-page 320/200% finding**.
+- Evidence: `npm run verify` 3,658 Node tests; exact-head Required verification [48401506266](https://github.com/mjb96/openHybrid/actions/runs/48401506266) green (all browser shards, Android, static, CodeQL 0 alerts, Workers preview); final-tree `npm run preflight` **69/69** in 698.9 s (three timeout retries, all passed on retry); `progress-hub-browser-check` asserts document/body/hub 0, names unclipped, PR badges inside the viewport, stacks `auto`, Review/Block Review 0, scoped 12-week rail, one-column stats and keyboard table at 320/200%; `touch-target` 2,063 controls with one documented floor; `core-ergonomics` AA/44 px/200%; `contrast-audit` all five modes 0 P0/P1/P2. Gallery: [V9a Progress reflow](screenshots/v9a-progress-reflow/README.md).
+- Closeout: post-merge security `48409290046` passed; production serves `sw.js` cache `openhybrid-v122-h1c4af308d8c9` and matching affected bytes; staged root 411 files.
 - Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**; the History top-bar wrap remains V11. No signed build, tag or release.
 
 ### Training intelligence design and handoff
@@ -160,7 +161,7 @@ work.
 | --- | --- | --- |
 | TI1 | [Explain the next-session target](design/ti1-explain-next-session-target.md) | **DELIVERED** `49f53f9`; release 1.0.1541; production verified. |
 | TI2 | [One coaching action from recent training](design/ti2-one-coaching-action.md) | **DELIVERED** `6e648d6`; release 1.0.1543; production verified. |
-| TI3 | [Programme block review](design/ti3-programme-block-review.md) | **DELIVERED** `0ce4d1e`; production verified. Residual 7px whole-page overflow at 320/200% is assigned to Cycle 3. |
+| TI3 | [Programme block review](design/ti3-programme-block-review.md) | **DELIVERED** `0ce4d1e`; production verified. Its 7px whole-page 320/200% overflow was **closed by V9a** `0b31c3c` (document/body/hub 0; PR #505). |
 | TI4 | [Review a lighter week](design/ti4-review-lighter-week.md) | **DELIVERED** `a8c0933`; production verified. No signed build/tag. |
 | TI5 | [Bodyweight alongside strength](design/ti5-bodyweight-strength-context.md) | **DELIVERED** `49b8947`; production verified. No signed build/tag. |
 | APK1 | Android navigation inset closeout (owner report; [v0.2.0 checklist](design/v0.2.0-release-readiness.md)) | **DELIVERED** `952c398`; production verified. No signed build/tag. |
@@ -1881,8 +1882,10 @@ previous block, all-time PR flags and the engine's own progress checks.
 **TI3 (8 Dec 2026)** replaced the ambiguous scorecard with three separate
 stories — planned attendance, saved set targets and comparable lifts — and
 removed the calendar report's average-adherence claim. Merged as `0ce4d1e`
-from approved head `a161533`; production verified. Its only residual is the
-7px whole-page overflow at 320px/200% text, owned by Cycle 3 accessibility.
+from approved head `a161533`; production verified. Its 7px whole-page overflow
+at 320px/200% text was **closed by V9a** `0b31c3c` (document/body/hub 0 at
+320/200%; the scoped chart rails and keyboard-scrollable exact table are
+covered by `progress-hub-browser-check`).
 **TI4** replaces the direct deload action with evidence-based **Review a
 lighter week**: a future-week preview, one modifier write and exact Undo, while
 retiring the Home advisory and direct current-week mutation.
