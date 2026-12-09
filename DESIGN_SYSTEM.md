@@ -92,7 +92,7 @@ update CSS, JS and contrast/guard evidence together.
 | Studio finish title | `.studio-recap-head h2` 2rem, weight 800, line 1.1, `-.045em`. |
 | Large data number | `.studio-recap-hero > strong` 2.6rem, line 1.08, `-.055em`, tabular; label .84rem; supporting metrics 1.25rem. |
 | Section title | `.studio-recap-lifts h3` 1.05rem/750; exercise row name `1rem`/750; compact metadata `.75-.8rem`. Use semantic `h2/h3/h4` in logical order, not colour or font alone. |
-| Settings detail | `.s-page__title` 1.5rem/800, collapses to 1rem when scrolled; group label .75rem/800; row label/value as existing builder. |
+| Settings detail | `.s-page__title` 1.5rem/800, collapses to 1rem when scrolled; group label .85rem/650 sentence case; row label/value as existing builder. The disabled row dims the unavailable control, not the warning explanation, which stays at full opacity. |
 
 Spacing in `css/styles.css` is a 4px base: `--space-1..6` = 4, 8, 12, 16, 20,
 24px; `--space-8` = 32px. Common use: 8px icon/text gap; 12px group/card inset;
@@ -127,7 +127,7 @@ test is a stronger accessible zoom stress case (`js/ui/text-size.js`).
 | Job | Existing component and behaviour |
 | --- | --- |
 | Screen/page | `.view-container`, existing back row `.subview-back-btn`, feature header. Pushed details keep title first and the actual parent; never add a nested bottom bar. |
-| Primary/secondary action | Use shipped `.btn-action-block` and approved primary `--action-fill`/`--action-ink`; quiet `.btn-ghost` or scoped text action. Some historic `.btn-blue`/`.btn-green` classes are semantic aliases; follow actual Studio overrides. Home `.today-card__primary` 51px; receipt `.recap-done` 48px. Separate danger with explicit verb/name and confirmation; quiet Undo. |
+| Primary/secondary action | Use shipped `.btn-action-block` and approved primary `--action-fill`/`--action-ink`; it is sentence case, 650 weight, medium radius and at least 48px. Quiet `.btn-ghost` or scoped text action. Filled status actions use `--text-inverse` so the ink follows the fill in every palette. Some historic `.btn-blue`/`.btn-green` classes are semantic aliases; follow actual Studio overrides. Home `.today-card__primary` 51px; receipt `.recap-done` 48px. Separate danger with explicit verb/name and confirmation; quiet Undo. |
 | Data row/card | Use semantic dividers, name → value → optional metadata. Group related content in one real card only; do not nest cards or render each small metric as an independent panel. Keep text wrapped and meaningful. |
 | Icons & selection | `icon()` or `data-icon` from `js/ui/icons.js`. Decorative SVG `aria-hidden`; icon-only action has text alternative; active tabs use `aria-current` and segmented buttons `aria-pressed`; never use a fake tablist. Gear means Settings, sliders Customize, scale Units. |
 | Settings row/page | `js/settings/components.js`: `settingsPage`, `settingsGroup`, shared row builders, `toggleControl`, `segmentedControl`, `stepperControl`, `sliderRow`, `timeControl`, `textControl`, `selectList`, `pickerSheet`, `dangerRow`. `.s-row` min 64px, 36px icon, grid gap 12px, padding 10×14px; divider inset 62px. `.s-switch` 48px hit area enclosing 42×24px track and 18px knob; segmented 44px, stepper 48px with 64px value. Wrap wide controls below text at narrow/large sizes. `.settings-body` is the sole scroller, `.s-page__body` must grow. |
@@ -198,8 +198,11 @@ attention-seeking loops, jitter, scroll trap or animation replacing state.
 ## 7. Accessibility and visual acceptance
 
 - AA 4.5:1 normal text, 3:1 large text and non-text controls; use semantic
-  status text-on-tint, focus ring, label and shape as well as colour. Contrast
-  evidence comes from `scripts/contrast-audit.mjs`, not an assumed palette.
+  status text-on-tint, focus ring, label and shape as well as colour. Keyboard
+  focus on shared controls, inputs, disclosures and actions is a 2px solid
+  `--focus-ring` with a 2px offset (rows may inset it); pointer focus keeps the
+  quiet accent border. Contrast evidence comes from
+  `scripts/contrast-audit.mjs`, not an assumed palette.
 - Touch: at least 44×44 actual measured pixels for tappable surfaces, also
   keyboard-accessible; earlier geometric exceptions are existing documented
   debt, not permission for another small target. Test real taps and scroll.

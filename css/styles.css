@@ -480,21 +480,23 @@ select.native-select {
 
 /* --- 5c. Buttons --- */
 
-/* Base action button */
+/* Base action button — the one Studio primary treatment. Sentence case,
+   measured action fill/ink, medium radius and a 48px floor. */
 .btn-action-block {
   display: block;
   width: 100%;
-  background: var(--color-indigo);
-  color: var(--text-white);
+  min-height: 48px;
+  background: var(--action-fill);
+  color: var(--action-ink);
   border: none;
-  padding: 16px;
-  border-radius: var(--radius-lg);
-  font-weight: 800;
-  font-size: var(--text-xl);
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  font-weight: 650;
+  font-size: 0.95rem;
   text-align: center;
   cursor: pointer;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-transform: none;
+  letter-spacing: -0.01em;
   transition:
     opacity var(--duration-fast) ease,
     transform var(--duration-fast) ease;
@@ -504,16 +506,14 @@ select.native-select {
 .btn-action-block:hover  { opacity: 0.90; }
 .btn-action-block:active { transform: scale(0.97); opacity: 0.85; }
 
-/* Colour variants */
-.btn-blue        { background: var(--color-blue);   color: var(--text-white); }
-.btn-green       { background: var(--color-green);  color: var(--text-white); }
-.btn-amber       { background: var(--color-amber);  color: var(--text-white); font-weight: 800; }
-.btn-danger      { background: var(--color-red);    color: var(--text-white); }
-
-/* A filled button takes the ink that belongs on its fill. `--text-white` is a
-   TEXT token and flips dark in light mode, which painted dark ink on a dark
-   teal fill ("Finish Workout" measured 2.73:1 light, 1.81:1 Midnight). */
-.btn-blue { color: var(--on-accent); }
+/* Colour variants. A filled button takes the ink that belongs on its fill:
+   `--text-white` is a TEXT token that flips dark in light mode, and white on
+   the bright dark-mode status fills measured 1.9–2.8:1. `--text-inverse` is
+   dark ink in dark mode and white in light mode, matching each fill. */
+.btn-blue        { background: var(--action-fill); color: var(--action-ink); }
+.btn-green       { background: var(--color-green);  color: var(--text-inverse); }
+.btn-amber       { background: var(--color-amber);  color: var(--text-inverse); font-weight: 800; }
+.btn-danger      { background: var(--color-red);    color: var(--text-inverse); }
 
 /* Ghost variants */
 .btn-ghost {
@@ -717,7 +717,7 @@ html.settings-route body::after { display: none; }
   left: 50%;
   transform: translateX(-50%) translateY(20px);
   background: var(--color-green);
-  color: var(--text-white);
+  color: var(--text-inverse);
   font-size: var(--text-sm);
   font-weight: 800;
   padding: var(--space-3) var(--space-5);
@@ -1510,7 +1510,7 @@ input[type="checkbox"].gym-check:checked {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  color: var(--text-white);
+  color: var(--text-inverse);
   font-size: var(--text-lg);
   font-weight: 900;
   pointer-events: none;
@@ -1543,7 +1543,7 @@ input[type="checkbox"].gym-check:checked ~ .gym-check-icon { opacity: 1; }
 }
 .btn-set-delete:active {
   background: var(--color-red);
-  color: var(--text-white);
+  color: var(--text-inverse);
   box-shadow: 0 0 8px color-mix(in srgb, var(--danger) 35%, transparent);
 }
 
@@ -2026,7 +2026,7 @@ td {
 
 /* Keyboard focus ring */
 .tile-interactive:focus-visible {
-  outline: 2px solid var(--color-blue);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -2277,7 +2277,7 @@ body.sheet-scroll-locked {
 .home-week__nav-btn:active { transform: scale(.96); }
 .home-week__nav-btn:disabled { opacity: .32; cursor: default; }
 .home-week__nav-btn:focus-visible {
-  outline: 2px solid var(--color-cyan);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .home-week__range {
@@ -2976,7 +2976,7 @@ html[data-theme="light"] .home-week .home-insight { background: transparent; }
   cursor: pointer;
 }
 .today-card__toggle:focus-visible {
-  outline: 2px solid var(--color-cyan);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
 .today-card__chevron {
@@ -6238,14 +6238,6 @@ html[data-theme="light"] .home-week-progress__track { background: rgba(0,0,0,0.1
   background: var(--color-orange) !important;
 }
 
-/* Subtle Coros-orange keyboard focus ring, app-wide (only shows on keyboard
-   navigation, never on mouse/touch) so the accent threads through the app
-   without recolouring components. */
-:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-orange) 62%, transparent);
-  outline-offset: 2px;
-}
-
 /* --- Workout day pill upgrade --- */
 .day-pill {
   background: rgba(9,14,26,0.95) !important;
@@ -7662,7 +7654,7 @@ html[data-theme="light"] .metric-mini-box .val {
 .profile-pr-row--clickable:hover { background: var(--overlay-lg); }
 .profile-pr-row--clickable:active { background: var(--overlay-sm); }
 .profile-pr-row--clickable:focus-visible {
-  outline: 2px solid var(--color-cyan);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 
@@ -8914,7 +8906,7 @@ html[data-theme="light"] .fasting-history-row.fhr--editing { background: color-m
   transition: opacity 0.12s;
 }
 .wfg-bb:active { opacity: 0.7; }
-.wfg-bb:focus-visible { outline: 1px solid color-mix(in srgb, var(--info) 60%, transparent); }
+.wfg-bb:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .wfg-bb--disabled { cursor: default; opacity: 0.45; }
 
 /* Visual bar fill */
@@ -9092,7 +9084,7 @@ html[data-theme="light"] .fasting-history-row.fhr--editing { background: color-m
   transition: background 0.15s, color 0.15s;
 }
 .wfg-detail-link:active { background: var(--overlay-sm); color: var(--text-primary); }
-.wfg-detail-link:focus-visible { outline: 2px solid var(--color-indigo); outline-offset: 2px; }
+.wfg-detail-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* Respect reduced-motion: no bar growth animation. */
 @media (prefers-reduced-motion: reduce) {
@@ -9109,7 +9101,7 @@ html[data-theme="light"] .fasting-history-row.fhr--editing { background: color-m
    -------------------------------------------------------------------------- */
 
 :focus-visible {
-  outline: 2px solid var(--color-indigo);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -9123,19 +9115,15 @@ select:focus-visible {
 
 /* Nav items */
 .nav-item:focus-visible {
-  outline: 2px solid var(--color-cyan);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
   border-radius: var(--radius-lg);
 }
 
 /* Buttons */
 .btn-action-block:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--text) 60%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
-}
-
-html[data-theme="light"] :focus-visible {
-  outline-color: var(--color-indigo);
 }
 
 
@@ -9655,7 +9643,7 @@ html[data-theme="light"] .pr-badge {
   position: relative;
 }
 .settings-avatar-clickable:focus-visible {
-  outline: 2px solid var(--color-indigo);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .settings-avatar-camera-overlay {
@@ -10304,7 +10292,7 @@ html[data-theme="light"] .activity-filter--active { color: #07566b; }
   font-weight: 700;
 }
 .recap-actions button:active { transform: scale(.98); }
-.recap-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.recap-actions button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* The map is a glance, not the session: keep it available after the work. */
 .recap-map-fold {
   margin: 16px 0 4px;
@@ -11554,7 +11542,7 @@ html[data-hybrid="off"] [data-hybrid] {
   appearance: none; -webkit-appearance: none;
 }
 .bw-ms-site.active { border-color: var(--color-cyan); box-shadow: inset 0 0 0 1px var(--color-cyan); }
-.bw-ms-site:focus-visible { outline: 2px solid var(--color-cyan); outline-offset: 2px; }
+.bw-ms-site:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .bw-ms-site span { color: var(--text-muted); font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .bw-ms-site strong { color: var(--text-primary); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .bw-ms-site small { color: var(--text-muted); font-size: .66rem; font-weight: 700; }
@@ -11584,7 +11572,8 @@ html[data-theme="light"] .bw-ms-site--bodyfat strong small,
 html[data-theme="light"] .ms-sheet-field--bodyfat > span { color: #155e75; }
 html[data-theme="light"] .bw-ms-site--bodyfat { border-left-color: #155e75; }
 html[data-theme="light"] .bw-ms-site.active,
-html[data-theme="light"] .bw-ms-site:focus-visible { border-color: #155e75; box-shadow: inset 0 0 0 1px #155e75; outline-color: #155e75; }
+html[data-theme="light"] .bw-ms-site:focus-visible { border-color: #155e75; box-shadow: inset 0 0 0 1px #155e75; }
+html[data-theme="light"] .bw-ms-site:focus-visible { outline-color: var(--focus-ring); }
 html[data-theme="light"] .bw-ms-trend .bw-site-line { stroke: #155e75; }
 html[data-theme="light"] .bw-ms-trend .bw-site-dot { fill: #155e75; }
 .ms-sheet-unit { color: var(--text-muted); font-size: .72rem; font-weight: 800; margin-left: auto; margin-right: 8px; }
@@ -11651,7 +11640,7 @@ html[data-theme="light"] .bw-ms-trend .bw-site-dot { fill: #155e75; }
   color: var(--text-primary); font-size: .7rem; font-weight: 800; cursor: pointer;
 }
 .ms-sheet-photo__pick:focus-within,
-.ms-sheet-photo__remove:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
+.ms-sheet-photo__remove:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .ms-sheet-photo__remove { border-color: color-mix(in srgb, var(--danger) 50%, transparent); color: var(--color-red); }
 .ms-sheet-photo__remove[hidden] { display: none; }
 /* The weigh-in line is the entry's headline, not a fifteenth tape site. */
@@ -12077,7 +12066,7 @@ html[data-theme="light"] .plate-sheet-note.is-warn { color: #b45309; }
   background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .home-bw__line:active { transform: scale(.995); }
-.home-bw__line:focus-visible { outline: 2px solid var(--color-cyan); outline-offset: 2px; }
+.home-bw__line:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .home-bw__copy { display: grid; align-content: center; gap: 1px; flex: 1 1 auto; min-width: 0; }
 .home-bw__eyebrow { display: block; color: var(--text-muted); font-size: .58rem; line-height: 1.1; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .home-bw__title { display: block; color: var(--text-primary); font-size: 1.05rem; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -12213,7 +12202,7 @@ html[data-theme="dark"] .tl-today__primary {
 
 /* A settings search opens the exact control, not just the card that holds it. */
 .settings-search-hit {
-  outline: 2px solid var(--color-blue);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--info) 12%, transparent);
@@ -12258,7 +12247,7 @@ html[data-reduced-motion="reduce"] *::after {
 }
 .home-settings-btn .ic { width: 20px; height: 20px; }
 .home-settings-btn:active { transform: scale(.94); }
-.home-settings-btn:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
+.home-settings-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 html.settings-route .bottom-nav { display: none !important; }
 html.settings-route body { overflow: hidden; }
@@ -12305,7 +12294,7 @@ html.settings-route body { overflow: hidden; }
   font-weight: 750;
   cursor: pointer;
 }
-.settings-back-btn:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; border-radius: 10px; }
+.settings-back-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 10px; }
 .settings-header-spacer { grid-column: 3; width: 44px; justify-self: end; }
 
 .settings-profile-card {
@@ -12335,7 +12324,7 @@ html.settings-route body { overflow: hidden; }
   text-align: left;
   cursor: pointer;
 }
-.settings-profile-card__open:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; border-radius: 10px; }
+.settings-profile-card__open:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 10px; }
 .settings-profile-status {
   color: var(--text-muted);
   font-size: .68rem;

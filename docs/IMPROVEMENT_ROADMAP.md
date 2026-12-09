@@ -108,6 +108,27 @@ The owner accepted the expanded design in principle at [draft PR #499](https://g
 - Evidence: `npm run verify` 3,646 Node tests; focused `c1-performed-identity`, `tap-audit`, `touch-target`, `exercise-picker`, `modal-accessibility`, `workout-history`, `ux-active-workout`, `active-program-edit`, `set-row` and `finish-review` browser checks; exact-head Required verification [48168899928](https://github.com/mjb96/openHybrid/actions/runs/48168899928), security [48168899904](https://github.com/mjb96/openHybrid/actions/runs/48168899904) and post-merge security [48170537421](https://github.com/mjb96/openHybrid/actions/runs/48170537421) green. Production serves `sw.js` cache `openhybrid-v122-hc3338b50f46d`; affected modules and worker match `c7d16d4`; staged root 410 files with `previous-values.js`. Gallery: [C1 performed identity](screenshots/c1-performed-identity/README.md). No signed build, tag or release.
 - Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. Next slice: C2 observation before measurement.
 
+### C2 delivery — Observation before measurement · 9 December 2026
+
+[C2](design/cycle-3/capabilities.md) merged as `66c5cea` (PR [#503](https://github.com/mjb96/openHybrid/pull/503)) from approved head `bb1fd27`; the merged tree `d5eea75cc962c06f1adc143d12b07ad57dca57b3` matches the approved tree. The implementation is `7e89e14`; review corrections are `d683813`; the documentation closeout head is `bb1fd27`.
+
+- A new weigh-in date starts blank; an existing date opens its own value and **Save changes**. Last recorded and Goal are read-only context, **Use last value** is explicit, and invalid/future dates never become today. Storage remains canonical kilograms; failed saves keep the draft.
+- Wellness omissions and explicit zero are distinct through `js/metrics/wellness.js`: unanswered fields are absent, an explicit 0 h sleep carries `sleepObserved: true`, and at least one real observation is required. Readers, export/import and merge preserve the marker; legacy unmarked `sleep: 0` stays missing. Failed saves restore the prior record and keep the form draft.
+- No schema version bump, metric-owner change, C6, V5a or Recovery redesign.
+- Evidence: `npm run verify` 3,658 Node tests; focused `c2-observation`, `bodyweight`, `weight-unit`, `progress-hub`, `recovery-performance`, `recovery-metric` and `touch-target`; exact-head Required verification `48197467589`, security `48197467443`, CodeQL 0 alerts and post-merge security `48229731717` green. Production serves `sw.js` cache `openhybrid-v122-h657cfb5642af`; staged root 411 files with `js/metrics/wellness.js`. Gallery: [C2 observation](screenshots/c2-observation/README.md). No signed build, tag or release.
+- Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. Next slice: V1 Studio primitives.
+
+### V1 in review — Studio primitives · 9 December 2026
+
+[V1](design/cycle-3/implementation.md) is implemented on `codex/v1-studio-foundations` from main `66c5cea`. The PR is **OPEN and not merged**; owner visual acceptance must name the exact review head and merging is not authorised here.
+
+- One action treatment: `.btn-action-block` is sentence case 650, `--radius-md`, 48 px minimum and uses `--action-fill`/`--action-ink`; `.btn-blue` follows it. Filled green/amber/danger actions use `--text-inverse`, fixing white-on-bright-status text measured at 1.9–2.8:1 in Studio dark.
+- Keyboard focus on shared controls, inputs, disclosures and actions is 2 px solid `--focus-ring`; the Light `accent-pressed` override and legacy indigo/translucent-orange focus rules are removed.
+- Settings status explanations use `--warning-text`/`--danger-text` at full opacity while only the unavailable control dims. Row/select/header rules use `--divider`; segmented labels are 12 px with `--accent-text` selection; the History title joins the shared 2 rem top-level heading rule.
+- No schema, dependency, typeface, route, navigation or storage change. The Settings contract now asserts action/status/focus geometry and AA across Light, Midnight, Slate, Forest and Ember.
+- Evidence: `npm run verify` passed 3,658 Node tests; `npm run preflight` passed **69/69** browser checks in 523.4 s (one timeout retry); `contrast-audit` all five modes 0 P0/P1/P2; `touch-target` 2,063 controls with one documented floor; `core-ergonomics` AA/44 px/200%; Settings components contract green. Exact-head CI is authoritative. Gallery: [V1 Studio primitives](screenshots/v1-studio-foundations/README.md).
+- Residual: physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**; the pre-existing History top-bar mid-word wrap at 320/200% remains owned by V9a/V11. No signed build, tag or release.
+
 ### Training intelligence design and handoff
 
 The owner accepted the direction and sequence in principle on 7 December 2026

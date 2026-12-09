@@ -120,7 +120,7 @@
   transition: transform .12s ease;
 }
 .mbrief__mission:active { transform: scale(.985); }
-.mbrief__mission:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
+.mbrief__mission:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .mbrief__mission--done { background: color-mix(in srgb, var(--success) 10%, transparent); border-color: color-mix(in srgb, var(--success) 28%, transparent); cursor: default; }
 .mbrief__mission-icon { flex: 0 0 auto; font-size: .95rem; }
 .mbrief__mission-k { flex: 0 0 auto; font-size: .6rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--color-blue); }
@@ -172,7 +172,7 @@
 .mbrief__why-summary::-webkit-details-marker { display: none; }
 .mbrief__why-summary::before { content: '▸'; font-size: .6rem; transition: transform .15s; }
 .mbrief__why[open] .mbrief__why-summary::before { transform: rotate(90deg); }
-.mbrief__why-summary:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; border-radius: 4px; }
+.mbrief__why-summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
 .mbrief__why-conf { color: var(--color-amber); font-weight: 700; }
 .mbrief__why-list {
   margin: 6px 0 0; padding: 0 0 0 2px; list-style: none;

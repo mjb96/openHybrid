@@ -592,7 +592,7 @@
 .an-empty-state,.an-empty-inline { color:var(--text-muted); font-size:.72rem; padding:18px 8px; text-align:center; }.an-empty-state strong,.an-empty-state span { display:block; }.an-empty-state strong { color:var(--text-primary); font-size:.8rem; margin-bottom:5px; }
 .an-method { border-top:1px solid var(--border-subtle); color:var(--text-muted); font-size:.7rem; margin-top:12px; padding:12px 2px 4px; }.an-method summary { align-items:center; color:var(--text-sub); cursor:pointer; display:flex; font-weight:750; min-height:44px; }.an-method p { line-height:1.55; margin:7px 0; }
 .an-stat--action { color:inherit; cursor:pointer; font:inherit; min-height:110px; padding:12px; position:relative; text-align:left; width:100%; }
-.an-stat--action:focus-visible,.an-ranked-row:focus-visible,.an-evidence-row:focus-visible,.an-volume-bar:focus-visible,.an-segment__button:focus-visible { outline:2px solid var(--color-blue); outline-offset:2px; }
+.an-stat--action:focus-visible,.an-ranked-row:focus-visible,.an-evidence-row:focus-visible,.an-volume-bar:focus-visible,.an-segment__button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:2px; }
 .an-stat__drill { color:var(--color-blue); font-size:.62rem; font-weight:750; margin-top:auto; padding-top:7px; }
 .an-entity-link { align-items:center; background:transparent; border:0; color:var(--text-primary); display:inline-flex; gap:5px; min-height:44px; padding:4px 0; text-align:left; }.an-entity-link > span:last-child { color:var(--color-blue); }
 .an-exercise-trend { align-items:end; background:linear-gradient(180deg,transparent,var(--overlay-xs)); border-bottom:1px solid var(--border-default); display:flex; gap:4px; height:110px; margin-bottom:12px; overflow-x:auto; padding:8px 2px 0; }
@@ -1817,7 +1817,7 @@ html[data-theme="light"] .ph-card__say { color: var(--text-secondary); }
 .metric-bars__point:focus-visible,
 .metric-line__point:focus-visible,
 .metric-evidence-row:focus-visible,
-.profile-stat-card--action:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
+.profile-stat-card--action:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .running-metric-group + .running-metric-group { margin-top: 20px; }
 .an-insight-card {
   background: color-mix(in srgb, var(--color-blue) 8%, var(--bg-card));

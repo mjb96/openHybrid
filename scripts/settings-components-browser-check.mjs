@@ -220,6 +220,8 @@ try {
   // ── 1. The component probe: contract + the four new failures ───────────────
   for (const [width, theme] of [[320, 'light'], [390, 'dark'], [412, 'dark']]) {
     const context = await createBrowserContext(browser, { viewport: { width, height: 844 }, colorScheme: theme });
+    const probeState = { ...seed, settings: { ...seed.settings, theme, palette: 'midnight' } };
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), ['hybrid_engine_v2_state', JSON.stringify(probeState)]);
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
@@ -248,6 +250,13 @@ try {
         groups: [
           c.settingsGroup({ label: 'Logging', rows, footnote: 'Changes save instantly.' }),
           c.settingsGroup({ label: 'Theme', rows: [c.selectList({ key: 'theme', label: 'Theme', value: 'dark', options: [{ value: 'dark', label: 'Dark', description: 'Navy' }, { value: 'light', label: 'Light', description: 'Daylight' }] })] }),
+          c.settingsGroup({ label: 'Actions', rows: [
+            `<div style="padding:12px 14px;display:grid;gap:10px">
+              <button type="button" class="btn-action-block btn-blue" id="probe-action">Save changes</button>
+              <button type="button" class="btn-action-block btn-green" id="probe-action-success">Save changes</button>
+              <button type="button" class="btn-action-block btn-danger" id="probe-action-danger">Delete all data</button>
+            </div>`,
+          ] }),
         ],
         footer: 'Reset to defaults lives at the bottom of the page.',
       });
@@ -271,6 +280,88 @@ try {
       const steppers = size('.s-stepper__btn');
       const inputs = size('.s-time, .s-input');
       const back = size('.s-back');
+
+      // Resolve a token the way the page paints it, then measure the rendered
+      // control against that value. A hex-to-rgb conversion in the check would
+      // drift from the cascade; this reads the actual computed colour.
+      const token = (name) => {
+        const el = document.createElement('span');
+        el.style.color = `var(${name})`;
+        host.appendChild(el);
+        const value = getComputedStyle(el).color;
+        el.remove();
+        return value;
+      };
+      const effectiveOpacity = (el) => {
+        let opacity = 1;
+        for (let node = el; node; node = node.parentElement) {
+          const value = Number(getComputedStyle(node).opacity);
+          if (Number.isFinite(value)) opacity *= value;
+        }
+        return Number(opacity.toFixed(3));
+      };
+      const read = (el) => {
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        return {
+          height: Math.round(rect.height),
+          background: cs.backgroundColor,
+          color: cs.color,
+          textTransform: cs.textTransform,
+          fontWeight: cs.fontWeight,
+          borderRadius: cs.borderRadius,
+          effectiveOpacity: effectiveOpacity(el),
+        };
+      };
+      const parse = (value) => {
+        const match = String(value).match(/rgba?\(([^)]+)\)/);
+        if (!match) return null;
+        const parts = match[1].split(/[,/ ]+/).filter(Boolean).map(Number);
+        if (parts.length < 3 || parts.some((n) => !Number.isFinite(n))) return null;
+        return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+      };
+      const luminance = ({ r, g, b }) => {
+        const channels = [r, g, b].map((v) => {
+          const x = v / 255;
+          return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+      };
+      const contrast = (fgValue, bgValue, alpha = 1) => {
+        const fg = parse(fgValue);
+        const bg = parse(bgValue);
+        if (!fg || !bg) return null;
+        const painted = alpha >= 1 ? fg : {
+          r: fg.r * alpha + bg.r * (1 - alpha),
+          g: fg.g * alpha + bg.g * (1 - alpha),
+          b: fg.b * alpha + bg.b * (1 - alpha),
+        };
+        const f = luminance(painted);
+        const b = luminance(bg);
+        return Number(((Math.max(f, b) + 0.05) / (Math.min(f, b) + 0.05)).toFixed(2));
+      };
+
+      const tokens = {
+        focusRing: token('--focus-ring'),
+        actionFill: token('--action-fill'),
+        actionInk: token('--action-ink'),
+        warningText: token('--warning-text'),
+        dangerText: token('--danger-text'),
+        textInverse: token('--text-inverse'),
+        surface1: token('--surface-1'),
+        success: token('--success'),
+        danger: token('--danger'),
+      };
+      const actions = {
+        blue: read(host.querySelector('#probe-action')),
+        green: read(host.querySelector('#probe-action-success')),
+        danger: read(host.querySelector('#probe-action-danger')),
+      };
+      const status = {
+        reason: read(host.querySelector('#probe-disabled .s-row__reason')),
+        danger: read(host.querySelector('.s-row--danger .s-row__label')),
+      };
       return {
         rows,
         icons,
@@ -285,6 +376,16 @@ try {
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
         overflowBy: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         rowCopyColumns: new Set(rows.map((r) => r.w)).size,
+        tokens,
+        actions,
+        status,
+        contrast: {
+          action: contrast(tokens.actionInk, tokens.actionFill),
+          success: contrast(actions.green?.color, tokens.success),
+          dangerAction: contrast(actions.danger?.color, tokens.danger),
+          reason: contrast(status.reason?.color, tokens.surface1, status.reason?.effectiveOpacity),
+          dangerLabel: contrast(status.danger?.color, tokens.surface1, status.danger?.effectiveOpacity),
+        },
       };
     });
     console.log(`settings components ${width}px/${theme}:`, JSON.stringify(probe));
@@ -300,6 +401,65 @@ try {
     ok(probe.disabledToggle === true, `${width}px: the disabled control is really disabled`);
     ok(probe.selectedChecks === 1, `${width}px: exactly one select-list check is visible`);
     ok(!probe.overflow, `${width}px: no horizontal overflow (${probe.overflowBy}px)`);
+
+    // V1 shared primitives: one action fill/ink, sentence case, 48px floor;
+    // status text uses the text-safe token; focus uses the semantic ring.
+    ok(probe.actions.blue?.background === probe.tokens.actionFill, `${width}px: primary action uses --action-fill (${probe.actions.blue?.background})`);
+    ok(probe.actions.blue?.color === probe.tokens.actionInk, `${width}px: primary action uses --action-ink (${probe.actions.blue?.color})`);
+    ok(probe.actions.blue?.textTransform === 'none', `${width}px: primary action is sentence case`);
+    ok((probe.actions.blue?.height || 0) >= 48, `${width}px: primary action is at least 48px`);
+    ok(probe.actions.green?.color === probe.tokens.textInverse, `${width}px: success action uses inverse ink (${probe.actions.green?.color})`);
+    ok(probe.actions.danger?.color === probe.tokens.textInverse, `${width}px: danger action uses inverse ink (${probe.actions.danger?.color})`);
+    ok(probe.contrast.action >= 4.5, `${width}px: action ink on fill is AA (${probe.contrast.action}:1)`);
+    ok(probe.contrast.success >= 4.5, `${width}px: success action ink is AA (${probe.contrast.success}:1)`);
+    ok(probe.contrast.dangerAction >= 4.5, `${width}px: danger action ink is AA (${probe.contrast.dangerAction}:1)`);
+    ok(probe.status.reason?.color === probe.tokens.warningText, `${width}px: disabled reason uses --warning-text (${probe.status.reason?.color})`);
+    ok(probe.status.danger?.color === probe.tokens.dangerText, `${width}px: danger row uses --danger-text (${probe.status.danger?.color})`);
+    ok(probe.status.reason?.effectiveOpacity === 1, `${width}px: the reason is not dimmed by a disabled row (${probe.status.reason?.effectiveOpacity})`);
+    ok(probe.contrast.reason >= 4.5, `${width}px: disabled reason is AA (${probe.contrast.reason}:1)`);
+    ok(probe.contrast.dangerLabel >= 4.5, `${width}px: danger row text is AA (${probe.contrast.dangerLabel}:1)`);
+
+    // Keyboard focus on every shared control resolves the semantic ring. A
+    // preceding Tab sets the keyboard modality so programmatic focus matches
+    // :focus-visible exactly as a real keyboard walk would.
+    await page.keyboard.press('Tab');
+    const focus = await page.evaluate(() => {
+      const host = document.querySelector('#settingsComponentProbe');
+      const token = (name) => {
+        const el = document.createElement('span');
+        el.style.color = `var(${name})`;
+        host.appendChild(el);
+        const value = getComputedStyle(el).color;
+        el.remove();
+        return value;
+      };
+      const outline = (el, target = el) => {
+        if (!el) return null;
+        el.focus();
+        const cs = getComputedStyle(target);
+        return {
+          width: cs.outlineWidth, style: cs.outlineStyle, color: cs.outlineColor,
+          focused: document.activeElement === el,
+          focusVisible: el.matches(':focus-visible'),
+          inert: target.closest('[inert]') !== null,
+        };
+      };
+      const switchInput = host.querySelector('#probe-toggle input');
+      return {
+        ring: token('--focus-ring'),
+        row: outline(host.querySelector('#probe-workout')),
+        chip: outline(host.querySelector('#probe-palette .s-segmented__chip')),
+        stepper: outline(host.querySelector('.s-stepper__btn')),
+        input: outline(host.querySelector('.s-input')),
+        back: outline(host.querySelector('.s-back')),
+        switchTrack: outline(switchInput, switchInput?.nextElementSibling),
+      };
+    });
+    for (const [name, style] of Object.entries(focus)) {
+      if (name === 'ring') continue;
+      ok(style?.width === '2px' && style?.style === 'solid' && style?.color === focus.ring,
+        `${width}px: ${name} focus is 2px solid --focus-ring (${style?.width} ${style?.style} ${style?.color})`);
+    }
 
     const probeFit = await inspect(page, '#settingsComponentProbe');
     assertSurface(`${width}px probe`, probeFit);
@@ -320,6 +480,150 @@ try {
     });
     ok(collapse.scrolled && collapse.before !== collapse.after, `${width}px: the large title collapses on scroll (${collapse.before} → ${collapse.after})`);
     if (errors.length) failures.push(`${width}px: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // ── 1b. Alternate dark palettes: the same primitive contract, resolved from
+  //       each palette's own action/ink, status and focus tokens. ─────────────
+  for (const palette of ['slate', 'forest', 'ember']) {
+    const state = { ...seed, settings: { ...seed.settings, theme: 'dark', palette } };
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), ['hybrid_engine_v2_state', JSON.stringify(state)]);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.bottom-nav', { timeout: 15000 });
+    await page.waitForTimeout(300);
+    await page.evaluate(async () => {
+      const c = await import('/js/settings/components.js');
+      const host = document.createElement('div');
+      host.id = 'v1PaletteProbe';
+      host.style.cssText = 'position:fixed;inset:0;z-index:2000;background:var(--bg-deep);padding:20px;';
+      host.innerHTML = `<div class="s-group__card">
+        ${c.settingsRow({ id: 'palette-disabled', label: 'Streak alert time', icon: 'clock', tone: 'red', disabled: true, disabledReason: 'Turn streak alerts on first.', control: c.timeControl({ key: 'streakAlertTime', label: 'Streak alert time', value: '20:00', disabled: true }) })}
+        ${c.dangerRow({ label: 'Delete all data', description: 'Cannot be undone', action: 'noop-danger' })}
+        <div style="padding:12px 14px;display:grid;gap:10px">
+          <button type="button" class="btn-action-block btn-blue" id="palette-action">Save changes</button>
+          <button type="button" class="btn-action-block btn-green" id="palette-success">Save changes</button>
+          <button type="button" class="btn-action-block btn-danger" id="palette-danger">Delete all data</button>
+        </div>
+      </div>`;
+      document.body.appendChild(host);
+    });
+    const paletteProbe = await page.evaluate(() => {
+      const host = document.querySelector('#v1PaletteProbe');
+      const token = (name) => {
+        const el = document.createElement('span');
+        el.style.color = `var(${name})`;
+        host.appendChild(el);
+        const value = getComputedStyle(el).color;
+        el.remove();
+        return value;
+      };
+      const effectiveOpacity = (el) => {
+        let opacity = 1;
+        for (let node = el; node; node = node.parentElement) {
+          const value = Number(getComputedStyle(node).opacity);
+          if (Number.isFinite(value)) opacity *= value;
+        }
+        return Number(opacity.toFixed(3));
+      };
+      const read = (el) => {
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        return { background: cs.backgroundColor, color: cs.color, effectiveOpacity: effectiveOpacity(el) };
+      };
+      const parse = (value) => {
+        const match = String(value).match(/rgba?\(([^)]+)\)/);
+        if (!match) return null;
+        const parts = match[1].split(/[,/ ]+/).filter(Boolean).map(Number);
+        return parts.length >= 3 ? { r: parts[0], g: parts[1], b: parts[2] } : null;
+      };
+      const luminance = ({ r, g, b }) => {
+        const channels = [r, g, b].map((v) => {
+          const x = v / 255;
+          return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+      };
+      const contrast = (fgValue, bgValue, alpha = 1) => {
+        const fg = parse(fgValue);
+        const bg = parse(bgValue);
+        if (!fg || !bg) return null;
+        const painted = alpha >= 1 ? fg : {
+          r: fg.r * alpha + bg.r * (1 - alpha),
+          g: fg.g * alpha + bg.g * (1 - alpha),
+          b: fg.b * alpha + bg.b * (1 - alpha),
+        };
+        const f = luminance(painted);
+        const b = luminance(bg);
+        return Number(((Math.max(f, b) + 0.05) / (Math.min(f, b) + 0.05)).toFixed(2));
+      };
+      const tokens = {
+        focusRing: token('--focus-ring'),
+        actionFill: token('--action-fill'),
+        actionInk: token('--action-ink'),
+        warningText: token('--warning-text'),
+        dangerText: token('--danger-text'),
+        textInverse: token('--text-inverse'),
+        surface1: token('--surface-1'),
+        success: token('--success'),
+        danger: token('--danger'),
+      };
+      const action = read(host.querySelector('#palette-action'));
+      const success = read(host.querySelector('#palette-success'));
+      const danger = read(host.querySelector('#palette-danger'));
+      const reason = read(host.querySelector('#palette-disabled .s-row__reason'));
+      const dangerLabel = read(host.querySelector('.s-row--danger .s-row__label'));
+      return {
+        theme: document.documentElement.dataset.theme,
+        palette: document.documentElement.dataset.palette,
+        tokens,
+        action,
+        success,
+        danger,
+        reason,
+        dangerLabel,
+        contrast: {
+          action: contrast(tokens.actionInk, tokens.actionFill),
+          success: contrast(success?.color, tokens.success),
+          dangerAction: contrast(danger?.color, tokens.danger),
+          reason: contrast(reason?.color, tokens.surface1, reason?.effectiveOpacity),
+          dangerLabel: contrast(dangerLabel?.color, tokens.surface1, dangerLabel?.effectiveOpacity),
+        },
+      };
+    });
+    const where = `${palette} dark 390`;
+    ok(paletteProbe.palette === palette, `${where}: the palette is active (${paletteProbe.palette})`);
+    ok(paletteProbe.action?.background === paletteProbe.tokens.actionFill, `${where}: action uses the palette fill`);
+    ok(paletteProbe.action?.color === paletteProbe.tokens.actionInk, `${where}: action uses the palette ink`);
+    ok(paletteProbe.success?.color === paletteProbe.tokens.textInverse, `${where}: success action uses inverse ink`);
+    ok(paletteProbe.danger?.color === paletteProbe.tokens.textInverse, `${where}: danger action uses inverse ink`);
+    ok(paletteProbe.reason?.color === paletteProbe.tokens.warningText, `${where}: reason uses --warning-text`);
+    ok(paletteProbe.dangerLabel?.color === paletteProbe.tokens.dangerText, `${where}: danger row uses --danger-text`);
+    ok(paletteProbe.contrast.action >= 4.5, `${where}: action ink is AA (${paletteProbe.contrast.action}:1)`);
+    ok(paletteProbe.contrast.success >= 4.5, `${where}: success action ink is AA (${paletteProbe.contrast.success}:1)`);
+    ok(paletteProbe.contrast.dangerAction >= 4.5, `${where}: danger action ink is AA (${paletteProbe.contrast.dangerAction}:1)`);
+    ok(paletteProbe.reason?.effectiveOpacity === 1, `${where}: the reason is not dimmed by a disabled row`);
+    ok(paletteProbe.contrast.reason >= 4.5, `${where}: reason is AA (${paletteProbe.contrast.reason}:1)`);
+    ok(paletteProbe.contrast.dangerLabel >= 4.5, `${where}: danger row text is AA (${paletteProbe.contrast.dangerLabel}:1)`);
+    await page.keyboard.press('Tab');
+    const paletteFocus = await page.evaluate(() => {
+      const host = document.querySelector('#v1PaletteProbe');
+      const el = host.querySelector('#palette-action');
+      el.focus();
+      const cs = getComputedStyle(el);
+      const ring = document.createElement('span');
+      ring.style.color = 'var(--focus-ring)';
+      host.appendChild(ring);
+      const expected = getComputedStyle(ring).color;
+      ring.remove();
+      return { width: cs.outlineWidth, style: cs.outlineStyle, color: cs.outlineColor, expected };
+    });
+    ok(paletteFocus.width === '2px' && paletteFocus.style === 'solid' && paletteFocus.color === paletteFocus.expected,
+      `${where}: action focus is 2px solid --focus-ring`);
+    if (errors.length) failures.push(`${where}: browser errors: ${errors.join(' | ')}`);
     await context.close();
   }
 
