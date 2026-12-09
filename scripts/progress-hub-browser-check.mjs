@@ -1089,6 +1089,10 @@ try {
 
     await page.click('#analytics-recovery [data-an-tab="stats"]');
     await page.waitForSelector('#wellnessFormSection .rec-wellness');
+    // W1: a saved check-in opens compact. Edit is the explicit path to the form.
+    await page.waitForSelector('#wellnessEditBtn', { timeout: 5000 });
+    await page.click('#wellnessEditBtn');
+    await page.waitForSelector('#wellnessSleepInput');
     const stats = await page.evaluate(() => {
       const root = document.querySelector('#analytics-recovery');
       const inlineColour = [...root.querySelectorAll('[style]')]
@@ -1116,7 +1120,7 @@ try {
       const state = JSON.parse(localStorage.getItem(key) || '{}');
       const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date());
       const entry = (state.wellnessLog || []).find((row) => row.date === todayKey);
-      return { done: !!document.querySelector('#wellnessFormSection .rec-done'), mood: entry?.mood };
+      return { done: !!document.querySelector('#wellnessFormSection .rec-wellness--saved'), mood: entry?.mood };
     }, STORAGE_KEY);
     if (!saved.done) failures.push('recovery check-in: saving did not confirm');
     if (saved.mood !== 5) failures.push(`recovery check-in: saved mood is ${saved.mood}, expected 5`);
