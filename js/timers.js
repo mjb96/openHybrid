@@ -131,11 +131,13 @@ export function setRestNextSetContext(text) {
 function _paintRestNextSetContext() {
   const node = document.getElementById('restTimerNext');
   if (!node) return;
-  node.textContent = _restNextText;
-  node.hidden = !_restNextText;
-  if (document.getElementById('cockpitTimerBar')?.classList.contains('active')) {
-    _scheduleRestDockLayout();
-  }
+  const active = !!document.getElementById('cockpitTimerBar')?.classList.contains('active');
+  // The row belongs to the current workout, not to a rest that is no longer
+  // present. Keep the stored text for a restored/next rest, but clear the DOM
+  // whenever the dock is closed.
+  node.textContent = active ? _restNextText : '';
+  node.hidden = !active || !_restNextText;
+  if (active) _scheduleRestDockLayout();
 }
 
 /**
@@ -525,6 +527,11 @@ export function toggleRestPause() {
 
 export function isRestPaused() { return _restPaused; }
 
+/** Whether the visible rest dock currently owns a rest (running or complete). */
+export function isRestTimerActive() {
+  return !!document.getElementById('cockpitTimerBar')?.classList.contains('active');
+}
+
 export function adjustRestDuration(delta) {
   // Adjust ONLY the running countdown — never a hidden global baseline (which
   // used to leak one exercise's nudge into every later unrecognised lift).
@@ -658,6 +665,7 @@ export function restoreRestTimer() {
   _updateRestTimerDisplay(_restRemaining, _restTotalDuration);
   moveRestTimerToActiveExercise();
   _syncRestPauseUi();
+  _paintRestNextSetContext();
   _persistRestTimer();
   _syncRestAlert();
   if (!paused) _startRestCountdown();

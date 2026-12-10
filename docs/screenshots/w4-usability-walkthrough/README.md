@@ -1,7 +1,9 @@
 # W4 usability walkthrough — shortlist
 
 Synthetic athlete, pinned clock (`2026-11-30`, Australia/Sydney). These are
-reproduction captures, not proposed designs.
+reproduction captures, not proposed designs. W4a implements items 1–2; W4b
+implements items 3–5 after W4a merges. See the
+[W4a evidence](../w4a-workout-interaction/README.md).
 
 ## 1. Rest timer follows the athlete into another workout
 
@@ -101,5 +103,6 @@ glance. **Risk:** low — one state function and its UI contract.
 4. Exercise picker 320/200% layout (accessibility).
 5. Rest-preset active state (polish).
 
-No implementation has been made. Each item is independent of V2, V5a and V8;
-none requires a new architecture, schema or native capability.
+W4a implements items 1–2; W4b follows from the approved merged baseline for
+items 3–5. Each item is independent of V2, V5a and V8; none requires a new
+architecture, schema or native capability.

@@ -89,7 +89,7 @@ import {
   restoreWorkoutFocusAfterRestDismiss,
 } from './workout.js';
 
-import { startWorkoutTimer, dismissRestTimer, toggleRestPause, checkActiveTimerOnLoad, restoreRestTimer } from './timers.js';
+import { startWorkoutTimer, dismissRestTimer, toggleRestPause, checkActiveTimerOnLoad, restoreRestTimer, isRestTimerActive } from './timers.js';
 import { closeSwapModal, toggleExerciseFavourite } from './workout/exercise-picker.js';
 import { updateFavouriteStar } from './exercises/favourites.js';
 import { releaseWorkoutWakeLock, initWorkoutWakeLock } from './workout/keep-awake.js';
@@ -135,7 +135,7 @@ import { initNotifications, requestNotificationPermission, requestRestAlertPermi
 import { buildProgramSessionChoices } from './workout/program-session-picker.js';
 import { buildActivityHistory, findUniqueActivity } from './activities/model.js';
 import {
-  clearActiveOneOffSession, createOneOffStrengthSession, activeOneOffSession,
+  clearActiveOneOffSession, createOneOffStrengthSession, activeOneOffSession, activeWorkoutDay,
 } from './workout/one-off-session.js';
 import { markSessionInProgress } from './workout/session-status.js';
 import { initAutomaticBackups, checkDailyAutomaticBackup } from './portability/auto-backup.js';
@@ -332,6 +332,23 @@ function toggleQuickStart(show) {
   if (back)  back.classList.toggle('active', show);
 }
 
+/**
+ * A rest belongs to the workout that started it. Switching to another day or
+ * starting another one-off must clear the dock, its persisted end and the
+ * native mirror; tabs and returning to the same workout leave it alone.
+ * @param {string|null|undefined} nextDay
+ */
+function dismissRestForWorkoutChange(nextDay) {
+  if (!isRestTimerActive()) return;
+  const currentDay = activeWorkoutDay(appState, selectedDay);
+  if (nextDay && String(nextDay) !== String(currentDay)) dismissRestTimer();
+}
+
+/** Starting a new one-off session is always a different workout. */
+function dismissRestForNewSession() {
+  if (isRestTimerActive()) dismissRestTimer();
+}
+
 export function setCockpitActiveDay(dayKey) {
   // Only commit live cockpit inputs when the cockpit is actually on screen.
   // Opening a session from the Train landing used to commit the hidden
@@ -342,6 +359,7 @@ export function setCockpitActiveDay(dayKey) {
   if (activeTab === 'workout' && cockpitVisible) {
     try { commitWorkoutUIState(); } catch(e) { console.warn(e); }
   }
+  dismissRestForWorkoutChange(dayKey);
   setSelectedDay(dayKey);
   document.querySelectorAll('#cockpitDaySelectorBar .day-pill').forEach(p => {
     p.classList.toggle('active', p.getAttribute('data-day') === dayKey);
@@ -601,6 +619,9 @@ export function closeProgramWorkoutPicker() {
 
 export function selectProgramWorkout(day) {
   if (!day) return;
+  // A one-off is a different session even when it shares the calendar slot.
+  if (activeOneOffSession(appState)) dismissRestForNewSession();
+  else dismissRestForWorkoutChange(day);
   clearActiveOneOffSession(appState);
   saveStateToLocalStorage(true);
   closeProgramWorkoutPicker();
@@ -630,6 +651,7 @@ export function startHomeWorkout(day) {
 }
 
 export function startEmptyWorkout() {
+  dismissRestForNewSession();
   const session = createOneOffStrengthSession(appState);
   setSelectedDay(session.day);
   saveStateToLocalStorage(true);
@@ -641,6 +663,7 @@ export function startEmptyWorkout() {
 export function startBackdatedSession(dateISO) {
   const noon = backdatedNoon(dateISO);
   if (!noon) return;
+  dismissRestForNewSession();
   const session = createOneOffStrengthSession(appState, { now: noon, title: 'Logged session' });
   setSelectedDay(session.day);
   saveStateToLocalStorage(true);
@@ -673,6 +696,7 @@ export function copyPastWorkout(activityId, slot) {
   if (isActivitiesOpen()) closeActivities({ force: true, restoreFocus: false });
   _coachingReturn = null;
   const sourceTitle = row.title === 'Strength Workout' ? row.subtitle || 'Workout' : row.title;
+  dismissRestForNewSession();
   const session = createOneOffStrengthSession(appState, {
     kind: 'copy', title: `Copy of ${sourceTitle}`, sourceWeek, sourceDay: row.day,
     sourceActivityId: row.id,

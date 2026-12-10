@@ -164,20 +164,45 @@ W3 merged as `85525d5` (PR [#509](https://github.com/mjb96/openHybrid/pull/509))
 
 **Limits.** The Home rest pill remains the compact timer/return control; the next-set line is on the in-workout dock. Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release.
 
-## W4 usability walkthrough — awaiting prioritisation · 10 December 2026
+## W4a Workout interaction corrections — implementation in review · 10 December 2026
 
-Practical walkthrough at 390 and 320/200% across Home, Train, cockpit, exercise
-selection, set entry, finish, History, Plans/editor and Settings. Evidence:
-[W4 walkthrough](docs/screenshots/w4-usability-walkthrough/README.md). Five
-highest-value independent defects:
+W4a is implemented on `codex/w4a-workout-interaction` from main `85525d5`
+and is **not merged**; owner approval must name the exact review head. W4b
+(picker reflow, threshold pace, preset selection) follows from the approved
+merged baseline.
 
-1. **Rest timer follows a workout switch.** After ticking Monday Bench S1 and choosing Tuesday Lower Strength, the dock still counts 3:00 and changes its next-set line to Back Squat S1 while the persisted rest lift remains Barbell Bench Press. Clear/dismiss the rest on a different-workout switch, or keep it tied to the original lift; do not show the new day’s target. **Risk:** medium.
-2. **Set-removal Undo covers the rest dock.** The 744–812 px snackbar sits over the 739–826 px dock, hiding the clock, +15/Skip and next-set line; it is a bespoke inline dark snackbar. Reuse shared Undo/toast clearance and Studio tokens. **Risk:** low–medium.
-3. **Exercise picker clips at 320/200%.** Filters read “All mus…/All mov…/All equi…”, names truncate (“Barbe…”, “Cable Crun…”), and the fixed footer note is cut behind custom-add. Stack filters, wrap names, and keep the footer in flow. **Risk:** medium.
-4. **Threshold pace has no unit.** With distance unit Mi, the field shows 4:30 with no `/mi`; storage is canonical seconds/km and the registry summary converts, but the input bypasses it. Show/convert in the selected unit. **Risk:** low–medium.
-5. **Rest presets never show active state.** Standard values are loaded, but `_setRestPresetActive` adds `.active` while the shared chip styles `.is-selected`; no `aria-pressed`. Use the shared selected state/ARIA. **Risk:** low.
+**Baseline.** Switching from Monday Bench to Tuesday Lower Strength kept the
+3:00 rest and changed its next line to Back Squat while the persisted lift was
+still Bench. Removing a set during rest used a bespoke dark snackbar at
+744–812 px over the 739–826 px dock, covering the clock, +15/Skip and next line.
 
-Suggested order: 1, 2, 4, 3, 5. No implementation yet; awaiting owner prioritisation. Each is independent of V2, V5a and V8.
+**Delivered.** A rest now belongs to the workout that started it. Switching to
+a genuinely different day/session dismisses the dock, clears its next-set line
+and persisted end, and cancels the native mirror; tabs, picker cancel and
+reopening the same workout preserve it. Starting an empty, backdated, copied or
+routine session also clears it. The set-removal Undo now uses the shared Studio
+Undo bar, measures clearance above the rest dock in active/paused/completed
+states, keeps its 44 px Undo and exact restore action, and retains the 6 s
+window. No schema, timer-identity or Android contract change.
+
+**Evidence.** `npm run verify` passed typecheck, precache, workflow/theme
+guards, **3,671** Node tests and smoke. Focused
+`rest-timer` (tabs, cancel, same workout, different workout, original set
+preserved, active/paused/completed Undo placement, 320/200%, set restore),
+`set-row`, `c2-observation`, `ux-active-workout`, `finish-review`,
+`touch-target`, `core-ergonomics`, `contrast-audit` and theme guard. Before/
+after gallery: [W4a workout interaction](docs/screenshots/w4a-workout-interaction/README.md).
+Exact-head Required verification is authoritative and recorded on the PR.
+
+**Limits.** Physical Android folder/export, restore/reload, mirror witness, G5
+and APK1 remain **NOT RUN**. History top-bar wrap at 320/200% remains V11. No
+signed build, tag or release.
+
+### W4b — awaiting W4a merge
+
+Authorised but not implemented: exercise-picker 320/200% reflow, threshold-pace
+unit display/conversion, and rest-preset selected state. See the
+[W4 walkthrough](docs/screenshots/w4-usability-walkthrough/README.md).
 
 ## Design review addendum
 

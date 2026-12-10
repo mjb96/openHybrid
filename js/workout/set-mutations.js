@@ -16,6 +16,7 @@ import { setRestOverrides } from '../timers.js';
 import { showToast } from '../state.js';
 import { dateKey } from '../dates.js';
 import { numberPromptModal, textPromptModal } from '../ui/confirm-modal.js';
+import { showUndo } from '../ui/undo-bar.js';
 import { applySetRemoval, restoreSetRemoval } from './set-plan.js';
 import { preferredSetMode } from './set-shape.js';
 import { SET_MODE, setModeOf } from '../set-utils.js';
@@ -238,42 +239,8 @@ function _restoreRemovedSet(undo) {
   showToast('Set restored ✓');
 }
 
-// This snackbar predates the shared workout-discard Undo. Its exact interaction
-// is preserved during extraction; consolidating visual primitives is separate.
-let _undoSnackTimer = null;
 function _offerSetUndo(undo) {
-  if (typeof document === 'undefined') return;
-  document.getElementById('setUndoSnack')?.remove();
-  if (_undoSnackTimer) {
-    clearTimeout(_undoSnackTimer);
-    _undoSnackTimer = null;
-  }
-
-  const snack = document.createElement('div');
-  snack.id = 'setUndoSnack';
-  snack.setAttribute('role', 'status');
-  snack.style.cssText =
-    'position:fixed;left:50%;transform:translateX(-50%);' +
-    'bottom:calc(88px + env(safe-area-inset-bottom, 0px));z-index:9998;' +
-    'display:flex;align-items:center;gap:14px;max-width:calc(100% - 32px);' +
-    'background:#1e293b;color:#f8fafc;border:1px solid rgba(255,255,255,0.14);' +
-    'border-radius:12px;padding:11px 16px;box-shadow:0 8px 28px rgba(0,0,0,0.4);font-size:0.85rem;';
-  snack.innerHTML =
-    '<span style="flex:1;">Set removed</span>' +
-    '<button type="button" id="setUndoBtn" style="min-height:44px;background:none;border:none;' +
-    'color:#60a5fa;font-weight:800;font-size:0.85rem;cursor:pointer;padding:4px 8px;">UNDO</button>';
-  document.body.appendChild(snack);
-
-  const dismiss = () => {
-    snack.remove();
-    if (_undoSnackTimer) clearTimeout(_undoSnackTimer);
-    _undoSnackTimer = null;
-  };
-  snack.querySelector('#setUndoBtn')?.addEventListener('click', () => {
-    _restoreRemovedSet(undo);
-    dismiss();
-  });
-  _undoSnackTimer = setTimeout(dismiss, 6000);
+  showUndo('Set removed', () => _restoreRemovedSet(undo), () => {}, 6000);
 }
 
 /**

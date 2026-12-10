@@ -37,15 +37,21 @@ function visibleRestTop() {
   return Number.isFinite(top) ? top : null;
 }
 
-/** Keep the toast clear of a rest countdown without a per-surface CSS fork. */
-function clearOfRestSurfaces(toast) {
+/**
+ * Keep a fixed transient surface clear of a rest countdown without a
+ * per-surface CSS fork. `property` lets the shared Undo bar use the same
+ * measurement under its own CSS variable.
+ * @param {HTMLElement|null} element
+ * @param {string} [property]
+ */
+export function clearOfRestSurfaces(element, property = '--toast-bottom') {
   const top = visibleRestTop();
   if (top == null) {
-    toast.style?.removeProperty?.('--toast-bottom');
+    element?.style?.removeProperty?.(property);
     return;
   }
   const bottom = Math.max(0, Math.round(window.innerHeight - top + 10));
-  toast.style?.setProperty?.('--toast-bottom', `${bottom}px`);
+  element?.style?.setProperty?.(property, `${bottom}px`);
 }
 
 export function showToast(msg, isError = false) {
