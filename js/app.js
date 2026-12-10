@@ -89,7 +89,7 @@ import {
   restoreWorkoutFocusAfterRestDismiss,
 } from './workout.js';
 
-import { startWorkoutTimer, dismissRestTimer, toggleRestPause, checkActiveTimerOnLoad, restoreRestTimer, isRestTimerActive } from './timers.js';
+import { startWorkoutTimer, dismissRestTimer, toggleRestPause, checkActiveTimerOnLoad, restoreRestTimer, isRestTimerActive, restBelongsToSession } from './timers.js';
 import { closeSwapModal, toggleExerciseFavourite } from './workout/exercise-picker.js';
 import { updateFavouriteStar } from './exercises/favourites.js';
 import { releaseWorkoutWakeLock, initWorkoutWakeLock } from './workout/keep-awake.js';
@@ -135,7 +135,7 @@ import { initNotifications, requestNotificationPermission, requestRestAlertPermi
 import { buildProgramSessionChoices } from './workout/program-session-picker.js';
 import { buildActivityHistory, findUniqueActivity } from './activities/model.js';
 import {
-  clearActiveOneOffSession, createOneOffStrengthSession, activeOneOffSession, activeWorkoutDay,
+  clearActiveOneOffSession, createOneOffStrengthSession, activeOneOffSession,
 } from './workout/one-off-session.js';
 import { markSessionInProgress } from './workout/session-status.js';
 import { initAutomaticBackups, checkDailyAutomaticBackup } from './portability/auto-backup.js';
@@ -165,6 +165,7 @@ document.addEventListener('app:storage-loaded', () => {
     // an import/restore or a Settings change all land on the SAME week model
     // before anything re-renders. Program weeks are unaffected by design.
     setCalendarWeekStart(appState.settings?.weekStartDay);
+    reconcileRestWorkoutSession();
     hydrateCurrentView();
   } catch (err) {
     console.warn('UI Hydration pending full app initialization.', err);
@@ -333,20 +334,14 @@ function toggleQuickStart(show) {
 }
 
 /**
- * A rest belongs to the workout that started it. Switching to another day or
- * starting another one-off must clear the dock, its persisted end and the
- * native mirror; tabs and returning to the same workout leave it alone.
- * @param {string|null|undefined} nextDay
+ * A rest belongs to the workout identity that started it, not to a weekday
+ * string. Compare the timer's stored workoutSessionKey with the app's current
+ * activeWorkoutTimerKey; a changed week, activation, one-off or day clears the
+ * dock, persisted end and native mirror. Tabs and the same session leave it.
  */
-function dismissRestForWorkoutChange(nextDay) {
+function reconcileRestWorkoutSession() {
   if (!isRestTimerActive()) return;
-  const currentDay = activeWorkoutDay(appState, selectedDay);
-  if (nextDay && String(nextDay) !== String(currentDay)) dismissRestTimer();
-}
-
-/** Starting a new one-off session is always a different workout. */
-function dismissRestForNewSession() {
-  if (isRestTimerActive()) dismissRestTimer();
+  if (!restBelongsToSession(activeWorkoutTimerKey())) dismissRestTimer();
 }
 
 export function setCockpitActiveDay(dayKey) {
@@ -359,8 +354,8 @@ export function setCockpitActiveDay(dayKey) {
   if (activeTab === 'workout' && cockpitVisible) {
     try { commitWorkoutUIState(); } catch(e) { console.warn(e); }
   }
-  dismissRestForWorkoutChange(dayKey);
   setSelectedDay(dayKey);
+  reconcileRestWorkoutSession();
   document.querySelectorAll('#cockpitDaySelectorBar .day-pill').forEach(p => {
     p.classList.toggle('active', p.getAttribute('data-day') === dayKey);
   });
@@ -619,9 +614,6 @@ export function closeProgramWorkoutPicker() {
 
 export function selectProgramWorkout(day) {
   if (!day) return;
-  // A one-off is a different session even when it shares the calendar slot.
-  if (activeOneOffSession(appState)) dismissRestForNewSession();
-  else dismissRestForWorkoutChange(day);
   clearActiveOneOffSession(appState);
   saveStateToLocalStorage(true);
   closeProgramWorkoutPicker();
@@ -651,7 +643,6 @@ export function startHomeWorkout(day) {
 }
 
 export function startEmptyWorkout() {
-  dismissRestForNewSession();
   const session = createOneOffStrengthSession(appState);
   setSelectedDay(session.day);
   saveStateToLocalStorage(true);
@@ -663,7 +654,6 @@ export function startEmptyWorkout() {
 export function startBackdatedSession(dateISO) {
   const noon = backdatedNoon(dateISO);
   if (!noon) return;
-  dismissRestForNewSession();
   const session = createOneOffStrengthSession(appState, { now: noon, title: 'Logged session' });
   setSelectedDay(session.day);
   saveStateToLocalStorage(true);
@@ -696,7 +686,6 @@ export function copyPastWorkout(activityId, slot) {
   if (isActivitiesOpen()) closeActivities({ force: true, restoreFocus: false });
   _coachingReturn = null;
   const sourceTitle = row.title === 'Strength Workout' ? row.subtitle || 'Workout' : row.title;
-  dismissRestForNewSession();
   const session = createOneOffStrengthSession(appState, {
     kind: 'copy', title: `Copy of ${sourceTitle}`, sourceWeek, sourceDay: row.day,
     sourceActivityId: row.id,
@@ -1319,6 +1308,7 @@ function applyProgramSwitch(newProgramId, startWeek = 1) {
   // clean; future weeks materialise lazily under the new activation.
   reseedActiveProgramIntoWeek(appState.currentWeek);
   saveStateToLocalStorage(true);
+  reconcileRestWorkoutSession();
   try { updateLibraryState(appState); renderLibrary(); } catch (_) {}
   hydrateCurrentView();
   switchGlobalAppTab('program', { skipWorkoutCommit: true });
@@ -1333,6 +1323,7 @@ function applyResumedActivation(activationId) {
   // materialise only the resumed current week while preserving restored logs.
   reseedActiveProgramIntoWeek(appState.currentWeek);
   saveStateToLocalStorage(true);
+  reconcileRestWorkoutSession();
   try { updateLibraryState(appState); renderLibrary(); } catch (_) {}
   hydrateCurrentView();
   switchGlobalAppTab('program', { skipWorkoutCommit: true });
@@ -1422,6 +1413,7 @@ export function confirmWeekAdvance() {
     appState.weekAdvanceSnoozedUntil = null; 
     verifyWeekStorageSchema(appState.currentWeek);
     saveStateToLocalStorage(true);
+    reconcileRestWorkoutSession();
     hydrateCurrentView();
     showToast(`Advanced to Week ${nextWeekString}!`);
   }
@@ -2934,6 +2926,8 @@ async function bootstrapApp() {
     applySettingsOnBoot(appState);
     // A rest that was running when the page unloaded resumes from its absolute
     // end time — backgrounding or a reload must not silently end the countdown.
+    // It is reconciled when the athlete selects a workout, not against the boot
+    // day default (which would discard a valid rest logged on another day).
     restoreRestTimer();
     applyModuleVisibility(appState);
     checkForAutomaticWeekAdvance();

@@ -35,3 +35,12 @@ test('the toast is offset above a visible rest countdown', () => {
   const css = read('css/styles.css');
   assert.match(css, /bottom:\s*var\(--toast-bottom,/, 'CSS must honour the offset with the existing placement as fallback');
 });
+
+test('the shared Undo bar follows rest-dock and viewport changes without polling', () => {
+  const undo = read('js/ui/undo-bar.js');
+  assert.match(undo, /rest-dock:change/, 'Undo must listen to the timer layout event');
+  assert.match(undo, /visualViewport/, 'Undo must follow keyboard/viewport resize');
+  assert.match(undo, /refreshUndoClearance/, 'Undo must re-measure while visible');
+  const css = read('css/styles.css');
+  assert.match(css, /bottom:\s*var\(--undo-bottom,/, 'CSS must honour the measured Undo offset');
+});

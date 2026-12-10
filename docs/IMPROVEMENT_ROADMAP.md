@@ -185,15 +185,19 @@ The owner accepted the expanded design in principle at [draft PR #499](https://g
 `codex/w4a-workout-interaction` from main `85525d5`; the PR is **OPEN and not
 merged**, and owner approval must name the exact review head.
 
-- A rest now belongs to its workout. Switching to a genuinely different
-  day/session dismisses the dock, clears next-set/persisted/native rest, and
-  preserves the original workout’s logged sets and in-progress state. Tabs,
-  picker cancel and reopening the same workout preserve it.
+- A rest now belongs to its `workoutSessionKey`, not its weekday. Switching to
+  a genuinely different day/session/week/activation dismisses the dock, clears
+  next-set/persisted/native rest, and preserves the original workout’s logged
+  sets and in-progress state. Tabs, picker cancel and reopening the same
+  workout preserve it; a confirmed same-weekday/new-week advance clears it.
 - Set-removal Undo uses the shared Studio bar with measured rest clearance,
-  44 px Undo, exact set restore and the 6 s window; active/paused/completed
-  states and 320/200% are covered.
-- Evidence: focused `rest-timer` (tabs, cancel, same/different workout,
-  preserved set, Undo placement in all rest states, 320/200%), `set-row`,
+  44 px Undo, exact set restore and the 6 s window; it re-measures on
+  `rest-dock:change`, window resize and visual-viewport resize. Active, paused,
+  completed and 320/200% states are covered.
+- Evidence: `npm run verify` 3,674 Node tests; focused `rest-timer` (tabs,
+  cancel, same/different workout, confirmed same-weekday/new-week advance,
+  direct selected-day change, preserved sets, Undo placement in all rest
+  states, live dock/viewport re-measurement, 320/200%), `set-row`,
   `c2-observation`, `ux-active-workout`, `finish-review`, `touch-target`,
   `core-ergonomics`, `contrast-audit`, theme guard and `npm run verify`.
   Gallery: [W4a workout interaction](screenshots/w4a-workout-interaction/README.md).

@@ -40,6 +40,24 @@ function hideBar() {
   }
 }
 
+/** Re-measure only while the bar is actually on screen. */
+function refreshUndoClearance() {
+  const el = bar();
+  if (!el || el.hidden || !el.classList.contains('show')) return;
+  clearOfRestSurfaces(el, '--undo-bottom');
+}
+
+// The dock can grow after the bar appears (next-set line, 200% text, a
+// viewport/keyboard change). Reuse the layout event the timer already emits
+// and the viewport resize events; never poll.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('rest-dock:change', refreshUndoClearance);
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('resize', refreshUndoClearance, { passive: true });
+  window.visualViewport?.addEventListener?.('resize', refreshUndoClearance, { passive: true });
+}
+
 /**
  * Show the bar and hold a reversible change open for the undo window.
  *
@@ -66,7 +84,7 @@ export function showUndo(message, undo, finalize, windowMs = WINDOW_MS) {
   if (el) {
     el.hidden = false;
     el.classList.add('show');
-    clearOfRestSurfaces(el, '--undo-bottom');
+    refreshUndoClearance();
   }
 
   const pending = { undo, finalize, timer: /** @type {any} */ (null) };

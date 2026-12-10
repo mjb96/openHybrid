@@ -62,7 +62,7 @@ const {
   triggerRestTimerEngine, toggleRestPause, isRestPaused, dismissRestTimer,
   adjustRestDuration, setRestTimerEnabled, setRestTiers, setRestOverrides,
   restoreRestTimer, clearRestTimerPersistence, REST_TIMER_STORAGE_KEY,
-  readRestSnapshot,
+  readRestSnapshot, restBelongsToSession,
 } = await import('../js/timers.js');
 const { restPillModel } = await import('../js/home/rest-pill.js');
 
@@ -189,6 +189,22 @@ test('dismissing and resetting both clear the snapshot', () => {
 // ---------------------------------------------------------------------------
 // The Home pill reads the snapshot without restoring or mutating anything.
 // ---------------------------------------------------------------------------
+test('rest ownership follows the workoutSessionKey, not the weekday label', () => {
+  triggerRestTimerEngine('Back Squat', null, '', null, null, null, 'program:act:5:mon');
+  assert.equal(restBelongsToSession('program:act:5:mon'), true);
+  assert.equal(restBelongsToSession('program:act:6:mon'), false, 'a new week is a different workout');
+  assert.equal(restBelongsToSession('program:act:5:tue'), false, 'another day is a different workout');
+  assert.equal(snapshot()?.sessionKey, 'program:act:5:mon');
+  assert.equal(readRestSnapshot()?.sessionKey, 'program:act:5:mon');
+  dismissRestTimer();
+});
+
+test('a legacy rest without a session key remains compatible', () => {
+  triggerRestTimerEngine('Back Squat', null, '');
+  assert.equal(restBelongsToSession('anything'), true);
+  dismissRestTimer();
+});
+
 test('a running rest is readable from another tab, from its absolute end time', () => {
   triggerRestTimerEngine('Back Squat', null, '');
   const snap = readRestSnapshot();

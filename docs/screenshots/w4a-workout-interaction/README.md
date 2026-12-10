@@ -12,7 +12,9 @@ the cockpit switches to Tuesday but the 3:00 rest remains. Its next line says
 
 **After:** the same switch leaves no active dock, no next-set line and no
 persisted rest. Monday’s completed S1 remains stored; returning to Monday,
-navigating Home/Progress/Train or cancelling the picker keeps the rest.
+navigating Home/Progress/Train or cancelling the picker keeps the rest. A
+confirmed week advance (same weekday, new `workoutSessionKey`) and a direct
+selected-day change also clear it.
 
 ## Set-removal Undo placement
 
@@ -22,12 +24,14 @@ navigating Home/Progress/Train or cancelling the picker keeps the rest.
 | Paused rest | same overlap | same shared bar above the paused dock |
 | Completed rest | same overlap | same shared bar above the completed dock |
 | 320/200% | bespoke inline styling | Undo 557–617 px, dock 627–826 px, gap 10 px, no overflow |
+| Dock grows / viewport shrinks | one-time offset | re-measured: at a 100 px dock on 320×700, Undo 456–516 px, dock 526–626 px, gap 10 px |
 
 The shared bar shows **Set removed** with a 44 px **Undo** button, keeps the
 exact set-restore action, and preserves active/paused/completed rest state.
 The custom inline `#setUndoSnack` implementation is removed; the shared
-`activityUndoBar` now uses the measured rest clearance and its 6 s set-removal
-window is preserved.
+`activityUndoBar` now uses the measured rest clearance, follows
+`rest-dock:change`, window resize and `visualViewport` resize without polling,
+and its 6 s set-removal window is preserved.
 
 ## Files
 
@@ -44,9 +48,11 @@ window is preserved.
 
 - rest preserved across Home/Progress/Train, picker cancel and reopening the
   same workout;
-- rest cleared on switching to a different workout, with persisted rest and
-  next-set line cleared and the original completed set retained;
+- rest cleared on switching to a different workout, a direct selected-day
+  change and a confirmed same-weekday/new-week advance, with persisted rest and
+  next-set line cleared and the original completed sets retained;
 - shared Undo placement above the dock in active, paused and completed rest;
+- live re-measurement after the dock grows and after a viewport resize;
 - exact set restore, 44 px Undo, 6 s window and no horizontal overflow.
 
 No schema, storage contract, timer persistence identity or Android notification

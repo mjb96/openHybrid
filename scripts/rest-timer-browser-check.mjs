@@ -796,6 +796,67 @@ try {
     await context.close();
   }
 
+  // ---- direct day change and same-weekday/new-week cleanup ---------------
+  {
+    const tag = 'day-week-switch/390px/light';
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, timezoneId: SYNTHETIC_TIMEZONE, colorScheme: 'light' });
+    const state = buildSyntheticAthleteState({ theme: 'light' });
+    await context.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SYNTHETIC_STORAGE_KEY, JSON.stringify(state)]);
+    await context.addInitScript(pinClock, SYNTHETIC_CLOCK_MS);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#homeWeekDays [data-home-date]', { state: 'attached', timeout: 30000 });
+    await page.evaluate(() => document.querySelector('.celebration-overlay')?.click());
+    await page.waitForTimeout(600);
+    await enterCockpit(page, { day: 'mon' });
+    const start = page.locator('#startWorkoutBtn');
+    if (await start.isVisible()) await start.click();
+    await page.waitForSelector('#cockpitActiveHead:not([hidden])');
+    await page.click('.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="0"] .gym-check');
+    await page.waitForTimeout(600);
+
+    // A direct day change bypasses the picker and must use the same identity
+    // check. The selector is hidden under an active programme, so invoke the
+    // real delegated set-day action directly.
+    await page.evaluate(() => document.querySelector('[data-action="set-day"][data-day="tue"]')?.click());
+    await page.waitForTimeout(450);
+    if ((await readTimer(page)).active) fail(`${tag}: a direct day change kept the previous rest`);
+    await page.evaluate(() => document.querySelector('[data-action="set-day"][data-day="mon"]')?.click());
+    await page.waitForTimeout(450);
+    await page.click('.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="1"] .gym-check');
+    await page.waitForTimeout(600);
+    if (!(await readTimer(page)).active) fail(`${tag}: the second Monday rest did not start`);
+
+    // Confirm the week advance: same weekday, new session identity.
+    await page.evaluate(() => {
+      const modal = document.getElementById('weekAdvanceModal');
+      modal?.setAttribute('data-pending-week', '6');
+      document.querySelector('[data-action="confirm-week-advance"]')?.click();
+    });
+    await page.waitForTimeout(800);
+    const advanced = await readTimer(page);
+    const after = await page.evaluate(() => {
+      const stored = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      const sets = stored.weeks?.['5']?.lifts?.mon?.['Barbell Bench Press'] || [];
+      return {
+        week: stored.currentWeek,
+        persisted: localStorage.getItem('hybrid_restTimer_v1'),
+        nextHidden: document.getElementById('restTimerNext')?.hidden,
+        completed: sets.filter((set) => set.c).length,
+      };
+    });
+    console.log(`${tag}:`, JSON.stringify({ active: advanced.active, week: after.week, persisted: after.persisted, completed: after.completed }));
+    if (advanced.active) fail(`${tag}: a confirmed week advance kept the previous rest`);
+    if (!after.nextHidden) fail(`${tag}: a confirmed week advance kept a stale next-set line`);
+    if (after.persisted) fail(`${tag}: a confirmed week advance left the rest snapshot persisted`);
+    if (after.week !== '6') fail(`${tag}: the confirmed advance did not move to week 6 (${after.week})`);
+    if (after.completed !== 2) fail(`${tag}: the week advance lost the two completed Monday sets (${after.completed})`);
+    if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
   // ---- set-removal Undo clears every rest state --------------------------
   {
     const tag = 'set-undo/390px/light';
@@ -838,6 +899,30 @@ try {
       if (expected === 'paused' && !undo.restPaused) fail(`${tag} ${label}: the paused rest was not preserved`);
       if (expected === 'done' && !undo.restDone) fail(`${tag} ${label}: the completed rest was not preserved`);
       if (expected === 'active' && (!undo.restActive || undo.restPaused || undo.restDone)) fail(`${tag} ${label}: the active rest changed state`);
+
+      // A one-time measurement must not survive a taller dock or a shorter
+      // viewport. Grow the next-set line, then resize while Undo is visible.
+      if (expected === 'active') {
+        const initialHeight = undo.bar?.height || 0;
+        await page.evaluate(async () => {
+          const { setRestNextSetContext } = await import('/js/timers.js');
+          setRestNextSetContext('Next: Barbell Bench Press · S4 · 82.5 kg × 5 · an intentionally long context line');
+        });
+        await page.waitForTimeout(450);
+        const grown = await readUndo(page);
+        if ((grown.bar?.height || 0) <= initialHeight) {
+          fail(`${tag} ${label}: the test dock did not grow (${initialHeight} -> ${grown.bar?.height})`);
+        }
+        if (grown.gap == null || grown.gap < 8) fail(`${tag} ${label}: Undo did not follow a taller dock (gap ${grown.gap}px)`);
+        await page.setViewportSize({ width: 320, height: 700 });
+        await page.waitForTimeout(450);
+        const resized = await readUndo(page);
+        console.log(`${tag} ${label} resized:`, JSON.stringify({ gap: resized.gap, undo: resized.undo, bar: resized.bar }));
+        if (resized.gap == null || resized.gap < 8) fail(`${tag} ${label}: Undo did not follow a viewport resize (gap ${resized.gap}px)`);
+        await page.setViewportSize({ width: 390, height: 900 });
+        await page.waitForTimeout(450);
+      }
+
       await page.click('#activityUndoBar [data-action="undo-activity-delete"]');
       await page.waitForTimeout(450);
       const after = await rowCount();
