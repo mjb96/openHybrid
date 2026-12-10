@@ -1401,12 +1401,13 @@ function _startRestAfterTickedSet(appState, weekKey, day, liftName, setIndex, se
       ?.prescriptions?.[day]?.[name]?.restSec,
   });
 
+  const sessionKey = workoutSessionKey(appState, weekKey, day);
   if (groupDuration == null) {
-    triggerRestTimerEngine(liftName, setRpe, setType, planRest, set?.restSec);
+    triggerRestTimerEngine(liftName, setRpe, setType, planRest, set?.restSec, null, sessionKey);
     return;
   }
   if (groupDuration > 0) {
-    triggerRestTimerEngine(liftName, setRpe, setType, planRest, null, groupDuration);
+    triggerRestTimerEngine(liftName, setRpe, setType, planRest, null, groupDuration, sessionKey);
   } else {
     dismissRestTimer();
   }
