@@ -38,6 +38,23 @@ the label into four narrow lines.
 - Dark and 320/200 variants are included under each folder; `geometry.json`
   records the measured state for every capture.
 
+## Light-mode legacy cascade
+
+The existing `html[data-theme="light"] #analytics-recovery p` rule paints every
+paragraph inside Recovery with an important low-contrast grey (3.35:1). W2
+overrides it only for its own paragraphs, rather than changing the analytics
+cascade:
+
+| W2 text | Rendered token | Measured contrast |
+| --- | --- | --- |
+| Hero why / confidence / advice | `--text-2` | **5.98:1** |
+| Sleep state heading | `--text-primary` | **15.48:1** |
+| Sleep explanation / source note | `--text-2` | **5.98:1** |
+
+`c2-observation-browser-check` reads the computed colours after the real
+cascade and measures those contrast values against each card background, so the
+legacy `!important` rule cannot silently regress the W2 copy.
+
 ## Contracts
 
 `c2-observation-browser-check` now exercises:

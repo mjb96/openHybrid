@@ -825,6 +825,33 @@ try {
       `W2a the hero names low confidence and one signal (${hero.metas[1] || ''})`);
     ok(/Limited signal/.test(hero.ringLabel), `W2a the ring agrees with the hero (${hero.ringLabel})`);
     ok(/early estimate/i.test(hero.advice), `W2a the advice stays an early estimate (${hero.advice})`);
+    // The legacy light-mode #analytics-recovery p rule also paints the W2 hero
+    // paragraphs. Assert the computed colours after the real cascade.
+    const heroColours = await page.evaluate(() => {
+      const token = (name) => {
+        const el = document.createElement('span');
+        el.style.color = `var(${name})`;
+        document.body.appendChild(el);
+        const value = getComputedStyle(el).color;
+        el.remove();
+        return value;
+      };
+      const dashboard = document.getElementById('readinessDashboard');
+      const card = dashboard?.querySelector('.rec-card.rec-hero');
+      const advice = dashboard?.querySelector('.rec-hero__advice');
+      return {
+        bg: card ? getComputedStyle(card).backgroundColor : '',
+        colours: [
+          ...(dashboard?.querySelectorAll('.rec-hero__meta') || []),
+          ...(advice ? [advice] : []),
+        ].map((node) => getComputedStyle(node).color),
+        token: token('--text-secondary'),
+      };
+    });
+    ok(heroColours.colours.length === 3 && heroColours.colours.every((colour) => colour === heroColours.token),
+      `W2a hero confidence copy uses --text-secondary (${heroColours.colours.join(', ')})`);
+    ok(heroColours.colours.every((colour) => contrastRatio(colour, heroColours.bg) >= 4.5),
+      `W2a hero confidence copy is AA (${heroColours.colours.map((colour) => contrastRatio(colour, heroColours.bg)).join(', ')}:1)`);
     ok(errors.length === 0, `no page errors on the one-signal hero (${errors.join(' | ') || 'none'})`);
     await context.close();
   }
@@ -862,6 +889,30 @@ try {
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
+    const sleepColours = await page.evaluate(() => {
+      const token = (name) => {
+        const el = document.createElement('span');
+        el.style.color = `var(${name})`;
+        document.body.appendChild(el);
+        const value = getComputedStyle(el).color;
+        el.remove();
+        return value;
+      };
+      const section = document.getElementById('sleepTrendSection');
+      const panel = section?.querySelector('.rec-panel');
+      const colour = (selector) => {
+        const node = panel?.querySelector(selector);
+        return node ? getComputedStyle(node).color : '';
+      };
+      return {
+        bg: panel ? getComputedStyle(panel).backgroundColor : '',
+        state: colour('.rec-chart-state'),
+        detail: colour('.rec-chart-state__detail'),
+        note: colour('.rec-chart-note'),
+        primary: token('--text-primary'),
+        secondary: token('--text-secondary'),
+      };
+    });
     ok(sleep.label === 'Self-reported sleep · 28 days',
       `W2b ${scenario.label} names self-reported sleep (${sleep.label})`);
     ok(sleep.text.includes(scenario.expect),
@@ -874,6 +925,21 @@ try {
       `W2b ${scenario.label} labels the value honestly (${sleep.value})`);
     ok(sleep.svg === scenario.svg, `W2b ${scenario.label} ${scenario.svg ? 'renders the trend' : 'does not invent a trend'}`);
     ok(sleep.overflow === 0, `W2b ${scenario.label} has no horizontal overflow (${sleep.overflow}px)`);
+    if (!scenario.svg) {
+      ok(sleepColours.state === sleepColours.primary,
+        `W2b ${scenario.label} state copy uses --text-primary (${sleepColours.state})`);
+      ok(sleepColours.detail === sleepColours.secondary,
+        `W2b ${scenario.label} explanation uses --text-secondary (${sleepColours.detail})`);
+      ok(contrastRatio(sleepColours.state, sleepColours.bg) >= 4.5,
+        `W2b ${scenario.label} state contrast is AA (${contrastRatio(sleepColours.state, sleepColours.bg)}:1)`);
+      ok(contrastRatio(sleepColours.detail, sleepColours.bg) >= 4.5,
+        `W2b ${scenario.label} explanation contrast is AA (${contrastRatio(sleepColours.detail, sleepColours.bg)}:1)`);
+    } else {
+      ok(sleepColours.note === sleepColours.secondary,
+        `W2b ${scenario.label} source note uses --text-secondary (${sleepColours.note})`);
+      ok(contrastRatio(sleepColours.note, sleepColours.bg) >= 4.5,
+        `W2b ${scenario.label} source note contrast is AA (${contrastRatio(sleepColours.note, sleepColours.bg)}:1)`);
+    }
     ok(errors.length === 0, `no page errors in the ${scenario.label} sleep state (${errors.join(' | ') || 'none'})`);
     await context.close();
   }

@@ -370,6 +370,19 @@ html[data-theme="light"] #analytics-recovery .rec-wellness__hint {
 html[data-theme="light"] #analytics-recovery .rec-wellness__status--error {
   color: var(--danger-text) !important;
 }
+/* W2: the same legacy rule also paints the new hero-confidence and sleep-state
+   paragraphs. Keep only those W2 paragraphs on their semantic tokens. */
+html[data-theme="light"] #analytics-recovery .rec-hero__meta,
+html[data-theme="light"] #analytics-recovery .rec-hero__advice {
+  color: var(--text-2) !important;
+}
+html[data-theme="light"] #analytics-recovery .rec-chart-state {
+  color: var(--text-primary) !important;
+}
+html[data-theme="light"] #analytics-recovery .rec-chart-state__detail,
+html[data-theme="light"] #analytics-recovery .rec-chart-note {
+  color: var(--text-2) !important;
+}
 
 /* ------------------------------------------------------------------ LISTS */
 .rec-rows { display: flex; flex-direction: column; gap: 10px; }
