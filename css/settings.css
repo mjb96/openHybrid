@@ -290,7 +290,7 @@
 .s-input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .s-input-wrap { display: inline-flex; align-items: center; gap: 6px; }
 .s-input { width: 96px; text-align: right; font-variant-numeric: tabular-nums; }
-.s-input__unit { color: var(--text-muted); font-size: 0.8125rem; font-weight: 700; }
+.s-input__unit { color: var(--text-secondary); font-size: 0.8125rem; font-weight: 700; }
 
 .s-select-list { display: flex; flex-direction: column; }
 .s-select-item {

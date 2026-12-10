@@ -18,6 +18,7 @@ import { plural } from '../util.js';
 import { hybridTrainingEnabled, moduleEnabled } from '../modules.js';
 import { DEFAULT_REST_TIERS } from '../workout/rest-duration.js';
 import { fromCanonicalWeight, normalizeWeightUnit } from '../metrics/weight-unit.js';
+import { formatPace } from '../analytics/utils.js';
 import { PALETTES, normalizePalette } from '../theme.js';
 
 /**
@@ -367,9 +368,7 @@ function weightUnitText(value, unit) {
 
 function paceText(seconds, unit) {
   const total = Number(seconds);
-  if (!Number.isFinite(total) || total <= 0) return '';
-  const per = Math.round(unit === 'mi' ? total / 0.621371 : total);
-  return `${Math.floor(per / 60)}:${String(per % 60).padStart(2, '0')} /${unit}`;
+  return Number.isFinite(total) && total > 0 ? formatPace(total, unit) : '';
 }
 
 function bandSummary(weights, unit) {

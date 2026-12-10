@@ -88,6 +88,29 @@ export function parsePaceSeconds(distKm, timeStr) {
 const THRESHOLD_PACE_MIN_SECONDS = 60;
 const THRESHOLD_PACE_MAX_SECONDS = 3600;
 
+/** @param {unknown} unit */
+export function normalizePaceUnit(unit) {
+  return String(unit || '').toLowerCase() === 'mi' || String(unit || '').toLowerCase() === 'miles'
+    ? 'mi' : 'km';
+}
+
+/** Parse `mm:ss` or a legacy bare seconds integer without applying km bounds. */
+function parsePaceClock(val) {
+  const raw = String(val ?? '').trim();
+  if (!raw) return null;
+  if (raw.includes(':')) {
+    const match = /^(\d{1,3}):(\d{1,2})$/.exec(raw);
+    if (!match) return null;
+    const minutes = Number(match[1]);
+    const part = Number(match[2]);
+    if (!Number.isFinite(minutes) || !Number.isFinite(part) || part >= 60) return null;
+    return minutes * 60 + part;
+  }
+  if (!/^\d+$/.test(raw)) return null;
+  const seconds = Number(raw);
+  return Number.isFinite(seconds) ? seconds : null;
+}
+
 /**
  * Parse the athlete's threshold pace. Accepts `mm:ss` (the Settings and
  * analytics fields) and a legacy bare integer of seconds.
@@ -100,30 +123,53 @@ const THRESHOLD_PACE_MAX_SECONDS = 3600;
  * @returns {number|null} seconds
  */
 export function parseThresholdPace(val) {
-  const raw = String(val ?? '').trim();
-  if (!raw) return null;
-  let seconds;
-  if (raw.includes(':')) {
-    const match = /^(\d{1,3}):(\d{1,2})$/.exec(raw);
-    if (!match) return null;
-    const minutes = Number(match[1]);
-    const part = Number(match[2]);
-    if (!Number.isFinite(minutes) || !Number.isFinite(part) || part >= 60) return null;
-    seconds = minutes * 60 + part;
-  } else {
-    if (!/^\d+$/.test(raw)) return null;
-    seconds = Number(raw);
-  }
-  if (!Number.isFinite(seconds)) return null;
+  const seconds = parsePaceClock(val);
+  if (seconds == null) return null;
   if (seconds < THRESHOLD_PACE_MIN_SECONDS || seconds > THRESHOLD_PACE_MAX_SECONDS) return null;
   return seconds;
 }
 
-export function formatPace(secsPerKm) {
-  if (!secsPerKm || secsPerKm === 0) return '--';
-  const m = Math.floor(secsPerKm / 60);
-  const s = Math.round(secsPerKm % 60).toString().padStart(2, '0');
-  return `${m}:${s}/km`;
+/** Display seconds for one km/mile, rounded to the unit's whole second. */
+export function displayPaceSeconds(secsPerKm, unit = 'km') {
+  const value = Number(secsPerKm);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return Math.round(normalizePaceUnit(unit) === 'mi' ? value / KM_TO_MI : value);
+}
+
+/** Canonical seconds/km from a per-unit display value. */
+export function canonicalPaceSeconds(displaySeconds, unit = 'km') {
+  const value = Number(displaySeconds);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return Math.round(normalizePaceUnit(unit) === 'mi' ? value * KM_TO_MI : value);
+}
+
+/** `m:ss` for the selected pace unit, without a suffix. */
+export function formatPaceValue(secsPerKm, unit = 'km') {
+  const display = displayPaceSeconds(secsPerKm, unit);
+  if (display == null) return '';
+  const m = Math.floor(display / 60);
+  const s = (display % 60).toString().padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+/** `m:ss/km` or `m:ss/mi`. */
+export function formatPace(secsPerKm, unit = 'km') {
+  const value = formatPaceValue(secsPerKm, unit);
+  return value ? `${value}/${normalizePaceUnit(unit)}` : '--';
+}
+
+/**
+ * Parse a threshold pace entered in the athlete's selected distance unit and
+ * return canonical seconds per kilometre. Invalid/implausible values return
+ * null so the stored setting is never overwritten.
+ */
+export function parseThresholdPaceForUnit(val, unit = 'km') {
+  const display = parsePaceClock(val);
+  if (display == null) return null;
+  const canonical = canonicalPaceSeconds(display, unit);
+  if (canonical == null) return null;
+  if (canonical < THRESHOLD_PACE_MIN_SECONDS || canonical > THRESHOLD_PACE_MAX_SECONDS) return null;
+  return canonical;
 }
 
 export function rpeColour(rpe) {

@@ -1,0 +1,88 @@
+[
+  {
+    "scenario": "exercise-picker",
+    "theme": "light",
+    "columns": 1,
+    "name": "Barbell Bench Press",
+    "nameWhiteSpace": "normal",
+    "browse": "Browse the whole library",
+    "sheetBottom": 900,
+    "browseBottom": 791,
+    "customBottom": 900,
+    "overflow": 0,
+    "errors": []
+  },
+  {
+    "scenario": "exercise-picker",
+    "theme": "dark",
+    "columns": 1,
+    "name": "Barbell Bench Press",
+    "nameWhiteSpace": "normal",
+    "browse": "Browse the whole library",
+    "sheetBottom": 900,
+    "browseBottom": 791,
+    "customBottom": 900,
+    "overflow": 0,
+    "errors": []
+  },
+  {
+    "scenario": "threshold-pace",
+    "theme": "light",
+    "value": "7:15",
+    "unit": "/mi",
+    "aria": "Threshold pace in minutes per mi",
+    "errors": []
+  },
+  {
+    "scenario": "rest-presets",
+    "theme": "light",
+    "presets": [
+      {
+        "preset": "efficient",
+        "selected": false,
+        "pressed": "false"
+      },
+      {
+        "preset": "hypertrophy",
+        "selected": true,
+        "pressed": "true"
+      },
+      {
+        "preset": "strength",
+        "selected": false,
+        "pressed": "false"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "scenario": "threshold-pace",
+    "theme": "dark",
+    "value": "7:15",
+    "unit": "/mi",
+    "aria": "Threshold pace in minutes per mi",
+    "errors": []
+  },
+  {
+    "scenario": "rest-presets",
+    "theme": "dark",
+    "presets": [
+      {
+        "preset": "efficient",
+        "selected": false,
+        "pressed": "false"
+      },
+      {
+        "preset": "hypertrophy",
+        "selected": true,
+        "pressed": "true"
+      },
+      {
+        "preset": "strength",
+        "selected": false,
+        "pressed": "false"
+      }
+    ],
+    "errors": []
+  }
+]

@@ -179,11 +179,13 @@ The owner accepted the expanded design in principle at [draft PR #499](https://g
 - Closeout: exact-head Required verification [48454750440](https://github.com/mjb96/openHybrid/actions/runs/48454750440) passed; post-merge security [48457051130](https://github.com/mjb96/openHybrid/actions/runs/48457051130) passed; production serves `sw.js` cache `openhybrid-v122-h533d4687cf99` and matching affected bytes; staged root 412 files with `js/workout/rest-context.js`.
 - Residual: the Home rest pill remains the compact timer/return control; physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**; History top-bar wrap remains V11. No signed build, tag or release.
 
-### W4a in review — Workout interaction corrections · 10 December 2026
+### W4a delivery — Workout interaction corrections · 11 December 2026
 
-[W4a](screenshots/w4a-workout-interaction/README.md) is implemented on
-`codex/w4a-workout-interaction` from main `85525d5`; the PR is **OPEN and not
-merged**, and owner approval must name the exact review head.
+[W4a](screenshots/w4a-workout-interaction/README.md) merged as `9581b067`
+(PR [#510](https://github.com/mjb96/openHybrid/pull/510)) from approved head
+`a096ad224370d010f7d4a6f7e8ef18cf5fcd838e`; the merged tree
+`14d061f4dad54135cf981407abf21b82f6b7307e` matches. Initial `05f9858`; tap
+follow-up `d2e4b12`; ownership corrections `f87635b`/`273a8954`/`a096ad2`.
 
 - A rest now belongs to its `workoutSessionKey`, not its weekday. Switching to
   a genuinely different day/session/week/activation dismisses the dock, clears
@@ -206,16 +208,35 @@ merged**, and owner approval must name the exact review head.
   `c2-observation`, `ux-active-workout`, `finish-review`, `touch-target`,
   `core-ergonomics`, `contrast-audit`, theme guard and `npm run verify`.
   Gallery: [W4a workout interaction](screenshots/w4a-workout-interaction/README.md).
+- Closeout: exact-head Required verification [48630042900](https://github.com/mjb96/openHybrid/actions/runs/48630042900)
+  passed; post-merge security [48631995796](https://github.com/mjb96/openHybrid/actions/runs/48631995796)
+  passed; production serves `sw.js` cache `openhybrid-v122-h1cad35a89ba6` and
+  matching affected bytes; staged root 412 files.
 - Residual: physical Android folder/export, restore/reload, mirror witness, G5
   and APK1 remain **NOT RUN**; History top-bar wrap remains V11. No signed build,
   tag or release.
 
-### W4b — authorised after W4a closeout
+### W4b in review — Input and Settings polish · 11 December 2026
 
-Exercise-picker 320/200% reflow, threshold-pace unit display/conversion and
-rest-preset selected state remain authorised but not implemented. The original
-walkthrough and reproductions are in the
-[W4 gallery](screenshots/w4-usability-walkthrough/README.md).
+[W4b](screenshots/w4b-input-settings/README.md) is implemented on
+`codex/w4b-input-settings` from main `9581b0`; the PR is **OPEN and not merged**.
+
+- Exercise picker at 320/200%: filters stack, names wrap, footer/custom-add stay
+  in the sheet, star/info stay 44×44; search/filter/selection/detail behavior
+  and the Add Exercise/Swap/Alternative entry points remain covered.
+- Threshold pace displays/accepts `/km` or `/mi`, stores canonical seconds/km,
+  converts 8:03/mi to 300 s/km and 5:00/km, refuses invalid input without
+  overwriting, and has no drift across repeated unit switches.
+- Rest presets use `is-selected` + `aria-pressed`, select only exact matches,
+  leave custom values unselected, and restore Standard after reset/reload.
+- Evidence: `npm run verify` 3,678 Node tests; `exercise-picker`, `settings-nav`,
+  `c1-performed-identity`, `active-program-edit`, `finish-review`,
+  `touch-target`, `core-ergonomics`, `contrast-audit` (0 P0/P1/P2 in all modes)
+  and theme guard. Pace-unit contrast 5.98:1 Light / 7.21:1 dark. Gallery:
+  [W4b input and settings](screenshots/w4b-input-settings/README.md).
+- Residual: physical Android folder/export, restore/reload, mirror witness, G5
+  and APK1 remain **NOT RUN**; History top-bar wrap remains V11. No signed build,
+  tag or release.
 
 ### Training intelligence design and handoff
 
