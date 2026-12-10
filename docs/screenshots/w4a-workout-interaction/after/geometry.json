@@ -1,0 +1,77 @@
+[
+  {
+    "scenario": "cross-workout",
+    "title": "Lower Strength",
+    "active": false,
+    "next": "",
+    "persisted": null,
+    "errors": []
+  },
+  {
+    "scenario": "set-removed-active",
+    "undo": {
+      "top": 669,
+      "bottom": 729,
+      "height": 60
+    },
+    "bar": {
+      "top": 739,
+      "bottom": 826,
+      "height": 87
+    },
+    "message": "Set removed",
+    "undoHeight": 44,
+    "restPaused": false,
+    "restDone": false,
+    "errors": []
+  },
+  {
+    "scenario": "set-removed-paused",
+    "undo": {
+      "top": 669,
+      "bottom": 729,
+      "height": 60
+    },
+    "bar": {
+      "top": 739,
+      "bottom": 826,
+      "height": 87
+    },
+    "message": "Set removed",
+    "undoHeight": 44,
+    "restPaused": true,
+    "restDone": false,
+    "errors": []
+  },
+  {
+    "scenario": "set-removed-completed",
+    "undo": {
+      "top": 669,
+      "bottom": 729,
+      "height": 60
+    },
+    "bar": {
+      "top": 739,
+      "bottom": 826,
+      "height": 87
+    },
+    "message": "Set removed",
+    "undoHeight": 44,
+    "restPaused": false,
+    "restDone": true,
+    "errors": []
+  },
+  {
+    "scenario": "set-removed-320-200",
+    "undo": {
+      "top": 557,
+      "bottom": 617
+    },
+    "bar": {
+      "top": 627,
+      "bottom": 826
+    },
+    "overflow": 0,
+    "errors": []
+  }
+]

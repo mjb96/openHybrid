@@ -46,6 +46,7 @@ let _onOverridesChange = null; // persistence callback (app layer owns the save)
 let _restPaused = false;       // countdown deliberately held by the athlete
 let _restDockFrame = null;     // one layout correction per tick/resize
 let _restId = null;            // in-memory identity mirrored to the native alarm
+let _restSessionKey = null;    // workoutSessionKey that owns this rest
 let _restNextText = '';        // presentation-only next-set line, owned by workout.js
 
 const _clampRest = (v, fallback) => {
@@ -131,11 +132,13 @@ export function setRestNextSetContext(text) {
 function _paintRestNextSetContext() {
   const node = document.getElementById('restTimerNext');
   if (!node) return;
-  node.textContent = _restNextText;
-  node.hidden = !_restNextText;
-  if (document.getElementById('cockpitTimerBar')?.classList.contains('active')) {
-    _scheduleRestDockLayout();
-  }
+  const active = !!document.getElementById('cockpitTimerBar')?.classList.contains('active');
+  // The row belongs to the current workout, not to a rest that is no longer
+  // present. Keep the stored text for a restored/next rest, but clear the DOM
+  // whenever the dock is closed.
+  node.textContent = active ? _restNextText : '';
+  node.hidden = !active || !_restNextText;
+  if (active) _scheduleRestDockLayout();
 }
 
 /**
@@ -271,6 +274,7 @@ function _persistRestTimer() {
       duration: _restDuration,
       total: _restTotalDuration,
       paused: _restPaused,
+      sessionKey: _restSessionKey,
       remaining: Math.max(0, Math.round(_restRemaining)),
       endsAt: _restPaused ? null : now + Math.max(0, _restRemaining) * 1000,
       savedAt: now,
@@ -320,6 +324,7 @@ export function readRestSnapshot({ now = Date.now() } = {}) {
     paused: !!saved.paused,
     remaining: Math.max(0, Math.round(remaining)),
     total: Number(saved.total) || 0,
+    sessionKey: typeof saved.sessionKey === 'string' ? saved.sessionKey : '',
   };
 }
 
@@ -410,10 +415,13 @@ function _startRestCountdown() {
 // setType:  optional set type char — 'W' = warmup, 'F' = AMRAP, '' = working set
 // durationOverride: a circuit's governing duration, already resolved across the
 //   group. Undefined keeps the single-set precedence path unchanged.
-export function triggerRestTimerEngine(liftName, setRpe, setType, planRestSec = null, setRestSec = null, durationOverride = null) {
+export function triggerRestTimerEngine(liftName, setRpe, setType, planRestSec = null, setRestSec = null, durationOverride = null, sessionKey = null) {
   if (!_restTimerEnabled) return; // auto rest timer turned off in Settings
 
   _currentLift = liftName || null;
+  // The workout identity, not the weekday label, owns the rest. Callers pass
+  // the existing workoutSessionKey; legacy calls/tests leave it absent.
+  _restSessionKey = sessionKey ? String(sessionKey) : null;
   _currentWorking = (setType !== 'W' && setType !== 'F');
 
   const duration = durationOverride != null
@@ -525,6 +533,27 @@ export function toggleRestPause() {
 
 export function isRestPaused() { return _restPaused; }
 
+/** Whether the visible rest dock currently owns a rest (running or complete). */
+export function isRestTimerActive() {
+  return !!document.getElementById('cockpitTimerBar')?.classList.contains('active');
+}
+
+/**
+ * Whether the active rest belongs to the given workout session. A legacy rest
+ * without a stored session key is treated as compatible, so upgrading does not
+ * discard a valid running countdown.
+ * @param {string|null|undefined} sessionKey
+ */
+export function restBelongsToSession(sessionKey) {
+  if (!_restSessionKey) return false;
+  return String(_restSessionKey) === String(sessionKey || '');
+}
+
+/** False for legacy snapshots whose workout identity was never recorded. */
+export function restHasKnownSession() {
+  return !!_restSessionKey;
+}
+
 export function adjustRestDuration(delta) {
   // Adjust ONLY the running countdown — never a hidden global baseline (which
   // used to leak one exercise's nudge into every later unrecognised lift).
@@ -563,6 +592,7 @@ export function dismissRestTimer() {
   restTimerInt = null;
   _cancelRestAlert();
   _restId = null;
+  _restSessionKey = null;
   _clearRestTimerPersistence();
   _restRemaining = _restDuration;
   // Dismissing ends the rest entirely, so a held pause ends with it — otherwise
@@ -644,6 +674,7 @@ export function restoreRestTimer() {
   const duration = Number(saved.duration);
   _restId = savedId;
   _currentLift = typeof saved.lift === 'string' ? saved.lift : null;
+  _restSessionKey = typeof saved.sessionKey === 'string' && saved.sessionKey ? saved.sessionKey : null;
   _currentWorking = saved.working === true;
   _restDuration = Number.isFinite(duration) && duration > 0 && duration <= 600 ? duration : total;
   _restTotalDuration = total;
@@ -658,6 +689,11 @@ export function restoreRestTimer() {
   _updateRestTimerDisplay(_restRemaining, _restTotalDuration);
   moveRestTimerToActiveExercise();
   _syncRestPauseUi();
+  // Never paint a saved next-set line before the app has selected a session and
+  // established that it belongs to the restored workout. The cockpit's normal
+  // render supplies it once reconciliation succeeds.
+  _restNextText = '';
+  _paintRestNextSetContext();
   _persistRestTimer();
   _syncRestAlert();
   if (!paused) _startRestCountdown();

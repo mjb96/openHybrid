@@ -10220,7 +10220,7 @@ html[data-theme="light"] .activities-topbar .subview-back-btn {
   z-index: 310;
   right: 16px;
   bottom: calc(92px + env(safe-area-inset-bottom, 0px));
-  bottom: calc(92px + var(--safe-bottom));
+  bottom: var(--undo-bottom, calc(92px + var(--safe-bottom)));
   left: 16px;
   max-width: 568px;
   min-height: 52px;

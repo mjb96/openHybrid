@@ -25,7 +25,7 @@ import { effectiveSetMode } from './workout/set-shape.js';
 import { perSideRepsLabel } from './workout/load-basis.js';
 import { handleSetSheetAction, openSetSheet } from './workout/set-sheet.js';
 import { handlePlateSheetAction } from './workout/plate-sheet.js';
-import { triggerRestTimerEngine, adjustRestDuration, moveRestTimerToActiveExercise, dismissRestTimer, stopAndResetWorkoutTimer, getWorkoutElapsedSeconds, startWorkoutTimer, bindWorkoutTimerSession, getRestTiers, setRestNextSetContext } from './timers.js';
+import { triggerRestTimerEngine, adjustRestDuration, moveRestTimerToActiveExercise, dismissRestTimer, stopAndResetWorkoutTimer, getWorkoutElapsedSeconds, startWorkoutTimer, bindWorkoutTimerSession, getRestTiers, setRestNextSetContext, isRestTimerActive, restHasKnownSession, restBelongsToSession } from './timers.js';
 import { mountExerciseDragAndDropSystems } from './dragdrop.js';
 import { showToast, saveNewCustomExerciseToLibrary } from './state.js';
 import { escapeHtml, plural } from './util.js';
@@ -1401,12 +1401,13 @@ function _startRestAfterTickedSet(appState, weekKey, day, liftName, setIndex, se
       ?.prescriptions?.[day]?.[name]?.restSec,
   });
 
+  const sessionKey = workoutSessionKey(appState, weekKey, day);
   if (groupDuration == null) {
-    triggerRestTimerEngine(liftName, setRpe, setType, planRest, set?.restSec);
+    triggerRestTimerEngine(liftName, setRpe, setType, planRest, set?.restSec, null, sessionKey);
     return;
   }
   if (groupDuration > 0) {
-    triggerRestTimerEngine(liftName, setRpe, setType, planRest, null, groupDuration);
+    triggerRestTimerEngine(liftName, setRpe, setType, planRest, null, groupDuration, sessionKey);
   } else {
     dismissRestTimer();
   }
@@ -2490,6 +2491,14 @@ export function refreshNextSetState() {
  */
 function syncRestNextSetContext() {
   if (!workoutContextReady()) { setRestNextSetContext(''); return; }
+  // A running/restored rest may not describe the DOM we are looking at until
+  // the app has reconciled its workoutSessionKey. Suppress ambiguous context,
+  // especially for legacy snapshots that carry no identity.
+  if (isRestTimerActive()
+    && (!restHasKnownSession() || !restBelongsToSession(activeWorkoutTimerKey()))) {
+    setRestNextSetContext('');
+    return;
+  }
   const root = document.getElementById('cockpitExercisesContainer');
   if (!root) { setRestNextSetContext(''); return; }
   const cards = Array.from(root.querySelectorAll('.cockpit-exercise'));

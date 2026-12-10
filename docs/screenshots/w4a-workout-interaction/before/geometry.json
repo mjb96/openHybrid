@@ -1,0 +1,77 @@
+[
+  {
+    "scenario": "cross-workout",
+    "title": "Lower Strength",
+    "active": true,
+    "next": "Next: Back Squat · S1 · 105 kg × 5",
+    "persisted": "{\"v\":1,\"id\":\"rest-mx2du4g0-twh085sd\",\"lift\":\"Barbell Bench Press\",\"working\":true,\"duration\":180,\"total\":180,\"paused\":false,\"remaining\":180,\"endsAt\":1795989780000,\"savedAt\":1795989600000}",
+    "errors": []
+  },
+  {
+    "scenario": "set-removed-active",
+    "undo": {
+      "top": 0,
+      "bottom": 0,
+      "height": 0
+    },
+    "bar": {
+      "top": 739,
+      "bottom": 826,
+      "height": 87
+    },
+    "message": "Activity deleted",
+    "undoHeight": 0,
+    "restPaused": false,
+    "restDone": false,
+    "errors": []
+  },
+  {
+    "scenario": "set-removed-paused",
+    "undo": {
+      "top": 0,
+      "bottom": 0,
+      "height": 0
+    },
+    "bar": {
+      "top": 739,
+      "bottom": 826,
+      "height": 87
+    },
+    "message": "Activity deleted",
+    "undoHeight": 0,
+    "restPaused": true,
+    "restDone": false,
+    "errors": []
+  },
+  {
+    "scenario": "set-removed-completed",
+    "undo": {
+      "top": 0,
+      "bottom": 0,
+      "height": 0
+    },
+    "bar": {
+      "top": 739,
+      "bottom": 826,
+      "height": 87
+    },
+    "message": "Activity deleted",
+    "undoHeight": 0,
+    "restPaused": false,
+    "restDone": true,
+    "errors": []
+  },
+  {
+    "scenario": "set-removed-320-200",
+    "undo": {
+      "top": 0,
+      "bottom": 0
+    },
+    "bar": {
+      "top": 627,
+      "bottom": 826
+    },
+    "overflow": 0,
+    "errors": []
+  }
+]

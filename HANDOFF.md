@@ -150,9 +150,9 @@ Walkthrough at 390 Light/dark and 320/200% across start, set logging, rest, expi
 
 The finish review itself holds up: one dominant **Finish Workout** action, separated destructive discard with Undo, saved recap with PR/next-time evidence, and no overflow at 320/200%.
 
-## W3 Rest timer and workout polish — implementation in review · 10 December 2026
+## W3 Rest timer and workout polish — delivered 10 December 2026
 
-W3 is implemented on `codex/w3-rest-timer-polish` from main `dc331ad` and is **not merged**; owner approval must name the exact review head.
+W3 merged as `85525d5` (PR [#509](https://github.com/mjb96/openHybrid/pull/509)) from approved head `00bac9ef4c3a53632f2d0ba77201ac545c779177`; the merged tree `71581822afdf47fbb7bc9ff9f6f8dc029c080031` matches the approved tree. The initial implementation is `72f407a`; the test-settle correction is `9f6c52d`; the completed-rest/load-meaning correction is `00bac9e`.
 
 **Baseline.** The toast shipped with hidden **“Session Saved ✓”** text inside an `aria-live="assertive"` alert. At 0:00 the rest dock still offered a Pause control that refused to pause, kept Skip beside it, and forced the progress fill to 100% while the clock read 0:00. The dock named only “Rest” and the clock; the next target lived only in the highlighted row.
 
@@ -160,7 +160,59 @@ W3 is implemented on `codex/w3-rest-timer-polish` from main `dc331ad` and is **n
 
 **Evidence.** `npm run verify` passed typecheck, precache, workflow/theme guards, **3,671** Node tests and smoke. New `rest_context` unit tests cover reps, load-only, blank targets, warm-ups, timed work, carries, bodyweight, assisted/banded, each/per-side/total bases, ambiguous loads and the final cue. `rest_alert_bridge` asserts a completed rest cancels the native mirror, leaves no stale snapshot and +15 schedules a fresh future end. `rest-timer-browser-check` asserts active/paused/completed/skipped states, paused adjustments, **actual elapsed time after completed → +15**, manual reduction to zero, next-target edits and transitions, reload, group rest, final set, 320/390/412 and 200% text, 44 px controls, dock clearance, toast overlap and no overflow; `c2-observation` asserts the empty initial toast. `finish-review`, `ux-active-workout`, `set-row`, `workout-history`, `touch-target`, `core-ergonomics`, `contrast-audit` (all five modes 0 P0/P1/P2) and the theme guard passed. The first exact-head CI run hit a one-off `set-row` effort-tap race during the sheet's 300 ms transition on shard 2; the rerun passed, and the check now waits for the sheet to settle before tapping. Exact-head Required verification remains authoritative and is recorded on the PR. Gallery: [W3 rest timer](docs/screenshots/w3-rest-timer/README.md).
 
+**Closeout.** Exact-head Required verification [48454750440](https://github.com/mjb96/openHybrid/actions/runs/48454750440) passed, including all three browser shards, Android, Web static verification, CodeQL 0 alerts and the Workers preview. Post-merge security [48457051130](https://github.com/mjb96/openHybrid/actions/runs/48457051130) passed. Production `openhybrid.app` serves `sw.js` SHA-256 `114a45d9cdd4513c6a53edcb812bc1bbd74b559316a44b90967569e23b0fafa3`, cache `openhybrid-v122-h533d4687cf99`; `css/styles.css`, `index.html`, `js/timers.js`, `js/workout.js` and `js/workout/rest-context.js` bytes match the merged tree. The staged root is 412 files with `js/workout/rest-context.js`. No signed build, tag or release.
+
 **Limits.** The Home rest pill remains the compact timer/return control; the next-set line is on the in-workout dock. Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release.
+
+## W4a Workout interaction corrections — implementation in review · 10 December 2026
+
+W4a is implemented on `codex/w4a-workout-interaction` from main `85525d5`
+and is **not merged**; owner approval must name the exact review head. W4b
+(picker reflow, threshold pace, preset selection) follows from the approved
+merged baseline.
+
+**Baseline.** Switching from Monday Bench to Tuesday Lower Strength kept the
+3:00 rest and changed its next line to Back Squat while the persisted lift was
+still Bench. Removing a set during rest used a bespoke dark snackbar at
+744–812 px over the 739–826 px dock, covering the clock, +15/Skip and next line.
+
+**Delivered.** A rest now belongs to the workout identity that started it. The
+timer stores the existing `workoutSessionKey`; switching to a genuinely
+different day/session/week/activation dismisses the dock, clears its next-set
+line and persisted end, and cancels the native mirror. Tabs, picker cancel and
+reopening the same workout preserve it; a confirmed week advance with the same
+weekday clears it. Starting an empty, backdated, copied or routine session also
+clears it. A restored keyed rest shows no next-set context until its session is
+reconciled; a legacy snapshot with no key has unknown ownership, suppresses
+ambiguous next context, survives same-session reload/selection and is dismissed
+by a genuinely different explicit change. Quick Activity and Today Summary use
+the same reconciled selected-day path. The set-removal Undo now uses the shared
+Studio Undo bar, measures clearance above the rest dock in active/paused/
+completed states, re-measures on `rest-dock:change`, window and visual-viewport
+resizes, keeps its 44 px Undo and exact restore action, and retains the 6 s
+window. No schema, timer-identity or Android contract change.
+
+**Evidence.** `npm run verify` passed typecheck, precache, workflow/theme
+guards, **3,674** Node tests and smoke. Focused
+`rest-timer` (tabs, cancel, same workout, different workout, confirmed
+same-weekday/new-week advance, direct selected-day change, restored keyed/
+legacy ownership, Quick Activity and Today Summary day paths, original sets
+preserved, active/paused/completed Undo placement, live dock/viewport
+re-measurement, 320/200%, set restore),
+`set-row`, `c2-observation`, `ux-active-workout`, `finish-review`,
+`touch-target`, `core-ergonomics`, `contrast-audit` and theme guard. Before/
+after gallery: [W4a workout interaction](docs/screenshots/w4a-workout-interaction/README.md).
+Exact-head Required verification is authoritative and recorded on the PR.
+
+**Limits.** Physical Android folder/export, restore/reload, mirror witness, G5
+and APK1 remain **NOT RUN**. History top-bar wrap at 320/200% remains V11. No
+signed build, tag or release.
+
+### W4b — awaiting W4a merge
+
+Authorised but not implemented: exercise-picker 320/200% reflow, threshold-pace
+unit display/conversion, and rest-preset selected state. See the
+[W4 walkthrough](docs/screenshots/w4-usability-walkthrough/README.md).
 
 ## Design review addendum
 

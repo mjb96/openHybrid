@@ -17,6 +17,8 @@
 // Nothing is ever finalized twice, and nothing is left unfinalized.
 // =============================================================================
 
+import { clearOfRestSurfaces } from '../toast.js';
+
 const WINDOW_MS = 10000;
 
 /** @type {{ undo: () => any, finalize: () => any, timer: any } | null} */
@@ -31,7 +33,29 @@ function bar() {
 
 function hideBar() {
   const el = bar();
-  if (el) { el.classList.remove('show'); el.hidden = true; }
+  if (el) {
+    el.classList.remove('show');
+    el.hidden = true;
+    el.style?.removeProperty?.('--undo-bottom');
+  }
+}
+
+/** Re-measure only while the bar is actually on screen. */
+function refreshUndoClearance() {
+  const el = bar();
+  if (!el || el.hidden || !el.classList.contains('show')) return;
+  clearOfRestSurfaces(el, '--undo-bottom');
+}
+
+// The dock can grow after the bar appears (next-set line, 200% text, a
+// viewport/keyboard change). Reuse the layout event the timer already emits
+// and the viewport resize events; never poll.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('rest-dock:change', refreshUndoClearance);
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('resize', refreshUndoClearance, { passive: true });
+  window.visualViewport?.addEventListener?.('resize', refreshUndoClearance, { passive: true });
 }
 
 /**
@@ -44,8 +68,9 @@ function hideBar() {
  * @param {string} message  Already-composed text, e.g. "Workout discarded".
  * @param {() => any} undo
  * @param {() => any} finalize
+ * @param {number} [windowMs]
  */
-export function showUndo(message, undo, finalize) {
+export function showUndo(message, undo, finalize, windowMs = WINDOW_MS) {
   if (_pending) {
     clearTimeout(_pending.timer);
     const previous = _pending;
@@ -56,7 +81,11 @@ export function showUndo(message, undo, finalize) {
     ? null : document.getElementById('activityUndoMessage');
   if (messageEl) messageEl.textContent = message;
   const el = bar();
-  if (el) { el.hidden = false; el.classList.add('show'); }
+  if (el) {
+    el.hidden = false;
+    el.classList.add('show');
+    refreshUndoClearance();
+  }
 
   const pending = { undo, finalize, timer: /** @type {any} */ (null) };
   pending.timer = setTimeout(async () => {
@@ -64,7 +93,7 @@ export function showUndo(message, undo, finalize) {
     _pending = null;
     hideBar();
     await Promise.resolve(finalize()).catch(() => {});
-  }, WINDOW_MS);
+  }, windowMs);
   _pending = pending;
 }
 
