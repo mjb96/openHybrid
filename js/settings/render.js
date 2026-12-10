@@ -14,6 +14,7 @@ import { moduleEnabled, hybridTrainingEnabled } from '../modules.js';
 import { getActiveEquipmentProfile, ensureEquipmentProfiles, EQUIPMENT_KEYS } from '../equipment-profiles.js';
 import { latestWeighIn } from '../metrics/bodyweight.js';
 import { fromCanonicalWeight } from '../metrics/weight-unit.js';
+import { formatPaceValue, normalizePaceUnit } from '../analytics/utils.js';
 import { DEFAULT_REST_TIERS } from '../workout/rest-duration.js';
 import { normalizeSyncFields } from '../health/health-fields.js';
 import { notificationPermissionState, restAlertPermissionState } from '../notifications.js';
@@ -283,8 +284,9 @@ function controlRow(key, state, store, meta = {}) {
     } else if (Array.isArray(entry.choices)) {
       control = segmentedControl({ key, label, value, disabled: !enabled.ok, options: entry.choices.map((choice) => ({ value: choice, label: String(choice) })) });
     } else if (entry.key === 'thresholdPaceSeconds') {
-      const text = value ? `${Math.floor(value / 60)}:${String(value % 60).padStart(2, '0')}` : '';
-      control = `<input id="settingsThresholdPace" class="s-input s-input--time" type="text" value="${escapeHTML(text)}" placeholder="4:30" aria-label="${escapeHTML(label)}" ${enabled.ok ? '' : 'disabled'}>`;
+      const unit = normalizePaceUnit(state?.settings?.distanceUnit);
+      const text = formatPaceValue(value, unit);
+      control = `<span class="s-input-wrap"><input id="settingsThresholdPace" class="s-input s-input--time" type="text" value="${escapeHTML(text)}" placeholder="4:30" aria-label="${escapeHTML(label)} in minutes per ${unit}" ${enabled.ok ? '' : 'disabled'}><span class="s-input__unit" id="settingsThresholdPaceUnit">/${unit}</span></span>`;
     } else {
       const unit = entry.key === 'heightCm'
         ? (state?.settings?.measurementUnit === 'in' ? 'in' : 'cm')
@@ -710,9 +712,9 @@ function timersPage(state, store) {
       label: 'Rest tiers',
       rows: [
         `<div class="s-preset-row" role="group" aria-label="Rest presets">
-          <button type="button" class="s-segmented__chip" data-action="rest-preset" data-preset="efficient">Efficient</button>
-          <button type="button" class="s-segmented__chip" data-action="rest-preset" data-preset="hypertrophy">Standard</button>
-          <button type="button" class="s-segmented__chip" data-action="rest-preset" data-preset="strength">Strength</button>
+          <button type="button" class="s-segmented__chip" data-action="rest-preset" data-preset="efficient" aria-pressed="false">Efficient</button>
+          <button type="button" class="s-segmented__chip" data-action="rest-preset" data-preset="hypertrophy" aria-pressed="false">Standard</button>
+          <button type="button" class="s-segmented__chip" data-action="rest-preset" data-preset="strength" aria-pressed="false">Strength</button>
         </div>`,
         settingsRow({ label: 'Warm-up', icon: 'activity', tone: 'green', control: input('settingsRestWarmup', 'Warm-up rest', rest.warmup) }),
         settingsRow({ label: 'Compound', icon: 'dumbbell', tone: 'red', control: input('settingsRestCompound', 'Compound rest', rest.compound) }),

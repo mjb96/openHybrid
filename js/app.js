@@ -55,7 +55,7 @@ import { computeDashboardModel } from './home/dashboard-model.js';
 import { scheduledDayForDate } from './schedule/week.js';
 import { buildTrainLanding } from './train/train-landing.js';
 import { renderTrainLanding } from './train/view-train-landing.js';
-import { initAnalytics, renderAnalytics, saveThresholdPace, saveBodyweightGoal, setBodyweightRangeAction, setAnalyticsContext, shareScoreCard } from './analytics.js';
+import { initAnalytics, renderAnalytics, saveThresholdPace, saveThresholdPaceForUnit, saveBodyweightGoal, setBodyweightRangeAction, setAnalyticsContext, shareScoreCard } from './analytics.js';
 import { openAllLiftsSheet } from './analytics/all-lifts-sheet.js';
 import { buildLighterWeekPreview, applyLighterWeekPreview } from './analytics/block-deload.js';
 import { buildBlockReview } from './analytics/block-review.js';
@@ -2455,7 +2455,7 @@ document.addEventListener('blur', (e) => {
   if (id === 'settingsNameInput') saveName();
   else if (id === 'settingsBodyWeight') saveBodyWeight();
   else if (id === 'settingsThresholdPace') {
-    const saved = saveThresholdPace(e.target.value);
+    const saved = saveThresholdPaceForUnit(e.target.value, appState.settings?.distanceUnit);
     showToast(saved ? 'Threshold pace saved' : 'Enter pace as mm:ss', !saved);
   }
   else if (id === 'settingsStepGoal') saveStepGoal();

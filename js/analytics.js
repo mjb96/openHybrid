@@ -4,7 +4,7 @@
 import { getProgramById, saveStateToLocalStorage } from './state.js';
 import { isCompletedSet, setVolume } from './set-utils.js';
 import { todayKey } from './dates.js';
-import { parsePaceSeconds, parseThresholdPace } from './analytics/utils.js';
+import { parsePaceSeconds, parseThresholdPace, parseThresholdPaceForUnit } from './analytics/utils.js';
 import { renderStrengthAnalytics, setStrengthTab } from './analytics/views/view-strength.js';
 import { renderRunningAnalytics, setRunningTab } from './analytics/views/view-running.js';
 import { renderRecoveryLoad, setRecoveryTab } from './analytics/views/view-recovery.js';
@@ -577,6 +577,23 @@ export function saveThresholdPace(val) {
   const seconds = parseThresholdPace(val);
   if (seconds == null) return false;
   const appState = _getState();
+  appState.thresholdPaceSeconds = seconds;
+  saveStateToLocalStorage(true);
+  renderAnalytics();
+  return true;
+}
+
+/**
+ * Save a Settings threshold pace entered in the selected distance unit while
+ * keeping canonical seconds/km in state. A no-op value does not rewrite state,
+ * so toggling units cannot introduce rounding drift.
+ */
+export function saveThresholdPaceForUnit(val, unit) {
+  if (!_getState) return false;
+  const seconds = parseThresholdPaceForUnit(val, unit);
+  if (seconds == null) return false;
+  const appState = _getState();
+  if (appState.thresholdPaceSeconds === seconds) return true;
   appState.thresholdPaceSeconds = seconds;
   saveStateToLocalStorage(true);
   renderAnalytics();

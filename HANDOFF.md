@@ -164,12 +164,13 @@ W3 merged as `85525d5` (PR [#509](https://github.com/mjb96/openHybrid/pull/509))
 
 **Limits.** The Home rest pill remains the compact timer/return control; the next-set line is on the in-workout dock. Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release.
 
-## W4a Workout interaction corrections — implementation in review · 10 December 2026
+## W4a Workout interaction corrections — delivered 11 December 2026
 
-W4a is implemented on `codex/w4a-workout-interaction` from main `85525d5`
-and is **not merged**; owner approval must name the exact review head. W4b
-(picker reflow, threshold pace, preset selection) follows from the approved
-merged baseline.
+W4a merged as `9581b067` (PR [#510](https://github.com/mjb96/openHybrid/pull/510))
+from approved head `a096ad224370d010f7d4a6f7e8ef18cf5fcd838e`; the merged tree
+`14d061f4dad54135cf981407abf21b82f6b7307e` matches the approved tree. Initial
+`05f9858`; tap-audit follow-up `d2e4b12`; session-key/Undo corrections
+`f87635b` and `273a8954`; final ownership correction `a096ad2`.
 
 **Baseline.** Switching from Monday Bench to Tuesday Lower Strength kept the
 3:00 rest and changed its next line to Back Squat while the persisted lift was
@@ -204,15 +205,48 @@ re-measurement, 320/200%, set restore),
 after gallery: [W4a workout interaction](docs/screenshots/w4a-workout-interaction/README.md).
 Exact-head Required verification is authoritative and recorded on the PR.
 
+**Closeout.** Exact-head Required verification [48630042900](https://github.com/mjb96/openHybrid/actions/runs/48630042900)
+passed, including all three browser shards, Android, Web static verification,
+CodeQL 0 alerts and the Workers preview. Post-merge security
+[48631995796](https://github.com/mjb96/openHybrid/actions/runs/48631995796)
+passed. Production `openhybrid.app` serves `sw.js` SHA-256
+`9060b514c99f5ecbf40f5216f93c5dd21adf73f9616dd98a71a902a6fb9026eb`, cache
+`openhybrid-v122-h1cad35a89ba6`; affected bytes match the merged tree. The
+staged root remains 412 files. No signed build, tag or release.
+
 **Limits.** Physical Android folder/export, restore/reload, mirror witness, G5
 and APK1 remain **NOT RUN**. History top-bar wrap at 320/200% remains V11. No
 signed build, tag or release.
 
-### W4b — awaiting W4a merge
+## W4b Input and Settings polish — implementation in review · 11 December 2026
 
-Authorised but not implemented: exercise-picker 320/200% reflow, threshold-pace
-unit display/conversion, and rest-preset selected state. See the
-[W4 walkthrough](docs/screenshots/w4-usability-walkthrough/README.md).
+W4b is implemented on `codex/w4b-input-settings` from main `9581b0` and is **not
+merged**; owner approval must name the exact review head.
+
+**Delivered.** The exercise picker stacks its three filters and wraps names at
+narrow/large-text widths, keeps the full footer and custom-add row inside the
+sheet, and retains 44 px star/info targets. Threshold pace displays and accepts
+the selected distance unit (`/km` or `/mi`) while storing canonical seconds/km;
+unit switches are display-only, invalid input never overwrites, and repeated
+switches do not drift. Rest presets use the shared `is-selected` treatment and
+`aria-pressed`, highlight only an exact match, and leave all unselected for
+custom values. No schema, metric-owner, navigation or Android change.
+
+**Evidence.** `npm run verify` passed typecheck, precache, workflow/theme
+guards, **3,678** Node tests and smoke. `exercise-picker` covers the 320/200%
+reflow and preserves search/filter/selection/detail behavior; `settings-nav`
+covers km/mi display, 8:03/mi → 300 s/km → 5:00/km, repeated switching, invalid
+input, preset change/custom/reset/reload and 320/200%; `c1-performed-identity`,
+`active-program-edit`, `finish-review`, `touch-target`, `core-ergonomics`,
+`contrast-audit` (all five modes 0 P0/P1/P2) and theme guard pass. New pace unit
+tests cover conversion, round trips and bounds. Computed pace-unit contrast is
+**5.98:1** Light and **7.21:1** Studio dark. Gallery:
+[W4b input and settings](docs/screenshots/w4b-input-settings/README.md).
+Exact-head Required verification is authoritative and recorded on the PR.
+
+**Limits.** Physical Android folder/export, restore/reload, mirror witness, G5
+and APK1 remain **NOT RUN**. History top-bar wrap at 320/200% remains V11. No
+signed build, tag or release.
 
 ## Design review addendum
 

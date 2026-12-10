@@ -277,6 +277,53 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 780 });
 
+  // 200% text at 320px: filters stack, names wrap, and the footer/custom-add
+  // stay inside the sheet instead of clipping behind each other.
+  {
+    const zoom = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.waitForTimeout(400);
+    const reflow = await page.evaluate(() => {
+      const sheet = document.querySelector('#addExerciseModal .el-sheet');
+      const row = document.querySelector('.el-filter-row');
+      const list = document.getElementById('elList');
+      const browse = document.querySelector('#addExerciseModal .el-browse-all');
+      const custom = document.querySelector('#addExerciseModal .el-custom-row');
+      const add = document.getElementById('elCustomAddBtn');
+      const name = list?.querySelector('.el-chip-copy strong');
+      const rect = (node) => {
+        const box = node?.getBoundingClientRect();
+        return box ? { top: Math.round(box.top), bottom: Math.round(box.bottom), width: Math.round(box.width), height: Math.round(box.height) } : null;
+      };
+      return {
+        columns: row ? getComputedStyle(row).gridTemplateColumns.split(/\s+/).filter(Boolean).length : 0,
+        nameWhiteSpace: name ? getComputedStyle(name).whiteSpace : '',
+        nameClipped: name ? name.scrollWidth > name.clientWidth + 1 : true,
+        nameText: name?.textContent?.trim() || '',
+        sheet: rect(sheet), list: rect(list), browse: rect(browse), custom: rect(custom), add: rect(add),
+        browseText: browse?.querySelector('.el-browse-all__title')?.textContent?.trim() || '',
+        listScrolls: !!list && list.scrollHeight > list.clientHeight,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    ok(reflow.columns === 1, `320/200: filters stack in one column (${reflow.columns})`);
+    ok(reflow.nameWhiteSpace === 'normal' && !reflow.nameClipped,
+      `320/200: exercise name wraps without clipping (${reflow.nameText}, ${reflow.nameWhiteSpace})`);
+    ok(reflow.browseText === 'Browse the whole library', `320/200: footer title is complete (${reflow.browseText})`);
+    ok(reflow.browse && reflow.sheet && reflow.browse.bottom <= reflow.sheet.bottom + 1,
+      `320/200: footer stays inside the sheet (${reflow.browse?.bottom} / ${reflow.sheet?.bottom})`);
+    ok(reflow.custom && reflow.sheet && reflow.custom.bottom <= reflow.sheet.bottom + 1,
+      `320/200: custom-add row stays inside the sheet (${reflow.custom?.bottom} / ${reflow.sheet?.bottom})`);
+    ok(reflow.add && reflow.add.width >= 44 && reflow.add.height >= 44,
+      `320/200: custom Add keeps its target (${reflow.add?.width}×${reflow.add?.height})`);
+    ok(reflow.list && reflow.list.height > 0 && reflow.listScrolls,
+      '320/200: the result list keeps its own scroll area');
+    ok(reflow.overflow === 0, `320/200: picker has no horizontal overflow (${reflow.overflow}px)`);
+    await zoom.evaluate((node) => node.remove());
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.waitForTimeout(250);
+  }
+
   // ── G7: favourite exercises ──────────────────────────────────────────────
   // Clear the filters, star the first row, and prove the preference persists to
   // state and leads the library on the next render (not just the star glyph).

@@ -48,6 +48,32 @@ const state = {
 const browser = await chromium.launch({ headless: true, executablePath });
 const failures = [];
 const ok = (condition, label) => { if (condition) console.log(`  ok · ${label}`); else { failures.push(label); console.error(`FAIL: ${label}`); } };
+const contrastRatio = (foreground, background) => {
+  const parse = (value) => {
+    const match = String(value || '').match(/rgba?\(([^)]+)\)/);
+    if (!match) return null;
+    const parts = match[1].split(/[,/ ]+/).filter(Boolean).map(Number);
+    return parts.length >= 3 ? { r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1 } : null;
+  };
+  const fg = parse(foreground);
+  const bg = parse(background);
+  if (!fg || !bg || bg.a < 0.95) return null;
+  const composite = {
+    r: fg.r * fg.a + bg.r * (1 - fg.a),
+    g: fg.g * fg.a + bg.g * (1 - fg.a),
+    b: fg.b * fg.a + bg.b * (1 - fg.a),
+  };
+  const lum = (color) => {
+    const channels = [color.r, color.g, color.b].map((value) => {
+      const x = value / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const a = lum(composite);
+  const b = lum(bg);
+  return Number(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2));
+};
 const openPage = async (page, id) => {
   await page.click(`[data-action="open-settings-page"][data-context="${id}"]`);
   await page.waitForSelector('#settingsPageHost .s-page');
@@ -144,16 +170,90 @@ try {
   await page.locator('#settingsThresholdPace').press('Tab');
   ok(await page.evaluate(() => JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.thresholdPaceSeconds) === 270, '4:30 stores 270 s');
 
+  const readPaceField = () => page.evaluate(() => ({
+    value: document.getElementById('settingsThresholdPace')?.value || '',
+    unit: document.getElementById('settingsThresholdPaceUnit')?.textContent?.trim() || '',
+    aria: document.getElementById('settingsThresholdPace')?.getAttribute('aria-label') || '',
+    stored: JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.thresholdPaceSeconds,
+  }));
+  const switchDistance = async (unit) => {
+    await page.click(`[data-setting-segment="distanceUnit"][data-value="${unit}"]`);
+    await page.waitForFunction((next) => JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.settings?.distanceUnit === next, unit);
+    await page.waitForTimeout(200);
+  };
+  const kmField = await readPaceField();
+  ok(kmField.value === '4:30' && kmField.unit === '/km', `km pace shows 4:30 /km (${kmField.value} ${kmField.unit})`);
+  await switchDistance('mi');
+  const miField = await readPaceField();
+  ok(miField.value === '7:15' && miField.unit === '/mi', `mi pace shows 7:15 /mi (${miField.value} ${miField.unit})`);
+  ok(/minutes per mi/.test(miField.aria), `pace aria names the unit (${miField.aria})`);
+  ok(miField.stored === 270, `unit switch does not rewrite canonical seconds (${miField.stored})`);
+  for (let index = 0; index < 3; index += 1) {
+    await switchDistance('km');
+    await switchDistance('mi');
+  }
+  const stable = await readPaceField();
+  ok(stable.value === '7:15' && stable.stored === 270, `repeated unit switches do not drift (${stable.value}, ${stable.stored})`);
+  await page.fill('#settingsThresholdPace', '8:03');
+  await page.locator('#settingsThresholdPace').press('Tab');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.thresholdPaceSeconds === 300);
+  await switchDistance('km');
+  const converted = await readPaceField();
+  ok(converted.value === '5:00' && converted.unit === '/km' && converted.stored === 300,
+    `8:03 /mi stores 300 s/km and renders 5:00 /km (${converted.value} ${converted.stored})`);
+  await switchDistance('mi');
+  await page.fill('#settingsThresholdPace', '4.30');
+  await page.locator('#settingsThresholdPace').press('Tab');
+  ok((await page.textContent('#sysToast')) === 'Enter pace as mm:ss', 'invalid mi pace is refused');
+  const invalid = await readPaceField();
+  ok(invalid.stored === 300, `invalid mi pace leaves canonical storage untouched (${invalid.stored})`);
+
   await page.click('#settingsPageHost .s-back');
   await page.waitForFunction(() => location.hash === '#/settings');
 
   // Rest tiers: presets and a custom value still reach the existing owner.
   await openPage(page, 'training.timers');
+  const presetState = () => page.evaluate(() => [...document.querySelectorAll('[data-action="rest-preset"]')].map((button) => ({
+    name: button.getAttribute('data-preset'),
+    selected: button.classList.contains('is-selected'),
+    pressed: button.getAttribute('aria-pressed'),
+  })));
+  const initialPreset = await presetState();
+  ok(initialPreset.find((preset) => preset.name === 'hypertrophy')?.selected === true
+    && initialPreset.find((preset) => preset.name === 'hypertrophy')?.pressed === 'true',
+    `Standard is selected initially (${JSON.stringify(initialPreset)})`);
+  ok(initialPreset.filter((preset) => preset.selected).length === 1, 'only one preset is selected initially');
   await page.click('[data-action="rest-preset"][data-preset="efficient"]');
   ok((await page.inputValue('#settingsRestCompound')) === '2:00', 'rest preset updates the compound tier');
+  const efficient = await presetState();
+  ok(efficient.find((preset) => preset.name === 'efficient')?.selected === true
+    && efficient.find((preset) => preset.name === 'efficient')?.pressed === 'true'
+    && efficient.filter((preset) => preset.selected).length === 1,
+    `Efficient is the only selected preset (${JSON.stringify(efficient)})`);
   await page.fill('#settingsRestCompound', '2:15');
   await page.locator('#settingsRestCompound').press('Tab');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.settings?.restPeriods?.compound === 135);
+  const custom = await presetState();
+  ok(custom.every((preset) => !preset.selected && preset.pressed === 'false'),
+    `custom rest leaves all presets unselected (${JSON.stringify(custom)})`);
+
+  // Reset and reload both re-establish the exact preset state.
+  await page.click('[data-action="reset-settings-page"][data-page="training.timers"]');
+  await page.waitForSelector('[data-cm="ok"]');
+  await page.click('[data-cm="ok"]');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.settings?.restPeriods?.compound === 180);
+  const reset = await presetState();
+  ok(reset.find((preset) => preset.name === 'hypertrophy')?.selected === true
+    && reset.filter((preset) => preset.selected).length === 1,
+    'reset restores the Standard selected state');
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.click('#homeSettingsBtn');
+  await page.waitForSelector('#settingsOverlay.active');
+  await openPage(page, 'training.timers');
+  const reloaded = await presetState();
+  ok(reloaded.find((preset) => preset.name === 'hypertrophy')?.selected === true
+    && reloaded.find((preset) => preset.name === 'hypertrophy')?.pressed === 'true',
+    'reload keeps the Standard selected state');
 
   // Module gating hides the related row and the notification.
   await page.click('#settingsPageHost .s-back');
@@ -296,16 +396,85 @@ try {
     await p2.goto(base, { waitUntil: 'networkidle' });
     await p2.click('#homeSettingsBtn');
     await p2.waitForSelector('#settingsOverlay.active');
-    for (const id of ['training.workout', 'once.look', 'once.equipment']) {
+    for (const id of ['training.workout', 'training.timers', 'once.units', 'once.look', 'once.equipment']) {
       await p2.click(`[data-action="open-settings-page"][data-context="${id}"]`);
       await p2.waitForSelector('#settingsPageHost .s-page');
       const overflow = await p2.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
       const rows = await p2.locator('#settingsPageHost .s-row').count();
       ok(!overflow && rows > 0, `${width}px/${theme} ${id}: rows render without overflow`);
+      if (id === 'once.units') {
+        const colors = await p2.evaluate(() => {
+          const node = document.getElementById('settingsThresholdPaceUnit');
+          let background = { r: 255, g: 255, b: 255, a: 1 };
+          for (let cursor = node; cursor; cursor = cursor.parentElement) {
+            const match = getComputedStyle(cursor).backgroundColor.match(/rgba?\(([^)]+)\)/);
+            if (!match) continue;
+            const parts = match[1].split(/[,/ ]+/).filter(Boolean).map(Number);
+            if (parts.length >= 3 && (parts[3] ?? 1) >= 0.95) {
+              background = { r: parts[0], g: parts[1], b: parts[2], a: 1 };
+              break;
+            }
+          }
+          return { unit: node?.textContent?.trim() || '', colour: node ? getComputedStyle(node).color : '', background: `rgb(${background.r}, ${background.g}, ${background.b})` };
+        });
+        const ratio = contrastRatio(colors.colour, colors.background);
+        ok(colors.unit === '/km' && ratio >= 4.5,
+          `${width}px/${theme} pace unit "${colors.unit}" contrast ${ratio}:1`);
+      }
       await p2.click('#settingsPageHost .s-back');
       await p2.waitForSelector('#settingsPageHost .s-home');
     }
     ok(errs.length === 0, `${width}px/${theme}: no page errors`);
+    await ctx.close();
+  }
+
+  // 320px at 200% text: the pace unit and selected preset stay readable and
+  // inside their rows.
+  {
+    const ctx = await createBrowserContext(browser, { viewport: { width: 320, height: 900 }, timezoneId: 'Australia/Sydney', colorScheme: 'light' });
+    await ctx.addInitScript(([key, value]) => localStorage.setItem(key, value), ['hybrid_engine_v2_state', JSON.stringify({ ...state, settings: { ...state.settings, theme: 'light' } })]);
+    await ctx.addInitScript(pinClock, Date.parse('2026-11-20T09:00:00+11:00'));
+    const p = await ctx.newPage();
+    const errs = [];
+    p.on('pageerror', (error) => errs.push(String(error)));
+    await p.goto(base, { waitUntil: 'networkidle' });
+    await p.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await p.click('#homeSettingsBtn');
+    await p.waitForSelector('#settingsOverlay.active');
+    await openPage(p, 'once.units');
+    const units = await p.evaluate(() => {
+      const suffix = document.getElementById('settingsThresholdPaceUnit');
+      const input = document.getElementById('settingsThresholdPace');
+      const row = suffix?.closest('.s-row');
+      const rect = (node) => node?.getBoundingClientRect();
+      return {
+        suffix: rect(suffix), input: rect(input), row: rect(row),
+        colour: suffix ? getComputedStyle(suffix).color : '',
+        background: row ? getComputedStyle(row).backgroundColor : '',
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    ok(units.overflow === 0, `320/200 units: no horizontal overflow (${units.overflow}px)`);
+    ok(units.suffix && units.row && units.suffix.right <= units.row.right + 1,
+      '320/200 units: /km suffix stays inside the row');
+    await p.click('#settingsPageHost .s-back');
+    await p.waitForSelector('#settingsPageHost .s-home');
+    await openPage(p, 'training.timers');
+    const timers = await p.evaluate(() => {
+      const selected = document.querySelector('[data-action="rest-preset"].is-selected');
+      const rect = selected?.getBoundingClientRect();
+      return {
+        text: selected?.textContent?.trim() || '',
+        pressed: selected?.getAttribute('aria-pressed') || '',
+        height: Math.round(rect?.height || 0),
+        inside: !!rect && rect.right <= document.documentElement.clientWidth + 1,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    ok(timers.text === 'Standard' && timers.pressed === 'true', `320/200 timers: Standard is selected (${timers.text}, ${timers.pressed})`);
+    ok(timers.height >= 44 && timers.inside, `320/200 timers: selected preset keeps its target and stays on-screen (${timers.height}px)`);
+    ok(timers.overflow === 0, `320/200 timers: no horizontal overflow (${timers.overflow}px)`);
+    ok(errs.length === 0, `320/200 settings: no page errors (${errs.join(' | ') || 'none'})`);
     await ctx.close();
   }
 } finally {

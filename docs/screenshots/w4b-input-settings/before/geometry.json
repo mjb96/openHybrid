@@ -1,0 +1,88 @@
+[
+  {
+    "scenario": "exercise-picker",
+    "theme": "light",
+    "columns": 2,
+    "name": "Barbell Bench Press",
+    "nameWhiteSpace": "nowrap",
+    "browse": "Browse the whole library",
+    "sheetBottom": 900,
+    "browseBottom": 791,
+    "customBottom": 900,
+    "overflow": 0,
+    "errors": []
+  },
+  {
+    "scenario": "exercise-picker",
+    "theme": "dark",
+    "columns": 2,
+    "name": "Barbell Bench Press",
+    "nameWhiteSpace": "nowrap",
+    "browse": "Browse the whole library",
+    "sheetBottom": 900,
+    "browseBottom": 791,
+    "customBottom": 900,
+    "overflow": 0,
+    "errors": []
+  },
+  {
+    "scenario": "threshold-pace",
+    "theme": "light",
+    "value": "4:30",
+    "unit": "",
+    "aria": "Threshold pace",
+    "errors": []
+  },
+  {
+    "scenario": "rest-presets",
+    "theme": "light",
+    "presets": [
+      {
+        "preset": "efficient",
+        "selected": false,
+        "pressed": null
+      },
+      {
+        "preset": "hypertrophy",
+        "selected": false,
+        "pressed": null
+      },
+      {
+        "preset": "strength",
+        "selected": false,
+        "pressed": null
+      }
+    ],
+    "errors": []
+  },
+  {
+    "scenario": "threshold-pace",
+    "theme": "dark",
+    "value": "4:30",
+    "unit": "",
+    "aria": "Threshold pace",
+    "errors": []
+  },
+  {
+    "scenario": "rest-presets",
+    "theme": "dark",
+    "presets": [
+      {
+        "preset": "efficient",
+        "selected": false,
+        "pressed": null
+      },
+      {
+        "preset": "hypertrophy",
+        "selected": false,
+        "pressed": null
+      },
+      {
+        "preset": "strength",
+        "selected": false,
+        "pressed": null
+      }
+    ],
+    "errors": []
+  }
+]

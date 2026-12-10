@@ -94,6 +94,7 @@ import {
   MAX_IMPORT_BYTES,
 } from './state/import-validate.js';
 import { SETTINGS_TABS, settingsGroupForLabel, sectionMatchesQuery, firstMatchingRow } from './settings/nav.js';
+import { formatPaceValue, normalizePaceUnit } from './analytics/utils.js';
 import { SETTINGS_HASH, settingsHashForPage, settingsRouteFromHash } from './settings/route.js';
 import { configureSettingsStore, settingsStore } from './settings/store.js';
 import { profileSettingsHTML, renderSettingsHome, renderSettingsPage, workoutSettingsHTML } from './settings/render.js';
@@ -853,9 +854,13 @@ function _syncSettingsUI() {
   if (autoAdv) autoAdv.checked = s.autoAdvanceWeek !== false;
 
   const threshEl = document.getElementById('settingsThresholdPace');
-  if (threshEl && appState.thresholdPaceSeconds) {
-    const total = appState.thresholdPaceSeconds;
-    threshEl.value = Math.floor(total / 60) + ':' + (total % 60).toString().padStart(2, '0');
+  if (threshEl) {
+    const unit = normalizePaceUnit(s.distanceUnit);
+    threshEl.value = appState.thresholdPaceSeconds
+      ? formatPaceValue(appState.thresholdPaceSeconds, unit)
+      : '';
+    const unitEl = document.getElementById('settingsThresholdPaceUnit');
+    if (unitEl) unitEl.textContent = `/${unit}`;
   }
 
   // Equipment checkboxes — active profile.
@@ -1014,7 +1019,9 @@ function _setToggleActive(groupSelector, activeSelector) {
 /** Highlight the preset whose tiers exactly match the stored ones; none if custom. */
 function _setRestPresetActive(name) {
   document.querySelectorAll('[data-action="rest-preset"]').forEach((button) => {
-    button.classList.toggle('active', !!name && button.getAttribute('data-preset') === name);
+    const selected = !!name && button.getAttribute('data-preset') === name;
+    button.classList.toggle('is-selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
   });
 }
 
