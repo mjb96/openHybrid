@@ -426,7 +426,8 @@ try {
       `delete: expected ${before.length - 1} sets, found ${after?.length}`);
 
     await measure(page, 'undo the deleted set', async () => {
-      await page.click('#setUndoBtn');
+      // Set removal now uses the shared Undo bar, not the retired inline snack.
+      await page.click('#activityUndoBar [data-action="undo-activity-delete"]');
       await page.waitForTimeout(350);
     });
     const restored = (await storedWeek(page)).lifts['Incline Barbell Press'];
