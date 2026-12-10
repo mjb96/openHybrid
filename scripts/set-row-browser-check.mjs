@@ -608,6 +608,10 @@ try {
       const effortRow = '.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="0"]';
       await page.click(`${effortRow} .set-num-lbl`);
       await page.waitForSelector('#setSheet.active');
+      // The sheet slides in over 300 ms. On one loaded CI runner the first
+      // effort tap arrived during that transition and was swallowed; let the
+      // real sheet settle before asserting the control.
+      await page.waitForTimeout(350);
       const effortGrid = await page.evaluate(() => {
         const group = document.getElementById('setSheetRir');
         const sheet = document.getElementById('setSheet');

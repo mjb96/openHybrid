@@ -478,7 +478,7 @@
 </head>
 <body>
 
-  <div class="toast-system" id="sysToast" role="alert" aria-live="assertive">Session Saved ✓</div>
+  <div class="toast-system" id="sysToast" role="alert" aria-live="assertive"></div>
 
   <!-- UX4: records are announced politely, once per exercise and kind, without
        taking over the save/error toast. The rest state has its own visible live
@@ -756,6 +756,7 @@
           <button class="rest-adj-btn" data-action="rest-adjust" data-delta="15" aria-label="Add 15 seconds">+15</button>
           <button class="rest-skip-btn" data-action="dismiss-rest" aria-label="Skip">Skip</button>
         </div>
+        <span class="rest-pill__next" id="restTimerNext" hidden></span>
         <div class="rest-progress-track">
           <div class="rest-progress-fill" id="restProgressFill" style="width:100%"></div>
         </div>

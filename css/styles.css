@@ -1767,6 +1767,16 @@ input[type="checkbox"].gym-check:checked ~ .gym-check-icon { opacity: 1; }
   background: transparent;
   color: var(--accent-text);
 }
+.rest-pill__next {
+  flex-basis: 100%;
+  width: 100%;
+  color: var(--text-2);
+  font-size: 0.66rem;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.rest-pill__next[hidden] { display: none; }
 .rest-pill .rest-progress-track {
   flex-basis: 100%;
   width: 100%;
@@ -1778,6 +1788,8 @@ input[type="checkbox"].gym-check:checked ~ .gym-check-icon { opacity: 1; }
 .rest-pill .rest-progress-fill { background: var(--accent); border-radius: 2px; }
 .global-timer-bar.rest-warning .rest-pill__status { color: var(--warning-text); }
 .global-timer-bar.rest-done .rest-pill__status { color: var(--success-text); }
+.global-timer-bar.rest-done .rest-pill__pause { color: var(--success-text); }
+.global-timer-bar.rest-done .rest-skip-btn { display: none; }
 /* When even the minimum-content row cannot fit, the clock keeps the first row
    with Pause while the three actions take the second. The em-based container
    query follows enlarged text as well as narrow screens. */
@@ -3731,7 +3743,7 @@ html[data-theme="light"] .cockpit-routine-note__label { color: #5b21b6; }
   transition: width 0.25s linear, background 0.3s ease;
 }
 .global-timer-bar.rest-warning .rest-progress-fill { background: var(--color-amber); }
-.global-timer-bar.rest-done .rest-progress-fill { background: var(--color-green); width: 100% !important; }
+.global-timer-bar.rest-done .rest-progress-fill { background: var(--color-green); }
 
 /* ==========================================================================
    PER-SET RPE

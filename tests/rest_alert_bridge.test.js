@@ -108,6 +108,24 @@ test('start, pause, resume and adjust each mirror exactly one native snapshot', 
   assert.ok(cancels.length >= 1);
 });
 
+test('a completed rest cancels the native mirror and +15 schedules a fresh future end', () => {
+  triggerRestTimerEngine('Back Squat', null, '');
+  const starts = syncs.length;
+  adjustRestDuration(-180);
+  assert.equal(storage.getItem(REST_TIMER_STORAGE_KEY), null);
+  assert.ok(cancels.length >= 1);
+  assert.equal(syncs.length, starts);
+
+  adjustRestDuration(15);
+  assert.equal(syncs.length, starts + 1);
+  assert.equal(syncs.at(-1).paused, false);
+  assert.equal(syncs.at(-1).remainingSec, 15);
+  assert.equal(syncs.at(-1).totalSec, 45);
+  assert.ok(syncs.at(-1).endsAt > Date.now());
+  assert.ok(storage.getItem(REST_TIMER_STORAGE_KEY));
+  dismissRestTimer();
+});
+
 test('restore keeps the persisted rest identity below thirty seconds', () => {
   const now = Date.now();
   storage.setItem(REST_TIMER_STORAGE_KEY, JSON.stringify({
