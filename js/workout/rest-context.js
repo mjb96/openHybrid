@@ -9,12 +9,39 @@
 
 const clean = (value) => String(value ?? '').trim();
 
+function basisSuffix(basis) {
+  const value = clean(basis);
+  if (value === 'each') return ' each';
+  if (value === 'per-side') return ' per side';
+  if (value === 'total') return ' total';
+  return '';
+}
+
+/**
+ * The row's load mode decides what its number means. Bodyweight and assisted
+ * values are effective moving mass, not an external prescription; banded values
+ * are the band's resistance. An unknown mode omits the number rather than
+ * presenting an ambiguous load as a target.
+ */
+function loadLabel(input, weight, unit) {
+  const loadMode = clean(input.loadMode);
+  if (loadMode === 'bodyweight') return 'bodyweight';
+  if (loadMode === 'assisted') return 'assisted';
+  if (loadMode === 'banded') return weight ? `${weight} ${unit} band` : 'band';
+  if (loadMode === 'weighted') {
+    return weight ? `${weight} ${unit}${basisSuffix(input.loadBasis)}` : '';
+  }
+  return '';
+}
+
 /**
  * Format only values the next row already carries. Missing values are omitted
  * rather than guessed; a blank row therefore shows the exercise and set only.
  *
  * @param {{
  *   mode?: string,
+ *   loadMode?: string,
+ *   loadBasis?: string,
  *   weight?: string|number|null,
  *   reps?: string|number|null,
  *   time?: string|number|null,
@@ -29,17 +56,16 @@ export function formatRestNextSetTarget(input = {}) {
   const reps = clean(input.reps);
   const time = clean(input.time);
   const distance = clean(input.distance);
-  if (!weight && !reps && !time && !distance) return '';
-
-  if (mode === 'time') {
-    return [weight ? `${weight} ${unit}` : '', time].filter(Boolean).join(' · ');
-  }
-  if (mode === 'distance') {
-    return [weight ? `${weight} ${unit}` : '', distance ? `${distance} m` : ''].filter(Boolean).join(' · ');
-  }
-  if (weight && reps) return `${weight} ${unit} × ${reps}`;
-  if (weight) return `${weight} ${unit}`;
-  return `${reps} reps`;
+  const load = loadLabel(input, weight, unit);
+  const value = mode === 'time'
+    ? time
+    : mode === 'distance'
+      ? (distance ? `${distance} m` : '')
+      : reps;
+  if (!load && !value) return '';
+  if (!load) return mode === 'reps' ? `${value} reps` : value;
+  if (!value) return load;
+  return mode === 'reps' ? `${load} × ${value}` : `${load} · ${value}`;
 }
 
 /**
@@ -50,6 +76,8 @@ export function formatRestNextSetTarget(input = {}) {
  *   exercise?: string,
  *   setLabel?: string,
  *   mode?: string,
+ *   loadMode?: string,
+ *   loadBasis?: string,
  *   weight?: string|number|null,
  *   reps?: string|number|null,
  *   time?: string|number|null,

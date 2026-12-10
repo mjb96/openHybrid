@@ -2516,6 +2516,8 @@ function syncRestNextSetContext() {
     exercise: card.querySelector('.cockpit-ex-name')?.textContent?.trim() || '',
     setLabel: row.querySelector('.set-num-lbl')?.textContent?.trim() || '',
     mode,
+    loadMode: row.getAttribute('data-load-mode') || '',
+    loadBasis: row.getAttribute('data-load-basis') || '',
     weight,
     reps,
     time: mode === SET_MODE.TIME ? value : '',

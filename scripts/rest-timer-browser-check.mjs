@@ -61,6 +61,11 @@ const logSet = (page, index) => page.evaluate((i) => {
   row?.querySelector('.gym-check')?.click();
 }, index);
 
+const clockSeconds = (clock) => {
+  const [minutes, seconds] = String(clock || '').split(':').map((part) => parseInt(part, 10) || 0);
+  return (minutes * 60) + seconds;
+};
+
 const readTimer = (page) => page.evaluate(() => {
   const bar = document.getElementById('cockpitTimerBar');
   const btn = document.getElementById('restPauseBtn');
@@ -277,6 +282,38 @@ try {
       fail(`${tag}: editing the next row did not refresh the rest context (${editedContext.next})`);
     }
 
+    // The row's load meaning must survive the hand-off. These attributes are
+    // what the real row renders; no second prescription is calculated here.
+    await page.evaluate(() => {
+      const row = document.querySelector('.cockpit-exercise:not(.collapsed) .cockpit-set-row.is-next');
+      row?.setAttribute('data-load-basis', 'each');
+      row?.querySelector('.input-weight-node')?.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForTimeout(100);
+    const basisContext = await readTimer(page);
+    if (!basisContext.next.includes('each')) fail(`${tag}: the rest context dropped the per-hand load basis (${basisContext.next})`);
+    await page.evaluate(() => {
+      const row = document.querySelector('.cockpit-exercise:not(.collapsed) .cockpit-set-row.is-next');
+      row?.setAttribute('data-load-mode', 'bodyweight');
+      row?.removeAttribute('data-load-basis');
+      row?.querySelector('.input-weight-node')?.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForTimeout(100);
+    const bodyweightContext = await readTimer(page);
+    if (!bodyweightContext.next.includes('bodyweight') || bodyweightContext.next.includes('62.5 kg')) {
+      fail(`${tag}: bodyweight context presented effective mass as an external load (${bodyweightContext.next})`);
+    }
+    await page.evaluate(() => {
+      const row = document.querySelector('.cockpit-exercise:not(.collapsed) .cockpit-set-row.is-next');
+      row?.setAttribute('data-load-mode', 'weighted');
+      row?.querySelector('.input-weight-node')?.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForTimeout(100);
+    const restoredContext = await readTimer(page);
+    if (!restoredContext.next.includes('62.5 kg × 6')) {
+      fail(`${tag}: restoring the weighted row did not restore its context (${restoredContext.next})`);
+    }
+
     if (await warmupVisible()) fail(`${tag}: + Warmup still offered at equal prominence after a working set was logged`);
     if (!await dropVisible()) fail(`${tag}: + Drop missing after a working set was logged`);
 
@@ -385,6 +422,20 @@ try {
     console.log(`${tag} pause: ${held} -> ${stillHeld} after 1.8s`);
     if (stillHeld !== held) fail(`${tag}: the clock kept running while paused (${held} -> ${stillHeld})`);
 
+    // A paused adjustment changes the held remaining but must not start the
+    // clock or silently resume the rest.
+    await page.click('[data-action="rest-adjust"][data-delta="15"]');
+    await page.waitForTimeout(120);
+    const adjustedPaused = await readTimer(page);
+    await page.waitForTimeout(1300);
+    const stillPaused = await readTimer(page);
+    console.log(`${tag} paused-adjust:`, JSON.stringify({ before: stillHeld, adjusted: adjustedPaused.clock, later: stillPaused.clock, paused: stillPaused.paused }));
+    if (!adjustedPaused.paused || !stillPaused.paused) fail(`${tag}: +15 while paused resumed the rest`);
+    if (!/resume/i.test(stillPaused.ariaLabel)) fail(`${tag}: paused adjustment left the control as "${stillPaused.ariaLabel}"`);
+    if (stillPaused.clock !== adjustedPaused.clock) {
+      fail(`${tag}: paused adjustment kept counting (${adjustedPaused.clock} -> ${stillPaused.clock})`);
+    }
+
     // ---- resume moves it again ---------------------------------------------
     await page.click('#restPauseBtn');
     await page.waitForTimeout(1600);
@@ -436,6 +487,53 @@ try {
     if (t.fillStyle !== '0%' || t.fillWidth > 1) {
       fail(`${tag}: the completed progress fill agrees with ${t.clock} but reads ${t.fillStyle} / ${t.fillWidth}px`);
     }
+    const completedSnapshot = await page.evaluate((key) => localStorage.getItem(key), 'hybrid_restTimer_v1');
+    if (completedSnapshot) fail(`${tag}: a completed rest left a stale persisted end time`);
+
+    // Completed -> +15 must revive the real countdown, not just the controls.
+    await page.click('[data-action="rest-adjust"][data-delta="15"]');
+    await page.waitForTimeout(120);
+    const revivedStart = await readTimer(page);
+    await page.waitForTimeout(1300);
+    const revivedLater = await readTimer(page);
+    console.log(`${tag} revived:`, JSON.stringify({
+      start: revivedStart.clock, later: revivedLater.clock, done: revivedLater.done,
+      action: revivedLater.action, skipVisible: revivedLater.skipVisible, fill: revivedLater.fillStyle,
+    }));
+    if (revivedStart.done || revivedLater.done) fail(`${tag}: +15 left the rest in its completed state`);
+    if (revivedLater.action !== 'rest-pause' || !revivedLater.skipVisible) {
+      fail(`${tag}: +15 did not restore the running controls (${revivedLater.action}, skip=${revivedLater.skipVisible})`);
+    }
+    if (clockSeconds(revivedLater.clock) >= clockSeconds(revivedStart.clock)) {
+      fail(`${tag}: +15 restored appearance but not the countdown (${revivedStart.clock} -> ${revivedLater.clock})`);
+    }
+    const revivedSnapshot = await page.evaluate((key) => {
+      try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
+    }, 'hybrid_restTimer_v1');
+    if (!revivedSnapshot || !Number.isFinite(revivedSnapshot.endsAt) || revivedSnapshot.endsAt <= Date.now()) {
+      fail(`${tag}: a revived rest did not persist a future absolute end time`);
+    }
+
+    // Reducing the revived timer to zero is the manual completion path: it must
+    // produce the same truthful controls and clear the persisted/native end.
+    await page.evaluate(() => {
+      for (let index = 0; index < 20; index += 1) {
+        document.querySelector('[data-action="rest-adjust"][data-delta="-15"]')?.click();
+      }
+    });
+    await page.waitForTimeout(400);
+    const doneAgain = await readTimer(page);
+    console.log(`${tag} adjusted-to-zero:`, JSON.stringify({
+      clock: doneAgain.clock, done: doneAgain.done, action: doneAgain.action,
+      fill: doneAgain.fillStyle, skipVisible: doneAgain.skipVisible,
+    }));
+    if (!doneAgain.done || doneAgain.clock !== '0:00') fail(`${tag}: reducing to zero did not produce completion`);
+    if (doneAgain.action !== 'dismiss-rest') fail(`${tag}: adjusted completion still performs "${doneAgain.action}"`);
+    if (doneAgain.fillStyle !== '0%' || doneAgain.fillWidth > 1) fail(`${tag}: adjusted completion fill is ${doneAgain.fillStyle}`);
+    if (doneAgain.skipVisible) fail(`${tag}: adjusted completion kept a second Skip dismiss action`);
+    const adjustedSnapshot = await page.evaluate((key) => localStorage.getItem(key), 'hybrid_restTimer_v1');
+    if (adjustedSnapshot) fail(`${tag}: reducing to zero left a stale persisted end time`);
+
     await page.click('#restPauseBtn');
     await page.waitForTimeout(250);
     t = await readTimer(page);

@@ -348,6 +348,33 @@ function _updateRestTimerDisplay(remaining, total) {
   }
 }
 
+/**
+ * One truthful completed state for interval expiry, a manual reduction to
+ * zero, and any restored timer that has run out. The native mirror is only
+ * cancelled when the foreground owns the completion; a hidden page leaves the
+ * scheduled native alarm in place.
+ */
+function _markRestComplete({ cancelNative = true } = {}) {
+  clearInterval(restTimerInt);
+  restTimerInt = null;
+  _restPaused = false;
+  _clearRestTimerPersistence();
+  if (cancelNative) _cancelRestAlert();
+  const timerBar = document.getElementById('cockpitTimerBar');
+  if (timerBar) {
+    timerBar.classList.remove('rest-warning');
+    timerBar.classList.add('rest-done');
+    // The completed state reuses the existing dismiss action: the old Pause
+    // control refused to pause 0:00 but still looked actionable.
+    _syncRestPauseUi();
+    _scheduleRestDockLayout();
+  }
+  // A rest that finished while the athlete was on Home must not leave a pill
+  // promising a rest that is over.
+  const homePill = document.getElementById('homeRestPill');
+  if (homePill) homePill.hidden = true;
+}
+
 function _startRestCountdown() {
   const startTime = Date.now();
   const startRemaining = _restRemaining;
@@ -360,9 +387,6 @@ function _startRestCountdown() {
     _updateRestTimerDisplay(remaining, _restTotalDuration);
 
     if (remaining <= 0) {
-      clearInterval(restTimerInt);
-      restTimerInt = null;
-      _clearRestTimerPersistence();
       playRestDoneBeep();
       hapticRestDone();
       // Native alarms own background delivery. The legacy direct call remains
@@ -373,24 +397,10 @@ function _startRestCountdown() {
             window.HybridHealthBridge?.notifyRestComplete?.('Rest complete', 'Time for your next set 💪');
           } catch (_) { /* bridge absent */ }
         }
-      } else {
-        // Foreground expiry: the UX4 dock owns the state, so clear any pending
-        // native mirror instead of allowing a duplicate system notification.
-        _cancelRestAlert();
       }
-      const timerBar = document.getElementById('cockpitTimerBar');
-      if (timerBar) {
-        timerBar.classList.remove('rest-warning');
-        timerBar.classList.add('rest-done');
-        // The completed state reuses the existing dismiss action: the old
-        // Pause control refused to pause 0:00 but still looked actionable.
-        _syncRestPauseUi();
-        _scheduleRestDockLayout();
-      }
-      // A rest that finished while the athlete was on Home must not leave a
-      // pill promising a rest that is over.
-      const homePill = document.getElementById('homeRestPill');
-      if (homePill) homePill.hidden = true;
+      // Foreground expiry: the UX4 dock owns the state, so clear any pending
+      // native mirror instead of allowing a duplicate system notification.
+      _markRestComplete({ cancelNative: !(typeof document !== 'undefined' && document.hidden) });
     }
   }, 250);
 }
@@ -525,9 +535,20 @@ export function adjustRestDuration(delta) {
   _updateRestTimerDisplay(_restRemaining, _restTotalDuration);
   // Adding time to a completed rest revives it; restore the pause action.
   _syncRestPauseUi();
-  if (restTimerInt !== null) _startRestCountdown();
-  _persistRestTimer();
-  _syncRestAlert();
+  if (_restRemaining <= 0) {
+    // A manual -15 that reaches zero must produce the same truthful completed
+    // state as natural expiry, with no stale native end time left scheduled.
+    _markRestComplete();
+  } else if (!_restPaused) {
+    // `restTimerInt` is null after expiry. Starting only when it was already
+    // non-null made +15 restore the completed appearance without a countdown.
+    _startRestCountdown();
+    _persistRestTimer();
+    _syncRestAlert();
+  } else {
+    _persistRestTimer();
+    _syncRestAlert();
+  }
 
   // Remember the adjustment for this exercise (working sets only) so it
   // auto-applies next set and next session.
