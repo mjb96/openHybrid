@@ -1,6 +1,6 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-10, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-11, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
 
@@ -218,10 +218,12 @@ staged root remains 412 files. No signed build, tag or release.
 and APK1 remain **NOT RUN**. History top-bar wrap at 320/200% remains V11. No
 signed build, tag or release.
 
-## W4b Input and Settings polish — implementation in review · 11 December 2026
+## W4b Input and Settings polish — delivered 11 December 2026
 
-W4b is implemented on `codex/w4b-input-settings` from main `9581b0` and is **not
-merged**; owner approval must name the exact review head.
+W4b merged as `305b1bee5c201a901c1f7a38776e1113a5be6c54` (PR
+[#511](https://github.com/mjb96/openHybrid/pull/511)) from approved head
+`f03e282663ca5a84e3e8c5170b6032d06fdc1f96`; the merged tree
+`190a24528e44bed1fd04238470d3c16ba95749b0` matches the approved tree.
 
 **Delivered.** The exercise picker stacks its three filters and wraps names at
 narrow/large-text widths, keeps the full footer and custom-add row inside the
@@ -244,9 +246,39 @@ tests cover conversion, round trips and bounds. Computed pace-unit contrast is
 [W4b input and settings](docs/screenshots/w4b-input-settings/README.md).
 Exact-head Required verification is authoritative and recorded on the PR.
 
+**Closeout.** Exact-head Required verification [48636160842](https://github.com/mjb96/openHybrid/actions/runs/48636160842) passed,
+including all three browser shards, Android, Web static verification, CodeQL 0
+alerts and the Workers preview. Post-merge security
+[48649138662](https://github.com/mjb96/openHybrid/actions/runs/48649138662)
+passed. Production `openhybrid.app` serves `sw.js` SHA-256
+`ceb175a6bee712ce17205af63a54dd6eb5284ea25a0ad65a96261e98958aa99c`, cache
+`openhybrid-v122-h05a49f9795b3`; affected `settings.css`, `styles.css`,
+`analytics.js`, `analytics/utils.js`, `app.js`, `settings.js`,
+`settings/registry.js`, `settings/render.js` and `index.html` bytes match the
+merged tree. The staged root remains 412 files. No signed build, tag or release.
+
 **Limits.** Physical Android folder/export, restore/reload, mirror witness, G5
 and APK1 remain **NOT RUN**. History top-bar wrap at 320/200% remains V11. No
 signed build, tag or release.
+
+## Usability sprint W1–W4b — completed 11 December 2026
+
+The owner-directed usability sprint is complete and merged in order:
+
+| Slice | Merge | Scope |
+| --- | --- | --- |
+| W1 | `b5be142` | Wellness check-in compact completion and Home done state |
+| W2 | `dc331ad` | Readiness/sleep/weigh-in feedback and Light cascade |
+| W3 | `85525d5` | Rest completion, next-set context and toast truth |
+| W4a | `9581b067` | Session-keyed rest ownership and shared Undo clearance |
+| W4b | `305b1bee` | Exercise-picker reflow, pace units and preset selection |
+
+The final code baseline is `305b1bee`; this documentation closeout is the final
+main commit after it. W1–W4b are recorded as **completed** in
+`docs/IMPROVEMENT_ROADMAP.md`. No W5 or further usability audit is authorised;
+Cycle 3 may resume from the final baseline. All outstanding physical Android /
+G5 / APK1 gates remain unchanged and **NOT RUN**. No signed build, tag or
+release.
 
 ## Design review addendum
 
