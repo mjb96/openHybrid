@@ -1,6 +1,6 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-09, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-10, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
 
@@ -98,9 +98,9 @@ V9a merged as `0b31c3c` (PR [#505](https://github.com/mjb96/openHybrid/pull/505)
 
 **Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release.
 
-## W1 Wellness check-in completion — implementation in review · 10 December 2026
+## W1 Wellness check-in completion — delivered 10 December 2026
 
-W1 is implemented on `codex/w1-wellness-checkin` from main `85a750e`. The branch is submitted as a PR and is **not merged**; owner approval must name the exact review head.
+W1 merged as `b5be142` (PR [#507](https://github.com/mjb96/openHybrid/pull/507)) from approved head `f1a17ab29bde1f42dd34bcc2dc6f3df18f627d6a`; the merged tree `0f2cae24a72bfcfab2bd403cccd6616aa37045ff` matches the approved tree. The initial implementation is `90f304b`; the test-only Progress correction is `cf27391`; the Light-mode cascade correction is `f1a17ab`.
 
 **Baseline.** A completed check-in still rendered the full form at all times: 420 px tall at 390, 737 px at 320/200 and 649 px at 390/200. The only confirmation was a small `✓ Check-in saved for today` line under Save; saving, unsaved and failed states had no inline treatment; duplicate saves were not guarded; Home's quick action and rest-day action could still ask for the check-in.
 
@@ -110,9 +110,11 @@ W1 is implemented on `codex/w1-wellness-checkin` from main `85a750e`. The branch
 
 **Evidence.** `npm run verify` passed typecheck, precache, workflow/theme guards, **3,658** Node tests and smoke. Focused real-Chromium checks passed: `c2-observation` (compact state, Edit/Cancel, saved rows, unsaved/saving/failure, duplicate guard, zero/missing, imported numeric strings, reload, offline reload, Home reflection, 320/200), `home-today` (done state, rest-day Review, sleep-only, long/large layouts), `recovery-performance`, `recovery-metric`, `touch-target`, `core-ergonomics`, `contrast-audit` (all five modes 0 P0/P1/P2) and the theme guard. The Light-mode legacy `#analytics-recovery p` important grey is overridden only for the W1 paragraphs; actual computed contrast is **7.68:1** for the saved confirmation, **5.98:1** for the date/neutral status/hint and **8.31:1** for invalid/failure text. Gallery: [W1 wellness completion](docs/screenshots/w1-wellness-checkin/README.md). Exact-head Required verification is authoritative and recorded on the PR.
 
+**Closeout.** Exact-head Required verification [48422717639](https://github.com/mjb96/openHybrid/actions/runs/48422717639) passed, including all three browser shards, Android, Web static verification, CodeQL 0 alerts and the Workers preview. Post-merge security [48426331490](https://github.com/mjb96/openHybrid/actions/runs/48426331490) passed. Production `openhybrid.app` serves `sw.js` SHA-256 `5637d7393887523c2475b8648f825cca02ab2797262f1d8c7b7a569df904b650`, cache `openhybrid-v122-h54f26eda3d4d`; `css/recovery.css`, `js/analytics/views/view-recovery.js`, `js/home.js`, `js/home/today-card.js` and `index.html` bytes match the merged tree. The staged root remains 411 files. No signed build, tag or release.
+
 **Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release.
 
-### W1 usability walkthrough — candidate next work
+### W1 usability walkthrough — W2 scope
 
 Practical walkthrough at 390/320/200% in Light and Studio dark across Home, Train, active workout, Progress, Plans, History, Recovery and Settings. The highest-value, lowest-risk findings:
 
@@ -121,7 +123,30 @@ Practical walkthrough at 390/320/200% in Light and Studio dark across Home, Trai
 3. **Weigh-in save closes without confirmation (medium value, low risk).** The sheet closes on success with no completed summary or success toast. A brief “Weight logged” confirmation (or a compact saved state) would match W1 and reduce doubt.
 4. **History top bar mid-word wrap at 320/200% (known, V11).** Retained as an existing V11 reflow issue, not a W1 regression.
 
-No architecture change is proposed for these.
+No architecture change is proposed for these. W2 implements items 1–3; item 4 remains V11.
+
+## W2 Everyday feedback and recovery clarity — implementation in review · 10 December 2026
+
+W2 is implemented on `codex/w2-feedback-clarity` from main `b5be142` and is **not merged**; owner approval must name the exact review head.
+
+**Baseline reproduced before changing the copy.** With one wellness signal the Recovery Stats hero said **Primed** and “Readiness signals are positive” while the ring and meta said **Limited signal** / “low confidence · 1 signal”. One self-reported 7.5 h check-in produced “7.5 h 28-day avg” while the chart body still said “Log sleep data to see trends.” A successful new or edited weigh-in closed the sheet with no confirmation.
+
+**Delivered.** The Stats hero now reads the shared `readiness.status` and `readiness.confidence`; low/moderate confidence stays a neutral early read, and the explanation names the evidence and why a firm verdict is not possible. The sleep panel is labelled **Self-reported sleep · 28 days** and distinguishes no readings, one reading (“a data point, not a trend”), and two-or-more readings with a chart; every state names Health Connect as the separate device-sleep source. A successful weigh-in now shows **Weight logged** or **Weight updated** with the recorded value, unit and date only after persistence succeeds; failures keep the existing error and never show success. C2 validation, date identity, failed-save rollback, scoring and thresholds are unchanged; no schema, storage, navigation or dependency change.
+
+**Evidence.** `npm run verify` passed typecheck, precache, workflow/theme guards, **3,658** Node tests and smoke. Focused real-Chromium checks passed: `c2-observation` (one-signal hero, zero/one/three sleep states, source distinction, success/updated/imperial weigh-in confirmations, failed-save no-success), `home-today`, `progress-hub`, `recovery-performance`, `recovery-metric`, `touch-target`, `core-ergonomics` and `contrast-audit` (all five modes 0 P0/P1/P2). The Light-mode legacy paragraph rule is overridden only for W2: computed hero copy **5.98:1**, sleep state heading **15.48:1**, sleep explanation/source note **5.98:1**. Gallery: [W2 feedback clarity](docs/screenshots/w2-feedback-clarity/README.md). Exact-head Required verification is authoritative and recorded on the PR.
+
+**Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release.
+
+### Active-workout walkthrough — W3 candidates
+
+Walkthrough at 390 Light/dark and 320/200% across start, set logging, rest, expiry and finish. These are findings, not implemented:
+
+1. **The toast starts with a false success message (high value, trivial risk).** `#sysToast` has `role="alert"`, `aria-live="assertive"` and initial text “Session Saved ✓” while `opacity: 0`. The text stays in the accessibility tree on every load, including a first run. The toast should start empty; success/error text is written only when an action happens.
+2. **Rest complete keeps a dead Pause control (medium value, low risk).** At 0:00 the 44 px control still says “Pause rest timer”, but `toggleRestPause` correctly refuses to pause a finished timer. The completion state needs a truthful action (for example a Done/dismiss control) and no dead pause affordance.
+3. **Rest complete forces the progress fill to 100% (medium value, low risk).** `.global-timer-bar.rest-done .rest-progress-fill` sets `width: 100% !important` while the clock reads 0:00 and the status reads “Rest complete”; a full green bar reads as a full rest remaining. The completed indicator should agree with the clock.
+4. **The rest bar does not name the next set (optional).** The highlighted row carries the next target, but the fixed bar shows only “Rest” and the clock. A compact “Next: S3 · 82.5 kg × 5” would keep the target visible while resting. This needs a small data hand-off; hold unless the owner prioritises it.
+
+The finish review itself holds up: one dominant **Finish Workout** action, separated destructive discard with Undo, saved recap with PR/next-time evidence, and no overflow at 320/200%.
 
 ## Design review addendum
 

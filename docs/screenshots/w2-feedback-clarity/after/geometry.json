@@ -1,0 +1,159 @@
+[
+  {
+    "id": "hero",
+    "width": 390,
+    "theme": "light",
+    "scale": 1,
+    "errors": [],
+    "state": {
+      "status": "Limited signal",
+      "metas": [
+        "Only Wellness check-in so far — one signal is not enough for a firm verdict",
+        "low confidence · 1 signal · today"
+      ],
+      "ring": "Readiness 100 out of 100 · Limited signal",
+      "height": 413.46875,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "sleep-one",
+    "width": 390,
+    "theme": "light",
+    "scale": 1,
+    "errors": [],
+    "state": {
+      "label": "Self-reported sleep · 28 days",
+      "value": "7.5 h · 1 reading",
+      "text": "7.5 h from one self-reported check-in. One reading is a data point, not a trend. Your next check-in adds the next point. Device sleep from Health Connect is kept separate.",
+      "svg": false,
+      "height": 156.828125,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "sleep-none",
+    "width": 390,
+    "theme": "light",
+    "scale": 1,
+    "errors": [],
+    "state": {
+      "label": "Self-reported sleep · 28 days",
+      "value": "",
+      "text": "No self-reported sleep yet. Add sleep to a wellness check-in to start a trend. Device sleep from Health Connect is kept separate.",
+      "svg": false,
+      "height": 136.5625,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "hero",
+    "width": 390,
+    "theme": "dark",
+    "scale": 1,
+    "errors": [],
+    "state": {
+      "status": "Limited signal",
+      "metas": [
+        "Only Wellness check-in so far — one signal is not enough for a firm verdict",
+        "low confidence · 1 signal · today"
+      ],
+      "ring": "Readiness 100 out of 100 · Limited signal",
+      "height": 413.46875,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "sleep-one",
+    "width": 390,
+    "theme": "dark",
+    "scale": 1,
+    "errors": [],
+    "state": {
+      "label": "Self-reported sleep · 28 days",
+      "value": "7.5 h · 1 reading",
+      "text": "7.5 h from one self-reported check-in. One reading is a data point, not a trend. Your next check-in adds the next point. Device sleep from Health Connect is kept separate.",
+      "svg": false,
+      "height": 156.828125,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "sleep-none",
+    "width": 390,
+    "theme": "dark",
+    "scale": 1,
+    "errors": [],
+    "state": {
+      "label": "Self-reported sleep · 28 days",
+      "value": "",
+      "text": "No self-reported sleep yet. Add sleep to a wellness check-in to start a trend. Device sleep from Health Connect is kept separate.",
+      "svg": false,
+      "height": 136.5625,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "hero",
+    "width": 320,
+    "theme": "light",
+    "scale": 2,
+    "errors": [],
+    "state": {
+      "status": "Limited signal",
+      "metas": [
+        "Only Wellness check-in so far — one signal is not enough for a firm verdict",
+        "low confidence · 1 signal · today"
+      ],
+      "ring": "Readiness 100 out of 100 · Limited signal",
+      "height": 854.796875,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "sleep-one",
+    "width": 320,
+    "theme": "light",
+    "scale": 2,
+    "errors": [],
+    "state": {
+      "label": "Self-reported sleep · 28 days",
+      "value": "7.5 h · 1 reading",
+      "text": "7.5 h from one self-reported check-in. One reading is a data point, not a trend. Your next check-in adds the next point. Device sleep from Health Connect is kept separate.",
+      "svg": false,
+      "height": 452.4375,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "sleep-none",
+    "width": 320,
+    "theme": "light",
+    "scale": 2,
+    "errors": [],
+    "state": {
+      "label": "Self-reported sleep · 28 days",
+      "value": "",
+      "text": "No self-reported sleep yet. Add sleep to a wellness check-in to start a trend. Device sleep from Health Connect is kept separate.",
+      "svg": false,
+      "height": 344.3125,
+      "overflow": 0
+    }
+  },
+  {
+    "id": "weighin-toast",
+    "width": 390,
+    "theme": "light",
+    "scale": 1,
+    "errors": [],
+    "state": "Weight logged · 80.5 kg · 19 Nov"
+  },
+  {
+    "id": "weighin-toast",
+    "width": 390,
+    "theme": "dark",
+    "scale": 1,
+    "errors": [],
+    "state": "Weight logged · 80.5 kg · 19 Nov"
+  }
+]

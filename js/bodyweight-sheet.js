@@ -280,6 +280,7 @@ export async function saveBodyweightSheet() {
     showToast('Enter a valid weight', true);
     return;
   }
+  const existing = entries().some((entry) => entry.date === date);
   const prior = Array.isArray(appState.bodyWeightLog)
     ? appState.bodyWeightLog.map((row) => ({ ...row }))
     : null;
@@ -298,6 +299,9 @@ export async function saveBodyweightSheet() {
     showToast('Weigh-in not saved on this device yet. Try again.', true);
     return;
   }
+  // W2c: confirm only after persistence succeeds, naming the recorded value
+  // and unit the athlete entered. A failed save never reaches this line.
+  showToast(`${existing ? 'Weight updated' : 'Weight logged'} · ${displayWeightString(weight, unit(), { decimals: 1 })} ${unit()} · ${formatDayMonthShort(date)}`);
   closeBodyweightSheet();
   _render();
 }
