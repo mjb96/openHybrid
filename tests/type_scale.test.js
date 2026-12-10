@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const CSS = {
+  studio: readFileSync(new URL('../css/brand-consistency.css', import.meta.url), 'utf8'),
   styles: readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8'),
   progress: readFileSync(new URL('../css/progress.css', import.meta.url), 'utf8'),
   settings: readFileSync(new URL('../css/settings.css', import.meta.url), 'utf8'),
@@ -54,7 +55,7 @@ const FLOOR = [
   ['styles', '.set-plate-line', 12],
   ['styles', '.set-entry small', 12],
   ['styles', '.srh-lbl', 12],
-  ['styles', '.nav-item', 12],
+  ['studio', '.nav-item', 12],
   ['progress', '.pg-band__eyebrow', 12],
   ['progress', '.pg-band__sub', 13],
   ['progress', '.pg-range__chip', 12],

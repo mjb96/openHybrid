@@ -21,6 +21,7 @@ let _calOffset = 0; // 0 = current calendar week, negative = older weeks
 
 /** The selected calendar-week offset (0 = this week). Consumed by buildWeekChart. */
 export function getCalendarWeekOffset() { return _calOffset; }
+export function restoreCalendarWeekOffset(offset) { _calOffset = offset; }
 
 /** Reset to the current calendar week (called whenever the analytics view opens). */
 export function resetWeekNav() { _calOffset = 0; }

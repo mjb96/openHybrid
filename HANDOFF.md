@@ -4,6 +4,24 @@
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
 
+## V2 shell and exact return — review candidate
+
+Cycle 3 V2 starts from the owner-accepted `8514f657d20ecee333efd3d41449c917a6b5a85a`.
+The four destination controls share a mobile dock and desktop Studio rail.
+Progress and Plans expose a single Resume action when the existing workout
+owner has a running session or draft. Settings, History, route adapters and
+the modal manager participate in the document's browser Back order. Returning
+restores the actual source controls and their scroll where available. Direct
+Settings routes have safe parent entries and unavailable destinations use
+the owning fallback. V2 changes runtime navigation and appearance. Training
+persistence, schema, workout/rest ownership and native permissions keep
+their existing contracts.
+
+- [Real baseline and candidate renders](docs/screenshots/v2-shell/README.md)
+- [Flash handoff for Home, Settings and the workout cockpit](docs/design/cycle-3/flash-next-ui.md)
+- Review and merge are separate owner decisions. Physical Android gesture,
+  three-button Back, IME and rest alarm checks remain outstanding.
+
 ## Cycle 3 design closeout · 8 December 2026
 
 The owner accepted the [expanded direction](docs/design/cycle-3/README.md) in principle in draft PR #499 at `3fe4540d1d29668cadb8a062262971bea9a56a92`: four destinations, Studio decision surfaces and desktop rail, searchable six-category Settings, Data centre and the C1–C9 / C12–C16 core. Today shows three planned exercises by default or two in Compact, with the full list inline. C11 is prioritised for measured feasibility and recoverable restore; C10 stays optional. Multi-client PWA restart requires legacy-worker migration proof. Physical APK1/G5 remain **NOT RUN** and APK 1554 / unpublished v0.2.0 are separate.

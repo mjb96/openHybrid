@@ -151,9 +151,10 @@ try {
   check(/Back Squat/.test(drilldown), 'the Progress drilldown should name the same exercise');
   check(/Best working set|105/.test(drilldown), 'the Progress drilldown should show the exercise history');
   const back = page.locator('#view-analytics .subview-back-btn');
-  check(/Back to Progress/.test((await back.textContent()) || ''), 'the drilldown Back should return to Progress');
+  check(/Back to Exercise/.test((await back.textContent()) || ''), 'the drilldown Back should name the exercise origin');
   await back.click();
-  await page.waitForSelector('#analytics-hub.active');
+  await page.waitForSelector('#trainExerciseScreen:not([hidden])');
+  await page.waitForFunction(() => document.activeElement?.matches('#trainExerciseScreen [data-action="open-analytics"]'));
 
   // ── Back from the detail keeps the filtered list and focus ───────────────
   await page.locator('.bottom-nav [data-action="switch-tab"][data-target="workout"]').click();

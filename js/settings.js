@@ -98,7 +98,9 @@ import { formatPaceValue, normalizePaceUnit } from './analytics/utils.js';
 import { SETTINGS_HASH, settingsHashForPage, settingsRouteFromHash } from './settings/route.js';
 import { configureSettingsStore, settingsStore } from './settings/store.js';
 import { profileSettingsHTML, renderSettingsHome, renderSettingsPage, workoutSettingsHTML } from './settings/render.js';
-import { openManagedModal, closeManagedModal } from './ui/modal-stack.js';
+import { openManagedModal, closeManagedModal, modalStackDepth, suspendManagedModal } from './ui/modal-stack.js';
+import { destinationById, SETTINGS_PAGE_DESTINATIONS } from './navigation/destinations.js';
+import { captureReturn, goBack, navigationIsTraversing, navigationOrigin, pushNavigation, retireNavigation } from './navigation/history.js';
 import { settingAnchor, settingsEntry, settingsEntryByAnchor, settingsPageById, settingsPageForRoute } from './settings/registry.js';
 import { REST_PRESETS, restPresetFor } from './settings/rest-presets.js';
 import { DEFAULT_REST_TIERS } from './workout/rest-duration.js';
@@ -111,7 +113,8 @@ let _settingsGroup = 'profile';
 let _settingsHashBound = false;
 let _settingsPreviousFocus = null;
 let _settingsReturnScroll = 0;
-const _settingsHistorySession = `${Date.now()}-${Math.random()}`;
+let _settingsRoute = '';
+let _settingsNavigation = null;
 
 function _applyResetEffects(page) {
   const state = _getState?.();
@@ -162,7 +165,7 @@ function _showUndoToast(message, onUndo) {
 
 function _currentSettingsRoute() {
   if (typeof location === 'undefined') return '';
-  return _settingsRouteFromHash(location.hash)?.page || '';
+  return settingsRouteFromHash(_settingsRoute || location.hash)?.page || '';
 }
 
 function _refreshSettingsSurface() {
@@ -177,11 +180,11 @@ function _refreshSettingsSurface() {
   }
 }
 
-function _openSettingResult(key) {
+function _openSettingResult(key, trigger) {
   const entry = settingsEntry(key);
   const page = entry ? settingsPageById(entry.page) : null;
   if (!entry || !page) return;
-  openSettings(page.route, settingAnchor(entry));
+  openSettings(page.route, settingAnchor(entry), trigger);
 }
 
 /**
@@ -287,9 +290,6 @@ export function initSettings(getStateFn) {
   _setupSettingsNavigation();
   if (!_settingsHashBound && typeof window !== 'undefined') {
     _settingsHashBound = true;
-    if (typeof history !== 'undefined' && 'scrollRestoration' in history) {
-      try { history.scrollRestoration = 'manual'; } catch { /* best effort */ }
-    }
     window.addEventListener('hashchange', applySettingsRouteFromHash);
     document.addEventListener('click', (event) => {
       const target = event.target instanceof Element ? event.target.closest('[data-setting-segment], [data-setting-step], [data-action="open-settings-page"], [data-action="open-settings-result"], [data-action="open-workout-settings"], [data-action="close-workout-settings"], [data-action="reset-rest-override"], [data-action="reset-settings-page"], [data-action="open-customize"], [data-action="open-licenses"], [data-action="close-licenses"]') : null;
@@ -319,7 +319,7 @@ export function initSettings(getStateFn) {
       }
       if (target.getAttribute('data-action') === 'open-settings-page') {
         const page = target.getAttribute('data-context') || '';
-        if (page) openSettings(page);
+        if (page) openSettings(page, '', target);
         return;
       }
       if (target.getAttribute('data-action') === 'reset-settings-page') {
@@ -353,7 +353,7 @@ export function initSettings(getStateFn) {
       if (target.getAttribute('data-action') === 'open-workout-settings') { openWorkoutSettings(); return; }
       if (target.getAttribute('data-action') === 'close-workout-settings') { closeWorkoutSettings(); return; }
       if (target.getAttribute('data-action') === 'open-settings-result') {
-        _openSettingResult(target.getAttribute('data-context') || '');
+        _openSettingResult(target.getAttribute('data-context') || '', target);
       }
     });
 
@@ -395,7 +395,7 @@ export function initSettings(getStateFn) {
 
     document.addEventListener('keydown', (event) => {
       const overlay = document.getElementById('settingsOverlay');
-      if (!overlay?.classList.contains('active')) return;
+      if (!overlay?.classList.contains('active') || event.defaultPrevented || modalStackDepth()) return;
       if (event.key === 'Escape') { event.preventDefault(); backSettingsRoute(); return; }
       if (event.key !== 'Tab') return;
       const panel = document.querySelector('#settingsProfilePanel.active, #settingsPanel.active');
@@ -521,31 +521,21 @@ function _applySettingsFilter() {
 // Legacy `#profile` / `#settings` hashes redirect to the canonical route.
 // ==========================================
 
-const _settingsRouteFromHash = settingsRouteFromHash;
-
 function _homeUrl() {
   return `${location.pathname}${location.search}`;
 }
 
 function settingsReturnLabel() {
-  const route = _settingsRouteFromHash(location.hash);
+  const route = settingsRouteFromHash(_settingsRoute);
   if (route) return route.page === 'profile' ? 'Profile' : (settingsPageForRoute(route.page)?.label || 'Settings');
   const active = document.querySelector('.view-container.active')?.id;
   return ({ 'view-home': 'Home', 'view-workout': 'Train', 'view-analytics': 'Progress', 'view-program': 'Plans' })[active] || 'Home';
 }
 
-function settingsHistoryMarker() {
-  const marker = history.state?.openhybridSettings;
-  // A reload rebuilds the underlying app view; an old entry must not claim
-  // the old contextual return surface is still alive in this document.
-  return marker?.session === _settingsHistorySession ? marker : null;
-}
-
 function paintSettingsBackLabel(panel, fallback) {
   const back = panel?.querySelector('[data-action="back-to-settings"], [data-action="close-settings"]:not([hidden])');
   if (!back) return;
-  const marker = settingsHistoryMarker();
-  const label = typeof marker?.returnLabel === 'string' ? marker.returnLabel : fallback;
+  const label = navigationOrigin('settings') || fallback;
   back.setAttribute('aria-label', `Back to ${label}`);
   const text = back.querySelector('span:last-child');
   if (text) text.textContent = label;
@@ -557,6 +547,7 @@ function _showSettings(page, anchor = '', options = {}) {
   const profilePanel = document.getElementById('settingsProfilePanel');
   if (!overlay || !panel || !profilePanel) return;
   const preservePosition = options.preservePosition === true;
+  _settingsRoute = location.hash;
   const pageHost = document.getElementById('settingsPageHost');
   const previousScroll = preservePosition ? (pageHost?.scrollTop || 0) : 0;
   const activeRowKey = preservePosition
@@ -586,7 +577,7 @@ function _showSettings(page, anchor = '', options = {}) {
       profileHost.insertAdjacentHTML('afterbegin', profileSettingsHTML(profileState, settingsStore()));
     }
     paintSettingsBackLabel(profilePanel, 'Settings');
-    requestAnimationFrame(() => {
+    if (!options.restoring) requestAnimationFrame(() => {
       profilePanel.querySelector('[data-action="back-to-settings"]')?.focus?.();
     });
   } else {
@@ -599,12 +590,13 @@ function _showSettings(page, anchor = '', options = {}) {
     const store = settingsStore();
     if (host && state && store) {
       if (page) renderSettingsPage(host, page, state, store);
-      else renderSettingsHome(host, state, store, document.getElementById('settingsSearch')?.value || '');
+      else renderSettingsHome(host, state, store, options.query ?? document.getElementById('settingsSearch')?.value ?? '');
     }
     paintSettingsBackLabel(page ? host : panel, page ? 'Settings' : 'Home');
     if (host) host.scrollTop = preservePosition ? previousScroll : 0;
     _syncSettingsUI();
     _setupSettingsNavigation();
+    if (!preservePosition && !options.restoring) (page ? host : panel)?.querySelector('[data-action="back-to-settings"], [data-action="close-settings"]:not([hidden])')?.focus({ preventScroll: true });
     if (preservePosition && activeRowKey && host) {
       // The control the athlete just pressed was destroyed by the re-render.
       // Focus its replacement and restore the scroll, never the top of the page.
@@ -614,8 +606,9 @@ function _showSettings(page, anchor = '', options = {}) {
       next?.focus?.({ preventScroll: true });
       host.scrollTop = previousScroll;
     }
-    if (anchor) {
+    if (anchor && !options.restoring) {
       setTimeout(() => {
+        if (!overlay.classList.contains('active') || _settingsRoute !== settingsHashForPage(page) + '/' + anchor) return;
         // Resolve the human anchor (weight-unit) to the registry KEY (weightUnit)
         // before comparing: the row carries the key, and the old comparison meant
         // a search result or a deep link opened the page but never reached the row.
@@ -636,6 +629,7 @@ function _hideSettings() {
   const overlay = document.getElementById('settingsOverlay');
   const panel = document.getElementById('settingsPanel');
   const profilePanel = document.getElementById('settingsProfilePanel');
+  _settingsRoute = '';
   const search = document.getElementById('settingsSearch');
   if (search) search.value = '';
   panel?.classList.remove('active');
@@ -647,69 +641,108 @@ function _hideSettings() {
   document.getElementById('app-root')?.removeAttribute('inert');
   document.querySelector('.bottom-nav')?.removeAttribute('inert');
   const restoreY = _settingsReturnScroll || 0;
-  requestAnimationFrame(() => { try { window.scrollTo(0, restoreY); } catch { /* best effort */ } });
+  window.scrollTo(0, restoreY);
   const previous = _settingsPreviousFocus;
   _settingsPreviousFocus = null;
-  try { previous?.focus?.(); } catch { /* best effort */ }
+  try { previous?.focus?.({ preventScroll: true }); } catch { /* best effort */ }
 }
 
-/** Apply the current URL to the Settings surfaces. Safe to call repeatedly. */
+function resolveSettings(page, anchor = '') {
+  const entry = settingsPageForRoute(page);
+  const gate = entry && destinationById(SETTINGS_PAGE_DESTINATIONS[entry.id])?.module;
+  const target = page === 'profile' || (entry && (!gate || moduleEnabled(_getState?.(), gate))) ? page : '';
+  const setting = settingsEntryByAnchor(anchor) || settingsEntry(anchor);
+  return {
+    page: target,
+    anchor: setting && setting.page === entry?.id && (!setting.visibleWhen || setting.visibleWhen(_getState?.())) ? anchor : '',
+  };
+}
+
+function showResolvedSettings(route, options = {}) {
+  const { page, anchor } = route;
+  const canonical = settingsHashForPage(page) + (anchor ? '/' + anchor : '');
+  if (location.hash !== canonical) history.replaceState(history.state, '', canonical);
+  _showSettings(page, anchor, options);
+}
+
 export function applySettingsRouteFromHash() {
-  if (typeof window === 'undefined' || typeof location === 'undefined') return;
-  const route = _settingsRouteFromHash(location.hash);
-  if (!route) {
-    if (document.getElementById('settingsOverlay')?.classList.contains('active')) _hideSettings();
-    return;
-  }
-  if (route.legacy) {
-    const canonical = route.page === 'profile' ? `${SETTINGS_HASH}/profile` : SETTINGS_HASH;
-    try { history.replaceState(null, '', canonical); } catch { /* best effort */ }
-  }
-  _showSettings(route.page, route.rest?.[0] || '');
+  if (typeof window === 'undefined' || location.hash === _settingsRoute || navigationIsTraversing()) return;
+  const route = settingsRouteFromHash(location.hash);
+  if (route) showResolvedSettings(resolveSettings(route.page, route.rest[0]));
+  else if (_settingsRoute) _hideSettings();
 }
 
-/** Open Settings (or its Profile sub-page) and push a route. */
-export function openSettings(page = '', anchor = '') {
-  const isProfile = page === 'profile';
-  const target = isProfile ? 'profile' : (settingsPageById(page)?.route || page);
-  const baseRoute = settingsHashForPage(target);
-  const route = anchor ? `${baseRoute}/${anchor}` : baseRoute;
-  if (location.hash !== route) {
-    const returnLabel = settingsReturnLabel();
-    try { history.pushState({ openhybridSettings: { session: _settingsHistorySession, returnLabel } }, '', route); } catch { location.hash = route; }
-  }
-  _showSettings(isProfile ? 'profile' : target, anchor);
+/** Give a directly loaded leaf the same parent traversal as a local push. */
+export function hasSettingsDeepLink() {
+  return typeof location !== 'undefined' && !!settingsRouteFromHash(location.hash);
 }
 
-/**
- * Close Settings. The back control pops one route level; a direct deep link
- * replaces the hash with Home instead of leaving the app.
- */
-export function closeSettings(options = {}) {
+export function initializeSettingsDeepLink(onReturn) {
+  if (!hasSettingsDeepLink()) return;
+  const route = settingsRouteFromHash(location.hash);
+  if (!route) return;
+  const target = resolveSettings(route.page, route.rest[0]);
+  history.replaceState(history.state, '', _homeUrl());
+  openSettings('', '', undefined, onReturn);
+  if (target.page) openSettings(target.page, target.anchor);
+}
+
+/** Open a Settings route through the shell. Settings owns its live search and page. */
+export function openSettings(page = '', anchor = '', trigger = document.activeElement, onReturn = null) {
+  const target = resolveSettings(settingsPageById(page)?.route || page, anchor);
+  const url = settingsHashForPage(target.page) + (target.anchor ? '/' + target.anchor : '');
+  if (_settingsRoute === url) return;
+  const prior = settingsRouteFromHash(_settingsRoute);
+  let sheet = !prior && suspendManagedModal(trigger);
+  const priorEntry = _settingsNavigation;
+  const shell = document.querySelector('.view-container.active');
+  const host = document.getElementById('settingsPageHost');
   const overlay = document.getElementById('settingsOverlay');
-  if (!overlay) return;
-  if (options.replaceHash || !settingsHistoryMarker()) {
-    try { history.replaceState(null, '', _homeUrl()); } catch { /* best effort */ }
-    _hideSettings();
-    return;
+  const query = document.getElementById('settingsSearch')?.value || '';
+  const restore = prior ? captureReturn(overlay, trigger, host) : captureReturn(shell, trigger);
+  const entry = pushNavigation({
+    owner: 'settings', url, label: sheet?.label || settingsReturnLabel(),
+    back: () => {
+      _settingsNavigation = priorEntry;
+      if (prior) showResolvedSettings(resolveSettings(prior.page, prior.rest[0]), { restoring: true, query });
+      else {
+        _hideSettings();
+        onReturn?.();
+      }
+      if (sheet) sheet.resume();
+      else restore();
+    },
+    forward: () => {
+      if (sheet) sheet = suspendManagedModal(document.activeElement);
+      _settingsNavigation = entry;
+      showResolvedSettings(resolveSettings(target.page, target.anchor));
+    },
+  });
+  entry.priorSettingsEntry = priorEntry;
+  _settingsNavigation = entry;
+  // A route opened from a closing sheet is painted immediately while its
+  // history entry waits for that sheet's marker to be consumed.
+  _showSettings(target.page, target.anchor);
+  _settingsRoute = url;
+}
+
+export function closeSettings(options = {}) {
+  if (!options.replaceHash && goBack('settings')) return;
+  if (options.replaceHash) {
+    for (let entry = _settingsNavigation; entry; entry = entry.priorSettingsEntry) retireNavigation(entry);
   }
+  _settingsNavigation = null;
+  history.replaceState(history.state, '', _homeUrl());
   _hideSettings();
-  try { history.back(); } catch { /* best effort */ }
 }
 
 export function backToSettings() {
-  if (location.hash === SETTINGS_HASH) return;
-  if (settingsHistoryMarker()) {
-    try { history.back(); } catch { /* best effort */ }
-    return;
-  }
-  try { history.replaceState(null, '', SETTINGS_HASH); } catch { /* best effort */ }
-  _showSettings('');
+  if (goBack('settings')) return;
+  showResolvedSettings({ page: '', anchor: '' });
 }
 
-/** Keyboard and Android Back pop the same level as the visible chevron. */
 export function backSettingsRoute() {
-  if (location.hash === SETTINGS_HASH) closeSettings();
+  if (_settingsRoute === SETTINGS_HASH) closeSettings();
   else backToSettings();
 }
 

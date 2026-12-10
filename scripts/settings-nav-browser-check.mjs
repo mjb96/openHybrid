@@ -141,6 +141,10 @@ try {
   ok(await page.locator('#settingsPageHost [data-setting-key="theme"]').count() >= 1, 'search result opens Look & Home on Theme');
   await page.click('#settingsPageHost .s-back');
   await page.waitForFunction(() => location.hash === '#/settings');
+  ok(await page.locator('#settingsSearch').inputValue() === 'theme', 'Back restores the Settings query');
+  ok(await page.locator('[data-action="open-settings-result"][data-context="theme"]').evaluate(
+    (row) => document.activeElement === row), 'Back restores focus to the exact Settings result');
+  await page.fill('#settingsSearch', '');
   await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="once.units"]');
 
   // ST6: the unit switch is DISPLAY-ONLY — no confirm, no rewrite. Storage stays

@@ -11,9 +11,9 @@ import { readFileSync } from 'node:fs';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 
-test('the router forwards data-page and data-anchor to openSettings', () => {
+test('the router forwards the page, anchor and invoking control to openSettings', () => {
   const app = read('js/app.js');
-  assert.match(app, /action === 'open-settings'\) openSettings\(target\.getAttribute\('data-page'\) \|\| undefined, target\.getAttribute\('data-anchor'\) \|\| ''\)/);
+  assert.match(app, /action === 'open-settings'\) openSettings\(target\.getAttribute\('data-page'\) \|\| undefined, target\.getAttribute\('data-anchor'\) \|\| '', target\)/);
 });
 
 test('Progress opens the Units page', () => {

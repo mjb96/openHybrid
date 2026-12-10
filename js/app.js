@@ -1,11 +1,13 @@
 // ==========================================
 // CLEANED CORE PROTOCOL ROUTER (app.js)
 // ==========================================
+import { captureReturn, goBack, initNavigationHistory, navigationOrigin, pushNavigation, retireNavigation } from './navigation/history.js';
+import { destinationById, TAB_TARGETS } from './navigation/destinations.js';
 import { plural } from './util.js';
 import { devWarn } from './debug.js';
-import { openBuilder } from './program_builder.js';
-import { initProgramLibrary, updateLibraryState, renderLibrary, handleLibraryAction, returnToLibrary, showLibraryTab, openProgramDetail } from './programs/library.js';
-import { handleDetailAction, renderProgramDetail, currentPlanId } from './programs/detail.js';
+import { captureBuilderPosition, openBuilder } from './program_builder.js';
+import { capturePlansLibrary, closeBrowse, initProgramLibrary, updateLibraryState, renderLibrary, handleLibraryAction, returnToLibrary, showLibraryTab, openProgramDetail } from './programs/library.js';
+import { capturePlanDetail, handleDetailAction, renderProgramDetail, currentPlanId } from './programs/detail.js';
 import { openPlanStartingSheet } from './programs/create-sheet.js';
 import { copyProgramAsText, handleProgramTextAction } from './programs/copy-program.js';
 import { buildPlanFile, parsePlanFile, createImportedProgram, planFilename } from './programs/program-json.js';
@@ -45,9 +47,9 @@ import {
 } from './state.js';
 import { confirmModal, multilineTextPromptModal, textPromptModal } from './ui/confirm-modal.js';
 import { paintIcons, icon as svgIcon } from './ui/icons.js';
-import { closeManagedModal, initModalStack, openManagedModal, requestCloseTopModal } from './ui/modal-stack.js';
+import { closeManagedModal, initModalStack, openManagedModal, refreshModalStack, requestCloseTopModal, suspendManagedModal } from './ui/modal-stack.js';
 import { trackFocusVisibility, trackVisibleViewport } from './ui/visible-viewport.js';
-import { applyModuleVisibility } from './modules.js';
+import { applyModuleVisibility, moduleEnabled } from './modules.js';
 
 import { initEngine, paceSecondsPerKm } from './engine.js';
 import { initHome, renderHome, openFastingDetail, answerCoachOnHome } from './home.js';
@@ -55,7 +57,7 @@ import { computeDashboardModel } from './home/dashboard-model.js';
 import { scheduledDayForDate } from './schedule/week.js';
 import { buildTrainLanding } from './train/train-landing.js';
 import { renderTrainLanding } from './train/view-train-landing.js';
-import { initAnalytics, renderAnalytics, saveThresholdPace, saveThresholdPaceForUnit, saveBodyweightGoal, setBodyweightRangeAction, setAnalyticsContext, shareScoreCard } from './analytics.js';
+import { initAnalytics, renderAnalytics, saveThresholdPace, saveThresholdPaceForUnit, saveBodyweightGoal, setBodyweightRangeAction, analyticsContext, captureAnalyticsPosition, setAnalyticsContext, shareScoreCard } from './analytics.js';
 import { openAllLiftsSheet } from './analytics/all-lifts-sheet.js';
 import { buildLighterWeekPreview, applyLighterWeekPreview } from './analytics/block-deload.js';
 import { buildBlockReview } from './analytics/block-review.js';
@@ -89,7 +91,7 @@ import {
   restoreWorkoutFocusAfterRestDismiss,
 } from './workout.js';
 
-import { startWorkoutTimer, dismissRestTimer, toggleRestPause, checkActiveTimerOnLoad, restoreRestTimer, isRestTimerActive, restBelongsToSession, restHasKnownSession } from './timers.js';
+import { startWorkoutTimer, dismissRestTimer, toggleRestPause, checkActiveTimerOnLoad, restoreRestTimer, isRestTimerActive, restBelongsToSession, getWorkoutTimerSessionKey, restHasKnownSession } from './timers.js';
 import { closeSwapModal, toggleExerciseFavourite } from './workout/exercise-picker.js';
 import { updateFavouriteStar } from './exercises/favourites.js';
 import { releaseWorkoutWakeLock, initWorkoutWakeLock } from './workout/keep-awake.js';
@@ -98,7 +100,7 @@ import { initGarminRunImport, initGarminGymImport } from './garmin.js';
 import { initRunLogger, openRunLogger, closeRunLogger, saveManualRun } from './run-logger.js';
 import { initOnboarding, shouldShowOnboarding, startOnboarding, handleOnboardingAction } from './onboarding.js';
 import {
-  initSettings, openSettings, closeSettings, backToSettings, backSettingsRoute, applySettingsRouteFromHash,
+  initSettings, openSettings, closeSettings, backToSettings, backSettingsRoute, hasSettingsDeepLink, initializeSettingsDeepLink,
   saveName, saveBodyWeight, setWeightUnit,
   setProgressionIncrement, setPreviousValuesScope, setDistanceUnit, setTheme, setPalette, setReducedMotion, stepCurrentWeek, setAutoAdvanceWeek, applySyncedSettings,
   exportData, exportTrainingContext, triggerImport, handleImportFile, restoreImportBackup, confirmResetAllData,
@@ -119,7 +121,7 @@ import {
   selectAutomaticBackupFolder, backupNow, turnOffAutomaticBackup,
 } from './settings.js';
 import { initAthleteProfile, renderAthleteProfile, handleProfileAction } from './athlete-profile.js';
-import { initActivities, openActivities, closeActivities, isActivitiesOpen, handleActivityAction, requestActivitiesBack } from './activities.js';
+import { initActivities, openActivities, closeActivities, closeActivityMenu, isActivitiesOpen, handleActivityAction, requestActivitiesBack } from './activities.js';
 import { initCustomizeSheet } from './ui/customize-sheet.js';
 import { initGpsTracker, startTracking, pauseTracking, resumeTracking, stopTracking, cancelTracking, onWorkoutTabActivated } from './gps-tracker.js';
 import { renderRunMap } from './workout-map.js';
@@ -158,6 +160,8 @@ document.addEventListener('app:equipment-changed', () => {
   try { hydrateCurrentView(); } catch (err) { console.warn('Equipment view refresh failed.', err); }
 });
 
+let bootingIntoSettings = hasSettingsDeepLink();
+
 document.addEventListener('app:storage-loaded', () => {
   try {
     // Calendar weeks (analytics, Home's rail, History, every "this week" total)
@@ -166,7 +170,7 @@ document.addEventListener('app:storage-loaded', () => {
     // before anything re-renders. Program weeks are unaffected by design.
     setCalendarWeekStart(appState.settings?.weekStartDay);
     reconcileRestWorkoutSession();
-    hydrateCurrentView();
+    if (!bootingIntoSettings) hydrateCurrentView();
   } catch (err) {
     console.warn('UI Hydration pending full app initialization.', err);
   }
@@ -224,35 +228,104 @@ document.addEventListener('app:open-metric', (e) => {
 });
 
 
-let _setEffortFocusOrigin = '';
+function analyticsDestination(context) {
+  let route = destinationById(`progress/${context}`);
+  while (route?.module && !moduleEnabled(appState, route.module)) route = destinationById(route.parent);
+  return route?.id.slice('progress/'.length) || 'hub';
+}
+
+function primaryLabel(tab = activeTab) {
+  if (tab === 'analytics') return destinationById(`progress/${analyticsContext()}`)?.label || 'Progress';
+  if (tab === 'workout') return destinationById(`train/${getTrainFace()}`)?.label || 'Train';
+  if (tab === 'program') {
+    const face = Object.entries({
+      'plans/editor': 'builderViewContainer', 'plans/detail': 'programDetailScreen', 'plans/browse': 'plansBrowseScreen',
+    }).find(([, id]) => document.getElementById(id)?.getClientRects().length);
+    if (face) return destinationById(face[0]).label;
+  }
+  return destinationById(TAB_TARGETS[tab])?.label || 'Home';
+}
+
+function rememberPrimary(trigger) {
+  const tab = activeTab;
+  const root = trigger?.closest('#shellResume') ? document.getElementById('app-root') : document.getElementById(`view-${tab}`);
+  const position = captureReturn(root, trigger);
+  const analytics = tab === 'analytics' && captureAnalyticsPosition();
+  const train = tab === 'workout' && {
+    face: _trainFace, filters: _libraryFilters, name: _libraryDetailName, session: activeWorkoutTimerKey(),
+  };
+  const plans = tab === 'program' && capturePlansPosition();
+  return () => {
+    if (analytics) {
+      analytics();
+      const available = analyticsDestination(analyticsContext());
+      if (available !== analyticsContext()) setAnalyticsContext(available);
+    }
+    if (train) {
+      _libraryFilters = train.filters;
+      _libraryDetailName = train.name;
+    }
+    const trainFace = train?.face === 'cockpit' && train.session !== activeWorkoutTimerKey()
+      ? 'landing' : train?.face;
+    switchGlobalAppTab(tab, { resetScroll: false, trainFace, deferTrainDetail: train?.face === 'exercise' });
+    if (plans) plans();
+    syncWorkoutResume();
+    if (train?.face === 'library') void renderTrainLibrary().then(position);
+    else if (train?.face === 'exercise') void renderTrainExerciseDetail().then(position);
+    else position();
+  };
+}
+
+function pushPrimary(owner, enter, trigger, { onBack, onForward, label = primaryLabel() } = {}) {
+  refreshModalStack();
+  const origin = rememberPrimary(trigger);
+  let forward;
+  pushNavigation({
+    owner, label,
+    back: () => { forward = rememberPrimary(); origin(); onBack?.(); },
+    forward: () => { onForward?.(); if (forward) forward(); else enter(); },
+  });
+  enter();
+  syncWorkoutResume();
+}
+
+function focusAnalyticsEntry() {
+  const control = /** @type {HTMLElement|null} */ (document.querySelector('#view-analytics .subview-back-btn'));
+  if (control?.getClientRects().length) control.focus({ preventScroll: true });
+}
 
 export function openAnalyticsView(context, scrollToId, contextOptions = {}) {
-  if (context === 'set-effort') {
-    _setEffortFocusOrigin = (/** @type {HTMLElement|null} */ (document.activeElement))?.getAttribute('data-set-effort-origin') || '';
-  }
-  const restoreEffortFocus = context !== 'set-effort' && _setEffortFocusOrigin;
-  const effortFocusKey = _setEffortFocusOrigin;
-  if (restoreEffortFocus) _setEffortFocusOrigin = '';
-  setAnalyticsContext(context, {
-    ...contextOptions,
-    origin: contextOptions.origin || (contextOptions.parentContext ? undefined : (activeTab === 'home' ? 'home' : 'insights')),
-  });
-  switchGlobalAppTab('analytics');
-  if (restoreEffortFocus) {
-    setTimeout(() => {
-      const target = document.querySelector(`[data-set-effort-origin="${effortFocusKey}"]`);
-      if (target instanceof HTMLElement && target.getClientRects().length) target.focus();
-    }, 60);
-  }
+  const target = analyticsDestination(context);
+  const enter = () => {
+    setAnalyticsContext(target, {
+      ...contextOptions,
+      origin: contextOptions.origin || (contextOptions.parentContext ? undefined : (activeTab === 'home' ? 'home' : 'insights')),
+    });
+    switchGlobalAppTab('analytics');
+    focusAnalyticsEntry();
+  };
+  pushPrimary('analytics', enter, contextOptions.trigger);
   // Optional deep-link to a sub-section (e.g. the rest-day mission → the wellness
   // check-in form, which otherwise sits several screens below the recovery hero).
   if (scrollToId) {
     setTimeout(() => {
-      const target = document.getElementById(scrollToId);
-      try { target?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
-      if (target?.hasAttribute('tabindex')) target.focus({ preventScroll: true });
+      if (activeTab !== 'analytics' || analyticsContext() !== target) return;
+      const section = document.getElementById(scrollToId);
+      try { section?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+      if (section?.hasAttribute('tabindex')) section.focus({ preventScroll: true });
     }, 60);
   }
+}
+
+function syncWorkoutResume() {
+  const strip = document.getElementById('shellResume');
+  if (!strip) return;
+  const progress = activeTab === 'analytics' && analyticsContext() === 'hub';
+  const plans = activeTab === 'program' && document.getElementById('plansHome')?.style.display !== 'none'
+    && document.getElementById('programLibraryScreen')?.style.display !== 'none';
+  const timer = getWorkoutTimerSessionKey();
+  const resumable = (timer && timer === activeWorkoutTimerKey()) || activeWorkoutSwitchStatus().unresolved;
+  strip.hidden = !(progress || plans) || !resumable;
 }
 
 function syncPrimaryNavigation(targetViewID) {
@@ -264,53 +337,20 @@ function syncPrimaryNavigation(targetViewID) {
   });
 }
 
-// TI2 coaching rows open an exact workout or planned week. Back must return
-// to the invoking Home/Review row, preserving the selected day/week, rather
-// than landing in the generic History/Plans index.
-let _coachingReturn = null;
-
-function restoreCoachingReturn() {
-  if (!_coachingReturn) return false;
-  const context = _coachingReturn;
-  _coachingReturn = null;
-  if (context.tab && activeTab !== context.tab) {
-    if (context.tab === 'analytics' && context.returnContext) {
-      openAnalyticsView(context.returnContext);
-    } else {
-      switchGlobalAppTab(context.tab, { skipWorkoutCommit: true });
-    }
-  }
-  if (context.focusId) {
-    setTimeout(() => {
-      for (const id of context.detailsIds || []) {
-        const details = document.getElementById(id);
-        if (details instanceof HTMLDetailsElement) details.open = true;
-      }
-      const target = [context.focusId, ...(context.fallbackIds || [])]
-        .map((id) => document.getElementById(id))
-        .find((element) => element instanceof HTMLElement && element.getClientRects().length);
-      target?.focus({ preventScroll: true });
-      if (Number.isFinite(context.scrollY)) window.scrollTo(0, context.scrollY);
-    }, 80);
-  } else if (Number.isFinite(context.scrollY)) {
-    window.scrollTo(0, context.scrollY);
-  }
-  return true;
-}
-
 export function switchGlobalAppTab(targetViewID, options = {}) {
   // Profile is no longer a tab: it is a sub-page of the Settings route.
   if (targetViewID === 'profile') { openSettings('profile'); return; }
   if (document.documentElement.classList.contains('settings-route')) {
     closeSettings({ replaceHash: true });
   }
-  if (activeTab === 'workout' && !options.skipWorkoutCommit) {
+  if (activeTab === 'workout' && _trainFace === 'cockpit' && !options.skipWorkoutCommit) {
     try { commitWorkoutUIState(); } catch(e) { console.warn(e); }
   }
   
   document.querySelectorAll('.view-container').forEach(v => v.classList.remove('active'));
   
   setActiveTab(targetViewID);
+  if (options.trainFace) setTrainFace(options.trainFace);
   // The wake lock belongs to the workout surface, not to the session clock:
   // leaving the cockpit must let the screen sleep even while a session is open.
   if (targetViewID !== 'workout') releaseWorkoutWakeLock();
@@ -320,8 +360,9 @@ export function switchGlobalAppTab(targetViewID, options = {}) {
   
   syncPrimaryNavigation(targetViewID);
   
-  hydrateCurrentView();
-  window.scrollTo(0, 0);
+  if (!options.deferHydration) hydrateCurrentView({ deferTrainDetail: options.deferTrainDetail });
+  syncWorkoutResume();
+  if (options.resetScroll !== false) window.scrollTo(0, 0);
 }
 
 // Quick-start bottom sheet. The visible entry point lives in Train so planned
@@ -435,6 +476,11 @@ async function renderTrainLibrary() {
   if (!screen) return;
   const { paintLibrary } = await libraryModule();
   paintLibrary(screen, appState, _libraryFilters);
+  const label = `Back to ${navigationOrigin('train-library') || 'Train'}`;
+  const back = screen.querySelector('[data-action="back-to-train-landing"]');
+  back?.setAttribute('aria-label', label);
+  const text = back?.querySelector('.subview-back-label');
+  if (text) text.textContent = label;
   paintIcons(screen);
 }
 
@@ -451,28 +497,38 @@ async function updateTrainLibrary(options = {}) {
   paintIcons(screen);
 }
 
-export async function openExerciseLibrary() {
-  resetLibraryFilters();
-  switchGlobalAppTab('workout');
-  setTrainFace('library');
-  try {
-    await renderTrainLibrary();
-    // The pushed face is a new screen, not where the athlete left the list.
-    // Search is the screen's primary action, so it starts focused without
-    // yanking the page away from the top.
-    window.scrollTo(0, 0);
-    document.getElementById('exLibSearch')?.focus({ preventScroll: true });
-  } catch (error) {
-    console.warn('Could not open the exercise library.', error);
-    showToast('Could not open the exercise library', true);
+export function openExerciseLibrary(trigger) {
+  let picker = suspendManagedModal(trigger);
+  if (!picker) {
+    closeAddExerciseModal();
+    closeSwapModal();
   }
+  pushPrimary('train-library', () => {
+    resetLibraryFilters();
+    switchGlobalAppTab('workout', { trainFace: 'library' });
+    void renderTrainLibrary().then(() => {
+      if (activeTab === 'workout' && _trainFace === 'library') {
+        document.getElementById('exLibSearch')?.focus({ preventScroll: true });
+      }
+    }).catch((error) => {
+      console.warn('Could not open the exercise library.', error);
+      showToast('Could not open the exercise library', true);
+    });
+  }, trigger, {
+    label: picker?.label,
+    onBack: () => picker?.resume(),
+    onForward: () => { if (picker) picker = suspendManagedModal(document.activeElement); },
+  });
 }
 
 async function renderTrainExerciseDetail() {
   const screen = document.getElementById('trainExerciseScreen');
-  if (!screen || !_libraryDetailName) return;
+  const name = _libraryDetailName;
+  if (!screen || !name) return;
   const { paintLibraryDetail } = await libraryDetailModule();
-  paintLibraryDetail(screen, appState, _libraryDetailName);
+  if (activeTab === 'workout' && _trainFace === 'exercise' && _libraryDetailName === name) {
+    paintLibraryDetail(screen, appState, name);
+  }
 }
 
 /**
@@ -481,21 +537,22 @@ async function renderTrainExerciseDetail() {
  * rather than to a fresh screen.
  * @param {string} name
  */
-export async function openLibraryExerciseDetail(name) {
+export function openLibraryExerciseDetail(name, trigger) {
   const wanted = String(name || '').trim();
   if (!wanted) return;
-  _libraryDetailName = wanted;
-  switchGlobalAppTab('workout');
-  setTrainFace('exercise');
-  try {
-    await renderTrainExerciseDetail();
-    window.scrollTo(0, 0);
-    document.querySelector('#trainExerciseScreen [data-action="back-to-exercise-library"]')
-      ?.focus({ preventScroll: true });
-  } catch (error) {
-    console.warn('Could not open the exercise detail.', error);
-    showToast('Could not open that exercise', true);
-  }
+  pushPrimary('train-exercise', () => {
+    _libraryDetailName = wanted;
+    switchGlobalAppTab('workout', { trainFace: 'exercise', deferTrainDetail: true });
+    void renderTrainExerciseDetail().then(() => {
+      if (activeTab === 'workout' && _trainFace === 'exercise' && _libraryDetailName === wanted) {
+        document.querySelector('#trainExerciseScreen [data-action="back-to-exercise-library"]')
+          ?.focus({ preventScroll: true });
+      }
+    }).catch((error) => {
+      console.warn('Could not open the exercise detail.', error);
+      showToast('Could not open that exercise', true);
+    });
+  }, trigger);
 }
 
 /** Back from the detail to the list, with focus on the row that was opened. */
@@ -563,9 +620,17 @@ function renderTrainLandingView() {
   paintIcons(container);
 }
 
-export function launchActiveWorkoutCockpit() {
-  switchGlobalAppTab('workout');
-  setTrainFace('cockpit');
+export function launchActiveWorkoutCockpit(trigger) {
+  const enter = () => {
+    switchGlobalAppTab('workout', { trainFace: 'cockpit' });
+    const back = document.querySelector('#trainCockpit [data-action="back-to-train-landing"]');
+    const label = `Back to ${navigationOrigin('cockpit') || 'Train'}`;
+    back?.setAttribute('aria-label', label);
+    const text = back?.querySelector('.subview-back-label');
+    if (text) text.textContent = label;
+  };
+  if (activeTab === 'workout' && _trainFace === 'cockpit') enter();
+  else pushPrimary('cockpit', enter, trigger);
   setCockpitActiveDay(selectedDay);
 }
 
@@ -686,7 +751,6 @@ export function startBackdatedSession(dateISO) {
   setSelectedDay(session.day);
   saveStateToLocalStorage(true);
   if (isActivitiesOpen()) closeActivities({ force: true, restoreFocus: false });
-  _coachingReturn = null;
   closeProgramWorkoutPicker();
   launchActiveWorkoutCockpit();
 }
@@ -712,7 +776,6 @@ export function copyPastWorkout(activityId, slot) {
   const sourceWeek = row && appState.weeks?.[row.week];
   if (row?.kind !== 'strength' || !sourceWeek) { showToast('That workout could not be found', true); return; }
   if (isActivitiesOpen()) closeActivities({ force: true, restoreFocus: false });
-  _coachingReturn = null;
   const sourceTitle = row.title === 'Strength Workout' ? row.subtitle || 'Workout' : row.title;
   const session = createOneOffStrengthSession(appState, {
     kind: 'copy', title: `Copy of ${sourceTitle}`, sourceWeek, sourceDay: row.day,
@@ -729,9 +792,7 @@ export function copyPastWorkout(activityId, slot) {
 // customPrograms), writes no week slot, and leaves the active programme and all
 // logged history exactly where they are. History stays open behind the prompt.
 export async function saveActivityAsRoutine(activityId, slot) {
-  const menu = document.getElementById('activityActionMenu');
-  if (menu) menu.hidden = true;
-  document.querySelector('[data-action="toggle-activity-menu"]')?.setAttribute('aria-expanded', 'false');
+  closeActivityMenu();
 
   if (!hasRoutineCapacity(appState)) {
     showToast(`Your routine library is full (${MAX_ROUTINES}). Delete a routine to save another.`, true);
@@ -1224,16 +1285,30 @@ export async function chooseRoutineFolder(folderId) {
 // a clean, dedicated full-screen Activity tracker. Logs to TODAY's slot
 // regardless of what today's plan prescribes, tagged walk/run. On finish the
 // tracker persists the run and opens the session recap.
+let _activityNavigation;
+
 export function openActivityScreen(type) {
   const screen = document.getElementById('activityScreen');
   const title  = document.getElementById('activityTitle');
   if (title) title.textContent = type === 'walk' ? 'Walk' : 'Run';
-  if (screen) { screen.style.display = 'flex'; screen.scrollTop = 0; }
+  if (!screen) return;
+  if (!isActivityScreenOpen()) {
+    refreshModalStack();
+    const restore = captureReturn(document.querySelector('.view-container.active'));
+    _activityNavigation = pushNavigation({ back: () => {
+      cancelQuickActivity();
+      restore();
+    } });
+  }
+  screen.style.display = 'flex';
+  screen.scrollTop = 0;
 }
 
 export function closeActivityScreen() {
   const screen = document.getElementById('activityScreen');
   if (screen) screen.style.display = 'none';
+  retireNavigation(_activityNavigation);
+  _activityNavigation = null;
 }
 
 export function isActivityScreenOpen() {
@@ -1303,6 +1378,41 @@ export function switchProgramMode(mode) {
   }
 }
 
+
+function capturePlansPosition() {
+  const library = capturePlansLibrary();
+  const detail = capturePlanDetail();
+  const editing = captureBuilderPosition();
+  return () => {
+    switchProgramMode('library');
+    library();
+    if (editing && editing()) switchProgramMode('builder');
+    else if (detail) detail();
+  };
+}
+
+function openPlanEditor(id, trigger) {
+  if (!getProgramById(id)) return;
+  pushPrimary('plan-editor', () => {
+    openBuilder(id);
+    document.querySelector('#builderViewContainer [data-action="close-builder"]')?.focus({ preventScroll: true });
+  }, trigger);
+}
+
+function openPlanRoute(id, options = {}, trigger) {
+  pushPrimary('plan-detail', () => {
+    if (activeTab !== 'program') switchGlobalAppTab('program');
+    if (getProgramById(id) || getCatalogEntry(id)) openProgramDetail(id, options);
+    else {
+      switchProgramMode('library');
+      showToast('Plan unavailable', true);
+    }
+    const back = document.querySelector('#programDetailScreen [data-action="close-program-detail"]');
+    const label = navigationOrigin('plan-detail');
+    if (label) back?.setAttribute('aria-label', `Back to ${label}`);
+    back?.focus({ preventScroll: true });
+  }, trigger);
+}
 
 // Activation is a deliberate step, never a silent one-tap swap: route through
 // the confirmation sheet (states the program, its impact on the current
@@ -1376,7 +1486,7 @@ function triggerResumeProgramActivation(activationId) {
   }).catch((error) => console.warn('Resume failed:', error));
 }
 
-export function hydrateCurrentView() {
+export function hydrateCurrentView({ deferTrainDetail = false } = {}) {
   const programIssue = getActiveProgramIssue(appState);
   if (programIssue) {
     // Route to the explicit recovery surface without changing the stored ID or
@@ -1387,6 +1497,7 @@ export function hydrateCurrentView() {
     syncPrimaryNavigation('program');
     updateLibraryState(appState);
     renderLibrary();
+    syncWorkoutResume();
     return;
   }
   verifyWeekStorageSchema(appState.currentWeek);
@@ -1401,13 +1512,17 @@ export function hydrateCurrentView() {
     // A state change (finishing a session elsewhere) must not leave the pushed
     // detail showing yesterday's best. It is loaded on demand, so the refresh is
     // async and failure must not blank Train.
-    if (_trainFace === 'exercise' && _libraryDetailName) {
+    if (!deferTrainDetail && _trainFace === 'exercise' && _libraryDetailName) {
       void renderTrainExerciseDetail()
         .catch((error) => console.warn('Exercise detail refresh failed.', error));
     }
     onWorkoutTabActivated();
   }
-  else if (activeTab === 'analytics') safeRenderExecution(renderAnalytics, "Performance Matrix Render");
+  else if (activeTab === 'analytics') {
+    const available = analyticsDestination(analyticsContext());
+    if (available !== analyticsContext()) setAnalyticsContext(available);
+    safeRenderExecution(renderAnalytics, "Performance Matrix Render");
+  }
   else if (activeTab === 'profile') safeRenderExecution(renderAthleteProfile, "Athlete Profile Render");
   else if (activeTab === 'program') {
     // A plan page that is open refreshes against the latest state (an edit must
@@ -1416,10 +1531,11 @@ export function hydrateCurrentView() {
     const openId = detailScreen && detailScreen.style.display !== 'none' ? currentPlanId() : null;
     updateLibraryState(appState);
     if (openId) {
-      try { renderProgramDetail(openId, appState); return; } catch (_) { /* fall through */ }
+      try { renderProgramDetail(openId, appState); syncWorkoutResume(); return; } catch (_) { /* fall through */ }
     }
     renderLibrary();
   }
+  syncWorkoutResume();
 }
 
 function safeRenderExecution(renderFn, viewLabel) {
@@ -1468,8 +1584,7 @@ export function openCreateProgramModal() {
   // the editor.
   openPlanStartingSheet({
     open: (programId) => {
-      switchProgramMode('builder');
-      openBuilder(programId);
+      openPlanEditor(programId);
     },
   });
 }
@@ -1536,8 +1651,7 @@ export function editActiveProgram() {
   updateLibraryState(appState);
   hydrateCurrentView();
   if (wasBuiltIn && personalId !== activeId) showToast('Active program is now editable');
-  switchProgramMode('builder');
-  openBuilder(personalId);
+  openPlanEditor(personalId);
 }
 
 // Open a program for editing from the LIBRARY with a stable, predictable identity:
@@ -1550,8 +1664,7 @@ export function editActiveProgram() {
 export function customizeProgram(id) {
   if (!id) return;
   if (isCustomProgram(id)) {
-    switchProgramMode('builder');
-    openBuilder(id);
+    openPlanEditor(id);
     return;
   }
   // A built-in opens its ONE primary customization: reopen the explicit primary,
@@ -1561,8 +1674,7 @@ export function customizeProgram(id) {
   if (!targetId) { showToast('Could not customize this program.', true); return; }
   updateLibraryState(appState);
   showToast(existingId ? 'Opening your saved copy' : 'Saved to My Programs — customize it below');
-  switchProgramMode('builder');
-  openBuilder(targetId);
+  openPlanEditor(targetId);
 }
 
 // ==========================================
@@ -1850,63 +1962,27 @@ document.addEventListener('click', (e) => {
   const action = target.getAttribute('data-action');
   const progId = target.getAttribute('data-program-id');
 
-  if (action === 'close-activities' && _coachingReturn) {
-    closeActivities({ force: true });
-    restoreCoachingReturn();
-    return;
-  }
-  if ((action === 'open-activity-detail' || action === 'open-program-detail')) {
-    const source = target.closest('[data-coaching-return]');
-    if (source) {
-      const detailsIds = [];
-      let detailsNode = source;
-      while (detailsNode) {
-        const details = detailsNode.closest('details');
-        if (!details) break;
-        if (details.id) detailsIds.push(details.id);
-        detailsNode = details.parentElement;
-      }
-      _coachingReturn = {
-        tab: activeTab,
-        focusId: source.id || source.getAttribute('data-coaching-focus') || '',
-        fallbackIds: (source.getAttribute('data-coaching-fallback') || '').split(/\s+/).filter(Boolean),
-        detailsIds,
-        returnContext: source.closest('#blockReviewContainer')
-          ? 'monthly-report'
-          : source.closest('#weeklyReviewContainer') ? 'weekly-review' : '',
-        scrollY: window.scrollY,
-      };
-      if (action === 'open-program-detail' && activeTab !== 'program') {
-        switchGlobalAppTab('program', { skipWorkoutCommit: true });
-      }
-    } else {
-      _coachingReturn = null;
-    }
-  }
+  if (handleActivityAction(action, target)) return;
 
-  if (handleActivityAction(action, target)) {
-    if (action === 'open-activity-detail' && !isActivitiesOpen()) _coachingReturn = null;
-    return;
-  }
+  // The visible Progress Back uses the same entry as browser and native Back.
+  if (target.matches('#view-analytics .subview-back-btn') && goBack('analytics')) return;
 
-  // Tab & Navigation
   if (action === 'switch-tab') {
-    _coachingReturn = null;
-    const tgt = target.getAttribute('data-target');
-    // Entering Insights via the nav tab always lands on the hub index.
-    if (tgt === 'analytics') setAnalyticsContext('hub');
-    // Entering Train via the nav tab always lands on the Train landing, for the
-    // same reason: a top-level destination should open on its index, not on
-    // whatever leaf you happened to be inside last time.
-    if (tgt === 'workout') setTrainFace('landing');
-    // Plans is a primary destination too: its tab returns to the index while
-    // the detail Back control still restores the Browse the athlete left.
-    if (tgt === 'program') switchProgramMode('library');
-    switchGlobalAppTab(tgt);
+    const tab = target.getAttribute('data-target');
+    if (!Object.hasOwn(TAB_TARGETS, tab)) return;
+    const enter = () => {
+      if (tab === 'analytics') setAnalyticsContext('hub', { origin: 'insights' });
+      if (tab === 'program') { switchProgramMode('library'); closeBrowse(); }
+      switchGlobalAppTab(tab, { trainFace: tab === 'workout' ? 'landing' : undefined });
+    };
+    if (tab !== activeTab || primaryLabel() !== destinationById(TAB_TARGETS[tab])?.label) {
+      pushPrimary('tab', enter, target);
+    } else enter();
   }
   else if (action === 'open-all-lifts') openAllLiftsSheet();
   else if (action === 'open-records') openRecordsSheet(appState);
   else if (action === 'open-analytics') openAnalyticsView(target.getAttribute('data-context'), target.getAttribute('data-scroll-target'), {
+    trigger: target,
     entity: target.getAttribute('data-entity'),
     entityName: target.getAttribute('data-entity-name'),
     parentContext: target.getAttribute('data-parent-context'),
@@ -1924,22 +2000,22 @@ document.addEventListener('click', (e) => {
     const inHub = !!target.closest('#analytics-hub');
     openAnalyticsView('recovery-score', 'wellnessFormSection', inHub ? {
       parentContext: 'hub',
+      trigger: target,
       bandOrigin: target.closest('#analytics-hub [data-band]')?.getAttribute('data-band') || undefined,
-    } : {});
+    } : { trigger: target });
   }
   else if (action === 'share-score-card') shareScoreCard();
   else if (action === 'share-year-review') shareYearReview();
   else if (action === 'tile-nav') document.dispatchEvent(new CustomEvent('app:navigate', { detail: { target: target.getAttribute('data-nav') } }));
   else if (action === 'set-day') setCockpitActiveDay(target.getAttribute('data-day'));
-  else if (action === 'start-today-workout') startHomeWorkout(target.getAttribute('data-day'));
-  else if (action === 'open-train-cockpit') setTrainFace('cockpit');
-  else if (action === 'open-exercise-library') {
-    closeAddExerciseModal();
-    closeSwapModal();
-    void openExerciseLibrary();
+  else if (action === 'start-today-workout') {
+    if (!target.getAttribute('data-day')) launchActiveWorkoutCockpit(target);
+    else startHomeWorkout(target.getAttribute('data-day'));
   }
-  else if (action === 'open-exercise-detail') void openLibraryExerciseDetail(target.getAttribute('data-exname') || '');
-  else if (action === 'back-to-exercise-library') void backToExerciseLibrary();
+  else if (action === 'open-train-cockpit') launchActiveWorkoutCockpit();
+  else if (action === 'open-exercise-library') openExerciseLibrary(target);
+  else if (action === 'open-exercise-detail') openLibraryExerciseDetail(target.getAttribute('data-exname') || '', target);
+  else if (action === 'back-to-exercise-library' && !goBack('train-exercise')) void backToExerciseLibrary();
   else if (action === 'ex-lib-more') {
     _libraryFilters = { ..._libraryFilters, page: _libraryFilters.page + 1 };
     void updateTrainLibrary({ focusSelector: '[data-action="ex-lib-more"]' });
@@ -1952,7 +2028,7 @@ document.addEventListener('click', (e) => {
     }
   }
   else if (action === 'ex-lib-create') void createLibraryExercise();
-  else if (action === 'back-to-train-landing') { setTrainFace('landing'); hydrateCurrentView(); }
+  else if (action === 'back-to-train-landing' && !goBack(_trainFace === 'library' ? 'train-library' : 'cockpit')) { setTrainFace('landing'); hydrateCurrentView(); }
   else if (action === 'open-program-workout-picker') openProgramWorkoutPicker();
   else if (action === 'close-program-workout-picker') closeProgramWorkoutPicker();
   else if (action === 'select-program-workout') selectProgramWorkout(target.getAttribute('data-day'));
@@ -1996,7 +2072,7 @@ document.addEventListener('click', (e) => {
       label: `${program?.name || 'Previous program'} history`,
     }, target);
   }
-  else if (action === 'open-builder') openBuilder(progId);
+  else if (action === 'open-builder') openPlanEditor(progId, target);
   else if (action === 'delete-program') executeDeleteProgram(progId);
   else if (action === 'duplicate-program') executeDuplicateProgram(progId);
   else if (action === 'customize-program') customizeProgram(progId);
@@ -2139,21 +2215,24 @@ document.addEventListener('click', (e) => {
   else if (action === 'close-compare') closeCompareModal();
 
   // New Program Library actions
-  else if (['open-program-detail', 'set-profile-answer', 'clear-routine-filter', 'open-browse', 'close-browse', 'open-plan-filters', 'close-plan-filters', 'browse-facet', 'browse-kind', 'clear-browse-filters', 'open-plans-create-menu', 'open-plan-menu', 'archive-program', 'restore-program'].includes(action)) {
+  else if (action === 'open-program-detail') {
+    const owner = target.closest('[data-program-id]');
+    const id = owner?.getAttribute('data-program-id');
+    const week = owner?.getAttribute('data-week') || owner?.querySelector('[data-week]')?.getAttribute('data-week');
+    if (id) openPlanRoute(id, { week }, target);
+  }
+  else if (action === 'open-browse') pushPrimary('plans-browse', () => handleLibraryAction(action, target, e), target);
+  else if (action === 'close-browse' && goBack('plans-browse')) return;
+  else if (['set-profile-answer', 'clear-routine-filter', 'close-browse', 'open-plan-filters', 'close-plan-filters', 'browse-facet', 'browse-kind', 'clear-browse-filters', 'open-plans-create-menu', 'open-plan-menu', 'archive-program', 'restore-program'].includes(action)) {
     handleLibraryAction(action, target, e);
   }
   else if (['close-program-detail', 'make-active-from-detail', 'mark-program-complete', 'detail-week-step', 'detail-week-current', 'toggle-plan-day', 'toggle-plan-saved', 'save-day-as-routine'].includes(action)) {
-    if (action === 'close-program-detail' && _coachingReturn) {
-      handleDetailAction(action, target);
-      restoreCoachingReturn();
-      return;
-    }
     handleDetailAction(action, target);
   }
   
   // Settings
-  else if (action === 'open-settings') openSettings(target.getAttribute('data-page') || undefined, target.getAttribute('data-anchor') || '');
-  else if (action === 'open-settings-profile') openSettings('profile');
+  else if (action === 'open-settings') openSettings(target.getAttribute('data-page') || undefined, target.getAttribute('data-anchor') || '', target);
+  else if (action === 'open-settings-profile') openSettings('profile', '', target);
   else if (action === 'back-to-settings') backToSettings();
   else if (action === 'close-settings') closeSettings();
   else if (e.target.id === 'settingsOverlay') closeSettings();
@@ -2495,7 +2574,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     handleProfileAction('confirm-pr-goal', e.target);
   }
-  if (e.key === 'Escape') {
+  if (e.key === 'Escape' && !e.defaultPrevented) {
     const modal = document.getElementById('prGoalModal');
     if (modal?.classList.contains('active')) {
       modal.classList.remove('active');
@@ -2518,10 +2597,11 @@ document.addEventListener('library:make-active', (e) => {
 
 document.addEventListener('library:view-active', () => {
   // "Manage plan" / "View active plan" now opens the one plan page.
-  if (appState.activeProgramId) openProgramDetail(appState.activeProgramId);
+  if (appState.activeProgramId) openPlanRoute(appState.activeProgramId);
 });
 
 document.addEventListener('library:return', () => {
+  if (goBack('plan-detail')) return;
   try { returnToLibrary(); } catch (_) {}
 });
 
@@ -2866,13 +2946,14 @@ if (typeof window !== 'undefined') {
     const settingsOverlay = document.getElementById('settingsOverlay');
     if (settingsOverlay && settingsOverlay.classList.contains('active')) { backSettingsRoute(); return 'handled'; }
 
+    if (goBack()) return 'handled';
+
     // 4) Program detail / builder stack → back to library
     const detailScreen = document.getElementById('programDetailScreen');
     const builder      = document.getElementById('builderViewContainer');
     if ([detailScreen, builder].some(el => el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none')) {
       try { returnToLibrary(); } catch (_) {}
       switchProgramMode('library');
-      if (_coachingReturn) restoreCoachingReturn();
       return 'handled';
     }
 
@@ -2913,6 +2994,7 @@ function initOfflineIndicator() {
 async function bootstrapApp() {
   try {
     paintIcons(document);                     // fill [data-icon] chrome (nav + hub) with the SVG set
+    initNavigationHistory();
     initModalStack(document);
     // LG2: one app-lifetime tracker for the real visible height and one
     // delegated focus handler, so sheets and every numeric field clear the
@@ -2952,8 +3034,13 @@ async function bootstrapApp() {
 
     verifyWeekStorageSchema(appState.currentWeek);
     setCockpitActiveDay(currentDay);
-    switchGlobalAppTab(currentTab);
-    applySettingsRouteFromHash();
+    switchGlobalAppTab(currentTab, { deferHydration: bootingIntoSettings });
+    if (bootingIntoSettings) {
+      // Paint a directly loaded Settings route before the first Home render
+      // can open a milestone. The normal Home lifecycle starts on return.
+      initializeSettingsDeepLink(hydrateCurrentView);
+      bootingIntoSettings = false;
+    }
     checkActiveTimerOnLoad(activeWorkoutTimerKey());
     window._hybridGetProgram = () => getProgramById(appState.activeProgramId);
     applySettingsOnBoot(appState);
