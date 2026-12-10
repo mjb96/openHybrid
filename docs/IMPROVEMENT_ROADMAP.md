@@ -216,10 +216,13 @@ follow-up `d2e4b12`; ownership corrections `f87635b`/`273a8954`/`a096ad2`.
   and APK1 remain **NOT RUN**; History top-bar wrap remains V11. No signed build,
   tag or release.
 
-### W4b in review — Input and Settings polish · 11 December 2026
+### W4b delivery — Input and Settings polish · 11 December 2026
 
-[W4b](screenshots/w4b-input-settings/README.md) is implemented on
-`codex/w4b-input-settings` from main `9581b0`; the PR is **OPEN and not merged**.
+[W4b](screenshots/w4b-input-settings/README.md) merged as
+`305b1bee5c201a901c1f7a38776e1113a5be6c54` (PR
+[#511](https://github.com/mjb96/openHybrid/pull/511)) from approved head
+`f03e282663ca5a84e3e8c5170b6032d06fdc1f96`; the merged tree
+`190a24528e44bed1fd04238470d3c16ba95749b0` matches.
 
 - Exercise picker at 320/200%: filters stack, names wrap, footer/custom-add stay
   in the sheet, star/info stay 44×44; search/filter/selection/detail behavior
@@ -234,9 +237,22 @@ follow-up `d2e4b12`; ownership corrections `f87635b`/`273a8954`/`a096ad2`.
   `touch-target`, `core-ergonomics`, `contrast-audit` (0 P0/P1/P2 in all modes)
   and theme guard. Pace-unit contrast 5.98:1 Light / 7.21:1 dark. Gallery:
   [W4b input and settings](screenshots/w4b-input-settings/README.md).
+- Closeout: exact-head Required verification [48636160842](https://github.com/mjb96/openHybrid/actions/runs/48636160842)
+  passed; post-merge security [48649138662](https://github.com/mjb96/openHybrid/actions/runs/48649138662)
+  passed; production serves `sw.js` cache `openhybrid-v122-h05a49f9795b3` and
+  matching affected bytes; staged root 412 files.
 - Residual: physical Android folder/export, restore/reload, mirror witness, G5
   and APK1 remain **NOT RUN**; History top-bar wrap remains V11. No signed build,
   tag or release.
+
+### Usability sprint W1–W4b — completed 11 December 2026
+
+W1–W4b are **completed** and merged: W1 `b5be142`, W2 `dc331ad`, W3 `85525d5`,
+W4a `9581b067`, W4b `305b1bee`. The final code baseline is `305b1bee`; the
+documentation closeout follows on main. No W5, further usability audit or
+additional implementation is authorised in this sprint. Cycle 3 may resume from
+the final baseline. All physical Android / G5 / APK1 gates remain **NOT RUN**;
+no signed build, tag or release.
 
 ### Training intelligence design and handoff
 
