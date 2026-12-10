@@ -405,6 +405,7 @@ function renderStrengthHeatmap(data) {
 // ---- Main Export (V2: Overview | Stats, headline number + spark) --------
 let _strengthTab = 'overview';
 export function setStrengthTab(tab) { _strengthTab = tab === 'stats' ? 'stats' : 'overview'; }
+export function getStrengthTab() { return _strengthTab; }
 
 // The single top lift by estimated 1RM, or null.
 function _topLift(dynamicStats) {

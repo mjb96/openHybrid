@@ -1,17 +1,18 @@
 // ==========================================
 // PERFORMANCE MATRIX — analytics.js (orchestrator)
 // ==========================================
+import { navigationOrigin } from './navigation/history.js';
 import { getProgramById, saveStateToLocalStorage } from './state.js';
 import { isCompletedSet, setVolume } from './set-utils.js';
 import { todayKey } from './dates.js';
 import { parsePaceSeconds, parseThresholdPace, parseThresholdPaceForUnit } from './analytics/utils.js';
-import { renderStrengthAnalytics, setStrengthTab } from './analytics/views/view-strength.js';
-import { renderRunningAnalytics, setRunningTab } from './analytics/views/view-running.js';
-import { renderRecoveryLoad, setRecoveryTab } from './analytics/views/view-recovery.js';
+import { renderStrengthAnalytics, setStrengthTab, getStrengthTab } from './analytics/views/view-strength.js';
+import { renderRunningAnalytics, setRunningTab, getRunningTab } from './analytics/views/view-running.js';
+import { renderRecoveryLoad, setRecoveryTab, getRecoveryTab } from './analytics/views/view-recovery.js';
 import { renderBodyWeightAnalytics, setBodyweightRange } from './analytics/views/view-bodyweight.js';
 import { renderMuscleLoad } from './analytics/views/view-muscle-load.js';
 import { renderSetEffort } from './analytics/views/view-set-effort.js';
-import { initWeekNav, updateWeekNavDisplay, resetWeekNav, getSelectedWeekStart } from './analytics/week-nav.js';
+import { initWeekNav, updateWeekNavDisplay, resetWeekNav, getSelectedWeekStart, getCalendarWeekOffset, restoreCalendarWeekOffset } from './analytics/week-nav.js';
 import { renderFastingAnalytics } from './analytics/views/view-fasting.js';
 import { computeDashboardModel } from './home/dashboard-model.js';
 import { computeHybridScore } from './brain/hybrid-score/hybrid-score.js';
@@ -24,7 +25,7 @@ import { runDaySummary, runSessionsForDay } from './state/run-sessions.js';
 import { analyticsBackDestination } from './analytics/navigation.js';
 import { estimatedE1rmForSet } from './strength/e1rm.js';
 import { resolveExercise } from './exercises/catalog.js';
-import { renderStrengthVolume, setStrengthVolumeTab } from './analytics/views/view-strength-volume.js';
+import { renderStrengthVolume, setStrengthVolumeTab, getStrengthVolumeTab } from './analytics/views/view-strength-volume.js';
 import {
   exerciseRangeForProgress,
   renderExerciseDetail,
@@ -91,6 +92,36 @@ export function shareScoreCard() {
   shareHybridScoreCard(result, st, { showToast });
 }
 
+export function analyticsContext() { return _analyticsContext; }
+
+// Capture only the controls this owner already maintains. Rebuild screens
+// from live training records when returning.
+export function captureAnalyticsPosition() {
+  const position = [
+    _analyticsContext, _analyticsOrigin, _analyticsEntity, _analyticsParentContext,
+    _analyticsParentOrigin, _analyticsGrandparentContext, _analyticsBandOrigin,
+    _progressRangeId, _progressFocus, _progressGrouping, _progressMuscle,
+    _measuresMode, _measuresSite, _measuresRange,
+  ];
+  const week = getCalendarWeekOffset();
+  const tabs = [getReviewTab(), getStrengthTab(), getRunningTab(), getRecoveryTab(), getStrengthVolumeTab()];
+  return () => {
+    [
+      _analyticsContext, _analyticsOrigin, _analyticsEntity, _analyticsParentContext,
+      _analyticsParentOrigin, _analyticsGrandparentContext, _analyticsBandOrigin,
+      _progressRangeId, _progressFocus, _progressGrouping, _progressMuscle,
+      _measuresMode, _measuresSite, _measuresRange,
+    ] = position;
+    _pendingBandReturn = null;
+    restoreCalendarWeekOffset(week);
+    setReviewTab(tabs[0]);
+    setStrengthTab(tabs[1]);
+    setRunningTab(tabs[2]);
+    setRecoveryTab(tabs[3]);
+    setStrengthVolumeTab(tabs[4]);
+  };
+}
+
 export function setAnalyticsContext(ctx, options = {}) {
   const previousOrigin = _analyticsOrigin;
   const previousParentContext = _analyticsParentContext;
@@ -117,6 +148,17 @@ export function setAnalyticsContext(ctx, options = {}) {
     _analyticsParentOrigin = _analyticsOrigin;
     _analyticsGrandparentContext = null;
   }
+  if (['monthly-report', 'weekly-summary'].includes(ctx)) setReviewTab('month');
+  if (ctx === 'year-review') setReviewTab('year');
+  if (['weekly-review', 'progress', 'streak', 'goal-progress'].includes(ctx)) setReviewTab('week');
+  if (ctx === 'strength') setStrengthTab('overview');
+  if (ctx === 'strength_pr') setStrengthTab('stats');
+  if (ctx === 'running') setRunningTab('overview');
+  if (['run-crossref', 'vdot', 'avg-pace'].includes(ctx)) setRunningTab('stats');
+  if (ctx === 'recovery') setRecoveryTab('overview');
+  if (['recovery-score', 'training-status', 'load-focus', 'stress-balance'].includes(ctx)) setRecoveryTab('stats');
+  if (ctx === 'weekly-volume') setStrengthVolumeTab('week');
+  if (['strength-volume-trends', 'gym-performance'].includes(ctx)) setStrengthVolumeTab('trends');
   if (!options.preserveWeek) resetWeekNav();
 }
 
@@ -932,7 +974,8 @@ export function renderAnalytics() {
     } else {
       backBtn.style.display = '';
       backBtn.setAttribute('data-action', destination.action);
-      backBtn.textContent = destination.label;
+      const originLabel = navigationOrigin('analytics');
+      backBtn.textContent = originLabel ? `← Back to ${originLabel}` : destination.label;
       if (destination.context) backBtn.setAttribute('data-context', destination.context);
       else backBtn.removeAttribute('data-context');
       if (destination.parentContext) backBtn.setAttribute('data-parent-context', destination.parentContext);
@@ -999,7 +1042,6 @@ export function renderAnalytics() {
     // PG4: one Review surface with the SAME three periods as the hub row.
     // Each legacy context opens the tab it actually names.
     case 'weekly-review':
-      setReviewTab('week');
       document.getElementById('analytics-weekly-review').classList.add('active');
       // Week is the only period that follows the shared navigator, so the tab
       // bar reports back rather than leaving a stale control.
@@ -1007,12 +1049,10 @@ export function renderAnalytics() {
       break;
     case 'monthly-report':
     case 'weekly-summary':
-      setReviewTab('month');
       document.getElementById('analytics-weekly-review').classList.add('active');
       renderReview(analyticsData(), _getState, _getDays, onReviewTabChange);
       break;
     case 'year-review':
-      setReviewTab('year');
       document.getElementById('analytics-weekly-review').classList.add('active');
       renderReview(analyticsData(), _getState, _getDays, onReviewTabChange);
       break;
@@ -1032,19 +1072,16 @@ export function renderAnalytics() {
       break;
     }
     case 'strength':
-      setStrengthTab('overview');
       document.getElementById('analytics-strength').classList.add('active');
       renderStrengthAnalytics(analyticsData(), _getState, _getDays, { rangeId: _progressRangeId });
       break;
     case 'strength_pr':
-      setStrengthTab('stats');
       document.getElementById('analytics-strength').classList.add('active');
       renderStrengthAnalytics(analyticsData(), _getState, _getDays, { rangeId: _progressRangeId });
       break;
     // Phase 3B: one Strength Volume destination. The legacy contexts choose
     // the opening tab so every existing entry point still lands correctly.
     case 'weekly-volume':
-      setStrengthVolumeTab('week');
       document.getElementById('analytics-strength-volume').classList.add('active');
       renderStrengthVolume(_getState());
       break;
@@ -1055,12 +1092,10 @@ export function renderAnalytics() {
       renderStrengthVolume(_getState());
       break;
     case 'strength-volume-trends':
-      setStrengthVolumeTab('trends');
       document.getElementById('analytics-strength-volume').classList.add('active');
       renderStrengthVolume(_getState());
       break;
     case 'gym-performance':
-      setStrengthVolumeTab('trends');
       document.getElementById('analytics-strength-volume').classList.add('active');
       renderStrengthVolume(_getState());
       break;
@@ -1096,7 +1131,6 @@ export function renderAnalytics() {
       renderStrengthMetricDetail(_getState(), _analyticsEntity || {});
       break;
     case 'running':
-      setRunningTab('overview');
       document.getElementById('analytics-running').classList.add('active');
       renderRunningAnalytics(analyticsData(), _getState, _getDays);
       break;
@@ -1108,7 +1142,6 @@ export function renderAnalytics() {
     // stress-balance collapse into ONE Recovery & Load screen — "three names for
     // one concept" (§4). Readiness is the Overview hero; the rest is in Stats.
     case 'recovery':
-      setRecoveryTab('overview');
       document.getElementById('analytics-recovery').classList.add('active');
       renderRecoveryLoad(analyticsData(), _getState, _getDays);
       break;
@@ -1116,7 +1149,6 @@ export function renderAnalytics() {
     case 'training-status':
     case 'load-focus':
     case 'stress-balance':
-      setRecoveryTab('stats');
       document.getElementById('analytics-recovery').classList.add('active');
       renderRecoveryLoad(analyticsData(), _getState, _getDays);
       break;
@@ -1161,7 +1193,6 @@ export function renderAnalytics() {
     case 'progress':
     case 'streak':
     case 'goal-progress':
-      setReviewTab('week');
       document.getElementById('analytics-weekly-review').classList.add('active');
       renderReview(analyticsData(), _getState, _getDays, onReviewTabChange);
       break;
@@ -1170,7 +1201,6 @@ export function renderAnalytics() {
     case 'run-crossref':
     case 'vdot':
     case 'avg-pace':
-      setRunningTab('stats');
       document.getElementById('analytics-running').classList.add('active');
       renderRunningAnalytics(analyticsData(), _getState, _getDays);
       break;

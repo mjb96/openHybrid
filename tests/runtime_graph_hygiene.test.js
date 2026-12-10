@@ -8,7 +8,6 @@ import { reachableModules, ROOT } from '../scripts/module-graph.mjs';
 // They are executable verification/build metadata, not unused UI code.
 const TOOLING_ONLY = {
   'js/analytics/metric-inventory.js': 'analytics contract tested by the metric-inventory tests',
-  'js/navigation/destinations.js': 'destination contract for the audit and unit tests',
   'js/navigation/tap-map.js': 'pure classifier for the audit and unit tests',
   'js/site.js': 'canonical metadata for icon generation and site-origin tests',
 };

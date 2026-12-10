@@ -745,6 +745,22 @@ function renderRunningPreview(phases) {
 
 export function currentPlanId() { return _currentProgramId; }
 
+export function capturePlanDetail() {
+  const screen = document.getElementById('programDetailScreen');
+  if (screen?.style.display !== 'block') return null;
+  const program = _currentProgramId;
+  const week = _scheduleWeek;
+  const openDays = new Set(_openDays);
+  return () => {
+    if (!getProgramById(program) && !getCatalogEntry(program)) return;
+    document.getElementById('programLibraryScreen').style.display = 'none';
+    screen.style.display = 'block';
+    _currentProgramId = program;
+    _openDays = new Set(openDays);
+    renderProgramDetail(program, _appState, { week });
+  };
+}
+
 export function closeProgramDetail() {
   // Decoupled from library.js (avoids a circular import); app.js owns the
   // library:return handler and calls returnToLibrary().

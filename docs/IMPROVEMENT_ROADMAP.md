@@ -16,6 +16,14 @@
 
 ## Current delivery view — 7 December 2026
 
+**V2 shell and exact return is in review.** This bounded candidate follows
+the accepted W1–W4b baseline `8514f657`. It introduces the Studio desktop rail,
+refines the mobile dock and connects exact contextual return to the existing
+route and modal owners. See the [real-app comparison](screenshots/v2-shell/README.md)
+and [Flash handoff](design/cycle-3/flash-next-ui.md). Delivery requires owner
+approval and green required CI on the exact head. V5a and V15 keep their
+existing dependencies.
+
 **Direction changed 3 December 2026: experience-first.** Feature expansion pauses
 while the active strength workout is brought to the standard of the best
 dedicated gym trackers. UX0/UX1/UX2 are integrated. Following owner selection
