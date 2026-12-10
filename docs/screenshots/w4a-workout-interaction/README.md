@@ -13,8 +13,14 @@ the cockpit switches to Tuesday but the 3:00 rest remains. Its next line says
 **After:** the same switch leaves no active dock, no next-set line and no
 persisted rest. Monday’s completed S1 remains stored; returning to Monday,
 navigating Home/Progress/Train or cancelling the picker keeps the rest. A
-confirmed week advance (same weekday, new `workoutSessionKey`) and a direct
-selected-day change also clear it.
+confirmed week advance (same weekday, new `workoutSessionKey`), a direct
+selected-day change, Quick Activity for another day and Today Summary for
+another day also clear it.
+
+Restored ownership is covered too: a keyed rest restores with no next-set line
+until a matching session is selected; a legacy snapshot with no key suppresses
+ambiguous context, survives a same-session reload/selection and is dismissed by
+a genuinely different explicit selection.
 
 ## Set-removal Undo placement
 
@@ -49,8 +55,12 @@ and its 6 s set-removal window is preserved.
 - rest preserved across Home/Progress/Train, picker cancel and reopening the
   same workout;
 - rest cleared on switching to a different workout, a direct selected-day
-  change and a confirmed same-weekday/new-week advance, with persisted rest and
-  next-set line cleared and the original completed sets retained;
+  change, Quick Activity, Today Summary and a confirmed same-weekday/new-week
+  advance, with persisted rest and next-set line cleared and the original
+  completed sets retained;
+- restored keyed rest has no premature next context; legacy ownership is
+  unknown, suppresses context, survives same-session selection and dismisses
+  on a different explicit selection;
 - shared Undo placement above the dock in active, paused and completed rest;
 - live re-measurement after the dock grows and after a viewport resize;
 - exact set restore, 44 px Undo, 6 s window and no horizontal overflow.

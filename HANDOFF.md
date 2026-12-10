@@ -182,16 +182,21 @@ different day/session/week/activation dismisses the dock, clears its next-set
 line and persisted end, and cancels the native mirror. Tabs, picker cancel and
 reopening the same workout preserve it; a confirmed week advance with the same
 weekday clears it. Starting an empty, backdated, copied or routine session also
-clears it. The set-removal Undo now uses the shared Studio Undo bar, measures
-clearance above the rest dock in active/paused/completed states, re-measures on
-`rest-dock:change`, window and visual-viewport resizes, keeps its 44 px Undo
-and exact restore action, and retains the 6 s window. No schema, timer-identity
-or Android contract change.
+clears it. A restored keyed rest shows no next-set context until its session is
+reconciled; a legacy snapshot with no key has unknown ownership, suppresses
+ambiguous next context, survives same-session reload/selection and is dismissed
+by a genuinely different explicit change. Quick Activity and Today Summary use
+the same reconciled selected-day path. The set-removal Undo now uses the shared
+Studio Undo bar, measures clearance above the rest dock in active/paused/
+completed states, re-measures on `rest-dock:change`, window and visual-viewport
+resizes, keeps its 44 px Undo and exact restore action, and retains the 6 s
+window. No schema, timer-identity or Android contract change.
 
 **Evidence.** `npm run verify` passed typecheck, precache, workflow/theme
 guards, **3,674** Node tests and smoke. Focused
 `rest-timer` (tabs, cancel, same workout, different workout, confirmed
-same-weekday/new-week advance, direct selected-day change, original sets
+same-weekday/new-week advance, direct selected-day change, restored keyed/
+legacy ownership, Quick Activity and Today Summary day paths, original sets
 preserved, active/paused/completed Undo placement, live dock/viewport
 re-measurement, 320/200%, set restore),
 `set-row`, `c2-observation`, `ux-active-workout`, `finish-review`,

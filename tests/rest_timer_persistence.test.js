@@ -62,7 +62,7 @@ const {
   triggerRestTimerEngine, toggleRestPause, isRestPaused, dismissRestTimer,
   adjustRestDuration, setRestTimerEnabled, setRestTiers, setRestOverrides,
   restoreRestTimer, clearRestTimerPersistence, REST_TIMER_STORAGE_KEY,
-  readRestSnapshot, restBelongsToSession,
+  readRestSnapshot, restBelongsToSession, restHasKnownSession,
 } = await import('../js/timers.js');
 const { restPillModel } = await import('../js/home/rest-pill.js');
 
@@ -199,9 +199,10 @@ test('rest ownership follows the workoutSessionKey, not the weekday label', () =
   dismissRestTimer();
 });
 
-test('a legacy rest without a session key remains compatible', () => {
+test('a legacy rest has unknown ownership, not universal compatibility', () => {
   triggerRestTimerEngine('Back Squat', null, '');
-  assert.equal(restBelongsToSession('anything'), true);
+  assert.equal(restHasKnownSession(), false);
+  assert.equal(restBelongsToSession('anything'), false);
   dismissRestTimer();
 });
 

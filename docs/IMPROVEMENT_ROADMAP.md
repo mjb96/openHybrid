@@ -190,13 +190,18 @@ merged**, and owner approval must name the exact review head.
   next-set/persisted/native rest, and preserves the original workout’s logged
   sets and in-progress state. Tabs, picker cancel and reopening the same
   workout preserve it; a confirmed same-weekday/new-week advance clears it.
+  Restored keyed rests show no next context before reconciliation; legacy
+  snapshots have unknown ownership, suppress ambiguous context, preserve a
+  same-session reload/selection and dismiss on a genuinely different explicit
+  change. Quick Activity and Today Summary use the reconciled day path.
 - Set-removal Undo uses the shared Studio bar with measured rest clearance,
   44 px Undo, exact set restore and the 6 s window; it re-measures on
   `rest-dock:change`, window resize and visual-viewport resize. Active, paused,
   completed and 320/200% states are covered.
 - Evidence: `npm run verify` 3,674 Node tests; focused `rest-timer` (tabs,
   cancel, same/different workout, confirmed same-weekday/new-week advance,
-  direct selected-day change, preserved sets, Undo placement in all rest
+  direct selected-day change, restored keyed/legacy ownership, Quick Activity
+  and Today Summary day paths, preserved sets, Undo placement in all rest
   states, live dock/viewport re-measurement, 320/200%), `set-row`,
   `c2-observation`, `ux-active-workout`, `finish-review`, `touch-target`,
   `core-ergonomics`, `contrast-audit`, theme guard and `npm run verify`.

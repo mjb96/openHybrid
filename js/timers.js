@@ -545,8 +545,13 @@ export function isRestTimerActive() {
  * @param {string|null|undefined} sessionKey
  */
 export function restBelongsToSession(sessionKey) {
-  if (!_restSessionKey) return true;
+  if (!_restSessionKey) return false;
   return String(_restSessionKey) === String(sessionKey || '');
+}
+
+/** False for legacy snapshots whose workout identity was never recorded. */
+export function restHasKnownSession() {
+  return !!_restSessionKey;
 }
 
 export function adjustRestDuration(delta) {
@@ -684,6 +689,10 @@ export function restoreRestTimer() {
   _updateRestTimerDisplay(_restRemaining, _restTotalDuration);
   moveRestTimerToActiveExercise();
   _syncRestPauseUi();
+  // Never paint a saved next-set line before the app has selected a session and
+  // established that it belongs to the restored workout. The cockpit's normal
+  // render supplies it once reconciliation succeeds.
+  _restNextText = '';
   _paintRestNextSetContext();
   _persistRestTimer();
   _syncRestAlert();
