@@ -46,6 +46,7 @@ let _onOverridesChange = null; // persistence callback (app layer owns the save)
 let _restPaused = false;       // countdown deliberately held by the athlete
 let _restDockFrame = null;     // one layout correction per tick/resize
 let _restId = null;            // in-memory identity mirrored to the native alarm
+let _restNextText = '';        // presentation-only next-set line, owned by workout.js
 
 const _clampRest = (v, fallback) => {
   const n = parseInt(v, 10);
@@ -112,6 +113,29 @@ function _syncRestStatus() {
     : timerBar.classList.contains('rest-done') ? 'Rest complete'
       : _restPaused ? 'Paused' : 'Rest';
   if (label.textContent !== next) label.textContent = next;
+}
+
+/**
+ * The next-set line is presentation only. workout.js reads the row its own
+ * `refreshNextSetState` already marked and passes the already-rendered name,
+ * set label and values here; the timer never resolves a prescription.
+ * @param {string} text
+ */
+export function setRestNextSetContext(text) {
+  const next = String(text || '').trim();
+  if (next === _restNextText) return;
+  _restNextText = next;
+  _paintRestNextSetContext();
+}
+
+function _paintRestNextSetContext() {
+  const node = document.getElementById('restTimerNext');
+  if (!node) return;
+  node.textContent = _restNextText;
+  node.hidden = !_restNextText;
+  if (document.getElementById('cockpitTimerBar')?.classList.contains('active')) {
+    _scheduleRestDockLayout();
+  }
 }
 
 /**
@@ -358,7 +382,9 @@ function _startRestCountdown() {
       if (timerBar) {
         timerBar.classList.remove('rest-warning');
         timerBar.classList.add('rest-done');
-        _syncRestStatus();
+        // The completed state reuses the existing dismiss action: the old
+        // Pause control refused to pause 0:00 but still looked actionable.
+        _syncRestPauseUi();
         _scheduleRestDockLayout();
       }
       // A rest that finished while the athlete was on Home must not leave a
@@ -408,6 +434,10 @@ export function triggerRestTimerEngine(liftName, setRpe, setType, planRestSec = 
     timerBar.classList.add('active');
     timerBar.classList.remove('rest-warning', 'rest-done');
   }
+  // A new rest must never show the previous rest's target while the cockpit
+  // refreshes the next row. Clear first; workout.js supplies the new context.
+  _restNextText = '';
+  _paintRestNextSetContext();
 
   // A new set's rest always starts running — a pause held over from the last
   // set would silently stop this one from counting down at all.
@@ -433,6 +463,18 @@ function _syncRestPauseUi() {
   const timerBar = document.getElementById('cockpitTimerBar');
   timerBar?.classList.toggle('rest-paused', _restPaused);
   if (!button) return;
+  // At 0:00 the timer is complete, not pausable. Reuse the dock's existing
+  // dismiss action so the control still does exactly what its label says.
+  if (timerBar?.classList.contains('rest-done')) {
+    button.setAttribute('data-action', 'dismiss-rest');
+    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-label', 'Dismiss rest timer');
+    button.title = 'Dismiss rest timer';
+    button.textContent = '✓';
+    _syncRestStatus();
+    return;
+  }
+  button.setAttribute('data-action', 'rest-pause');
   button.setAttribute('aria-pressed', String(_restPaused));
   button.setAttribute('aria-label', _restPaused ? 'Resume rest timer' : 'Pause rest timer');
   button.title = _restPaused ? 'Resume rest timer' : 'Pause rest timer';
@@ -481,6 +523,8 @@ export function adjustRestDuration(delta) {
   _restDuration = newTotal;
   _restRemaining = Math.min(newTotal, Math.max(0, _restRemaining + delta));
   _updateRestTimerDisplay(_restRemaining, _restTotalDuration);
+  // Adding time to a completed rest revives it; restore the pause action.
+  _syncRestPauseUi();
   if (restTimerInt !== null) _startRestCountdown();
   _persistRestTimer();
   _syncRestAlert();
@@ -519,6 +563,8 @@ export function dismissRestTimer() {
     clockDisplay.textContent = m + ':' + s;
   }
   if (progressFill) progressFill.style.width = '100%';
+  _restNextText = '';
+  _paintRestNextSetContext();
   _syncRestPauseUi();
   _syncRestDockClearance();
 }

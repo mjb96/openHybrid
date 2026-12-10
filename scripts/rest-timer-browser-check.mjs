@@ -75,8 +75,18 @@ const readTimer = (page) => page.evaluate(() => {
     clock: document.getElementById('cockpitTimerClock')?.textContent?.trim() || '',
     status: document.getElementById('restTimerStatus')?.textContent?.trim() || '',
     label: btn?.textContent?.trim() || '',
+    action: btn?.getAttribute('data-action') || '',
     ariaLabel: btn?.getAttribute('aria-label') || '',
     pressed: btn?.getAttribute('aria-pressed') || '',
+    next: document.getElementById('restTimerNext')?.textContent?.trim() || '',
+    nextHidden: !!document.getElementById('restTimerNext')?.hidden,
+    skipVisible: (() => {
+      const skip = bar?.querySelector('.rest-skip-btn');
+      return !!skip && skip.getBoundingClientRect().height > 0;
+    })(),
+    fillWidth: Math.round(document.getElementById('restProgressFill')?.getBoundingClientRect().width || 0),
+    fillStyle: document.getElementById('restProgressFill')?.style.width || '',
+    docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     // The pill is GLOBAL: it floats above the bottom nav so it survives the
     // active card collapsing (which is exactly when the athlete waits for it).
     insideCard: !!bar?.closest('.cockpit-exercise'),
@@ -142,6 +152,9 @@ try {
   for (const [width, theme] of [[320, 'dark'], [390, 'light'], [412, 'dark']]) {
     const tag = `${width}px/${theme}`;
     const context = await createBrowserContext(browser, { viewport: { width, height: 900 }, timezoneId: TZ, colorScheme: theme });
+    // This fixture seeds on every navigation; the timer's own reload contract
+    // is separate from the workout fixture. The next-set assertion below reads
+    // the row the reloaded DOM actually marks, so it cannot accept a stale one.
     await context.addInitScript(([k, v]) => localStorage.setItem(k, v), ['hybrid_engine_v2_state', JSON.stringify(fixture(theme))]);
     const page = await context.newPage();
     const errors = [];
@@ -228,6 +241,41 @@ try {
     if (t.gapToNav !== 8) fail(`${tag}: dock sits ${t.gapToNav}px above the nav, expected 8px`);
     if (!t.viewOpen) fail(`${tag}: the workout scroller did not reserve the rest dock`);
     if (t.reserved < 77) fail(`${tag}: reserved dock clearance is ${t.reserved}px, too small for the dock`);
+    if (t.docOverflow !== 0) fail(`${tag}: the running rest bar overflows the page by ${t.docOverflow}px`);
+
+    // ---- the dock names the row the cockpit already marks next -------------
+    const nextSet = await page.evaluate(() => {
+      const card = document.querySelector('.cockpit-exercise:not(.collapsed)');
+      const row = card?.querySelector('.cockpit-set-row.is-next');
+      return {
+        exercise: card?.querySelector('.cockpit-ex-name')?.textContent?.trim() || '',
+        label: row?.querySelector('.set-num-lbl')?.textContent?.trim() || '',
+        weight: row?.querySelector('.input-weight-node')?.value?.trim() || '',
+        reps: row?.querySelector('.input-reps-node')?.value?.trim() || '',
+      };
+    });
+    console.log(`${tag} next-context:`, JSON.stringify(nextSet));
+    if (t.nextHidden) fail(`${tag}: the next-set line is hidden during a rest`);
+    if (!/^Next: /.test(t.next)) fail(`${tag}: the rest bar does not name the next set (${t.next})`);
+    if (!t.next.includes(nextSet.exercise)) fail(`${tag}: next-set line omits the exercise (${t.next})`);
+    if (!t.next.includes(nextSet.label)) fail(`${tag}: next-set line omits the set label (${t.next})`);
+    if (nextSet.weight && !t.next.includes(nextSet.weight)) fail(`${tag}: next-set line omits the existing weight (${t.next})`);
+    if (nextSet.reps && !t.next.includes(nextSet.reps)) fail(`${tag}: next-set line omits the existing reps (${t.next})`);
+
+    // Editing the next row must refresh the dock, not leave a stale target.
+    await page.evaluate(() => {
+      const row = document.querySelector('.cockpit-exercise:not(.collapsed) .cockpit-set-row.is-next');
+      const weight = row?.querySelector('.input-weight-node');
+      const reps = row?.querySelector('.input-reps-node');
+      if (weight) { weight.value = '62.5'; weight.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (reps) { reps.value = '6'; reps.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+    await page.waitForTimeout(250);
+    const editedContext = await readTimer(page);
+    console.log(`${tag} next-context edited:`, editedContext.next);
+    if (!editedContext.next.includes('62.5 kg') || !editedContext.next.includes('× 6')) {
+      fail(`${tag}: editing the next row did not refresh the rest context (${editedContext.next})`);
+    }
 
     if (await warmupVisible()) fail(`${tag}: + Warmup still offered at equal prominence after a working set was logged`);
     if (!await dropVisible()) fail(`${tag}: + Drop missing after a working set was logged`);
@@ -251,6 +299,10 @@ try {
     // so the toast must still clear it.
     const zoomStyle = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     await page.waitForTimeout(250);
+    const zoomed = await readTimer(page);
+    console.log(`${tag} 200%:`, JSON.stringify({ next: zoomed.next, overflow: zoomed.docOverflow, reserved: zoomed.reserved }));
+    if (zoomed.docOverflow !== 0) fail(`${tag}: 200% rest bar overflow is ${zoomed.docOverflow}px`);
+    if (zoomed.nextHidden || !/^Next: /.test(zoomed.next)) fail(`${tag}: 200% rest bar lost the next-set context`);
     await showProbeToast(page, 'A long rest-timer overlap probe at two hundred percent text');
     await assertToastClear(page, tag, '200%');
     await zoomStyle.evaluate((el) => el.remove());
@@ -282,9 +334,21 @@ try {
     const snapshot = await page.evaluate((key) => {
       try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
     }, 'hybrid_restTimer_v1');
-    console.log(`${tag} reload:`, JSON.stringify({ beforeReload, after: restored.clock, paused: restored.paused, reloadSeconds, endsIn: snapshot?.endsAt ? Math.round((snapshot.endsAt - restoredAt) / 1000) : null }));
+    console.log(`${tag} reload:`, JSON.stringify({ beforeReload, after: restored.clock, paused: restored.paused, reloadSeconds, next: restored.next, endsIn: snapshot?.endsAt ? Math.round((snapshot.endsAt - restoredAt) / 1000) : null }));
     if (!restored.active) fail(`${tag}: reloading lost the running rest timer`);
     if (restored.paused) fail(`${tag}: the restored rest came back paused`);
+    const restoredNextSet = await page.evaluate(() => {
+      const card = document.querySelector('.cockpit-exercise:not(.collapsed)');
+      const row = card?.querySelector('.cockpit-set-row.is-next');
+      return {
+        exercise: card?.querySelector('.cockpit-ex-name')?.textContent?.trim() || '',
+        label: row?.querySelector('.set-num-lbl')?.textContent?.trim() || '',
+      };
+    });
+    if (restored.nextHidden || !restored.next.includes(restoredNextSet.exercise)
+      || !restored.next.includes(restoredNextSet.label)) {
+      fail(`${tag}: the restored rest lost its next-set context (${restored.next})`);
+    }
     const clockSeconds = (clock) => {
       const [m, sec] = String(clock).split(':').map((n) => parseInt(n, 10) || 0);
       return (m * 60) + sec;
@@ -313,6 +377,7 @@ try {
     if (t.pressed !== 'true') fail(`${tag}: paused but aria-pressed is "${t.pressed}"`);
     if (!/resume/i.test(t.ariaLabel)) fail(`${tag}: paused but the control still says "${t.ariaLabel}"`);
     if (t.status !== 'Paused') fail(`${tag}: paused status is "${t.status}"`);
+    if (t.nextHidden || !/^Next: /.test(t.next)) fail(`${tag}: pausing lost the next-set context`);
 
     const held = t.clock;
     await page.waitForTimeout(1800);
@@ -338,11 +403,13 @@ try {
     const afterNew = t.clock;
     await page.waitForTimeout(1600);
     const movedOn = (await readTimer(page)).clock;
-    console.log(`${tag} next-set:`, JSON.stringify({ paused: t.paused, afterNew, movedOn }));
+    console.log(`${tag} next-set:`, JSON.stringify({ paused: t.paused, afterNew, movedOn, next: t.next }));
     if (t.paused) fail(`${tag}: the next set's rest started already paused`);
     if (movedOn === afterNew) fail(`${tag}: the next set's rest never counted down (stuck at ${afterNew})`);
+    if (t.next === editedContext.next) fail(`${tag}: the next-set context did not move after ticking the set (${t.next})`);
+    if (!/^Next: |^Final set/.test(t.next)) fail(`${tag}: the next-set context lost its owner after a tick (${t.next})`);
 
-    // ---- expiry shows 0:00 / Rest complete, and Skip clears it --------------
+    // ---- expiry shows 0:00 / Rest complete, and the completion action clears it
     // Drive the live countdown to zero through its own controls rather than
     // waiting three minutes. The state machine must keep the dock visible with
     // a completed label, then remove both the dock and its reserved space.
@@ -353,18 +420,30 @@ try {
     });
     await page.waitForTimeout(500);
     t = await readTimer(page);
-    console.log(`${tag} expiry:`, JSON.stringify({ clock: t.clock, status: t.status, done: t.done, active: t.active }));
+    console.log(`${tag} expiry:`, JSON.stringify({
+      clock: t.clock, status: t.status, done: t.done, active: t.active,
+      action: t.action, ariaLabel: t.ariaLabel, fillStyle: t.fillStyle,
+      fillWidth: t.fillWidth, skipVisible: t.skipVisible, next: t.next,
+    }));
     if (!t.active) fail(`${tag}: the dock disappeared at expiry instead of showing completion`);
     if (!t.done) fail(`${tag}: the dock did not enter its completed state`);
     if (t.clock !== '0:00') fail(`${tag}: expiry clock is "${t.clock}", expected 0:00`);
     if (t.status !== 'Rest complete') fail(`${tag}: expiry status is "${t.status}"`);
-    await page.click('[data-action="dismiss-rest"]');
+    if (t.action !== 'dismiss-rest') fail(`${tag}: the completed control still performs "${t.action}", not dismiss`);
+    if (!/dismiss/i.test(t.ariaLabel)) fail(`${tag}: the completed control is labelled "${t.ariaLabel}"`);
+    if (t.label !== '✓') fail(`${tag}: the completed control shows "${t.label}", not a done glyph`);
+    if (t.skipVisible) fail(`${tag}: the completed dock still offers Skip as a second dismiss action`);
+    if (t.fillStyle !== '0%' || t.fillWidth > 1) {
+      fail(`${tag}: the completed progress fill agrees with ${t.clock} but reads ${t.fillStyle} / ${t.fillWidth}px`);
+    }
+    await page.click('#restPauseBtn');
     await page.waitForTimeout(250);
     t = await readTimer(page);
-    if (t.active) fail(`${tag}: Skip did not dismiss the completed rest`);
+    if (t.active) fail(`${tag}: the completed Done action did not dismiss the rest`);
     if (t.paused) fail(`${tag}: dismissed but still flagged paused`);
     if (t.status !== 'Rest') fail(`${tag}: hidden dock status is "${t.status}"`);
-    if (t.viewOpen) fail(`${tag}: Skip left the workout dock clearance behind`);
+    if (!t.nextHidden) fail(`${tag}: dismissed rest kept its next-set line visible`);
+    if (t.viewOpen) fail(`${tag}: Done left the workout dock clearance behind`);
 
     // ---- + Drop seeds a lighter drop row -----------------------------------
     // The shortcut belongs to the set it follows: it must not appear before
@@ -473,6 +552,9 @@ try {
       console.log(`${tag} group-rest:`, JSON.stringify(groupTimer));
       if (!groupTimer.active) fail(`${tag}: ticking the circuit's second member did not start the group rest`);
       else {
+        if (groupTimer.nextHidden || !/^Next: /i.test(groupTimer.next)) {
+          fail(`${tag}: the group rest lost the next-set context (${groupTimer.next})`);
+        }
         await showProbeToast(page, 'Group rest overlap probe');
         await assertToastClear(page, tag, 'group rest');
         await page.click('[data-action="dismiss-rest"]');
@@ -483,6 +565,40 @@ try {
     if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) {
       fail(`${tag}: page-level horizontal overflow`);
     }
+    if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // ---- the last set has no stale next target -----------------------------
+  {
+    const tag = 'final-set/390px/light';
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, timezoneId: TZ, colorScheme: 'light' });
+    await context.addInitScript(([k, v]) => localStorage.setItem(k, v), ['hybrid_engine_v2_state', JSON.stringify(fixture('light'))]);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await enterCockpit(page);
+    // Fill and tick every remaining row through the real completion path. The
+    // final tick must not point the dock back at an already-completed set.
+    await page.evaluate(() => {
+      document.querySelectorAll('.cockpit-set-row').forEach((row) => {
+        if (row.querySelector('.gym-check')?.checked) return;
+        const weight = row.querySelector('.input-weight-node');
+        const reps = row.querySelector('.input-reps-node');
+        if (weight) { weight.value = '60'; weight.dispatchEvent(new Event('input', { bubbles: true })); }
+        if (reps) { reps.value = '8'; reps.dispatchEvent(new Event('input', { bubbles: true })); }
+        row.querySelector('.gym-check')?.click();
+      });
+    });
+    await page.waitForTimeout(800);
+    const finalTimer = await readTimer(page);
+    console.log('final-set:', JSON.stringify({ active: finalTimer.active, done: finalTimer.done, next: finalTimer.next }));
+    if (!finalTimer.active) fail(`${tag}: the last set did not start a rest`);
+    if (finalTimer.next !== 'Final set — finish when ready') {
+      fail(`${tag}: the last set shows a stale next target (${finalTimer.next})`);
+    }
+    if (finalTimer.docOverflow !== 0) fail(`${tag}: the final rest bar overflows the page by ${finalTimer.docOverflow}px`);
     if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
     await context.close();
   }

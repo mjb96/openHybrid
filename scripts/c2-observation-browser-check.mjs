@@ -190,6 +190,19 @@ try {
         { date: '2026-11-17', weight: 86.1 },
       ],
     }));
+    const initialToast = await page.evaluate(() => {
+      const toast = document.getElementById('sysToast');
+      return {
+        text: (toast?.textContent || '').trim(),
+        role: toast?.getAttribute('role') || '',
+        live: toast?.getAttribute('aria-live') || '',
+        opacity: toast ? getComputedStyle(toast).opacity : '',
+      };
+    });
+    ok(initialToast.text === '', 'the toast starts empty, with no false saved announcement');
+    ok(initialToast.role === 'alert' && initialToast.live === 'assertive',
+      'the toast remains the assertive live region used by actual events');
+    ok(initialToast.opacity === '0', 'the empty toast stays visually hidden');
     await openWeighIn(page);
     const opened = await page.evaluate(() => ({
       weight: document.getElementById('bwSheetWeight')?.value || '',

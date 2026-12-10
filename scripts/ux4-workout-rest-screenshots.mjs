@@ -22,7 +22,10 @@ import {
   SYNTHETIC_TIMEZONE,
 } from './lib/synthetic-athlete.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const rootArg = process.argv.find((arg) => arg.startsWith('--root='));
+const ROOT = rootArg
+  ? path.resolve(rootArg.slice('--root='.length))
+  : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outArg = process.argv.find((arg) => arg.startsWith('--out='));
 const OUT = outArg ? outArg.slice('--out='.length) : path.join(ROOT, 'docs/screenshots/ux4-workout-rest');
 const prefixArg = process.argv.find((arg) => arg.startsWith('--prefix='));
@@ -136,6 +139,10 @@ async function capture({ name, width, height = 844, theme, zoom = false, pause =
         gapToNav: bar && nav ? Math.round(nav.getBoundingClientRect().top - bar.getBoundingClientRect().bottom) : null,
         status: document.getElementById('restTimerStatus')?.textContent?.trim() || '',
         clock: document.getElementById('cockpitTimerClock')?.textContent?.trim() || '',
+        next: document.getElementById('restTimerNext')?.textContent?.trim() || '',
+        nextHidden: !!document.getElementById('restTimerNext')?.hidden,
+        action: document.getElementById('restPauseBtn')?.getAttribute('data-action') || '',
+        fillStyle: document.getElementById('restProgressFill')?.style.width || '',
         focusedRow: document.activeElement?.closest?.('.cockpit-set-row')?.getAttribute('data-set-index') ?? '',
         focusedClass: document.activeElement?.className || '',
         controls,

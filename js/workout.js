@@ -25,13 +25,14 @@ import { effectiveSetMode } from './workout/set-shape.js';
 import { perSideRepsLabel } from './workout/load-basis.js';
 import { handleSetSheetAction, openSetSheet } from './workout/set-sheet.js';
 import { handlePlateSheetAction } from './workout/plate-sheet.js';
-import { triggerRestTimerEngine, adjustRestDuration, moveRestTimerToActiveExercise, dismissRestTimer, stopAndResetWorkoutTimer, getWorkoutElapsedSeconds, startWorkoutTimer, bindWorkoutTimerSession, getRestTiers } from './timers.js';
+import { triggerRestTimerEngine, adjustRestDuration, moveRestTimerToActiveExercise, dismissRestTimer, stopAndResetWorkoutTimer, getWorkoutElapsedSeconds, startWorkoutTimer, bindWorkoutTimerSession, getRestTiers, setRestNextSetContext } from './timers.js';
 import { mountExerciseDragAndDropSystems } from './dragdrop.js';
 import { showToast, saveNewCustomExerciseToLibrary } from './state.js';
 import { escapeHtml, plural } from './util.js';
 import { buildEmptyWorkoutCard, buildSetRow, buildExerciseCard } from './templates.js';
 import { buildSessionOutline, outlineSummaryLine, shortExerciseName } from './workout/session-outline.js';
 import { buildExerciseFocus, suggestionRowPolicy } from './workout/exercise-focus.js';
+import { finalRestNextSetContext, formatRestNextSetContext } from './workout/rest-context.js';
 import { explainTarget } from './workout/target-why.js';
 import { plannedSetsForLift } from './workout/set-plan.js';
 import { addWarmupRamp, rampSetsFor } from './workout/warmup-ramp.js';
@@ -223,6 +224,8 @@ function _inheritedSetFromSession(exCard, parentRow) {
   return pickInheritedSet(sets, idx);
 }
 
+let _restContextInputBound = false;
+
 export function initWorkout(getStateFn, getSelectedDayFn, getDaysFn, saveStateFn, switchTabFn, scheduleSaveFn) {
   // The accessors live in js/workout/context.js so modules split out of this
   // file can read them without importing this file back. See that module for
@@ -235,6 +238,16 @@ export function initWorkout(getStateFn, getSelectedDayFn, getDaysFn, saveStateFn
   // the accordion's own single-open rule, so it is registered here instead of
   // letting the picker add/remove `collapsed` classes itself.
   setExerciseFocuser(jumpToExercise);
+  // Typing a new target must refresh the rest dock as it changes, not only on
+  // blur. Presentation only; the row remains the owner of the value.
+  const container = document.getElementById('cockpitExercisesContainer');
+  if (container && !_restContextInputBound) {
+    _restContextInputBound = true;
+    container.addEventListener('input', (event) => {
+      const target = /** @type {Element|null} */ (event.target);
+      if (target?.matches?.('.input-weight-node, .input-set-value-node')) syncRestNextSetContext();
+    });
+  }
 }
 
 export function activeWorkoutTimerKey() {
@@ -1612,6 +1625,7 @@ export function logAllAtTarget(liftName) {
         appState, wk, selectedDay, liftName, lastRestIndex, stored,
         stored.type || '', planRest, setRpe,
       );
+      syncRestNextSetContext();
     }
     if (_getState?.()?.settings?.haptics !== false) hapticSuccess();
     showToast(rejected
@@ -1671,6 +1685,7 @@ export function applySuggestedLoad(liftName) {
     // The ONE draft writer: this persists the accepted values immediately, so a
     // reload before the first tick restores them. It never marks a set complete.
     commitWorkoutUIState();
+    syncRestNextSetContext();
   }
   if (status) {
     status.hidden = false;
@@ -1745,6 +1760,7 @@ export async function usePreviousValues(liftName) {
     }
     filled++;
   });
+  syncRestNextSetContext();
   if (!filled) {
     if (blocked === 'malformed' || blocked === 'ambiguous-shape') {
       showToast('Previous values were not used — the last record is ambiguous or invalid.', true);
@@ -1883,6 +1899,9 @@ export function updateInputState(inputNode) {
   // finish still persist immediately (they use _saveState). A backgrounded app
   // flushes any pending write (state.js pagehide/visibilitychange).
   _scheduleSave();
+  // The next row may be the one being edited; keep the rest dock's target in
+  // step with the committed field values.
+  syncRestNextSetContext();
 }
 
 export function commitWorkoutUIState() {
@@ -2461,6 +2480,48 @@ export function refreshNextSetState() {
       if (isNext) marked = true;
     });
   });
+  syncRestNextSetContext();
+}
+
+/**
+ * Presentation only: read the row `refreshNextSetState` already marked and
+ * pass its existing label/values to the rest dock. No load, rep target or
+ * prescription is computed here; a blank row simply has no target to show.
+ */
+function syncRestNextSetContext() {
+  if (!workoutContextReady()) { setRestNextSetContext(''); return; }
+  const root = document.getElementById('cockpitExercisesContainer');
+  if (!root) { setRestNextSetContext(''); return; }
+  const cards = Array.from(root.querySelectorAll('.cockpit-exercise'));
+  const nextRowIn = (card) => card?.querySelector('.cockpit-set-row.is-next') || null;
+  const expanded = root.querySelector('.cockpit-exercise:not(.collapsed)');
+  const card = nextRowIn(expanded) ? expanded : cards.find((candidate) => nextRowIn(candidate));
+  if (!card) {
+    const hasRows = !!root.querySelector('.cockpit-set-row');
+    setRestNextSetContext(hasRows ? finalRestNextSetContext() : '');
+    return;
+  }
+  const row = nextRowIn(card);
+  if (!row) { setRestNextSetContext(''); return; }
+  const weightInput = row.querySelector('.input-weight-node');
+  const valueInput = row.querySelector('.input-set-value-node');
+  const mode = String(row.getAttribute('data-set-mode') || SET_MODE.REPS);
+  const value = String(valueInput?.value || '').trim();
+  const weight = String(weightInput?.value || '').trim()
+    || String(weightInput?.getAttribute('data-prescribed') || '').trim();
+  const reps = mode === SET_MODE.REPS
+    ? (value || String(valueInput?.getAttribute('data-target-reps') || '').trim())
+    : '';
+  setRestNextSetContext(formatRestNextSetContext({
+    exercise: card.querySelector('.cockpit-ex-name')?.textContent?.trim() || '',
+    setLabel: row.querySelector('.set-num-lbl')?.textContent?.trim() || '',
+    mode,
+    weight,
+    reps,
+    time: mode === SET_MODE.TIME ? value : '',
+    distance: mode === SET_MODE.DISTANCE ? value : '',
+    unit: _getState?.()?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg',
+  }));
 }
 
 /**

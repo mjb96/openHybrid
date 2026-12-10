@@ -125,9 +125,9 @@ Practical walkthrough at 390/320/200% in Light and Studio dark across Home, Trai
 
 No architecture change is proposed for these. W2 implements items 1–3; item 4 remains V11.
 
-## W2 Everyday feedback and recovery clarity — implementation in review · 10 December 2026
+## W2 Everyday feedback and recovery clarity — delivered 10 December 2026
 
-W2 is implemented on `codex/w2-feedback-clarity` from main `b5be142` and is **not merged**; owner approval must name the exact review head.
+W2 merged as `dc331ad` (PR [#508](https://github.com/mjb96/openHybrid/pull/508)) from approved head `a4de1189579d0ce4fc63baf01c542e992dc3473b`; the merged tree `d5c6184f66ec2605511ed18b3c4065ab7f488d5f` matches the approved tree. The initial implementation is `32a0f98`; the walkthrough record is `6efd975`; the Light-mode cascade correction is `a4de118`.
 
 **Baseline reproduced before changing the copy.** With one wellness signal the Recovery Stats hero said **Primed** and “Readiness signals are positive” while the ring and meta said **Limited signal** / “low confidence · 1 signal”. One self-reported 7.5 h check-in produced “7.5 h 28-day avg” while the chart body still said “Log sleep data to see trends.” A successful new or edited weigh-in closed the sheet with no confirmation.
 
@@ -135,18 +135,32 @@ W2 is implemented on `codex/w2-feedback-clarity` from main `b5be142` and is **no
 
 **Evidence.** `npm run verify` passed typecheck, precache, workflow/theme guards, **3,658** Node tests and smoke. Focused real-Chromium checks passed: `c2-observation` (one-signal hero, zero/one/three sleep states, source distinction, success/updated/imperial weigh-in confirmations, failed-save no-success), `home-today`, `progress-hub`, `recovery-performance`, `recovery-metric`, `touch-target`, `core-ergonomics` and `contrast-audit` (all five modes 0 P0/P1/P2). The Light-mode legacy paragraph rule is overridden only for W2: computed hero copy **5.98:1**, sleep state heading **15.48:1**, sleep explanation/source note **5.98:1**. Gallery: [W2 feedback clarity](docs/screenshots/w2-feedback-clarity/README.md). Exact-head Required verification is authoritative and recorded on the PR.
 
+**Closeout.** Exact-head Required verification [48439205866](https://github.com/mjb96/openHybrid/actions/runs/48439205866) passed, including all three browser shards, Android, Web static verification, CodeQL 0 alerts and the Workers preview. Post-merge security [48442250327](https://github.com/mjb96/openHybrid/actions/runs/48442250327) passed. Production `openhybrid.app` serves `sw.js` SHA-256 `d7b8b2966671c9bf9eab3b0209801be26908744b77e289e034e7cb10fa2855e9`, cache `openhybrid-v122-h1cbd455abf47`; `css/recovery.css`, `js/analytics/charts/recovery-charts.js`, `js/analytics/views/view-recovery.js`, `js/bodyweight-sheet.js` and `index.html` bytes match the merged tree. The staged root remains 411 files. No signed build, tag or release.
+
 **Limits.** Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release.
 
-### Active-workout walkthrough — W3 candidates
+### Active-workout walkthrough — W3 scope
 
-Walkthrough at 390 Light/dark and 320/200% across start, set logging, rest, expiry and finish. These are findings, not implemented:
+Walkthrough at 390 Light/dark and 320/200% across start, set logging, rest, expiry and finish. W3 implements items 1–4; see below:
 
 1. **The toast starts with a false success message (high value, trivial risk).** `#sysToast` has `role="alert"`, `aria-live="assertive"` and initial text “Session Saved ✓” while `opacity: 0`. The text stays in the accessibility tree on every load, including a first run. The toast should start empty; success/error text is written only when an action happens.
 2. **Rest complete keeps a dead Pause control (medium value, low risk).** At 0:00 the 44 px control still says “Pause rest timer”, but `toggleRestPause` correctly refuses to pause a finished timer. The completion state needs a truthful action (for example a Done/dismiss control) and no dead pause affordance.
 3. **Rest complete forces the progress fill to 100% (medium value, low risk).** `.global-timer-bar.rest-done .rest-progress-fill` sets `width: 100% !important` while the clock reads 0:00 and the status reads “Rest complete”; a full green bar reads as a full rest remaining. The completed indicator should agree with the clock.
-4. **The rest bar does not name the next set (optional).** The highlighted row carries the next target, but the fixed bar shows only “Rest” and the clock. A compact “Next: S3 · 82.5 kg × 5” would keep the target visible while resting. This needs a small data hand-off; hold unless the owner prioritises it.
+4. **The rest bar does not name the next set (optional).** The highlighted row carries the next target, but the fixed bar showed only “Rest” and the clock. W3 implements the compact next-set line from the existing next-row owner; no second prescription calculation.
 
 The finish review itself holds up: one dominant **Finish Workout** action, separated destructive discard with Undo, saved recap with PR/next-time evidence, and no overflow at 320/200%.
+
+## W3 Rest timer and workout polish — implementation in review · 10 December 2026
+
+W3 is implemented on `codex/w3-rest-timer-polish` from main `dc331ad` and is **not merged**; owner approval must name the exact review head.
+
+**Baseline.** The toast shipped with hidden **“Session Saved ✓”** text inside an `aria-live="assertive"` alert. At 0:00 the rest dock still offered a Pause control that refused to pause, kept Skip beside it, and forced the progress fill to 100% while the clock read 0:00. The dock named only “Rest” and the clock; the next target lived only in the highlighted row.
+
+**Delivered.** The toast starts empty and keeps its alert/live region. At completion the Pause control becomes **✓ / Dismiss rest timer** using the existing `dismiss-rest` action, Skip is hidden, and the progress fill is 0% for the remaining-time meaning. Adding ±15 seconds revives the countdown and restores Pause. The dock now shows **Next: exercise · set · existing target**, read from the row `refreshNextSetState` already marks; no load or prescription is recalculated. The line updates after ticks/un-ticks, field edits, suggested/previous fills and reload; a blank row omits the target, timed work shows time, carries show distance, warm-ups keep their W label, and the final set reads **Final set — finish when ready**. Timer persistence, Android notification mirroring and the existing actions are unchanged.
+
+**Evidence.** `npm run verify` passed typecheck, precache, workflow/theme guards, **3,666** Node tests and smoke. New `rest_context` unit tests cover reps, load-only, blank targets, warm-ups, timed work, carries, bodyweight reps and the final cue. `rest-timer-browser-check` asserts active/paused/completed/skipped states, next-target edits and transitions, reload, group rest, final set, 320/390/412 and 200% text, 44 px controls, dock clearance, toast overlap and no overflow; `c2-observation` asserts the empty initial toast. `finish-review`, `ux-active-workout`, `set-row`, `workout-history`, `touch-target`, `core-ergonomics`, `contrast-audit` (all five modes 0 P0/P1/P2) and the theme guard passed. Gallery: [W3 rest timer](docs/screenshots/w3-rest-timer/README.md). Exact-head Required verification is authoritative and recorded on the PR.
+
+**Limits.** The Home rest pill remains the compact timer/return control; the next-set line is on the in-workout dock. Physical Android folder/export, restore/reload, mirror witness, G5 and APK1 remain **NOT RUN**. The History top-bar mid-word wrap at 320/200% remains owned by V11. No signed build, tag or release.
 
 ## Design review addendum
 
