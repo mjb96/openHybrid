@@ -627,7 +627,16 @@ body { background: #e5e6e0; }
       render();
       return;
     }
-    state[input.dataset.setting] = input.type==='checkbox'?input.checked:input.value==='true'?true:input.value==='false'?false:input.value;
+    switch (input.dataset.setting) {
+      case 'units': state.units = input.value === 'lb' ? 'lb' : 'kg'; break;
+      case 'showWeek': state.showWeek = input.checked; break;
+      case 'showCoach': state.showCoach = input.checked; break;
+      case 'recovery': state.recovery = input.checked; break;
+      case 'running': state.running = input.checked; break;
+      case 'fasting': state.fasting = input.checked; break;
+      case 'sunday': state.sunday = input.checked; break;
+      default: return;
+    }
     render();
   });
   root.addEventListener('click',event=>{
