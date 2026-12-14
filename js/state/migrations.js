@@ -655,5 +655,14 @@ export function migrateState(state, options = {}) {
       throw migrationError;
     }
   }
+  // The Home/Progress surface preferences were introduced in v12, but the
+  // normalizer is also the validated startup/import owner for the optional
+  // Home previewDensity field. Re-run it for current-schema states too so an
+  // invalid imported density is dropped (rendering Standard) while an absent
+  // legacy value stays absent — no schema bump and no sibling loss.
+  if (state.settings && typeof state.settings === 'object' && !Array.isArray(state.settings)
+    && 'ui' in state.settings) {
+    state.settings.ui = normalizeUi(state.settings.ui);
+  }
   return state;
 }

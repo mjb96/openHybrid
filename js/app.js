@@ -57,6 +57,7 @@ import { computeDashboardModel } from './home/dashboard-model.js';
 import { scheduledDayForDate } from './schedule/week.js';
 import { buildTrainLanding } from './train/train-landing.js';
 import { renderTrainLanding } from './train/view-train-landing.js';
+import { focusWeekPanel, getWeekPanelUi, initWeekPanelInteractions } from './home/week-panel.js';
 import { initAnalytics, renderAnalytics, saveThresholdPace, saveThresholdPaceForUnit, saveBodyweightGoal, setBodyweightRangeAction, analyticsContext, captureAnalyticsPosition, setAnalyticsContext, shareScoreCard } from './analytics.js';
 import { openAllLiftsSheet } from './analytics/all-lifts-sheet.js';
 import { buildLighterWeekPreview, applyLighterWeekPreview } from './analytics/block-deload.js';
@@ -616,7 +617,15 @@ function renderTrainLandingView() {
   const program = getProgramById(appState.activeProgramId);
   const dayKey = scheduledDayForDate(appState, program, todayKey())?.day || _todayProgramDay();
   const model = computeDashboardModel(appState, DEFAULT_DAYS, program, dayKey);
-  renderTrainLanding(container, buildTrainLanding({ state: appState, program, model }));
+  const weekUi = getWeekPanelUi('train', todayKey());
+  renderTrainLanding(container, buildTrainLanding({
+    state: appState,
+    program,
+    model,
+    weekOffset: weekUi.offset,
+    selectedDate: weekUi.selectedDate,
+    programLookup: (id) => getProgramById(id),
+  }));
   paintIcons(container);
 }
 
@@ -660,10 +669,26 @@ export function openProgramWorkoutPicker() {
   const backdrop = document.getElementById('programWorkoutPickerBackdrop');
   const list = document.getElementById('programWorkoutPickerList');
   const program = getProgramById(appState.activeProgramId);
-  if (!sheet || !list || !program) return;
+  if (!sheet || !list) return;
   const title = document.getElementById('programWorkoutPickerTitle');
   if (title) title.textContent = 'Choose a workout';
-  const choices = buildProgramSessionChoices(appState, program, _todayProgramDay());
+  const choices = program ? buildProgramSessionChoices(appState, program, _todayProgramDay()) : [];
+  const programmed = program
+    ? `<div class="program-workout-picker__section-label">Programmed this week</div>` + (choices.map((choice) => {
+      const status = choice.status === 'complete'
+        ? `Completed${choice.moved ? ` ${escapeHtml(choice.performedLabel)}` : ''}`
+        : choice.status === 'partial' ? 'In progress'
+        : choice.isToday ? "Today's plan" : 'Planned this week';
+      return `<button class="program-workout-choice${choice.isToday ? ' program-workout-choice--today' : ''}" data-action="select-program-workout" data-day="${choice.day}">
+      <span class="program-workout-choice__day">${escapeHtml(String(choice.dayLabel).slice(0, 3))}</span>
+      <span class="program-workout-choice__main">
+        <strong>${escapeHtml(choice.title)}</strong>
+        <span>${escapeHtml(choice.sessionLabel)} · ${escapeHtml(status)}</span>
+      </span>
+      <span class="program-workout-choice__chev" aria-hidden="true">›</span>
+    </button>`;
+    }).join('') || '<p class="program-workout-picker-empty">No programmed sessions are available this week.</p>')
+    : '<p class="program-workout-picker-empty">No active plan yet. Start an empty workout, copy a past workout, or choose a plan in Plans.</p>';
   list.innerHTML = `<div class="program-workout-picker__quick">
     <button class="program-workout-choice" data-action="start-empty-workout">
       <span class="program-workout-choice__day" aria-hidden="true">${svgIcon('plus', { size: 18 })}</span>
@@ -675,20 +700,7 @@ export function openProgramWorkoutPicker() {
       <span class="program-workout-choice__main"><strong>Copy past workout</strong><span>Reuse exercises, weights and reps</span></span>
       <span class="program-workout-choice__chev" aria-hidden="true">›</span>
     </button>
-  </div><div class="program-workout-picker__section-label">Programmed this week</div>` + choices.map((choice) => {
-    const status = choice.status === 'complete'
-      ? `Completed${choice.moved ? ` ${escapeHtml(choice.performedLabel)}` : ''}`
-      : choice.status === 'partial' ? 'In progress'
-      : choice.isToday ? "Today's plan" : 'Planned this week';
-    return `<button class="program-workout-choice${choice.isToday ? ' program-workout-choice--today' : ''}" data-action="select-program-workout" data-day="${choice.day}">
-      <span class="program-workout-choice__day">${escapeHtml(String(choice.dayLabel).slice(0, 3))}</span>
-      <span class="program-workout-choice__main">
-        <strong>${escapeHtml(choice.title)}</strong>
-        <span>${escapeHtml(choice.sessionLabel)} · ${escapeHtml(status)}</span>
-      </span>
-      <span class="program-workout-choice__chev" aria-hidden="true">›</span>
-    </button>`;
-  }).join('') || '<p class="program-workout-picker-empty">No programmed sessions are available this week.</p>';
+  </div>` + programmed;
   sheet.classList.add('active');
   backdrop?.classList.add('active');
   openManagedModal(sheet, { initialFocus: '.program-workout-choice' });
@@ -2633,6 +2645,20 @@ initProgramLibrary(appState);
 initAthleteProfile(getState, getDays, saveState);
 initActivities(getState, saveState);
 initCustomizeSheet(getState, (suppress) => saveStateToLocalStorage(suppress), () => hydrateCurrentView());
+initWeekPanelInteractions({
+  getState,
+  programLookup: (id) => getProgramById(id),
+  saveState: (suppress) => saveStateToLocalStorage(suppress),
+  rerender: (surface, focus) => {
+    if (surface === 'train') {
+      renderTrainLandingView();
+      focusWeekPanel('train', focus);
+    } else {
+      renderHome();
+      focusWeekPanel('home', focus);
+    }
+  },
+});
 
 document.addEventListener('session:deleted', () => {
   try { hydrateCurrentView(); } catch (_) {}
@@ -3018,7 +3044,7 @@ async function bootstrapApp() {
       activationId: e.detail?.activationId || null,
       label: e.detail?.label || null,
       view: e.detail?.view === 'calendar' ? 'calendar' : undefined,
-    }));
+    }, e.detail?.trigger || null));
     determineDefaultCalendarDay();
     await pullEngineDataFromStorage();
     // Recovery may immediately attach a device-local active session to app

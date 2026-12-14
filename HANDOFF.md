@@ -1,7 +1,59 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-14, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-15, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
+
+
+## V7 Home and Train — implementation open for review (not merged) 15 December 2026
+
+On branch `codex/v7-home-train` from the approved V7 design baseline `f812d2cc`
+(carrying the two PR #517 design commits; design PR #517 remains unmerged). One
+bounded implementation PR is open for review and **is not merged** — no merge,
+signed build, tag or release was created.
+
+**Delivered.** A shared V7 session sheet (`js/home/today-card.js`) and shared
+week panel (`js/home/week-panel.js` + `week-strip.js`/`week-view.js`) now serve
+both Home and Train:
+- exact Start (one tap to the running cockpit for eligible ready strength on
+  Home and Train), Resume (original clock/day/draft), Review (saved summary /
+  exact activity day), run-only, rest/moved, no-plan and first-baseline states;
+  separate same-date runs are excluded from strength figures and reachable as
+  exact records or a distinct same-date list;
+- one ordered inline prescription using the existing `session-preview`/
+  `liftTarget` owners with authored `Plan load` and dated `Last logged`
+  evidence, shape-aware hold/carry/per-side/blank targets, no empty `0 ×`
+  values, one `aria-expanded` disclosure, Standard 3 / Compact 2 Home previews
+  and Train fixed at 3;
+- inline dated week detail while Today stays stable, seven semantic day marks,
+  local-date/week-start preference handling, current-week only Move with exact
+  Undo, observational past weeks/four-week history, keyboard focus/scroll and
+  History Back restoration, and Train's explicit `Open scheduled session`;
+- confidence-first Recovery & wellness group with deduped check-in on rest days,
+  one TI2 coaching item with existing ask-the-coach chips, preserved safety
+  warning/rest cue/backup nudge/module gates, and quiet Empty workout/History
+  actions;
+- responsive 1256px Home/Train wrapper with 144px V2 rail, single lane
+  864–991px/200%, `minmax(0,1fr) minmax(320px,.64fr)` split (600/384 at 1440),
+  actual Light/Studio Dark/320/390/412/200% renders in
+  [docs/screenshots/v7-home-train/implementation/README.md](docs/screenshots/v7-home-train/implementation/README.md);
+- optional `settings.ui.home.previewDensity` (`standard`|`compact`) owned by
+  `normalizeUi`/`js/ui/customize.js`: Customize Home `Home preview` control,
+  async save with failure feedback + prior-choice rollback, reset clears the
+  field, legacy/absent renders Standard without storing a default, `migrateState`
+  normalizes startup/import, Merge preserves explicit local choice and fills an
+  unset local density from valid imported data only, and Replace/previous-copy
+  restore/export round-trips it. No schema version bump, new store, dependency,
+  network or permission change.
+
+**Evidence.** `npm run verify` passed typecheck, precache, workflow/theme guards,
+**3,684** Node tests and smoke. New `scripts/v7-home-train-browser-check.mjs`
+(V7-1..V7-7) and focused existing checks passed locally; actual production
+screenshots were inspected alongside the approved mockups. Full local `npm run
+preflight` passed **70/70** browser checks in 747.0 s (concurrency 3, two
+bounded timeout retries: `strength-volume` and `modal-accessibility`, both
+passed on retry). Exact-head `Required verification` results are recorded on the
+PR. Physical Android and owner-installed PWA checks remain **NOT RUN**. No
+V3/V8 work, signed build, tag or release.
 
 
 ## V2 Studio shell and exact return — delivered 14 December 2026

@@ -397,7 +397,8 @@ try {
 
     // Rejecting the sheet leaves everything alone.
     await page.click('#importReloadBtn');
-    await page.waitForSelector('#homeWeekStrip', { timeout: 20000 });
+    await page.waitForLoadState('load');
+    await page.waitForFunction(() => document.getElementById('view-home')?.classList.contains('active'), null, { timeout: 20000 });
 
     // Same file again: a no-op, and it says so.
     await page.goto(`${base}/#/settings/data`, { waitUntil: 'load' });
@@ -572,7 +573,8 @@ try {
       'verified routes replace the old route');
 
     await page.click('#importReloadBtn');
-    await page.waitForSelector('#homeWeekStrip', { timeout: 20000 });
+    await page.waitForLoadState('load');
+    await page.waitForFunction(() => document.getElementById('view-home')?.classList.contains('active'), null, { timeout: 20000 });
     await page.goto(base, { waitUntil: 'load' });
     await page.waitForSelector('.bottom-nav [data-target="analytics"]');
     await page.click('.bottom-nav [data-target="analytics"]');
@@ -939,6 +941,180 @@ try {
     const toast = await page.locator('#sysToast').innerText();
     ok(/not valid JSON/i.test(toast), `corrupt JSON is refused in words (${toast})`);
     ok(await page.locator('#importSheet.active').count() === 0, 'no preview opens for an unreadable file');
+    await context.close();
+  }
+
+  // ── 6b. V7 Home previewDensity: Merge / Replace / Restore / cancel / conflicts ──
+  {
+    const local = localState('dark');
+    local.settings.ui = {
+      home: { hidden: ['bodyweight'] },
+      progress: { hidden: ['endurance'], order: ['pulse'] },
+    };
+    const imported = localState('dark');
+    imported.settings = {
+      ...imported.settings,
+      name: 'Imported Density',
+      ui: { home: { hidden: ['insight'], previewDensity: 'compact' }, progress: { hidden: [], order: [] } },
+    };
+    imported.activeActivationId = 'act_imported_density';
+    imported.weeks = {
+      '7': {
+        activationId: 'act_imported_density',
+        dates: { tue: '2026-11-17' },
+        lifts: { tue: { 'Front Squat': [done(60), done(60)] } },
+        sessionStatus: { tue: 'finished' },
+      },
+    };
+    const backup = wrapExport(imported, []);
+    const { context, page } = await newPage(local);
+
+    // Merge fills an unset density without disturbing local siblings or training.
+    await page.setInputFiles('#settingsImportFile', {
+      name: 'density.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
+    });
+    await page.waitForSelector('#importSheet.active', { timeout: 10000 });
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const merged = await readStored(page);
+    ok(merged.settings.ui.home.previewDensity === 'compact', 'Merge fills an unset Home previewDensity from a valid imported choice');
+    ok(JSON.stringify(merged.settings.ui.home.hidden) === JSON.stringify(['bodyweight']),
+      'Merge keeps the local Home card visibility when filling density');
+    ok(JSON.stringify(merged.settings.ui.progress.hidden) === JSON.stringify(['endurance'])
+      && merged.settings.ui.progress.order[0] === 'pulse',
+      'Merge keeps the local Progress order and visibility');
+    ok(merged.settings.name === 'Local Athlete' && merged.weeks['1'].lifts.mon['Back Squat'][0].w === '90',
+      'Merge keeps local profile and training records alongside the preference');
+
+    // Cancel leaves both the saved density and training untouched.
+    const beforeCancel = JSON.stringify(await readStored(page));
+    await page.click('#importReloadBtn');
+    await page.waitForLoadState('load');
+    await page.waitForFunction(() => document.getElementById('view-home')?.classList.contains('active'), null, { timeout: 20000 });
+    await page.goto(`${base}/#/settings/data`, { waitUntil: 'load' });
+    await page.waitForSelector('[data-action="import-data"]');
+    await page.setInputFiles('#settingsImportFile', {
+      name: 'density.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
+    });
+    await page.waitForSelector('#importSheet.active', { timeout: 10000 });
+    await page.click('#importSheetCancel');
+    await page.waitForTimeout(150);
+    ok(JSON.stringify(await readStored(page)) === beforeCancel, 'cancelling the import changes neither preference nor training');
+
+    // Replace adopts the imported compact choice; restore brings back the local unset/default.
+    await page.setInputFiles('#settingsImportFile', {
+      name: 'density.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
+    });
+    await page.waitForSelector('#importSheet.active', { timeout: 10000 });
+    await page.click('[data-imp-mode="replace"]');
+    await page.fill('#importConfirmInput', 'REPLACE');
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const replaced = await readStored(page);
+    ok(replaced.settings.ui.home.previewDensity === 'compact'
+      && JSON.stringify(replaced.settings.ui.home.hidden) === JSON.stringify(['insight'])
+      && replaced.settings.name === 'Imported Density',
+      'Replace adopts the imported Home previewDensity and settings');
+    await context.close();
+  }
+  {
+    // Replace adopts the imported choice; Restore previous import backup
+    // recovers the local explicit Standard and sibling preferences/training.
+    const local = localState('dark');
+    local.settings.ui = {
+      home: { hidden: ['bodyweight'], previewDensity: 'standard' },
+      progress: { hidden: ['endurance'], order: ['pulse'] },
+    };
+    const imported = localState('dark');
+    imported.settings = {
+      ...imported.settings,
+      name: 'Imported Density',
+      ui: { home: { hidden: ['insight'], previewDensity: 'compact' }, progress: { hidden: [], order: [] } },
+    };
+    imported.activeActivationId = 'act_imported_restore';
+    imported.weeks = {
+      '7': {
+        activationId: 'act_imported_restore',
+        dates: { tue: '2026-11-17' },
+        lifts: { tue: { 'Front Squat': [done(60), done(60)] } },
+        sessionStatus: { tue: 'finished' },
+      },
+    };
+    const backup = wrapExport(imported, []);
+    const { context, page } = await newPage(local);
+    await openReplaceSheet(page, backup);
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const replaced = await readStored(page);
+    ok(replaced.settings.ui.home.previewDensity === 'compact' && replaced.settings.name === 'Imported Density',
+      'Replace adopts the imported Home previewDensity and settings');
+    await page.locator('#importReloadBtn').click();
+    await page.waitForLoadState('load');
+    await page.waitForFunction(() => document.getElementById('view-home')?.classList.contains('active'), null, { timeout: 20000 });
+    await page.goto(`${base}/#/settings/data`, { waitUntil: 'load' });
+    await page.waitForSelector('[data-action="restore-import-backup"]');
+    await page.click('[data-action="restore-import-backup"]');
+    await page.waitForSelector('.cmodal-overlay');
+    await page.click('[data-cm="ok"]');
+    await page.waitForTimeout(1700);
+    await page.waitForLoadState('load').catch(() => {});
+    const restored = await readStored(page);
+    ok(restored.settings.name === 'Local Athlete'
+      && restored.settings.ui.home.previewDensity === 'standard'
+      && JSON.stringify(restored.settings.ui.home.hidden) === JSON.stringify(['bodyweight'])
+      && JSON.stringify(restored.settings.ui.progress.hidden) === JSON.stringify(['endurance']),
+      'Restore previous import backup recovers the local Standard choice, siblings and profile');
+    ok(restored.weeks['1'].lifts.mon['Back Squat'][0].w === '90',
+      'Restore keeps local training records intact');
+    await context.close();
+  }
+  {
+    // Conflicting explicit local choice wins; invalid imported values never overwrite.
+    const local = localState('dark');
+    local.settings.ui = { home: { hidden: [], previewDensity: 'standard' }, progress: { hidden: [], order: [] } };
+    const imported = localState('dark');
+    imported.activeActivationId = 'act_imp2';
+    imported.settings = {
+      ...imported.settings,
+      ui: { home: { hidden: ['bodyweight'], previewDensity: 'compact' }, progress: { hidden: [], order: [] } },
+    };
+    imported.weeks = {};
+    const backup = wrapExport(imported, []);
+    const { context, page } = await newPage(local);
+    await page.setInputFiles('#settingsImportFile', {
+      name: 'conflict.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
+    });
+    await page.waitForSelector('#importSheet.active', { timeout: 10000 });
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const merged = await readStored(page);
+    ok(merged.settings.ui.home.previewDensity === 'standard',
+      'an explicit local Standard is never overwritten by an imported Compact on Merge');
+    ok(JSON.stringify(merged.settings.ui.home.hidden) === JSON.stringify([]),
+      'conflicting Merge keeps local siblings');
+    await context.close();
+  }
+  {
+    const local = localState('dark');
+    local.settings.ui = { home: { hidden: [], previewDensity: 'compact' }, progress: { hidden: [], order: [] } };
+    const imported = localState('dark');
+    imported.activeActivationId = 'act_imp3';
+    imported.settings = {
+      ...imported.settings,
+      ui: { home: { hidden: [], previewDensity: 'giant' }, progress: { hidden: [], order: [] } },
+    };
+    imported.weeks = {};
+    const backup = wrapExport(imported, []);
+    const { context, page } = await newPage(local);
+    await page.setInputFiles('#settingsImportFile', {
+      name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
+    });
+    await page.waitForSelector('#importSheet.active', { timeout: 10000 });
+    await page.click('#importSheetPrimary');
+    await page.waitForSelector('#importResultSummary', { timeout: 20000 });
+    const merged = await readStored(page);
+    ok(merged.settings.ui.home.previewDensity === 'compact',
+      'an invalid imported density cannot overwrite a valid local choice on Merge');
     await context.close();
   }
 

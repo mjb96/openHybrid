@@ -73,7 +73,7 @@ try {
   await page.click('.home-week-day[data-home-date="2026-11-26"]');
   await page.waitForTimeout(350);
   const plan = await page.evaluate(() => ({
-    title: document.querySelector('.day-plan .today-card__title')?.textContent || '',
+    title: document.querySelector('.day-plan .week-detail__title, .day-plan .today-card__title')?.textContent || '',
     move: !!document.querySelector('.day-plan [data-action="move-day"]'),
   }));
   check(plan.title.includes('Tempo'), `planned day preview shows the session (${plan.title})`);
@@ -125,7 +125,9 @@ try {
   check(!undone.schedule['2026-11-23'], 'Undo clears the schedule override');
   check(/--planned/.test(undone.thu), 'Undo restores the original weekday');
   // Moving TODAY's own workout must leave today at rest, not resurrect it.
-  await page.evaluate(() => document.querySelector('.today-card__link')?.click());
+  await page.click('#view-home [data-action="workout-options"]');
+  await page.waitForSelector('.action-menu');
+  await page.click('.action-menu [data-action="move-day"]');
   await page.waitForSelector('.move-sheet.active');
   await page.click('.move-sheet__option[data-move-date="2026-11-29"]');
   await page.waitForTimeout(500);

@@ -194,11 +194,14 @@ try {
   await page.click('#builderViewContainer [data-action="close-builder"]');
   await page.click('.nav-item[data-target="workout"]');
   await page.waitForTimeout(250);
-  // Train opens on its landing; step into a deterministic planned day. Today
-  // may be a rest day, whose primary action is not the cockpit.
-  const cockpitDay = await page.evaluate(() =>
-    document.querySelector('#trainLanding .tl-week__day:not([disabled])')?.dataset.day);
-  await page.click(`#trainLanding .tl-week__day[data-day="${cockpitDay}"]`);
+  // Train opens on its landing; step into the unstarted cockpit through the
+  // existing Choose another workout picker (today may be a rest day).
+  await page.waitForSelector('#trainLanding .tl-today__secondary');
+  await page.click('#trainLanding .tl-today__secondary');
+  await page.waitForSelector('#programWorkoutPicker.active');
+  const programmed = page.locator('#programWorkoutPicker [data-action="select-program-workout"]');
+  if (await programmed.count()) await programmed.first().click();
+  else await page.click('#programWorkoutPicker [data-action="start-empty-workout"]');
   await page.waitForSelector('#trainCockpit:not([hidden])');
   await page.click('#view-workout [data-action="open-add-exercise"]');
   await page.waitForSelector('#addExerciseModal.active', { timeout: 3000 });

@@ -88,6 +88,9 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/volume-guide-browser-check.mjs', seconds: 20.3 },
   { script: 'scripts/strength-volume-browser-check.mjs', seconds: 19.5 },
   { script: 'scripts/train-landing-browser-check.mjs', seconds: 39.5 },
+  // V7 Home/Train implementation: all seven acceptance contracts, including
+  // density persistence, week selection/Move/Undo, responsive split and 200% text.
+  { script: 'scripts/v7-home-train-browser-check.mjs', seconds: 85.0 },
   { script: 'scripts/session-outline-browser-check.mjs', seconds: 26.7 },
   { script: 'scripts/ux-active-workout-browser-check.mjs', seconds: 134.1 },
   { script: 'scripts/set-row-browser-check.mjs', seconds: 108.3 },

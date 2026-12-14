@@ -66,6 +66,16 @@ for no-regression checks and bug fixes on existing behavior. See
    [canonical sequence](docs/IMPROVEMENT_ROADMAP.md#training-intelligence-design-and-handoff)
    and [TI1 evidence](docs/screenshots/ti1-next-target/README.md).
 
+6. **V7 Home and Train — implemented, open for review (not merged).** On
+   `codex/v7-home-train` from the approved V7 design baseline, Home and Train
+   share the decision-first session sheet and week panel, exact Start/Resume/
+   Review identity, Standard/Compact Home previews, inline dated week detail,
+   desktop split, simplified Recovery/Coaching grouping and validated
+   `settings.ui.home.previewDensity` persistence/backup. Production renders:
+   [V7 implementation gallery](docs/screenshots/v7-home-train/implementation/README.md).
+   Owner exact-head approval is still required; no merge, signed build, tag or
+   release.
+
 ## Blocked / decision required
 
 - Movement demos: old two-frame photos are intentionally removed. Written

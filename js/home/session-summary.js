@@ -82,6 +82,7 @@ export function buildSessionSummary(state, weekKey, day) {
   const week = state?.weeks?.[weekKey];
   const lifts = week?.lifts?.[day] || {};
   const sets = Object.values(lifts).flat().filter(isValidWorkingSet);
+  const exercises = Object.values(lifts).filter((arr) => Array.isArray(arr) && arr.some(isValidWorkingSet)).length;
   const volume = dayVolume(lifts);
   const prs = countPrLifts(lifts);
   const duration = formatGymDuration(week?.gymStats?.[day]?.time);
@@ -102,6 +103,7 @@ export function buildSessionSummary(state, weekKey, day) {
   return {
     day,
     sets: sets.length,
+    exercises,
     volume,
     prs,
     duration,

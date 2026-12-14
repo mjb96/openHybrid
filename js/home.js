@@ -2,12 +2,12 @@
 // HOME DASHBOARD — coordinator. UI sub-modules live in ./home/
 // ==========================================
 import { resolveProgramPhase } from './programs/phase.js';
-import { isCardVisible } from './ui/customize.js';
+import { homePreviewDensity, isCardVisible } from './ui/customize.js';
 import { getProgramById, saveStateToLocalStorage } from './state.js';
 import { computeHybridScore } from './brain/hybrid-score/hybrid-score.js';
 import { recordDailyScore } from './brain/hybrid-score/history.js';
 import { buildMorningBriefing } from './brain/morning-briefing.js';
-import { buildTodayCardModel, isTodayCardCollapsible, todayCardHTML, todayProgramDay } from './home/today-card.js';
+import { buildTodayCardModel, isTodayCardCollapsible, readinessRowHTML, todayCardHTML, todayProgramDay } from './home/today-card.js';
 import { celebrateMilestone, celebrate } from './ui/celebration.js';
 import { assessOvertrainingRisk, riskSignature } from './brain/risk.js';
 import { answerCoachQuestion } from './brain/coach-qa.js';
@@ -17,16 +17,17 @@ import { computeDashboardModel, showHomeFirstRun } from './home/dashboard-model.
 import { buildStrengthInsight, chooseHomeInsight } from './home/strength-insight.js';
 import { initFastingCard } from './home/fasting-card.js';
 import { setHTML } from './ui/render.js';
-import { escapeHtml } from './util.js';
-import { buildHomeWeekStrip, weekProgressLabels } from './home/week-strip.js';
-import { HOME_WEEK_HISTORY, buildDayRecap, buildPastWeekView, dayRecapHTML, plannedDayHTML, weekOffsetLabel, weekRecapHTML } from './home/week-view.js';
+import { buildHomeWeekStrip } from './home/week-strip.js';
+import { buildDayRecap } from './home/week-view.js';
+import { buildWeekPanel, getWeekPanelUi, resetWeekPanelUi, weekPanelHTML } from './home/week-panel.js';
+import { openActionMenu } from './ui/action-menu.js';
 import { renderHomeBodyweight } from './home/bodyweight-card.js';
 import { renderHomeRestPill } from './home/rest-pill.js';
 import { backupNudgeFor } from './portability/backup-status.js';
 import { automaticBackupSupported } from './portability/auto-backup.js';
 import { renderHomeHybrid } from './home/hybrid-dashboard.js';
 import { reportHandledError, renderSafely } from './monitoring/report-error.js';
-import { addDaysISO, startOfProgramWeek, todayKey } from './dates.js';
+import { startOfProgramWeek, todayKey } from './dates.js';
 import { isMovedAway, movableDay, scheduledDayForDate, undoMove } from './schedule/week.js';
 import { openMoveDaySheet } from './home/move-day-sheet.js';
 import { showUndo } from './ui/undo-bar.js';
@@ -44,13 +45,8 @@ let _getDays;
 let _todayCardExpanded = false;
 let _todayCardExpandedDate = null;
 
-// Bounded week history on Home. Presentation-only, like Today's expansion.
-let _homeWeekOffset = 0;
-let _homeWeekDate = null;
-let _lastPastWeekView = null;
-// A completed day selected inside the week rail. Presentation-only; cleared
-// when the week changes or the athlete returns to Today.
-let _homeSelectedDate = null;
+// Week offset/selection is presentation-only and owned by the shared week panel
+// (js/home/week-panel.js) so Home and Train keep the same date-selection rules.
 
 export function initHome(getStateFn, getSelectedDayFn, getDaysFn) {
   _getState = getStateFn;
@@ -329,6 +325,12 @@ function formatHomeHeadline(iso) {
 function renderHomeGreeting(appState) {
   const el = document.getElementById('homeGreeting');
   if (el) el.textContent = greetingFor(appState?.settings?.name);
+  const firstEl = document.getElementById('homeFirstName');
+  if (firstEl) {
+    const first = String(appState?.settings?.name || '').trim().split(/\s+/)[0] || '';
+    firstEl.textContent = first;
+    firstEl.hidden = !first;
+  }
 }
 
 let _homeRailObserver = null;
@@ -344,122 +346,45 @@ function centerHomeRailToday(host) {
   host.scrollLeft += cellRect.left - hostRect.left - (host.clientWidth - cellRect.width) / 2;
 }
 
-function renderHomeWeek(appState, activeProgram) {
-  const host = document.getElementById('homeWeekDays');
-  const rangeEl = document.getElementById('homeWeekRange');
-  const labelEl = document.getElementById('homeWeekLabel');
-  const countEl = document.getElementById('homeWeekCount');
-  const finishedEl = document.getElementById('homeWeekFinished');
-  if (!host) return;
+function renderHomeWeek(appState, activeProgram, card) {
+  const host = document.getElementById('homeWeekRail');
+  if (!host) return null;
   const today = todayKey();
-  const strip = buildHomeWeekStrip({
+  const weekUi = getWeekPanelUi('home', today);
+  const strip = buildHomeWeekStrip({ state: appState, program: activeProgram, today });
+  const suppressNext = card?.state === 'rest'
+    && !!card.nextPlanned?.date
+    && !!strip.nextPlanned
+    && card.nextPlanned.date === strip.nextPlanned.date
+    && String(card.nextPlanned.title || '') === String(strip.nextPlanned.title || '');
+  const panel = buildWeekPanel({
     state: appState,
     program: activeProgram,
-    days: _getDays(),
     today,
+    offset: weekUi.offset,
+    selectedDate: weekUi.selectedDate,
+    surface: 'home',
+    programLookup: getProgramById,
+    suppressNext,
+    strip,
+    weightUnit: appState.settings?.weightUnit,
+    distanceUnit: appState.settings?.distanceUnit,
   });
+  setHTML(host, weekPanelHTML(panel));
 
-  // Past weeks are calendar-date recaps, never a re-read of currentWeek. The
-  // current strip supplies the display week's first date so a Sunday-start
-  // setting stays consistent.
-  let pastView = null;
-  if (_homeWeekOffset < 0) {
-    pastView = buildPastWeekView(appState, {
-      startISO: addDaysISO(strip.weekStart, _homeWeekOffset * 7),
-      offset: _homeWeekOffset,
-      programLookup: getProgramById,
-    });
-  }
-  _lastPastWeekView = pastView;
-  const cells = pastView ? pastView.cells : strip.days;
-
-  host.innerHTML = cells.map((cell) => {
-    const disabled = !cell.date;
-    const classes = ['home-week-day', `home-week-day--${cell.status}`];
-    if (cell.isToday) classes.push('is-today');
-    if (cell.date && cell.date === _homeSelectedDate) classes.push('is-selected');
-    const dateLabel = cell.date ? shortDate(cell.date) : '';
-    const statusLabel = cell.status === 'done' ? 'completed'
-      : cell.status === 'missed' ? 'missed'
-      : cell.status === 'today' ? 'today'
-      : cell.status === 'planned' ? 'planned'
-      : 'rest';
-    // The mark is decorative; the button still announces the complete date
-    // and status. Studio makes today's date and completed days recognizable
-    // without adding another calendar model.
-    const marker = cell.status === 'done' ? '✓' : cell.status === 'missed' ? '×'
-      : (cell.isToday || cell.status === 'planned') && cell.date ? String(Number(cell.date.slice(-2))) : '–';
-    const calendarLabel = cell.isToday ? 'Today' : cell.date ? String(Number(cell.date.slice(-2))) : '';
-    return `<button type="button" class="${classes.join(' ')}" data-home-date="${escapeHtml(cell.date || '')}" ${disabled ? 'disabled' : ''} aria-label="${escapeHtml(`${cell.label} ${dateLabel}, ${statusLabel}`)}">
-      <span class="home-week-day__name">${escapeHtml(cell.label)}</span>
-      <span class="home-week-day__dot" aria-hidden="true">${escapeHtml(marker)}</span>
-      <span class="home-week-day__date" aria-hidden="true">${escapeHtml(calendarLabel)}</span>
-    </button>`;
-  }).join('');
-
-  // At large text the rail is a horizontal scroller (container query in
-  // styles.css); keep today's cell in view instead of starting at Monday.
-  // The container query can activate after this render (text size/zoom), so a
-  // ResizeObserver re-centres when the rail's metrics change.
-  centerHomeRailToday(host);
-  if (typeof ResizeObserver !== 'undefined') {
+  const daysHost = document.getElementById('homeWeekDays');
+  centerHomeRailToday(daysHost);
+  if (typeof ResizeObserver !== 'undefined' && daysHost) {
     if (!_homeRailObserver) {
       _homeRailObserver = new ResizeObserver(() => {
         const days = document.getElementById('homeWeekDays');
         if (days) centerHomeRailToday(days);
       });
     }
-    _homeRailObserver.observe(host);
+    _homeRailObserver.disconnect();
+    _homeRailObserver.observe(daysHost);
   }
-
-  if (labelEl) labelEl.textContent = weekOffsetLabel(_homeWeekOffset);
-  if (rangeEl) {
-    if (pastView) {
-      rangeEl.textContent = pastView.range;
-    } else {
-      rangeEl.textContent = strip.range || 'Your seven-day plan';
-    }
-  }
-  if (countEl) {
-    if (pastView) {
-      countEl.hidden = false;
-      countEl.textContent = pastView.doneCount
-        ? `${pastView.doneCount} day${pastView.doneCount === 1 ? '' : 's'}`
-        : 'No training';
-      if (finishedEl) finishedEl.hidden = true;
-    } else {
-      const labels = weekProgressLabels(strip);
-      countEl.textContent = labels.logged;
-      // Equal counts communicate the same number. Preserve both bases when a
-      // logged day is only partially finished, otherwise lead with finished.
-      countEl.hidden = !!labels.finished && strip.loggedCount === strip.finishedCount;
-      if (finishedEl) {
-        finishedEl.textContent = labels.finished;
-        finishedEl.hidden = !labels.finished;
-      }
-    }
-  }
-
-  // "What's coming": the rail only carries a dot per day, and Today's own
-  // session is already the card above. A past week has nothing to preview.
-  const nextEl = document.getElementById('homeWeekNext');
-  if (nextEl) {
-    if (pastView) {
-      nextEl.hidden = true;
-    } else if (strip.nextPlanned) {
-      const label = `${shortDate(strip.nextPlanned.date)}${strip.nextPlanned.title ? ` · ${strip.nextPlanned.title}` : ''}`;
-      nextEl.textContent = `Next up: ${label}`;
-      nextEl.hidden = false;
-    } else {
-      nextEl.textContent = 'No more planned sessions this week';
-      nextEl.hidden = false;
-    }
-  }
-
-  const prevBtn = document.querySelector('[data-action="home-week-prev"]');
-  const nextBtn = document.querySelector('[data-action="home-week-next"]');
-  if (prevBtn) prevBtn.disabled = _homeWeekOffset <= -HOME_WEEK_HISTORY;
-  if (nextBtn) nextBtn.disabled = _homeWeekOffset >= 0;
+  return panel;
 }
 
 function renderHomeInsight(model, state, options = {}) {
@@ -479,7 +404,8 @@ function renderHomeInsight(model, state, options = {}) {
   // The coach line belongs to Today's settled state. A past week or a picked
   // day owns the surface instead, so the whole card yields rather than
   // answering about a different day.
-  if (_homeWeekOffset < 0 || _homeSelectedDate) { hide(); return; }
+  const weekUi = getWeekPanelUi('home', todayKey());
+  if (weekUi.offset < 0 || weekUi.selectedDate) { hide(); return; }
 
   // HM4/TI2: one grounded coaching action may replace a neutral/positive
   // generic line, but never a safety/recovery warning. Skip the evidence scan
@@ -566,12 +492,16 @@ function _setTodayCardExpanded(expanded) {
   card.classList.toggle('is-collapsed', !_todayCardExpanded);
   for (const toggle of card.querySelectorAll('[data-action="toggle-today-card"]')) {
     toggle.setAttribute('aria-expanded', String(_todayCardExpanded));
-    if (toggle.classList.contains('today-card__toggle')) {
-      toggle.setAttribute('aria-label', `${_todayCardExpanded ? 'Hide' : 'Show'} workout details`);
+  }
+  // Collapse keeps focus on the disclosure; reveal it if it would leave the viewport.
+  if (!_todayCardExpanded) {
+    const disclosure = card.querySelector('[data-action="toggle-today-card"]');
+    if (disclosure && disclosure.getBoundingClientRect().top < 0) {
+      try { disclosure.scrollIntoView({ block: 'nearest' }); } catch (_) { /* ignore */ }
     }
   }
-  document.querySelector('.home-week-day.is-today')
-    ?.setAttribute('aria-expanded', String(_todayCardExpanded));
+  const status = document.getElementById('weekPanelStatus');
+  if (status) status.textContent = _todayCardExpanded ? 'All exercises shown' : 'Exercise preview collapsed';
   return true;
 }
 
@@ -579,28 +509,24 @@ function _toggleTodayCard() {
   return _setTodayCardExpanded(!_todayCardExpanded);
 }
 
-function _syncTodayCardToggle(card, expanded) {
-  const cell = document.querySelector('.home-week-day.is-today');
-  if (!cell) return;
-  if (isTodayCardCollapsible(card)) {
-    cell.setAttribute('aria-expanded', String(expanded));
-    cell.setAttribute('aria-controls', card.preview?.length ? 'homeTodayWorkoutList homeTodayCardDetail' : 'homeTodayCardDetail');
-  } else {
-    cell.removeAttribute('aria-expanded');
-    cell.removeAttribute('aria-controls');
+function openWorkoutOptionsMenu(trigger) {
+  const state = _getState();
+  const program = getProgramById(state?.activeProgramId);
+  const day = trigger?.getAttribute('data-day') || '';
+  const items = [{ label: 'Choose another workout', action: 'open-program-workout-picker' }];
+  if (state && program && day) {
+    const weekStart = startOfProgramWeek(todayKey());
+    if (movableDay(state, program, day, weekStart).ok) {
+      items.push({ label: 'Move this workout…', action: 'move-day', dataset: { day } });
+    }
   }
-}
-
-function _setHomeWeekOffset(offset) {
-  const next = Math.max(-HOME_WEEK_HISTORY, Math.min(0, Number(offset) || 0));
-  if (next === _homeWeekOffset) return;
-  _homeSelectedDate = null;
-  _homeWeekOffset = next;
-  renderHome();
+  openActionMenu(trigger, items, { label: 'Workout options' });
 }
 
 document.addEventListener('click', (e) => {
-  const move = e.target.closest?.('[data-action="move-day"]');
+  const target = /** @type {HTMLElement|null} */ (e.target instanceof Element ? e.target : null);
+  if (!target) return;
+  const move = target.closest('[data-action="move-day"]');
   if (move) {
     e.preventDefault();
     const appState = _getState();
@@ -615,7 +541,6 @@ document.addEventListener('click', (e) => {
       onMoved: (result, date) => {
         saveStateToLocalStorage(true);
         try { document.dispatchEvent(new CustomEvent('app:training-changed')); } catch (_) { /* no DOM */ }
-        _homeSelectedDate = null;
         renderHome();
         const [y, m, d] = String(date).split('-').map(Number);
         const label = new Date(Date.UTC(y, m - 1, d, 12))
@@ -631,60 +556,17 @@ document.addEventListener('click', (e) => {
     });
     return;
   }
-  const nav = e.target.closest?.('[data-action="home-week-prev"], [data-action="home-week-next"], [data-action="home-week-today"], [data-action="home-week-recap"], [data-action="home-open-day-activity"]');
-  if (nav) {
+  const options = target.closest('[data-action="workout-options"]');
+  if (options) {
     e.preventDefault();
-    const action = nav.getAttribute('data-action');
-    if (action === 'home-week-prev') _setHomeWeekOffset(_homeWeekOffset - 1);
-    else if (action === 'home-week-next') _setHomeWeekOffset(_homeWeekOffset + 1);
-    else if (action === 'home-week-recap') { _homeSelectedDate = null; renderHome(); }
-    else if (action === 'home-week-today') {
-      _homeSelectedDate = null;
-      if (_homeWeekOffset === 0) renderHome();
-      else _setHomeWeekOffset(0);
-    } else if (action === 'home-open-day-activity') {
-      const date = nav.getAttribute('data-date');
-      if (date) document.dispatchEvent(new CustomEvent('app:open-activities', { detail: { date } }));
-    }
+    openWorkoutOptionsMenu(options);
     return;
   }
-  const toggle = e.target.closest?.('[data-action="toggle-today-card"]');
-  if (toggle) {
+  const toggle = target.closest('[data-action="toggle-today-card"]');
+  if (toggle && toggle.closest('#homeTodayCard')) {
     e.preventDefault();
     _toggleTodayCard();
-    return;
   }
-  const cell = e.target.closest?.('.home-week-day[data-home-date]');
-  if (!cell || cell.disabled) return;
-  const date = cell.getAttribute('data-home-date');
-  if (!date) return;
-
-  // Today's cell is the Today decision, never a link. A ready day toggles its
-  // details; a completed/in-progress/rest day scrolls to the card that already
-  // carries the plan or summary.
-  if (date === todayKey()) {
-    if (_homeSelectedDate) {
-      _homeSelectedDate = null;
-      renderHome();
-      if (_todayCardIsCollapsible()) _setTodayCardExpanded(true);
-      document.getElementById('homeTodayCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
-    if (_todayCardIsCollapsible()) { _toggleTodayCard(); return; }
-    document.getElementById('homeTodayCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    return;
-  }
-
-  // A completed day opens its recap; a planned future day opens its plan so the
-  // athlete can move it. Neither navigates away from Home.
-  const state = _getState();
-  const program = getProgramById(state?.activeProgramId);
-  const cached = _lastPastWeekView?.cells.find((entry) => entry.date === date)?.recap;
-  const recap = cached || buildDayRecap(state, date, undefined, getProgramById);
-  if (!recap?.hasData && !scheduledDayForDate(state, program, date)) return;
-  _homeSelectedDate = date;
-  renderHome();
-  document.getElementById('homeTodayCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 function applyHomeCardVisibility(appState) {
@@ -692,16 +574,11 @@ function applyHomeCardVisibility(appState) {
     const id = el.getAttribute('data-home-card');
     const hidden = !isCardVisible(appState?.settings, 'home', id);
     el.classList.toggle('home-card-hidden', hidden);
-    // Only the seven-day rail is optional. Today is pinned inside the same
-    // surface, so hiding "This week" must not remove the primary action.
+    // Only the seven-day rail is optional. Today is pinned outside the rail,
+    // so hiding "This week" must not remove the primary action.
     if (id === 'weekStrip') {
       el.closest('.home-week')?.classList.toggle('home-week--strip-hidden', hidden);
-      // With no rail there is no way back to this week; never leave a past
-      // recap pinned in the Today slot.
-      if (hidden) {
-        _homeWeekOffset = 0;
-        _homeSelectedDate = null;
-      }
+      if (hidden) resetWeekPanelUi('home', todayKey());
     }
   });
 }
@@ -709,11 +586,6 @@ function applyHomeCardVisibility(appState) {
 export function renderHome() {
   const appState = _getState();
   const renderDay = todayKey();
-  if (_homeWeekDate !== renderDay) {
-    _homeWeekDate = renderDay;
-    _homeWeekOffset = 0;
-    _homeSelectedDate = null;
-  }
   applyHomeCardVisibility(appState);
   // Home is a calendar-today surface. The cockpit's selected day is navigation
   // state and may point at a session the athlete merely previewed.
@@ -761,7 +633,6 @@ export function renderHome() {
   const model = computeDashboardModel(appState, DEFAULT_DAYS, activeProgram, homeDay);
 
   renderHomeGreeting(appState);
-  renderHomeWeek(appState, activeProgram);
   // Hybrid cards read calendar weeks directly (not the dashboard model, which
   // is program-week anchored for load/volume) and are isolated: a failure here
   // must never blank the decision surface above them.
@@ -781,100 +652,57 @@ export function renderHome() {
 
   const scoreResult = renderHybridScoreHome(appState, model);
 
-  // Overtraining escalation assessed ONCE here (and reused below). This also
-  // fixes a latent bug: renderOvertrainingCard referenced an out-of-scope
-  // DEFAULT_DAYS, whose ReferenceError the try/catch swallowed — so the safety
-  // card never actually rendered. Passing the assessment in avoids that scope
-  // trap and the double compute.
+  // Overtraining escalation assessed ONCE here (and reused below).
   let otAssessment = null;
   try { otAssessment = assessOvertrainingRisk(model, appState, DEFAULT_DAYS); }
   catch (e) { reportHandledError('home:overtraining-assess', e); }
   const otSig = otAssessment ? riskSignature(otAssessment) : '';
   const otAck = appState.overtrainingAck;
   const otAcknowledged = !!(otAssessment && otAssessment.level === 'high' && otAck && otAck.sig === otSig);
-  // The briefing suppresses its own load line only when the escalation card is
-  // actually on screen (high AND not acknowledged) — one red voice, not two.
   const overtrainingActive = !!(otAssessment && otAssessment.level === 'high' && !otAcknowledged);
 
   const briefing = buildHomeBriefing(appState, model, scoreResult, activeProgram, homeDay, overtrainingActive);
+  const strip = buildHomeWeekStrip({ state: appState, program: activeProgram, today: todayISO });
+  const card = buildTodayCardModel({
+    state: appState,
+    program: activeProgram,
+    model,
+    briefing,
+    todayDay: homeDay,
+    noSession: todayMovedAway,
+    offline: typeof navigator !== 'undefined' && navigator.onLine === false,
+    nextPlanned: strip.nextPlanned,
+  });
+  // A new calendar day starts compact again. Within the day, the athlete's
+  // expansion survives re-renders (a logged set, a data refresh) but never
+  // enters appState or an export.
+  if (_todayCardExpandedDate !== todayISO) {
+    _todayCardExpandedDate = todayISO;
+    _todayCardExpanded = false;
+  }
+  const expanded = isTodayCardCollapsible(card) && _todayCardExpanded;
   const todayMount = document.getElementById('homeTodayCard');
   if (todayMount) {
-    // A new calendar day starts compact again. Within the day, the athlete's
-    // expansion survives re-renders (a logged set, a data refresh) but never
-    // enters appState or an export.
-    const todayISO = todayKey();
-    if (_todayCardExpandedDate !== todayISO) {
-      _todayCardExpandedDate = todayISO;
-      _todayCardExpanded = false;
-    }
-    let selectedRecap = null;
-    let selectedPlan = null;
-    if (_homeSelectedDate) {
-      const cached = _lastPastWeekView?.cells.find((entry) => entry.date === _homeSelectedDate)?.recap;
-      selectedRecap = cached || buildDayRecap(appState, _homeSelectedDate, undefined, getProgramById);
-      if (!selectedRecap?.hasData) {
-        // A planned but unlogged day is not a recap: show the plan and the one
-        // action that changes it (HM2). Today stays the Today decision.
-        const scheduled = scheduledDayForDate(appState, activeProgram, _homeSelectedDate);
-        if (scheduled && _homeSelectedDate !== todayKey()) selectedPlan = scheduled;
-        else _homeSelectedDate = null;
-      }
-    }
-    if (selectedRecap?.hasData) {
-      setHTML(todayMount, dayRecapHTML({ date: _homeSelectedDate, recap: selectedRecap }, {
-        weightUnit: appState.settings?.weightUnit,
-        distanceUnit: appState.settings?.distanceUnit,
-        backAction: _homeWeekOffset < 0 ? 'home-week-recap' : 'home-week-today',
-        backLabel: _homeWeekOffset < 0 ? '← Back to week' : '← Back to today',
-      }));
-      _syncTodayCardToggle(null, false);
-    } else if (selectedPlan) {
-      const blueprint = activeProgram?.days?.[selectedPlan.day] || {};
-      setHTML(todayMount, plannedDayHTML({
-        date: _homeSelectedDate,
-        day: selectedPlan.day,
-        title: blueprint.title,
-        lifts: blueprint.lifts,
-        runs: blueprint.runs,
-      }, {
-        backAction: _homeWeekOffset < 0 ? 'home-week-recap' : 'home-week-today',
-        backLabel: _homeWeekOffset < 0 ? '← Back to week' : '← Back to today',
-      }));
-      _syncTodayCardToggle(null, false);
-    } else if (_homeWeekOffset < 0 && _lastPastWeekView) {
-      setHTML(todayMount, weekRecapHTML(_lastPastWeekView, {
-        weightUnit: appState.settings?.weightUnit,
-        distanceUnit: appState.settings?.distanceUnit,
-      }));
-      _syncTodayCardToggle(null, false);
-    } else {
-      const card = buildTodayCardModel({
-        state: appState,
-        program: activeProgram,
-        model,
-        briefing,
-        todayDay: homeDay,
-        noSession: todayMovedAway,
-        offline: typeof navigator !== 'undefined' && navigator.onLine === false,
-      });
-      const expanded = isTodayCardCollapsible(card) && _todayCardExpanded;
-      const weekStart = startOfProgramWeek(todayKey());
-      const canMove = !!weekStart && movableDay(appState, activeProgram, homeDay, weekStart).ok;
-      setHTML(todayMount, todayCardHTML(card, { expanded, canMove, moveDay: homeDay }));
-      _syncTodayCardToggle(card, expanded);
-    }
-    // Keep Today physically (and in keyboard order) first in the default
-    // view. When exploring a selected date/past week, the rail precedes its
-    // recap. Move only the mount so the focused week navigation button stays.
-    const rail = todayMount.parentElement?.querySelector('.home-week__rail');
-    if (rail) {
-      const browsing = !!(selectedRecap?.hasData || selectedPlan || _homeWeekOffset < 0);
-      if (browsing && rail.nextElementSibling !== todayMount) rail.after(todayMount);
-      if (!browsing && todayMount.nextElementSibling !== rail) rail.before(todayMount);
-    }
+    setHTML(todayMount, todayCardHTML(card, {
+      expanded,
+      previewDensity: homePreviewDensity(appState.settings),
+      surface: 'home',
+      canMove: !!todayWeekStart && movableDay(appState, activeProgram, homeDay, todayWeekStart).ok,
+      moveDay: homeDay,
+    }));
   }
-  // After the Today mount: a selected date with no recap is cleared above, so
-  // the guard here sees the settled surface.
+  // Today remains stable while the week panel renders any selected date inline.
+  renderHomeWeek(appState, activeProgram, card);
+
+  const readinessHost = document.getElementById('homeReadiness');
+  if (readinessHost) setHTML(readinessHost, readinessRowHTML(card));
+  // Rest days use Check-in as the primary action; don't repeat the same entry
+  // in the Recovery & wellness group inside the first screen.
+  const checkButton = document.getElementById('qaCheckin');
+  if (checkButton) checkButton.hidden = card.primary?.action === 'open-wellness-checkin';
+  const recoverySection = document.getElementById('homeRecovery');
+  if (recoverySection) recoverySection.hidden = !card.readiness && !moduleEnabled(appState, 'recovery');
+
   renderHomeInsight(model, appState, {
     safetyActive: overtrainingActive,
     selectedDay: homeDay,
@@ -893,9 +721,7 @@ export function renderHome() {
   // disappearance (the exact failure mode of the earlier ReferenceError).
   renderSafely('home:overtraining-card',
     () => renderOvertrainingCard(appState, model, otAssessment), false);
-
 }
-
 
 // ==========================================
 // EVENT DELEGATION ROUTER

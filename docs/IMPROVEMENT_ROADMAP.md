@@ -20,9 +20,11 @@
 merged as `ca44ffb6` from approved head `8e96dd4b`. The desktop Studio rail,
 mobile dock and exact contextual return are production-verified. The
 [real-app comparison](screenshots/v2-shell/README.md) and [Flash handoff](design/cycle-3/flash-next-ui.md)
-carry forward the V7, V3 and V8 implementation assignments. Physical Android
-and owner-installed PWA acceptance remain open. V5a and V15 retain their
-existing dependencies.
+carry forward the V7, V3 and V8 implementation assignments. **V7 Home and Train
+is implemented and open for exact-head review on `codex/v7-home-train`** (not
+merged); its production renders and implemented contracts are linked from the
+[session log](#23-session-log). Physical Android and owner-installed PWA
+acceptance remain open. V5a and V15 retain their existing dependencies.
 
 **Direction changed 3 December 2026: experience-first.** Feature expansion pauses
 while the active strength workout is brought to the standard of the best
@@ -2739,6 +2741,12 @@ are unchanged by this handoff.
 
 ## 23. Session log
 
+- **2026-12-15 — V7 Home and Train implemented on `codex/v7-home-train`; review PR open (not merged).**
+  - Implemented from the approved V7 design baseline (`f812d2cc`, carrying the two PR #517 design commits while design PR #517 remains unmerged). One shared decision-first session sheet and shared seven-day panel now drive Home and Train.
+  - Delivered: exact Start/Resume/Review/run/rest/no-plan identity (one-tap ready strength Start on both surfaces; separate same-date run evidence excluded from strength figures and reachable exactly); ordered inline prescription with authored `Plan load`/dated `Last logged`, semantic shape targets and one disclosure; Standard (3) / Compact (2) Home previews with Train fixed at 3; inline week detail keeping Today stable, finished/logged/missed/rest/planned marks, Move only in the current week with exact Undo, Train `Open scheduled session` never starting a workout; confidence-first Recovery & wellness group with deduped check-in on rest days; one TI2 coaching item and safety/rest/backup preservation; responsive 1256px desktop split (600/384 at 1440, single lane 864–991px and at 200%); optional `settings.ui.home.previewDensity` (Standard/Compact only) in the existing UI preference owner with Customize Home control, failed-save rollback, reset, startup/import normalization, Merge fill-only/conflict rules and Replace/previous-copy restore.
+  - No schema version bump, new store, dependency, network or permission change; only the optional nested UI preference was added and validated. Preserved V2 navigation and all W1–W4b/training-intelligence/workout behaviour.
+  - Evidence: `npm run verify` passed **3,684** Node tests; new `scripts/v7-home-train-browser-check.mjs` covers all seven contracts plus the actual production renders in [docs/screenshots/v7-home-train/implementation](screenshots/v7-home-train/implementation/README.md); focused Home/Train/customize/backup/move/rest/active/accessibility checks passed; full local `npm run preflight` passed **70/70** browser checks in 747.0 s (two bounded timeout retries passed on retry); exact-head CI is recorded on the PR. Physical Android and owner-installed PWA remain **NOT RUN**; no signed build, tag or release.
+
 - **2026-12-14 — V2 Studio shell and exact return delivered.**
   - [PR #515](https://github.com/mjb96/openHybrid/pull/515) squash-merged as `ca44ffb69ee07ba5bef39e1869fa7484c9622738` from approved head `8e96dd4b48291f9515ee444f78135d422049c227`. Both commits have tree `44437ec995da00edc403761ac36086f12f5cc3ce`.
   - [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49206476793) passed static, 69 browser checks and Android CI on the approved head. The Progress check now clicks at the measured viewport position after entry motion and keeps the two-pixel and focus requirements. [Post-merge CodeQL](https://github.com/mjb96/openHybrid/actions/runs/49208731164) passed.
@@ -2787,10 +2795,5 @@ are unchanged by this handoff.
   - PR [#491](https://github.com/mjb96/openHybrid/pull/491) squash-merged as `e6a8d492` from approved head `01df934`; the merged tree matches. The merge triggered only Security scanning — **no automatic signed Android build** — and created no tag or GitHub Release; `v0.2.0` is not published.
   - Signed builds are tag/manual-only; versionName is semantic, versionCode is the commit count above the last distributed build (1547) and the previous release; APK/AAB identity, signature and certificate are enforced (bundletool/jarsigner); pre-1.0.0 tags are pre-releases; build-only main/tag runs publish nothing; publication is serialized by `refs/openhybrid/release-lock`. 3,495 Node tests; preflight 67/67 in 789.8 s (two retries); exact-head run 47788245145.
   - The highest distributed versionCode (1547, automatic 1.0.1547) is recorded in `docs/RELEASES.md`; future build-only distributions must be added there so milestones use a later commit and higher versionCode.
-
-- **2026-12-07 — INF2 merged: one exact-head run and a fail-closed docs-only path.**
-  - PR [#489](https://github.com/mjb96/openHybrid/pull/489) squash-merged as `39ddb13` from approved head `2b3be9f`; the merged tree matches. One PR run (7 jobs, 6 m 04 s), no branch-push duplicate; a superseded PR run and its CodeQL run were cancelled. The separate installed-upgrade harness fix merged as `6ea5273`.
-  - The aggregate recomputes the docs-only classification, requires the exact PR head in every report and fails closed on missing, stale, cancelled or misclassified evidence. 3,479 Node tests; preflight 67/67 in 535.3 s (one bounded retry); exact-head run 47770261854 with all seven jobs green.
-  - Residual: local preflight wall-clock still varies with desktop load; exact-head CI is the authority. The TI2 closeout PR is the first live docs-only demonstration.
 
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 14 December 2026).

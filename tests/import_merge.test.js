@@ -369,6 +369,27 @@ test('Health Connect is never claimed by a file', () => {
   assert.equal(state.healthConnect.stepGoal, 8000);
 });
 
+test('home preview density fills the gap but never overwrites an explicit choice', () => {
+  // No local choice: a valid imported density is adopted.
+  const unset = currentState({ settings: { name: 'Mine', weightUnit: 'kg', theme: 'dark', ui: { home: { hidden: [] } } } });
+  const filled = mergeStates(unset, importedState({ settings: { name: 'Theirs', weightUnit: 'lbs', ui: { home: { previewDensity: 'compact', hidden: [] } } } }));
+  assert.equal(filled.state.settings.ui.home.previewDensity, 'compact');
+
+  // An explicit local Standard wins over an imported Compact.
+  const explicit = currentState({ settings: { name: 'Mine', weightUnit: 'kg', theme: 'dark', ui: { home: { previewDensity: 'standard', hidden: [] } } } });
+  const kept = mergeStates(explicit, importedState({ settings: { name: 'Theirs', weightUnit: 'lbs', ui: { home: { previewDensity: 'compact', hidden: [] } } } }));
+  assert.equal(kept.state.settings.ui.home.previewDensity, 'standard');
+
+  // A legacy/invalid imported value cannot overwrite a valid local choice.
+  const localCompact = currentState({ settings: { name: 'Mine', weightUnit: 'kg', theme: 'dark', ui: { home: { previewDensity: 'compact', hidden: [] } } } });
+  const bogus = mergeStates(localCompact, importedState({ settings: { name: 'Theirs', weightUnit: 'lbs', ui: { home: { previewDensity: 'xl', hidden: [] } } } }));
+  assert.equal(bogus.state.settings.ui.home.previewDensity, 'compact');
+
+  // No local choice and no valid imported choice leaves the field absent (Standard).
+  const neither = mergeStates(unset, importedState({ settings: { name: 'Theirs', weightUnit: 'lbs', ui: { home: { hidden: [] } } } }));
+  assert.equal('previewDensity' in neither.state.settings.ui.home, false);
+});
+
 // ── 10. week content predicate ─────────────────────────────────────────────
 
 test('a week whose only content is metadata still counts as history', () => {

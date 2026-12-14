@@ -123,7 +123,14 @@ async function openCockpitFromHome(page) {
 
 async function openUnstartedCockpitPreview(page) {
   await page.click('.nav-item[data-target="workout"]');
-  await page.locator('#trainLanding .tl-today__primary').click();
+  await page.waitForSelector('#trainLanding .tl-today__secondary');
+  // V7's ready Start is one tap into the running cockpit. This scenario needs
+  // the unstarted preview, so use the existing Choose another workout picker.
+  await page.click('#trainLanding .tl-today__secondary');
+  await page.waitForSelector('#programWorkoutPicker.active');
+  const choice = page.locator(`#programWorkoutPicker [data-action="select-program-workout"][data-day="${todayKey}"]`);
+  if (await choice.count()) await choice.first().click();
+  else await page.locator('#programWorkoutPicker [data-action="select-program-workout"]').first().click();
   await page.waitForSelector('#view-workout .cockpit-ex-name', { timeout: 8000 });
   if (!await page.locator('#startWorkoutBtn').isVisible()) fail('A1 preview already started the workout');
   const status = await page.evaluate(day => JSON.parse(localStorage.getItem('hybrid_engine_v2_state')).weeks['1'].sessionStatus?.[day], todayKey);
@@ -350,8 +357,13 @@ try {
     // Cockpit (next workout) for that day shows the edits — no reload.
     await page.click('.nav-item[data-target="workout"]');
     await page.waitForSelector('#view-workout', { timeout: 6000 });
-    // Train opens on its landing; step into the cockpit for the day selector.
-    await page.click('#trainLanding .tl-today__primary');
+    // Train opens on its landing; open the exact programmed day as an
+    // unstarted preview through the existing Choose another workout picker.
+    await page.click('#trainLanding .tl-today__secondary');
+    await page.waitForSelector('#programWorkoutPicker.active');
+    const dayChoice = page.locator(`#programWorkoutPicker [data-action="select-program-workout"][data-day="${builderDay}"]`);
+    if (await dayChoice.count()) await dayChoice.first().click();
+    else await page.locator('#programWorkoutPicker [data-action="select-program-workout"]').first().click();
     await page.waitForSelector('#trainCockpit:not([hidden])');
     await page.click(`#cockpitDaySelectorBar .day-pill[data-day="${builderDay}"]`);
     await page.waitForTimeout(300);

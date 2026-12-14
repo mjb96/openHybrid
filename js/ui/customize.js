@@ -111,6 +111,41 @@ function dedupe(values) {
   return [...new Set(values)];
 }
 
+/** The two valid Home preview densities. */
+export const HOME_PREVIEW_DENSITIES = Object.freeze(['standard', 'compact']);
+
+/**
+ * Resolve the Home preview density. Absent, unknown or invalid values resolve
+ * to Standard, so a legacy or default record behaves exactly like a fresh one.
+ * @param {any} settings
+ */
+export function homePreviewDensity(settings) {
+  return settings?.ui?.home?.previewDensity === 'compact' ? 'compact' : 'standard';
+}
+
+/**
+ * Persist an explicit Home preview choice. Standard is stored (it is a choice),
+ * unlike a legacy/default record where the field is simply absent; Reset clears
+ * it so the record returns to "no explicit choice".
+ * @param {any} settings
+ * @param {'standard'|'compact'} value
+ */
+export function setHomePreviewDensity(settings, value) {
+  const ui = normalizeUi(settings?.ui);
+  ui.home.previewDensity = value === 'compact' ? 'compact' : 'standard';
+  if (settings) settings.ui = ui;
+  return ui;
+}
+
+/** Restore the previous explicit density (or its absence) after a failed save. */
+export function restoreHomePreviewDensity(settings, previous) {
+  const ui = normalizeUi(settings?.ui);
+  if (previous === 'standard' || previous === 'compact') ui.home.previewDensity = previous;
+  else delete ui.home.previewDensity;
+  if (settings) settings.ui = ui;
+  return ui;
+}
+
 /** Coerce persisted UI settings into the current card catalogue. */
 export function normalizeUi(value) {
   const input = value && typeof value === 'object' ? value : {};
@@ -120,6 +155,12 @@ export function normalizeUi(value) {
   const homeIds = idsFor('home');
   const rawHomeHidden = Array.isArray(input?.home?.hidden) ? input.home.hidden : [];
   out.home.hidden = dedupe(rawHomeHidden.filter((id) => homeIds.has(id)));
+
+  // The preview density is carried through only when it is a valid, explicit
+  // choice. Absent or invalid values stay absent so a legacy record never
+  // gains a stored Standard that would block a later Merge from filling it.
+  const density = input?.home?.previewDensity;
+  if (density === 'standard' || density === 'compact') out.home.previewDensity = density;
 
   const progressIds = idsFor('progress');
   const rawHidden = Array.isArray(input?.progress?.hidden) ? input.progress.hidden : [];
@@ -224,6 +265,9 @@ export function resetSurface(settings, surface) {
   if (ui[surface]) {
     ui[surface].hidden = [];
     if (surface === 'progress') ui.progress.order = PROGRESS_CARDS.map((card) => card.id);
+    // Home reset clears the explicit preview choice too, returning Standard and
+    // a record without a stored density (a future Merge may fill it again).
+    if (surface === 'home') delete ui.home.previewDensity;
   }
   if (settings) settings.ui = ui;
   return ui;

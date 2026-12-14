@@ -71,6 +71,36 @@ try {
   ok(await page.locator('#homeBodyweightCard').isVisible(), 'Home bodyweight card starts visible');
   await page.click('[data-action="open-customize"][data-surface="home"]');
   await page.waitForSelector('#customizeSheet.active');
+  // V7 Home preview density lives above the card switches and defaults to Standard.
+  ok(await page.locator('#customizePreviewDensity').count() === 1, 'Home preview density choice is in Customize Home');
+  ok(await page.locator('#customizePreviewDensity option').evaluateAll((options) => options.map((option) => option.textContent.trim()).join('|'))
+    === 'Standard · 3 exercises|Compact · 2 exercises', 'Home preview offers the exact Standard and Compact labels');
+  ok((await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '{}').settings?.ui?.home?.previewDensity, STORAGE_KEY)) === undefined,
+    'legacy/default settings store no explicit density');
+  await page.locator('#customizePreviewDensity').focus();
+  await page.locator('#customizePreviewDensity').selectOption('compact');
+  await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) || '{}').settings?.ui?.home?.previewDensity === 'compact', STORAGE_KEY);
+  ok(await page.evaluate(() => document.activeElement?.id === 'customizePreviewDensity'), 'density selection keeps focus while Home re-renders behind the sheet');
+  await page.click('#customizeSheet [data-action="close-customize"]');
+  await page.waitForFunction(() => !document.getElementById('customizeSheet')?.classList.contains('active'));
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForFunction(() => document.querySelectorAll('#homeWeekDays .home-week-day').length === 7);
+  await page.click('[data-action="open-customize"][data-surface="home"]');
+  await page.waitForSelector('#customizeSheet.active');
+  ok(await page.locator('#customizePreviewDensity').inputValue() === 'compact', 'Compact survives reload');
+  await page.click('#customizeSheet [data-action="reset-customize"]');
+  await page.waitForTimeout(150);
+  const resetDensity = await page.evaluate((key) => {
+    const s = JSON.parse(localStorage.getItem(key) || '{}');
+    return {
+      field: s.settings?.ui?.home?.previewDensity,
+      has: 'previewDensity' in (s.settings?.ui?.home || {}),
+      select: document.getElementById('customizePreviewDensity')?.value,
+    };
+  }, STORAGE_KEY);
+  ok(resetDensity.select === 'standard' && resetDensity.field === undefined && !resetDensity.has,
+    'Reset restores Standard and clears the explicit density');
+  ok(await page.locator('#homeBodyweightCard').isVisible(), 'Reset restores the visible Home cards');
   ok(await page.locator('#customizeSheet input[data-customize-card="bodyweight"]').isChecked(), 'Home bodyweight switch starts on');
   await page.evaluate(() => document.querySelector('#customizeSheet input[data-customize-card="bodyweight"]')?.click());
   await page.waitForFunction(() => document.getElementById('homeBodyweightCard')?.classList.contains('home-card-hidden'));

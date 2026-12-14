@@ -9,6 +9,8 @@ import {
   isCardVisible,
   setCardVisible,
   resetSurface,
+  homePreviewDensity,
+  setHomePreviewDensity,
 } from '../js/ui/customize.js';
 
 test('defaults show every optional Home and Progress card', () => {
@@ -52,4 +54,36 @@ test('reset restores one surface and leaves the other alone', () => {
   assert.deepEqual(settings.ui.home.hidden, []);
   assert.deepEqual(settings.ui.progress.hidden, ['endurance']);
   assert.equal(cardsFor('home').length, HOME_CARDS.length);
+});
+
+test('home preview density resolves to Standard when absent or invalid', () => {
+  assert.equal(homePreviewDensity({}), 'standard');
+  assert.equal(homePreviewDensity({ ui: {} }), 'standard');
+  assert.equal(homePreviewDensity({ ui: { home: {} } }), 'standard');
+  assert.equal(homePreviewDensity({ ui: { home: { previewDensity: 'compact' } } }), 'compact');
+  assert.equal(homePreviewDensity({ ui: { home: { previewDensity: 'bogus' } } }), 'standard');
+});
+
+test('normalizeUi carries only a valid explicit density and drops the rest', () => {
+  assert.deepEqual(normalizeUi({ home: { hidden: [], previewDensity: 'compact' } }).home,
+    { hidden: [], previewDensity: 'compact' });
+  assert.deepEqual(normalizeUi({ home: { hidden: [], previewDensity: 'standard' } }).home,
+    { hidden: [], previewDensity: 'standard' });
+  // Absent and invalid values stay absent so a legacy record never gains a
+  // stored Standard that would block a later Merge from filling it.
+  assert.deepEqual(normalizeUi({ home: { hidden: [], previewDensity: 'xl' } }).home, { hidden: [] });
+  assert.deepEqual(normalizeUi({ home: { hidden: [] } }).home, { hidden: [] });
+});
+
+test('choosing a density persists it and reset clears it back to Standard', () => {
+  const settings = {};
+  setHomePreviewDensity(settings, 'compact');
+  assert.equal(homePreviewDensity(settings), 'compact');
+  assert.equal(settings.ui.home.previewDensity, 'compact');
+  setHomePreviewDensity(settings, 'standard');
+  assert.equal(homePreviewDensity(settings), 'standard');
+  assert.equal(settings.ui.home.previewDensity, 'standard');
+  resetSurface(settings, 'home');
+  assert.equal(homePreviewDensity(settings), 'standard');
+  assert.equal('previewDensity' in settings.ui.home, false);
 });

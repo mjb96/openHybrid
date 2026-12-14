@@ -128,6 +128,9 @@ try {
       // rest day, whose landing primary is a wellness action, not the cockpit.
       await page.waitForSelector('#trainLanding .tl-week__day[data-day="mon"]');
       await page.click('#trainLanding .tl-week__day[data-day="mon"]');
+      const openMon = page.locator('#trainLanding [data-action="select-program-workout"][data-day="mon"]');
+      if (await openMon.count()) await openMon.first().click();
+      else await page.click('#trainLanding .tl-today__primary');
       await page.waitForSelector('#trainCockpit:not([hidden])');
       await page.click('#cockpitDaySelectorBar .day-pill[data-day="mon"]');
       const card = page.locator('.cockpit-exercise[data-liftname="Bench Press"]');

@@ -48,6 +48,13 @@ const PATHS = Object.freeze({
   seed:      '<path d="M12 21v-7"/><path d="M12 14c0-3 2-5 5-5 0 3-2 5-5 5z"/><path d="M12 16c0-3-2-5-5-5 0 3 2 5 5 5z"/>',
   shuffle:   '<path d="M4 7h3l10 10h3M4 17h3L17 7h3"/><path d="M17 4l3 3-3 3M17 14l3 3-3 3"/>',
   mountain:  '<path d="M3 20 10 7l4 6.5 2-3 5 9.5z"/>',
+  // V7 Home/Train navigation and disclosure glyphs.
+  'chevron-left': '<path d="m14 6-6 6 6 6"/>',
+  'chevron-right': '<path d="m10 6 6 6-6 6"/>',
+  'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+  'chevron-up': '<path d="m6 15 6-6 6 6"/>',
+  'arrow-right': '<path d="M4 12h15"/><path d="m13 6 6 6-6 6"/>',
+  'check': '<path d="m5 12 4 4L19 6"/>',
 });
 
 /**

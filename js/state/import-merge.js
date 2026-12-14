@@ -661,6 +661,25 @@ export function mergeStates(current, imported) {
         : mergePreferenceMap(currentSettings[key], imported.settings[key], counts.preferences);
       /** @type {any} */ (state.settings)[key] = merged;
     }
+
+    // Home preview density is a nested choice inside `settings.ui`. The `ui`
+    // object itself merges atomically (the current device's card visibility and
+    // Progress order win), but the density follows the "a default is not a
+    // choice" rule on its own: an explicit local choice always wins, and a valid
+    // imported choice fills the gap only when the local record has none. A
+    // legacy or invalid imported value can never overwrite a valid local choice.
+    const mergedUi = isRecord(state.settings.ui) ? state.settings.ui : {};
+    const mergedHome = isRecord(mergedUi.home) ? mergedUi.home : {};
+    const importedUi = isRecord(imported.settings.ui) ? imported.settings.ui : {};
+    const importedHome = isRecord(importedUi.home) ? importedUi.home : {};
+    const validDensity = (value) => value === 'standard' || value === 'compact';
+    if (!validDensity(mergedHome.previewDensity) && validDensity(importedHome.previewDensity)) {
+      state.settings = {
+        ...state.settings,
+        ui: { ...mergedUi, home: { ...mergedHome, previewDensity: importedHome.previewDensity } },
+      };
+      counts.settings.updated += 1;
+    }
   }
   state.prGoals = mergePreferenceMap(current?.prGoals, imported?.prGoals, counts.preferences);
   state.programLibrary = mergeProgramLibrary(current?.programLibrary, imported?.programLibrary, counts.programLibrary);
