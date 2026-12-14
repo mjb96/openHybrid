@@ -1497,8 +1497,11 @@ try {
       const titleWord = document.createRange();
       titleWord.setStart(title.firstChild, 'Upper '.length);
       titleWord.setEnd(title.firstChild, title.textContent.length);
+      const wordLines = new Set([...titleWord.getClientRects()]
+        .filter(rect => rect.width > 0)
+        .map(rect => Math.round(rect.top)));
       return {
-        lastWordLines: titleWord.getClientRects().length,
+        lastWordLines: wordLines.size,
         titleSize: parseFloat(getComputedStyle(title).fontSize),
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         scrollable: document.documentElement.scrollHeight > innerHeight,
@@ -1519,7 +1522,7 @@ try {
     ok(!zoom.overflow, `${width}/200%: no horizontal overflow`);
     ok(zoom.clipped === 0 && zoom.cta >= 48, `${width}/200%: title, meta and CTA remain usable without clipping`);
     ok(zoom.lastWordLines === 1 && zoom.titleSize >= defaultTitleSize * 1.25,
-      `${width}/200%: ordinary title words wrap whole and the title grows (${defaultTitleSize} → ${zoom.titleSize}px)`);
+      `${width}/200%: ordinary title words wrap whole and the title grows (${defaultTitleSize} → ${zoom.titleSize}px, ${zoom.lastWordLines} lines for “strength”)`);
     ok(zoom.stackedTargets, `${width}/200%: targets reflow beneath their exercises and align left`);
     ok(zoom.scrollable && zoom.lastReachable, `${width}/200%: lower content remains reachable by ordinary scrolling`);
     await context.close();

@@ -12579,7 +12579,7 @@ html[data-theme="light"] .home-quick-actions .home-quick-btn.btn-history-link {
   .today-card__preview--workout .today-card__preview-row { min-block-size: 49px; }
 }
 @container v7Layout (max-width: 14em) {
-  .today-card--session .today-card__title { font-size: 1.75rem; }
+  .today-card--session .today-card__title { font-size: clamp(1.5rem, 16cqi, 1.75rem); }
   .today-card__preview--workout .today-card__preview-row {
     grid-template-columns: minmax(22px, 1.6em) minmax(0, 1fr);
   }
