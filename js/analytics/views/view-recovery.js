@@ -57,6 +57,7 @@ function qs(id) { return document.getElementById(id); }
 // the readiness gauge; the full recovery+load detail lives one tap away in Stats.
 let _recoveryTab = 'overview';
 export function setRecoveryTab(tab) { _recoveryTab = tab === 'stats' ? 'stats' : 'overview'; }
+export function getRecoveryTab() { return _recoveryTab; }
 
 /** Map a status tone from any model to the three `rec-tone--*` ink classes. */
 function toneClass(tone) {

@@ -144,40 +144,133 @@ html[data-theme="light"] .active-prog-continue-btn:not(.active-prog-continue-btn
   letter-spacing: -0.01em;
 }
 
-/* A fixed, opaque, quiet tab bar. The selected destination gets text + a
-   short top rule instead of the former floating pill, glow and icon bounce. */
-.bottom-nav, html[data-theme="light"] .bottom-nav {
-  left: 0; right: 0;
-  bottom: var(--safe-bottom);
-  width: 100%;
-  max-width: 600px;
-  background: var(--bg) !important;
-  border: 0 !important;
-  border-top: 1px solid var(--divider) !important;
-  border-radius: 0;
-  box-shadow: none !important;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+/* Studio shell. The same controls move from the full-width dock into
+   the desktop rail, so selection, keyboard order and actions stay identical. */
+
+:root { --primary-dock-height: 59px; }
+
+.bottom-nav {
+  position: fixed;
+  inset: auto 0 var(--safe-bottom);
+  z-index: var(--z-nav);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-inline: auto;
+  max-inline-size: 600px;
+  padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+  background: var(--bg);
+  border-block-start: 1px solid var(--divider);
 }
+
 .nav-item {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-block-size: calc(var(--primary-dock-height) - 1px);
+  min-inline-size: 0;
+  border: 0;
+  background: transparent;
   color: var(--text-2);
-  text-transform: none;
-  letter-spacing: -0.015em;
+  font-size: 12px;
   font-weight: 600;
-  gap: 4px;
+  line-height: 1.2;
+  cursor: pointer;
 }
-.nav-item.active, html[data-theme="light"] .nav-item.active { color: var(--accent-text) !important; }
-.nav-item span.icon, .nav-item:hover span.icon, .nav-item.active span.icon {
-  opacity: 1;
-  transform: none !important;
+
+.nav-item .icon { display: flex; flex: none; }
+.nav-item > span:last-child { min-inline-size: 0; overflow-wrap: anywhere; }
+.nav-item .ic { inline-size: 20px; block-size: 20px; }
+.nav-item[aria-current="page"] { color: var(--accent-text); font-weight: 750; }
+.nav-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(50% - 12px);
+  inline-size: 24px;
+  block-size: 2px;
+  background: var(--accent);
 }
-.nav-item span.icon { font-size: 1.25rem !important; }
-.nav-item.active::before { display: none; }
-.nav-item::after {
-  top: 0; bottom: auto !important;
-  width: 24px !important; height: 2px !important;
-  border-radius: 1px !important;
-  background: var(--accent) !important;
+
+.nav-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
+
+.shell-resume {
+  position: fixed;
+  z-index: var(--z-nav);
+  inset: auto 0 calc(var(--primary-dock-height) + var(--safe-bottom));
+  margin-inline: auto;
+  max-inline-size: 600px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  padding: 0 16px;
+  border-block-start: 1px solid var(--divider);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.shell-resume[hidden] { display: none; }
+.shell-resume__label { font-size: .85rem; }
+.shell-resume__action {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  border: 0;
+  padding: 0 4px;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+body:has(.shell-resume:not([hidden])) { padding-bottom: calc(170px + var(--safe-bottom)); }
+
+@media (max-height: 32rem), (max-width: 24rem) {
+  .shell-resume {
+    position: relative;
+    inset: auto;
+    margin-block-start: var(--safe-top);
+  }
+}
+
+@media (min-width: 54rem) and (min-height: 28rem) {
+  :root { --primary-dock-height: 0px; }
+
+  .bottom-nav {
+    inset: calc(max(32px, var(--safe-top)) + 44px) auto auto max(16px, calc(50% - 410px));
+    inline-size: 144px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    border: 0;
+    padding: 0;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-inline: 12px;
+    min-block-size: 46px;
+    border-radius: var(--radius-md);
+    font-size: .9rem;
+  }
+
+  .nav-item[aria-current="page"] { background: var(--surface-2); }
+  .nav-item[aria-current="page"]::before { content: none; }
+
+  #app-root { padding-inline-start: 156px; }
+  html.settings-route #app-root { padding-inline-start: 0; }
+  html:has(#view-workout.active) .global-timer-bar.rest-pill { inset-inline-start: 172px; }
+  .shell-resume {
+    inset: auto 24px calc(20px + var(--safe-bottom)) auto;
+    max-inline-size: 320px;
+    border: 1px solid var(--divider);
+    border-radius: var(--radius-md);
+  }
 }
 
 .home-avatar:not(.home-avatar--img), .profile-avatar-btn, .profile-hero-avatar {

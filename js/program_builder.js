@@ -3,6 +3,7 @@
 // v1 bare-string exercise shape; the deeper per-exercise prescription contract
 // remains R20. This surface only exposes behaviour the workout engine supports.
 
+import { goBack } from './navigation/history.js';
 import { plural } from './util.js';
 import {
   saveStateToLocalStorage, getProgramById, appState, reconcileActiveProgramEdits,
@@ -178,6 +179,28 @@ export function openBuilder(programId) {
     if (sibling) sibling.style.display = 'none';
   }
   renderBuilderUI();
+}
+
+export function captureBuilderPosition() {
+  const screen = document.getElementById('builderViewContainer');
+  if (screen?.style.display !== 'block') return null;
+  const id = activeBuilderId;
+  const position = /** @type {const} */ ([activeSection, selectedDay, previewWeek, progressionMode, deloadEvery]);
+  const shape = shapeChoice;
+  const summary = reconciliation;
+  const folds = [..._openFolds];
+  return () => {
+    if (!getProgramById(id)) return false;
+    if (activeBuilderId !== id) editorUndo = null;
+    activeBuilderId = id;
+    [activeSection, selectedDay, previewWeek, progressionMode, deloadEvery] = position;
+    shapeChoice = shape;
+    reconciliation = summary;
+    _openFolds.clear();
+    folds.forEach((fold) => _openFolds.add(fold));
+    renderBuilderUI();
+    return true;
+  };
 }
 
 function renderBuilderUI() {
@@ -837,7 +860,7 @@ document.addEventListener('click', async (event) => {
   // While the editor is open it is the editor's menu and its actions must route.
   else if (!target.closest('#builderViewContainer')
     && !(target.closest('.action-menu') && document.getElementById('builderViewContainer')?.style.display !== 'none')) return;
-  else if (action === 'close-builder') closeBuilder();
+  else if (action === 'close-builder' && !goBack('plan-editor')) closeBuilder();
   else if (action === 'b-section') {
     const section = target.dataset.section || 'schedule';
     // One scroll: the chips are anchors, not tabs. Returning from a day first

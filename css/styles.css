@@ -597,79 +597,6 @@ body::after {
 }
 html.settings-route body::after { display: none; }
 
-.bottom-nav {
-  position: fixed;
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  bottom: calc(24px + var(--safe-bottom));
-  left: 24px;
-  right: 24px;
-  width: calc(100% - 48px);
-  max-width: 552px;
-  margin: 0 auto;
-  background: var(--bg-nav);
-  border: 1px solid var(--border-default);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  height: 66px;
-  z-index: var(--z-nav);
-  border-radius: var(--radius-2xl);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.70);
-  overflow: hidden;
-}
-
-.nav-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  /* A 4-up tab bar cannot carry 24px labels at 200% text; keep the 12px floor
-     and do not scale these four labels, while page text and controls still do. */
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition:
-    color var(--duration-base) ease;
-  user-select: none;
-  gap: 2px;
-  position: relative;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  /* The nav is a row of <button>s: without this, the UA button face paints
-     over the frosted bar (a grey pill in light mode). */
-  background: none;
-  border: 0;
-}
-
-.nav-item span.icon {
-  font-size: 1.3rem;
-  margin-bottom: 1px;
-  transition: transform var(--duration-base) var(--ease-bounce), opacity var(--duration-base) ease;
-  opacity: 0.35;
-}
-
-.nav-item:hover span.icon  { opacity: 0.65; transform: translateY(-2px); }
-.nav-item.active           { color: var(--text-white); }
-.nav-item.active span.icon { transform: translateY(-5px) scale(1.15); opacity: 1; }
-
-.nav-item::after {
-  content: '';
-  position: absolute;
-  bottom: 5px;
-  width: 6px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--color-cyan);
-  opacity: 0;
-  transform: scaleX(0.2);
-  transition:
-    opacity var(--duration-base) var(--ease-bounce),
-    transform var(--duration-base) var(--ease-bounce);
-}
-.nav-item.active::after { opacity: 1; transform: scaleX(1); }
-
 /* --- 5e. Modals --- */
 .modal-overlay {
   display: none;
@@ -1688,8 +1615,7 @@ input[type="checkbox"].gym-check:checked ~ .gym-check-icon { opacity: 1; }
   z-index: 90;
   left: 16px;
   right: 16px;
-  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
-  bottom: calc(74px + var(--safe-bottom));
+  bottom: calc(var(--primary-dock-height, 66px) + 8px + var(--safe-bottom));
   width: auto;
   max-width: 568px;
   margin: 0 auto;
@@ -4477,10 +4403,6 @@ html[data-theme="light"] textarea:focus {
 }
 
 /* --- Nav bar --- */
-html[data-theme="light"] .bottom-nav {
-  border-color: rgba(0, 0, 0, 0.08);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
-}
 
 /* --- Border utilities --- */
 html[data-theme="light"] .border-b-glass {
@@ -6228,44 +6150,6 @@ html[data-theme="light"] .home-week-progress__track { background: rgba(0,0,0,0.1
   line-height: 1.05 !important;
 }
 
-/* --- Bottom nav upgrade --- */
-.bottom-nav {
-  background: rgba(4,6,14,0.94) !important;
-  border: 1.5px solid color-mix(in srgb, var(--data-3) 55%, transparent) !important;
-  box-shadow: 0 -1px 0 color-mix(in srgb, var(--data-3) 10%, transparent), 0 20px 60px rgba(0,0,0,0.85), 0 0 18px color-mix(in srgb, var(--data-3) 12%, transparent) !important;
-}
-
-.nav-item {
-  position: relative;
-  z-index: 1;
-}
-.nav-item span.icon {
-  font-size: 1.45rem !important;
-}
-.nav-item.active span.icon {
-  transform: translateY(-5px) scale(1.18) !important;
-  opacity: 1 !important;
-}
-.nav-item.active::before {
-  content: '';
-  position: absolute;
-  top: 7px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 40px;
-  height: 44px;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  border-radius: 12px;
-  z-index: -1;
-}
-.nav-item::after {
-  bottom: 7px !important;
-  width: 22px !important;
-  height: 3px !important;
-  border-radius: 3px !important;
-  background: var(--color-orange) !important;
-}
-
 /* --- Workout day pill upgrade --- */
 .day-pill {
   background: rgba(9,14,26,0.95) !important;
@@ -6493,19 +6377,6 @@ html[data-theme="light"] .glance-card {
 }
 html[data-theme="light"] .tile-hero {
   color: #0f172a !important;
-}
-
-/* --- Bottom nav: frosted light glass --- */
-html[data-theme="light"] .bottom-nav {
-  background: color-mix(in srgb, var(--surface-1) 94%, transparent) !important;
-  border: 1px solid rgba(0,0,0,0.08) !important;
-  box-shadow: 0 -1px 0 rgba(0,0,0,0.05), 0 8px 32px rgba(0,0,0,0.10) !important;
-}
-html[data-theme="light"] .nav-item.active::before {
-  background: color-mix(in srgb, var(--accent) 8%, transparent) !important;
-}
-html[data-theme="light"] .nav-item::after {
-  background: var(--color-indigo) !important;
 }
 
 /* --- Day pills --- */
@@ -9142,11 +9013,6 @@ select:focus-visible {
 }
 
 /* Nav items */
-.nav-item:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-  border-radius: var(--radius-lg);
-}
 
 /* Buttons */
 .btn-action-block:focus-visible {
@@ -9405,19 +9271,8 @@ html[data-theme="light"] .home-header { border-bottom-color: rgba(0,0,0,0.07) !i
    14. NAVIGATION — polished active state pill
    -------------------------------------------------------------------------- */
 
-.nav-item.active {
-  color: var(--text-white);
-}
 
-/* Active tab highlight — a faint Coros-orange wash echoing the nav outline. */
-.nav-item.active::before {
-  background: color-mix(in srgb, var(--data-3) 12%, transparent) !important;
-}
 
-html[data-theme="light"] .nav-item { color: rgba(0,0,0,0.45); }
-html[data-theme="light"] .nav-item.active { color: var(--color-indigo); }
-html[data-theme="light"] .nav-item span.icon { opacity: 0.4; }
-html[data-theme="light"] .nav-item.active span.icon { opacity: 1; }
 
 
 /* --------------------------------------------------------------------------
@@ -9857,45 +9712,6 @@ html[data-theme="light"] .pcs-reset:hover { border-color: rgba(0,0,0,0.22); colo
 }
 .pcs-done:hover { opacity: 0.9; }
 
-/* --------------------------------------------------------------------------
-   33. BOTTOM NAV — READABILITY FIX
-   Inactive labels were near-invisible (var(--text-3) text, 0.35 icon opacity).
-   Raise contrast so all items are legible at a glance.
-   -------------------------------------------------------------------------- */
-
-/* Inactive state — visible but clearly secondary. The label stays 12px so a
-   4-up bar remains legible at 200% text; page text still scales. */
-.nav-item {
-  color: var(--text-sub) !important;
-  font-size: 12px !important;
-  letter-spacing: 0.02em;
-}
-.nav-item span.icon {
-  opacity: 0.62 !important;
-  font-size: 1.5rem !important;
-}
-
-/* Hover — slightly brighter */
-.nav-item:hover {
-  color: var(--text-strong) !important;
-}
-.nav-item:hover span.icon { opacity: 0.85 !important; }
-
-/* Active — full brightness */
-.nav-item.active {
-  color: #ffffff !important;
-}
-.nav-item.active span.icon { opacity: 1 !important; }
-
-/* Light mode inactive — visible on white bg */
-html[data-theme="light"] .nav-item {
-  color: var(--text-2) !important;
-}
-html[data-theme="light"] .nav-item span.icon { opacity: 0.6 !important; }
-html[data-theme="light"] .nav-item:hover { color: rgba(15,23,42,0.78) !important; }
-html[data-theme="light"] .nav-item.active { color: var(--accent-pressed) !important; }
-
-
 /* ==========================================================================
    NATIVE-FEEL POLISH LAYER
    Purely additive. No markup or JS behaviour changes. Targets the two biggest
@@ -9924,14 +9740,6 @@ html[data-theme="light"] .nav-item.active { color: var(--accent-pressed) !import
   }
   .card-dark:hover {
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.40);
-  }
-  .nav-item:hover span.icon {
-    transform: none;
-    opacity: 0.65;
-  }
-  .nav-item.active:hover span.icon {
-    transform: translateY(-5px) scale(1.15);
-    opacity: 1;
   }
 }
 
@@ -10781,11 +10589,6 @@ input[type="checkbox"].gym-check {
 }
 
 @media (max-width: 380px) {
-  .bottom-nav {
-    left: 12px;
-    right: 12px;
-    width: calc(100% - 24px);
-  }
   .cockpit-body { padding-inline: 10px; }
   .cockpit-set-row,
   .set-rows-head {

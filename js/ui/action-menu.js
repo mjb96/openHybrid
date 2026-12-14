@@ -12,9 +12,10 @@
 // click handler runs them — the menu only owns open/position/close.
 // =============================================================================
 
+import { pushNavigation, retireNavigation } from '../navigation/history.js';
 import { escapeHtml } from '../util.js';
 
-/** @type {null | { root: HTMLElement, trigger: HTMLElement, onDocClick: (e: Event) => void, onKey: (e: KeyboardEvent) => void }} */
+/** @type {null | { root: HTMLElement, trigger: HTMLElement, onDocClick: (e: Event) => void, onKey: (e: KeyboardEvent) => void, entry: any }} */
 let _state = null;
 
 function buildItem(item) {
@@ -62,9 +63,9 @@ export function openActionMenu(trigger, items, opts = {}) {
   const firstItem = /** @type {HTMLElement|null} */ (root.querySelector('[role="menuitem"]'));
   if (firstItem) { try { firstItem.focus(); } catch { /* ignore */ } }
 
-  // Close AFTER an item's action has run (the global click handler runs first).
+  // Retire the menu before the delegated action can push its sheet or route.
   root.addEventListener('click', (e) => {
-    if (/** @type {Element} */ (e.target).closest('[role="menuitem"]')) setTimeout(closeActionMenu, 0);
+    if (/** @type {Element} */ (e.target).closest('[role="menuitem"]')) closeActionMenu();
   });
 
   const onDocClick = (e) => {
@@ -80,10 +81,7 @@ export function openActionMenu(trigger, items, opts = {}) {
   document.addEventListener('keydown', onKey, true);
   window.addEventListener('resize', closeActionMenu);
 
-  // Android hardware/gesture Back is routed through window.__onAndroidBack
-  // (app.js), which checks isActionMenuOpen() first — so no per-menu history
-  // entry is pushed here (that would collide with a modal opened by an item).
-  _state = { root, trigger, onDocClick, onKey };
+  _state = { root, trigger, onDocClick, onKey, entry: pushNavigation({ back: closeActionMenu }) };
 }
 
 export function closeActionMenu() {
@@ -94,6 +92,8 @@ export function closeActionMenu() {
   document.removeEventListener('keydown', s.onKey, true);
   window.removeEventListener('resize', closeActionMenu);
   s.root.remove();
+  retireNavigation(s.entry);
+  if (document.activeElement === document.body) s.trigger.focus({ preventScroll: true });
   try { s.trigger.setAttribute('aria-expanded', 'false'); } catch { /* ignore */ }
 }
 

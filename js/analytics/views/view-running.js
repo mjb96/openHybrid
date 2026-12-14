@@ -16,6 +16,7 @@ import { mountScreenTabs, screenTabBar, esc } from './screen-kit.js';
 
 let _runningTab = 'overview';
 export function setRunningTab(tab) { _runningTab = tab === 'stats' ? 'stats' : 'overview'; }
+export function getRunningTab() { return _runningTab; }
 
 const STAT_GROUPS = Object.freeze([
   {

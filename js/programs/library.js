@@ -706,7 +706,7 @@ export function openBrowse() {
   if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, 0);
 }
 
-function closeBrowse() {
+export function closeBrowse() {
   _browseOpen = false;
   _filters = null;
   const screen = document.getElementById('plansBrowseScreen');
@@ -714,6 +714,19 @@ function closeBrowse() {
   const home = document.getElementById('plansHome');
   if (home) home.style.display = 'block';
   renderLibrary();
+}
+
+export function capturePlansLibrary() {
+  const browse = _browseOpen;
+  const filters = _filters && { ..._filters };
+  const routineCategory = _routineCategoryFilter;
+  return () => {
+    _routineCategoryFilter = routineCategory;
+    if (browse) {
+      _filters = filters && { ...filters };
+      openBrowse();
+    } else closeBrowse();
+  };
 }
 
 function currentFilters() {

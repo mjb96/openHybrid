@@ -299,6 +299,25 @@ async function openHub(page) {
   });
 }
 
+async function clickCenteredProgressControl(page, control) {
+  const position = await control.evaluate(async (row) => {
+    // Finish the hub's entry motion before measuring. Locator.click() can
+    // auto-scroll on an actionability retry, changing the origin we measured.
+    const entryAnimations = row.closest('.analytics-section')?.getAnimations() || [];
+    await Promise.all(entryAnimations.map((animation) => animation.finished));
+    row.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const rect = row.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    if (!row.contains(document.elementFromPoint(x, y))) {
+      throw new Error(`Progress control is not hittable at its center: ${row.textContent.trim()}`);
+    }
+    return { x, y, top: rect.top, scroll: window.scrollY };
+  });
+  await page.mouse.click(position.x, position.y);
+  return position;
+}
+
 /**
  * The app page is a secure context, so Chromium exposes Web Share and the card
  * takes that path instead of downloading. Pin the fallback so the browser
@@ -614,7 +633,7 @@ try {
     if (await effortRow.count() !== 1) {
       failures.push(`${width}px: Main exercises has no Set effort row`);
     } else {
-      await effortRow.click();
+      const { scroll: effortScroll } = await clickCenteredProgressControl(page, effortRow);
       await page.waitForSelector('#analytics-set-effort.active', { timeout: 4000 }).catch(() => {
         failures.push(`${width}px: the Set effort row did not open its detail`);
       });
@@ -651,8 +670,8 @@ try {
         failures.push(`${width}px: Back from Set effort did not return to Progress`);
       });
       await page.waitForTimeout(200);
-      const effortBandTop = await page.$eval('#analytics-hub [data-band="exercises"]', (el) => el.getBoundingClientRect().top).catch(() => 9999);
-      if (Math.abs(effortBandTop) > 140) failures.push(`${width}px: Back from Set effort did not restore Main exercises (top ${Math.round(effortBandTop)})`);
+      const effortReturnScroll = await page.evaluate(() => scrollY);
+      if (Math.abs(effortReturnScroll - effortScroll) > 2) failures.push(`${width}px: Back from Set effort lost the viewport position (${effortScroll} → ${effortReturnScroll})`);
       const effortFocus = await page.evaluate(() => document.activeElement?.getAttribute('data-set-effort-origin') || '');
       if (effortFocus !== 'hub') failures.push(`${width}px: Back from Set effort did not restore focus (${effortFocus || 'none'})`);
       console.log(`  ${width}px Set effort coverage="${effort.hero}" share="${effort.share}" rows=${effort.rows.length} trend=${effort.trend}`);
@@ -762,9 +781,10 @@ try {
       await page.waitForSelector('#analytics-hub.active .pg-band', { timeout: 4000 }).catch(() => {});
     }
 
-    // The WHOLE band header is the drilldown, and Back returns to that band.
-    const bandTopBefore = await page.$eval('#analytics-hub [data-band="muscles"]', (el) => el.getBoundingClientRect().top);
-    await page.click('#analytics-hub [data-band="muscles"] .pg-band__head--detail');
+    // The whole header is the drilldown. Back restores the visible header
+    // position and focus rather than aligning the top of the band to the viewport.
+    const muscleHeader = page.locator('#analytics-hub [data-band="muscles"] .pg-band__head--detail');
+    const bandBefore = await clickCenteredProgressControl(page, muscleHeader);
     await page.waitForSelector('#analytics-muscle-load.active', { timeout: 4000 }).catch(() => {
       failures.push(`${width}px: the Muscles header did not open its detail`);
     });
@@ -806,10 +826,13 @@ try {
       failures.push(`${width}px: Back from a band detail did not return to Progress`);
     });
     await page.waitForTimeout(200);
-    const bandTopAfter = await page.$eval('#analytics-hub [data-band="muscles"]', (el) => el.getBoundingClientRect().top)
-      .catch(() => 9999);
-    if (Math.abs(bandTopAfter) > 140) {
-      failures.push(`${width}px: Back did not restore the band position (top ${Math.round(bandTopAfter)}, was ${Math.round(bandTopBefore)})`);
+    const bandReturn = await muscleHeader.evaluate((row) => ({
+      top: row.getBoundingClientRect().top,
+      scroll: window.scrollY,
+      focused: document.activeElement === row,
+    }));
+    if (Math.abs(bandReturn.top - bandBefore.top) > 2 || Math.abs(bandReturn.scroll - bandBefore.scroll) > 2 || !bandReturn.focused) {
+      failures.push(`${width}px: Back lost the band header position or focus (${JSON.stringify({ top: bandBefore.top, scroll: bandBefore.scroll })} → ${JSON.stringify(bandReturn)})`);
     }
 
     // The exercise drilldown still carries a real chart, stat cards and evidence.

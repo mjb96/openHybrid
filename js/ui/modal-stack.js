@@ -1,5 +1,6 @@
 // @ts-check
 // Shared accessibility/navigation contract for every dialog and sheet.
+import { captureReturn, pushNavigation, retireNavigation } from '../navigation/history.js';
 
 const FOCUSABLE = [
   'button:not([disabled])', '[href]', 'input:not([disabled])',
@@ -13,7 +14,6 @@ const options = new WeakMap();
 const backgroundState = new Map();
 let observer = null;
 let listenersDocument = null;
-let ignoreNextPop = false;
 let scrollState = null;
 
 function dialogFor(root) {
@@ -68,17 +68,13 @@ function saveBackgroundElement(el) {
 
 function applyBackground() {
   if (typeof document === 'undefined' || !document.body) return;
-  const activePath = new Set();
-  const companions = new Set();
-  for (const entry of stack) {
-    let node = entry.root;
-    while (node && node !== document.body) { activePath.add(node); node = node.parentElement; }
-    companionsFor(entry.root).forEach((el) => companions.add(el));
-  }
+  const top = stack.at(-1);
+  if (!top) return;
+  const companions = new Set(companionsFor(top.root));
 
   for (const child of [...document.body.children]) {
     saveBackgroundElement(child);
-    const containsOpen = [...activePath].some((node) => child === node || child.contains(node));
+    const containsOpen = child === top.root || child.contains(top.root);
     const isCompanion = companions.has(child);
     if (containsOpen) {
       child.removeAttribute('inert');
@@ -134,12 +130,14 @@ function focusEntry(entry) {
   try { fallback?.focus?.(); } catch { /* best effort */ }
 }
 
+function closeOnNavigation(entry) {
+  requestClose(entry);
+  return !stack.includes(entry);
+}
+
 function pushHistory(entry) {
-  if (entry.opts.history === false || typeof history === 'undefined' || !history.pushState) return;
-  try {
-    history.pushState({ openhybridModal: entry.root.id || true }, '');
-    entry.historyPushed = true;
-  } catch { /* unavailable */ }
+  if (entry.opts.history === false) return;
+  entry.navigation = pushNavigation({ back: () => closeOnNavigation(entry) });
 }
 
 function openEntry(root, opts = {}) {
@@ -154,8 +152,10 @@ function openEntry(root, opts = {}) {
     root,
     opts: { ...options.get(root), ...opts },
     previousFocus: typeof document !== 'undefined' ? document.activeElement : null,
-    historyPushed: false,
-    fromPop: false,
+    restoreFocus: typeof document !== 'undefined' ? captureReturn(
+      document.querySelector('#settingsOverlay.active, #activitiesScreen[aria-hidden="false"]')
+        || document.querySelector('.view-container.active'), document.activeElement) : () => {},
+    navigation: null,
   };
   options.set(root, entry.opts);
   stack.push(entry);
@@ -173,10 +173,7 @@ function closeEntry(entry) {
   stack.splice(index, 1);
   setClosedSemantics(entry.root);
 
-  if (entry.historyPushed && !entry.fromPop && typeof history !== 'undefined' && history.back) {
-    ignoreNextPop = true;
-    try { history.back(); } catch { ignoreNextPop = false; }
-  }
+  retireNavigation(entry.navigation);
 
   if (stack.length) {
     applyBackground();
@@ -199,29 +196,29 @@ function closeEntry(entry) {
     }
     setClosedSemantics(entry.root);
     unlockScroll();
-    try { entry.previousFocus?.focus?.(); } catch { /* best effort */ }
+    if (entry.previousFocus?.focus && (typeof HTMLElement === 'undefined' || entry.previousFocus.getClientRects().length)) {
+      entry.previousFocus.focus({ preventScroll: true });
+    } else entry.restoreFocus();
   }
 }
 
-function requestClose(entry, fromPop = false) {
+function requestClose(entry) {
   if (!entry) return false;
   if (entry.opts.dismissible === false || entry.root.dataset.modalDismissible === 'false') {
     // A blocking safety/data-choice dialog must not let browser Back escape it.
-    // The history marker has already been consumed by popstate, so replace it.
-    if (fromPop) { entry.historyPushed = false; pushHistory(entry); }
     focusEntry(entry);
     return true;
   }
-  entry.fromPop = fromPop;
   if (typeof entry.opts.onRequestClose === 'function') {
     entry.opts.onRequestClose();
+    refreshModalStack();
     return true;
   }
   const action = entry.root.dataset.modalCloseAction;
   const control = action
     ? entry.root.querySelector(`[data-action="${action}"]`)
     : entry.root.querySelector('[data-modal-close], [data-action^="close-"]');
-  if (control) { control.click(); return true; }
+  if (control) { control.click(); refreshModalStack(); return true; }
   const openClass = entry.root.dataset.modalOpenClass || 'active';
   entry.root.classList.remove(openClass);
   if (entry.root.dataset.modalOpenStyle === 'true') entry.root.style.display = 'none';
@@ -251,11 +248,6 @@ function onFocusin(event) {
   if (entry && !entry.root.contains(event.target)) focusEntry(entry);
 }
 
-function onPopstate() {
-  if (ignoreNextPop) { ignoreNextPop = false; return; }
-  requestClose(stack[stack.length - 1], true);
-}
-
 export function refreshModalStack() {
   if (typeof document === 'undefined') return;
   const roots = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('[data-modal-root]')]);
@@ -273,7 +265,6 @@ export function initModalStack(doc = document) {
   listenersDocument = doc;
   doc.addEventListener('keydown', onKeydown);
   doc.addEventListener('focusin', onFocusin);
-  doc.defaultView?.addEventListener('popstate', onPopstate);
   observer?.disconnect();
   const Observer = doc.defaultView?.MutationObserver
     || (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
@@ -301,14 +292,16 @@ export function closeManagedModal(root) {
 export function replaceManagedModal(currentRoot, nextRoot, opts = {}) {
   if (!nextRoot) return null;
   const current = stack.find((entry) => entry.root === currentRoot);
-  const inheritedHistory = Boolean(current?.historyPushed);
+  const navigation = current?.navigation;
+  const previousFocus = current?.previousFocus;
+  const restoreFocus = current?.restoreFocus;
 
   if (currentRoot) {
     const openClass = currentRoot.dataset.modalOpenClass || 'active';
     currentRoot.classList.remove(openClass);
     if (currentRoot.dataset.modalOpenStyle === 'true') currentRoot.style.display = 'none';
     if (current) {
-      current.historyPushed = false;
+      current.navigation = null;
       closeEntry(current);
     } else {
       setClosedSemantics(currentRoot);
@@ -317,9 +310,57 @@ export function replaceManagedModal(currentRoot, nextRoot, opts = {}) {
 
   const nextOpenClass = nextRoot.dataset.modalOpenClass || 'active';
   nextRoot.classList.add(nextOpenClass);
-  const next = openEntry(nextRoot, { ...opts, history: inheritedHistory ? false : opts.history });
-  if (next && inheritedHistory) next.historyPushed = true;
+  const next = openEntry(nextRoot, { ...opts, history: navigation ? false : opts.history });
+  if (current) {
+    next.previousFocus = previousFocus;
+    next.restoreFocus = restoreFocus;
+  }
+  if (navigation) {
+    next.navigation = navigation;
+    navigation.back = () => closeOnNavigation(next);
+  }
   return next;
+}
+
+/** Leave a live sheet under a pushed route, retaining its browser entry and
+ * draft. The route calls resume after it has removed its own inert background.
+ * @param {Element|null} trigger
+ */
+export function suspendManagedModal(trigger) {
+  const entry = stack.at(-1);
+  if (!entry?.navigation || stack.length !== 1 || !trigger || !entry.root.contains(trigger)
+    || !entry.root.hasAttribute('data-modal-root') || entry.opts.dismissible === false
+    || entry.root.dataset.modalDismissible === 'false') return null;
+  const root = entry.root;
+  const openClass = root.dataset.modalOpenClass || 'active';
+  const companions = companionsFor(root).filter((node) => node.classList.contains(openClass));
+  const navigation = entry.navigation;
+  const dialog = dialogFor(root);
+  const label = dialog?.getAttribute('aria-label')
+    || document.getElementById(dialog?.getAttribute('aria-labelledby') || '')?.textContent?.trim();
+  const returnFocus = captureReturn(root, trigger);
+  const display = root.style.display;
+
+  entry.navigation = null;
+  root.classList.remove(openClass);
+  if (root.dataset.modalOpenStyle === 'true') root.style.display = 'none';
+  companions.forEach((node) => node.classList.remove(openClass));
+  closeEntry(entry);
+
+  return {
+    label,
+    resume: () => {
+      root.classList.add(openClass);
+      root.style.display = display;
+      companions.forEach((node) => node.classList.add(openClass));
+      const resumed = openEntry(root, { ...entry.opts, history: false });
+      resumed.previousFocus = entry.previousFocus;
+      resumed.restoreFocus = entry.restoreFocus;
+      resumed.navigation = navigation;
+      navigation.back = () => closeOnNavigation(resumed);
+      returnFocus();
+    },
+  };
 }
 
 export function requestCloseTopModal() {

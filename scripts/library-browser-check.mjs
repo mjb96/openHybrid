@@ -222,9 +222,17 @@ try {
   check(/Home Sled Drag/.test((await page.locator('#exLibList .el-exercise-row').first().textContent()) || ''),
     'a refused create must not disturb the list');
 
-  await page.click('[data-action="back-to-train-landing"]');
-  await page.waitForTimeout(200);
-  check(await page.locator('#trainLanding').isVisible(), 'Back must return to the Train landing');
+  const libraryBack = page.locator('#trainLibraryScreen [data-action="back-to-train-landing"]');
+  check(/Back to Add Exercise/i.test(await libraryBack.getAttribute('aria-label') || ''), 'Back names the picker origin');
+  await libraryBack.click();
+  await page.waitForSelector('#addExerciseModal.active');
+  check(await page.inputValue('#elSearchInput') === 'bench', 'Back restores the picker search');
+  check(await page.locator('#addExerciseModal [data-action="open-exercise-library"]').evaluate(
+    (button) => document.activeElement === button), 'Back returns focus to the picker link');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#addExerciseModal.active', { state: 'hidden' });
+  await page.locator('.bottom-nav [data-target="workout"]').click();
+  check(await page.locator('#trainLanding').isVisible(), 'Train remains a primary destination');
 
   // ── Entry 2: the Train landing row ───────────────────────────────────────
   await page.click('#trainLanding [data-action="open-exercise-library"]');

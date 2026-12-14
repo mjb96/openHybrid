@@ -8,6 +8,7 @@
 // buildSessionRecap() is pure (state, week, day) → structured summary — unit
 // tested. Rendering + show/hide touch the DOM.
 // ==========================================
+import { captureReturn, pushNavigation, retireNavigation } from './navigation/history.js';
 import {
   SET_MODE, formatDistance, formatDuration, isCompletedSet, isRepSet, isWarmupSet,
   isValidWorkingSet, setModeOf, setSummary, setVolume,
@@ -862,12 +863,21 @@ export function recapHistoryDestination() {
   return { date: recap.dateISO, exact: { week: String(week), day, kind, sessionId: sessionId || recap.run?.sessionId || null } };
 }
 
+let _recapNavigation;
+
 export function openSessionRecap(week, day, sessionId = null, { finished = false } = {}) {
   const state = _getState?.();
   if (!state) return;
   _recapCtx = { week, day, sessionId, finished };
   _recapTab = 'summary';
   const screen = document.getElementById('sessionRecapScreen');
+  if (screen && !isSessionRecapOpen()) {
+    const restore = captureReturn(document.querySelector('.view-container.active'));
+    _recapNavigation = pushNavigation({ back: () => {
+      closeSessionRecap();
+      restore();
+    } });
+  }
   if (screen) screen.style.display = 'flex';
   const recap = _paintRecap();
   const scroll = document.getElementById('sessionRecapScroll');
@@ -882,6 +892,8 @@ export function openSessionRecap(week, day, sessionId = null, { finished = false
 export function closeSessionRecap() {
   const screen = document.getElementById('sessionRecapScreen');
   if (screen) screen.style.display = 'none';
+  retireNavigation(_recapNavigation);
+  _recapNavigation = null;
 }
 
 export function isSessionRecapOpen() {
