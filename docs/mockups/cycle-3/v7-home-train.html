@@ -247,7 +247,7 @@ body { background: #e5e6e0; }
 <body>
 <div id="v7-design" data-theme="light" data-viewport="auto" data-large="false">
   <div class="review" aria-label="Design review controls">
-    <strong>V7 design preview</strong>
+    <strong>V7 design preview · fictional data</strong>
     <label>Scenario <select id="v7-scenario">
       <option value="planned">Planned strength</option><option value="active">Active workout</option>
       <option value="draft">Unfinished routine</option><option value="done">Finished strength + separate run</option>
@@ -280,6 +280,20 @@ body { background: #e5e6e0; }
   const dialog = document.getElementById('v7-dialog');
   const status = document.getElementById('v7-status');
   const scenario = document.getElementById('v7-scenario');
+  const demoPreferenceKey = 'openhybrid-v7-design.home-preview';
+  const normalizePreviewDensity = (value) => value === 'compact' ? 'compact' : 'standard';
+
+  function readPreviewDensity() {
+    try { return normalizePreviewDensity(localStorage.getItem(demoPreferenceKey)); }
+    catch { return 'standard'; }
+  }
+
+  function savePreviewDensity(density) {
+    try {
+      localStorage.setItem(demoPreferenceKey, density);
+      return true;
+    } catch { return false; }
+  }
   const glyphs = {
     home: 'M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10', dumbbell: 'M6.5 7v10M17.5 7v10M4 9.5v5M20 9.5v5M6.5 12h11',
     chart: 'M4 20h16M7.5 20v-5M12 20V8M16.5 20v-8', plan: 'M9 5H6v15h12V5h-3m-6 0V3h6v2m-6 0h6M9 10h6M9 14h6',
@@ -324,7 +338,7 @@ body { background: #e5e6e0; }
     returning:{kind:'ready',returning:true}, first:{kind:'noPlan',first:true}, firstPlan:{kind:'ready',first:true},
     independent:{kind:'noPlan'}, warning:{kind:'ready',warning:true}, run:{kind:'run',day:5}, offline:{kind:'ready',offline:true},
   };
-  const state = {page:'Home', scenario:'planned', week:0, day:2, expanded:false, compact:false, checkin:false,
+  const state = {page:'Home', scenario:'planned', week:0, day:2, expanded:false, previewDensity:readPreviewDensity(), checkin:false,
     units:'kg', recovery:true, running:true, fasting:true, showWeek:true, showCoach:true, sunday:false, bridge:null, move:null};
   const current = () => options[state.scenario];
   const today = () => current().day ?? 2;
@@ -354,7 +368,7 @@ body { background: #e5e6e0; }
   }
 
   function prescription() {
-    const limit = state.compact && state.page === 'Home' ? 2 : 3;
+    const limit = state.previewDensity === 'compact' && state.page === 'Home' ? 2 : 3;
     return `<div class="list-head"><h2>Prescription</h2><span>Sets × reps</span></div>
       <ol class="prescription" id="v7-prescription">${exercises.map((exercise,index) => {
         const load = plannedLoad(exercise);
@@ -532,7 +546,11 @@ body { background: #e5e6e0; }
     if (action==='move') moveSource=Number(control.dataset.day);
     const picker = '<p class="small">Start from a saved routine, a planned session, or an empty workout.</p>' +
       row('routine','plan','Upper accessories','Saved routine') + row('scheduled','clock','Planned session','Choose the programme day') + row('empty','plus','Empty workout','Start a one-off strength session');
-    const customize = `<label>Home preview <select data-setting="compact"><option value="false" ${!state.compact?'selected':''}>Standard · 3 exercises</option><option value="true" ${state.compact?'selected':''}>Compact · 2 exercises</option></select></label>
+    const customize = `<label>Home preview <select data-setting="previewDensity">
+        <option value="standard" ${state.previewDensity==='standard'?'selected':''}>Standard · 3 exercises</option>
+        <option value="compact" ${state.previewDensity==='compact'?'selected':''}>Compact · 2 exercises</option>
+      </select></label>
+      <p class="small" data-diagnostic="previewDensity" role="alert" hidden></p>
       <label><input type="checkbox" data-setting="showWeek" ${state.showWeek?'checked':''}> This week</label>
       <label><input type="checkbox" data-setting="showCoach" ${state.showCoach?'checked':''}> Coaching</label>`;
     const pref = `<label>Weight units <select data-setting="units"><option value="kg" ${state.units==='kg'?'selected':''}>kg</option><option value="lb" ${state.units==='lb'?'selected':''}>lb</option></select></label>
@@ -589,6 +607,20 @@ body { background: #e5e6e0; }
   root.addEventListener('change',event=>{
     const input = event.target;
     if (!input.dataset.setting) return;
+    if (input.dataset.setting === 'previewDensity') {
+      const density = normalizePreviewDensity(input.value);
+      const error = dialog.querySelector('[data-diagnostic="previewDensity"]');
+      error.hidden = true;
+      if (!savePreviewDensity(density)) {
+        input.value = state.previewDensity;
+        error.textContent = 'Couldn’t save Home preview.';
+        error.hidden = false;
+        return;
+      }
+      state.previewDensity = density;
+      render();
+      return;
+    }
     state[input.dataset.setting] = input.type==='checkbox'?input.checked:input.value==='true'?true:input.value==='false'?false:input.value;
     render();
   });
