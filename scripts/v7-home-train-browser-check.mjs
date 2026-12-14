@@ -446,6 +446,37 @@ try {
     const rowText = (await two.page.locator('#activitiesScreen .activity-history-row').allInnerTexts()).join(' | ');
     ok(rowCount >= 3 && /Easy run/.test(rowText) && /Evening run/.test(rowText),
       `same-date list keeps strength and both runs distinct and reachable (${rowCount} rows)`);
+    await two.page.locator('#activitiesBack').click();
+    await two.page.locator('#homeWeekDays [aria-current="date"]').click();
+    const recap = two.page.locator('#homeWeekDetail .day-recap');
+    ok(await recap.getByText('3 activities', { exact: true }).isVisible()
+      && await recap.locator('.session-map').isVisible(), 'Today shows the full mixed-date recap and strength map');
+    const source = recap.getByRole('button', { name: 'Open all activities' });
+    await source.click();
+    const datedRows = two.page.locator('#activitiesScreen .activity-history-row');
+    const ids = await datedRows.evaluateAll(rows => rows.map(row => row.getAttribute('data-activity-id')));
+    ok(ids.length === 3 && new Set(ids).size === 3
+      && ids.some(id => id.endsWith(':run_sep_1')) && ids.some(id => id.endsWith(':run_sep_2')),
+      `the dated recap opens exactly the three saved activity identities (${ids})`);
+    for (const name of ['Easy run', 'Evening run']) {
+      await datedRows.filter({ hasText: name }).click();
+      await two.page.waitForSelector('#activitiesScreen[data-view="detail"]');
+      ok(await two.page.locator('#activitiesScreen h2, #activitiesScreen h3').filter({ hasText: name }).count() > 0,
+        `the dated list opens the exact ${name} detail`);
+      await two.page.locator('#activitiesBack').click();
+    }
+    await two.page.locator('#activitiesBack').click();
+    ok(await source.evaluate(el => el === document.activeElement)
+      && await two.page.locator('#homeWeekDays [data-home-date="' + TODAY + '"]').getAttribute('aria-pressed') === 'true',
+      'History Back restores the selected date and recap control');
+    await two.page.locator('.nav-item[data-target="workout"]').click();
+    await two.page.locator('#trainWeekDays [aria-current="date"]').click();
+    const recapIds = await two.page.locator('.day-recap[aria-labelledby]').evaluateAll(nodes => nodes.map(node => {
+      const id = node.getAttribute('aria-labelledby');
+      return { id, unique: document.querySelectorAll('#' + id).length === 1, local: node.contains(document.getElementById(id)) };
+    }));
+    ok(recapIds.length === 2 && recapIds.every(ref => ref.unique && ref.local),
+      `Home and Train recap labels resolve to distinct local titles (${JSON.stringify(recapIds)})`);
     await two.context.close();
   }
 
@@ -1084,6 +1115,16 @@ try {
     });
     ok(zoom.scrolls && zoom.overflowX === 'auto' && !zoom.cellsOverlap && zoom.todayVisible && !zoom.pageOverflow,
       `320/200%: the week row scrolls locally with today in view and no page overflow (${JSON.stringify(zoom)})`);
+    await page.locator('.nav-item[data-target="workout"]').click();
+    const selectedTrainDate = page.locator('#trainWeekDays [data-home-date="2026-08-08"]');
+    await selectedTrainDate.click();
+    await page.locator('.nav-item[data-target="home"]').click();
+    await page.locator('.nav-item[data-target="workout"]').click();
+    ok(await selectedTrainDate.evaluate((cell) => {
+      const bounds = cell.getBoundingClientRect();
+      const rail = cell.parentElement.getBoundingClientRect();
+      return cell.getAttribute('aria-pressed') === 'true' && bounds.left >= rail.left - 1 && bounds.right <= rail.right + 1;
+    }), '320/200% Train restores its selected date inside the local rail on return');
     await context.close();
   }
 
@@ -1122,6 +1163,36 @@ try {
     ok(await page.locator('#cockpitDaySelectorBar .day-pill.active').getAttribute('data-day') === 'tue',
       'Open scheduled session opens the existing day preview without starting it');
     ok(await page.locator('#cockpitActiveHead').isHidden(), 'scheduled-session preview does not start the clock');
+    ok(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY) === beforeStorage,
+      'the guarded scheduled preview makes no storage write');
+    await page.locator('#trainCockpit [data-action="back-to-train-landing"]').click();
+    const returnControl = page.locator('#trainWeekDetail [data-action="select-program-workout"][data-date="2026-08-04"]');
+    ok(await tue.getAttribute('aria-pressed') === 'true' && await returnControl.evaluate(el => el === document.activeElement),
+      'Back returns to the selected Train date and its exact preview control');
+    ok(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY) === beforeStorage,
+      'Back from an untouched dated preview leaves the stored workout bytes unchanged');
+
+    await context.close();
+  }
+
+  {
+    const { page, context } = await openPage(seedState(), { surface: 'train', clock: CLOCK_THU });
+    const saved = await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY);
+    await page.locator('#trainWeekDays [data-home-date="2026-08-03"]').click();
+    const detail = page.locator('#trainWeekDetail');
+    ok(await detail.getByText(/no workout logged/).isVisible()
+      && await detail.locator('[data-action="select-program-workout"], [data-action="move-day"], [data-action="undo-move"]').count() === 0,
+      'a past unlogged Train date is observational throughout the current week');
+    // Exercise the action guard with a control whose accepted date became stale
+    // between render and activation.
+    await page.locator('#trainWeekDays [data-home-date="2026-08-08"]').click();
+    await detail.locator('[data-action="select-program-workout"]').evaluate(button => {
+      button.setAttribute('data-date', '2026-08-03');
+      button.click();
+    });
+    ok(await page.locator('#trainCockpit').isHidden()
+      && await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY) === saved,
+      'a stale dated preview cannot open or overwrite a session');
     await context.close();
   }
 
@@ -1382,6 +1453,26 @@ try {
     ok(layout.primaryBeforePreview && layout.primaryBeforeDock && (width !== 390 || layout.previewBeforeDock),
       `${width}/${theme}: action precedes preview and clears the dock`);
     ok(layout.smallTargets.length === 0, `${width}/${theme}: all Home controls meet 44px (${layout.smallTargets.join(', ')})`);
+    for (const surface of ['home', 'train']) {
+      if (surface === 'train') await page.locator('.nav-item[data-target="workout"]').click();
+      const flat = await cardLocator(page, surface).evaluate((card) => {
+        const style = getComputedStyle(card);
+        const sample = document.createElement('span');
+        sample.style.backgroundColor = 'var(--surface-1)';
+        sample.style.borderColor = 'var(--divider)';
+        card.append(sample);
+        const tokens = getComputedStyle(sample);
+        const button = card.querySelector('.today-card__show-all');
+        const glyphs = button.querySelectorAll('svg');
+        const icon = getComputedStyle(glyphs[0]);
+        const grouped = style.backgroundImage === 'none' && style.backgroundColor === tokens.backgroundColor
+          && style.boxShadow === 'none' && style.borderLeftColor === tokens.borderLeftColor
+          && style.borderLeftWidth === '1px' && parseFloat(style.paddingInlineStart) >= 12;
+        sample.remove();
+        return grouped && glyphs.length === 1 && icon.borderRightWidth === '0px' && icon.borderBottomWidth === '0px';
+      });
+      ok(flat, `${surface} ${width}/${theme}: flat enclosing session surface, padding and a single disclosure chevron`);
+    }
     await context.close();
   }
 
@@ -1389,6 +1480,7 @@ try {
   for (const width of [320, 390]) {
     const seed = seedState();
     const { context, page } = await openPage(seed, { width, height: 1100 });
+    const defaultTitleSize = await page.locator('#homeTodayTitle').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     await page.waitForTimeout(280);
     const zoom = await page.evaluate(() => {
@@ -1397,15 +1489,21 @@ try {
       const options = document.getElementById('homePrimaryCta');
       const nav = document.querySelector('.bottom-nav');
       const rows = [...document.querySelectorAll('#homeTodayWorkoutList .today-card__preview-row')].slice(0, 3).map((row) => {
-        const target = row.querySelector('.today-card__preview-target')?.getBoundingClientRect();
+        const targetEl = row.querySelector('.today-card__preview-target');
+        const target = targetEl?.getBoundingClientRect();
         const name = row.querySelector('.today-card__preview-name')?.getBoundingClientRect();
-        return { targetTop: target?.top || 0, nameBottom: name?.bottom || 0, targetLeft: target?.left || 0, nameLeft: name?.left || 0 };
+        return { align: getComputedStyle(targetEl).textAlign, targetTop: target?.top || 0, nameBottom: name?.bottom || 0, targetLeft: target?.left || 0, nameLeft: name?.left || 0 };
       });
+      const titleWord = document.createRange();
+      titleWord.setStart(title.firstChild, 'Upper '.length);
+      titleWord.setEnd(title.firstChild, title.textContent.length);
       return {
+        lastWordLines: titleWord.getClientRects().length,
+        titleSize: parseFloat(getComputedStyle(title).fontSize),
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         scrollable: document.documentElement.scrollHeight > innerHeight,
         clipped: [title, card?.querySelector('.today-card__meta')].filter((el) => el && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)).length,
-        stackedTargets: rows.every((r) => r.targetTop >= r.nameBottom - 1),
+        stackedTargets: rows.every(r => r.targetTop >= r.nameBottom - 1 && Math.abs(r.targetLeft - r.nameLeft) < 1 && ['start', 'left'].includes(r.align)),
         subtitle14: parseFloat(getComputedStyle(card.querySelector('.today-card__status-copy') || document.body).fontSize),
         cta: options?.getBoundingClientRect().height || 0,
         lastReachable: (() => {
@@ -1420,7 +1518,9 @@ try {
     });
     ok(!zoom.overflow, `${width}/200%: no horizontal overflow`);
     ok(zoom.clipped === 0 && zoom.cta >= 48, `${width}/200%: title, meta and CTA remain usable without clipping`);
-    ok(zoom.stackedTargets, `${width}/200%: targets reflow beneath their exercises at 200% text`);
+    ok(zoom.lastWordLines === 1 && zoom.titleSize >= defaultTitleSize * 1.25,
+      `${width}/200%: ordinary title words wrap whole and the title grows (${defaultTitleSize} → ${zoom.titleSize}px)`);
+    ok(zoom.stackedTargets, `${width}/200%: targets reflow beneath their exercises and align left`);
     ok(zoom.scrollable && zoom.lastReachable, `${width}/200%: lower content remains reachable by ordinary scrolling`);
     await context.close();
   }
@@ -1536,13 +1636,18 @@ try {
     // Legacy/default record starts Standard with no stored explicit choice.
     const seed = seedState();
     delete seed.settings.ui;
+    seed.settings.ui = {
+      home: { hidden: ['bodyweight'] },
+      progress: { hidden: ['endurance'], order: ['recovery', 'strength'] },
+    };
     const { context, page } = await openPage(seed, { surface: 'home' });
     const initial = await page.evaluate((key) => {
       const s = JSON.parse(localStorage.getItem(key) || '{}');
       return {
         density: s.settings?.ui?.home?.previewDensity,
         rows: [...document.querySelectorAll('#view-home .today-card__preview-row')].filter((el) => getComputedStyle(el).display !== 'none').length,
-        settingsKeys: Object.keys(s.settings || {}),
+        ui: s.settings?.ui,
+        weeks: s.weeks,
       };
     }, STORAGE_KEY);
     ok(initial.density === undefined, 'legacy/default record stores no explicit density');
@@ -1574,15 +1679,18 @@ try {
       const s = JSON.parse(localStorage.getItem(key));
       return {
         stored: s.settings?.ui?.home?.previewDensity,
-        hidden: s.settings?.ui?.home?.hidden,
-        progressHidden: s.settings?.ui?.progress?.hidden,
+        ui: s.settings?.ui,
+        weeks: s.weeks,
         rows: [...document.querySelectorAll('#view-home .today-card__preview-row')].filter((el) => getComputedStyle(el).display !== 'none').length,
         focus: document.activeElement?.id,
         value: document.getElementById('customizePreviewDensity')?.value,
       };
     }, STORAGE_KEY);
     ok(compact.stored === 'compact', 'choosing Compact persists settings.ui.home.previewDensity only');
-    ok(Array.isArray(compact.hidden) && Array.isArray(compact.progressHidden), 'sibling Home and Progress preferences stay intact');
+    const { previewDensity, ...otherHome } = compact.ui.home;
+    ok(JSON.stringify({ ...compact.ui, home: otherHome }) === JSON.stringify(initial.ui)
+      && JSON.stringify(compact.weeks) === JSON.stringify(initial.weeks),
+      'choosing Compact preserves the original Home/Progress siblings and training records');
     ok(compact.rows === 2 && compact.focus === 'customizePreviewDensity' && compact.value === 'compact',
       `Home re-renders behind the sheet to two rows while focus stays on the control (${compact.rows}/${compact.focus})`);
     await page.locator('#customizeSheet [data-action="close-customize"]').click();
@@ -1664,12 +1772,17 @@ try {
       const s = JSON.parse(localStorage.getItem(key) || '{}');
       return {
         has: 'previewDensity' in (s.settings?.ui?.home || {}),
+        homeHidden: s.settings?.ui?.home?.hidden,
+        progress: s.settings?.ui?.progress,
         select: document.getElementById('customizePreviewDensity')?.value,
         rows: [...document.querySelectorAll('#view-home .today-card__preview-row')].filter((el) => getComputedStyle(el).display !== 'none').length,
       };
     }, STORAGE_KEY);
     ok(!reset.has && reset.select === 'standard' && reset.rows === 3,
       `Reset restores Standard and clears the explicit choice (${JSON.stringify(reset)})`);
+
+    ok(reset.homeHidden?.length === 0 && JSON.stringify(reset.progress) === JSON.stringify(initial.ui.progress),
+      'Home Reset restores Home visibility defaults and preserves Progress preferences');
 
     // Failed save surfaces failure feedback and keeps the prior saved choice.
     await page.evaluate(() => { window.__v7OriginalSetItem = Storage.prototype.setItem; });
@@ -1695,6 +1808,10 @@ try {
     ok(failed.errorVisible && /save Home preview/i.test(failed.errorText),
       'failed save surfaces failure feedback next to the control');
     ok(failed.focus === 'customizePreviewDensity', 'failed save leaves focus on the control');
+    await page.locator('#customizeSheet [data-action="reset-customize"]').click();
+    ok(await page.locator('#customizePreviewDensity').inputValue() === 'compact'
+      && await page.locator('#view-home .today-card__preview-row:visible').count() === 2,
+      'failed Reset restores the saved Compact choice and preview');
     await page.evaluate(() => { Storage.prototype.setItem = window.__v7OriginalSetItem; });
     await page.locator('#customizePreviewDensity').selectOption('standard');
     await page.waitForTimeout(150);

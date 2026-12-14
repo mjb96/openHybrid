@@ -6,23 +6,26 @@
 // Writes into docs/screenshots/v7-home-train/implementation/.
 // =============================================================================
 import { createServer } from 'node:http';
-import { readFile, mkdir } from 'node:fs/promises';
+import { readFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
+import { stageWebRoot } from './stage-web-root.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'docs/screenshots/v7-home-train/implementation');
 const runtime = await resolveChromium();
 if (!runtime) { console.error('Chromium is unavailable'); process.exit(1); }
 const { chromium, executablePath } = runtime;
+const webRoot = stageWebRoot(await mkdtemp(path.join(tmpdir(), 'openhybrid-v7-capture-')));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const server = createServer(async (req, res) => {
   try {
     if ((req.url || '').split('?')[0] === '/favicon.ico') { res.writeHead(204); res.end(); return; }
     const rel = (req.url || '/') === '/' ? 'index.html' : decodeURIComponent((req.url || '').split('?')[0]).replace(/^\//, '');
-    const file = path.resolve(ROOT, rel);
-    if (!file.startsWith(`${ROOT}${path.sep}`) && file !== path.join(ROOT, 'index.html')) throw new Error('unsafe');
+    const file = path.resolve(webRoot, rel);
+    if (!file.startsWith(`${webRoot}${path.sep}`)) throw new Error('unsafe');
     res.writeHead(200, { 'content-type': MIME[path.extname(rel)] || 'application/octet-stream' });
     res.end(await readFile(file));
   } catch { res.writeHead(404); res.end('not found'); }
@@ -65,7 +68,7 @@ const program = {
 const logged = (w, r) => ({ w: String(w), r: String(r), c: true });
 const blank = (r = '5') => ({ w: '', r, c: false });
 
-function seed({ theme, density, restDay = false, active = false } = {}) {
+function seed({ theme, density, restDay = false, active = false, completed = false } = {}) {
   const week = {
     activationId: ACTIVATION, programId: PROGRAM_ID,
     dates: {}, sessionStatus: {}, sessionSummary: {},
@@ -75,9 +78,9 @@ function seed({ theme, density, restDay = false, active = false } = {}) {
   const activeProgram = restDay
     ? { ...program, days: { ...program.days, mon: { title: 'Rest day', lifts: [], runs: 'Rest', desc: '' } } }
     : program;
-  if (active) {
+  if (active || completed) {
     week.dates.mon = TODAY;
-    week.sessionStatus.mon = 'in_progress';
+    week.sessionStatus.mon = completed ? 'finished' : 'in_progress';
     week.lifts.mon = {
       'Barbell Bench Press': [logged(60, 5), logged(60, 5), blank('5'), blank('5')],
       'Barbell Row': [logged(50, 8), blank('8'), blank('8')],
@@ -85,6 +88,14 @@ function seed({ theme, density, restDay = false, active = false } = {}) {
       'Incline Dumbbell Press': [blank('10'), blank('10')],
       'Cable Face Pull': [blank('12'), blank('12')],
     };
+  }
+  if (completed) {
+    week.gymStats.mon = { time: '32:00' };
+    week.sessionSummary.mon = { finishedAt: new Date(CLOCK).toISOString() };
+    week.runSessions.mon = [
+      { sessionId: 'morning', type: 'run', name: 'Morning run', dist: '5', time: '26:00', localDate: TODAY },
+      { sessionId: 'lunch', type: 'walk', name: 'Lunch walk', dist: '2', time: '22:00', localDate: TODAY },
+    ];
   }
   return {
     schemaVersion: 18, currentWeek: '1', activeProgramId: PROGRAM_ID, activeActivationId: ACTIVATION,
@@ -159,11 +170,23 @@ try {
     'home-active-1440-light': { width: 1440, height: 980, theme: 'light', state: seed({ theme: 'light', active: true }) },
     'home-rest-390-light': { width: 390, height: 844, theme: 'light', state: seed({ theme: 'light', restDay: true }) },
     'home-rest-1440-dark': { width: 1440, height: 980, theme: 'dark', state: seed({ theme: 'dark', restDay: true }) },
+    'train-390-light': { width: 390, height: 844, theme: 'light', surface: 'train', state: seed({ theme: 'light' }) },
     'train-390-dark': { width: 390, height: 844, theme: 'dark', surface: 'train', state: seed({ theme: 'dark' }) },
     'train-1440-light': { width: 1440, height: 980, theme: 'light', surface: 'train', state: seed({ theme: 'light' }) },
     'home-320-200-dark': {
       width: 320, height: 1100, theme: 'dark', state: seed({ theme: 'dark' }),
       after: async (page) => { await page.addStyleTag({ content: 'html { font-size: 200% !important; }' }); await page.waitForTimeout(200); },
+    },
+    'train-320-200-light': {
+      width: 320, height: 1100, theme: 'light', surface: 'train', state: seed({ theme: 'light' }),
+      after: async (page) => { await page.addStyleTag({ content: 'html { font-size: 200% !important; }' }); },
+    },
+    'home-today-recap-1440-light': {
+      width: 1440, height: 980, theme: 'light', state: seed({ theme: 'light', completed: true }),
+      after: async (page) => {
+        await page.locator('#homeWeekDays [aria-current="date"]').click();
+        await page.locator('#homeWeekDetail .day-recap').waitFor();
+      },
     },
     'home-390-200-light': {
       width: 390, height: 1100, theme: 'light', state: seed({ theme: 'light' }),
@@ -175,4 +198,5 @@ try {
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));
+  await rm(webRoot, { recursive: true, force: true });
 }

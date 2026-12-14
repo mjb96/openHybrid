@@ -21,7 +21,7 @@
 import { isInternalLiftId, UNKNOWN_LIFT_NAME } from './lift-id.js';
 import { startOfProgramWeek } from '../dates.js';
 import { convertStoredWeights } from '../metrics/weight-unit.js';
-import { normalizeUi } from '../ui/customize.js';
+import { normalizeHomePreviewPreference, normalizeUi } from '../ui/customize.js';
 import { reportHandledError } from '../monitoring/report-error.js';
 import { hasRunData, migrateLegacyRunSessions } from './run-sessions.js';
 
@@ -655,14 +655,10 @@ export function migrateState(state, options = {}) {
       throw migrationError;
     }
   }
-  // The Home/Progress surface preferences were introduced in v12, but the
-  // normalizer is also the validated startup/import owner for the optional
-  // Home previewDensity field. Re-run it for current-schema states too so an
-  // invalid imported density is dropped (rendering Standard) while an absent
-  // legacy value stays absent — no schema bump and no sibling loss.
-  if (state.settings && typeof state.settings === 'object' && !Array.isArray(state.settings)
-    && 'ui' in state.settings) {
-    state.settings.ui = normalizeUi(state.settings.ui);
+  // Current backups can already carry a density. Validate this one optional
+  // field without re-normalizing sibling preferences or writing to storage.
+  if (state.settings?.ui) {
+    state.settings.ui = normalizeHomePreviewPreference(state.settings.ui);
   }
   return state;
 }

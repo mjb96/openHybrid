@@ -140,6 +140,7 @@ import { buildActivityHistory, findUniqueActivity } from './activities/model.js'
 import {
   clearActiveOneOffSession, createOneOffStrengthSession, activeOneOffSession,
 } from './workout/one-off-session.js';
+import { classifyPlannedSession } from './workout/completion-policy.js';
 import { markSessionInProgress } from './workout/session-status.js';
 import { initAutomaticBackups, checkDailyAutomaticBackup } from './portability/auto-backup.js';
 import { buildRoutineFromSession, routineSourceWeek } from './routines/model.js';
@@ -254,6 +255,7 @@ function rememberPrimary(trigger) {
   const analytics = tab === 'analytics' && captureAnalyticsPosition();
   const train = tab === 'workout' && {
     face: _trainFace, filters: _libraryFilters, name: _libraryDetailName, session: activeWorkoutTimerKey(),
+    datedWorkoutPreview: _datedWorkoutPreview,
   };
   const plans = tab === 'program' && capturePlansPosition();
   return () => {
@@ -268,7 +270,12 @@ function rememberPrimary(trigger) {
     }
     const trainFace = train?.face === 'cockpit' && train.session !== activeWorkoutTimerKey()
       ? 'landing' : train?.face;
-    switchGlobalAppTab(tab, { resetScroll: false, trainFace, deferTrainDetail: train?.face === 'exercise' });
+    switchGlobalAppTab(tab, {
+      resetScroll: false,
+      trainFace,
+      deferTrainDetail: train?.face === 'exercise',
+      datedWorkoutPreview: trainFace === 'cockpit' && train.datedWorkoutPreview,
+    });
     if (plans) plans();
     syncWorkoutResume();
     if (train?.face === 'library') void renderTrainLibrary().then(position);
@@ -344,7 +351,7 @@ export function switchGlobalAppTab(targetViewID, options = {}) {
   if (document.documentElement.classList.contains('settings-route')) {
     closeSettings({ replaceHash: true });
   }
-  if (activeTab === 'workout' && _trainFace === 'cockpit' && !options.skipWorkoutCommit) {
+  if (activeTab === 'workout' && _trainFace === 'cockpit' && !options.skipWorkoutCommit && !_datedWorkoutPreview) {
     try { commitWorkoutUIState(); } catch(e) { console.warn(e); }
   }
   
@@ -352,6 +359,9 @@ export function switchGlobalAppTab(targetViewID, options = {}) {
   
   setActiveTab(targetViewID);
   if (options.trainFace) setTrainFace(options.trainFace);
+  if (targetViewID !== 'workout' || _trainFace !== 'cockpit' || options.datedWorkoutPreview != null) {
+    _datedWorkoutPreview = targetViewID === 'workout' && _trainFace === 'cockpit' && options.datedWorkoutPreview === true;
+  }
   // The wake lock belongs to the workout surface, not to the session clock:
   // leaving the cockpit must let the screen sleep even while a session is open.
   if (targetViewID !== 'workout') releaseWorkoutWakeLock();
@@ -417,7 +427,10 @@ export function setCockpitActiveDay(dayKey) {
   const cockpit = document.getElementById('trainCockpit');
   const cockpitVisible = !!cockpit && !cockpit.hidden;
   if (activeTab === 'workout' && cockpitVisible) {
-    try { commitWorkoutUIState(); } catch(e) { console.warn(e); }
+    if (!_datedWorkoutPreview) {
+      try { commitWorkoutUIState(); } catch(e) { console.warn(e); }
+    }
+    _datedWorkoutPreview = false;
   }
   const previousKey = activeWorkoutTimerKey();
   setSelectedDay(dayKey);
@@ -434,6 +447,8 @@ export function setCockpitActiveDay(dayKey) {
 // entered from the nav, so the tab always answers "what am I doing today?"
 // before it answers "log this set".
 let _trainFace = 'landing';
+// The dated week preview stays observational until cockpit input or Start.
+let _datedWorkoutPreview = false;
 
 export function setTrainFace(face) {
   _trainFace = face === 'cockpit' ? 'cockpit'
@@ -629,9 +644,10 @@ function renderTrainLandingView() {
   paintIcons(container);
 }
 
-export function launchActiveWorkoutCockpit(trigger) {
+export function launchActiveWorkoutCockpit(trigger, previewDay = null) {
   const enter = () => {
-    switchGlobalAppTab('workout', { trainFace: 'cockpit' });
+    if (previewDay) setCockpitActiveDay(previewDay);
+    switchGlobalAppTab('workout', { trainFace: 'cockpit', datedWorkoutPreview: !!previewDay });
     const back = document.querySelector('#trainCockpit [data-action="back-to-train-landing"]');
     const label = `Back to ${navigationOrigin('cockpit') || 'Train'}`;
     back?.setAttribute('aria-label', label);
@@ -640,7 +656,7 @@ export function launchActiveWorkoutCockpit(trigger) {
   };
   if (activeTab === 'workout' && _trainFace === 'cockpit') enter();
   else pushPrimary('cockpit', enter, trigger);
-  setCockpitActiveDay(selectedDay);
+  if (!previewDay) setCockpitActiveDay(selectedDay);
 }
 
 /**
@@ -654,6 +670,7 @@ export function launchActiveWorkoutCockpit(trigger) {
  * before that render happens.
  */
 export function beginActiveWorkoutSession() {
+  _datedWorkoutPreview = false;
   startWorkoutTimer(activeWorkoutTimerKey());
   try { renderWorkout(); } catch (err) { console.warn(err); }
   try { scrollCockpitToActiveExercise(); } catch (_) { /* best-effort */ }
@@ -724,6 +741,27 @@ export function selectProgramWorkout(day) {
   // one-off cannot survive by matching only the post-clear programme key.
   reconcileRestWorkoutSession({ previousKey, nextKey: activeWorkoutTimerKey() });
   launchActiveWorkoutCockpit();
+}
+
+/** A dated week-panel preview must still resolve to the same available slot. */
+function openScheduledWorkout(day, date, trigger) {
+  const today = todayKey();
+  const program = getProgramById(appState.activeProgramId);
+  const scheduled = scheduledDayForDate(appState, program, date);
+  const week = appState.weeks?.[appState.currentWeek];
+  const stamped = localDayKey(week?.dates?.[day]);
+  const planned = classifyPlannedSession(program?.days?.[day]);
+  if (date < today || scheduled?.day !== day || !week || (stamped && stamped !== date)
+    || (planned.hasRun && !planned.hasGym && !moduleEnabled(appState, 'running'))) {
+    showToast('That scheduled session is unavailable', true);
+    return;
+  }
+  if (activeOneOffSession(appState) || Object.entries(week.sessionStatus || {}).some(([slot, status]) =>
+    slot !== day && status === 'in_progress')) {
+    showToast('Finish or discard your active workout first', true);
+    return;
+  }
+  launchActiveWorkoutCockpit(trigger, day);
 }
 
 /** Home's explicit Start enters the same live strength session as the cockpit
@@ -2043,7 +2081,12 @@ document.addEventListener('click', (e) => {
   else if (action === 'back-to-train-landing' && !goBack(_trainFace === 'library' ? 'train-library' : 'cockpit')) { setTrainFace('landing'); hydrateCurrentView(); }
   else if (action === 'open-program-workout-picker') openProgramWorkoutPicker();
   else if (action === 'close-program-workout-picker') closeProgramWorkoutPicker();
-  else if (action === 'select-program-workout') selectProgramWorkout(target.getAttribute('data-day'));
+  else if (action === 'select-program-workout') {
+    const day = target.getAttribute('data-day');
+    const date = target.getAttribute('data-date');
+    if (date) openScheduledWorkout(day, date, target);
+    else selectProgramWorkout(day);
+  }
   else if (action === 'start-empty-workout') startEmptyWorkout();
   else if (action === 'show-copy-workouts') showCopyWorkouts();
   else if (action === 'show-program-workouts') openProgramWorkoutPicker();
@@ -2555,6 +2598,7 @@ document.addEventListener('blur', (e) => {
 }, true);
 
 document.addEventListener('input', (e) => {
+  if (_datedWorkoutPreview && e.target.closest?.('#trainCockpit')) _datedWorkoutPreview = false;
   if (e.target.id === 'elSearchInput') handleExerciseSearch(e.target.value);
   else if (e.target.id === 'exLibSearch') {
     _libraryFilters = { ..._libraryFilters, query: e.target.value, page: 1 };
@@ -2644,7 +2688,7 @@ initOnboarding(getState);
 initProgramLibrary(appState);
 initAthleteProfile(getState, getDays, saveState);
 initActivities(getState, saveState);
-initCustomizeSheet(getState, (suppress) => saveStateToLocalStorage(suppress), () => hydrateCurrentView());
+initCustomizeSheet(getState, saveStateToLocalStorage, () => hydrateCurrentView());
 initWeekPanelInteractions({
   getState,
   programLookup: (id) => getProgramById(id),

@@ -11,7 +11,7 @@
 // its detail switches are indented underneath. Hiding a section only removes it
 // from the Overview — the row stays here and Open still reaches it.
 // =============================================================================
-import { cardsFor, homePreviewDensity, isCardVisible, moveCard, orderedCards, resetSurface, restoreHomePreviewDensity, setCardVisible, setHomePreviewDensity, subCardsFor } from './customize.js';
+import { cardsFor, homePreviewDensity, isCardVisible, isHomePreviewDensity, moveCard, orderedCards, resetSurface, setCardVisible, setHomePreviewDensity, subCardsFor } from './customize.js';
 import {
   progressSection, progressSectionModuleOff, progressSectionSubtitle,
 } from '../analytics/progress-sections.js';
@@ -169,51 +169,42 @@ function handleChange(target) {
   _onChange?.(_surface);
 }
 
-async function handleDensityChange(target) {
-  const value = target?.value === 'compact' ? 'compact' : 'standard';
-  const state = _getState?.();
-  if (!state) return;
-  const sheet = target.closest('#customizeSheet');
-  const error = sheet?.querySelector('[data-diagnostic="previewDensity"]') || elements().list?.querySelector('[data-diagnostic="previewDensity"]');
-  const previous = state.settings?.ui?.home?.previewDensity;
-  if (error) error.hidden = true;
-  setHomePreviewDensity(state.settings, value);
-  let saved = false;
+async function saveUiChange(settings, change) {
+  const hadUi = Object.hasOwn(settings, 'ui');
+  const previous = settings.ui;
+  change();
+  const candidate = settings.ui;
   try {
-    const result = await Promise.resolve(_save?.(true));
-    saved = result !== false;
-  } catch (_) { saved = false; }
-  if (!saved) {
-    restoreHomePreviewDensity(state.settings, previous);
-    if (target) target.value = homePreviewDensity(state.settings);
-    if (error) error.hidden = false;
-    showToast('Couldn’t save Home preview', true);
-    // Restore the surface behind the sheet to the prior saved choice.
-    _onChange?.(_surface);
-    return;
+    if (await _save?.(true, { requireLocal: true }) === true) return true;
+  } catch (_) { /* The caller presents the save failure. */ }
+  if (settings.ui === candidate) {
+    if (hadUi) settings.ui = previous;
+    else delete settings.ui;
   }
-  // Re-render Home behind the sheet; the sheet and this control (focus) are
-  // left in place so the selected option stays under the pointer.
-  _onChange?.(_surface);
+  return false;
+}
+
+async function handleDensityChange(target) {
+  const settings = _getState?.()?.settings;
+  const value = target.value;
+  if (!settings || !isHomePreviewDensity(value)) return;
+  const error = elements().list?.querySelector('[data-diagnostic="previewDensity"]');
+  if (error instanceof HTMLElement) error.hidden = true;
+  if (!await saveUiChange(settings, () => setHomePreviewDensity(settings, value))) {
+    target.value = homePreviewDensity(settings);
+    if (error instanceof HTMLElement) error.hidden = false;
+    showToast('Couldn’t save Home preview', true);
+  }
+  // Only Home re-renders. The choice and its focus stay in the open sheet.
+  _onChange?.('home');
 }
 
 async function handleReset() {
-  const state = _getState?.();
-  if (!state) return;
+  const settings = _getState?.()?.settings;
+  if (!settings) return;
   const surface = _surface;
-  const beforeUi = state.settings?.ui ? JSON.parse(JSON.stringify(state.settings.ui)) : {};
-  resetSurface(state.settings, surface);
-  let saved = false;
-  try {
-    const result = await Promise.resolve(_save?.(true));
-    saved = result !== false;
-  } catch (_) { saved = false; }
-  if (!saved) {
-    if (state.settings) state.settings.ui = beforeUi;
+  if (!await saveUiChange(settings, () => resetSurface(settings, surface))) {
     showToast('Couldn’t save changes', true);
-    render();
-    _onChange?.(surface);
-    return;
   }
   render();
   _onChange?.(surface);

@@ -14,7 +14,7 @@
 import { esc } from '../analytics/views/screen-kit.js';
 import { icon } from '../ui/icons.js';
 import { todayCardHTML } from '../home/today-card.js';
-import { weekPanelHTML } from '../home/week-panel.js';
+import { observeWeekRail, weekPanelHTML } from '../home/week-panel.js';
 
 let _trainExpanded = false;
 let _trainExpandedDate = null;
@@ -125,7 +125,7 @@ export function renderTrainLanding(container, model) {
     previewDensity: 'standard',
   });
   const weekHtml = model.weekPanel
-    ? weekPanelHTML(model.weekPanel, { idPrefix: 'train' })
+    ? weekPanelHTML(model.weekPanel)
     : '';
   container.innerHTML = `
     <header class="tl-head v7-header">
@@ -139,7 +139,7 @@ export function renderTrainLanding(container, model) {
         ${secondaryHTML(today)}
       </div>
       <aside class="v7-aside-col" aria-label="Schedule and quick starts">
-        <section class="home-week v7-week" id="trainWeek" aria-label="This week">
+        <section class="home-week v7-week" id="trainWeek" aria-labelledby="trainWeekLabel">
           <div class="home-week__rail" id="trainWeekRail">${weekHtml}</div>
         </section>
         ${quickStartHTML(model.quickStart)}
@@ -151,6 +151,8 @@ export function renderTrainLanding(container, model) {
     </div>
     </div>
     <span class="v7-week-status sr-only" role="status" aria-live="polite"></span>`;
+
+  observeWeekRail(container);
 
   container.onclick = (event) => {
     const target = /** @type {HTMLElement|null} */ (event.target instanceof Element ? event.target : null);

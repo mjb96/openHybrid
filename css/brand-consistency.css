@@ -308,55 +308,12 @@ body:has(.shell-resume:not([hidden])) { padding-bottom: calc(170px + var(--safe-
   font-weight: 700; letter-spacing: -0.04em; overflow-wrap: anywhere;
 }
 
-/* V7 session sheet — one toned grouping for the decision: a large session name,
-   one contextual action and an aligned prescription. Flat rows below; this is
-   the single decision surface, not a card stack. */
-.today-card--session {
-  background: var(--surface-1);
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-lg);
-  padding: 16px;
-  box-shadow: none;
-}
-.today-card--session .today-card__title {
-  color: var(--text-primary); font-size: clamp(2.15rem, 10.5vw, 2.5rem);
-  line-height: 1.2; font-weight: 740; letter-spacing: -0.059em; overflow-wrap: anywhere;
-}
-.today-card--session .today-card__eyebrow { font-size: 0.8rem; font-weight: 700; }
-@media (max-width: 365px) {
-  .today-card--session { padding: 12px; }
-  .today-card--session .today-card__title { font-size: 2.15rem; }
-}
-@media (min-width: 54rem) {
-  .today-card--session { padding: 22px; }
-  .today-card--session .today-card__title { font-size: 3.25rem; }
-}
-@media (min-width: 62rem) {
-  .today-card--session .today-card__title { font-size: 3.5rem; }
-}
 .home-week .today-card__eyebrow { font-size: 0.8rem; font-weight: 650; text-transform: none; letter-spacing: 0; }
 .today-card__meta { font-size: 0.85rem; }
 .today-card__actions { margin-top: 13px; }
 .today-card__primary { min-height: 51px; border-radius: var(--radius-md); font-size: 0.95rem; font-weight: 650; }
 #homePrimaryCta.btn-green { display: flex; align-items: center; justify-content: space-between; text-align: left; }
 #homePrimaryCta.btn-green::after { content: '→'; font-size: 1.15em; line-height: 1; }
-.today-card__preview--workout { margin: 0; gap: 0; }
-.today-card__preview--workout .today-card__preview-name { color: var(--text-primary); font-weight: 670; }
-.today-card__preview--workout .today-card__preview-target { text-align: end; overflow-wrap: anywhere; }
-.today-card__preview-num { font-size: 0.75rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.today-card__preview--workout .today-card__preview-detail { grid-column: 2 / -1; display: block; font-weight: 400; color: var(--text-2); }
-.today-card.is-collapsed .today-card__preview-detail--last { display: none; }
-.today-card.is-collapsed .today-card__preview--workout .today-card__preview-row--more { display: none; }
-.today-card__show-all {
-  width: 100%; min-height: 44px; padding: 8px 0; display: flex;
-  align-items: center; justify-content: space-between; gap: 8px;
-  background: transparent; border: 0; border-top: 1px solid var(--divider);
-  color: var(--accent-text); font: inherit; font-size: 0.875rem; font-weight: 650;
-  text-align: start; cursor: pointer;
-}
-.today-card__show-all .today-card__chevron { flex: 0 0 16px; }
-.today-card__show-all[aria-expanded="false"] .today-card__show-less-label,
-.today-card__show-all[aria-expanded="true"] .today-card__show-all-label { display: none; }
 .today-card__readiness { border: 0; border-radius: 0; background: transparent; }
 .v7-week .home-week__rail { padding: 0; }
 .home-week__eyebrow, .home-insight__eyebrow, .home-week-day__name {
@@ -401,7 +358,7 @@ html[data-theme="light"] .home-quick-btn, html[data-theme="light"] .home-quick-b
 
 /* Train and active logging: keep the UX1 focus block, row/tick/rail geometry
    and touch targets. Remove the decorative chrome, not the logging cues. */
-.tl-today, html[data-theme="light"] .tl-today {
+.tl-today:not(.today-card--session), html[data-theme="light"] .tl-today:not(.today-card--session) {
   background: transparent; border: 0; border-radius: 0; box-shadow: none;
   padding-inline: 0;
 }

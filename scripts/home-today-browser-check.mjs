@@ -1,5 +1,5 @@
 // Home Today-card browser contract:
-// - the header leads with the calendar day, one week chip, and one-way Start
+// - the header leads with the calendar day, one session context, and one-way Start
 //   (no duplicate Workout quick action);
 // - one primary action in the first decision surface;
 // - calendar-day routing, including resume/review/rest/no-plan states;
@@ -315,8 +315,6 @@ try {
         const secondary = document.querySelector('.today-card__secondary');
         const cardRect = card?.getBoundingClientRect();
         const meta = document.querySelector('.home-header-meta');
-        const chip = document.getElementById('homePhaseLabelTag');
-        const chipRect = chip?.getBoundingClientRect();
         const metaRect = meta?.getBoundingClientRect();
         const insight = document.getElementById('homeInsightCard');
         const todayMount = document.getElementById('homeTodayCard');
@@ -333,8 +331,7 @@ try {
           primaryBeforePreview: primary?.getBoundingClientRect().bottom <= card?.querySelector('.today-card__preview--workout')?.getBoundingClientRect().top,
           cardWithinViewport: !!cardRect && cardRect.left >= 0 && cardRect.right <= innerWidth && cardRect.bottom <= innerHeight,
           headline: document.getElementById('homeWeekBlockIndicator')?.textContent?.trim() || '',
-          headerFits: !!chipRect && !!metaRect && chipRect.left >= 0
-            && chipRect.right <= metaRect.right + 0.5 && metaRect.right <= innerWidth,
+          headerFits: !!metaRect && metaRect.left >= 0 && metaRect.right <= innerWidth,
           primaryHeight: primary?.getBoundingClientRect().height || 0,
           primaryBeforeRail: primary?.getBoundingClientRect().bottom <= document.getElementById('homeWeekDays').getBoundingClientRect().top,
           actionsBeforeMetrics: document.getElementById('homeQuickActions').compareDocumentPosition(document.getElementById('homeHybridSection')) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -387,7 +384,7 @@ try {
       ok(layout.state === 'ready', `${theme} ${width}px renders ready state`);
       ok(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),? \d{1,2} [A-Z][a-z]+$/.test(layout.headline), `${theme} ${width}px headline is the calendar day (got "${layout.headline}")`);
       ok(!/^Week \d/.test(layout.headline), `${theme} ${width}px headline never claims a program week`);
-      ok(layout.headerFits, `${theme} ${width}px keeps the week chip inside the header`);
+      ok(layout.headerFits, `${theme} ${width}px keeps the dated header inside the viewport`);
       ok(layout.inSessionCol && layout.weekSeparate, `${theme} ${width}px renders the session sheet separately from the week panel`);
       ok(layout.primaryBeforeRail, `${theme} ${width}px puts the primary action before the calendar`);
       ok(layout.primaryBeforePreview, `${theme} ${width}px puts the primary action before the quiet exercise rows`);
@@ -643,22 +640,13 @@ try {
     await context.close();
   }
 
-  // ---- Home hierarchy: day headline, week chip, ONE Start -------------------
-  // The h1 is the calendar day and the chip carries the program week, so a
-  // boot can never flash "Week 1" as the headline and the header never states
-  // the week three times on one screen.
+  // The header shows the calendar date and the session owns its plan context.
   {
     const { context, page } = await openState({ state: 'ready' });
     const header = await page.evaluate(() => ({
       headline: document.getElementById('homeWeekBlockIndicator')?.textContent?.trim() || '',
-      chip: document.getElementById('homePhaseLabelTag')?.textContent?.trim() || '',
-      chipLayout: (() => {
-        const el = document.getElementById('homePhaseLabelTag');
-        if (!el) return null;
-        const s = getComputedStyle(el);
-        const rect = el.getBoundingClientRect();
-        return { flat: parseFloat(s.borderTopLeftRadius) === 0, fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 && rect.right <= innerWidth, compact: rect.height <= 2 * parseFloat(s.fontSize), wraps: s.whiteSpace === 'normal' };
-      })(),
+      context: document.querySelector('#homeTodayCard .today-card__meta')?.innerText || '',
+      headerMeta: document.querySelector('.home-header-meta')?.innerText || '',
       workoutQuickStarts: document.querySelectorAll('#homeQuickActions [data-action="open-quick-start"]').length,
       quickActions: document.querySelectorAll('#homeQuickActions .home-quick-btn').length,
       primaryCtas: document.querySelectorAll('#homePrimaryCta').length,
@@ -667,8 +655,8 @@ try {
     }));
     ok(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),? \d{1,2} [A-Z][a-z]+$/.test(header.headline), `Home headline is the calendar day (got "${header.headline}")`);
     ok(!/^Week \d/.test(header.headline), 'Home headline never claims a program week');
-    ok(header.chip === 'Week 1 of 4 · Working Sets', `Home chip states week and phase (got "${header.chip}")`);
-    ok(header.chipLayout?.flat && header.chipLayout?.fits && header.chipLayout?.compact && header.chipLayout?.wraps, 'the week context is flat, compact and can wrap without clipping');
+    ok(/Week 1 of 4 · Working Sets/.test(header.context) && !/Week 1/.test(header.headerMeta),
+      `the session shows week and phase once (${header.context})`);
     ok(header.workoutQuickStarts === 0, 'Home quick actions no longer offer a second Workout start');
     ok(header.quickActions === 2, 'Home quiet quick actions keep Empty workout and History');
     ok(await page.locator('#homeRecovery #qaCheckin').isVisible(), 'Check-in lives with Recovery & wellness');

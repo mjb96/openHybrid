@@ -1,7 +1,6 @@
 // ==========================================
 // HOME DASHBOARD — coordinator. UI sub-modules live in ./home/
 // ==========================================
-import { resolveProgramPhase } from './programs/phase.js';
 import { homePreviewDensity, isCardVisible } from './ui/customize.js';
 import { getProgramById, saveStateToLocalStorage } from './state.js';
 import { computeHybridScore } from './brain/hybrid-score/hybrid-score.js';
@@ -19,7 +18,7 @@ import { initFastingCard } from './home/fasting-card.js';
 import { setHTML } from './ui/render.js';
 import { buildHomeWeekStrip } from './home/week-strip.js';
 import { buildDayRecap } from './home/week-view.js';
-import { buildWeekPanel, getWeekPanelUi, resetWeekPanelUi, weekPanelHTML } from './home/week-panel.js';
+import { buildWeekPanel, getWeekPanelUi, observeWeekRail, resetWeekPanelUi, weekPanelHTML } from './home/week-panel.js';
 import { openActionMenu } from './ui/action-menu.js';
 import { renderHomeBodyweight } from './home/bodyweight-card.js';
 import { renderHomeRestPill } from './home/rest-pill.js';
@@ -333,19 +332,6 @@ function renderHomeGreeting(appState) {
   }
 }
 
-let _homeRailObserver = null;
-
-/** Keep today's (or the selected) rail cell in view in the large-text scroller. */
-function centerHomeRailToday(host) {
-  if (!host || host.scrollWidth <= host.clientWidth + 1) return;
-  const cell = host.querySelector('.home-week-day.is-today')
-    || host.querySelector('.home-week-day.is-selected');
-  if (!cell) return;
-  const hostRect = host.getBoundingClientRect();
-  const cellRect = cell.getBoundingClientRect();
-  host.scrollLeft += cellRect.left - hostRect.left - (host.clientWidth - cellRect.width) / 2;
-}
-
 function renderHomeWeek(appState, activeProgram, card) {
   const host = document.getElementById('homeWeekRail');
   if (!host) return null;
@@ -372,18 +358,7 @@ function renderHomeWeek(appState, activeProgram, card) {
   });
   setHTML(host, weekPanelHTML(panel));
 
-  const daysHost = document.getElementById('homeWeekDays');
-  centerHomeRailToday(daysHost);
-  if (typeof ResizeObserver !== 'undefined' && daysHost) {
-    if (!_homeRailObserver) {
-      _homeRailObserver = new ResizeObserver(() => {
-        const days = document.getElementById('homeWeekDays');
-        if (days) centerHomeRailToday(days);
-      });
-    }
-    _homeRailObserver.disconnect();
-    _homeRailObserver.observe(daysHost);
-  }
+  observeWeekRail(host);
   return panel;
 }
 
@@ -404,8 +379,9 @@ function renderHomeInsight(model, state, options = {}) {
   // The coach line belongs to Today's settled state. A past week or a picked
   // day owns the surface instead, so the whole card yields rather than
   // answering about a different day.
-  const weekUi = getWeekPanelUi('home', todayKey());
-  if (weekUi.offset < 0 || weekUi.selectedDate) { hide(); return; }
+  const today = todayKey();
+  const weekUi = getWeekPanelUi('home', today);
+  if (weekUi.offset < 0 || (weekUi.selectedDate && weekUi.selectedDate !== today)) { hide(); return; }
 
   // HM4/TI2: one grounded coaching action may replace a neutral/positive
   // generic line, but never a safety/recovery warning. Skip the evidence scan
@@ -604,22 +580,6 @@ export function renderHome() {
 
   const headlineEl = document.getElementById('homeWeekBlockIndicator');
   if (headlineEl) headlineEl.textContent = formatHomeHeadline(renderDay);
-
-  const phaseEl = document.getElementById('homePhaseLabelTag');
-  if (phaseEl) {
-    const weekNumber = Number.parseInt(String(wk), 10);
-    const totalWeeks = Number(activeProgram?.totalWeeks);
-    let chip = `Week ${wk}`;
-    // Only promise a range when the plan actually has one and this week is
-    // inside it; a legacy/unknown week must not claim "of 4".
-    if (Number.isFinite(totalWeeks) && totalWeeks > 0 && Number.isFinite(weekNumber) && weekNumber <= totalWeeks) {
-      chip += ` of ${totalWeeks}`;
-    }
-    // No active program means no phase to name — never fall back to the
-    // resolver's "Training" placeholder.
-    if (activeProgram) chip += ` · ${resolveProgramPhase(activeProgram, wk, appState).label}`;
-    phaseEl.textContent = chip;
-  }
 
   // Streak freezes (R7): auto-cover an occasional missed day and top up the
   // bank on 7-day tiers — before the model computes the streak below.

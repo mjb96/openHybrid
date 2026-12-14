@@ -24,12 +24,12 @@ function shortDate(dateISO) {
 }
 
 /**
- * @param {{ state:any, program:any, days?:string[], today?:string }} opts
- * @returns {{ days: Array<{day:string,label:string,date:string|null,status:string,planned:boolean,done:boolean,logged:boolean,finished:boolean,isToday:boolean}>,
+ * @param {{ state:any, program:any, days?:string[], today?:string, index?: ReturnType<typeof indexSlotsByDate> }} opts
+ * @returns {{ days: Array<{day:string,label:string,date:string|null,status:string,planned:boolean,done:boolean,logged:boolean,finished:boolean,isToday:boolean,hasActivity:boolean}>,
  *   doneCount:number, loggedCount:number, finishedCount:number, plannedCount:number, pct:number|null,
  *   weekStart:string, range:string, nextPlanned: { date: string, day: string, title: string }|null }}
  */
-export function buildHomeWeekStrip({ state, program = null, days = DAY_ORDER, today }) {
+export function buildHomeWeekStrip({ state, program = null, days = DAY_ORDER, today, index }) {
   // Home is a CALENDAR surface. `state.currentWeek` is a program counter and can
   // point at a frozen week whose stamped dates are last week; the strip must still
   // show the seven real dates around today. Actual work is read from the same
@@ -41,7 +41,7 @@ export function buildHomeWeekStrip({ state, program = null, days = DAY_ORDER, to
   // Sunday, not the Sunday at the end of a Monday week).
   const weekStartDay = state?.settings?.weekStartDay === 'sun' ? 'sun' : 'mon';
   const weekStart = weekStartOf(todayISO, weekStartDay);
-  const slotsByDate = indexSlotsByDate(state).allByDate;
+  const slotsByDate = (index || indexSlotsByDate(state)).allByDate;
   const weekOrder = orderedDays(weekStartDay);
   const order = weekOrder.filter((day) => days.includes(day));
   const cells = [];
@@ -57,7 +57,7 @@ export function buildHomeWeekStrip({ state, program = null, days = DAY_ORDER, to
     const planned = !!scheduled;
     const dateSlots = slotsByDate?.get(date) || [];
     const progress = planned
-      ? plannedDayProgress({ state, program, blueprint: program?.days?.[scheduled.day], slots: dateSlots })
+      ? plannedDayProgress({ state, program, blueprint: program?.days?.[scheduled.day], scheduledDay: scheduled.day, slots: dateSlots })
       : null;
     const logged = !!progress?.logged;
     const finished = !!progress?.finished;
@@ -85,6 +85,7 @@ export function buildHomeWeekStrip({ state, program = null, days = DAY_ORDER, to
       logged,
       finished,
       isToday,
+      hasActivity: dateSlots.length > 0,
       programDay: scheduled?.day || null,
       moved: !!scheduled?.moved,
     });

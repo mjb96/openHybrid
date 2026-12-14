@@ -710,8 +710,14 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
     session stays stable and the dated evidence renders inline (recap with
     strength/run separation, muscle map/text alternative and Open full
     activity; planned-day preview with contextual Move to… on Home only, or
-    Train's explicit Open scheduled session). Past weeks page back four weeks
-    with the historical summary, exact History and observational absence.
+    Train's explicit Open scheduled session on an eligible current or future
+    date). Selecting Today can show the full recap. Same-day records retain
+    exact row identities in date-filtered History. A planned session earns
+    credit only for work matching its slot, activation when known, and
+    modality. Independent records and other work still mark the date as logged.
+    An untouched dated preview and its Back transition leave training storage
+    alone. The four previous weeks show the historical summary, exact History
+    and observational absence.
     Move is a current-week action only; Undo restores the exact schedule and
     plan/activity identities, and focus/scroll/selected date return after
     History and docking sheets. At 320/200% only the week row scrolls locally,
@@ -731,7 +737,7 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
     hides the entry point. Coaching keeps one evidence-backed line (`#homeInsightLine`)
     with the existing TI2 precedence/duplicate-route suppression and the two
     non-blocking ask-the-coach chips (`#coachAnswer` aria-live), hidden for a
-    past week or picked date. Safety warnings stay adjacent to the session with
+    past week or selected date other than Today. Safety warnings stay adjacent to the session with
     their existing evidence/dismiss and never block valid Start/Resume. A live
     rest (`#homeRestPill`, read from the ONE cockpit timer) is the single cue
     beside Resume, retains its accessible timer status and adds no second
@@ -748,11 +754,12 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
     selection, keeps the selected control/focus while Home re-renders behind
     it, and surfaces a failed save (`Couldn’t save Home preview.` + toast) while
     reverting to the prior saved choice. Reset to default restores Standard and
-    clears the field. `migrateState` re-runs `normalizeUi` for current-schema
-    startup/import so exported JSON carries the validated field and invalid
-    imports drop it; Merge preserves an explicit local choice and fills only an
-    unset local density from a valid imported one (siblings/training untouched);
-    Replace/restore previous import backup recover the saved choice through the
+    clears the field. Startup and import validate just the optional density
+    on the current schema, preserving sibling preferences byte-for-byte.
+    A failed local write restores the prior UI object and leaves the Android
+    mirror on the previously committed state. Merge preserves an explicit local
+    choice and fills an unset density from a valid imported one. Replace and
+    Restore previous import backup recover the saved choice through the
     existing backup flow.
   - Preserved Home surfaces: the optional seven-day rail can be hidden in
     Customize (never Today); the hybrid pair (Strength + Endurance week cards,

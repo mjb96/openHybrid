@@ -366,8 +366,7 @@ export function buildTodayCardModel(options) {
     card.day = todayOpen.day;
     card.dayLabel = DAY_NAMES[todayOpen.day] || card.dayLabel;
     card.title = session.title;
-    card.meta = todayOpen.completion.progressLabel || session.planned.label;
-    card.metaParts = [card.meta];
+    setMeta(card, [card.programName, card.weekContext, todayOpen.completion.progressLabel || session.planned.label]);
     card.guidance = 'Your work is saved. Pick up where you left off.';
     card.description = '';
     card.primary = { action: 'select-program-workout', day: todayOpen.day, label: 'Resume workout' };
@@ -479,8 +478,7 @@ export function buildTodayCardModel(options) {
     card.tone = 'progress';
     card.icon = 'clock';
     card.eyebrow = 'In progress';
-    card.meta = todayCompletion.progressLabel || card.meta;
-    card.metaParts = [card.meta];
+    setMeta(card, [card.programName, card.weekContext, todayCompletion.progressLabel]);
     card.guidance = 'Your work is saved. Pick up where you left off.';
     card.primary = { action: 'select-program-workout', day: card.day, label: 'Resume workout' };
     card.secondary = { action: 'open-program-workout-picker', label: 'Choose another workout' };

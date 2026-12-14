@@ -169,6 +169,7 @@ function summariseSlots(state, date, slots, programLookup = null) {
   const hasStrength = sets > 0 || slots.some((slot) => parseStrengthDurationSeconds(slot.gymStats?.time) > 0);
   return {
     date,
+    activities: slots.reduce((count, slot) => count + slotSessionCount(slot), 0),
     // The title says what happened, not what the day prescribed. A hybrid day
     // with both halves keeps its full name; a strength-only half drops the run;
     // a run-only half never claims the lift it did not do.
@@ -301,7 +302,7 @@ export function buildPastWeekView(state, options) {
  * this is the drill-down, with the same heat map as the completed Today card.
  *
  * @param {any} cell a cell from buildPastWeekView (with `.recap`)
- * @param {{ weightUnit?: 'kg'|'lbs', distanceUnit?: 'km'|'mi', backAction?: string, backLabel?: string, statusLabel?: string, hideBack?: boolean }} [options]
+ * @param {{ weightUnit?: 'kg'|'lbs', distanceUnit?: 'km'|'mi', backAction?: string, backLabel?: string, statusLabel?: string, hideBack?: boolean, surface?: 'home'|'train' }} [options]
  * @returns {string}
  */
 export function dayRecapHTML(cell, options = {}) {
@@ -312,22 +313,17 @@ export function dayRecapHTML(cell, options = {}) {
   const backAction = options.backAction || 'home-week-recap';
   const backLabel = options.backLabel || '← Back to week';
   const statusLabel = options.statusLabel || 'Workout recap';
-  const meta = [
-    shortDate(cell.date),
-    summary.sets > 0 ? `${summary.sets} working set${summary.sets === 1 ? '' : 's'}` : '',
-    summary.distanceKm > 0 ? distanceText(summary.distanceKm, distanceUnit) : '',
-    summary.walkKm > 0 ? `${distanceText(summary.walkKm, distanceUnit)} walk` : '',
-    summary.duration,
-  ].filter(Boolean).join(' · ');
-  return `<div class="home-week__detail-block day-recap" data-home-date="${escapeHtml(cell.date || '')}">
+  const titleId = options.surface === 'train' ? 'trainDayRecapTitle' : 'homeDayRecapTitle';
+  const title = summary.activities > 1 ? `${summary.activities} activities` : (summary.title || 'Workout');
+  const openLabel = summary.activities > 1 ? 'Open all activities' : 'Open full activity';
+  return `<div class="home-week__detail-block day-recap" role="group" aria-labelledby="${titleId}" data-home-date="${escapeHtml(cell.date || '')}">
     <p class="week-detail__line small">${escapeHtml(`${weekdayShort(cell.date)} ${shortDate(cell.date)} · ${statusLabel}`)}</p>
-    <strong id="homeDayRecapTitle" class="week-detail__title">${escapeHtml(summary.title || 'Workout')}</strong>
-    <p class="week-detail__meta small">${escapeHtml(meta)}</p>
+    <strong id="${titleId}" class="week-detail__title">${escapeHtml(title)}</strong>
     <div class="week-detail__body">
       ${sessionSummaryHTML(summary, { weightUnit: unit, distanceUnit })}
     </div>
     <div class="week-detail__actions">
-      <button type="button" class="v7-quiet" data-action="home-open-day-activity" data-date="${escapeHtml(cell.date || '')}">Open full activity ${icon('arrow-right', { size: 16 })}</button>
+      <button type="button" class="v7-quiet" data-action="home-open-day-activity" data-date="${escapeHtml(cell.date || '')}">${openLabel} ${icon('arrow-right', { size: 16 })}</button>
       ${options.hideBack ? '' : `<button type="button" class="v7-quiet" data-action="${escapeHtml(backAction)}">${escapeHtml(backLabel)}</button>`}
     </div>
   </div>`;
@@ -354,16 +350,17 @@ export function plannedDayHTML(cell, options = {}) {
       : '';
   const actions = [];
   if (options.surface === 'train' && options.scheduledDay) {
-    actions.push(`<button type="button" class="v7-quiet" data-action="select-program-workout" data-day="${escapeHtml(options.scheduledDay)}">Open scheduled session ${icon('arrow-right', { size: 16 })}</button>`);
+    actions.push(`<button type="button" class="v7-quiet" data-action="select-program-workout" data-day="${escapeHtml(options.scheduledDay)}" data-date="${escapeHtml(cell.date)}">Open scheduled session ${icon('arrow-right', { size: 16 })}</button>`);
   } else if (options.canMove && options.moveDay) {
     actions.push(`<button type="button" class="v7-quiet" data-action="move-day" data-day="${escapeHtml(options.moveDay)}">Move to…</button>`);
   }
   if (!options.hideBack) {
     actions.push(`<button type="button" class="v7-quiet" data-action="${escapeHtml(backAction)}">${escapeHtml(backLabel)}</button>`);
   }
-  return `<div class="home-week__detail-block day-plan" data-home-date="${escapeHtml(cell.date || '')}">
+  const titleId = options.surface === 'train' ? 'trainDayPlanTitle' : 'homeDayPlanTitle';
+  return `<div class="home-week__detail-block day-plan" role="group" aria-labelledby="${titleId}" data-home-date="${escapeHtml(cell.date || '')}">
     <p class="week-detail__line small">${escapeHtml(`${weekdayShort(cell.date)} ${shortDate(cell.date)} · ${statusLabel}`)}</p>
-    <strong id="homeDayPlanTitle" class="week-detail__title">${escapeHtml(cell.title || 'Workout')}</strong>
+    <strong id="${titleId}" class="week-detail__title">${escapeHtml(cell.title || 'Workout')}</strong>
     <div class="week-detail__body">${list}</div>
     ${actions.length ? `<div class="week-detail__actions">${actions.join('')}</div>` : ''}
   </div>`;
@@ -371,13 +368,14 @@ export function plannedDayHTML(cell, options = {}) {
 
 /**
  * @param {ReturnType<typeof buildPastWeekView>} view
- * @param {{ weightUnit?: 'kg'|'lbs', distanceUnit?: 'km'|'mi' }} [options]
+ * @param {{ weightUnit?: 'kg'|'lbs', distanceUnit?: 'km'|'mi', surface?: 'home'|'train' }} [options]
  * @returns {string}
  */
 export function weekRecapHTML(view, options = {}) {
   if (!view) return '';
   const unit = options.weightUnit === 'lbs' ? 'lbs' : 'kg';
   const distanceUnit = options.distanceUnit === 'mi' ? 'mi' : 'km';
+  const titleId = options.surface === 'train' ? 'trainWeekRecapTitle' : 'homeWeekRecapTitle';
   const title = view.sessions
     ? `${view.sessions} session${view.sessions === 1 ? '' : 's'}`
     : 'No training logged';
@@ -403,11 +401,11 @@ export function weekRecapHTML(view, options = {}) {
         ${muscleHeatmapHTML(view.muscles, { caption: "Share of this week's work" })}
         ${chips}
       </div>`
-    : `<p class="today-card__guidance">Nothing was logged in this week. The plan is still there — rest is part of it.</p>`;
+    : `<p class="today-card__guidance">No activities were logged this week.</p>`;
 
-  return `<div class="home-week__detail-block week-recap" data-week-offset="${view.offset}">
+  return `<div class="home-week__detail-block week-recap" role="group" aria-labelledby="${titleId}" data-week-offset="${view.offset}">
     <p class="week-detail__line small">${escapeHtml(`${view.range} · Week recap`)}</p>
-    <strong id="homeWeekRecapTitle" class="week-detail__title">${escapeHtml(title)}</strong>
+    <strong id="${titleId}" class="week-detail__title">${escapeHtml(title)}</strong>
     <div class="week-detail__body">
       ${body}
     </div>

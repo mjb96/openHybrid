@@ -184,7 +184,7 @@ test('streak counts consecutive trained weeks and flags one at risk', () => {
   assert.equal(gapped.streakBestWeeks, 2);
 });
 
-test('adherence is "of N planned" for the whole week, and null without a plan', () => {
+test('adherence credits the matching elapsed plan and is null without a plan', () => {
   const program = {
     days: {
       mon: { lifts: ['Bench Press'] }, tue: { lifts: ['Squat'] },
@@ -194,7 +194,9 @@ test('adherence is "of N planned" for the whole week, and null without a plan', 
   };
   const planned = buildPulseModel(fixture(), { todayISO: TODAY, program });
   assert.equal(planned.sessionsPlanned, 4);
-  assert.equal(planned.adherencePct, 100, '5 sessions against a 4-session plan caps at 100');
+  assert.equal(planned.sessions, 5, 'all real activity stays in the week');
+  assert.equal(planned.completedPlannedDays, 1);
+  assert.equal(planned.adherencePct, 50, 'only the programmed Monday lift matches the two elapsed planned days');
 
   const unplanned = buildPulseModel(fixture(), { todayISO: TODAY, program: null });
   assert.equal(unplanned.sessionsPlanned, null);

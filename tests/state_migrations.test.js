@@ -309,10 +309,10 @@ test('current-schema migration validates Home previewDensity and keeps legacy re
 
   const invalid = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    settings: { ui: { home: { hidden: [], previewDensity: 'extra-large' }, progress: { hidden: [], order: [] } } },
+    settings: { ui: { home: { hidden: [], previewDensity: 'extra-large', sibling: true }, progress: { hidden: [], order: ['bodyweight'], sibling: true } } },
   };
   migrateState(invalid);
-  assert.equal('previewDensity' in invalid.settings.ui.home, false);
+  assert.deepEqual(invalid.settings.ui, { home: { hidden: [], sibling: true }, progress: { hidden: [], order: ['bodyweight'], sibling: true } });
 
   const legacy = { schemaVersion: CURRENT_SCHEMA_VERSION, settings: { ui: { home: { hidden: [] }, progress: { hidden: [], order: [] } } } };
   migrateState(legacy);

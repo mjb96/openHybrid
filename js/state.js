@@ -785,10 +785,9 @@ export function setPersistenceSuspended(suspended) {
 // The one place that actually serialises + writes local state. Cancels any
 // pending debounce (it just wrote the latest), recomputes memoized load metrics,
 // and — in dev — warns when a single write blows the frame budget.
-function writeLocalNow() {
+function writeLocalNow({ requireLocal = false } = {}) {
   if (_persistenceSuspended) return false;
-  if (_localTimer) { clearTimeout(_localTimer); _localTimer = null; }
-  _localPending = false;
+  if (!requireLocal) cancelPendingLocalSave();
   // Do not turn boot's empty defaults into a "returning" local profile while
   // the recovery welcome is waiting. A JSON restore writes its real data
   // directly or releases this gate; deliberate onboarding completion does too.
@@ -810,6 +809,10 @@ function writeLocalNow() {
   } catch (e) {
     console.error('Failed to save state locally:', e);
   }
+  // A caller that rolls back on local failure must not enqueue that failed
+  // candidate on Android. Leave any prior pending write intact on failure.
+  if (requireLocal && !saved) return false;
+  if (requireLocal) cancelPendingLocalSave();
   // The Android shell keeps an app-private mirror of the same document. It is a
   // backup on a normal save and the durable copy when localStorage is full.
   const mirrorWrite = mirrorOn ? writeMirror(json) : Promise.resolve({ status: 'unavailable' });
@@ -847,10 +850,10 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushLocalSave(); });
 }
 
-export async function saveStateToLocalStorage(suppressToast = false) {
+export async function saveStateToLocalStorage(suppressToast = false, options = {}) {
   // Critical/explicit save: write local immediately (also cancels any pending
   // debounced local write, since we just persisted the latest state).
-  const savedLocally = writeLocalNow();
+  const savedLocally = writeLocalNow(options);
   if (!suppressToast && savedLocally) showToast('Saved on this device ✓');
   return savedLocally;
 }

@@ -4,57 +4,34 @@
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
 
-## V7 Home and Train — implementation open for review (not merged) 15 December 2026
+## V7 Home and Train review corrections · 15 December 2026
 
-On branch `codex/v7-home-train` from the approved V7 design baseline `f812d2cc`
-(carrying the two PR #517 design commits; design PR #517 remains unmerged). One
-bounded implementation PR is open for review and **is not merged** — no merge,
-signed build, tag or release was created.
+Design-only [PR #517](https://github.com/mjb96/openHybrid/pull/517) squash-merged
+as `415d782247b4fb8c21a4a4ac04e3398758906167` from the owner's approved head
+`f7fbb136b39c1c3891a2e66b4a67e83b3d01b13d`. Both have tree
+`aa2f1af012c3e6a862e47bf63a624fa728af5e8a`. The fix constrains prototype
+settings to their declared fields and renders bridge labels as DOM text.
+The production allowlist is identical to its parent. Eight live files matched
+both commits, including the index, worker, manifest, Studio styles and the
+Home/Train runtime. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49416563104) ·
+[CodeQL](https://github.com/mjb96/openHybrid/runs/152106214617) ·
+[Main security scan](https://github.com/mjb96/openHybrid/actions/runs/49417640557).
 
-**Delivered.** A shared V7 session sheet (`js/home/today-card.js`) and shared
-week panel (`js/home/week-panel.js` + `week-strip.js`/`week-view.js`) now serve
-both Home and Train:
-- exact Start (one tap to the running cockpit for eligible ready strength on
-  Home and Train), Resume (original clock/day/draft), Review (saved summary /
-  exact activity day), run-only, rest/moved, no-plan and first-baseline states;
-  separate same-date runs are excluded from strength figures and reachable as
-  exact records or a distinct same-date list;
-- one ordered inline prescription using the existing `session-preview`/
-  `liftTarget` owners with authored `Plan load` and dated `Last logged`
-  evidence, shape-aware hold/carry/per-side/blank targets, no empty `0 ×`
-  values, one `aria-expanded` disclosure, Standard 3 / Compact 2 Home previews
-  and Train fixed at 3;
-- inline dated week detail while Today stays stable, seven semantic day marks,
-  local-date/week-start preference handling, current-week only Move with exact
-  Undo, observational past weeks/four-week history, keyboard focus/scroll and
-  History Back restoration, and Train's explicit `Open scheduled session`;
-- confidence-first Recovery & wellness group with deduped check-in on rest days,
-  one TI2 coaching item with existing ask-the-coach chips, preserved safety
-  warning/rest cue/backup nudge/module gates, and quiet Empty workout/History
-  actions;
-- responsive 1256px Home/Train wrapper with 144px V2 rail, single lane
-  864–991px/200%, `minmax(0,1fr) minmax(320px,.64fr)` split (600/384 at 1440),
-  actual Light/Studio Dark/320/390/412/200% renders in
-  [docs/screenshots/v7-home-train/implementation/README.md](docs/screenshots/v7-home-train/implementation/README.md);
-- optional `settings.ui.home.previewDensity` (`standard`|`compact`) owned by
-  `normalizeUi`/`js/ui/customize.js`: Customize Home `Home preview` control,
-  async save with failure feedback + prior-choice rollback, reset clears the
-  field, legacy/absent renders Standard without storing a default, `migrateState`
-  normalizes startup/import, Merge preserves explicit local choice and fills an
-  unset local density from valid imported data only, and Replace/previous-copy
-  restore/export round-trips it. No schema version bump, new store, dependency,
-  network or permission change.
+Implementation [PR #518](https://github.com/mjb96/openHybrid/pull/518) is
+held for separate exact-head owner approval. Flash's original implementation
+head was `d2930c9cc82f96611debdd8a0907a6ac2ccad232`.
+[Original required verification](https://github.com/mjb96/openHybrid/actions/runs/49409233622).
 
-**Evidence.** `npm run verify` passed typecheck, precache, workflow/theme guards,
-**3,684** Node tests and smoke. New `scripts/v7-home-train-browser-check.mjs`
-(V7-1..V7-7) and focused existing checks passed locally; actual production
-screenshots were inspected alongside the approved mockups. Full local `npm run
-preflight` passed **70/70** browser checks in 747.0 s (concurrency 3, two
-bounded timeout retries: `strength-volume` and `modal-accessibility`, both
-passed on retry). Exact-head `Required verification` results are recorded on the
-PR. Physical Android and owner-installed PWA checks remain **NOT RUN**. No
-V3/V8 work, signed build, tag or release.
+| Review item | Change and evidence |
+| --- | --- |
+| Studio fidelity and reflow | Home and Train share the flat padded session grouping. The plan context sits in the session, and the disclosure has one chevron. At 320/390 and 200% the ordinary title breaks between words and targets stack on the left. [Staged runtime captures](docs/screenshots/v7-home-train/implementation/README.md). |
+| Dated week inspection | Explicit Today inspection opens the recap. Date-filtered History preserves the exact strength, run and walk records and returns to the selected date and trigger. An activity marker includes off-schedule work. Planned adherence retains its modality and Finish rules and credits the matching scheduled slot. Past unlogged slots remain observational. |
+| Preview choice | Standard remains implicit until chosen explicitly. Failed density changes and Reset roll back the exact UI object and keep failed candidates out of the Android mirror. Merge fills only a missing choice. Replace and previous-backup restore use the existing validated import path. |
+| Navigation and offline coverage | History origins use the real Home → History → list/detail routes without reloading between origins. The 48-origin gate and the installed-worker, offline reload and update assertions remain separate. The optional full crawl flagged the Progress exercise Back action's expected destination on both the original and corrected heads. |
 
+The change uses the existing schema and storage for training records and
+preferences. Physical Android and owner-installed PWA checks are outstanding.
+The owner reviews and approves the implementation separately.
 
 ## V2 Studio shell and exact return — delivered 14 December 2026
 

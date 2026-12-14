@@ -27,6 +27,7 @@ import { classifyPlannedSession, evaluateSessionCompletion, isRunWork } from '..
  *   program:any,
  *   blueprint:any,
  *   slots?: any[],
+ *   scheduledDay?: string,
  * }} input
  * @returns {{
  *   planned:boolean,
@@ -37,15 +38,21 @@ import { classifyPlannedSession, evaluateSessionCompletion, isRunWork } from '..
  *   hasRun:boolean,
  * }}
  */
-export function plannedDayProgress({ state, program, blueprint, slots = [] }) {
+export function plannedDayProgress({ state, program, blueprint, slots = [], scheduledDay }) {
   const kind = classifyPlannedSession(blueprint);
   if (kind.isRest) {
     return { planned: false, kind, logged: false, finished: false, hasStrength: false, hasRun: false };
   }
-  const strengthSlots = (Array.isArray(slots) ? slots : [])
-    .filter((slot) => (slot?.stats?.workingSets || 0) > 0);
+  const dateSlots = Array.isArray(slots) ? slots : [];
+  const eligible = scheduledDay ? dateSlots.filter((slot) =>
+    slot?.day === scheduledDay && !slot.sessionId
+    && (!program?.id || !slot.programId || slot.programId === program.id)
+    && (!state?.activeActivationId || !slot.activationId || slot.activationId === state.activeActivationId)
+    && (slot.activationId || /^\d+$/.test(slot.weekKey))
+  ) : dateSlots;
+  const strengthSlots = eligible.filter((slot) => (slot?.stats?.workingSets || 0) > 0);
   const hasStrength = strengthSlots.length > 0;
-  const hasRun = (Array.isArray(slots) ? slots : []).some((slot) =>
+  const hasRun = eligible.some((slot) =>
     (slot?.runSessions || []).some(isRunWork));
   const logged = (kind.hasGym && hasStrength) || (kind.hasRun && hasRun);
 

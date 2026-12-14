@@ -76,7 +76,8 @@ test('normalizeUi carries only a valid explicit density and drops the rest', () 
 });
 
 test('choosing a density persists it and reset clears it back to Standard', () => {
-  const settings = {};
+  const progress = { hidden: ['endurance'], order: ['bodyweight'], other: true };
+  const settings = { ui: { home: { hidden: ['weekStrip'], other: true }, progress, sibling: 'keep' } };
   setHomePreviewDensity(settings, 'compact');
   assert.equal(homePreviewDensity(settings), 'compact');
   assert.equal(settings.ui.home.previewDensity, 'compact');
@@ -85,5 +86,9 @@ test('choosing a density persists it and reset clears it back to Standard', () =
   assert.equal(settings.ui.home.previewDensity, 'standard');
   resetSurface(settings, 'home');
   assert.equal(homePreviewDensity(settings), 'standard');
+  assert.deepEqual(settings.ui.home, { hidden: [], other: true });
+  assert.equal(settings.ui.progress, progress);
+  assert.equal(settings.ui.sibling, 'keep');
+  setHomePreviewDensity(settings, 'invalid');
   assert.equal('previewDensity' in settings.ui.home, false);
 });

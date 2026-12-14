@@ -14,7 +14,7 @@
 //
 // PURE model + HTML strings. No DOM, no storage, no state mutation.
 // =============================================================================
-import { addDaysISO, localDayKey, todayKey } from '../dates.js';
+import { addDaysISO, localDayKey, startOfProgramWeek, todayKey } from '../dates.js';
 import { escapeHtml } from '../util.js';
 import { icon } from '../ui/icons.js';
 import { buildHomeWeekStrip, weekProgressLabels } from './week-strip.js';
@@ -56,14 +56,16 @@ function weekdayOf(dateISO, fallbackKey = 'mon') {
 }
 
 function markForCurrentCell(cell, program) {
-  if (!program) return 'empty';
   if (cell.done) return cell.finished ? 'finished' : 'logged';
+  if (cell.hasActivity) return 'logged';
+  if (!program) return 'empty';
   if (cell.status === 'missed') return 'missed';
   if (cell.planned) return 'planned';
   return 'rest';
 }
 
 function titleForCurrentCell(cell, program) {
+  if (cell.hasActivity && !cell.done) return 'Activity logged';
   if (!program) return 'No scheduled session';
   const blueprint = cell.programDay ? program.days?.[cell.programDay] : null;
   const title = String(blueprint?.title || '').trim();
@@ -73,10 +75,10 @@ function titleForCurrentCell(cell, program) {
 }
 
 function cellAriaLabel({ fullDay, date, title, markLabel, isToday }) {
-  return `${fullDay} ${shortDate(date)}, ${title}, ${markLabel}${isToday ? ', today' : ''}`;
+  return `${fullDay} ${shortDate(date)}, ${title === markLabel ? title : `${title}, ${markLabel}`}${isToday ? ', today' : ''}`;
 }
 
-function findMoveUndo(state, weekStart, date, todayISO) {
+function findMoveUndo(state, weekStart, date) {
   if (!state || !weekStart || !date) return null;
   const moves = weekMoves(state, weekStart);
   for (const [day, movedDate] of Object.entries(moves)) {
@@ -107,7 +109,6 @@ export function buildWeekPanel(options) {
   } = options || {};
   const todayISO = localDayKey(today) || localDayKey(new Date());
   const requestedOffset = Math.max(-HOME_WEEK_HISTORY, Math.min(0, Number(options?.offset) || 0));
-  const weekStartDay = state?.settings?.weekStartDay === 'sun' ? 'sun' : 'mon';
   const strip = options?.strip || buildHomeWeekStrip({ state, program, days: [...DAY_KEYS], today: todayISO });
   const offset = requestedOffset;
   const pastView = offset < 0
@@ -157,7 +158,10 @@ export function buildWeekPanel(options) {
     cells = strip.days.map((cell) => {
       const dayKey = cell.day;
       const mark = markForCurrentCell(cell, program);
-      const markLabel = WEEK_MARK_LABEL[mark] || WEEK_MARK_LABEL.rest;
+      const markLabel = cell.hasActivity && !cell.done
+        ? (cell.status === 'missed' ? 'Planned session unlogged'
+          : cell.planned ? 'Session planned' : 'Activity logged')
+        : WEEK_MARK_LABEL[mark];
       const title = titleForCurrentCell(cell, program);
       const isToday = cell.date === todayISO;
       return {
@@ -169,7 +173,7 @@ export function buildWeekPanel(options) {
         mark,
         markLabel,
         title,
-        status: cell.status,
+        status: cell.hasActivity ? 'done' : cell.status,
         planned: !!cell.planned,
         moved: !!cell.moved,
         logged: !!cell.logged,
@@ -207,7 +211,7 @@ export function buildWeekPanel(options) {
     }
     : {
       finished: labels.finished,
-      logged: labels.logged,
+      logged: program ? labels.logged : 'No planned sessions',
       showFinished: !!labels.finished,
       showLogged: !(!!labels.finished && strip.loggedCount === strip.finishedCount),
     };
@@ -219,7 +223,6 @@ export function buildWeekPanel(options) {
   const showNext = !pastView && !!nextText && !suppressNext;
 
   // ── Inline dated detail ───────────────────────────────────────────────────
-  const idPrefix = surface === 'train' ? 'train' : '';
   const weightUnit = options?.weightUnit === 'lbs' ? 'lbs' : 'kg';
   const distanceUnit = options?.distanceUnit === 'mi' ? 'mi' : 'km';
   let detailKind = 'none';
@@ -227,97 +230,75 @@ export function buildWeekPanel(options) {
 
   if (pastView && !selectedDate) {
     detailKind = 'weekRecap';
-    detailHTML = weekRecapHTMLFor(pastView, { weightUnit, distanceUnit }, idPrefix);
+    detailHTML = weekRecapHTML(pastView, { weightUnit, distanceUnit, surface });
   } else if (selectedDate) {
     const cell = cells.find((entry) => entry.date === selectedDate);
-    const isCurrent = offset === 0;
-    const isTodaySel = isCurrent && selectedDate === todayISO;
-    const moveUndo = isCurrent ? findMoveUndo(state, strip.weekStart, selectedDate, todayISO) : null;
+    const isToday = selectedDate === todayISO;
+    const isPast = selectedDate < todayISO;
+    const programWeekStart = startOfProgramWeek(todayISO);
+    const actionable = !pastView && !isPast;
+    const canChangeSchedule = actionable && startOfProgramWeek(selectedDate) === programWeekStart;
+    const move = canChangeSchedule ? findMoveUndo(state, programWeekStart, selectedDate) : null;
+    const moveUndo = move && movableDay(state, program, move.day, programWeekStart).ok;
     const undoHTML = moveUndo
-      ? `<button type="button" class="v7-quiet" data-action="undo-move" data-day="${escapeHtml(moveUndo.day)}" data-week-start="${escapeHtml(strip.weekStart || '')}">Undo move</button>`
+      ? `<button type="button" class="v7-quiet" data-action="undo-move" data-day="${escapeHtml(move.day)}" data-week-start="${escapeHtml(programWeekStart)}">Undo move</button>`
+      : '';
+    // The date disc defaults to Today. Its full recap opens on explicit inspection.
+    const recap = pastView ? cell?.raw?.recap
+      : (isToday && !explicitSelected ? null : buildDayRecap(state, selectedDate, undefined, programLookup));
+    const scheduled = !pastView && program ? scheduledDayForDate(state, program, selectedDate) : null;
+    const markLabel = cell?.markLabel || WEEK_MARK_LABEL.rest;
+    const backAction = pastView ? 'home-week-recap' : 'home-week-today';
+    const backLabel = pastView ? 'Back to week' : 'Back to today';
+    const backHTML = isToday ? '' : `<button type="button" class="v7-quiet" data-action="${backAction}">${backLabel}</button>`;
+    const currentWeekHTML = pastView
+      ? '<button type="button" class="v7-quiet" data-action="home-week-today">Back to this week</button>'
       : '';
 
-    if (isCurrent && isTodaySel) {
-      detailKind = 'today';
-      detailHTML = `<div class="home-week__detail-block week-detail" data-home-date="${escapeHtml(selectedDate)}">
-        <p class="week-detail__line small">${escapeHtml(`Today · ${cell?.markLabel || WEEK_MARK_LABEL.rest}`)}</p>
-        <strong class="week-detail__title">${escapeHtml(cell?.title || 'Today')}</strong>
-        ${undoHTML ? `<div class="week-detail__actions">${undoHTML}</div>` : ''}
-      </div>`;
-    } else if (isCurrent) {
-      const recap = buildDayRecap(state, selectedDate, undefined, programLookup);
-      const scheduled = program ? scheduledDayForDate(state, program, selectedDate) : null;
-      const markLabel = cell?.markLabel || WEEK_MARK_LABEL.rest;
-      if (recap?.hasData) {
-        detailKind = 'dayRecap';
-        detailHTML = dayRecapHTMLFor({ date: selectedDate, recap }, {
-          weightUnit, distanceUnit,
-          statusLabel: markLabel,
-          backAction: 'home-week-today',
-          backLabel: 'Back to today',
-        }, idPrefix) + (undoHTML ? `<div class="week-detail__actions">${undoHTML}</div>` : '');
-      } else if (scheduled) {
-        detailKind = 'planned';
-        const blueprint = program?.days?.[scheduled.day] || {};
-        const planned = classifyPlannedSession(blueprint);
-        const runningOff = state?.settings?.modules?.running === false;
-        const gatedRun = surface === 'train' && planned.hasRun && !planned.hasGym && runningOff;
-        const isPast = selectedDate < todayISO;
-        const movable = !isPast && movableDay(state, program, scheduled.day, strip.weekStart).ok;
-        const canMove = movable && moveOptions(state, program, scheduled.day, {
+    if (recap?.hasData) {
+      detailKind = 'dayRecap';
+      detailHTML = dayRecapHTML({ date: selectedDate, recap }, {
+        weightUnit, distanceUnit, surface, statusLabel: markLabel, backAction, backLabel, hideBack: isToday,
+      });
+    } else if (scheduled && !isToday) {
+      detailKind = 'planned';
+      const blueprint = program?.days?.[scheduled.day] || {};
+      const planned = classifyPlannedSession(blueprint);
+      const gatedRun = surface === 'train' && planned.hasRun && !planned.hasGym
+        && state?.settings?.modules?.running === false;
+      const canMove = surface === 'home' && canChangeSchedule && movableDay(state, program, scheduled.day, programWeekStart).ok
+        && moveOptions(state, program, scheduled.day, {
           today: todayISO,
-          isDateLogged: (date) => !!buildDayRecap(state, date, undefined, programLookup)?.hasData,
-          weekStart: strip.weekStart,
+          isDateLogged: (date) => strip.days.find((day) => day.date === date)?.hasActivity
+            ?? !!buildDayRecap(state, date, undefined, programLookup)?.hasData,
+          weekStart: programWeekStart,
         }).some((choice) => !choice.disabled);
-        detailHTML = plannedDayHTMLFor({
-          date: selectedDate,
-          day: scheduled.day,
-          title: blueprint.title || (scheduled.moved ? 'Moved workout' : 'Workout'),
-          lifts: blueprint.lifts,
-          runs: blueprint.runs,
-        }, {
-          statusLabel: gatedRun ? 'Running module off' : markLabel,
-          surface,
-          scheduledDay: gatedRun ? null : scheduled.day,
-          canMove,
-          moveDay: scheduled.day,
-          backAction: 'home-week-today',
-          backLabel: 'Back to today',
-        }, idPrefix) + (undoHTML ? `<div class="week-detail__actions">${undoHTML}</div>` : '');
-      } else {
-        detailKind = 'rest';
-        detailHTML = `<div class="home-week__detail-block week-detail" data-home-date="${escapeHtml(selectedDate)}">
-          <p class="week-detail__line small">${escapeHtml(`${DAY_SHORT[cell?.day || weekdayOf(selectedDate)] || ''} ${shortDate(selectedDate)} · ${markLabel}`)}</p>
-          <strong class="week-detail__title">${escapeHtml(cell?.title || 'Rest day')}</strong>
-          <div class="week-detail__actions">
-            ${undoHTML}
-            <button type="button" class="v7-quiet" data-action="home-week-today">Back to today</button>
-          </div>
-        </div>`;
-      }
+      detailHTML = plannedDayHTML({
+        date: selectedDate,
+        day: scheduled.day,
+        title: blueprint.title || (scheduled.moved ? 'Moved workout' : 'Workout'),
+        lifts: blueprint.lifts,
+        runs: blueprint.runs,
+      }, {
+        statusLabel: gatedRun && !isPast ? 'Running module off' : markLabel,
+        surface,
+        scheduledDay: actionable && !gatedRun ? scheduled.day : null,
+        canMove,
+        moveDay: scheduled.day,
+        backAction,
+        backLabel,
+      });
     } else {
-      // A historical date selected inside a previous week: observational only.
-      const recap = buildDayRecap(state, selectedDate, undefined, programLookup);
-      if (recap?.hasData) {
-        detailKind = 'dayRecap';
-        detailHTML = dayRecapHTMLFor({ date: selectedDate, recap }, {
-          weightUnit, distanceUnit,
-          statusLabel: cell?.markLabel || 'Finished',
-          backAction: 'home-week-recap',
-          backLabel: 'Back to week',
-        }) + `<div class="week-detail__actions"><button type="button" class="v7-quiet" data-action="home-week-today">Back to this week</button></div>`;
-      } else {
-        detailKind = 'empty';
-        detailHTML = `<div class="home-week__detail-block week-detail" data-home-date="${escapeHtml(selectedDate)}">
-          <p class="week-detail__line small">${escapeHtml(`${DAY_SHORT[cell?.day || weekdayOf(selectedDate)] || ''} ${shortDate(selectedDate)} · No activity logged`)}</p>
-          <strong class="week-detail__title">No activity logged</strong>
-          <p class="week-detail__meta small">Nothing was logged on this date. Past days are shown exactly as recorded.</p>
-          <div class="week-detail__actions">
-            <button type="button" class="v7-quiet" data-action="home-week-recap">Back to week</button>
-            <button type="button" class="v7-quiet" data-action="home-week-today">Back to this week</button>
-          </div>
-        </div>`;
-      }
+      detailKind = isToday ? 'today' : (pastView ? 'empty' : 'rest');
+      const dateLabel = isToday ? 'Today' : `${DAY_SHORT[cell?.day || weekdayOf(selectedDate)]} ${shortDate(selectedDate)}`;
+      detailHTML = `<div class="home-week__detail-block week-detail" data-home-date="${escapeHtml(selectedDate)}">
+        <p class="week-detail__line small">${escapeHtml(`${dateLabel} · ${markLabel}`)}</p>
+        ${cell?.title && cell.title !== markLabel ? `<strong class="week-detail__title">${escapeHtml(cell.title)}</strong>` : ''}
+        ${backHTML ? `<div class="week-detail__actions">${backHTML}</div>` : ''}
+      </div>`;
+    }
+    if (undoHTML || currentWeekHTML) {
+      detailHTML += `<div class="week-detail__actions">${undoHTML}${currentWeekHTML}</div>`;
     }
   }
 
@@ -342,24 +323,6 @@ export function buildWeekPanel(options) {
   };
 }
 
-function dayRecapHTMLFor(cell, options, idPrefix) {
-  const html = dayRecapHTML(cell, options);
-  if (!idPrefix || !html) return html;
-  return html.replace(/id="homeDayRecapTitle"/g, `id="${idPrefix}DayRecapTitle"`);
-}
-
-function plannedDayHTMLFor(cell, options, idPrefix) {
-  const html = plannedDayHTML(cell, options);
-  if (!idPrefix || !html) return html;
-  return html.replace(/id="homeDayPlanTitle"/g, `id="${idPrefix}DayPlanTitle"`);
-}
-
-function weekRecapHTMLFor(view, options, idPrefix) {
-  const html = weekRecapHTML(view, options);
-  if (!idPrefix || !html) return html;
-  return html.replace(/id="homeWeekRecapTitle"/g, `id="${idPrefix}WeekRecapTitle"`);
-}
-
 function weekCellHTML(cell) {
   const classes = ['home-week-day', `home-week-day--${escapeHtml(cell.status)}`, `day-mark--${escapeHtml(cell.mark)}`];
   if (cell.isToday) classes.push('is-today');
@@ -376,11 +339,10 @@ function weekCellHTML(cell) {
 /**
  * Render the full inner content of the week rail mount.
  * @param {ReturnType<typeof buildWeekPanel>} panel
- * @param {{ idPrefix?: string }} [options]
  */
-export function weekPanelHTML(panel, options = {}) {
+export function weekPanelHTML(panel) {
   if (!panel) return '';
-  const prefix = options.idPrefix || '';
+  const prefix = panel.surface === 'train' ? 'train' : '';
   const id = (name) => (prefix ? `${prefix}${String(name).replace(/^home/, '')}` : name);
   const cells = panel.cells.map((cell) => weekCellHTML({ ...cell, surface: panel.surface })).join('');
   const prevDisabled = panel.canPrev ? '' : 'disabled';
@@ -389,21 +351,45 @@ export function weekPanelHTML(panel, options = {}) {
     <div class="home-week__head">
       <div class="home-week__titles">
         <h2 class="home-week__title" id="${id('homeWeekLabel')}">${escapeHtml(panel.label)}</h2>
-        <p class="home-week__range" id="${id('homeWeekRange')}">${escapeHtml(panel.range)}</p>
+        <p class="home-week__meta">
+          <span class="home-week__range" id="${id('homeWeekRange')}">${escapeHtml(panel.range)}</span>
+          <span class="home-week__count home-week__count--finished" id="${id('homeWeekFinished')}"${panel.counts.showFinished ? '' : ' hidden'}>${escapeHtml(panel.counts.finished)}</span>
+          <span class="home-week__count" id="${id('homeWeekCount')}"${panel.counts.showLogged ? '' : ' hidden'}>${escapeHtml(panel.counts.logged)}</span>
+        </p>
       </div>
       <div class="home-week__nav" role="group" aria-label="Week navigation">
         <button type="button" class="home-week__nav-btn" data-action="home-week-prev" aria-label="Previous week" ${prevDisabled}>${icon('chevron-left', { size: 20 })}</button>
         <button type="button" class="home-week__nav-btn" data-action="home-week-next" aria-label="Next week" ${nextDisabled}>${icon('chevron-right', { size: 20 })}</button>
       </div>
     </div>
-    <p class="home-week__meta">
-      <span class="home-week__count home-week__count--finished" id="${id('homeWeekFinished')}"${panel.counts.showFinished ? '' : ' hidden'}>${escapeHtml(panel.counts.finished)}</span>
-      <span class="home-week__count" id="${id('homeWeekCount')}"${panel.counts.showLogged ? '' : ' hidden'}>${escapeHtml(panel.counts.logged)}</span>
-    </p>
     <div class="home-week__days" id="${id('homeWeekDays')}" role="group" aria-label="Week dates">${cells}</div>
     <p class="home-week__next" id="${id('homeWeekNext')}"${panel.showNext ? '' : ' hidden'}>${escapeHtml(panel.showNext ? panel.nextText : '')}</p>
     <div class="home-week__detail" id="${id('homeWeekDetail')}" aria-live="polite">${panel.detailHTML}</div>
   </div>`;
+}
+
+const railObservers = new WeakMap();
+
+/** Keep the selected date in view locally after render and text-size changes. */
+export function observeWeekRail(mount) {
+  const rail = mount?.querySelector('.home-week__days');
+  if (!rail) return;
+  function centerSelection() {
+    if (rail.scrollWidth <= rail.clientWidth + 1) return;
+    const selected = rail.querySelector('.is-selected') || rail.querySelector('.is-today');
+    if (!selected) return;
+    const { left, width } = selected.getBoundingClientRect();
+    rail.scrollLeft += left - rail.getBoundingClientRect().left - (rail.clientWidth - width) / 2;
+  }
+  centerSelection();
+  if (typeof ResizeObserver === 'undefined') return;
+  railObservers.get(mount)?.disconnect();
+  const observer = new ResizeObserver(centerSelection);
+  observer.observe(rail);
+  // Root text changes the cell size without necessarily resizing the rail.
+  const cell = rail.querySelector('.home-week-day');
+  if (cell) observer.observe(cell);
+  railObservers.set(mount, observer);
 }
 
 // =============================================================================
@@ -531,7 +517,7 @@ export function initWeekPanelInteractions(deps) {
       const date = cell.getAttribute('data-home-date');
       if (!date) return;
       event.preventDefault();
-      setWeekPanelUi(surface, { selectedDate: date === today && getWeekPanelUi(surface, today).offset === 0 ? null : date }, today);
+      setWeekPanelUi(surface, { selectedDate: date }, today);
       deps.rerender(surface, { date });
       return;
     }
@@ -571,4 +557,3 @@ export function initWeekPanelInteractions(deps) {
     }
   });
 }
-
