@@ -94,6 +94,8 @@ these are deliberately parked or queued, not promised or active simultaneously:
 | Running H6 | Structured intervals/zones, efficiency and plan adherence only after owner resumes running scope. Live/manual/GPS, best efforts and estimates already exist. |
 | Hybrid intelligence H7 | Evidence-based scheduling/load goals and replanning; one readiness/load owner, labelled estimates, never medical/injury claims or automatic plan changes. |
 | Native H8 | Ongoing workout controls, widgets and other platform ideas require separate device/security review. For background rest alerts, use the G5 item in the Studio sequence above. |
+| External fitness audit | [External fitness application audit](docs/research/external-fitness-app-audit/README.md) recommendations are recorded as deferred future opportunities in [canonical §18.6](docs/IMPROVEMENT_ROADMAP.md); **none is authorised**, and the current approved V7 sequence is unchanged. The PWA mixed-release risk is a prerequisite for any future P1 update-gate implementation. |
+| Training Plan Portability and External AI Interoperability | **Deferred high priority after V7** ([canonical §18.7](docs/IMPROVEMENT_ROADMAP.md)): expands audit P2 into individual programme and routine JSON import/export, versioned public schemas, downloadable examples and AI prompts, transparent preview/validation, duplicate detection, complete supported round-trip preservation, v1 compatibility and separation from full backups. File-based only — no accounts, cloud or runtime AI. **Not authorised.** |
 | Non-goals | Accounts, cloud sync, ads/social/paywall, remote AI, iOS, watch app, major framework change — require explicit product decision first. |
 
 ## How the queue changes
