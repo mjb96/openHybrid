@@ -1,6 +1,6 @@
 # openHybrid Product Improvement Roadmap
 
-> Product and engineering source of truth. **Last reconciled: 2026-12-07.**
+> Product and engineering source of truth. **Last reconciled: 2026-12-14.**
 >
 > **Roadmap v2 adopted 24 November 2026.** The current delivery view below is
 > the active queue. The experience programme (§13 onward) remains the gated
@@ -14,14 +14,14 @@
 >
 > History lives in `docs/ROADMAP_ARCHIVE.md`. It is evidence, not a tracker.
 
-## Current delivery view — 7 December 2026
+## Current delivery view — 14 December 2026
 
-**V2 shell and exact return is in review.** This bounded candidate follows
-the accepted W1–W4b baseline `8514f657`. It introduces the Studio desktop rail,
-refines the mobile dock and connects exact contextual return to the existing
-route and modal owners. See the [real-app comparison](screenshots/v2-shell/README.md)
-and [Flash handoff](design/cycle-3/flash-next-ui.md). Delivery requires owner
-approval and green required CI on the exact head. V5a and V15 keep their
+**V2 Studio shell and exact return is delivered.** [PR #515](https://github.com/mjb96/openHybrid/pull/515)
+merged as `ca44ffb6` from approved head `8e96dd4b`. The desktop Studio rail,
+mobile dock and exact contextual return are production-verified. The
+[real-app comparison](screenshots/v2-shell/README.md) and [Flash handoff](design/cycle-3/flash-next-ui.md)
+carry forward the V7, V3 and V8 implementation assignments. Physical Android
+and owner-installed PWA acceptance remain open. V5a and V15 retain their
 existing dependencies.
 
 **Direction changed 3 December 2026: experience-first.** Feature expansion pauses
@@ -2739,6 +2739,12 @@ are unchanged by this handoff.
 
 ## 23. Session log
 
+- **2026-12-14 — V2 Studio shell and exact return delivered.**
+  - [PR #515](https://github.com/mjb96/openHybrid/pull/515) squash-merged as `ca44ffb69ee07ba5bef39e1869fa7484c9622738` from approved head `8e96dd4b48291f9515ee444f78135d422049c227`. Both commits have tree `44437ec995da00edc403761ac36086f12f5cc3ce`.
+  - [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49206476793) passed static, 69 browser checks and Android CI on the approved head. The Progress check now clicks at the measured viewport position after entry motion and keeps the two-pixel and focus requirements. [Post-merge CodeQL](https://github.com/mjb96/openHybrid/actions/runs/49208731164) passed.
+  - [Production](https://openhybrid.app/) serves `openhybrid-v122-h288575d2445e`. All 20 compared files, including the index, manifest, worker and changed shipped assets, match the 414-file staged root. Fresh Chromium verified canonical and legacy launches online and offline, including five offline legacy launches with training preserved. The live Progress 3M → Month → exact History round trip restored the row, scroll, focus and range.
+  - Physical Android and owner-installed PWA acceptance remain open. No signed build, tag or release was created. [Flash owns the follow-on implementation](design/cycle-3/flash-next-ui.md).
+
 - **2026-12-08 — TI5 delivered: bodyweight alongside strength merged and production-verified.**
   - On `codex/ti5-bodyweight-strength` from `a8c0933`, the existing Weight trend gains a flat **Bodyweight and strength** section for the same 21-day window. The shared fitted rate, weigh-in count, up to two dated comparable-lift rows, exact History links and insufficient/error states are owned by `js/analytics/bodyweight-strength.js`; bodyweight, e1RM, history and date owners are reused.
   - Strength evidence requires explicit finishes, the current activation or routine-provenanced one-offs, matching weekday/prescription/basis, and at least three dates across both halves. No schema, goal/programme write or causal/body-composition claim; no signed build or tag.
@@ -2787,10 +2793,4 @@ are unchanged by this handoff.
   - The aggregate recomputes the docs-only classification, requires the exact PR head in every report and fails closed on missing, stale, cancelled or misclassified evidence. 3,479 Node tests; preflight 67/67 in 535.3 s (one bounded retry); exact-head run 47770261854 with all seven jobs green.
   - Residual: local preflight wall-clock still varies with desktop load; exact-head CI is the authority. The TI2 closeout PR is the first live docs-only demonstration.
 
-- **2026-12-07 — INF1 merged: verification reliability.**
-  - PR [#488](https://github.com/mjb96/openHybrid/pull/488) squash-merged as `0ee735b` from approved head `f971c6d`; the merged tree `34698f86…` matches the approved tree. Shard reports carry run/attempt/head/inventory provenance and the aggregate selects the latest attempt; `sw.js` deletes only a positively incomplete cache and keeps complete or uninspectable caches; every browser attempt carries an exact cleanup token swept by the runner; measured ceilings are 240–300 s.
-  - Evidence: `npm run verify` 3,457 Node tests; `npm run preflight` 67/67 in 444.1 s with no retries; five consecutive performance baselines; zero Playwright processes after each run. Exact-head PR and push runs [47754780119](https://github.com/mjb96/openHybrid/actions/runs/47754780119) / [47754774355](https://github.com/mjb96/openHybrid/actions/runs/47754774355) green; the aggregate validated all 67 checks exactly once.
-  - Post-merge: CodeQL run [47756155942](https://github.com/mjb96/openHybrid/actions/runs/47756155942) passed (the repository is public, so Semgrep is skipped by its existing condition); release run [47756155999](https://github.com/mjb96/openHybrid/actions/runs/47756155999) built signed versionCode 1544 / versionName 1.0.1544 with the unchanged certificate `170ad09e…8a7af0`, APK `16032069656` and AAB `16033095482`; production serves the merged `sw.js` (`72e02af3…`) and `index.html` (`f00b168b…`) bytes.
-  - Residual: every code-branch push still ran a second full verification beside its PR (two runs, 12 jobs, ~5m15s each) until INF2; local preflight wall-clock still varies with desktop load under the single bounded timeout retry. TI3 remains paused at `d6e93b2`; G5 physical Android is still NOT RUN.
-
-- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 8 December 2026).
+- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 14 December 2026).
