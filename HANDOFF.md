@@ -19,6 +19,13 @@ their existing contracts.
 
 - [Real baseline and candidate renders](docs/screenshots/v2-shell/README.md)
 - [Flash handoff for Home, Settings and the workout cockpit](docs/design/cycle-3/flash-next-ui.md)
+- [PR #515 browser shard 3 failure](https://github.com/mjb96/openHybrid/actions/runs/48675307326):
+  the Muscles check measured a centred header, then Playwright scrolled it to
+  the viewport top before dispatching the click. Back restored the scroll
+  captured at the click and focused the original header. The check now waits
+  for Progress entry motion and sends a pointer click at the measured location.
+  It requires the same focus and two-pixel viewport tolerance and also checks
+  the document scroll offset.
 - Review and merge are separate owner decisions. Physical Android gesture,
   three-button Back, IME and rest alarm checks remain outstanding.
 
