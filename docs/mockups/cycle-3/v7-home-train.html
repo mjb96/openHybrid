@@ -498,10 +498,16 @@ body { background: #e5e6e0; }
             `<div class="summaries">${row('library','book','Exercise library','Find a lift or view technique')}${!current().first?`<section>${row('recent','history','Lower strength','Recent activity · Mon 7 Dec')}${btn('history','History','quiet','right')}</section>`:''}</div>`}
         </div>
       </div>`;
-    header.innerHTML = `${state.bridge ? btn('leaveBridge',icon('left') + `Back to ${state.page}`) :
+    header.innerHTML = `${state.bridge ? btn('leaveBridge', icon('left')) :
       isHome?'<span class="brand">open<span>Hybrid</span></span>':'<span class="brand">Train</span>'}
       ${!state.bridge && isHome ? `<div class="bar-actions">${iconButton('customize','Customize Home','sliders')}${iconButton('settings','Settings','gear')}</div>` : ''}`;
     main.innerHTML = html;
+    if (state.bridge) {
+      header.querySelector('[data-action="leaveBridge"]').append(document.createTextNode(`Back to ${state.page}`));
+      main.querySelector('#v7-title').textContent = state.bridge;
+      const back = main.querySelector('[data-action="leaveBridge"]');
+      back.prepend(document.createTextNode(`Back to ${state.page}`));
+    }
     navigation.innerHTML = [['Home','home'],['Train','dumbbell'],['Progress','chart'],['Plans','plan']].map(([label,glyph]) =>
       btn('nav',`${icon(glyph)}<span>${label}</span>`,'','',`data-page="${label}" ${state.page===label?'aria-current="page"':''}`)).join('');
   }
@@ -583,9 +589,9 @@ body { background: #e5e6e0; }
 
   function renderBridge() {
     return `<section class="bridge frame"><p class="kicker">${icon('dumbbell')}Existing workout cockpit</p>
-      <h1 class="brief-title" id="v7-title" tabindex="-1">${state.bridge}</h1>
+      <h1 class="brief-title" id="v7-title" tabindex="-1"></h1>
       <p class="status-copy">V7 hands off to the current workout logger here.</p>
-      ${btn('leaveBridge',`Back to ${state.page}`,'primary','arrow')}</section>`;
+      ${btn('leaveBridge','','primary','arrow')}</section>`;
   }
 
   function resetScenario() {
