@@ -126,13 +126,17 @@ try {
       // affordances, so step into the cockpit first.
       // Open a deterministic planned day from the week rail. Today may be a
       // rest day, whose landing primary is a wellness action, not the cockpit.
-      await page.waitForSelector('#trainLanding .tl-week__day[data-day="mon"]');
-      await page.click('#trainLanding .tl-week__day[data-day="mon"]');
-      const openMon = page.locator('#trainLanding [data-action="select-program-workout"][data-day="mon"]');
-      if (await openMon.count()) await openMon.first().click();
-      else await page.click('#trainLanding .tl-today__primary');
+      // V7's ready Start enters the running cockpit (which hides the day
+      // selector). Use the existing Choose another workout picker for the
+      // unstarted preview of the programmed Monday session.
+      await page.waitForSelector('#trainLanding .tl-today__secondary');
+      await page.click('#trainLanding .tl-today__secondary');
+      await page.waitForSelector('#programWorkoutPicker.active');
+      const monChoice = page.locator('#programWorkoutPicker [data-action="select-program-workout"][data-day="mon"]');
+      if (await monChoice.count()) await monChoice.first().click();
+      else await page.locator('#programWorkoutPicker [data-action="select-program-workout"]').first().click();
       await page.waitForSelector('#trainCockpit:not([hidden])');
-      await page.click('#cockpitDaySelectorBar .day-pill[data-day="mon"]');
+      await page.waitForSelector('#cockpitDaySelectorBar .day-pill[data-day="mon"]', { state: 'visible' });
       const card = page.locator('.cockpit-exercise[data-liftname="Bench Press"]');
       await card.waitFor();
 
