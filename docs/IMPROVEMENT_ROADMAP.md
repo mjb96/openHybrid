@@ -1,6 +1,6 @@
 # openHybrid Product Improvement Roadmap
 
-> Product and engineering source of truth. **Last reconciled: 2026-12-14.**
+> Product and engineering source of truth. **Last reconciled: 2026-12-15.**
 >
 > **Roadmap v2 adopted 24 November 2026.** The current delivery view below is
 > the active queue. The experience programme (§13 onward) remains the gated
@@ -2085,6 +2085,207 @@ band mix → A4; rolling per-muscle volume across a training break → A2; 52-we
 heatmap → G4; drop/unilateral half-credit and library replacement → F/G9.
 **Held:** strength balance ratios until a device export shows at least 8 of 13
 pairs populated in a 90-day window.
+
+### 18.6 External fitness application audit — deferred future opportunities (15 December 2026)
+
+The research/design-only audit was accepted and merged as [PR #519](https://github.com/mjb96/openHybrid/pull/519)
+(`f3a66b82b443f6cbd7eb853025cdd7ec051a117e`, approved head `0777314c0f8b2c69ba3ee3cfda6d31df634bed5a`).
+It compares OpenHybrid `main` `a2b0924570202bb746aabe1ab8c46335977456a4` with
+external fitness applications and open-source repositories. The full research
+record, source commits, licence assessment and capability matrix are in
+[docs/research/external-fitness-app-audit/README.md](research/external-fitness-app-audit/README.md),
+with the scored recommendations in
+[RECOMMENDATIONS.md](research/external-fitness-app-audit/RECOMMENDATIONS.md) and
+the bounded proposal cards in
+[IMPLEMENTATION_PROPOSALS.md](research/external-fitness-app-audit/IMPLEMENTATION_PROPOSALS.md).
+
+**Status: deferred future opportunities only; no implementation is authorised.**
+These recommendations are not in the active delivery sequence and do not change
+the V7 Home/Train priority or any approved work. Any future slice needs explicit
+owner authorisation and, where noted, a Codex/owner design or training-contract
+decision and a current bounded specification.
+
+| Deferred opportunity | Findings | What remains deferred / prerequisite |
+| --- | --- | --- |
+| P1 — Defer PWA update reload during an active workout | DATA-01 | Quick-win safety idea, deferred. **Prerequisite:** resolve the PWA mixed-release risk from independent review (below) before any implementation. |
+| P2 — Versioned external-AI handoff and plan-import report | TECH-01, TECH-02 | Expanded into the dedicated deferred milestone **§18.7 Training Plan Portability and External AI Interoperability** below (individual programme and routine JSON, versioned public schemas, downloadable examples/prompts, transparent validation/preview, duplicate detection, full supported round-trip preservation and backup separation). Still unauthorised; no runtime AI, network or automatic model call. |
+| P3 — Evidence-gated progression beyond barbell and optional per-exercise increment | TI-01, TI-02 | Deferred; highest training-value idea in the audit. Requires Codex/owner training-contract approval and an editor design decision; no global-step removal or invented machine increments. |
+| P4 — Short-on-time trim with exact Undo and labelled pace estimate | UX-01 | Deferred. Requires an active-workout Studio design spec and exact set-plan/Undo semantics; no automatic trimming or plan change. |
+| P5 — Ranked equipment- and history-aware substitutions with plain reasons | UX-02 | Deferred, low-risk quick win after approval. Requires Studio copy/layout confirmation; no new difficulty/safety rating or catalogue change. |
+| P6 — Browser persistent-storage and approximate quota status | DATA-02 | Deferred, low-risk quick win after approval. Data & backup copy/row placement requires owner/Studio approval; no storage-engine rewrite or auto-prompt. |
+| Supporting and later findings | TECH-04; UX-03–UX-05; TECH-03, TECH-06 | Deferred. TECH-04 invariant/fixture tests may support a future approved slice. Skip semantics (UX-03), late-finish duration timestamps (UX-04), duplicate exercise merge (UX-05), editable rules (TECH-03), openweight adapter/agent loops (TECH-06) and storage-engine rewrite are not authorised and need separate schema/identity/design decisions. |
+
+**P1 prerequisite — PWA mixed-release risk (independent review).** Holding a
+reload after a new service worker activates and claims the client can leave the
+old page running against the newer release's cache/modules, reintroducing a
+mixed-release module graph (the failure class mitigated by R-PWA-FIX-1 in
+PR #468). Before any future P1 implementation is authorised or started, a
+release-consistent update/handoff design must be specified, approved and
+verified against installed-upgrade and mixed-release scenarios so one complete
+release's HTML/CSS/JS is never mixed with another's.
+
+The audit's avoided approaches (readiness auto-hold/deload, intra-set
+autoregulation, 70% similar-lift opener, automatic 5% deload, feedback-driven
+volume auto-adjustment, user-editable rules JSON, programme DSL, generated
+daily workouts, runtime AI/cloud/social, ongoing notifications/widgets/wear,
+`USE_EXACT_ALARM`, duplicate merging and exercise-media reuse) remain not
+recommended; the audit also records where OpenHybrid is already ahead. See
+[RECOMMENDATIONS.md](research/external-fitness-app-audit/RECOMMENDATIONS.md).
+
+### 18.7 Training Plan Portability and External AI Interoperability — DEFERRED (high priority after V7)
+
+**Status: deferred future milestone, high priority after V7 completes; not
+authorised for implementation.** This expands audit recommendation P2
+(TECH-01, TECH-02) in §18.6. It does not change the current approved sequence,
+does not start before V7 is complete, and requires explicit owner approval of a
+bounded implementation specification. Documentation only until then.
+
+**Intended experience.** An athlete can export or import one programme or one
+workout routine as a small, human-readable JSON file; download or copy a
+versioned schema, worked examples and an AI generation prompt; ask an external
+AI coach such as ChatGPT or Claude to review, generate or adapt a plan using
+those files; and import the returned JSON back into openHybrid. Before anything
+is saved, the app shows a plain-language validation and preview report with
+every adjustment, warning and duplicate match. Imported content opens in the
+existing programme editor or routine library. The whole workflow is manual file
+exchange: no account, cloud service, API key, telemetry or runtime AI
+dependency is added.
+
+**Existing capabilities to review and extend — no duplicate systems.**
+- **Programme JSON:** `js/programs/program-json.js` already owns
+  `openhybrid-plan` version 1 (`buildPlanFile`, `parsePlanFile`,
+  `createImportedProgram`, `planFilename`), with export/import actions on the
+  existing Plans surfaces (`js/app.js`, `js/programs/library.js`) and tests
+  (`tests/program_json.test.js`). It carries name, metadata, seven day slots,
+  lifts, per-lift `sets`/`reps`/`restSec`/`weight`, `weeklyVolModifiers`,
+  `progressionStyle`, `progressionModel` and a limited dossier. It currently
+  clamps or drops some values silently and has no report, preview or duplicate
+  warning.
+- **Routines:** the routine model, store and validation already exist
+  (`js/routines/model.js`, `js/routines/store.js`, `isValidRoutine` in
+  `js/state/import-validate.js`), and full-state backup/restore already
+  preserves routines and folders. There is no individual routine JSON
+  export/import path yet; the milestone adds one through the same routine owner,
+  not a second routine store.
+- **Prescriptions, progression and exercise identity:** reuse
+  `js/programs/editor/prescriptions.js`, `js/programs/progression-style.js`,
+  `js/programs/progression.js`, `js/schema.js`, `js/engine.js` (`liftTarget`)
+  and the canonical exercise catalogue/aliases/custom-exercise owner. Extend the
+  existing owners where a field is missing rather than creating parallel
+  fields.
+- **Existing AI/export text and context:** `js/programs/program-export.js`
+  already produces GPT-friendly Markdown with `PROGRAM_REVIEW_HEADER`, and
+  `js/portability/training-context.js` exports compact privacy-filtered
+  training context for analysis. Review these alongside JSON; do not duplicate
+  them or turn the plan/routine transport into personal-data export.
+- **File and backup infrastructure:** reuse `js/portability/export-service.js`
+  for downloads, the existing file-picker/import actions and the existing
+  modal/preview components. Keep
+  [Create backup](research/external-fitness-app-audit/DATA_RELIABILITY.md) and
+  full restore/merge (`js/portability/auto-backup.js`, `js/state/import-*`,
+  Data & backup) completely separate from programme/routine sharing.
+
+**Required milestone scope.**
+1. **Individual programme JSON import/export.** Version the existing
+   `openhybrid-plan` format additively; one file represents one programme.
+   Export from the existing plan action; import always creates a fresh editable
+   custom programme without overwriting a catalogue/shared plan, history or
+   settings. Review any duplicate export path before adding UI.
+2. **Individual workout routine JSON import/export.** Add one versioned routine
+   file format owned by the existing routine model, with export from the
+   routine library and import into the library as a fresh local routine. A
+   routine remains a session template, never a programme or week slot.
+3. **Versioned, publicly documented JSON schemas.** Publish machine-readable
+   JSON Schemas and documentation for both formats, with explicit envelope,
+   version, field types, limits, enums, units (canonical kg), unknown-field
+   policy and version-negotiation rules. Schema constraints must be tested
+   against the owning code constants so docs and import behaviour cannot drift.
+4. **Downloadable example programmes and AI generation prompts.** Provide
+   curated example programme and routine files plus ready-to-copy prompts for
+   ChatGPT, Claude and any other capable assistant. Prompts specify the schema
+   version, exact JSON-only output, canonical exercise names/identifiers,
+   allowed prescription/progression/scheduling fields, units and the need to
+   state assumptions. They are downloadable/copyable locally; no personal data
+   is sent anywhere by openHybrid.
+5. **Transparent import validation and preview.** Extend the P2 pure report
+   model to both formats: every clamped, defaulted, repaired or dropped field
+   lists its path, original value, used value and reason; warnings cover
+   unknown/custom exercises, orphan prescriptions, duplicate lifts, schedule or
+   instruction mismatches; unusable files return actionable errors. Show the
+   summary and changes in an existing-pattern preview sheet before commit;
+   Cancel, Back, Escape or a save failure makes zero writes. No silent
+   normalisation.
+6. **Duplicate detection.** Fingerprint the normalised shareable content
+   (excluding local IDs, timestamps and private organisational metadata) for
+   programmes and routines. Warn when an identical local item already exists
+   and let the athlete explicitly import another copy or cancel; never
+   auto-overwrite, overwrite an existing id or auto-skip silently.
+7. **Complete round-trip preservation of supported content.** Export →
+   import → export must preserve, without reinterpretation:
+   - exercise identifiers, display names, canonical catalogue ids/aliases,
+     custom names, exercise order and authored day notes/descriptions/runs;
+   - training prescriptions: sets, reps/rep ranges/AMRAP text, starting load
+     in canonical kg, per-exercise rest periods (including explicit no-timer
+     where supported), set shape/mode (reps/time/distance), load mode/basis,
+     bodyweight/assisted/banded metadata and supported superset/circuit groups;
+   - RIR/RPE: preserve authored intensity/RIR/RPE text verbatim and round-trip
+     structured per-exercise or week target RIR/RPE fields. If the existing
+     prescription/progression owner does not yet expose a structured field, add
+     it to that owner and editor with tests first; never implement a JSON-only
+     sidecar or claim support the app cannot read;
+   - progression rules: `progressionStyle` (`double`, `linear`, `rep-first`),
+     weekly sets/reps/intensity/deload modifiers, `progressionModel` and its
+     plan-owned configuration, and per-exercise progression overrides if TI-02
+     is later delivered;
+   - scheduling: total programme duration/weeks, weekday slots, training/rest/
+     run structure, authored session counts and week-by-week schedule including
+     deload/phase labels. Derived values are either preserved as authored or
+     reported as recomputed, never silently lost.
+   Where the current model cannot represent a required field, the milestone
+   adds it to the existing owner and editor first, with tests, rather than
+   claiming round-trip support in JSON alone.
+8. **Backwards compatibility with existing exports.** Every existing
+   `openhybrid-plan` version 1 file must import with its previous meaning; old
+   files without newer fields remain valid. New versions are additive or carry
+   an explicit version migration; reject future unsupported format versions
+   clearly instead of guessing. Preserve the existing OpenGym importer path
+   unless a separate approved decision retires it. Keep old fixture files in
+   tests.
+9. **Programme sharing is not personal-data backup.** Programme and routine
+   files contain template content only: no workout history or logged sets, body
+   measurements, wellness, profile/settings, Health Connect data, GPS routes,
+   progress photos, reminders, accounts or keys. Keep export/import labels,
+   menus, filenames and copy unambiguous (plan/routine sharing versus **Create
+   backup**); plan/routine import is additive and never invokes full-state
+   Replace/Merge or writes history. Full backups remain the only personal-data
+   restore path and keep their existing validation, merge/replace and recovery
+   contracts.
+10. **No accounts, cloud services or runtime AI dependencies.** Reuse only
+    local file export/file picker/clipboard-style copy and static documentation
+    or packaged examples. No network requests, remote schema fetching, model
+    calls, API keys, accounts, sync, telemetry or new permissions. Static docs
+    and downloadable examples stay outside the staged shipped root unless a
+    separate approved spec ships them; any shipped assets follow precache, CSP
+    and offline rules.
+
+**Architecture and delivery guardrails for a future spec.** Prefer one shared
+pure envelope/schema/report/fingerprint layer reused by programme and routine
+formats rather than separate parsers, with format-specific owners supplying
+fields and bounds. No new runtime dependency without approval, no new persisted
+app state/schema migration for the file format itself (imported records use the
+existing programme and routine stores), and no second UI destination: extend
+the existing Plans, routine-library and AI Coach information surfaces with
+Studio components. Keep the existing Markdown review/copy and training-context
+export useful and clearly distinguished from JSON plan sharing.
+
+**Future acceptance checks (when authorised):** fixture-based round-trip
+equality for programmes and routines including every supported field category
+above; legacy v1 fixtures import unchanged; invalid/hostile/oversized files
+reject safely with zero writes; every adjustment/warning appears in the preview;
+duplicate cancellation makes no change; exported files contain no personal data;
+schemas, examples and prompts validate against the same bounds owner; full
+static/Node/browser gates and offline verification pass at implementation time.
+No part of this milestone is in the current active sequence.
 
 ## 19. Measuring the bar
 
