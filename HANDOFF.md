@@ -1,12 +1,15 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-11, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-14, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
 
-## V2 shell and exact return — review candidate
+## V2 Studio shell and exact return — delivered 14 December 2026
 
-Cycle 3 V2 starts from the owner-accepted `8514f657d20ecee333efd3d41449c917a6b5a85a`.
+V2 squash-merged in [PR #515](https://github.com/mjb96/openHybrid/pull/515)
+as `ca44ffb69ee07ba5bef39e1869fa7484c9622738` from approved head
+`8e96dd4b48291f9515ee444f78135d422049c227`. Both commits have tree
+`44437ec995da00edc403761ac36086f12f5cc3ce`.
 The four destination controls share a mobile dock and desktop Studio rail.
 Progress and Plans expose a single Resume action when the existing workout
 owner has a running session or draft. Settings, History, route adapters and
@@ -26,8 +29,22 @@ their existing contracts.
   for Progress entry motion and sends a pointer click at the measured location.
   It requires the same focus and two-pixel viewport tolerance and also checks
   the document scroll offset.
-- Review and merge are separate owner decisions. Physical Android gesture,
-  three-button Back, IME and rest alarm checks remain outstanding.
+- [Exact-head Required verification](https://github.com/mjb96/openHybrid/actions/runs/49206476793)
+  passed static checks, all 69 browser checks and Android CI. [Post-merge
+  CodeQL](https://github.com/mjb96/openHybrid/actions/runs/49208731164) passed
+  on the squash merge.
+- [Production](https://openhybrid.app/) serves cache
+  `openhybrid-v122-h288575d2445e`. The index, worker, manifest and all changed
+  shipped assets matched the staged merge byte for byte (20 comparisons from
+  a 414-file root). Fresh Chromium verified the active worker and hydrated
+  canonical and legacy launches online and offline, including five offline
+  legacy launches with training preserved. The live Progress 3M → Month →
+  exact History round trip restored the row, scroll, focus and range.
+- Physical Android and owner-installed PWA acceptance remain outstanding.
+  This includes gesture and three-button Back, IME and rest alarms. Keep the
+  [existing device checklists](docs/IMPROVEMENT_ROADMAP.md#real-device-gate).
+  No signed build, tag or release was created. Flash owns V7, V3 and V8
+  implementation under the existing handoff.
 
 ## Cycle 3 design closeout · 8 December 2026
 
