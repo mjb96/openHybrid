@@ -71,7 +71,10 @@ for no-regression checks and bug fixes on existing behavior. See
    share the decision-first session sheet and week panel, exact Start/Resume/
    Review identity, Standard/Compact Home previews, inline dated week detail,
    desktop split, simplified Recovery/Coaching grouping and validated
-   `settings.ui.home.previewDensity` persistence/backup. Production renders:
+   `settings.ui.home.previewDensity` persistence/backup. The final review pass
+   corrected 200% Customize Home reflow, the empty Recovery group on a rest day
+   without readiness, and duplicate week-end rest copy; local verification and
+   all 70 browser checks passed. Production renders:
    [V7 implementation gallery](docs/screenshots/v7-home-train/implementation/README.md).
    Owner exact-head approval is still required; no merge, signed build, tag or
    release.

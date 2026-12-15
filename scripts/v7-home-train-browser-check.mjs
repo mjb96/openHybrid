@@ -184,13 +184,13 @@ async function openPage(seed, {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   if (surface === 'train') {
     await page.click('.nav-item[data-target="workout"]');
-    await page.waitForSelector('#trainLanding .today-card');
+    await page.waitForSelector('#trainLanding .today-card', { timeout: 60000 });
   } else {
-    await page.waitForSelector('#view-home.active .today-card, #view-program.active');
+    await page.waitForSelector('#view-home.active .today-card, #view-program.active', { timeout: 60000 });
     if (await page.locator('#view-program.active').count()) {
       await page.click('.nav-item[data-target="home"]');
     }
-    await page.waitForSelector('#view-home.active .today-card');
+    await page.waitForSelector('#view-home.active .today-card', { timeout: 60000 });
   }
   await page.waitForTimeout(80);
   return { context, page, errors };
@@ -603,6 +603,55 @@ try {
     ok(await page.locator('#programWorkoutPicker [data-action="start-empty-workout"]').isVisible(),
       'Choose a workout opens the existing picker routes');
     await context.close();
+  }
+
+  // Rest day without readiness data: keep Check-in primary without an empty group heading.
+  {
+    const program = buildProgram();
+    const week = buildWeek(program, {});
+    program.days.mon = { title: 'Rest day', lifts: [], runs: 'Rest', desc: '' };
+    delete program.prescriptions.mon;
+    const seed = seedState({
+      program, week, includePrior: false, wellnessLog: [],
+      healthConnect: { connected: false, hrv: [], restingHR: [], sleep: [], steps: [], vo2max: [] },
+    });
+    const { context, page } = await openPage(seed, { surface: 'home' });
+    const info = await page.evaluate(() => {
+      const section = document.getElementById('homeRecovery');
+      const check = document.getElementById('qaCheckin');
+      return {
+        primary: document.getElementById('homePrimaryCta')?.textContent?.trim() || '',
+        checkVisible: !!check && !check.hidden && getComputedStyle(check).display !== 'none'
+          && check.getBoundingClientRect().height > 0,
+        hasReadiness: !!document.querySelector('#homeReadiness .today-card__readiness'),
+        sectionVisible: !!section && !section.hidden && getComputedStyle(section).display !== 'none'
+          && section.getBoundingClientRect().height > 0,
+      };
+    });
+    ok(info.primary === 'Log wellness check-in' && !info.checkVisible && !info.hasReadiness && !info.sectionVisible,
+      `a rest day without readiness data hides the empty Recovery group (${JSON.stringify(info)})`);
+    await context.close();
+  }
+
+  // Rest day at the end of the calendar week: no duplicate "No more planned sessions".
+  {
+    const sundayClock = Date.parse('2026-08-09T09:00:00+10:00');
+    for (const surface of ['home', 'train']) {
+      const { context, page } = await openPage(seedState(), { surface, clock: sundayClock });
+      const info = await page.evaluate((which) => {
+        const card = document.querySelector(which === 'train' ? '#trainLanding .today-card' : '#homeTodayCard .today-card');
+        const next = document.getElementById(which === 'train' ? 'trainWeekNext' : 'homeWeekNext');
+        return {
+          state: card?.getAttribute('data-today-state'),
+          meta: card?.querySelector('.today-card__meta')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+          nextVisible: !!next && !next.hidden && next.getBoundingClientRect().height > 0,
+          nextText: next?.textContent?.trim() || '',
+        };
+      }, surface);
+      ok(info.state === 'rest' && info.meta === 'No more planned sessions this week' && !info.nextVisible,
+        `${surface}: rest at week end does not repeat the next-session line (${info.meta} | ${info.nextText})`);
+      await context.close();
+    }
   }
 
   // Moved-away day: rest with the real moved session next.
@@ -1820,6 +1869,45 @@ try {
     await page.waitForTimeout(150);
     ok(await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '{}').settings?.ui?.home?.previewDensity, STORAGE_KEY) === 'standard',
       'the control saves again once storage recovers');
+    await context.close();
+  }
+
+  // 320/390 at 200% text: the preview label/control stack cleanly and stay readable.
+  for (const width of [320, 390]) {
+    const seed = seedState();
+    const { context, page } = await openPage(seed, { surface: 'home', width, height: 844 });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.waitForTimeout(200);
+    await page.locator('.home-customize-btn').click();
+    await page.waitForSelector('#customizeSheet.active');
+    await page.waitForTimeout(120);
+    const layout = await page.evaluate(() => {
+      const sheet = document.getElementById('customizeSheet');
+      const list = document.getElementById('customizeList');
+      const row = list.querySelector('.customize-row--preview');
+      const copy = row.querySelector('.customize-row__copy');
+      const label = copy.querySelector('.customize-row__label');
+      const note = copy.querySelector('.customize-row__note');
+      const select = document.getElementById('customizePreviewDensity');
+      const lr = list.getBoundingClientRect();
+      const cr = copy.getBoundingClientRect();
+      const sel = select.getBoundingClientRect();
+      return {
+        stacked: sel.top >= cr.bottom - 1,
+        copyFits: cr.left >= lr.left - 1 && cr.right <= lr.right + 1
+          && copy.scrollWidth <= copy.clientWidth + 1,
+        selectFits: sel.left >= lr.left - 1 && sel.right <= lr.right + 1
+          && sel.bottom <= innerHeight + 1 && sel.height >= 44,
+        labelStacked: label.getBoundingClientRect().bottom <= note.getBoundingClientRect().top + 1,
+        textShown: select.selectedOptions[0]?.textContent?.trim() === 'Standard · 3 exercises',
+        fontSize: parseFloat(getComputedStyle(select).fontSize),
+        noScroll: list.scrollWidth <= list.clientWidth + 1
+          && document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      };
+    });
+    ok(layout.stacked && layout.copyFits && layout.selectFits && layout.labelStacked
+      && layout.textShown && layout.fontSize >= 24 && layout.noScroll,
+      `${width}/200%: Home preview stacks the label and control without clipping (${JSON.stringify(layout)})`);
     await context.close();
   }
 

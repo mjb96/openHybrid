@@ -12609,25 +12609,22 @@ html[data-theme="light"] .home-quick-actions .home-quick-btn.btn-history-link {
 }
 html[data-reduced-motion="reduce"] .today-card__show-all .today-card__chevron { transition: none !important; }
 
-/* V7 Customize Home preview choice */
+/* V7 Customize Home preview choice. The label and control wrap onto separate
+   rows whenever the enlarged text leaves too little inline space for both. */
 .customize-row.customize-row--preview {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  flex-wrap: wrap; align-items: center;
   gap: 6px 12px; padding: 10px 0; border-block-end: 1px solid var(--divider);
 }
-.customize-row--preview .customize-row__copy { display: block; min-inline-size: 0; }
+.customize-row--preview .customize-row__copy { display: grid; gap: 2px; flex: 1 1 9em; min-inline-size: 0; }
 .customize-preview-select {
-  min-block-size: 44px; max-inline-size: 100%; padding: 0 10px;
+  flex: 0 1 auto; min-inline-size: 0;
+  min-block-size: 44px; max-inline-size: 100%; padding: 0 8px;
   border: 1px solid var(--border-strong); border-radius: 8px;
-  background: var(--surface-2); color: var(--text); font: inherit; font-size: 0.875rem;
+  background: var(--surface-2); color: var(--text); font: inherit; font-size: 0.75rem;
 }
-.customize-preview-error { grid-column: 1 / -1; margin: 0; color: var(--danger-text); font-size: 0.8125rem; font-weight: 650; }
+.customize-preview-error { flex: 1 1 100%; margin: 0; color: var(--danger-text); font-size: 0.8125rem; font-weight: 650; }
 .customize-preview-error[hidden] { display: none; }
 @media (max-width: 24em) {
-  .customize-row.customize-row--preview { grid-template-columns: minmax(0, 1fr); }
-  .customize-preview-select { inline-size: 100%; }
-}
-@container (max-width: 22em) {
-  .customize-row.customize-row--preview { grid-template-columns: minmax(0, 1fr); }
   .customize-preview-select { inline-size: 100%; }
 }
 .v7-row[hidden], .home-quick-btn.v7-row[hidden] { display: none !important; }

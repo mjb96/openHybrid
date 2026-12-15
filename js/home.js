@@ -339,10 +339,11 @@ function renderHomeWeek(appState, activeProgram, card) {
   const weekUi = getWeekPanelUi('home', today);
   const strip = buildHomeWeekStrip({ state: appState, program: activeProgram, today });
   const suppressNext = card?.state === 'rest'
-    && !!card.nextPlanned?.date
-    && !!strip.nextPlanned
-    && card.nextPlanned.date === strip.nextPlanned.date
-    && String(card.nextPlanned.title || '') === String(strip.nextPlanned.title || '');
+    && (card.nextPlanned?.date
+      ? !!strip.nextPlanned
+        && card.nextPlanned.date === strip.nextPlanned.date
+        && String(card.nextPlanned.title || '') === String(strip.nextPlanned.title || '')
+      : !strip.nextPlanned);
   const panel = buildWeekPanel({
     state: appState,
     program: activeProgram,
@@ -658,10 +659,12 @@ export function renderHome() {
   if (readinessHost) setHTML(readinessHost, readinessRowHTML(card));
   // Rest days use Check-in as the primary action; don't repeat the same entry
   // in the Recovery & wellness group inside the first screen.
+  const recoveryEnabled = moduleEnabled(appState, 'recovery');
+  const checkinIsPrimary = card.primary?.action === 'open-wellness-checkin';
   const checkButton = document.getElementById('qaCheckin');
-  if (checkButton) checkButton.hidden = card.primary?.action === 'open-wellness-checkin';
+  if (checkButton) checkButton.hidden = checkinIsPrimary;
   const recoverySection = document.getElementById('homeRecovery');
-  if (recoverySection) recoverySection.hidden = !card.readiness && !moduleEnabled(appState, 'recovery');
+  if (recoverySection) recoverySection.hidden = !card.readiness && (!recoveryEnabled || checkinIsPrimary);
 
   renderHomeInsight(model, appState, {
     safetyActive: overtrainingActive,

@@ -21,6 +21,8 @@ Implementation [PR #518](https://github.com/mjb96/openHybrid/pull/518) is
 held for separate exact-head owner approval. Flash's original implementation
 head was `d2930c9cc82f96611debdd8a0907a6ac2ccad232`.
 [Original required verification](https://github.com/mjb96/openHybrid/actions/runs/49409233622).
+Codex's rebased candidate `d249f5bab8f1c68b45313b2d32c7a887d47a3fd2` passed
+exact-head Required verification, CodeQL and the Workers preview.
 
 | Review item | Change and evidence |
 | --- | --- |
@@ -28,6 +30,15 @@ head was `d2930c9cc82f96611debdd8a0907a6ac2ccad232`.
 | Dated week inspection | Explicit Today inspection opens the recap. Date-filtered History preserves the exact strength, run and walk records and returns to the selected date and trigger. An activity marker includes off-schedule work. Planned adherence retains its modality and Finish rules and credits the matching scheduled slot. Past unlogged slots remain observational. |
 | Preview choice | Standard remains implicit until chosen explicitly. Failed density changes and Reset roll back the exact UI object and keep failed candidates out of the Android mirror. Merge fills only a missing choice. Replace and previous-backup restore use the existing validated import path. |
 | Navigation and offline coverage | History origins use the real Home → History → list/detail routes without reloading between origins. The 48-origin gate and the installed-worker, offline reload and update assertions remain separate. The optional full crawl flagged the Progress exercise Back action's expected destination on both the original and corrected heads. |
+
+The 15 December takeover review corrected three edge defects without changing
+the approved design: Customize Home's preview label/control stacks and remains
+readable at 320/390 with 200% text; a rest day with no readiness row hides the
+empty Recovery & wellness group while keeping Check-in primary; and a rest day
+with no remaining planned session suppresses the duplicate week-end
+next-session line on Home and Train. Regression assertions cover all three.
+`npm run verify` and the full local `npm run preflight` passed on this final
+tree; exact-head GitHub verification is recorded on the PR.
 
 The change uses the existing schema and storage for training records and
 preferences. Physical Android and owner-installed PWA checks are outstanding.

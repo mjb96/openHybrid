@@ -683,7 +683,7 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
     Rest/moved days show the real next planned session once, offer Log/Review
     wellness check-in when Recovery is on (otherwise Choose a workout) and
     invent no work; the week next-date line is suppressed when the same fact
-    is on the rest card. Run-only keeps `Open run session` without starting
+    is on the rest card, including when no planned session remains. Run-only keeps `Open run session` without starting
     GPS/strength tracking and falls back to the honest no-strength state when
     Running is off. No plan keeps Home's Choose a plan + quiet Empty workout
     and Train's Choose a workout picker routes.
@@ -733,8 +733,10 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
     before the score; links to `recovery-score` only while Recovery is on; a
     high score with limited confidence never implies clearance or blocks
     Start). The daily check-in (`#qaCheckin`) is the group row; on a rest day
-    where it is the primary action the duplicate row is hidden; module-off
-    hides the entry point. Coaching keeps one evidence-backed line (`#homeInsightLine`)
+    where it is the primary action the duplicate row is hidden, and a group
+    with neither readiness nor a visible check-in row is hidden instead of
+    leaving an empty heading; module-off hides the entry point. Coaching keeps
+    one evidence-backed line (`#homeInsightLine`)
     with the existing TI2 precedence/duplicate-route suppression and the two
     non-blocking ask-the-coach chips (`#coachAnswer` aria-live), hidden for a
     past week or selected date other than Today. Safety warnings stay adjacent to the session with
@@ -750,9 +752,10 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
     `compact`; absent/invalid resolves to Standard and stays absent for legacy/
     default records until explicitly chosen. Customize Home places a labelled
     `Home preview` choice (`Standard · 3 exercises`, `Compact · 2 exercises`)
-    above the card switches, saves through the existing local adapter on
-    selection, keeps the selected control/focus while Home re-renders behind
-    it, and surfaces a failed save (`Couldn’t save Home preview.` + toast) while
+    above the card switches, stacks its label and control at narrow widths and
+    200% text without clipped option text, saves through the existing local
+    adapter on selection, keeps the selected control/focus while Home
+    re-renders behind it, and surfaces a failed save (`Couldn’t save Home preview.` + toast) while
     reverting to the prior saved choice. Reset to default restores Standard and
     clears the field. Startup and import validate just the optional density
     on the current schema, preserving sibling preferences byte-for-byte.

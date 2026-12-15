@@ -102,13 +102,19 @@ export function buildTrainLanding(options) {
     today.secondary = null;
     today.description = '';
   }
+  const suppressNext = today.state === 'rest'
+    && (today.nextPlanned?.date
+      ? !!week.nextPlanned
+        && today.nextPlanned.date === week.nextPlanned.date
+        && String(today.nextPlanned.title || '') === String(week.nextPlanned.title || '')
+      : !week.nextPlanned);
   const weekPanel = buildWeekPanel({
     state, program, today: todayISO,
     offset: weekOffset,
     selectedDate,
     surface: 'train',
     programLookup: programLookup || undefined,
-    suppressNext: today.state === 'rest' && !!today.nextPlanned,
+    suppressNext,
     strip: week,
     weightUnit: state?.settings?.weightUnit,
     distanceUnit: state?.settings?.distanceUnit,
