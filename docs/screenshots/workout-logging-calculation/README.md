@@ -93,6 +93,17 @@ and geometry script (`docs/screenshots/workout-logging-calculation/after-pr1/`):
 All three captures were inspected after rendering. The hint now sits on a
 dedicated full-width detail line; the input cells stay uniform and aligned.
 
+## PR2 swipe and first-use hint
+
+Rendered with Chromium touch input from the synthetic workout. The inspected
+captures show the existing table and the 86px red action in
+[Studio dark at 390px](after-pr2/swipe-dark-390.png) and
+[Light at 320px with 200% text](after-pr2/swipe-light-320-200.png). The
+[first-use hint at 390px](after-pr2/hint-dark-390.png) fits above the table.
+Touch reveal and the explicit Delete tap also passed at 412px in Studio dark.
+The action uses white text on `#b91c1c` with a contrast ratio of 6.47:1.
+Physical Android testing remains outstanding.
+
 ## Proposed mockups
 
 Static Studio proposal HTML: [`docs/mockups/workout-logging-calculation/index.html`](../../mockups/workout-logging-calculation/index.html)

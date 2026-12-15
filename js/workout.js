@@ -285,6 +285,10 @@ function markSetRowsHintSeen({ persist = true } = {}) {
   }
 }
 
+export function dismissWorkoutSwipeRow() {
+  return closeSwipeRows();
+}
+
 export function activeWorkoutTimerKey() {
   const state = _getState?.();
   if (!state) return null;
@@ -1112,6 +1116,7 @@ export function renderWorkout() {
     viewWorkoutEl.appendChild(timerBar);
   }
 
+  closeSwipeRows();
   exercisesContainer.innerHTML = '';
 
   // The routine note is preparation context for a one-off started from the
@@ -3296,7 +3301,7 @@ document.addEventListener('click', (e) => {
     handleSetSheetAction(target, action, liftName, sIdx);
     return;
   }
-  if (action === 'open-set-sheet') { markSetRowsHintSeen(); openSetSheet(liftName, sIdx); return; }
+  if (action === 'open-set-sheet') { closeSwipeRows(); markSetRowsHintSeen(); openSetSheet(liftName, sIdx); return; }
   if (action === 'dismiss-set-rows-hint') { markSetRowsHintSeen(); return; }
   // The calculator is its own stacked dialog: its controls live outside any
   // `.cockpit-exercise`, so they carry no lift context and read it from module
@@ -3312,7 +3317,19 @@ document.addEventListener('click', (e) => {
   else if (action === 'append-set') appendCustomSetRow(target, liftName);
   else if (action === 'append-warmup-set') appendWarmupSetRow(target, liftName);
   else if (action === 'append-drop-set') appendDropSetRow(target, liftName);
-  else if (action === 'remove-set') { closeSwipeRows(); void removeCustomSetRow(liftName, sIdx); }
+  else if (action === 'remove-set') {
+    const shouldReturnFocus = document.activeElement === target;
+    closeSwipeRows();
+    void removeCustomSetRow(liftName, sIdx).then(() => {
+      if (!shouldReturnFocus || !document.getElementById('view-workout')?.classList.contains('active')) return;
+      const card = document.querySelector(`.cockpit-exercise[data-liftname="${CSS.escape(liftName)}"]`);
+      const options = card?.querySelectorAll('.set-num-lbl');
+      const next = options?.length ? options[Math.min(sIdx, options.length - 1)]
+        : document.querySelector('.cockpit-exercise:not(.collapsed) .set-num-lbl')
+          || document.querySelector('#view-workout [data-action="open-add-exercise"]');
+      if (next instanceof HTMLElement) next.focus({ preventScroll: true });
+    });
+  }
   else if (action === 'cycle-set-type') cycleSetType(liftName, sIdx);
   else if (action === 'cycle-set-mode') cycleSetMode(liftName, sIdx);
   else if (action === 'set-load-mode') setSetLoadMode(liftName, sIdx, target.getAttribute('data-mode'));

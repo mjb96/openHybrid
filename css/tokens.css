@@ -55,6 +55,8 @@
   --warning: var(--p-amber-400);
   --warning-subtle: rgba(251, 191, 36, 0.14);
   --danger: var(--p-red-400);
+  --danger-fill: #b91c1c;
+  --danger-ink: #fff;
   --danger-subtle: rgba(248, 113, 113, 0.14);
   --info: var(--p-blue-400);
   --info-subtle: rgba(96, 165, 250, 0.14);

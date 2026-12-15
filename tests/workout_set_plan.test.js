@@ -153,11 +153,10 @@ test('8. Undo of a whole removed exercise brings it back intact', () => {
   const snapshots = [];
   while (week.lifts[DAY][lift]?.length) snapshots.push(applySetRemoval(week, DAY, lift, 0));
 
-  // Undo the last removal — the snapshot it carries is the full prior state.
+  // Undo the last removal first, then restore the earlier deleted rows.
   restoreSetRemoval(week, DAY, lift, snapshots.at(-1));
   assert.equal(week.lifts[DAY][lift].length, 1);
-  // Then unwind the rest.
-  restoreSetRemoval(week, DAY, lift, snapshots[0]);
+  for (const snapshot of snapshots.slice(0, -1).reverse()) restoreSetRemoval(week, DAY, lift, snapshot);
   assert.equal(JSON.stringify(week.lifts[DAY][lift]), before);
   assert.ok(week.liftOrder[DAY].includes(lift));
 });

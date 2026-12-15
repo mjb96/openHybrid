@@ -1,9 +1,9 @@
 # Set options, discoverability, swipe-delete, inline effort and logging settings
 
 *Companion specification to the [Workout Logging and Calculation Accuracy
-milestone](README.md). Status: **PROPOSED — DESIGN ONLY; implementation awaits
-owner approval**. Studio visual language and the current logger layout are
-preserved; the changes below are additive refinements to existing components.*
+milestone](README.md). Delivery status is recorded in the [requirement
+ledger](README.md#requirement-ledger--status-dependencies-and-acceptance-criteria).
+The changes below refine the existing Studio logger.*
 
 Proposed visual mockups (static Studio illustrations, not shipped captures):
 [mockup gallery](../../mockups/workout-logging-calculation/index.html) and

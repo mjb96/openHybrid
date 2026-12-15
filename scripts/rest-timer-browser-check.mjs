@@ -1202,6 +1202,15 @@ try {
     await page.waitForTimeout(250);
     if (await page.locator('.set-row-shell.is-revealed').count()) fail(`${tag}: tapping elsewhere did not dismiss`);
 
+    await swipe(1);
+    await rowAt(1).locator('.set-row-delete-action').focus();
+    const back = await page.evaluate(() => window.__onAndroidBack());
+    if (back !== 'handled'
+      || await page.locator('.set-row-shell.is-revealed').count()
+      || !await rowAt(1).locator('.set-num-lbl').evaluate((button) => button === document.activeElement)) {
+      fail(`${tag}: Android Back did not dismiss the revealed action and return focus`);
+    }
+
     // Explicit Delete removes, Undo restores the exact original set.
     await swipe(1);
     await rowAt(1).locator('.set-row-delete-action').click();
@@ -1216,8 +1225,13 @@ try {
     if (!undoState.visible || undoState.message !== 'Set removed' || undoState.button.toLowerCase() !== 'undo' || undoState.h < 44) {
       fail(`${tag}: Undo bar incomplete (${JSON.stringify(undoState)})`);
     }
+    const editedWeight = card.locator('.input-weight-node').first();
+    await editedWeight.fill('87');
     await page.click('#activityUndoBar [data-action="undo-activity-delete"]');
     await page.waitForTimeout(550);
+    if (await card.locator('.input-weight-node').first().inputValue() !== '87') {
+      fail(`${tag}: Undo overwrote a later edit to a different set`);
+    }
     if (await rowCount() !== before) fail(`${tag}: Undo did not restore the exact row count`);
     if (!/Set restored/.test(await page.locator('#sysToast').textContent().catch(() => ''))) fail(`${tag}: Undo did not confirm restore`);
 

@@ -19,12 +19,9 @@ let _onReveal = /** @type {null | (() => void)} */ (null);
 let _openShell = null;
 /** @type {null | { pointerId: number, shell: HTMLElement, row: HTMLElement, action: HTMLElement, startX: number, startY: number, lastX: number, lastT: number, startOffset: number, offset: number, axis: 'x'|'y'|null, moved: boolean, revealWidth: number, velocity: number, captureTarget: Element|null }} */
 let _drag = null;
-let _suppressClick = false;
+/** @type {HTMLElement|null} */
+let _clickAfterDrag = null;
 let _suppressTimer = null;
-
-function isElement(value) {
-  return !!value && typeof value === 'object' && typeof value.getBoundingClientRect === 'function';
-}
 
 function shellFromTarget(target) {
   return target && typeof target.closest === 'function'
@@ -57,16 +54,19 @@ function clearDragging(shell) {
   shell.classList.remove('is-dragging');
   if (row) {
     row.style.removeProperty('--swipe-x');
-    row.style.removeProperty('transform');
+    row.style.removeProperty(REVEAL_CSS_VAR);
   }
 }
 
-/** @param {HTMLElement|null} shell */
-export function closeSwipeRow(shell = _openShell) {
+function closeSwipeRow(shell) {
   if (!shell) return;
   if (_drag?.shell === shell) {
     clearDragging(shell);
     _drag = null;
+  }
+  const deleteAction = actionFor(shell);
+  if (deleteAction && document.activeElement === deleteAction) {
+    shell.querySelector('.set-num-lbl')?.focus({ preventScroll: true });
   }
   shell.classList.remove('is-revealed');
   setActionExposed(shell, false);
@@ -74,11 +74,13 @@ export function closeSwipeRow(shell = _openShell) {
 }
 
 export function closeSwipeRows() {
+  const wasOpen = !!_openShell?.isConnected;
   if (_openShell) closeSwipeRow(_openShell);
   if (_drag) {
     clearDragging(_drag.shell);
     _drag = null;
   }
+  return wasOpen;
 }
 
 function openSwipeRow(shell) {
@@ -96,24 +98,25 @@ function closeOtherOpen(shell) {
 
 function revealWidthFor(shell) {
   const action = actionFor(shell);
-  if (!action) return 92;
+  if (!action) return 86;
   const width = action.getBoundingClientRect().width;
-  return Number.isFinite(width) && width > 0 ? width : 92;
+  return Number.isFinite(width) && width > 0 ? width : 86;
 }
 
 /** @param {PointerEvent} event */
 function onPointerDown(event) {
   if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  // A new pointer sequence is intentional, even when Chromium never emitted
+  // a synthetic click for the previous drag.
+  clearClickAfterDrag();
   if (_openShell && !_openShell.isConnected) _openShell = null;
   const target = /** @type {Element|null} */ (event.target);
   const action = target && typeof target.closest === 'function' ? target.closest('.set-row-delete-action') : null;
   const shell = shellFromTarget(target);
-  // A tap anywhere except the revealed Delete action dismisses the open row.
-  if (_openShell && (!shell || shell !== _openShell || !action)) {
-    closeSwipeRow(_openShell);
-  }
+  // Keep the starting offset on the same row until this resolves as a drag
+  // or tap. Moving right then tracks the finger from the revealed position.
+  closeOtherOpen(shell);
   if (!shell || action) return;
-  if (target && typeof target.closest === 'function' && target.closest('.set-row-delete-action')) return;
   const row = rowFor(shell);
   const deleteAction = actionFor(shell);
   if (!row || !deleteAction) return;
@@ -179,10 +182,16 @@ function onPointerMove(event) {
   drag.lastT = now;
 }
 
-function suppressNextClick() {
-  _suppressClick = true;
+function clearClickAfterDrag() {
+  _clickAfterDrag = null;
   if (_suppressTimer) clearTimeout(_suppressTimer);
-  _suppressTimer = setTimeout(() => { _suppressClick = false; _suppressTimer = null; }, 400);
+  _suppressTimer = null;
+}
+
+function suppressDragClick(shell) {
+  clearClickAfterDrag();
+  _clickAfterDrag = shell;
+  _suppressTimer = setTimeout(clearClickAfterDrag, 400);
 }
 
 /** @param {PointerEvent} event */
@@ -203,7 +212,7 @@ function finishDrag(event, cancelled = false) {
   );
   if (shouldOpen) openSwipeRow(drag.shell);
   else closeSwipeRow(drag.shell);
-  if (drag.moved) suppressNextClick();
+  if (drag.moved && !cancelled) suppressDragClick(drag.shell);
 }
 
 /** @param {PointerEvent} event */
@@ -217,18 +226,24 @@ function onPointerCancel(event) {
 }
 
 function onKeyDown(event) {
-  if (event.key === 'Escape' && _openShell) {
-    closeSwipeRow(_openShell);
+  if (event.key === 'Escape' && !event.defaultPrevented && closeSwipeRows()) {
+    event.preventDefault();
     event.stopPropagation();
   }
 }
 
 function onClickCapture(event) {
-  if (!_suppressClick) return;
-  _suppressClick = false;
-  if (_suppressTimer) { clearTimeout(_suppressTimer); _suppressTimer = null; }
-  event.preventDefault();
-  event.stopPropagation();
+  const target = /** @type {Element|null} */ (event.target);
+  const shell = shellFromTarget(target);
+  if (event.detail > 0 && _clickAfterDrag && shell === _clickAfterDrag) {
+    clearClickAfterDrag();
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  if (_openShell && (shell !== _openShell || !target?.closest('.set-row-delete-action'))) {
+    closeSwipeRow(_openShell);
+  }
 }
 
 function onDragStartCapture(event) {
@@ -259,6 +274,10 @@ export function initSwipeRows(options = {}) {
   document.addEventListener('click', onClickCapture, true);
   document.addEventListener('dragstart', onDragStartCapture, true);
   document.addEventListener('keydown', onKeyDown, true);
+  document.addEventListener('focusin', (event) => {
+    if (_openShell && shellFromTarget(event.target) !== _openShell) closeSwipeRow(_openShell);
+  });
+  window.addEventListener('popstate', closeSwipeRows);
   window.addEventListener('pagehide', closeSwipeRows);
 }
 
@@ -266,8 +285,7 @@ export function initSwipeRows(options = {}) {
 export function __resetSwipeRowsForTests() {
   closeSwipeRows();
   _drag = null;
-  _suppressClick = false;
-  if (_suppressTimer) { clearTimeout(_suppressTimer); _suppressTimer = null; }
+  clearClickAfterDrag();
   _wired = false;
   _onReveal = null;
 }

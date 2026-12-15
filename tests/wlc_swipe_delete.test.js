@@ -101,8 +101,10 @@ test('only one row is open; swiping right, tap elsewhere and action tap behave',
   assert.equal(two.classList.contains('is-revealed'), true);
   assert.equal(openSwipeShell(), two);
 
-  // Swipe right closes.
+  // The revealed row follows the rightward drag from its open offset.
   pointer(win, 'pointerdown', two, { clientX: 190, clientY: 100 });
+  pointer(win, 'pointermove', two, { clientX: 210, clientY: 101 });
+  assert.equal(two.querySelector('.cockpit-set-row').style.getPropertyValue('--swipe-x'), '-66px');
   pointer(win, 'pointermove', two, { clientX: 290, clientY: 101 });
   pointer(win, 'pointerup', two, { clientX: 290, clientY: 101 });
   assert.equal(two.classList.contains('is-revealed'), false);
@@ -126,7 +128,7 @@ test('drag suppresses the synthetic click but a tap still works; Escape closes',
   pointer(win, 'pointerdown', input, { clientX: 300, clientY: 100 });
   pointer(win, 'pointermove', input, { clientX: 180, clientY: 101 });
   pointer(win, 'pointerup', input, { clientX: 180, clientY: 101 });
-  const click = new win.MouseEvent('click', { bubbles: true, cancelable: true });
+  const click = new win.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
   input.dispatchEvent(click);
   assert.equal(click.defaultPrevented, true, 'drag does not focus/type/activate the input');
   assert.equal(shell.classList.contains('is-revealed'), true);
@@ -135,4 +137,19 @@ test('drag suppresses the synthetic click but a tap still works; Escape closes',
   doc.dispatchEvent(key);
   assert.equal(shell.classList.contains('is-revealed'), false);
   closeSwipeRows();
+});
+
+test('the first deliberate tap can activate Delete when touch emitted no click after the drag', () => {
+  const { win, doc } = harness();
+  const shell = doc.getElementById('one');
+  const action = shell.querySelector('.set-row-delete-action');
+  pointer(win, 'pointerdown', shell, { clientX: 300, clientY: 100 });
+  pointer(win, 'pointermove', shell, { clientX: 180, clientY: 100 });
+  pointer(win, 'pointerup', shell, { clientX: 180, clientY: 100 });
+
+  pointer(win, 'pointerdown', action, { clientX: 300, clientY: 100 });
+  const click = new win.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+  action.dispatchEvent(click);
+  assert.equal(click.defaultPrevented, false);
+  assert.equal(openSwipeShell(), shell);
 });

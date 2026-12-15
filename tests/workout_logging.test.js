@@ -85,7 +85,7 @@ function freshState() {
 function initWith(s, selectedDay = 'mon') {
   state = s;
   saveCount = 0;
-  workout.initWorkout(() => state, () => selectedDay, () => ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], () => { saveCount++; }, () => {});
+  workout.initWorkout(() => state, () => selectedDay, () => ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], () => { saveCount++; return true; }, () => {});
 }
 
 const sets = (lift) => state.weeks['1'].lifts.mon[lift];
@@ -297,12 +297,12 @@ test('rest is remembered per EXERCISE, not pinned to one set', async () => {
   assert.equal(sets('Row')[0].note, undefined);
 });
 
-test('removeCustomSetRow deletes the set and prunes empty lift from liftOrder', () => {
+test('removeCustomSetRow deletes the set and prunes empty lift from liftOrder', async () => {
   initWith(freshState());
   state.weeks['1'].liftOrder.mon = ['Deadlift'];
   workout.appendCustomSetRow(null, 'Deadlift');
   assert.ok(sets('Deadlift'));
-  workout.removeCustomSetRow('Deadlift', 0);
+  await workout.removeCustomSetRow('Deadlift', 0);
   assert.equal(sets('Deadlift'), undefined);                    // lift removed when empty
   assert.deepEqual(state.weeks['1'].liftOrder.mon, []);         // and pruned from order
 });
@@ -325,23 +325,33 @@ test('removeCustomSetRow restores the exact original set when the local save fai
   assert.deepEqual(state.weeks['1'].liftMeta.mon.Deadlift, { groupId: 'A' });
 });
 
-test('removeCustomSetRow saves once and offers exact Undo; failure keeps original', async () => {
+test('Undo keeps sibling edits and can retry a failed local save', async () => {
   state = freshState();
-  state.weeks['1'].lifts.mon.Deadlift = [{ w: '100', r: '5', c: true, rir: 2 }];
+  const original = { w: '100', r: '5', c: true, rir: 2, isPR: true };
+  state.weeks['1'].lifts.mon.Deadlift = [original, { w: '95', r: '5', c: false }];
   state.weeks['1'].liftOrder.mon = ['Deadlift'];
   let saves = 0;
+  let storageAvailable = true;
   workout.initWorkout(
     () => state, () => 'mon', () => ['mon'],
-    () => { saves += 1; return true; }, () => {},
+    () => { saves += 1; return storageAvailable; }, () => {},
   );
-  const removed = await workout.removeCustomSetRow('Deadlift', 0);
-  assert.equal(removed, true);
+  assert.equal(await workout.removeCustomSetRow('Deadlift', 0), true);
   assert.equal(saves, 1);
-  assert.equal(sets('Deadlift'), undefined);
-});
+  sets('Deadlift')[0].r = '7';
 
-// Keep the synchronous existing contract covered above; the failure path is
-// explicitly async because deletion awaits the validated local write.
+  storageAvailable = false;
+  const { runUndo, hasPendingUndo } = await import('../js/ui/undo-bar.js');
+  await runUndo();
+  assert.deepEqual(sets('Deadlift'), [{ w: '95', r: '7', c: false }]);
+  assert.equal(hasPendingUndo(), true);
+
+  storageAvailable = true;
+  await runUndo();
+  assert.deepEqual(sets('Deadlift'), [original, { w: '95', r: '7', c: false }]);
+  assert.equal(saves, 3);
+  assert.equal(hasPendingUndo(), false);
+});
 
 test('render guard: a stray lift_* key never surfaces as an exercise name', () => {
   initWith(freshState());
