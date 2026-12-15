@@ -514,7 +514,7 @@ select.s-input--select { width: auto; min-width: 120px; max-width: 190px; text-a
   background: color-mix(in srgb, var(--accent) 8%, var(--surface-1));
 }
 .s-data-panel__label { margin: 0 0 4px; color: var(--text-secondary); font-size: 0.8125rem; font-weight: 600; line-height: 1.35; }
-.s-data-panel__title { margin: 0 0 4px; color: var(--text-primary); font-size: 1.35rem; font-weight: 740; letter-spacing: -0.03em; line-height: 1.15; }
+.s-data-panel__title { margin: 0 0 4px; color: var(--text-primary); font-size: 1.35rem; font-weight: 740; letter-spacing: -0.03em; line-height: 1.15; overflow-wrap: anywhere; }
 .s-data-panel__detail { margin: 0 0 14px; color: var(--text-secondary); font-size: 0.875rem; line-height: 1.45; overflow-wrap: anywhere; }
 .s-data-panel__action {
   display: inline-flex;
