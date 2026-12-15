@@ -3,25 +3,34 @@
 // MILESTONE RELEASE VERSION CLI (scripts/release-version.mjs)
 //
 // Two modes:
-//   node scripts/release-version.mjs v0.2.0 --github-output
+//   node scripts/release-version.mjs v1.1.0 --github-output
 //   node scripts/release-version.mjs --main-build --github-output
 //
-// Tag mode validates a milestone and emits its semantic versionName. Main-build
+// Tag mode validates a production milestone: the tag must equal the
+// authoritative public version in package.json, move forward from the previous
+// release and carry a versionCode above the last distributed build. Main-build
 // mode is the signed build-only path on the approved main commit: no tag, no
 // publication, versionName `0.0.0-main.<commitCount>`, and a versionCode that
 // still strictly exceeds the last signed build and the latest GitHub Release.
 //
 // Fail closed on a missing previous release in history, a non-descendant
-// release line, a non-increasing versionCode, a semantic downgrade or an
-// invalid tag.
+// release line, a non-increasing versionCode, a semantic downgrade, a tag that
+// does not match package.json or an invalid tag.
 // =============================================================================
 import { execFileSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { validateBuildOnlyVersion, validateRelease } from './lib/release-version.mjs';
 
 const args = process.argv.slice(2);
 const mainBuild = args.includes('--main-build');
 const tag = mainBuild ? null : args[0];
+let publicVersion = null;
+try {
+  publicVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+} catch (error) {
+  console.error(`release version: cannot read package.json public version: ${error instanceof Error ? error.message : String(error)}`);
+  process.exit(1);
+}
 const option = (name) => {
   const index = args.indexOf(name);
   return index >= 0 ? args[index + 1] : null;
@@ -58,7 +67,7 @@ if (process.env.GITHUB_SHA && process.env.GITHUB_SHA !== head) {
 // Fail fast on the tag and the shipped-version floor before any API call.
 const firstPass = mainBuild
   ? validateBuildOnlyVersion({ versionCode })
-  : validateRelease({ tag: String(tag), versionCode });
+  : validateRelease({ tag: String(tag), versionCode, publicVersion });
 if (firstPass.errors.length) {
   for (const error of firstPass.errors) console.error(`release version: ${error}`);
   process.exit(1);
@@ -99,7 +108,7 @@ try {
 
 const result = mainBuild
   ? validateBuildOnlyVersion({ versionCode, previous })
-  : validateRelease({ tag: String(tag), versionCode, previous });
+  : validateRelease({ tag: String(tag), versionCode, previous, publicVersion });
 if (result.errors.length) {
   for (const error of result.errors) console.error(`release version: ${error}`);
   process.exit(1);

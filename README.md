@@ -109,7 +109,8 @@ testing; the APK is the installable test build.
   are retained for 30 days.
 - This is **not** a Play Store release. Installing replaces an older openHybrid
   build only if it uses the same signing key; the release workflow preserves that
-  key and increments `versionCode`.
+  key and increments `versionCode`. Production releases use semantic versions
+  (`vMAJOR.MINOR.PATCH`); see [`docs/versioning.md`](docs/versioning.md).
 - Android adds native GPS, Health Connect and notification bridges. Health
   Connect is read-only and enabled field by field.
 

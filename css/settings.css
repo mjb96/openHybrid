@@ -533,6 +533,8 @@ select.s-input--select { width: auto; min-width: 120px; max-width: 190px; text-a
 }
 .s-data-panel__action:hover { background: var(--surface-2); }
 .s-data-panel__action:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.s-version-panel { margin: 0 0 18px; }
+.s-version-panel .s-data-panel__detail { margin-bottom: 0; }
 
 /* The single profile entry on the Athlete category. */
 .s-profile-entry-wrap { margin: 0 0 20px; }

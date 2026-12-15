@@ -27,7 +27,7 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
   const verifyScript = pkg.scripts?.verify || '';
   const browserScript = pkg.scripts?.['browser:verify'] || '';
   const reportScript = pkg.scripts?.['browser:reports'] || '';
-  for (const required of ['typecheck', 'precache:check', 'workflow:check', 'npm test', 'smoke']) {
+  for (const required of ['typecheck', 'version:check', 'precache:check', 'workflow:check', 'npm test', 'smoke']) {
     if (!verifyScript.includes(required)) errors.push(`npm run verify must include ${required}`);
   }
   if (!browserScript.includes('scripts/run-browser-checks.mjs')) {
@@ -145,6 +145,8 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
   requireText(errors, guard, /merge-base --is-ancestor HEAD origin\/main/, 'the guard must require a main commit');
   requireText(errors, guard, /gh release view/, 'the guard must refuse an existing release');
   requireText(errors, guard, /scripts\/release-version\.mjs/, 'the guard must use the milestone version script');
+  requireText(errors, guard, /scripts\/version\.mjs --check/, 'the release guard must verify the public version source mirrors stay synced');
+  requireText(errors, guard, /tag \$TAG has no release notes/, 'the guard must require concise user-facing release notes in the annotated tag');
 
   const releaseVerify = jobBlock(release, 'verify');
   const build = jobBlock(release, 'build');

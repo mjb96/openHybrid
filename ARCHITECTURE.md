@@ -180,8 +180,11 @@ leave no live/dynamic import, precache or compatibility/test dependency.
   `GpsSessionJournal.kt` own foreground/journal recovery, Health Connect worker
  /field contract read only, reminder scheduler/Notify bridge own OS capability.
   Non-Android fallbacks must remain safe. No bridge exposed on external hosts.
-  Android `minSdk 26`, `targetSdk 36`; CI Gradle 8.13/JDK17; versioning and local
-  build details in `docs/versioning.md`. Real hardware is a separate gate.
+  Android `minSdk 26`, `targetSdk 36`; CI Gradle 8.13/JDK17; public versioning
+  (`package.json` as the single MAJOR.MINOR.PATCH source, checked mirrors in
+  `js/constants.js`/`package-lock.json`/Android, tag equality, monotonic
+  versionCode) and local build details are in `docs/versioning.md` and
+  `docs/RELEASES.md`. Real hardware is a separate gate.
 
 ## Tests as architectural contracts
 

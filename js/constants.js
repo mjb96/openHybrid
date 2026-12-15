@@ -4,9 +4,12 @@ import { exerciseLibraryByCategory } from './exercises/catalog.js';
 // SYSTEM METADATA & TRAINING ARCHITECTURE (GLOBAL DATA LAYER)
 // ====================================================================
 
-// Single source of truth for the user-facing app version. Keep in lockstep with
-// package.json "version" and android versionName (see docs/versioning.md).
-export const APP_VERSION = '1.0.0';
+// Public semantic version baked into THIS running build. package.json "version"
+// is the authoritative source; scripts/version.mjs --check keeps this constant,
+// package-lock.json and Android's default versionName in lockstep, and the
+// release guard requires the annotated tag to match it. Never fetch a latest
+// release at runtime (see docs/versioning.md).
+export const APP_VERSION = '1.1.0';
 
 export const CONFIG = {
   stallSetReductionModifier: 0.8,

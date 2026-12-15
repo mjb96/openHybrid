@@ -22,22 +22,59 @@ Both files matched the uploaded `SHA256SUMS-0.0.0-main.1554.txt`; the AAB passed
 `jarsigner -verify`. The workflow uploaded artifacts only and published no
 GitHub Release. Physical testing of 1554 remains **NOT RUN**.
 
+## Production semantic versioning
+
+From the next production release, public versions use strict
+`MAJOR.MINOR.PATCH` (see [`docs/versioning.md`](versioning.md)). The proposed
+baseline for the V3 Settings redesign release is **`1.1.0`**:
+- **PATCH**: bug fixes, minor visual improvements and small refinements.
+- **MINOR**: new features, substantial redesigns and meaningful improvements.
+- **MAJOR**: major application generation changes or breaking compatibility.
+
+`package.json` `version` is the single authoritative public version; the app's
+`APP_VERSION`, `package-lock.json` and Android default `versionName` are checked
+mirrors. Every production release increments the appropriate component; internal
+development commits and documentation-only PRs do not bump the public version.
+The displayed version on **Settings → App & support** and **About** is the
+bundle's installed/running version, not a fetched latest release.
+
 ## Rule
 
 - Record every distributed signed APK here with its versionCode and source.
-- Before creating a milestone tag, the tag commit must be **later** than the
-  recorded build's commit and its commit-count versionCode must be **higher**
-  than the highest recorded versionCode. Do not rely on the GitHub Release list
-  to prove this.
-- Milestone tags are annotated `vMAJOR.MINOR.PATCH` tags on `main`; the tag
-  message is the release notes. Pre-1.0.0 tags publish as GitHub pre-releases.
-- Publication is owner-authorised only. TI1–TI5, APK1 and REL1 are delivered.
-  `v0.2.0` is not tagged or published until physical testing is complete and the
-  owner explicitly approves the exact commit and publication. Use the
-  [v0.2.0 readiness checklist](design/v0.2.0-release-readiness.md).
+- Never reset or decrease Android `versionCode`. It remains the repository commit
+  count and must be **higher** than the highest recorded versionCode here and
+  the previous GitHub Release. The release guard's floor is pinned to the
+  highest number in this ledger by `tests/release_version.test.js`.
+- Production milestone tags are annotated `vMAJOR.MINOR.PATCH` tags on `main`
+  whose version equals `package.json` `version`; a tag that differs from the
+  public version, duplicates an existing release, or is not a later semantic
+  version than the previous GitHub Release fails closed.
+- The annotated tag message is the **concise, user-facing release notes**
+  published with the GitHub Release. Write short user-facing bullets (new
+  features, improvements, fixes); do not include internal build/cache identifiers
+  or commit hashes. The workflow adds version, source commit and certificate
+  metadata.
+- Suggested notes for the proposed `v1.1.0` baseline (not yet tagged or
+  published):
+  - Redesigned Settings with six categories, local search and one Profile entry.
+  - Studio visual polish across Settings in Light and dark.
+  - Accessibility and layout improvements across supported phone widths.
+- Build-only `main` runs keep the internal versionName
+  `0.0.0-main.<versionCode>` and publish no release. The service-worker
+  `openhybrid-vNN-h<hash>` cache revision is also internal and independent of
+  the public semantic version.
+- Old pre-1.0.0 tag behaviour (GitHub pre-release, no `latest` marking) remains
+  in the release guard for historical tags, but the next production baseline is
+  `v1.1.0` and a full GitHub Release. The historical
+  [v0.2.0 readiness checklist](design/v0.2.0-release-readiness.md) must not be
+  used to create a `v0.2.0` tag.
+- Publication is owner-authorised only. No tag or GitHub Release is created
+  until the owner explicitly approves the exact commit, physical/device gates
+  are complete and all required exact-head checks are green. The `v0.2.0`
+  milestone is superseded by the `v1.1.0` baseline.
 - Build-only workflow artifacts in this public repository are downloadable by
   anyone with repository access; they are **not private distribution**.
 
-See `HANDOFF.md` (Milestone release handoff) and
-`docs/ENGINEERING_CONTRACTS.md` for the enforced build, identity and
+See `HANDOFF.md` (Milestone release handoff), [`docs/versioning.md`](versioning.md)
+and `docs/ENGINEERING_CONTRACTS.md` for the enforced versioning, identity and
 publication procedure.

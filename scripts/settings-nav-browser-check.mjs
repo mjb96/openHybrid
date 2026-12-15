@@ -135,6 +135,20 @@ try {
   ok(home.search && home.dataPanel && home.manageData === 1, 'search and the quiet data summary are present');
   ok(home.profile === 0, 'the landing has no duplicate profile entry');
 
+  // App & support shows the installed running version prominently.
+  await openCategory(page, 'app-support');
+  const versionDisplay = await page.evaluate(() => ({
+    title: document.querySelector('#settingsInstalledVersionTitle')?.textContent?.trim() || '',
+    detail: document.querySelector('#settingsPageHost .s-version-panel .s-data-panel__detail')?.textContent?.trim() || '',
+    aboutSummary: document.querySelector('#settingsPageHost [data-action="open-settings-page"][data-context="about"] .s-row__value')?.textContent?.trim() || '',
+  }));
+  ok(/^openHybrid v\d+\.\d+\.\d+$/.test(versionDisplay.title),
+    `App & support prominently shows the installed version (${versionDisplay.title})`);
+  ok(versionDisplay.aboutSummary === versionDisplay.title,
+    `About summary agrees with the installed version (${versionDisplay.aboutSummary})`);
+  ok(/running on this device/i.test(versionDisplay.detail), 'version copy identifies the running build');
+  await backToHome(page);
+
   // Athlete category owns the single profile entry.
   await openCategory(page, 'athlete');
   ok(await page.locator('#settingsPageHost .s-page__title').textContent() === 'Athlete', 'Athlete category renders');

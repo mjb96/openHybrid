@@ -1457,37 +1457,62 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   90 s budget and offline/training-data coverage are unchanged. The production
   worker is not involved; Chromium retried the identical new script bytes after
   the failed attempt, so no byte-suppression workaround is needed.
-- Milestone releases: signed Android artifacts are built only for an owner-created
-  annotated `vMAJOR.MINOR.PATCH` tag on `main`, or a manual dispatch on that tag.
-  Main merges deploy the PWA but do not sign. `versionName` is the tag without
-  `v`; `versionCode` remains the repository commit count and must exceed the
-  highest distributed signed build (`1554`, `docs/RELEASES.md`) and the previous
-  GitHub Release. The guard refuses a
-  non-tag ref, a lightweight tag, a tag outside `main`, an existing release, a
-  semantic downgrade, a non-increasing versionCode and empty notes.
-  Pre-1.0.0 tags publish as GitHub **pre-releases**. Before publication the
-  signed APK is checked against the fixed application ID, embedded version
-  metadata and certificate; the AAB is independently checked for the same
-  version metadata via **bundletool**, a valid JAR signature via **jarsigner**
-  and the same certificate via keytool. The annotated tag object and version
-  ordering are revalidated immediately before `gh release create` while holding
-  the atomic `refs/openhybrid/release-lock`; a second publisher fails without
-  cancelling the first. A manual `publish=false` run builds and uploads the
-  signed APK/AAB and checksums without creating a release. It may target the
-  current `main` tip (versionName `0.0.0-main.<commitCount>`) or an existing
-  milestone tag. Signed workflow artifacts in this public repository are
-  downloadable by anyone with repository access and are **not private
-  distribution**. The release publishes the signed APK, AAB, a SHA-256 checksum
-  file, the notes and the exact source commit, and never overwrites an existing
-  release. There is deliberately no shared concurrency group: GitHub can
-  replace a pending run even when `cancel-in-progress` is false; duplicate
-  protection is the guard, the publication lock and the atomic
+- Semantic versioning and milestone releases: `package.json` `version` is the
+  single authoritative public `MAJOR.MINOR.PATCH` source. Bump policy: PATCH
+  for bug fixes, minor visual improvements and small refinements; MINOR for new
+  features, substantial redesigns and meaningful improvements; MAJOR for major
+  application generation changes or breaking compatibility. Every production
+  release increments the appropriate component; internal development commits
+  and documentation-only PRs do not bump the public version. The proposed
+  baseline for the V3 Settings redesign release is `1.1.0`.
+  `scripts/version.mjs --check` (inside `npm run verify` and the release guard)
+  requires strict semver and keeps `js/constants.js` `APP_VERSION`,
+  `package-lock.json` and Android's default `versionName` (which reads
+  `package.json`; release builds override with the verified tag version) in
+  lockstep. The bundled `APP_VERSION` is the version of the app actually running
+  and is shown prominently under **Settings → App & support** plus **About →
+  Installed version**; nothing fetches a newer release at runtime. Build-only
+  `0.0.0-main.<versionCode>` and the service-worker
+  `openhybrid-vNN-h<hash>` cache revision remain internal identifiers separate
+  from the public version.
+  Signed Android artifacts are built only for an owner-created annotated
+  `vMAJOR.MINOR.PATCH` tag on `main`, or a manual dispatch on that tag. Main
+  merges deploy the PWA but do not sign. The tag must equal the public version
+  (`v1.1.0` baseline); `versionCode` remains the repository commit count and is
+  never reset/decreased: it must exceed the highest distributed signed build
+  (`1554`, `docs/RELEASES.md`, pinned by `tests/release_version.test.js`) and
+  the previous GitHub Release. The guard refuses a non-tag ref, a lightweight
+  tag, a tag outside `main`, an existing release, a tag/version mismatch, a
+  semantic downgrade/duplicate, a non-increasing versionCode and empty notes.
+  The annotated tag message is the concise, user-facing release notes published
+  with the GitHub Release; keep internal IDs/hashes out of it. Pre-1.0.0 tags
+  retain legacy pre-release handling, but the next baseline `v1.1.0` is a full
+  release and the old `v0.2.0` readiness checklist is historical (never create a
+  `v0.2.0` tag). Before publication the signed APK is checked against the fixed
+  application ID, embedded version metadata and certificate; the AAB is
+  independently checked for the same version metadata via **bundletool**, a
+  valid JAR signature via **jarsigner** and the same certificate via keytool.
+  The annotated tag object and version ordering are revalidated immediately
+  before `gh release create` while holding the atomic
+  `refs/openhybrid/release-lock`; a second publisher fails without cancelling
+  the first. A manual `publish=false` run builds and uploads the signed APK/AAB
+  and checksums without creating a release. It may target the current `main` tip
+  (internal versionName `0.0.0-main.<commitCount>`) or an existing milestone
+  tag. Signed workflow artifacts in this public repository are downloadable by
+  anyone with repository access and are **not private distribution**. The
+  release publishes the signed APK, AAB, a SHA-256 checksum file, notes and the
+  exact source commit, and never overwrites an existing release. Signing
+  continuity, application ID, existing installations, offline behaviour and
+  user data are preserved. There is deliberately no shared concurrency group:
+  GitHub can replace a pending run even when `cancel-in-progress` is false;
+  duplicate protection is the guard, the publication lock and the atomic
   `gh release create`. The highest distributed versionCode is recorded in
   `docs/RELEASES.md`; every distributed build-only APK must be added there, and
   a milestone must use a later commit and higher versionCode than that ledger,
-  not merely a later GitHub Release. `v0.2.0` is not published until TI1–TI5, APK1 and REL1 are delivered,
-  physical verification is complete and the owner explicitly creates the tag. See
-  [the readiness checklist](design/v0.2.0-release-readiness.md).
+  not merely a later GitHub Release. No tag or publication occurs without
+  explicit owner approval of the exact commit. See
+  [`docs/versioning.md`](versioning.md) and the historical
+  [v0.2.0 readiness checklist](design/v0.2.0-release-readiness.md).
 - Imported activities: FIT files are dated from the activity's own start
   (`sessionStartTs`, `js/garmin.js`) — a session `timestamp` is the END of the activity,
   so the duration is subtracted. That timestamp is persisted as `startTs` and is the

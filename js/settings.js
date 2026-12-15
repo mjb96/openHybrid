@@ -22,7 +22,6 @@ import {
 import {
   askImportMode, closeImportSheet, setImportBusy, showImportOutcome,
 } from './settings/import-sheet.js';
-import { APP_VERSION } from './constants.js';
 import { buildTrainingContext, trainingContextFilename } from './portability/training-context.js';
 import {
   setRestTiers, setRestTimerEnabled, setRestOverrides, initRestPersistence, setRestAlertConfig,
@@ -303,10 +302,8 @@ export function initSettings(getStateFn) {
       }
     },
   });
-  // Single source of truth for the displayed version (aligns with package.json
-  // + Android versionName). No hardcoded string to drift out of date.
-  const vEl = document.getElementById('settingsAppVersion');
-  if (vEl) vEl.textContent = `openHybrid v${APP_VERSION}`;
+  // The displayed version comes from the bundled APP_VERSION in settings/render.js;
+  // scripts/version.mjs --check keeps it synced with package.json and Android.
   _setupSettingsNavigation();
   if (!_settingsHashBound && typeof window !== 'undefined') {
     _settingsHashBound = true;

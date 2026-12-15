@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   LAST_SHIPPED_VERSION_CODE, RELEASE_APPLICATION_ID, RELEASE_CERTIFICATE_SHA256,
-  compareVersions, parseReleaseTag, validateBuildOnlyVersion, validateRelease,
+  compareVersions, parsePublicVersion, parseReleaseTag, validateBuildOnlyVersion, validateRelease,
 } from '../scripts/lib/release-version.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -40,6 +40,14 @@ test('versions compare by major, then minor, then patch', () => {
   assert.ok(compareVersions(parseReleaseTag('v0.2.0'), parseReleaseTag('v0.2.1')) < 0);
 });
 
+test('the last shipped floor matches the distribution ledger in docs/RELEASES.md', () => {
+  const ledger = readFileSync(path.join(ROOT, 'docs/RELEASES.md'), 'utf8');
+  const highest = Number(/Highest distributed versionCode:\s*\*\*(\d+)\*\*/.exec(ledger)?.[1]);
+  assert.equal(Number.isInteger(highest), true, 'the ledger must state its highest distributed versionCode');
+  assert.equal(LAST_SHIPPED_VERSION_CODE, highest,
+    'release-version floor must not reset or lag behind the distributed-build ledger');
+});
+
 test('the first milestone must exceed the last automatic signed build', () => {
   const below = validateRelease({ tag: 'v0.2.0', versionCode: LAST_SHIPPED_VERSION_CODE, floor: LAST_SHIPPED_VERSION_CODE });
   assert.match(below.errors.join('\n'), new RegExp(`must exceed the last shipped build ${LAST_SHIPPED_VERSION_CODE}`));
@@ -49,6 +57,24 @@ test('the first milestone must exceed the last automatic signed build', () => {
   assert.equal(above.versionName, '0.2.0');
   assert.equal(above.versionCode, LAST_SHIPPED_VERSION_CODE + 1);
   assert.equal(above.prerelease, true, 'pre-1.0.0 milestones are GitHub pre-releases');
+});
+
+test('a production tag must equal the public semantic version source', () => {
+  const matching = validateRelease({
+    tag: 'v1.1.0', versionCode: LAST_SHIPPED_VERSION_CODE + 1, publicVersion: '1.1.0',
+  });
+  assert.deepEqual(matching.errors, []);
+  assert.equal(matching.versionName, '1.1.0');
+  assert.equal(matching.prerelease, false, '1.x milestones are full GitHub releases');
+
+  const mismatch = validateRelease({
+    tag: 'v1.2.0', versionCode: LAST_SHIPPED_VERSION_CODE + 1, publicVersion: '1.1.0',
+  });
+  assert.match(mismatch.errors.join('\n'), /must equal the public application version v1\.1\.0/);
+  const badSource = validateRelease({
+    tag: 'v1.1.0', versionCode: LAST_SHIPPED_VERSION_CODE + 1, publicVersion: 'v1.1.0',
+  });
+  assert.match(badSource.errors.join('\n'), /strict MAJOR\.MINOR\.PATCH/);
 });
 
 test('a milestone must be newer than the previous release in both senses', () => {
@@ -102,4 +128,13 @@ test('the CLI refuses an invalid tag before resolving any previous release', () 
   const invalid = spawnSync(process.execPath, ['scripts/release-version.mjs', '0.2.0'], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(invalid.status, 1);
   assert.match(invalid.stderr, /must match vMAJOR\.MINOR\.PATCH/);
+});
+
+test('the CLI refuses a tag that differs from package.json before any API call', () => {
+  const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const next = parsePublicVersion(pkg.version);
+  const other = `v${next.major}.${next.minor + 1}.${next.patch}`;
+  const mismatch = spawnSync(process.execPath, ['scripts/release-version.mjs', other], { cwd: ROOT, encoding: 'utf8' });
+  assert.equal(mismatch.status, 1);
+  assert.match(mismatch.stderr, new RegExp(`must equal the public application version v${pkg.version.replace(/\./g, '\\.')}`));
 });

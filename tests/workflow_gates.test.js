@@ -29,7 +29,7 @@ test('failure injection: a static web verification failure cannot be removed sil
 
 test('failure injection: npm verify cannot drop a required JS gate', () => {
   const pkg = JSON.parse(sources.packageJson);
-  for (const gate of ['typecheck', 'precache:check', 'workflow:check', 'npm test', 'smoke']) {
+  for (const gate of ['typecheck', 'version:check', 'precache:check', 'workflow:check', 'npm test', 'smoke']) {
     const brokenPackage = structuredClone(pkg);
     brokenPackage.scripts.verify = brokenPackage.scripts.verify.replace(gate, 'removed');
     const broken = { ...sources, packageJson: JSON.stringify(brokenPackage) };
@@ -133,6 +133,12 @@ test('failure injection: the milestone release cannot drop its guard, verificati
 
   const noVersionCode = { ...sources, release: sources.release.replaceAll('${{ needs.guard.outputs.version_code }}', '1') };
   assert.match(validateWorkflowSources(noVersionCode).join('\n'), /guard versionCode/);
+
+  const noVersionCheck = { ...sources, release: sources.release.replace('          node scripts/version.mjs --check\n', '') };
+  assert.match(validateWorkflowSources(noVersionCheck).join('\n'), /public version source mirrors/);
+
+  const noReleaseNotesCheck = { ...sources, release: sources.release.replace('tag $TAG has no release notes', 'tag $TAG is ready') };
+  assert.match(validateWorkflowSources(noReleaseNotesCheck).join('\n'), /user-facing release notes/);
 });
 
 test('failure injection: the release cannot return to automatic main builds or a shared concurrency lock', () => {

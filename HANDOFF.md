@@ -4,6 +4,61 @@
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
 
+## Semantic versioning and release management — implementation ready for owner review · 15 December 2026
+
+Implemented on `opencode/semantic-versioning` from `main` at `a51e5be7`.
+**Not merged**; owner approval of the exact PR head is required. No tag,
+GitHub Release or signed build was created. This is a separate PR from the
+mandatory Sex correction and does not reset build counters or change signing.
+
+**Delivered.** `package.json` `version` is now the single authoritative public
+`MAJOR.MINOR.PATCH` source, set to **`1.1.0`** as the proposed baseline for the
+V3 Settings redesign release. `scripts/version.mjs --check` (part of
+`npm run verify` and the release guard) requires strict semver and keeps
+`js/constants.js` `APP_VERSION`, `package-lock.json` and Android's default
+`versionName` in lockstep; `android/app/build.gradle.kts` derives its default
+from `package.json` while release builds still receive the verified tag
+version. The policy is documented in `AGENTS.md`, `ARCHITECTURE.md`,
+`docs/ENGINEERING_CONTRACTS.md`, `docs/versioning.md` and `docs/RELEASES.md`:
+PATCH for bug fixes/minor visual refinements, MINOR for new features/
+substantial redesigns/meaningful improvements, MAJOR for generation changes/
+breaking compatibility. Internal development commits and documentation-only PRs
+do not bump the public version.
+
+**Release guard and preservation.** The annotated production tag must be
+`vMAJOR.MINOR.PATCH` on `main`, equal `package.json`/`APP_VERSION`, carry
+concise user-facing release notes, be strictly newer than the previous GitHub
+Release and not already exist. Android `versionCode` remains the repository
+commit count and is never reset/decreased; the floor is corrected to the
+ledger's highest distributed build (**1554**) and pinned to `docs/RELEASES.md`
+by `tests/release_version.test.js`. Build-only main runs keep the internal
+`0.0.0-main.<versionCode>` name; the service-worker `openhybrid-vNN-h<hash>`
+cache revision remains independent of the public version. Signing identity,
+existing installations, offline behavior and all user data are unchanged.
+
+**Installed version display.** `Settings → App & support` now opens with an
+`Installed on this device` panel showing `openHybrid v1.1.0` from the running
+bundle's `APP_VERSION`, with copy clarifying that nothing fetches a newer
+release automatically; `About → Installed version` repeats it. Actual captures
+are in the [versioning gallery](docs/screenshots/versioning/README.md). The old
+`v0.2.0` readiness checklist is marked historical/superseded; no upgrade or
+release path creates a `v0.2.0` tag.
+
+**Evidence.** `npm run verify` passed typecheck, `version:check`, precache
+check, workflow/theme guards, the full Node suite and smoke. Targeted Chromium
+checks (`settings-nav-browser-check`, `settings-components-browser-check`,
+`modal-accessibility-check`) passed, including the installed-version panel at
+320/390 with 200% text and Light/Studio dark. Gradle 8.13 parsed the updated
+Android configuration and its merged debug manifest reports
+`versionName="1.1.0"` from `package.json`. Full `npm run preflight` passed
+**70/70** browser checks in 614.6 s (concurrency 3); final `npm run verify`
+passed after the documentation updates. Exact-head Required verification is
+recorded on the PR.
+
+**Next.** Owner review of this separate versioning PR before any production
+tag/publication; physical/device gates remain separate owner actions.
+
+
 ## V3 Settings directory — implementation ready for owner review · 15 December 2026
 
 Implemented on `opencode/v3-settings-redesign` from `main` at
