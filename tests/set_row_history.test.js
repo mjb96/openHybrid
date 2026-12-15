@@ -104,6 +104,27 @@ test('ghostForRow falls back to the prescription when nothing was entered', () =
   assert.equal(ghostForRow([{ w: '100', r: '5' }], 0, null), null, 'the first row never ghosts itself');
 });
 
+test('unilateral and backoff hints sit on a row detail line, outside input cells', () => {
+  const unilateral = buildSetRow(
+    { w: '20', r: '10', c: false }, 0, 'Bulgarian Split Squat', null,
+    'kg', 'Bulgarian Split Squat', 80, 10,
+  );
+  const valueCell = unilateral.match(/<div class="set-entry set-entry--value">[\s\S]*?<\/div>/)?.[0] || '';
+  assert.match(unilateral, /class="set-row-detail"/);
+  assert.match(unilateral, /data-per-side/);
+  assert.doesNotMatch(valueCell, /data-per-side|set-per-side/, 'the hint must not make the value cell taller');
+
+  const backoff = buildSetRow(
+    { w: '', r: '5', c: false, role: 'backoff' }, 1, 'Back Squat', null,
+    'kg', 'Back Squat', 80, 5, null, null,
+    { role: 'backoff', label: 'BACK-OFF', boSrc: 'dayRepMax', boPct: 85, backoffHint: '85% of 100kg top set · 85kg' },
+  );
+  const weightCell = backoff.match(/<div class="set-entry set-entry--weight">[\s\S]*?<\/div>/)?.[0] || '';
+  assert.match(backoff, /class="set-row-detail"/);
+  assert.match(backoff, /set-backoff-hint/);
+  assert.doesNotMatch(weightCell, /set-backoff-hint/, 'the backoff hint must not make the weight cell taller');
+});
+
 test('the set table exposes one responsive wrapper and short captions', () => {
   const card = buildExerciseCard({
     displaySafeName: 'Barbell Bench Press', safeLiftName: 'Barbell Bench Press',

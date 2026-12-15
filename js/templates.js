@@ -131,7 +131,14 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   const rirAttr = sData.rir != null ? sData.rir : (sData.rpe != null ? 10 - sData.rpe : '');
   // G2: unilateral work is logged as ONE total (history and 1RM keep meaning the
   // total); the row states the per-side split so a side is never ambiguous.
+  // WLC-04: hints render in a dedicated full-width detail line outside input
+  // cells, so all controls share the same row height and vertical alignment.
   const unilateral = isUnilateralExercise(exerciseName) && mode === 'reps';
+  const detailHints = [
+    unilateral ? `<small class="set-per-side" data-per-side aria-live="polite">${escapeHtml(perSideRepsLabel(sData.r) || 'total reps')}</small>` : '',
+    boSrc ? `<small class="set-backoff-hint">${escapeHtml(backoffHint)}</small>` : '',
+  ].filter(Boolean).join('');
+  const detailHtml = detailHints ? `<div class="set-row-detail">${detailHints}</div>` : '';
 
   return `<div class="cockpit-set-row ${sData.c ? 'is-complete' : ''} ${typeClass} ${sData.isPR ? 'is-pr' : ''}"${hasRole ? ` data-set-role="${escapeHtml(String(roleTag.role))}"` : ''}${boAttrs} data-set-index="${sIdx}" data-set-mode="${escapeHtml(String(mode))}" data-load-mode="${escapeHtml(String(directMode))}"${basisCapable ? ` data-load-basis="${escapeHtml(basis)}"` : ''} data-set-type="${escapeHtml(String(type))}" data-rest-label="${escapeHtml(restLabel)}" data-load-label="${escapeHtml(loadCls)}" data-basis-label="${escapeHtml(basisCapable ? basisLabel(basis) : '')}" data-failure="${sData.failure ? '1' : ''}" data-rir="${escapeHtml(String(rirAttr))}"${sData.prKind ? ` data-pr-kind="${escapeHtml(String(sData.prKind))}"` : ''}>
     ${roleTagHtml}
@@ -144,15 +151,13 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
     ${prevCol}
     <div class="set-entry set-entry--weight">
       <input type="number" inputmode="decimal" class="input-weight-node" enterkeyhint="next" aria-label="Effective load for set ${sIdx + 1}" placeholder="${escapeHtml(weightPlaceholder)}" data-ghost-default="${escapeHtml(ghostDefault)}" data-prescribed="${escapeHtml(prescribedPlaceholder)}" data-display-value="${escapeHtml(effectiveValue)}" value="${escapeHtml(effectiveValue)}">
-      ${boSrc ? `<small class="set-backoff-hint">${escapeHtml(backoffHint)}</small>` : ''}
     </div>
     <div class="set-entry set-entry--value">
       ${mode === 'time'
         ? `<input type="text" inputmode="text" autocapitalize="off" spellcheck="false" class="input-time-node input-set-value-node" enterkeyhint="next" aria-label="Time for set ${sIdx + 1} (MM:SS)" placeholder="0:00" value="${sData.sec ? escapeHtml(formatDuration(sData.sec)) : ''}">`
         : mode === 'distance'
           ? `<input type="number" inputmode="decimal" class="input-dist-node input-set-value-node" enterkeyhint="next" aria-label="Distance for set ${sIdx + 1} (metres)" placeholder="m" value="${sData.dist ? escapeHtml(formatDistance(sData.dist)) : ''}">`
-          : `<input type="number" inputmode="numeric" class="input-reps-node input-set-value-node" enterkeyhint="next" aria-label="Reps for set ${sIdx + 1}" data-target-reps="${escapeHtml(String(prescribedRepGoal || ''))}" data-ghost-default="${escapeHtml(String(ghostReps))}" placeholder="${escapeHtml(String(ghostReps))}" value="${escapeHtml(String(sData.r || ''))}">
-            ${unilateral ? `<small class="set-per-side" data-per-side aria-live="polite">${escapeHtml(perSideRepsLabel(sData.r) || 'total reps')}</small>` : ''}`}
+          : `<input type="number" inputmode="numeric" class="input-reps-node input-set-value-node" enterkeyhint="next" aria-label="Reps for set ${sIdx + 1}" data-target-reps="${escapeHtml(String(prescribedRepGoal || ''))}" data-ghost-default="${escapeHtml(String(ghostReps))}" placeholder="${escapeHtml(String(ghostReps))}" value="${escapeHtml(String(sData.r || ''))}">`}
     </div>
     <div class="gym-check-container">
       <label class="gym-check-wrap">
@@ -160,6 +165,7 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
         <span class="gym-check-icon">✓</span>
       </label>
     </div>
+    ${detailHtml}
     <div class="set-row-msg" role="status" aria-live="polite" hidden></div>
     ${noteHtml}
     <div class="set-plate-line" data-set-plate hidden></div>

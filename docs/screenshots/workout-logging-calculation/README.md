@@ -79,6 +79,20 @@ is no duplicate/insert/tempo/independent-side or scope labelling, and the rest
 label/wording does not match its remembered exercise-wide persistence. See
 defects D9/D10 in the milestone README.
 
+## PR1 after captures — BSS alignment fix
+
+Captured from the PR1 candidate build with the same fictional synthetic state
+and geometry script (`docs/screenshots/workout-logging-calculation/after-pr1/`):
+
+| State | Capture | Measured control top |
+| --- | --- | --- |
+| Studio dark, 390 | [after-pr1/bss-dark-390.png](after-pr1/bss-dark-390.png) | weight / reps / checkbox all `353.4` (44px high); hint detail line `405.4` below |
+| Light, 390 | [after-pr1/bss-light-390.png](after-pr1/bss-light-390.png) | weight / reps / checkbox all `353.4` |
+| Studio dark, 320 / 200% text | [after-pr1/bss-dark-320-200.png](after-pr1/bss-dark-320-200.png) | weight / reps both `886.3` (58px high); hint detail line `948.3` below |
+
+All three captures were inspected after rendering. The hint now sits on a
+dedicated full-width detail line; the input cells stay uniform and aligned.
+
 ## Proposed mockups
 
 Static Studio proposal HTML: [`docs/mockups/workout-logging-calculation/index.html`](../../mockups/workout-logging-calculation/index.html)

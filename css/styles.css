@@ -10559,14 +10559,39 @@ input[type="checkbox"].gym-check {
   appearance: none;
   margin: 0;
 }
-.set-per-side { display: block; margin-top: 2px; color: var(--text-3); font-size: .58rem; font-weight: 700; line-height: 1.2; text-align: center; }
-.set-entry { min-width: 0; display: grid; gap: 3px; }
+.set-per-side { display: block; color: var(--text-3); font-size: 0.68rem; font-weight: 700; line-height: 1.3; text-align: left; }
+.set-entry { min-width: 0; display: grid; gap: 3px; align-content: center; }
 .set-entry small {
   display: block;
   /* A per-set hint is read, not decorative. It wraps rather than losing its
      tail to an ellipsis at 320; the row grows instead of the text vanishing. */
   overflow-wrap: anywhere;
   color: var(--text-muted); font-size: 0.75rem; font-weight: 650; line-height: 1.25; text-align: center;
+}
+/* Contextual row hints live on a dedicated full-width line below the five
+   controls. Putting them inside an input cell makes that cell taller than its
+   neighbours; with grid centering the inputs then no longer share a line. */
+.set-row-detail {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-width: 0;
+  padding: 1px 0 0 4px;
+  color: var(--text-3);
+  font-size: 0.68rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.set-row-detail small { display: block; min-width: 0; }
+.set-row-detail .set-per-side,
+.set-row-detail .set-backoff-hint { margin: 0; text-align: left; }
+.gym-check-container {
+  min-height: var(--touch-target);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .set-load-choice {
@@ -10677,7 +10702,8 @@ input[type="checkbox"].gym-check {
     margin-left: 0;
   }
   .set-rows .cockpit-set-row .set-row-msg,
-  .set-rows .cockpit-set-row .set-note {
+  .set-rows .cockpit-set-row .set-note,
+  .set-rows .cockpit-set-row .set-row-detail {
     margin-left: 0;
     padding-left: 0;
   }
