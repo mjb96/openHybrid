@@ -26,7 +26,7 @@
 import { isValidWorkingSet, setVolume } from '../set-utils.js';
 import {
   bestRecordBefore, bestRecordForSession, isRecord, prKindLabel,
-  recordCandidates, recordPreviousValue,
+  recordCandidates, recordPreviousValue, previousComparableRecord,
 } from '../strength/records.js';
 
 /**
@@ -82,8 +82,8 @@ export function buildSessionReview(state, opts = /** @type {any} */ ({})) {
     // record hidden behind the heavier bucket.
     for (const candidate of recordCandidates(sessionBest)) {
       const kind = candidate.kind;
-      if (!isRecord(kind, candidate, previous[kind])) continue;
-      const prior = recordPreviousValue(kind, candidate, previous[kind]);
+      if (!isRecord(kind, candidate, previousComparableRecord(previous, candidate))) continue;
+      const prior = recordPreviousValue(kind, candidate, previousComparableRecord(previous, candidate));
       highlights.push({
         lift,
         kind,

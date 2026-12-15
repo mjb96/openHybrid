@@ -26,6 +26,7 @@ import { isGroupId } from '../workout/superset.js';
 import { isUnsafeRecordKey, safeExternalHttpUrl } from '../util.js';
 import { sanitizeExerciseName } from '../exercises/catalog.js';
 import { normalizeSex } from '../profile/sex.js';
+import { SET_CALC_VERSION, validCalculationSnapshot, validLoadModelFields } from '../workout/set-conventions.js';
 
 // A whole-file guard: a backup is read into memory as one string, so the limit
 // is a memory contract, not a product tier. 60 MB covers a heavy athlete's
@@ -94,6 +95,14 @@ export function sanitizeImportedStateDetailed(state) {
         }
         const entry = { ...value };
         if (entry.link != null && !safeExternalHttpUrl(entry.link)) delete entry.link;
+        if (Object.hasOwn(entry, 'loadModel')) {
+          const model = validLoadModelFields(entry.loadModel);
+          if (!sameKeys(entry.loadModel, model)) {
+            dropped.push({ kind: 'preference', id: key, reason: 'invalid or unsupported exercise loading fields' });
+          }
+          if (isRecord(entry.loadModel)) entry.loadModel = model;
+          else delete entry.loadModel;
+        }
         prefs[key] = entry;
       }
       s.exercisePrefs = prefs;
@@ -428,6 +437,68 @@ export function isValidRoutineFolder(folder) {
 /** Day-keyed maps whose value must be an object, never a scalar or a list. */
 const WEEK_DAY_MAPS = ['runs', 'notes', 'gymRpe', 'bodyWeight', 'gymStats', 'liftMeta', 'liftOrder', 'dates'];
 
+function sameKeys(original, clean) {
+  return isRecord(original) && Object.keys(original).length === Object.keys(clean).length;
+}
+
+function cleanSide(side) {
+  if (!isRecord(side)) return null;
+  const result = {};
+  for (const key of ['w', 'r', 'sec', 'dist']) {
+    const value = side[key];
+    if (value === '') result[key] = value;
+    else if ((typeof value === 'number' || (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value)))
+      && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1000000
+      && (key !== 'r' || Number.isSafeInteger(Number(value)))) result[key] = value;
+  }
+  if ([true, false, 'true', 'on', 1].includes(side.c)) result.c = side.c;
+  if (side.rir === null || (typeof side.rir === 'number' && side.rir >= 0 && side.rir <= 10)) result.rir = side.rir;
+  if (side.rpe === null || (typeof side.rpe === 'number' && side.rpe >= 0 && side.rpe <= 10)) result.rpe = side.rpe;
+  if (typeof side.failure === 'boolean') result.failure = side.failure;
+  if (typeof side.note === 'string' && side.note.length <= 140) result.note = side.note;
+  return result;
+}
+
+function repairSetConventions(set, id, dropped) {
+  if (!['loadModel', 'calcVersion', 'calc', 'sides', 'tempo'].some((key) => Object.hasOwn(set, key))) return set;
+  const next = { ...set };
+  const report = (reason) => dropped.push({ kind: 'set', id, reason });
+  if (Object.hasOwn(set, 'loadModel')) {
+    const model = validLoadModelFields(set.loadModel);
+    if (!sameKeys(set.loadModel, model)) report('invalid or unsupported set loading fields');
+    if (isRecord(set.loadModel)) next.loadModel = model;
+    else delete next.loadModel;
+  }
+  if (Object.hasOwn(set, 'calcVersion') || Object.hasOwn(set, 'calc')) {
+    if (set.calcVersion === SET_CALC_VERSION && validCalculationSnapshot(set.calc)) {
+      next.calc = { ...validLoadModelFields(set.calc), version: SET_CALC_VERSION, loadMode: set.calc.loadMode };
+      if (!sameKeys(set.calc, next.calc)) report('invalid or unsupported calculation snapshot fields');
+    } else {
+      delete next.calcVersion;
+      delete next.calc;
+      report('invalid or unsupported calculation snapshot');
+    }
+  }
+  if (Object.hasOwn(set, 'sides')) {
+    const sides = {};
+    for (const side of ['left', 'right']) {
+      const original = set.sides?.[side];
+      if (original === undefined) continue;
+      const clean = cleanSide(original);
+      if (clean && Object.keys(clean).length) sides[side] = clean;
+      if (!clean || !sameKeys(original, clean)) report(`invalid ${side} side fields`);
+    }
+    if (!sameKeys(set.sides, sides)) report('invalid or unsupported side rows');
+    if (Object.keys(sides).length) next.sides = sides;
+    else delete next.sides;
+  }
+  if (Object.hasOwn(set, 'tempo') && (typeof set.tempo !== 'string' || !/^\d-\d-\d$/.test(set.tempo))) {
+    delete next.tempo;
+    report('invalid tempo');
+  }
+  return next;
+}
+
 /**
  * Repair ONE week record in place on a copy. Anything unreadable is dropped and
  * reported rather than taking the whole file down with it: an athlete's only
@@ -455,10 +526,11 @@ function repairWeek(key, week, dropped) {
           dropped.push({ kind: 'set', id: `${key}.${day}.${lift}`, reason: 'sets is not a list' });
           continue;
         }
-        const rows = sets.filter((set, index) => {
-          if (isRecord(set)) return true;
-          dropped.push({ kind: 'set', id: `${key}.${day}.${lift}[${index}]`, reason: 'set is not an object' });
-          return false;
+        const rows = sets.flatMap((set, index) => {
+          const id = `${key}.${day}.${lift}[${index}]`;
+          if (isRecord(set)) return [repairSetConventions(set, id, dropped)];
+          dropped.push({ kind: 'set', id, reason: 'set is not an object' });
+          return [];
         });
         clean[lift] = rows;
       }

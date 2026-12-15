@@ -1717,6 +1717,16 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   it). `liftTarget` therefore inherits the model from `sourceProgramId` at READ time
   (`withInheritedProgressionModel`, `js/engine.js`) — nothing stored is rewritten, and
   an unauthored swapped-in lift still falls through.
+- **WLC calculation conventions (schema v20).** `js/workout/set-conventions.js`
+  validates explicit set and preference fields. `js/exercises/load-model.js`
+  resolves catalogue metadata and alias-keyed preferences for a new row.
+  `js/workout/set-calculator.js` reads the saved snapshot and returns external
+  work, working-set counts, side work and normalized estimates. Untagged rows
+  retain their legacy volume and record semantics. Migration keeps existing sets
+  and their PR flags byte-for-byte through JSON serialization. Imported fields
+  are repaired with a report when malformed. Estimate comparisons use the
+  exercise identity and calculation cohort. Activate a new convention when
+  the logger exposes its meaning through the associated fields and controls.
 - Workout modules: `js/workout.js` (~2,690 lines) is imported ONLY by `js/app.js`,
   which imports its public surface. Exercise selection lives in
   `js/workout/exercise-picker.js`, the confirm-reset flow in

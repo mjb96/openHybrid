@@ -76,7 +76,7 @@ import { createReferenceLink } from './workout/reference-link.js';
 import { openExerciseOptions } from './workout/exercise-options.js';
 import { isE1rmExercise } from './strength/e1rm.js';
 import {
-  RECORD_KIND, bestRecordBefore, bestRecordForSession, isRecord, prKindLabel, recordKindForSet,
+  RECORD_KIND, bestRecordBefore, bestRecordForSession, isRecord, previousComparableRecord, prKindLabel, recordKindForSet,
 } from './strength/records.js';
 import {
   activeOneOffSession, activeWorkoutDay, activeWorkoutDayForWeek, activeWorkoutWeekKey,
@@ -1438,7 +1438,7 @@ export function detectSetPR(parentRow, liftName, setIndex, candidate, appState, 
   // bucket, so take it rather than indexing an array as if it were a record.
   const sessionRecords = bestRecordForSession(liftName, [live]);
   const record = kind === RECORD_KIND.REPS ? (sessionRecords.reps[0] || null) : sessionRecords[kind];
-  if (!record || !isRecord(kind, record, before[kind])) {
+  if (!record || !isRecord(kind, record, previousComparableRecord(before, record))) {
     clearSetPR(parentRow, storedSet);
     return null;
   }

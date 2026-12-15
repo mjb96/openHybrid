@@ -74,7 +74,7 @@ The existing `scheduleLocalSave`, `flushLocalSave`,
 the current state. Android mirror is a durability layer, not a separate app state.
 
 `js/state/migrations.js` is the ordered migration owner (`CURRENT_SCHEMA_VERSION`
-is `MIGRATIONS.length`, currently 19). Migration uses snapshot/repair and recovery
+is `MIGRATIONS.length`, currently 20). Migration uses snapshot/repair and recovery
 gates; `corrupt-state.js`, `migration-recovery-ui.js`, `recovery-gate.js`,
 `import-validate.js`, `import-merge.js` and `import-export.js` in the same
 directory are the established safe paths. Never silently drop malformed but

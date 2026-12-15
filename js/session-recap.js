@@ -41,7 +41,7 @@ import { estimatedE1rmForSet } from './strength/e1rm.js';
 import { fromCanonicalWeight } from './metrics/weight-unit.js';
 import {
   bestRecordForSession, bestRecordFromHistory, isRecord, prKindLabel,
-  recordCandidates, recordPreviousValue,
+  recordCandidates, recordPreviousValue, previousComparableRecord,
 } from './strength/records.js';
 import { exercisePerformanceHistory } from './workout/exercise-history.js';
 import { buildSessionComparison } from './workout/session-comparison.js';
@@ -208,13 +208,13 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
     const sessionRecords = bestRecordForSession(name, done);
     const priorRecords = bestRecordFromHistory(name, priorRows, state);
     const prKinds = recordCandidates(sessionRecords)
-      .filter((candidate) => isRecord(candidate.kind, candidate, priorRecords[candidate.kind]))
+      .filter((candidate) => isRecord(candidate.kind, candidate, previousComparableRecord(priorRecords, candidate)))
       .map((candidate) => ({
         kind: candidate.kind,
         label: prKindLabel(candidate.kind),
         title: PR_TITLES[candidate.kind],
         value: candidate.value,
-        previousBest: recordPreviousValue(candidate.kind, candidate, priorRecords[candidate.kind]),
+        previousBest: recordPreviousValue(candidate.kind, candidate, previousComparableRecord(priorRecords, candidate)),
         load: candidate.load,
       }));
     const pr = prKinds.length > 0;
