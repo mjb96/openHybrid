@@ -53,8 +53,8 @@ and the complete state matrix are in the
 
 **Evidence.** `npm run verify` passed typecheck, precache check, workflow/theme
 guards, the full Node suite and smoke. The full `npm run preflight` passed
-**70/70** browser checks in 730.8 s (concurrency 3, one unrelated
-`active-program-edit` timeout retry); `contrast-audit` measured all five modes
+**70/70** browser checks in 852.6 s (concurrency 3, three timeout
+retries — `settings-scroll`, `set-row`, `hybrid-dashboard` — all passed on retry); `contrast-audit` measured all five modes
 with 0 P0/P1/P2; `theme-visibility`, `core-ergonomics`, `safe-area`,
 `touch-target` (2,070 controls, one documented floor), Settings components/
 navigation/interaction/scroll/contextual, Progress hub, equipment, module

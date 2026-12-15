@@ -294,7 +294,7 @@ evidence gallery: [V3 Settings](screenshots/v3-settings/README.md).
   Offline/Help/Privacy, Android permission diagnostics, display density/date
   format preferences and storage-quota UI rollback.
 - Evidence: `npm run verify` passed; full `npm run preflight` passed 70/70
-  browser checks in 730.8 s (one unrelated timeout retry); `contrast-audit`
+  browser checks in 852.6 s (three timeout retries, all passed on retry); `contrast-audit`
   all five modes 0 P0/P1/P2; Settings components/navigation/scroll/
   interaction/contextual, Progress hub, equipment, module toggles, hybrid
   dashboard, import, V2 shell, safe-area, touch-target and core-ergonomics
@@ -2994,7 +2994,7 @@ are unchanged by this handoff.
   - On `opencode/v3-settings-redesign` from main `3061273c`, Settings now opens the approved six-category Studio directory with one local search, one Athlete → Profile entry and one quiet Your data panel. Existing leaf routes, page IDs, aliases, store paths/defaults and contextual owners are unchanged; six presentation category routes are declared in `js/navigation/destinations.js`.
   - Search finds leaves and visible settings, omits module-hidden entries, scores within one field/word (`thm` → Theme; `backup` → Data & backup) and restores query/focus on Back. Shared leaf/Profile visual polish keeps 64 px rows, 36 px icon tiles, 48 px controls and Light/Studio dark parity.
   - Deferred separately: V6 Profile/Goals, Running leaf, week-start/rest-alert moves, V5b Data centre, V15a updates, V14 offline/help/privacy, Android permission diagnostics, new preferences and storage-quota UI rollback. Specification: [V3 visual spec](design/cycle-3/settings-v3-visual-spec.md); captures: [V3 gallery](screenshots/v3-settings/README.md).
-  - Evidence: `npm run verify` passed; full `npm run preflight` passed 70/70 browser checks in 730.8 s (one unrelated timeout retry); `contrast-audit` 0 P0/P1/P2 across five modes; Settings surface checks and `tap-map --surface=settings` (21/21 origins, 0 defects) passed; full tap-map 54/54 origins with only the pre-existing Progress exercise Back expected-destination row.
+  - Evidence: `npm run verify` passed; full `npm run preflight` passed 70/70 browser checks in 852.6 s (three timeout retries, all passed on retry); `contrast-audit` 0 P0/P1/P2 across five modes; Settings surface checks and `tap-map --surface=settings` (21/21 origins, 0 defects) passed; full tap-map 54/54 origins with only the pre-existing Progress exercise Back expected-destination row.
   - Exact-head Required verification is recorded on the PR. No merge, signed build, tag or release; owner approval required.
 
 - **2026-12-15 — V7 design merged, implementation held for owner approval.**
