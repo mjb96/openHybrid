@@ -168,7 +168,12 @@ async function runVisualPass(browser, { width, theme, zoom = false }) {
       const useRect = rect(use);
       return {
         name: element.querySelector('.cockpit-ex-name')?.textContent?.trim() || '',
+        position: element.querySelector('.cockpit-ex-position')?.textContent?.trim() || '',
         target: element.querySelector('.cockpit-ex-target')?.textContent?.trim() || '',
+        railCount: document.querySelectorAll('#cockpitExerciseRail .cockpit-exercise-rail__item').length,
+        nextAria: element.querySelector('.cockpit-set-row.is-next')?.getAttribute('aria-current') || '',
+        strayNextAria: [...element.querySelectorAll('.cockpit-set-row:not(.is-next)')]
+          .filter((row) => row.hasAttribute('aria-current')).length,
         focusText: focus?.textContent || '',
         focusKind: focus?.getAttribute('data-focus-kind') || '',
         legacyMedia: element.querySelectorAll('.exercise-media-thumb, .cockpit-focus__media, .cockpit-focus--guide').length,
@@ -189,6 +194,10 @@ async function runVisualPass(browser, { width, theme, zoom = false }) {
     });
 
     check(/Barbell Bench Press/.test(seen.name), `${tag}: current exercise name is not prominent ("${seen.name}")`);
+    check(seen.position === `Exercise 1 of ${seen.railCount}`,
+      `${tag}: exercise position is "${seen.position}", expected Exercise 1 of ${seen.railCount}`);
+    check(seen.nextAria === 'true' && seen.strayNextAria === 0,
+      `${tag}: next-set row needs aria-current=true only on the next row (${seen.nextAria}/${seen.strayNextAria})`);
     check(/4 × 5/.test(seen.target), `${tag}: target is missing ("${seen.target}")`);
     check(seen.focusKind === 'suggestion', `${tag}: the engine suggestion is not the focus block (${seen.focusKind})`);
     check(seen.kicker === 'Suggested next set', `${tag}: the load decision is mislabelled ("${seen.kicker}")`);
@@ -350,6 +359,7 @@ async function runInteractionPass(browser) {
       const sticky = document.querySelector('.cockpit-active-sticky');
       return {
         name: card?.querySelector('.cockpit-ex-name')?.textContent?.trim() || '',
+        position: card?.querySelector('.cockpit-ex-position')?.textContent?.trim() || '',
         railName: rail?.getAttribute('data-liftname') || '',
         railText: rail?.textContent || '',
         cardTop: card?.getBoundingClientRect().top || 0,
@@ -357,6 +367,8 @@ async function runInteractionPass(browser) {
       };
     });
     check(/Barbell Row/.test(navigated.name), `rail navigation opened "${navigated.name}"`);
+    check(/^Exercise 2 of /.test(navigated.position),
+      `rail navigation did not update exercise position (${navigated.position})`);
     check(navigated.railName === 'Barbell Row', `rail active state is "${navigated.railName}"`);
     check(/Row/.test(navigated.railText), 'rail still shows only numbers, not a recognisable exercise name');
     check(navigated.cardTop >= navigated.stickyBottom - 1,
@@ -383,6 +395,43 @@ async function runInteractionPass(browser) {
 
     check(errors.length === 0, `interaction pass browser errors: ${errors.join(' | ')}`);
     await screenshot(page, 'ux1-after-interaction-390-dark');
+  } finally {
+    await context.close();
+  }
+}
+
+// V8 — the exposed restart/flush guard reflects the real active workout and
+// flushes the visible draft through the existing save owner.
+async function runLifecycleGuardPass(browser) {
+  const { context, page, errors } = await newPage(browser, { width: 390, theme: 'dark' });
+  try {
+    await enterCockpit(page);
+    await startOrResume(page);
+    const active = await page.evaluate(() => window._hybridGetWorkoutLifecycle?.() || null);
+    check(active && active.blocked === true,
+      `V8 lifecycle: active workout is not blocked from restart (${JSON.stringify(active)})`);
+    check(active.sessionKey && active.message, 'V8 lifecycle: active guard lacks session identity/message');
+
+    const row = activeCard(page).locator('.cockpit-set-row').first();
+    await row.locator('.input-weight-node').fill('61');
+    await page.evaluate(() => /** @type {HTMLElement|null} */ (document.activeElement)?.blur());
+    await page.waitForTimeout(200);
+    const flushing = await page.evaluate(() => window._hybridGetWorkoutLifecycle?.() || null);
+    check(flushing?.blocked === true && flushing.reasons?.includes('workout-draft'),
+      `V8 lifecycle: draft did not block restart (${JSON.stringify(flushing)})`);
+
+    const flushed = await page.evaluate(() => window._hybridFlushWorkoutForRestart?.() || null);
+    check(flushed?.ok === true, `V8 lifecycle: flush failed (${JSON.stringify(flushed)})`);
+    check(flushed?.blocked === true && flushed?.hasDraft === true,
+      'V8 lifecycle: flush must not pretend an active workout is already restart-safe');
+    const storedDraft = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      const week = state.weeks?.['5'] || state.weeks?.[String(state.currentWeek)] || {};
+      const rows = Object.values(week.lifts?.mon || {}).flat();
+      return rows.some((set) => String(set?.w ?? '') === '61');
+    });
+    check(storedDraft, 'V8 lifecycle: flush did not persist the visible draft');
+    check(errors.length === 0, `V8 lifecycle browser errors: ${errors.join(' | ')}`);
   } finally {
     await context.close();
   }
@@ -1202,6 +1251,7 @@ try {
   await runTi1EvidencePass(browser);
   await runPlanPrecedencePass(browser);
   await runBulkLogTruthPass(browser);
+  await runLifecycleGuardPass(browser);
   await runResumeAndOfflinePass(browser);
   await runHybridPass(browser);
 } finally {

@@ -1807,8 +1807,12 @@
           </div>
         </details>
       </div>
+      <p id="summarySaveStatus" class="summary-save-status" role="alert" hidden></p>
       <button id="summarySaveAction" class="btn-action-block btn-blue mt-4" data-action="close-finish-modal">Finish Workout</button>
       <button class="btn-action-block btn-ghost mt-2" data-action="cancel-finish-modal">Keep Training</button>
+      <div id="summarySaveRecovery" class="summary-save-recovery" hidden>
+        <button type="button" class="summary-save-recovery__btn" data-action="export-data">Export backup</button>
+      </div>
       <!-- Destructive action, separated from the two safe ones so it cannot be
            hit while reaching for Keep Training. -->
       <div class="summary-danger">

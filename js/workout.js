@@ -25,9 +25,9 @@ import { effectiveSetMode } from './workout/set-shape.js';
 import { perSideRepsLabel } from './workout/load-basis.js';
 import { handleSetSheetAction, openSetSheet } from './workout/set-sheet.js';
 import { handlePlateSheetAction } from './workout/plate-sheet.js';
-import { triggerRestTimerEngine, adjustRestDuration, moveRestTimerToActiveExercise, dismissRestTimer, stopAndResetWorkoutTimer, getWorkoutElapsedSeconds, startWorkoutTimer, bindWorkoutTimerSession, getRestTiers, setRestNextSetContext, isRestTimerActive, restHasKnownSession, restBelongsToSession } from './timers.js';
+import { triggerRestTimerEngine, adjustRestDuration, moveRestTimerToActiveExercise, dismissRestTimer, stopAndResetWorkoutTimer, getWorkoutElapsedSeconds, getWorkoutTimerSessionKey, startWorkoutTimer, bindWorkoutTimerSession, getRestTiers, setRestNextSetContext, isRestTimerActive, restHasKnownSession, restBelongsToSession } from './timers.js';
 import { mountExerciseDragAndDropSystems } from './dragdrop.js';
-import { showToast, saveNewCustomExerciseToLibrary } from './state.js';
+import { showToast, saveNewCustomExerciseToLibrary, hasPendingLocalSave } from './state.js';
 import { escapeHtml, plural } from './util.js';
 import { buildEmptyWorkoutCard, buildSetRow, buildExerciseCard } from './templates.js';
 import { buildSessionOutline, outlineSummaryLine, shortExerciseName } from './workout/session-outline.js';
@@ -82,6 +82,7 @@ import {
   clearActiveOneOffSession, discardActiveOneOffSession, oneOffBlueprint, routineNoteForSession,
 } from './workout/one-off-session.js';
 import { workoutSessionKey } from './workout/session-identity.js';
+import { buildWorkoutRestartGuard } from './workout/lifecycle.js';
 import { displayWeight, shouldCommitEnteredWeight, storedWeightFromInput, weightUnitLabel } from './workout/units.js';
 import { fromCanonicalWeight, toCanonicalWeight } from './metrics/weight-unit.js';
 import { formatEffort } from './workout/effort.js';
@@ -259,6 +260,49 @@ export function activeWorkoutTimerKey() {
 }
 
 /**
+ * Verified unsafe-to-restart guard for the active workout. Pure read over the
+ * existing session, draft, rest-timer and local-save owners; exposed for the
+ * later guarded PWA update protocol (V15b).
+ */
+export function getActiveWorkoutGuard() {
+  const state = _getState?.();
+  if (!state) return buildWorkoutRestartGuard({ state: null });
+  const selectedDay = activeWorkoutDay(state, _getSelectedDay?.());
+  const sessionKey = activeWorkoutTimerKey();
+  const timerKey = getWorkoutTimerSessionKey();
+  return buildWorkoutRestartGuard({
+    state,
+    selectedDay,
+    timerActive: !!timerKey && timerKey === sessionKey,
+    restActive: isRestTimerActive(),
+    pendingSave: hasPendingLocalSave(),
+  });
+}
+
+/**
+ * Flush the visible cockpit draft and report the resulting restart guard.
+ * V15b must refuse activation unless this returns `{ ok: true, blocked: false }`
+ * (or the athlete explicitly resolves the workout).
+ */
+export async function flushActiveWorkoutForRestart({ skipCommit = false } = {}) {
+  const cockpit = typeof document !== 'undefined' ? document.getElementById('trainCockpit') : null;
+  const cockpitVisible = !!cockpit && !cockpit.hidden;
+  let saved = true;
+  try {
+    if (cockpitVisible && !skipCommit) {
+      const result = commitWorkoutUIState();
+      saved = result && typeof result.then === 'function' ? await result : result !== false;
+    } else if (hasPendingLocalSave()) {
+      saved = await _saveState(true);
+    }
+  } catch (error) {
+    console.warn('Workout flush before restart failed:', error);
+    saved = false;
+  }
+  return { ok: saved !== false, ...getActiveWorkoutGuard() };
+}
+
+/**
  * Durable status used by program activation. A running timer or any user edit
  * makes the workout unresolved; a program switch must explicitly save or
  * discard it before activation state can change.
@@ -422,7 +466,7 @@ function refreshCockpitPlateLines(card, focusedRow = null) {
   });
 }
 
-function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedDay, appState, homeBlueprint, isCollapsed, groupId, ssColor, ssMemberCount = 0, ssOrdinal = null) {
+function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedDay, appState, homeBlueprint, isCollapsed, groupId, ssColor, ssMemberCount = 0, ssOrdinal = null, overallPosition = null) {
   const setsArr = loggedLiftsData[liftName];
   if (!Array.isArray(setsArr)) return null;
 
@@ -673,7 +717,16 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       ? ({ time: 'Time', distance: 'Distance' }[/** @type {string} */ ([...rowModes][0])] || 'Reps')
       : 'Value';
     const targetWhy = explainTarget(diagnostic, { week: wk, sets: target.sets, reps: target.reps, hasVisibleHistory: !!historyPanelHTML });
-    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, weightUnit: wUnit, weightColumnLabel, focus, hasTechnique, progress });
+    const overallTotal = Math.max(0, Number(overallPosition?.total) || 0);
+    const overallIndex = Math.max(0, Number(overallPosition?.index) || 0);
+    let positionLabel = overallIndex > 0 && overallTotal > 0
+      ? `Exercise ${overallIndex} of ${overallTotal}`
+      : '';
+    if (ssOrdinal?.total > 1) {
+      const circuit = `Superset ${ssOrdinal.index} of ${ssOrdinal.total}`;
+      positionLabel = positionLabel ? `${positionLabel} · ${circuit}` : circuit;
+    }
+    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, positionLabel, weightUnit: wUnit, weightColumnLabel, focus, hasTechnique, progress });
     // Free-text note and the private reference link both sit directly under the
     // history line. The note is DOM text (never HTML); the link is a real anchor
     // built through DOM APIs — neither value ever touches innerHTML.
@@ -1123,6 +1176,7 @@ export function renderWorkout() {
           memberLift, loggedLiftsData, weekData, wk, selectedDay, appState, homeBlueprint,
           mCollapsed, groupId, ssColor, groupMembers.length,
           { index: mIdx + 1, total: groupMembers.length },
+          { index: orderedNames.indexOf(memberLift) + 1, total: orderedNames.length },
         );
         if (card) wrapper.appendChild(card);
 
@@ -1139,7 +1193,11 @@ export function renderWorkout() {
     } else {
       const isCollapsed = liftName !== openLiftName;
 
-      const card = _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedDay, appState, homeBlueprint, isCollapsed, null, null);
+      const card = _buildExerciseCardEl(
+        liftName, loggedLiftsData, weekData, wk, selectedDay, appState, homeBlueprint,
+        isCollapsed, null, null, 0, null,
+        { index: orderedNames.indexOf(liftName) + 1, total: orderedNames.length },
+      );
       if (card) exercisesContainer.appendChild(card);
       renderedLifts.add(liftName);
     }
@@ -1910,7 +1968,7 @@ export function commitWorkoutUIState() {
   // must never be committed as a draft — doing so marked the day in_progress
   // before the athlete had started it.
   const cockpit = typeof document !== 'undefined' ? document.getElementById('trainCockpit') : null;
-  if (cockpit && cockpit.hidden) return;
+  if (cockpit && cockpit.hidden) return true;
   const appState = _getState();
   const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
   const wk = activeWorkoutWeekKey(appState);
@@ -2021,7 +2079,7 @@ export function commitWorkoutUIState() {
   _ensureWorkoutDateStamp(appState, wk, selectedDay);
   if (hasDayWorkoutDraft(weekData, selectedDay)) markSessionInProgress(weekData, selectedDay);
   try { updateExercisePRs(); } catch(e) { console.warn(e); }
-  _saveState(true);
+  return _saveState(true);
 }
 
 export function updateExercisePRs() {
@@ -2478,6 +2536,8 @@ export function refreshNextSetState() {
     card.querySelectorAll('.cockpit-set-row').forEach((row) => {
       const isNext = !marked && !row.querySelector('.gym-check')?.checked;
       row.classList.toggle('is-next', isNext);
+      if (isNext) row.setAttribute('aria-current', 'true');
+      else row.removeAttribute('aria-current');
       if (isNext) marked = true;
     });
   });
@@ -2858,6 +2918,31 @@ function renderSessionHighlights(appState, weekKey, day, liftNames) {
   `;
 }
 
+let _finishSaveInFlight = false;
+let _finishActionLabel = 'Finish Workout';
+
+function _setSummarySaveStatus(message, { recovery = false } = {}) {
+  const statusEl = document.getElementById('summarySaveStatus');
+  const recoveryEl = document.getElementById('summarySaveRecovery');
+  if (statusEl) {
+    statusEl.textContent = message || '';
+    statusEl.hidden = !message;
+  }
+  if (recoveryEl) recoveryEl.hidden = !recovery;
+}
+
+function _setSummarySaving(saving) {
+  const actionEl = document.getElementById('summarySaveAction');
+  const discardEl = document.getElementById('summaryDiscardAction');
+  const cancelEl = document.querySelector('#summaryModal [data-action="cancel-finish-modal"]');
+  if (actionEl) {
+    actionEl.disabled = !!saving;
+    actionEl.textContent = saving ? 'Saving…' : _finishActionLabel;
+  }
+  if (discardEl) discardEl.disabled = !!saving;
+  if (cancelEl) cancelEl.disabled = !!saving;
+}
+
 export function openFinishSessionModal() {
   const appState = _getState();
   const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
@@ -2892,15 +2977,22 @@ export function openFinishSessionModal() {
   const progressEl = document.getElementById('summaryCompletionProgress');
   const completion = evaluateSessionCompletion(appState, activeProgram, wk, selectedDay);
   const presentation = completionPresentation(completion);
+  _finishSaveInFlight = false;
+  _finishActionLabel = presentation.action || 'Finish Workout';
+  _setSummarySaveStatus('');
+  _setSummarySaving(false);
   if (sumModalEl) sumModalEl.dataset.outcome = completion.outcome;
   if (progressEl) progressEl.textContent = completion.progressLabel;
   if (titleEl) titleEl.textContent = presentation.title;
   if (copyEl) copyEl.textContent = presentation.body;
   if (actionEl) {
-    actionEl.textContent = presentation.action || 'Finish Workout';
+    actionEl.textContent = _finishActionLabel;
     actionEl.hidden = !presentation.action;
   }
-  if (discardEl) discardEl.hidden = false;
+  if (discardEl) {
+    discardEl.hidden = false;
+    discardEl.disabled = false;
+  }
 
   if (sumVolEl) {
     const finishUnit = weightUnitLabel(_getState?.() || {});
@@ -2976,85 +3068,155 @@ export function discardFinishWorkout() {
   openConfirmResetModal({ replaceFrom: document.getElementById('summaryModal') });
 }
 
-export function closeFinishSessionModal() {
+export async function closeFinishSessionModal() {
+  if (_finishSaveInFlight) return false;
   const appState = _getState();
   const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
   const wk = activeWorkoutWeekKey(appState);
   const completion = evaluateSessionCompletion(appState, getProgramById(appState.activeProgramId), wk, selectedDay);
   if (!completion.anyLogged) {
     showToast('No working sets or run recorded');
-    return;
+    return false;
   }
-  if (!appState.weeks[wk].gymRpe) appState.weeks[wk].gymRpe = {};
 
-  const sumGymRpeEl = document.getElementById('summaryGymRPE');
-  const sumRunRpeEl = document.getElementById('summaryRunRPE');
-  
-  if (sumGymRpeEl) appState.weeks[wk].gymRpe[selectedDay] = sumGymRpeEl.value;
-  if (sumRunRpeEl && appState.weeks[wk].runs[selectedDay]) {
-    const existingRun = appState.weeks[wk].runs[selectedDay];
-    existingRun.rpe = sumRunRpeEl.value;
-    if (existingRun.sessionId || hasRunData(existingRun)) {
-      upsertRunSession(appState.weeks[wk], selectedDay, existingRun, {
-        sessionId: existingRun.sessionId || newRunSessionId(),
-        source: existingRun.source || 'cockpit',
-        localDate: existingRun.localDate || appState.weeks[wk].dates?.[selectedDay] || null,
-        startTs: existingRun.startTs,
-      });
+  // Capture every field this finish path mutates before changing anything.
+  // A storage failure must restore the exact live draft and keep the finish
+  // dialog open; no finished receipt, timer reset or navigation may escape.
+  const weekData = appState.weeks[wk];
+  const daySnapshot = snapshotDayWorkoutData(weekData, selectedDay);
+  const datesSnapshot = weekData?.dates === undefined
+    ? undefined
+    : JSON.parse(JSON.stringify(weekData.dates));
+  const hadExerciseStats = Object.prototype.hasOwnProperty.call(appState, 'exerciseStats');
+  const exerciseStatsSnapshot = hadExerciseStats
+    ? JSON.parse(JSON.stringify(appState.exerciseStats))
+    : undefined;
+  const hadActiveKey = Object.prototype.hasOwnProperty.call(appState, 'activeStrengthSessionKey');
+  const activeKeySnapshot = appState.activeStrengthSessionKey;
+  const rollbackDraft = () => {
+    if (weekData) {
+      restoreDayWorkoutData(weekData, daySnapshot);
+      if (datesSnapshot === undefined) delete weekData.dates;
+      else weekData.dates = datesSnapshot;
     }
+    if (hadExerciseStats) appState.exerciseStats = exerciseStatsSnapshot;
+    else delete appState.exerciseStats;
+    if (hadActiveKey) appState.activeStrengthSessionKey = activeKeySnapshot;
+    else delete appState.activeStrengthSessionKey;
+  };
+
+  _finishSaveInFlight = true;
+  _setSummarySaveStatus('');
+  _setSummarySaving(true);
+  let finishResult = { ok: false, alreadyFinished: false };
+  try {
+    if (!appState.weeks[wk].gymRpe) appState.weeks[wk].gymRpe = {};
+
+    const sumGymRpeEl = document.getElementById('summaryGymRPE');
+    const sumRunRpeEl = document.getElementById('summaryRunRPE');
+
+    if (sumGymRpeEl) appState.weeks[wk].gymRpe[selectedDay] = sumGymRpeEl.value;
+    if (sumRunRpeEl && appState.weeks[wk].runs[selectedDay]) {
+      const existingRun = appState.weeks[wk].runs[selectedDay];
+      existingRun.rpe = sumRunRpeEl.value;
+      if (existingRun.sessionId || hasRunData(existingRun)) {
+        upsertRunSession(appState.weeks[wk], selectedDay, existingRun, {
+          sessionId: existingRun.sessionId || newRunSessionId(),
+          source: existingRun.source || 'cockpit',
+          localDate: existingRun.localDate || appState.weeks[wk].dates?.[selectedDay] || null,
+          startTs: existingRun.startTs,
+        });
+      }
+    }
+
+    // Notes written in the finish sheet land in the same store as the cockpit's
+    // notes field, so the two can never hold different text for one session.
+    const sumNotesEl = document.getElementById('summaryNotes');
+    if (sumNotesEl) {
+      if (!appState.weeks[wk].notes) appState.weeks[wk].notes = {};
+      appState.weeks[wk].notes[selectedDay] = sumNotesEl.value;
+    }
+
+    // Persist the confirmed session duration from the summary field (prefilled
+    // from the timer in openFinishSessionModal, editable by the user).
+    const sumDurEl = document.getElementById('summaryDuration');
+    if (sumDurEl) {
+      const normalized = _normalizeDuration(sumDurEl.value);
+      if (!appState.weeks[wk].gymStats) appState.weeks[wk].gymStats = {};
+      if (!appState.weeks[wk].gymStats[selectedDay]) {
+        appState.weeks[wk].gymStats[selectedDay] = { time: '', avgHR: '', maxHR: '', cals: '' };
+      }
+      appState.weeks[wk].gymStats[selectedDay].time = normalized;
+    }
+
+    try { updateExercisePRs(); } catch(e) { console.warn(e); }
+    // Safety net: a deliberately finished workout must carry its local calendar
+    // date so it can never sink into the undated bucket (excluded from calendar
+    // analytics + sorted to the bottom of history). Logging normally stamps this on
+    // the first completed set; this also covers completed sets that arrived via a
+    // sync/import that never ran the local stamp. Idempotent — never overwrites an
+    // existing date, so a workout logged on an earlier day keeps that day.
+    _ensureWorkoutDateStamp(appState, wk, selectedDay);
+    finishResult = finishSession(appState.weeks[wk], selectedDay, completion);
+    const oneOff = activeOneOffSession(appState);
+    if (oneOff?.key === wk) {
+      clearActiveOneOffSession(appState);
+    }
+
+    let saved = false;
+    try {
+      // The inline recovery panel is the one honest failure result here; a
+      // transient toast would cover the review's safe actions.
+      saved = await _saveState(true, { requireLocal: true, notifyFailure: false });
+    } catch (error) {
+      console.warn('Finish workout save failed:', error);
+      saved = false;
+    }
+    if (!saved) {
+      rollbackDraft();
+      _finishSaveInFlight = false;
+      _setSummarySaving(false);
+      _setSummarySaveStatus(
+        'Couldn’t save this workout on this device. Your draft is still open here — free space or export a backup, then try Finish again.',
+        { recovery: true },
+      );
+      return false;
+    }
+  } catch (error) {
+    console.warn('Finish workout failed before save:', error);
+    rollbackDraft();
+    _finishSaveInFlight = false;
+    _setSummarySaving(false);
+    _setSummarySaveStatus(
+      'Couldn’t finish this workout. Your draft is still open here — try again.',
+      { recovery: true },
+    );
+    return false;
   }
-  
-  // Notes written in the finish sheet land in the same store as the cockpit's
-  // notes field, so the two can never hold different text for one session.
+
+  _finishSaveInFlight = false;
+  _setSummarySaving(false);
+  _setSummarySaveStatus('');
+  if (finishResult.ok) _resetPRAnnouncements();
+
   const sumNotesEl = document.getElementById('summaryNotes');
   if (sumNotesEl) {
-    if (!appState.weeks[wk].notes) appState.weeks[wk].notes = {};
-    appState.weeks[wk].notes[selectedDay] = sumNotesEl.value;
     const cockpitNotesEl = document.getElementById('sessionNotesInput');
     if (cockpitNotesEl) cockpitNotesEl.value = sumNotesEl.value;
   }
-
   const gymRpeEl = document.getElementById('sessionGymRpeCockpit');
   const runRpeEl = document.getElementById('runInputRpeCockpit');
   if (gymRpeEl) gymRpeEl.value = appState.weeks[wk].gymRpe[selectedDay] || '';
   if (runRpeEl) runRpeEl.value = appState.weeks[wk].runs[selectedDay]?.rpe || '';
 
-  // Persist the confirmed session duration from the summary field (prefilled
-  // from the timer in openFinishSessionModal, editable by the user).
-  const sumDurEl = document.getElementById('summaryDuration');
-  if (sumDurEl) {
-    const normalized = _normalizeDuration(sumDurEl.value);
-    if (!appState.weeks[wk].gymStats) appState.weeks[wk].gymStats = {};
-    if (!appState.weeks[wk].gymStats[selectedDay]) {
-      appState.weeks[wk].gymStats[selectedDay] = { time: '', avgHR: '', maxHR: '', cals: '' };
-    }
-    appState.weeks[wk].gymStats[selectedDay].time = normalized;
-  }
-
-  try { updateExercisePRs(); } catch(e) { console.warn(e); }
-  // Safety net: a deliberately finished workout must carry its local calendar
-  // date so it can never sink into the undated bucket (excluded from calendar
-  // analytics + sorted to the bottom of history). Logging normally stamps this on
-  // the first completed set; this also covers completed sets that arrived via a
-  // sync/import that never ran the local stamp. Idempotent — never overwrites an
-  // existing date, so a workout logged on an earlier day keeps that day.
-  _ensureWorkoutDateStamp(appState, wk, selectedDay);
-  const finishResult = finishSession(appState.weeks[wk], selectedDay, completion);
-  if (finishResult.ok) _resetPRAnnouncements();
-  const oneOff = activeOneOffSession(appState);
-  if (oneOff?.key === wk) {
-    clearActiveOneOffSession(appState);
-  }
-  _saveState(true);
-  
   const sumModalEl = document.getElementById('summaryModal');
   if (sumModalEl) sumModalEl.classList.remove('active');
-  
+
   try {
     stopAndResetWorkoutTimer(workoutSessionKey(appState, wk, selectedDay));
     dismissRestTimer();
   } catch(e) { console.warn(e); }
-  
+
   if (_switchTab) _switchTab('home');
 
   // Finishing is a lifecycle choice, independent of perfect prescription
@@ -3068,6 +3230,7 @@ export function closeFinishSessionModal() {
   } else if (finishResult.alreadyFinished) {
     showToast('Workout already finished');
   }
+  return true;
 }
 
 // ==========================================
@@ -3140,7 +3303,7 @@ document.addEventListener('click', (e) => {
   else if (action === 'close-reset-modal') closeConfirmResetModal();
   else if (action === 'execute-reset') { _resetPRAnnouncements(); executeResetActiveDayMetrics(); }
   else if (action === 'open-finish-modal') openFinishSessionModal();
-  else if (action === 'close-finish-modal') closeFinishSessionModal();
+  else if (action === 'close-finish-modal') void closeFinishSessionModal();
   else if (action === 'cancel-finish-modal') cancelFinishSessionModal();
   else if (action === 'discard-finish-workout') discardFinishWorkout();
   else if (action === 'expand-run') document.getElementById('cockpitRunPanel')?.classList.remove('run-collapsed');

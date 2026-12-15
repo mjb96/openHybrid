@@ -180,6 +180,10 @@ leave no live/dynamic import, precache or compatibility/test dependency.
   `GpsSessionJournal.kt` own foreground/journal recovery, Health Connect worker
  /field contract read only, reminder scheduler/Notify bridge own OS capability.
   Non-Android fallbacks must remain safe. No bridge exposed on external hosts.
+  Workout continuity for guarded updates is a pure read guard in
+  `js/workout/lifecycle.js` over the existing session/draft/timer/rest/save
+  owners; the cockpit exposes its guard and verified flush to a later V15b
+  activation protocol without adding a second session or update control.
   Android `minSdk 26`, `targetSdk 36`; CI Gradle 8.13/JDK17; public versioning
   (`package.json` as the single pre-1.0 `MAJOR.MINOR.PATCH`/`-rc.N` source,
   checked mirrors in `js/constants.js`/`package-lock.json`/Android, release tag

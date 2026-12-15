@@ -195,7 +195,7 @@ function exerciseFocusHTML({ focus, safeLiftName }) {
   </div>`;
 }
 
-export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, weightUnit = 'kg', weightColumnLabel = 'Reps', focus, hasTechnique = false, progress = null }) {
+export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, positionLabel = '', weightUnit = 'kg', weightColumnLabel = 'Reps', focus, hasTechnique = false, progress = null }) {
   const foldedIntoFocus = diagnostic?.reasonInFocus === true;
   const stalledBadge = diagnostic.isStalled && !foldedIntoFocus ? `<span class="badge-stall-indicator">PROGRESS CHECK</span>` : '';
   const targetStyle  = diagnostic.isStalled && !foldedIntoFocus ? 'color: var(--color-amber); font-weight: 800;' : '';
@@ -241,6 +241,7 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
     <div class="drag-handle-grip">☰</div>
     <div class="cockpit-header-clickzone" data-action="toggle-accordion">
       <div class="header-text-block">
+        ${positionLabel ? `<span class="cockpit-ex-position">${escapeHtml(positionLabel)}</span>` : ''}
         <div class="title-badge-row" style="display:flex; align-items:center;">
           <span class="cockpit-ex-name">${displaySafeName}</span>
           ${stalledBadge}
