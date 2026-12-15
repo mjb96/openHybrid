@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workout logging and calculation accuracy — proposed Studio mockups</title>
+<link rel="stylesheet" href="mockups.css">
+</head>
+<body>
+<main class="gallery" aria-label="Proposed workout logger extensions">
+
+<!-- ============================================================ -->
+<!-- Active logger — dark, inline effort + discoverability        -->
+<!-- ============================================================ -->
+<div class="mock-wrap">
+  <div class="mock-caption"><strong>Proposed · Active logger — Studio dark.</strong> Existing header, rail, card and table preserved; adds a compact effort column (RIR), dynamic field labels, a quiet set-number affordance and a dismissible first-use hint. No weight hint is placed inside an input cell, so all input tops align.</div>
+  <section class="screen" data-theme="dark" id="table-dark" aria-label="Proposed active logger, Studio dark">
+    <div class="screen-inner">
+      <div class="topbar">
+        <div class="back-circle" aria-hidden="true">←</div>
+        <div class="stats-card">
+          <div class="stats-grid">
+            <div class="stat"><strong>800 kg</strong><small>Volume</small></div>
+            <div class="stat"><strong>1/3</strong><small>Sets</small></div>
+            <div class="stat"><strong>06:42</strong><small>Time</small></div>
+          </div>
+          <button type="button" class="finish-btn">Finish</button>
+        </div>
+      </div>
+      <div class="rail" aria-hidden="true">
+        <div class="rail-item is-active"><b>Bulgarian …</b>1/3</div>
+        <div class="rail-item"><b>Bench Pres…</b>0/4</div>
+        <div class="rail-item"><b>Row</b>0/3</div>
+        <div class="rail-item"><b>Overhead …</b>0/3</div>
+        <div class="rail-gear">⚙</div>
+      </div>
+      <div class="exercise-card">
+        <div class="exercise-head">
+          <div class="drag-grip" aria-hidden="true">☰</div>
+          <div class="ex-head-copy">
+            <div class="ex-kicker">Exercise 1 of 4</div>
+            <div class="ex-name">Bulgarian Split Squat</div>
+            <div class="ex-target">Target: 3 × 10/leg · 2 × 20 kg each</div>
+            <div class="ex-first">First time logging this — today sets your baseline.</div>
+          </div>
+          <div class="ex-head-status"><strong>1/3</strong>LOG</div>
+          <div class="ex-head-actions">
+            <button type="button" class="icon-sq" aria-label="Link superset">🔗</button>
+            <button type="button" class="icon-sq" aria-label="Exercise settings">⚙</button>
+          </div>
+        </div>
+        <div class="convention-line"><span><b>kg each</b> · <b>Reps/leg</b></span><span>40 kg/rep · 20 reps</span></div>
+        <div class="hint-strip" role="note">
+          <span>Tap a set number for settings. Swipe left on a set to reveal Delete.</span>
+          <button type="button" class="hint-dismiss">Got it</button>
+        </div>
+        <div class="set-table">
+          <div class="set-head" aria-hidden="true">
+            <span>Set</span><span>Prev</span><span>Kg each</span><span>Reps/leg</span><span>RIR</span><span>Done</span>
+          </div>
+          <div class="set-row is-complete">
+            <button type="button" class="set-button" aria-label="Set 1 options">S1<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn" aria-label="Last time: 20 kg each × 10 reps/leg">20×10</button>
+            <input class="field-input" aria-label="Weight for set 1, kg each" value="20" readonly>
+            <input class="field-input" aria-label="Reps per leg for set 1" value="10" readonly>
+            <button type="button" class="effort-btn is-rated" aria-label="Set 1 effort: 2 reps in reserve. Edit effort">2</button>
+            <div class="tick"><span class="tick-box is-checked" aria-hidden="true">✓</span></div>
+          </div>
+          <div class="set-row is-next">
+            <button type="button" class="set-button" aria-label="Set 2 options">S2<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn" aria-label="Last time: 20 kg each × 10 reps/leg">20×10</button>
+            <input class="field-input" aria-label="Weight for set 2, kg each" placeholder="20">
+            <input class="field-input" aria-label="Reps per leg for set 2" placeholder="10">
+            <button type="button" class="effort-btn is-unrated" aria-label="Set 2 effort: not rated. Rate effort">—</button>
+            <div class="tick"><span class="tick-box" aria-hidden="true">✓</span></div>
+          </div>
+          <div class="set-row">
+            <button type="button" class="set-button" aria-label="Set 3 options">S3<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn" aria-label="Last time: 20 kg each × 10 reps/leg">20×10</button>
+            <input class="field-input" aria-label="Weight for set 3, kg each" placeholder="20">
+            <input class="field-input" aria-label="Reps per leg for set 3" placeholder="10">
+            <button type="button" class="effort-btn is-unrated" aria-label="Set 3 effort: not rated. Rate effort">—</button>
+            <div class="tick"><span class="tick-box" aria-hidden="true">✓</span></div>
+          </div>
+        </div>
+        <div class="subline">Paired set 1: 20 kg each × 2 dumbbells = 40 kg/rep · 10 reps/leg = 20 reps · 800 kg external load.</div>
+        <div class="append-row">
+          <button type="button" class="btn-outline">+ Add set</button>
+          <div class="quiet-row"><span>Technique &amp; safety <b>›</b></span><span>+ Warm-up</span><span>Log all at target</span></div>
+        </div>
+      </div>
+    </div>
+    <nav class="bottom-nav" aria-hidden="true">
+      <span class="nav-item">⌂<span>Home</span></span>
+      <span class="nav-item is-active">▥<span>Train</span></span>
+      <span class="nav-item">▥<span>Progress</span></span>
+      <span class="nav-item">▤<span>Plans</span></span>
+    </nav>
+  </section>
+</div>
+
+<!-- ============================================================ -->
+<!-- Active logger — light                                        -->
+<!-- ============================================================ -->
+<div class="mock-wrap">
+  <div class="mock-caption"><strong>Proposed · Active logger — Light.</strong> Same geometry, Studio paper surface and typography. Effort values are labelled with text/ARIA names; colour is never the only meaning.</div>
+  <section class="screen" data-theme="light" id="table-light" aria-label="Proposed active logger, Light">
+    <div class="screen-inner">
+      <div class="topbar">
+        <div class="back-circle" aria-hidden="true">←</div>
+        <div class="stats-card">
+          <div class="stats-grid">
+            <div class="stat"><strong>800 kg</strong><small>Volume</small></div>
+            <div class="stat"><strong>1/3</strong><small>Sets</small></div>
+            <div class="stat"><strong>06:42</strong><small>Time</small></div>
+          </div>
+          <button type="button" class="finish-btn">Finish</button>
+        </div>
+      </div>
+      <div class="rail" aria-hidden="true">
+        <div class="rail-item is-active"><b>Bulgarian …</b>1/3</div>
+        <div class="rail-item"><b>Bench Pres…</b>0/4</div>
+        <div class="rail-item"><b>Row</b>0/3</div>
+        <div class="rail-item"><b>Overhead …</b>0/3</div>
+        <div class="rail-gear">⚙</div>
+      </div>
+      <div class="exercise-card">
+        <div class="exercise-head">
+          <div class="drag-grip" aria-hidden="true">☰</div>
+          <div class="ex-head-copy">
+            <div class="ex-kicker">Exercise 1 of 4</div>
+            <div class="ex-name">Bulgarian Split Squat</div>
+            <div class="ex-target">Target: 3 × 10/leg · 2 × 20 kg each</div>
+            <div class="ex-first">First time logging this — today sets your baseline.</div>
+          </div>
+          <div class="ex-head-status"><strong>1/3</strong>LOG</div>
+          <div class="ex-head-actions">
+            <button type="button" class="icon-sq" aria-label="Link superset">🔗</button>
+            <button type="button" class="icon-sq" aria-label="Exercise settings">⚙</button>
+          </div>
+        </div>
+        <div class="convention-line"><span><b>kg each</b> · <b>Reps/leg</b></span><span>40 kg/rep · 20 reps</span></div>
+        <div class="hint-strip" role="note">
+          <span>Tap a set number for settings. Swipe left on a set to reveal Delete.</span>
+          <button type="button" class="hint-dismiss">Got it</button>
+        </div>
+        <div class="set-table">
+          <div class="set-head" aria-hidden="true">
+            <span>Set</span><span>Prev</span><span>Kg each</span><span>Reps/leg</span><span>RIR</span><span>Done</span>
+          </div>
+          <div class="set-row is-complete">
+            <button type="button" class="set-button" aria-label="Set 1 options">S1<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn" aria-label="Last time: 20 kg each × 10 reps/leg">20×10</button>
+            <input class="field-input" aria-label="Weight for set 1, kg each" value="20" readonly>
+            <input class="field-input" aria-label="Reps per leg for set 1" value="10" readonly>
+            <button type="button" class="effort-btn is-rated" aria-label="Set 1 effort: 2 reps in reserve. Edit effort">2</button>
+            <div class="tick"><span class="tick-box is-checked" aria-hidden="true">✓</span></div>
+          </div>
+          <div class="set-row is-next">
+            <button type="button" class="set-button" aria-label="Set 2 options">S2<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn" aria-label="Last time: 20 kg each × 10 reps/leg">20×10</button>
+            <input class="field-input" aria-label="Weight for set 2, kg each" placeholder="20">
+            <input class="field-input" aria-label="Reps per leg for set 2" placeholder="10">
+            <button type="button" class="effort-btn is-unrated" aria-label="Set 2 effort: not rated. Rate effort">—</button>
+            <div class="tick"><span class="tick-box" aria-hidden="true">✓</span></div>
+          </div>
+          <div class="set-row">
+            <button type="button" class="set-button" aria-label="Set 3 options">S3<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn" aria-label="Last time: 20 kg each × 10 reps/leg">20×10</button>
+            <input class="field-input" aria-label="Weight for set 3, kg each" placeholder="20">
+            <input class="field-input" aria-label="Reps per leg for set 3" placeholder="10">
+            <button type="button" class="effort-btn is-unrated" aria-label="Set 3 effort: not rated. Rate effort">—</button>
+            <div class="tick"><span class="tick-box" aria-hidden="true">✓</span></div>
+          </div>
+        </div>
+        <div class="subline">Paired set 1: 20 kg each × 2 dumbbells = 40 kg/rep · 10 reps/leg = 20 reps · 800 kg external load.</div>
+        <div class="append-row">
+          <button type="button" class="btn-outline">+ Add set</button>
+          <div class="quiet-row"><span>Technique &amp; safety <b>›</b></span><span>+ Warm-up</span><span>Log all at target</span></div>
+        </div>
+      </div>
+    </div>
+    <nav class="bottom-nav" aria-hidden="true">
+      <span class="nav-item">⌂<span>Home</span></span>
+      <span class="nav-item is-active">▥<span>Train</span></span>
+      <span class="nav-item">▥<span>Progress</span></span>
+      <span class="nav-item">▤<span>Plans</span></span>
+    </nav>
+  </section>
+</div>
+
+<!-- ============================================================ -->
+<!-- Swipe reveal — dark                                          -->
+<!-- ============================================================ -->
+<div class="mock-wrap">
+  <div class="mock-caption"><strong>Proposed · Swipe-left reveal — Studio dark.</strong> Closed rows look exactly like today. A swipe translates the row up to 86 px; the red Delete action with trash icon sits underneath. Full swipe never deletes; an explicit tap on Delete is required. Only one row can be revealed.</div>
+  <section class="screen" data-theme="dark" id="swipe-dark" aria-label="Proposed swipe reveal, Studio dark">
+    <div class="screen-inner">
+      <div class="topbar">
+        <div class="back-circle" aria-hidden="true">←</div>
+        <div class="stats-card">
+          <div class="stats-grid">
+            <div class="stat"><strong>800 kg</strong><small>Volume</small></div>
+            <div class="stat"><strong>1/3</strong><small>Sets</small></div>
+            <div class="stat"><strong>06:42</strong><small>Time</small></div>
+          </div>
+          <button type="button" class="finish-btn">Finish</button>
+        </div>
+      </div>
+      <div class="rail" aria-hidden="true">
+        <div class="rail-item is-active"><b>Bulgarian …</b>1/3</div>
+        <div class="rail-item"><b>Bench Pres…</b>0/4</div>
+        <div class="rail-item"><b>Row</b>0/3</div>
+        <div class="rail-item"><b>Overhead …</b>0/3</div>
+        <div class="rail-gear">⚙</div>
+      </div>
+      <div class="exercise-card">
+        <div class="exercise-head">
+          <div class="drag-grip" aria-hidden="true">☰</div>
+          <div class="ex-head-copy">
+            <div class="ex-kicker">Exercise 1 of 4</div>
+            <div class="ex-name">Bulgarian Split Squat</div>
+            <div class="ex-target">Target: 3 × 10/leg · 2 × 20 kg each</div>
+            <div class="ex-first">First time logging this — today sets your baseline.</div>
+          </div>
+          <div class="ex-head-status"><strong>1/3</strong>LOG</div>
+          <div class="ex-head-actions">
+            <button type="button" class="icon-sq" aria-label="Link superset">🔗</button>
+            <button type="button" class="icon-sq" aria-label="Exercise settings">⚙</button>
+          </div>
+        </div>
+        <div class="convention-line"><span><b>kg each</b> · <b>Reps/leg</b></span><span>40 kg/rep · 20 reps</span></div>
+        <div class="set-table" style="padding-top:8px">
+          <div class="set-head" aria-hidden="true">
+            <span>Set</span><span>Prev</span><span>Kg each</span><span>Reps/leg</span><span>RIR</span><span>Done</span>
+          </div>
+          <div class="set-swipe">
+            <div class="set-row is-complete">
+              <button type="button" class="set-button" aria-label="Set 1 options">S1<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+              <button type="button" class="pill-btn" aria-label="Last time: 20 kg each × 10 reps/leg">20×10</button>
+              <input class="field-input" aria-label="Weight for set 1, kg each" value="20" readonly>
+              <input class="field-input" aria-label="Reps per leg for set 1" value="10" readonly>
+              <button type="button" class="effort-btn is-rated" aria-label="Set 1 effort: 2 reps in reserve. Edit effort">2</button>
+              <div class="tick"><span class="tick-box is-checked" aria-hidden="true">✓</span></div>
+            </div>
+          </div>
+          <div class="set-swipe is-revealed">
+            <button type="button" class="swipe-delete" aria-label="Delete set 2">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>
+              Delete
+            </button>
+            <div class="set-row is-next">
+              <button type="button" class="set-button" aria-label="Set 2 options">S2<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+              <button type="button" class="pill-btn" aria-label="Last time: 20 kg each × 10 reps/leg">20×10</button>
+              <input class="field-input" aria-label="Weight for set 2, kg each" placeholder="20">
+              <input class="field-input" aria-label="Reps per leg for set 2" placeholder="10">
+              <button type="button" class="effort-btn is-unrated" aria-label="Set 2 effort: not rated. Rate effort">—</button>
+              <div class="tick"><span class="tick-box" aria-hidden="true">✓</span></div>
+            </div>
+          </div>
+          <div class="set-row">
+            <button type="button" class="set-button" aria-label="Set 3 options">S3<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn" aria-label="Last time: 20 kg each × 10 reps/leg">20×10</button>
+            <input class="field-input" aria-label="Weight for set 3, kg each" placeholder="20">
+            <input class="field-input" aria-label="Reps per leg for set 3" placeholder="10">
+            <button type="button" class="effort-btn is-unrated" aria-label="Set 3 effort: not rated. Rate effort">—</button>
+            <div class="tick"><span class="tick-box" aria-hidden="true">✓</span></div>
+          </div>
+        </div>
+        <div class="set-table-note">Swipe right or tap elsewhere to dismiss. Only one row is open. Remove set remains in the set options sheet.</div>
+      </div>
+    </div>
+    <nav class="bottom-nav" aria-hidden="true">
+      <span class="nav-item">⌂<span>Home</span></span>
+      <span class="nav-item is-active">▥<span>Train</span></span>
+      <span class="nav-item">▥<span>Progress</span></span>
+      <span class="nav-item">▤<span>Plans</span></span>
+    </nav>
+  </section>
+</div>
+
+<!-- ============================================================ -->
+<!-- Swipe reveal — light                                         -->
+<!-- ============================================================ -->
+<div class="mock-wrap">
+  <div class="mock-caption"><strong>Proposed · Swipe-left reveal — Light.</strong> Delete uses the shared semantic danger fill and white ink; row/table alignment is unchanged apart from the gesture translation.</div>
+  <section class="screen" data-theme="light" id="swipe-light" aria-label="Proposed swipe reveal, Light">
+    <div class="screen-inner">
+      <div class="topbar">
+        <div class="back-circle" aria-hidden="true">←</div>
+        <div class="stats-card">
+          <div class="stats-grid">
+            <div class="stat"><strong>800 kg</strong><small>Volume</small></div>
+            <div class="stat"><strong>1/3</strong><small>Sets</small></div>
+            <div class="stat"><strong>06:42</strong><small>Time</small></div>
+          </div>
+          <button type="button" class="finish-btn">Finish</button>
+        </div>
+      </div>
+      <div class="rail" aria-hidden="true">
+        <div class="rail-item is-active"><b>Bulgarian …</b>1/3</div>
+        <div class="rail-item"><b>Bench Pres…</b>0/4</div>
+        <div class="rail-item"><b>Row</b>0/3</div>
+        <div class="rail-item"><b>Overhead …</b>0/3</div>
+        <div class="rail-gear">⚙</div>
+      </div>
+      <div class="exercise-card">
+        <div class="exercise-head">
+          <div class="drag-grip" aria-hidden="true">☰</div>
+          <div class="ex-head-copy">
+            <div class="ex-kicker">Exercise 1 of 4</div>
+            <div class="ex-name">Bulgarian Split Squat</div>
+            <div class="ex-target">Target: 3 × 10/leg · 2 × 20 kg each</div>
+            <div class="ex-first">First time logging this — today sets your baseline.</div>
+          </div>
+          <div class="ex-head-status"><strong>1/3</strong>LOG</div>
+          <div class="ex-head-actions">
+            <button type="button" class="icon-sq" aria-label="Link superset">🔗</button>
+            <button type="button" class="icon-sq" aria-label="Exercise settings">⚙</button>
+          </div>
+        </div>
+        <div class="convention-line"><span><b>kg each</b> · <b>Reps/leg</b></span><span>40 kg/rep · 20 reps</span></div>
+        <div class="set-table" style="padding-top:8px">
+          <div class="set-head" aria-hidden="true">
+            <span>Set</span><span>Prev</span><span>Kg each</span><span>Reps/leg</span><span>RIR</span><span>Done</span>
+          </div>
+          <div class="set-swipe">
+            <div class="set-row is-complete">
+              <button type="button" class="set-button" aria-label="Set 1 options">S1<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+              <button type="button" class="pill-btn" aria-label="Last time: 20 kg each × 10 reps/leg">20×10</button>
+              <input class="field-input" aria-label="Weight for set 1, kg each" value="20" readonly>
+              <input class="field-input" aria-label="Reps per leg for set 1" value="10" readonly>
+              <button type="button" class="effort-btn is-rated" aria-label="Set 1 effort: 2 reps in reserve. Edit effort">2</button>
+              <div class="tick"><span class="tick-box is-checked" aria-hidden="true">✓</span></div>
+            </div>
+          </div>
+          <div class="set-swipe is-revealed">
+            <button type="button" class="swipe-delete" aria-label="Delete set 2">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>
+              Delete
+            </button>
+            <div class="set-row is-next">
+              <button type="button" class="set-button" aria-label="Set 2 options">S2<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+              <button type="button" class="pill-btn" aria-label="Last time: 20 kg each × 10 reps/leg">20×10</button>
+              <input class="field-input" aria-label="Weight for set 2, kg each" placeholder="20">
+              <input class="field-input" aria-label="Reps per leg for set 2" placeholder="10">
+              <button type="button" class="effort-btn is-unrated" aria-label="Set 2 effort: not rated. Rate effort">—</button>
+              <div class="tick"><span class="tick-box" aria-hidden="true">✓</span></div>
+            </div>
+          </div>
+          <div class="set-row">
+            <button type="button" class="set-button" aria-label="Set 3 options">S3<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn" aria-label="Last time: 20 kg each × 10 reps/leg">20×10</button>
+            <input class="field-input" aria-label="Weight for set 3, kg each" placeholder="20">
+            <input class="field-input" aria-label="Reps per leg for set 3" placeholder="10">
+            <button type="button" class="effort-btn is-unrated" aria-label="Set 3 effort: not rated. Rate effort">—</button>
+            <div class="tick"><span class="tick-box" aria-hidden="true">✓</span></div>
+          </div>
+        </div>
+        <div class="set-table-note">Swipe right or tap elsewhere to dismiss. Only one row is open. Remove set remains in the set options sheet.</div>
+      </div>
+    </div>
+    <nav class="bottom-nav" aria-hidden="true">
+      <span class="nav-item">⌂<span>Home</span></span>
+      <span class="nav-item is-active">▥<span>Train</span></span>
+      <span class="nav-item">▥<span>Progress</span></span>
+      <span class="nav-item">▤<span>Plans</span></span>
+    </nav>
+  </section>
+</div>
+
+<!-- ============================================================ -->
+<!-- After delete — Undo bar                                      -->
+<!-- ============================================================ -->
+<div class="mock-wrap">
+  <div class="mock-caption"><strong>Proposed · After explicit Delete — Undo.</strong> The existing shared Undo bar is reused (no second mutation or toast owner). The original set, side data, order, plan count and metadata are restored exactly; persistence failures keep the original row.</div>
+  <section class="screen" data-theme="dark" id="after-delete-dark" aria-label="Proposed after delete with Undo, Studio dark">
+    <div class="screen-inner">
+      <div class="topbar">
+        <div class="back-circle" aria-hidden="true">←</div>
+        <div class="stats-card">
+          <div class="stats-grid">
+            <div class="stat"><strong>800 kg</strong><small>Volume</small></div>
+            <div class="stat"><strong>1/2</strong><small>Sets</small></div>
+            <div class="stat"><strong>06:42</strong><small>Time</small></div>
+          </div>
+          <button type="button" class="finish-btn">Finish</button>
+        </div>
+      </div>
+      <div class="exercise-card">
+        <div class="exercise-head">
+          <div class="drag-grip" aria-hidden="true">☰</div>
+          <div class="ex-head-copy">
+            <div class="ex-kicker">Exercise 1 of 4</div>
+            <div class="ex-name">Bulgarian Split Squat</div>
+            <div class="ex-target">Target: 3 × 10/leg · 2 × 20 kg each</div>
+          </div>
+          <div class="ex-head-status"><strong>1/2</strong>LOG</div>
+          <div class="ex-head-actions">
+            <button type="button" class="icon-sq">🔗</button><button type="button" class="icon-sq">⚙</button>
+          </div>
+        </div>
+        <div class="convention-line"><span><b>kg each</b> · <b>Reps/leg</b></span><span>40 kg/rep · 20 reps</span></div>
+        <div class="set-table" style="padding-top:8px">
+          <div class="set-head" aria-hidden="true"><span>Set</span><span>Prev</span><span>Kg each</span><span>Reps/leg</span><span>RIR</span><span>Done</span></div>
+          <div class="set-row is-complete">
+            <button type="button" class="set-button">S1<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn">20×10</button>
+            <input class="field-input" value="20" readonly aria-label="Weight for set 1">
+            <input class="field-input" value="10" readonly aria-label="Reps for set 1">
+            <button type="button" class="effort-btn is-rated" aria-label="Set 1 effort: 2">2</button>
+            <div class="tick"><span class="tick-box is-checked">✓</span></div>
+          </div>
+          <div class="set-row is-next">
+            <button type="button" class="set-button">S2<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn">20×10</button>
+            <input class="field-input" placeholder="20" aria-label="Weight for set 2">
+            <input class="field-input" placeholder="10" aria-label="Reps for set 2">
+            <button type="button" class="effort-btn is-unrated" aria-label="Unrated">—</button>
+            <div class="tick"><span class="tick-box">✓</span></div>
+          </div>
+        </div>
+        <div class="subline">A single removed set is gone from volume, PRs, completion progress and next-set context immediately; Undo restores it exactly.</div>
+      </div>
+    </div>
+    <div class="undo-bar" role="status"><span>Set removed</span><button type="button">Undo</button></div>
+    <nav class="bottom-nav" aria-hidden="true">
+      <span class="nav-item">⌂<span>Home</span></span>
+      <span class="nav-item is-active">▥<span>Train</span></span>
+      <span class="nav-item">▥<span>Progress</span></span>
+      <span class="nav-item">▤<span>Plans</span></span>
+    </nav>
+  </section>
+</div>
+
+<!-- ============================================================ -->
+<!-- Inline effort picker — dark                                  -->
+<!-- ============================================================ -->
+<div class="mock-wrap">
+  <div class="mock-caption"><strong>Proposed · Compact effort picker.</strong> Opened by tapping the RIR/RPE cell, the rest-dock rating action, or the secondary Effort row in set options. One scale owner; unrated is distinct from RIR 0; 4+ means four or more; a saved rating can be changed or cleared. Clear selection returns to the table with focus restored and the keyboard closed.</div>
+  <section class="screen" data-theme="dark" id="effort-picker-dark" aria-label="Proposed effort picker, Studio dark">
+    <div class="screen-inner" style="opacity:.7">
+      <div class="topbar">
+        <div class="back-circle">←</div>
+        <div class="stats-card">
+          <div class="stats-grid"><div class="stat"><strong>800 kg</strong><small>Volume</small></div><div class="stat"><strong>1/3</strong><small>Sets</small></div><div class="stat"><strong>06:42</strong><small>Time</small></div></div>
+          <button type="button" class="finish-btn">Finish</button>
+        </div>
+      </div>
+      <div class="exercise-card">
+        <div class="exercise-head"><div class="drag-grip">☰</div><div class="ex-head-copy"><div class="ex-kicker">Exercise 1 of 4</div><div class="ex-name">Bulgarian Split Squat</div></div></div>
+      </div>
+    </div>
+    <div class="sheet-scrim"></div>
+    <section class="sheet" role="dialog" aria-label="Effort for set 2">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head">
+        <div>
+          <h2 class="sheet-title">Reps left in set 2</h2>
+          <p class="sheet-sub">Bulgarian Split Squat · 20 kg each × 10 reps/leg</p>
+        </div>
+        <button type="button" class="sheet-close" aria-label="Close">✕</button>
+      </div>
+      <div class="summary-card"><b>RIR</b> — Reps in reserve after this set. <b>0</b> means no reps left; <b>4+</b> means four or more. Leaving it unrated is not a zero.</div>
+      <div class="effort-scale">
+        <button type="button" class="effort-option is-selected" aria-pressed="true">0</button>
+        <button type="button" class="effort-option">½</button>
+        <button type="button" class="effort-option">1</button>
+        <button type="button" class="effort-option">1½</button>
+        <button type="button" class="effort-option">2</button>
+        <button type="button" class="effort-option">2½</button>
+        <button type="button" class="effort-option">3</button>
+        <button type="button" class="effort-option">3½</button>
+        <button type="button" class="effort-option">4+</button>
+        <button type="button" class="effort-option">Failure</button>
+      </div>
+      <button type="button" class="effort-clear">Clear rating (leave unrated)</button>
+      <p class="picker-note">Failure is a separate set flag; selecting Failure never invents a numeric RIR. In RPE mode the same stored state is shown as RPE 10 … 6 (6 = 4+ RIR). Warm-up rows only offer effort when “Rate warm-up sets” is on.</p>
+    </section>
+  </section>
+</div>
+
+<!-- ============================================================ -->
+<!-- Set options — dark                                           -->
+<!-- ============================================================ -->
+<div class="mock-wrap">
+  <div class="mock-caption"><strong>Proposed · Set options, refined not replaced — Studio dark.</strong> Same bottom sheet and segmented controls. Sections state scope explicitly. Irrelevant controls are hidden (no plate calculator for dumbbells; no Failure inside the effort grid). Primary effort moves to the table; this sheet keeps a secondary Edit effort control. Rest is accurately labelled as remembered exercise rest.</div>
+  <section class="screen" data-theme="dark" data-size="extra" id="set-options-dark" aria-label="Proposed set options sheet, Studio dark">
+    <div class="screen-inner" style="opacity:.55;min-height:400px">
+      <div class="topbar">
+        <div class="back-circle">←</div>
+        <div class="stats-card"><div class="stats-grid"><div class="stat"><strong>800 kg</strong><small>Volume</small></div><div class="stat"><strong>1/3</strong><small>Sets</small></div></div><button type="button" class="finish-btn">Finish</button></div>
+      </div>
+    </div>
+    <div class="sheet-scrim"></div>
+    <section class="sheet" role="dialog" aria-label="Set 2 options">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head">
+        <div>
+          <h2 class="sheet-title">Set 2</h2>
+          <p class="sheet-sub">Bulgarian Split Squat · Paired</p>
+        </div>
+        <button type="button" class="sheet-close" aria-label="Close">✕</button>
+      </div>
+      <div class="summary-card"><b>20 kg each × 10 reps/leg</b> → 40 kg/rep · 20 total reps · <b>800 kg external load</b> per paired set. Bodyweight is not included in external-load tonnage.</div>
+
+      <div class="section-scope"><span class="section-label">This set</span><span class="scope-chip">Set 2 only</span></div>
+      <div class="field-label">Type</div>
+      <div class="seg seg-4">
+        <button type="button" class="is-active">Working</button>
+        <button type="button">Warm-up</button>
+        <button type="button">Drop</button>
+        <button type="button">AMRAP</button>
+      </div>
+      <div class="toggle-row"><span>To failure</span><span class="switch" role="switch" aria-checked="false"></span></div>
+
+      <div class="field-label">Weight entry</div>
+      <div class="seg">
+        <button type="button" class="is-active">Each · kg each</button>
+        <button type="button">Total · kg total</button>
+      </div>
+      <p class="helper">Entered 20 kg per dumbbell × 2 dumbbells = 40 kg moved per rep. Switching to Total accepts 40 kg for the same result.</p>
+
+      <div class="field-label">Reps mean</div>
+      <div class="seg">
+        <button type="button" class="is-active">Per side · Reps/leg</button>
+        <button type="button">Total reps</button>
+      </div>
+      <p class="helper">10 reps/leg = 20 total reps. Total reps accepts 20 for the same volume. Both conventions store the same canonical meaning.</p>
+
+      <div class="field-label">Sides</div>
+      <div class="seg">
+        <button type="button" class="is-active">Paired</button>
+        <button type="button">Independent L / R</button>
+      </div>
+      <p class="helper">Keep one compact row for equal sides. Independent L / R adds expandable side fields only for this set when reps, load or effort differ.</p>
+
+      <div class="field-label">Effort</div>
+      <div class="effort-row">
+        <span><b>RIR</b> <span class="effort-chip is-unrated">—</span></span>
+        <button type="button" class="sheet-btn">Edit effort</button>
+      </div>
+
+      <div class="small-actions">
+        <button type="button" class="sheet-btn">Add note</button>
+        <button type="button" class="sheet-btn">Add tempo</button>
+      </div>
+      <div class="small-actions three">
+        <button type="button" class="sheet-btn">Duplicate</button>
+        <button type="button" class="sheet-btn">Insert above</button>
+        <button type="button" class="sheet-btn">Insert below</button>
+      </div>
+      <button type="button" class="remove-set">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/></svg>
+        Remove set
+      </button>
+
+      <div class="remembered-box">
+        <div class="section-scope" style="margin-top:0"><span class="section-label">Exercise</span><span class="scope-chip">Remembered for new sets</span></div>
+        <div class="remembered-row"><span>Rest between sets</span><b>1:30 <i>›</i></b></div>
+        <div class="remembered-row"><span>Loading defaults</span><b>2 dumbbells · kg each · Reps/leg <i>›</i></b></div>
+        <div class="kv-list">
+          <div class="kv"><span>Scope</span><b>Future sets of this exercise only</b></div>
+          <div class="kv"><span>Recorded history</span><b>Never rewritten by preference changes</b></div>
+        </div>
+      </div>
+    </section>
+  </section>
+</div>
+
+<!-- ============================================================ -->
+<!-- Set options — light                                          -->
+<!-- ============================================================ -->
+<div class="mock-wrap">
+  <div class="mock-caption"><strong>Proposed · Set options, refined not replaced — Light.</strong> Same hierarchy and controls on Studio paper. The sheet is bounded by the visible viewport and scrolls; Remove set remains reachable at the end as the keyboard/screen-reader alternative to swipe-delete.</div>
+  <section class="screen" data-theme="light" data-size="extra" id="set-options-light" aria-label="Proposed set options sheet, Light">
+    <div class="screen-inner" style="opacity:.55;min-height:400px">
+      <div class="topbar">
+        <div class="back-circle">←</div>
+        <div class="stats-card"><div class="stats-grid"><div class="stat"><strong>800 kg</strong><small>Volume</small></div><div class="stat"><strong>1/3</strong><small>Sets</small></div></div><button type="button" class="finish-btn">Finish</button></div>
+      </div>
+    </div>
+    <div class="sheet-scrim"></div>
+    <section class="sheet" role="dialog" aria-label="Set 2 options">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head">
+        <div>
+          <h2 class="sheet-title">Set 2</h2>
+          <p class="sheet-sub">Bulgarian Split Squat · Paired</p>
+        </div>
+        <button type="button" class="sheet-close" aria-label="Close">✕</button>
+      </div>
+      <div class="summary-card"><b>20 kg each × 10 reps/leg</b> → 40 kg/rep · 20 total reps · <b>800 kg external load</b> per paired set. Bodyweight is not included in external-load tonnage.</div>
+      <div class="section-scope"><span class="section-label">This set</span><span class="scope-chip">Set 2 only</span></div>
+      <div class="field-label">Type</div>
+      <div class="seg seg-4">
+        <button type="button" class="is-active">Working</button>
+        <button type="button">Warm-up</button>
+        <button type="button">Drop</button>
+        <button type="button">AMRAP</button>
+      </div>
+      <div class="toggle-row"><span>To failure</span><span class="switch" role="switch" aria-checked="false"></span></div>
+      <div class="field-label">Weight entry</div>
+      <div class="seg"><button type="button" class="is-active">Each · kg each</button><button type="button">Total · kg total</button></div>
+      <p class="helper">20 kg per dumbbell × 2 = 40 kg per rep.</p>
+      <div class="field-label">Reps mean</div>
+      <div class="seg"><button type="button" class="is-active">Per side · Reps/leg</button><button type="button">Total reps</button></div>
+      <p class="helper">10 reps/leg = 20 total reps.</p>
+      <div class="field-label">Sides</div>
+      <div class="seg"><button type="button" class="is-active">Paired</button><button type="button">Independent L / R</button></div>
+      <div class="field-label">Effort</div>
+      <div class="effort-row"><span><b>RIR</b> <span class="effort-chip is-unrated">—</span></span><button type="button" class="sheet-btn">Edit effort</button></div>
+      <div class="small-actions"><button type="button" class="sheet-btn">Add note</button><button type="button" class="sheet-btn">Add tempo</button></div>
+      <div class="small-actions three"><button type="button" class="sheet-btn">Duplicate</button><button type="button" class="sheet-btn">Insert above</button><button type="button" class="sheet-btn">Insert below</button></div>
+      <button type="button" class="remove-set">Remove set</button>
+      <div class="remembered-box">
+        <div class="section-scope" style="margin-top:0"><span class="section-label">Exercise</span><span class="scope-chip">Remembered for new sets</span></div>
+        <div class="remembered-row"><span>Rest between sets</span><b>1:30 <i>›</i></b></div>
+        <div class="remembered-row"><span>Loading defaults</span><b>2 dumbbells · kg each · Reps/leg <i>›</i></b></div>
+      </div>
+    </section>
+  </section>
+</div>
+
+<!-- ============================================================ -->
+<!-- Independent sides — dark                                     -->
+<!-- ============================================================ -->
+<div class="mock-wrap">
+  <div class="mock-caption"><strong>Proposed · Independent L / R side logging — Studio dark.</strong> Default remains one row per paired set. Choosing independent sides expands only that set; L and R have their own load, reps, effort and completion. A completed side contributes its own work; an incomplete side contributes nothing and never invents effort or a PR.</div>
+  <section class="screen" data-theme="dark" data-size="tall" id="independent-dark" aria-label="Proposed independent side logging, Studio dark">
+    <div class="screen-inner">
+      <div class="topbar">
+        <div class="back-circle">←</div>
+        <div class="stats-card">
+          <div class="stats-grid"><div class="stat"><strong>1,200 kg</strong><small>Volume</small></div><div class="stat"><strong>1/3</strong><small>Sets</small></div><div class="stat"><strong>08:10</strong><small>Time</small></div></div>
+          <button type="button" class="finish-btn">Finish</button>
+        </div>
+      </div>
+      <div class="exercise-card">
+        <div class="exercise-head">
+          <div class="drag-grip">☰</div>
+          <div class="ex-head-copy">
+            <div class="ex-kicker">Exercise 1 of 4</div>
+            <div class="ex-name">Bulgarian Split Squat</div>
+            <div class="ex-target">Target: 3 × 10/leg · 2 × 20 kg each</div>
+          </div>
+          <div class="ex-head-status"><strong>1/3</strong>LOG</div>
+          <div class="ex-head-actions"><button type="button" class="icon-sq">🔗</button><button type="button" class="icon-sq">⚙</button></div>
+        </div>
+        <div class="convention-line"><span><b>kg each</b> · <b>Reps/leg</b></span><span>40 kg/rep · 20 reps</span></div>
+        <div class="set-table" style="padding-top:8px">
+          <div class="set-head" aria-hidden="true"><span>Set</span><span>Prev</span><span>Kg each</span><span>Reps/leg</span><span>RIR</span><span>Done</span></div>
+          <div class="set-row is-complete">
+            <button type="button" class="set-button">S1<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn">20×10</button>
+            <input class="field-input" value="20" readonly aria-label="Set 1 weight">
+            <input class="field-input" value="10" readonly aria-label="Set 1 reps per leg">
+            <button type="button" class="effort-btn is-rated" aria-label="Set 1 effort: 2">2</button>
+            <div class="tick"><span class="tick-box is-checked">✓</span></div>
+          </div>
+          <div class="independent-row">
+            <div class="set-row" style="border-bottom:0;padding-bottom:2px">
+              <button type="button" class="set-button" aria-label="Set 2 options">S2<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+              <button type="button" class="pill-btn" aria-label="Last time">20×10</button>
+              <div class="compact-summary"><span class="tag is-side">Independent L/R</span><span class="tag is-partial">1 of 2 sides done</span></div>
+            </div>
+            <div class="side-group">
+              <div class="side-summary"><span>L 20 kg each × 10 · R 20 kg each × 8</span><b>720 kg</b></div>
+              <div class="side-row">
+                <span class="side-letter">L</span>
+                <label class="side-field"><span>kg each</span><input class="side-input" value="20" aria-label="Left side weight, kg each"></label>
+                <label class="side-field"><span>reps</span><input class="side-input" value="10" aria-label="Left side reps"></label>
+                <button type="button" class="side-effort" aria-label="Left effort: 2 reps in reserve">2</button>
+                <div class="tick"><span class="tick-box is-checked">✓</span></div>
+              </div>
+              <div class="side-row">
+                <span class="side-letter">R</span>
+                <label class="side-field"><span>kg each</span><input class="side-input" value="20" aria-label="Right side weight, kg each"></label>
+                <label class="side-field"><span>reps</span><input class="side-input" value="8" aria-label="Right side reps"></label>
+                <button type="button" class="side-effort is-unrated" aria-label="Right effort: not rated">—</button>
+                <div class="tick"><span class="tick-box">✓</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="set-row">
+            <button type="button" class="set-button">S3<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn">20×10</button>
+            <input class="field-input" placeholder="20" aria-label="Set 3 weight">
+            <input class="field-input" placeholder="10" aria-label="Set 3 reps per leg">
+            <button type="button" class="effort-btn is-unrated" aria-label="Set 3 effort: not rated">—</button>
+            <div class="tick"><span class="tick-box">✓</span></div>
+          </div>
+        </div>
+        <div class="subline">Set 2: L 20 kg each × 10 = 400 kg; R 20 kg each × 8 = 320 kg; total 720 kg external load. Because R is not complete, only L contributes until R is completed. Collapsing restores the single-row summary.</div>
+        <div class="append-row"><button type="button" class="btn-outline">+ Add set</button><div class="quiet-row"><span>Technique &amp; safety <b>›</b></span><span>+ Warm-up</span><span>Log all at target</span></div></div>
+      </div>
+    </div>
+    <nav class="bottom-nav" aria-hidden="true">
+      <span class="nav-item">⌂<span>Home</span></span><span class="nav-item is-active">▥<span>Train</span></span><span class="nav-item">▥<span>Progress</span></span><span class="nav-item">▤<span>Plans</span></span>
+    </nav>
+  </section>
+</div>
+
+<!-- ============================================================ -->
+<!-- Workout logging settings — dark                              -->
+<!-- ============================================================ -->
+<div class="mock-wrap">
+  <div class="mock-caption"><strong>Proposed · Settings → Training → Workout logging — Studio dark.</strong> Added as a group inside the existing Workout settings page using the existing Studio settings rows and controls. Existing settings remain where they are; global logging defaults never rewrite recorded history.</div>
+  <section class="screen" data-theme="dark" id="settings-dark" aria-label="Proposed workout logging settings, Studio dark">
+    <div class="screen-inner">
+      <span class="settings-back">‹ Settings</span>
+      <h1 class="settings-title">Workout</h1>
+      <div class="settings-group">
+        <p class="settings-group-label">Workout logging</p>
+        <div class="settings-card">
+          <div class="setting-stack">
+            <div class="setting-copy"><strong>Effort tracking</strong><small>Show effort in every working set row. Stored ratings stay when you switch Off, RIR or RPE.</small></div>
+            <div class="settings-seg is-wide" role="group" aria-label="Effort tracking"><span>Off</span><span class="is-active">RIR</span><span>RPE</span></div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><strong>Rate warm-up sets</strong><small>Off keeps warm-up rows focused on load and reps.</small></div>
+            <div class="setting-control"><span class="switch" role="switch" aria-checked="false"></span></div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><strong>Complete set when rating effort</strong><small>Off keeps the tick as the only completion action. On uses the existing validation, tick and rest timer; editing a rating never restarts rest.</small></div>
+            <div class="setting-control"><span class="switch" role="switch" aria-checked="false"></span></div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><strong>Compact paired sets</strong><small>On keeps one row for unilateral sets. Switch an individual set to independent L / R when sides differ.</small></div>
+            <div class="setting-control"><span class="switch is-on" role="switch" aria-checked="true"></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="settings-group">
+        <p class="settings-group-label">Logging</p>
+        <div class="settings-card">
+          <div class="setting-row"><div class="setting-copy"><strong>Previous values</strong><small>Show last time beside each set.</small></div><div class="setting-control"><b style="font-size:12px;color:var(--text-2)">Any workout</b></div></div>
+          <div class="setting-row"><div class="setting-copy"><strong>Plate hints</strong><small>Keep compatible plate loading visible.</small></div><div class="setting-control"><span class="switch is-on" role="switch" aria-checked="true"></span></div></div>
+          <div class="setting-row"><div class="setting-copy"><strong>Live PR alerts</strong><small>Record badges still appear in history.</small></div><div class="setting-control"><span class="switch is-on" role="switch" aria-checked="true"></span></div></div>
+        </div>
+      </div>
+      <p class="settings-footnote">Existing Workout, Warm-up and Rest timer settings below stay unchanged. No workout history is recalculated when a preference changes.</p>
+    </div>
+  </section>
+</div>
+
+<!-- ============================================================ -->
+<!-- Workout logging settings — light                             -->
+<!-- ============================================================ -->
+<div class="mock-wrap">
+  <div class="mock-caption"><strong>Proposed · Settings → Training → Workout logging — Light.</strong> Same rows on Studio paper. 44 px segmented targets, 48 px switch hit areas and existing typography are retained.</div>
+  <section class="screen" data-theme="light" id="settings-light" aria-label="Proposed workout logging settings, Light">
+    <div class="screen-inner">
+      <span class="settings-back">‹ Settings</span>
+      <h1 class="settings-title">Workout</h1>
+      <div class="settings-group">
+        <p class="settings-group-label">Workout logging</p>
+        <div class="settings-card">
+          <div class="setting-stack">
+            <div class="setting-copy"><strong>Effort tracking</strong><small>Show effort in every working set row. Stored ratings stay when you switch Off, RIR or RPE.</small></div>
+            <div class="settings-seg is-wide" role="group" aria-label="Effort tracking"><span>Off</span><span class="is-active">RIR</span><span>RPE</span></div>
+          </div>
+          <div class="setting-row"><div class="setting-copy"><strong>Rate warm-up sets</strong><small>Off keeps warm-up rows focused on load and reps.</small></div><div class="setting-control"><span class="switch" role="switch" aria-checked="false"></span></div></div>
+          <div class="setting-row"><div class="setting-copy"><strong>Complete set when rating effort</strong><small>Off keeps the tick as the only completion action. On uses the existing validation, tick and rest timer; editing a rating never restarts rest.</small></div><div class="setting-control"><span class="switch" role="switch" aria-checked="false"></span></div></div>
+          <div class="setting-row"><div class="setting-copy"><strong>Compact paired sets</strong><small>On keeps one row for unilateral sets. Switch an individual set to independent L / R when sides differ.</small></div><div class="setting-control"><span class="switch is-on" role="switch" aria-checked="true"></span></div></div>
+        </div>
+      </div>
+      <div class="settings-group">
+        <p class="settings-group-label">Logging</p>
+        <div class="settings-card">
+          <div class="setting-row"><div class="setting-copy"><strong>Previous values</strong><small>Show last time beside each set.</small></div><div class="setting-control"><b style="font-size:12px;color:var(--text-2)">Any workout</b></div></div>
+          <div class="setting-row"><div class="setting-copy"><strong>Plate hints</strong><small>Keep compatible plate loading visible.</small></div><div class="setting-control"><span class="switch is-on" role="switch" aria-checked="true"></span></div></div>
+          <div class="setting-row"><div class="setting-copy"><strong>Live PR alerts</strong><small>Record badges still appear in history.</small></div><div class="setting-control"><span class="switch is-on" role="switch" aria-checked="true"></span></div></div>
+        </div>
+      </div>
+      <p class="settings-footnote">Existing Workout, Warm-up and Rest timer settings below stay unchanged. No workout history is recalculated when a preference changes.</p>
+    </div>
+  </section>
+</div>
+
+<!-- ============================================================ -->
+<!-- Bodyweight exercise — dark                                   -->
+<!-- ============================================================ -->
+<div class="mock-wrap">
+  <div class="mock-caption"><strong>Proposed · Bodyweight exercise — Studio dark.</strong> Reverse Crunch defaults to reps-only: the weight column is hidden, no 0 kg entry is required, validation requires reps only, and no bodyweight tonnage is added. The rest of the row, tick, set number and Studio geometry are unchanged. Plank opens as a duration field.</div>
+  <section class="screen" data-theme="dark" data-size="tall" id="bodyweight-dark" aria-label="Proposed bodyweight logging, Studio dark">
+    <div class="screen-inner">
+      <div class="topbar">
+        <div class="back-circle">←</div>
+        <div class="stats-card"><div class="stats-grid"><div class="stat"><strong>3 sets</strong><small>Working sets</small></div><div class="stat"><strong>1/2</strong><small>Exercises</small></div><div class="stat"><strong>04:12</strong><small>Time</small></div></div><button type="button" class="finish-btn">Finish</button></div>
+      </div>
+      <div class="exercise-card">
+        <div class="exercise-head">
+          <div class="drag-grip">☰</div>
+          <div class="ex-head-copy"><div class="ex-kicker">Exercise 1 of 2</div><div class="ex-name">Reverse Crunch</div><div class="ex-target">Target: 3 × 12 reps · bodyweight</div></div>
+          <div class="ex-head-status"><strong>1/3</strong>LOG</div>
+          <div class="ex-head-actions"><button type="button" class="icon-sq">🔗</button><button type="button" class="icon-sq">⚙</button></div>
+        </div>
+        <div class="convention-line"><span><b>Bodyweight</b> · <b>Reps only</b></span><span>Optional added resistance in settings</span></div>
+        <div class="set-table" style="padding-top:8px">
+          <div class="set-head" aria-hidden="true" style="grid-template-columns:44px 44px minmax(0,1fr) 44px 44px"><span>Set</span><span>Prev</span><span>Reps</span><span>RIR</span><span>Done</span></div>
+          <div class="set-row is-complete" style="grid-template-columns:44px 44px minmax(0,1fr) 44px 44px">
+            <button type="button" class="set-button">S1<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn">12</button>
+            <input class="field-input" value="12" readonly aria-label="Reps for set 1">
+            <button type="button" class="effort-btn is-rated" aria-label="Set 1 effort: 2">2</button>
+            <div class="tick"><span class="tick-box is-checked">✓</span></div>
+          </div>
+          <div class="set-row is-next" style="grid-template-columns:44px 44px minmax(0,1fr) 44px 44px">
+            <button type="button" class="set-button">S2<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn">12</button>
+            <input class="field-input" placeholder="12" aria-label="Reps for set 2">
+            <button type="button" class="effort-btn is-unrated" aria-label="Set 2 effort: not rated">—</button>
+            <div class="tick"><span class="tick-box">✓</span></div>
+          </div>
+          <div class="set-row" style="grid-template-columns:44px 44px minmax(0,1fr) 44px 44px">
+            <button type="button" class="set-button">S3<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn">12</button>
+            <input class="field-input" placeholder="12" aria-label="Reps for set 3">
+            <button type="button" class="effort-btn is-unrated" aria-label="Set 3 effort: not rated">—</button>
+            <div class="tick"><span class="tick-box">✓</span></div>
+          </div>
+        </div>
+        <div class="subline">No weight cell, no “Enter the weight” error, no 0 kg value in previous performance or history. External-load volume is 0; completing the set still earns its working-set credit.</div>
+        <div class="append-row"><button type="button" class="btn-outline">+ Add set</button><div class="quiet-row"><span>Technique &amp; safety <b>›</b></span><span>+ Warm-up</span><span>Log all at target</span></div></div>
+      </div>
+      <div class="exercise-card" style="margin-top:12px">
+        <div class="exercise-head" style="border-bottom:0;padding-bottom:12px">
+          <div class="drag-grip">☰</div>
+          <div class="ex-head-copy"><div class="ex-kicker">Exercise 2 of 2</div><div class="ex-name">Plank</div><div class="ex-target">Target: 3 × 0:45 · bodyweight hold</div></div>
+          <div class="ex-head-status"><strong>0/3</strong>LOG</div>
+          <div class="ex-head-actions"><button type="button" class="icon-sq">⚙</button></div>
+        </div>
+      </div>
+    </div>
+    <nav class="bottom-nav" aria-hidden="true"><span class="nav-item">⌂<span>Home</span></span><span class="nav-item is-active">▥<span>Train</span></span><span class="nav-item">▥<span>Progress</span></span><span class="nav-item">▤<span>Plans</span></span></nav>
+  </section>
+</div>
+
+<!-- ============================================================ -->
+<!-- Bodyweight exercise — light                                  -->
+<!-- ============================================================ -->
+<div class="mock-wrap">
+  <div class="mock-caption"><strong>Proposed · Bodyweight exercise — Light.</strong> Same responsive grid and Studio paper surface; Reps expands to fill the space while the tick remains the single largest row action.</div>
+  <section class="screen" data-theme="light" data-size="tall" id="bodyweight-light" aria-label="Proposed bodyweight logging, Light">
+    <div class="screen-inner">
+      <div class="topbar">
+        <div class="back-circle">←</div>
+        <div class="stats-card"><div class="stats-grid"><div class="stat"><strong>3 sets</strong><small>Working sets</small></div><div class="stat"><strong>1/2</strong><small>Exercises</small></div><div class="stat"><strong>04:12</strong><small>Time</small></div></div><button type="button" class="finish-btn">Finish</button></div>
+      </div>
+      <div class="exercise-card">
+        <div class="exercise-head">
+          <div class="drag-grip">☰</div>
+          <div class="ex-head-copy"><div class="ex-kicker">Exercise 1 of 2</div><div class="ex-name">Reverse Crunch</div><div class="ex-target">Target: 3 × 12 reps · bodyweight</div></div>
+          <div class="ex-head-status"><strong>1/3</strong>LOG</div>
+          <div class="ex-head-actions"><button type="button" class="icon-sq">🔗</button><button type="button" class="icon-sq">⚙</button></div>
+        </div>
+        <div class="convention-line"><span><b>Bodyweight</b> · <b>Reps only</b></span><span>Optional added resistance in settings</span></div>
+        <div class="set-table" style="padding-top:8px">
+          <div class="set-head" aria-hidden="true" style="grid-template-columns:44px 44px minmax(0,1fr) 44px 44px"><span>Set</span><span>Prev</span><span>Reps</span><span>RIR</span><span>Done</span></div>
+          <div class="set-row is-complete" style="grid-template-columns:44px 44px minmax(0,1fr) 44px 44px">
+            <button type="button" class="set-button">S1<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn">12</button>
+            <input class="field-input" value="12" readonly aria-label="Reps for set 1">
+            <button type="button" class="effort-btn is-rated" aria-label="Set 1 effort: 2">2</button>
+            <div class="tick"><span class="tick-box is-checked">✓</span></div>
+          </div>
+          <div class="set-row is-next" style="grid-template-columns:44px 44px minmax(0,1fr) 44px 44px">
+            <button type="button" class="set-button">S2<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn">12</button>
+            <input class="field-input" placeholder="12" aria-label="Reps for set 2">
+            <button type="button" class="effort-btn is-unrated" aria-label="Set 2 effort: not rated">—</button>
+            <div class="tick"><span class="tick-box">✓</span></div>
+          </div>
+          <div class="set-row" style="grid-template-columns:44px 44px minmax(0,1fr) 44px 44px">
+            <button type="button" class="set-button">S3<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button type="button" class="pill-btn">12</button>
+            <input class="field-input" placeholder="12" aria-label="Reps for set 3">
+            <button type="button" class="effort-btn is-unrated" aria-label="Set 3 effort: not rated">—</button>
+            <div class="tick"><span class="tick-box">✓</span></div>
+          </div>
+        </div>
+        <div class="subline">No weight cell, no “Enter the weight” error, no 0 kg value in previous performance or history. External-load volume is 0; completing the set still earns its working-set credit.</div>
+        <div class="append-row"><button type="button" class="btn-outline">+ Add set</button><div class="quiet-row"><span>Technique &amp; safety <b>›</b></span><span>+ Warm-up</span><span>Log all at target</span></div></div>
+      </div>
+    </div>
+    <nav class="bottom-nav" aria-hidden="true"><span class="nav-item">⌂<span>Home</span></span><span class="nav-item is-active">▥<span>Train</span></span><span class="nav-item">▥<span>Progress</span></span><span class="nav-item">▤<span>Plans</span></span></nav>
+  </section>
+</div>
+
+</main>
+</body>
+</html>

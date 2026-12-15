@@ -27,6 +27,19 @@ separate exact-head approval. The [session log](#23-session-log) links the
 corrections and staged runtime captures. Physical Android and owner-installed
 PWA acceptance remain open. V5a and V15 retain their existing dependencies. V3 Settings directory is delivered on main via [PR #521](https://github.com/mjb96/openHybrid/pull/521) (`a51e5be7`). Mandatory Sex selection is implemented on `opencode/mandatory-sex-selection` from `a51e5be7` for owner review (not merged).
 
+**Mandatory v1.0.0 milestone — Workout Logging and Calculation Accuracy
+(design proposed 15 December 2026).** [§27](#27-workout-logging-and-calculation-accuracy--mandatory-v100-milestone)
+and its [consolidated design/tracker](design/workout-logging-calculation/README.md)
+capture every recent owner logger requirement: unilateral/dumbbell load math,
+independent loading conventions, compact paired/optional independent sides,
+BSS alignment, inline RIR/RPE and logging settings, swipe-delete + Undo,
+set-number discoverability, set-options review, exercise preferences,
+bodyweight exercises without mandatory weight entry across the catalogue,
+accurate progression/volume/PRs/history, and portability compatibility. Status
+is **PROPOSED — design only** pending owner approval of the proposed
+layout/schema/PR sequence; no implementation PR or merge is authorised by the
+design package.
+
 **Direction changed 3 December 2026: experience-first.** Feature expansion pauses
 while the active strength workout is brought to the standard of the best
 dedicated gym trackers. UX0/UX1/UX2 are integrated. Following owner selection
@@ -2988,7 +3001,90 @@ OpenCode implements each separately under the existing owner approval and
 acceptance workflow. Shipped assets, data contracts and delivery statuses
 are unchanged by this handoff.
 
+## 27. Workout Logging and Calculation Accuracy — mandatory v1.0.0 milestone
+
+**Status: PROPOSED — DESIGN ONLY (15 December 2026).** Owner-requested
+mandatory `v1.0.0` requirement; implementation awaits approval of this
+specification and layout/sequence before the first code PR. The single
+requirement ledger, confirmed defects, current calculation/data-flow map,
+competitor review, canonical architecture, implementation sequence and
+version increments are in
+[docs/design/workout-logging-calculation/README.md](design/workout-logging-calculation/README.md).
+Supporting specifications:
+
+- [Set options, discoverability, swipe-delete, inline effort, logging settings and bodyweight table](design/workout-logging-calculation/set-options-and-swipe.md)
+- [Catalogue audit and proposed metadata](design/workout-logging-calculation/catalogue-audit.md)
+- [Historical compatibility, migration, portability and regression matrix](design/workout-logging-calculation/migration-and-regression.md)
+- [Production before evidence and proposed mockups](screenshots/workout-logging-calculation/README.md)
+
+**Owner requirements tracked (all PROPOSED, none silently deferred):**
+
+| ID | Requirement | Summary | Dependencies |
+| --- | --- | --- | --- |
+| WLC-01 | Unilateral/dumbbell load and rep calculations | Canonical BSS example 20 kg each × 10 reps/leg × 3 sets = 40 kg/rep, 20 total reps/set, 800 kg/set, 2400 kg total, 3 sets/leg; no bodyweight addition. | Canonical model |
+| WLC-02 | Independent conventions + exercise preferences | Implements moved/rep, per-implement vs combined weight entry, bilateral/unilateral/alternating, standard/per-side/total reps; contextual labels; editable per-exercise/custom prefs; no runtime name/muscle inference. | WLC-01 |
+| WLC-03 | Compact paired unilateral + optional independent L/R | One paired row default; expandable independent sides for unequal load/reps/effort or incomplete side; per-side effort/completion; partial contributions only completed work. | WLC-01, WLC-02, WLC-05 |
+| WLC-04 | BSS alignment fix | Root fix outside input cells for all `.set-per-side`/`.set-backoff-hint` rows; aligned at 320/390/412/desktop/200% Light + Studio dark; production before/after captures. | PR1 |
+| WLC-05 | Inline RIR/RPE + associated settings | Effort cell/picker; unrated ≠ 0; half steps + 4+; change/clear after completion; Off/RIR/RPE default RIR; rate warm-ups Off default; complete-on-rating Off default, existing validated completion/rest owner; shared state with options/rest dock. | WLC-01, C4 reconcile |
+| WLC-06 | Swipe-left reveal Delete + Undo | Red trash Delete right action; explicit tap only; swipe right/tap elsewhere dismiss; one row open; vertical scroll/inputs preserved; exact Undo; same removal/persistence/Undo owner as options; no scaffolding regeneration; persistence failure preserves original; context recalculated. | Existing set-plan/undo |
+| WLC-07 | Set-number discoverability + hint | Compact Studio button/chevron affordance retaining tap-for-options; one-time dismissible hint for tap settings/swipe Delete; compact alignment preserved. | WLC-06 |
+| WLC-08 | Set options review + rest audit | Retain types/failure/load/conventions/sides/rest/notes/plates applicable/duplicate/insert/remove/optional tempo; hide irrelevant; explicit scope; fix "Rest after this set" vs exercise-wide persistence/precedence; duplicate/insert uncompleted without RIR/PR/completion metadata. | WLC-02/05/10 |
+| WLC-09 | Exercise settings + catalogue metadata | Explicit load class/model/default shape metadata for core 157 + metadata-only 5,555 generated/override; custom editable; prefs validated/persisted, never historical rewrite. | WLC-01/10 |
+| WLC-10 | Bodyweight exercises without mandatory weight | Unweighted bodyweight reps-only default; timed bodyweight duration default; optional added resistance via existing set/exercise settings; distinguish bodyweight-only/weighted bodyweight/assisted bodyweight/external-load; never assume full body mass; accurate validation/progression/previous/muscle credits/volume/history; relevant table fields aligned. | WLC-01/09 |
+| WLC-11 | Accurate calculations across consumers | Canonical calculator for volume/e1RM/PR/records/progression/previous/analytics; per-side reps for eligible unilateral estimates; e1RM policy/suppression; no false cross-convention/legacy PRs; distinguish muscle sets from external tonnage; incomplete side no work/progression. | WLC-01/02/03/10 |
+| WLC-12 | Historical compatibility + explicit correction | No silent reinterpretation; legacy resolver exact; frozen calc snapshot stamped on new completed records; preference changes never alter history; legacy backup compatibility; schema migration; explicit safe correction with preview/Undo. | WLC-01 |
+| WLC-13 | Portability + future plan/AI compatibility | JSON/CSV/training-context/backups/routines preserve new fields/sides/conventions; explicit CSV side handling; coordinate structured prescriptions/RIR targets/full round trip with deferred 18.7 milestone. | WLC-01/02/03 |
+| WLC-14 | Consolidated tracking + evidence | Single ledger/status; report outstanding items after each PR; unit + Chromium + accessible/theme/contrast + preflight gates; physical Android acceptance separately recorded as NOT RUN until done. | Per PR |
+
+**Proposed bounded PR sequence (each separately approved/verified):**
+1. PR0 — this consolidated design/tracker package (docs/tooling only; no version bump).
+2. PR1 — BSS alignment root fix (`0.10.1` PATCH).
+3. PR2 — Swipe Delete + set-number discoverability + first-use hint + transactional removal/Undo hardening (`0.11.0` MINOR).
+4. PR3 — Canonical calculation core + catalogue metadata + historical safety/schema plan (`0.12.0` MINOR).
+5. PR4 — Bodyweight field model/table/validation/progression across catalogue (`0.13.0` MINOR).
+6. PR5 — Loading conventions + exercise preferences + paired unilateral display (`0.14.0` MINOR).
+7. PR6 — Inline RIR/RPE + Workout logging settings + rest-dock reconciliation (`0.15.0` MINOR).
+8. PR7 — Independent L/R side logging + per-side effort/completion (`0.16.0` MINOR).
+9. PR8 — Set options refinement + rest clarity/precedence + duplicate/insert/tempo (`0.17.0` MINOR).
+10. PR9 — Portability/backup/CSV/context/plan compatibility (`0.18.0` MINOR).
+
+**Current evidence in this package:** 14 confirmed defects with Node
+reproductions and production captures; 2,371 metadata-only bodyweight entries
+and 5,555 metadata-only unilateral=false entries audited; production geometry
+captured at 320/390/412/desktop/200% Light + Studio dark in
+`docs/screenshots/workout-logging-calculation/`; 13 proposed Studio mockups
+rendered and inspected; regression matrix and physical Android checklist
+recorded. **No shipped source, schema, version or production asset was changed.**
+
 ## 23. Session log
+
+- **2026-12-15 — Workout Logging and Calculation Accuracy milestone design package recorded (mandatory v1.0.0; PROPOSED, design only).**
+  - Consolidated every recent owner logger requirement into
+    [docs/design/workout-logging-calculation/README.md](design/workout-logging-calculation/README.md)
+    and companions (`set-options-and-swipe.md`, `catalogue-audit.md`,
+    `migration-and-regression.md`): canonical unilateral/bodyweight load model,
+    independent conventions, compact paired/optional independent sides, BSS
+    alignment, inline effort/settings, swipe Delete/Undo, set-number
+    discoverability, set options/rest audit, exercise prefs, catalogue-wide
+    bodyweight field adaptation, history/PR/volume/progression rules and
+    portability compatibility. Includes WLC-01–WLC-14 ledger with dependencies,
+    acceptance criteria, status all PROPOSED and 10-PR sequence (`0.10.1` PATCH,
+    `0.11.0`–`0.18.0` MINOR) awaiting owner approval; no implementation code,
+    schema, version, precache or production asset changed.
+  - Reproduced 14 defects (BSS volume 200 vs 800/2400, `5 per side` for 10/leg,
+    Goblet 400 vs 200, dumbbell each/total e1RM 26.67 vs 53.33 false PR,
+    bodyweight Reverse Crunch/0 kg and 2,371 metadata-only bodyweight entries,
+    all 5,555 metadata-only `unilateral:false`, rest precedence plan 180 vs
+    override 90/Off, portability drops). Captured actual production `0.10.0`
+    BSS misalignment at 320/390/412/desktop/200% Light + Studio dark with
+    `measurements.json` (390: reps input 17.5px above weight; 320/200%: 32.5px)
+    and current set-options sheet; rendered and inspected 13 proposed Studio
+    mockups preserving the current logger design plus a full regression matrix
+    and physical Android checklist.
+  - Status: design/tooling commit on `docs/workout-logging-calculation`, not
+    merged; no PR opened/pushed, no version bump, no tag/release/signed build.
+    Owner approval of this specification/layout/sequence is required before PR1;
+    physical Android and existing G5/APK1 gates remain NOT RUN.
 
 - **2026-12-15 — V8 Active workout cockpit implemented for owner review (targets 0.10.0).**
   - On `opencode/v8-active-workout-cockpit` from `main` `7a89cc7d`, the open exercise card leads with `Exercise N of M` (and superset position), the next incomplete set carries `aria-current="true"`, and the active header stats reflow at 320/200% without overlap or dropped labels. Existing set shape/warm-up/hold/carry/superset/effort/rest/keyboard/receipt owners are unchanged; no schema or new store.
