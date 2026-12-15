@@ -100,6 +100,7 @@ import { saveMapToDB } from './db.js';
 import { initGarminRunImport, initGarminGymImport } from './garmin.js';
 import { initRunLogger, openRunLogger, closeRunLogger, saveManualRun } from './run-logger.js';
 import { initOnboarding, shouldShowOnboarding, startOnboarding, handleOnboardingAction } from './onboarding.js';
+import { initSexGate, syncSexGate, handleSexGateAction } from './profile/sex-gate.js';
 import {
   initSettings, openSettings, closeSettings, backToSettings, backSettingsRoute, hasSettingsDeepLink, initializeSettingsDeepLink,
   saveName, saveBodyWeight, setWeightUnit,
@@ -2012,6 +2013,11 @@ document.addEventListener('click', (e) => {
   const action = target.getAttribute('data-action');
   const progId = target.getAttribute('data-program-id');
 
+  // While the mandatory Sex profile gate is open, no other control in the app
+  // can act — even via scripted/direct navigation attempts.
+  if (document.getElementById('sexGate')?.classList.contains('active')
+      && action !== 'sex-gate-choice' && action !== 'sex-gate-save') return;
+
   if (handleActivityAction(action, target)) return;
 
   // The visible Progress Back uses the same entry as browser and native Back.
@@ -2326,8 +2332,13 @@ document.addEventListener('click', (e) => {
   else if (action === 'set-fasting-default')  setFastingDefault(parseInt(target.getAttribute('data-hours'), 10));
 
   // Onboarding
-  else if (['ob-start-new','ob-back-recovery','ob-import-backup','ob-next','ob-back','ob-goal','ob-level','ob-frequency','ob-recovery','ob-equipment','ob-program','ob-unit','ob-dist-unit','ob-finish','ob-notif-enable','ob-notif-skip'].includes(action)) {
+  else if (['ob-start-new','ob-back-recovery','ob-import-backup','ob-next','ob-back','ob-goal','ob-level','ob-frequency','ob-recovery','ob-equipment','ob-program','ob-unit','ob-dist-unit','ob-finish','ob-notif-enable','ob-notif-skip','ob-sex'].includes(action)) {
     handleOnboardingAction(action, target);
+  }
+
+  // Mandatory Sex prompt for existing/legacy profiles
+  else if (action === 'sex-gate-choice' || action === 'sex-gate-save') {
+    handleSexGateAction(action, target);
   }
 
   // Quick-start sheet — start another workout, run, walk or fast from Train.
@@ -2685,6 +2696,8 @@ initWorkout(getState, getSelectedDay, getDays, saveState, switchGlobalAppTab, sc
 initSettings(getState);
 initRunLogger(getState);
 initOnboarding(getState);
+initSexGate(getState);
+document.addEventListener('profile:sex-selected', () => { try { hydrateCurrentView(); } catch { /* surface refreshes on next navigation */ } });
 initProgramLibrary(appState);
 initAthleteProfile(getState, getDays, saveState);
 initActivities(getState, saveState);
@@ -2993,6 +3006,8 @@ if (typeof window !== 'undefined') {
 
     // Shared dialog/sheet stack owns modal dismissal, focus restoration and
     // semantics. This also covers surfaces whose visual class is not `.active`.
+    // A non-dismissible modal (mandatory Sex gate/onboarding) returns true and
+    // keeps focus, so Android Back cannot bypass it.
     if (requestCloseTopModal()) return 'handled';
 
     // 0) Full-screen history/detail and session recap sit above everything.
@@ -3099,16 +3114,25 @@ async function bootstrapApp() {
     // unavailable document provider can never block app startup.
     void checkDailyAutomaticBackup();
 
+    // Decide the profile entry state before opening any direct route: a fresh
+    // install must see the required onboarding (including Sex) even when the
+    // launch URL names a Settings page, and an existing profile still resolves
+    // Sex through the mandatory gate.
+    const showOnboarding = shouldShowOnboarding();
     const currentTab = getActiveProgramIssue(appState) ? 'program' : (activeTab || 'home');
     const currentDay = selectedDay || 'mon';
 
     verifyWeekStorageSchema(appState.currentWeek);
     setCockpitActiveDay(currentDay);
-    switchGlobalAppTab(currentTab, { deferHydration: bootingIntoSettings });
+    switchGlobalAppTab(currentTab, { deferHydration: bootingIntoSettings && !showOnboarding });
     if (bootingIntoSettings) {
-      // Paint a directly loaded Settings route before the first Home render
-      // can open a milestone. The normal Home lifecycle starts on return.
-      initializeSettingsDeepLink(hydrateCurrentView);
+      if (showOnboarding) {
+        history.replaceState(history.state, '', `${location.pathname}${location.search}`);
+      } else {
+        // Paint a directly loaded Settings route before the first Home render
+        // can open a milestone. The normal Home lifecycle starts on return.
+        initializeSettingsDeepLink(hydrateCurrentView);
+      }
       bootingIntoSettings = false;
     }
     checkActiveTimerOnLoad(activeWorkoutTimerKey());
@@ -3122,7 +3146,8 @@ async function bootstrapApp() {
     applyModuleVisibility(appState);
     checkForAutomaticWeekAdvance();
     initNotifications(() => appState);
-    if (shouldShowOnboarding()) setTimeout(() => startOnboarding(), 300);
+    if (showOnboarding) setTimeout(() => startOnboarding(), 300);
+    else syncSexGate();
 
   } catch (fatalLifecycleError) {
     console.error("Critical layout generation block runtime defense:", fatalLifecycleError);

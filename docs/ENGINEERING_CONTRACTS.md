@@ -203,7 +203,26 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   row/control focus and scroll; Home's scroll position is restored on close.
   The Home sliders button remains **Customize Home**, not Settings. Profile is
   reached only from its single category entry; it is editable (name, weigh-in,
-  height/DOB/sex, goals) and schema v17 seeds those optional fields null.
+  height/DOB/Sex, goals) and schema v17 seeds those optional fields null.
+- Mandatory Sex selection (schema v19, `js/profile/sex.js`): **Sex** is a
+  required profile field with exactly two selectable/canonical stored values,
+  `male` and `female` (options **Male** and **Female**; no Other, Prefer not to
+  say, Skip or bypass). New profiles must explicitly choose in onboarding step
+  1 before continuing; existing/legacy/missing/invalid values are normalized by
+  v18→v19 and boot/import sanitization to temporary unresolved `null` and get
+  the non-dismissible Studio prompt (`#sexGate`, `data-modal-root`
+  `data-modal-dismissible="false"`) before the app is usable; existing valid
+  profiles are not prompted. Profile can change between Male and Female through
+  the validated settings store but can never clear or reset Sex. Never
+  auto-assign a value. Browser Back, Android Back, Escape, direct hash routes
+  and reloads cannot bypass the onboarding/gate; `js/profile/sex-gate.js` owns
+  the prompt and `js/onboarding.js` the required step. Legacy backups remain
+  importable: `sanitizeImportedStateDetailed` normalizes sex to canonical/null,
+  Merge preserves a valid local choice or fills unresolved from a valid import
+  (never imports legacy/invalid values), Replace with unresolved lands on the
+  prompt before continuing, and exports store canonical values. Keep every
+  sex-dependent calculation on the validated canonical value; no calculation
+  currently fabricates one from a missing value.
   The landing renders the approved six-category directory (`js/settings/render.js`
   + `categories.js`), one local search and one quiet `Your data` panel using
   `describeLastBackup`; each category lists its leaves through shared
@@ -437,8 +456,9 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   legacy arm/thigh import, old six-site files still work, rows for the same date
   merge site by site, implausible readings are skipped, and an existing date is
   never overwritten. Body fat is an ENTERED reading (scale,
-  calipers, DEXA), never estimated — there is no height/sex/age in state, so a
-  formula would fabricate data. It is an additive `bodyFat` percentage on the
+  calipers, DEXA), never estimated — Profile holds height/DOB/Sex, but no
+  body-fat estimation formula is used, so a derived estimate would fabricate
+  data. It is an additive `bodyFat` percentage on the
   same records (2–70, one decimal, `bodyFatPercent`), deliberately NOT a
   `MEASUREMENT_SITES` entry (that set is cm-validated) and never changed by the
   cm/in toggle; `bodyFatTrend` reports percentage-point deltas and the card
@@ -1309,7 +1329,13 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   map, a lift whose sets are not a list, a set that is not an object, a
   `runSessions` day that is not a list, a notes/gymStats/liftMeta map written as
   a string, a program with no days, a routine/folder/program collection written
-  as an object, an undated weigh-in or measurement, `settings` as an array. Each
+  as an object, an undated weigh-in or measurement, `settings` as an array.
+  Legacy Sex (`other`, `prefer_not_to_say`) or missing/invalid `settings.sex`
+  is normalized to unresolved `null` by import sanitization and migration v19;
+  it does not refuse the backup, and the mandatory prompt resolves it before
+  the app is usable. Merge preserves a valid local Sex or fills an unresolved
+  local profile from a valid imported choice, and never imports a legacy or
+  invalid value. Each
   drop is counted as `failed`, listed in the error log, and the rest of the file
   imports — an athlete's only backup must not be refused because one row
   predates today's writer. An EMPTY `weeks` map is a valid state (a fresh

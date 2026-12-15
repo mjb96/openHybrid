@@ -39,7 +39,7 @@ const program = {
 const state = {
   schemaVersion: 5, currentWeek: '1', activeProgramId: program.id, activeActivationId: 'act_modules', weekStartedAt: todayISO,
   activations: [{ id: 'act_modules', programId: program.id, startWeek: 1, status: 'active', startedAt: todayISO }],
-  settings: { name: 'Browser', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym' },
+  settings: { sex: 'male', name: 'Browser', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym' },
   customPrograms: [program],
   weeks: { '1': {
     activationId: 'act_modules', programId: program.id,

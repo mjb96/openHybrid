@@ -11,6 +11,7 @@ import { applyActiveEquipment } from './equipment-profiles.js';
 import { todayKey } from './dates.js';
 import { completeRecoveryGate } from './state/recovery-gate.js';
 import { toCanonicalWeight } from './metrics/weight-unit.js';
+import { isCanonicalSex, normalizeSex } from './profile/sex.js';
 
 let _getState;
 
@@ -44,6 +45,9 @@ export function shouldShowOnboarding() {
 export function startOnboarding() {
   const overlay = document.getElementById('onboardingOverlay');
   if (!overlay) return;
+  _selectedSex = null;
+  _syncSexUI();
+  _setSexError('');
   _showRecoveryGateway();
   _showStep(1);
   overlay.classList.add('active');
@@ -91,6 +95,26 @@ let _equipmentTier   = 'gym';
 let _weeklyFrequency = 'some';   // low | some | high | daily
 let _recoveryFeel    = 'ok';     // low | ok | fresh
 let _sessionMinutes  = 45;       // typical session length
+// Mandatory and deliberately without a default: the athlete must explicitly
+// choose Male or Female before the profile can be completed.
+let _selectedSex     = null;     // male | female | null
+
+function _syncSexUI() {
+  document.querySelectorAll('[data-action="ob-sex"]').forEach((button) => {
+    const selected = isCanonicalSex(_selectedSex) && button.dataset.sex === _selectedSex;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+  });
+}
+
+function _setSexError(message) {
+  const error = document.getElementById('obSexError');
+  if (!error) return;
+  error.textContent = message || '';
+  error.hidden = !message;
+  const field = document.getElementById('obSexChoices');
+  if (field) field.classList.toggle('is-invalid', !!message);
+}
 
 function _showStep(n) {
   document.querySelectorAll('.ob-step').forEach((el, i) => {
@@ -154,11 +178,23 @@ export function handleOnboardingAction(action, target) {
     document.querySelector('[data-action="ob-start-new"]')?.focus();
   } else if (action === 'ob-import-backup') {
     document.getElementById('onboardingImportFile')?.click();
+  } else if (action === 'ob-sex') {
+    const sex = normalizeSex(target.dataset.sex);
+    if (!sex) return;
+    _selectedSex = sex;
+    _syncSexUI();
+    _setSexError('');
   } else if (action === 'ob-next') {
     const toStep = parseInt(target.dataset.to, 10);
     if (toStep === 2) {
       const name = document.getElementById('obName')?.value?.trim();
       if (!name) { document.getElementById('obName')?.focus(); return; }
+      if (!isCanonicalSex(_selectedSex)) {
+        _setSexError('Choose Male or Female to continue.');
+        document.querySelector('[data-action="ob-sex"]')?.focus();
+        return;
+      }
+      _setSexError('');
     }
     // Entering the program picker: re-rank now that level + equipment are known.
     if (toStep === 4) _renderProgramList();
@@ -227,8 +263,16 @@ function _finish() {
   const appState = _getState();
   if (!appState.settings) appState.settings = {};
 
+  if (!isCanonicalSex(_selectedSex)) {
+    _showStep(1);
+    _setSexError('Choose Male or Female to continue.');
+    document.querySelector('[data-action="ob-sex"]')?.focus();
+    return;
+  }
+
   const name = document.getElementById('obName')?.value?.trim();
   if (name) appState.settings.name = name;
+  appState.settings.sex = _selectedSex;
 
   appState.activeProgramId              = _selectedProgram;
   // Boot seeded week 1 under the DEFAULT program before the user picked one. Begin
@@ -255,6 +299,12 @@ function _finish() {
   appState.settings.sessionMinutes      = _sessionMinutes;
   appState.settings.recoveryFeel        = _recoveryFeel;
   appState.settings.onboardingComplete  = true;
+  if (!isCanonicalSex(appState.settings.sex)) {
+    appState.settings.onboardingComplete = false;
+    _showStep(1);
+    _setSexError('Choose Male or Female to continue.');
+    return;
+  }
   document.documentElement.dataset.theme = appState.settings.theme || 'dark';
 
   // Persist the provisional pillars so Home shows the SAME starting Score the

@@ -25,6 +25,7 @@ import {
 import { isGroupId } from '../workout/superset.js';
 import { isUnsafeRecordKey, safeExternalHttpUrl } from '../util.js';
 import { sanitizeExerciseName } from '../exercises/catalog.js';
+import { normalizeSex } from '../profile/sex.js';
 
 // A whole-file guard: a backup is read into memory as one string, so the limit
 // is a memory contract, not a product tier. 60 MB covers a heavy athlete's
@@ -112,6 +113,11 @@ export function sanitizeImportedStateDetailed(state) {
       }
       s.favouriteExercises = favourites;
     }
+    // Sex is a required profile value. Legacy backups remain importable, but
+    // `other` / `prefer_not_to_say` / missing / invalid values become unresolved
+    // null here so the mandatory prompt resolves them before the app is usable.
+    // A current-schema backup cannot bypass that by stamping a legacy value.
+    if ('sex' in s || Object.keys(s).length > 0) s.sex = normalizeSex(s.sex);
     out.settings = s;
   }
   // Progress-photo METADATA only (the bytes live in IndexedDB and are never in

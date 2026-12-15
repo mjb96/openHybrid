@@ -65,7 +65,7 @@ function seededState(theme = 'dark', withRuns = true) {
   const base = {
     currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
     settings: {
-      weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', theme,
+      sex: 'male', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', theme,
       autoAdvanceWeek: false, name: 'Browser Athlete',
     },
     weeks: {

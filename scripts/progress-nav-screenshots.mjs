@@ -51,7 +51,7 @@ const set = (w, r) => ({ c: true, w: String(w), r: String(r) });
 function fixture(theme = 'dark') {
   return {
     schemaVersion: 5, currentWeek: '2', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-    settings: { name: 'Progress Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'Progress Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     bodyWeightLog: [{ date: addDays(MON, -20), weight: 80 }, { date: addDays(MON, -2), weight: 78.4 }],
     bodyMeasurements: [{ date: addDays(MON, -2), waist: 82, chest: 104 }],
     weeks: {

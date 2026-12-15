@@ -99,7 +99,7 @@ function stateFor({ weightUnit = 'kg', bodyWeightLog = [], wellnessLog = [] } = 
     currentWeek: '1',
     activeProgramId: 'hybrid_engine',
     activeActivationId: 'act_c2',
-    settings: {
+    settings: { sex: 'male',
       name: 'C2', theme: 'light', weightUnit, distanceUnit: 'km', weekStartDay: 'mon',
       onboardingComplete: true, targetWeight: 80,
       modules: { running: true, fasting: true, health: true, recovery: true },

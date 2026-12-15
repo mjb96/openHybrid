@@ -34,7 +34,7 @@ try {
       currentWeek: '1',
       activeProgramId: 'hybrid_engine',
       onboardingComplete: true,
-      settings: { name: 'Keyboard Athlete', weightUnit: 'kg', distanceUnit: 'km' },
+      settings: { sex: 'male', name: 'Keyboard Athlete', weightUnit: 'kg', distanceUnit: 'km' },
       weeks: {},
     }));
   });
@@ -209,6 +209,14 @@ try {
   check(await onboarding.locator('#obName').evaluate((el) => document.activeElement === el), 'new-profile setup did not focus the name field');
   await onboarding.fill('#obName', 'Home Athlete');
   await onboarding.click('#ob-step-1 [data-action="ob-next"]');
+  check(await onboarding.locator('#ob-step-1').evaluate((el) => el.classList.contains('ob-step-active')),
+    'new-profile setup advanced without choosing Sex');
+  check(await onboarding.locator('#obSexError').isVisible(), 'missing Sex choice did not explain why setup cannot continue');
+  await onboarding.click('[data-action="ob-sex"][data-sex="female"]');
+  check(await onboarding.locator('[data-action="ob-sex"][data-sex="female"]').getAttribute('aria-pressed') === 'true',
+    'Sex selection did not show its chosen state');
+  await onboarding.click('#ob-step-1 [data-action="ob-next"]');
+  await onboarding.waitForSelector('#ob-step-2.ob-step-active');
   await onboarding.click('[data-action="ob-goal"][data-goal="strength"]');
   await onboarding.waitForSelector('#ob-step-3.ob-step-active');
   await onboarding.click('[data-action="ob-level"][data-level="beginner"]');
@@ -223,6 +231,7 @@ try {
   await onboarding.click('[data-action="ob-notif-skip"]');
   await onboarding.waitForFunction(() => !document.getElementById('onboardingOverlay')?.classList.contains('active'));
   const saved = await onboarding.evaluate(() => JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').settings || {});
+  check(saved.sex === 'female', `onboarding Sex did not persist canonically: ${saved.sex}`);
   check(saved.fitnessGoal === 'strength', `onboarding goal did not persist: ${saved.fitnessGoal}`);
   check(saved.fitnessLevel === 'beginner', `onboarding level did not persist: ${saved.fitnessLevel}`);
   check(saved.equipmentTier === 'home', `onboarding equipment tier did not persist: ${saved.equipmentTier}`);
@@ -254,16 +263,33 @@ try {
   // The restore now goes through the import sheet: preview, then Merge (the
   // empty device adopts the file), then the outcome.
   await restorePage.waitForSelector('#importSheet.active');
+  const importAboveOnboarding = await restorePage.evaluate(() => {
+    const panel = document.querySelector('#importSheet .imp__panel');
+    const rect = panel?.getBoundingClientRect();
+    const hit = rect ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + 12) : null;
+    return { inside: !!hit?.closest('#importSheet'), tag: hit?.tagName || '', cls: hit?.className || '' };
+  });
+  check(importAboveOnboarding.inside, `welcome restore sheet is visually above onboarding (${JSON.stringify(importAboveOnboarding)})`);
   await restorePage.click('#importSheetPrimary');
   await restorePage.waitForSelector('#importResultSummary');
   await restorePage.click('#importReloadBtn');
   await restorePage.waitForFunction(() => {
     const savedState = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
     return savedState.settings?.name === 'Recovered Athlete'
-      && !document.getElementById('onboardingOverlay')?.classList.contains('active');
+      && !document.getElementById('onboardingOverlay')?.classList.contains('active')
+      && document.getElementById('sexGate')?.classList.contains('active');
   }, null, { timeout: 10000 });
+  check(await restorePage.locator('#sexGate').isVisible(), 'legacy backup without Sex did not show the mandatory prompt');
+  check(await restorePage.locator('#sexGateContinue').isDisabled(), 'mandatory Sex prompt enabled Continue without a choice');
+  await restorePage.keyboard.press('Escape');
+  check(await restorePage.locator('#sexGate').evaluate((el) => el.classList.contains('active')),
+    'mandatory Sex prompt was dismissed by Escape');
+  await restorePage.click('#sexGate [data-action="sex-gate-choice"][data-sex="male"]');
+  await restorePage.click('#sexGateContinue');
+  await restorePage.waitForFunction(() => !document.getElementById('sexGate')?.classList.contains('active'));
   const restored = await restorePage.evaluate(() => JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}'));
   check(restored.settings?.name === 'Recovered Athlete', 'welcome JSON restore did not preserve the profile');
+  check(restored.settings?.sex === 'male', `mandatory Sex choice did not persist canonically: ${restored.settings?.sex}`);
   check(restored.weeks?.['1']?.lifts?.mon?.['Bench Press']?.[0]?.w === '80', 'welcome JSON restore did not preserve training history');
   await restoreContext.close();
 } catch (error) {

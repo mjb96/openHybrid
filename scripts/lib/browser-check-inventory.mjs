@@ -120,6 +120,9 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/weight-unit-browser-check.mjs', seconds: 16.4 },
   { script: 'scripts/import-browser-check.mjs', seconds: 10.4 },
   { script: 'scripts/backup-import-browser-check.mjs', seconds: 47.3 },
+  // Mandatory Sex: onboarding, existing/legacy profiles, blocking Back/direct/
+  // restart/offline, Profile edit-only, import compatibility, themes and reflow.
+  { script: 'scripts/mandatory-sex-browser-check.mjs', seconds: 55.0 },
   { script: 'scripts/muscle-load-browser-check.mjs', seconds: 8.5 },
   { script: 'scripts/running-analytics-check.mjs', seconds: 66.3 },
   { script: 'scripts/gym-performance-browser-check.mjs', seconds: 25.5 },

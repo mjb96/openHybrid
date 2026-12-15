@@ -52,7 +52,7 @@ async function openDetail(width, fontPx) {
   const ctx = await createBrowserContext(browser, { viewport: { width, height: 800 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   await page.addInitScript(() => {
-    localStorage.setItem('hybrid_engine_v2_state', JSON.stringify({ schemaVersion: 2, settings: { name: 'A', onboardingComplete: true }, currentWeek: '5', activeProgramId: 'hybrid_engine' }));
+    localStorage.setItem('hybrid_engine_v2_state', JSON.stringify({ schemaVersion: 2, settings: { sex: 'male', name: 'A', onboardingComplete: true }, currentWeek: '5', activeProgramId: 'hybrid_engine' }));
   });
   await page.goto(BASE, { waitUntil: 'load' });
   await page.addStyleTag({ content: `*{transition:none!important;animation:none!important;}${fontPx ? `html{font-size:${fontPx}px!important;}` : ''}` });
@@ -140,7 +140,7 @@ for (const w of WIDTHS) {
   await page.addInitScript(() => {
     localStorage.setItem('hybrid_engine_v2_state', JSON.stringify({
       schemaVersion: 5,
-      settings: { name: 'A', onboardingComplete: true, fitnessGoal: 'strength', fitnessLevel: 'intermediate' },
+      settings: { sex: 'male', name: 'A', onboardingComplete: true, fitnessGoal: 'strength', fitnessLevel: 'intermediate' },
       weeks: {},
     }));
   });
@@ -218,7 +218,7 @@ for (const w of WIDTHS) {
   await page.addInitScript(() => {
     localStorage.setItem('hybrid_engine_v2_state', JSON.stringify({
       schemaVersion: 5, currentWeek: '1', activeActivationId: 'a1',
-      settings: {
+      settings: { sex: 'male',
         name: 'A', onboardingComplete: true, weightUnit: 'kg', distanceUnit: 'km',
         fitnessGoal: 'strength', fitnessLevel: 'intermediate', equipmentTier: 'gym',
         equipment: {

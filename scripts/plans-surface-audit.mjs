@@ -71,7 +71,7 @@ const PROGRAM = {
 
 const SEED = {
   schemaVersion: 5,
-  settings: {
+  settings: { sex: 'male',
     name: 'Athlete', onboardingComplete: true, theme: 'dark', weightUnit: 'kg',
     distanceUnit: 'km', fitnessGoal: 'hybrid', fitnessLevel: 'intermediate',
     equipmentTier: 'gym',

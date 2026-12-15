@@ -34,6 +34,7 @@ import { isValidRoutine, isValidRoutineFolder } from './import-validate.js';
 import { isHomePreviewDensity, normalizeHomePreviewPreference, setHomePreviewDensity } from '../ui/customize.js';
 import { isValidWorkingSet } from '../set-utils.js';
 import { resolveExercise, sanitizeExerciseName } from '../exercises/catalog.js';
+import { isCanonicalSex, normalizeSex } from '../profile/sex.js';
 
 const DAY_KEYS = Object.freeze(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
 
@@ -484,6 +485,24 @@ function mergeSettings(current, imported, counts) {
   const out = isRecord(current) ? { ...current } : {};
   for (const [key, value] of Object.entries(isRecord(imported) ? imported : {})) {
     if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+    if (key === 'sex') {
+      // A completed local choice always wins; a valid imported choice fills
+      // an unresolved local profile; legacy/invalid values can never enter.
+      const existingSex = isCanonicalSex(out[key]) ? out[key] : null;
+      const importedSex = normalizeSex(value);
+      if (existingSex) { counts.skipped += 1; continue; }
+      if (importedSex) {
+        if (key in out) counts.updated += 1; else counts.added += 1;
+        out[key] = importedSex;
+        continue;
+      }
+      if (!(key in out)) { out[key] = null; counts.added += 1; }
+      else {
+        if (out[key] !== null) out[key] = null;
+        counts.skipped += 1;
+      }
+      continue;
+    }
     const existing = out[key];
     if (!(key in out)) { out[key] = clone(value); counts.added += 1; continue; }
     if (isDefaultish(existing) && !isDefaultish(value)) {

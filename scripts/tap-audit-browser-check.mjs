@@ -82,7 +82,7 @@ function fixture(theme) {
     currentWeek: '1',
     activeProgramId: 'hybrid_engine',
     activeActivationId: 'current',
-    settings: {
+    settings: { sex: 'male',
       name: 'Tap', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon',
       onboardingComplete: true,
     },

@@ -61,7 +61,7 @@ function fixture() {
   };
   return {
     schemaVersion: 5, currentWeek: '1', activeProgramId: 'prog_pick', activeActivationId: 'act1',
-    settings: { name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     customPrograms: [{
       id: 'prog_pick', name: 'Picker Test', totalWeeks: 4, isPrimaryCustomization: true, sourceProgramId: 'stronglifts_5x5',
       dossier: { creator: 'You', focus: 'Strength' }, days,

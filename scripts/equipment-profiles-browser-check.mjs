@@ -41,7 +41,7 @@ const homeEquipment = { barbell: true, rack: false, dumbbells: true, cables: fal
 const state = {
   schemaVersion: 6, currentWeek: '1', activeProgramId: program.id, activeActivationId: 'act_equipment', weekStartedAt: todayISO,
   activations: [{ id: 'act_equipment', programId: program.id, startWeek: 1, status: 'active', startedAt: todayISO }],
-  settings: {
+  settings: { sex: 'male',
     name: 'Browser', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true,
     fitnessGoal: 'strength', fitnessLevel: 'intermediate', equipmentTier: 'gym',
     equipment: { ...gymEquipment },

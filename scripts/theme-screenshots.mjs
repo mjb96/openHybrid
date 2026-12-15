@@ -26,7 +26,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
 const state = {
   schemaVersion: 17, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'act', weekStartedAt: '2026-11-23',
-  settings: { name: 'Alex', theme: 'dark', palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', targetWeight: 76, heightCm: 178, equipmentProfiles: [], restPeriods: { warmup: 45, compound: 180, accessory: 120, isolation: 90 } },
+  settings: { sex: 'male', name: 'Alex', theme: 'dark', palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', targetWeight: 76, heightCm: 178, equipmentProfiles: [], restPeriods: { warmup: 45, compound: 180, accessory: 120, isolation: 90 } },
   weeks: { '1': { activationId: 'act', programId: 'hybrid_engine', dates: { mon: '2026-11-23', tue: '2026-11-24', wed: '2026-11-25' }, lifts: { mon: { 'Bench Press': [{ c: true, w: '100', r: '5' }] }, tue: { 'Back Squat': [{ c: true, w: '140', r: '5' }] }, wed: { 'Back Squat': [{ w: '140', r: '5' }], 'Romanian Deadlift': [{ w: '100', r: '8' }] } }, gymStats: { mon: { time: '55' }, tue: { time: '45' } }, runSessions: {} } },
   bodyWeightLog: [{ date: '2026-11-02', weight: 80 }, { date: '2026-11-23', weight: 78.4 }], bodyMeasurements: [{ date: '2026-11-23', waist: 82 }],
   programLibrary: { bookmarks: [], completions: [], recentlyViewed: [], personalRatings: {}, activeFilters: {} },
@@ -39,7 +39,7 @@ const shot = async (page, name) => page.screenshot({ path: path.join(OUT, `theme
 try {
   for (const [theme, width] of [['dark', 390], ['light', 390], ['dark', 320]]) {
     const context = await createBrowserContext(browser, { viewport: { width, height: 900 }, colorScheme: theme });
-    await context.addInitScript(([k, v]) => localStorage.setItem(k, v), ['hybrid_engine_v2_state', JSON.stringify({ ...state, settings: { ...state.settings, theme } })]);
+    await context.addInitScript(([k, v]) => localStorage.setItem(k, v), ['hybrid_engine_v2_state', JSON.stringify({ ...state, settings: { sex: 'male', ...state.settings, theme } })]);
     await context.addInitScript(pinClock, Date.parse('2026-11-25T09:00:00+11:00'));
     const page = await context.newPage();
     await page.goto(base, { waitUntil: 'networkidle' });
@@ -94,7 +94,7 @@ try {
   // and the light theme do not.
   for (const palette of ['slate', 'forest', 'ember']) {
     const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, colorScheme: 'dark' });
-    await context.addInitScript(([k, v]) => localStorage.setItem(k, v), ['hybrid_engine_v2_state', JSON.stringify({ ...state, settings: { ...state.settings, theme: 'dark', palette } })]);
+    await context.addInitScript(([k, v]) => localStorage.setItem(k, v), ['hybrid_engine_v2_state', JSON.stringify({ ...state, settings: { sex: 'male', ...state.settings, theme: 'dark', palette } })]);
     await context.addInitScript(pinClock, Date.parse('2026-11-25T09:00:00+11:00'));
     const page = await context.newPage();
     await page.goto(base, { waitUntil: 'networkidle' });

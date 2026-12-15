@@ -101,7 +101,7 @@ function seed({ theme, density, restDay = false, active = false, completed = fal
     schemaVersion: 18, currentWeek: '1', activeProgramId: PROGRAM_ID, activeActivationId: ACTIVATION,
     weekStartedAt: '2026-08-03',
     activations: [{ id: ACTIVATION, programId: PROGRAM_ID, startWeek: 1, status: 'active', startedAt: new Date(CLOCK).toISOString() }],
-    settings: {
+    settings: { sex: 'male',
       name: 'Sam', theme, palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon',
       onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',
       equipmentProfiles: [{ id: 'eq_main', name: 'Main gym', equipment: {}, bandWeights: { L: 10, M: 20, H: 30 }, plateSetup: null, dumbbells: { kg: [], lb: [] }, machineStacks: {} }],

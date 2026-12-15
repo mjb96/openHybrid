@@ -35,7 +35,7 @@ const runSession = (id, dist, time, date) => ({ sessionId: id, dist: String(dist
 function fixture(theme) {
   return {
     schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-    settings: { name: 'Run Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon' },
+    settings: { sex: 'male', name: 'Run Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon' },
     weeks: {
       '1': {
         activationId: 'current', dates: { mon: monday, wed: addDays(monday, 2) },

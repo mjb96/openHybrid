@@ -1,17 +1,18 @@
 {
   "format": "openhybrid-export",
   "version": 4,
-  "schemaVersion": 18,
+  "schemaVersion": 19,
   "exportedAt": "2026-11-30T09:00:00.000Z",
   "appVersion": "1.0.0",
   "state": {
-    "schemaVersion": 18,
+    "schemaVersion": 19,
     "unitBasis": "kg",
     "currentWeek": "2",
     "activeProgramId": "hybrid_engine",
     "activeActivationId": "act_sample",
     "settings": {
       "name": "Sample Athlete",
+      "sex": "male",
       "weightUnit": "kg",
       "distanceUnit": "km",
       "weekStartDay": "mon",
