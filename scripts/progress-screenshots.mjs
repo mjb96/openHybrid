@@ -43,7 +43,7 @@ const rpe = (w, r, rir) => ({ c: true, w: String(w), r: String(r), rir: String(r
 function fixture(theme = 'dark') {
   return {
     schemaVersion: 16, currentWeek: '2', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-    settings: {
+    settings: { sex: 'male',
       name: 'Alex', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true,
       fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', targetWeight: 76, rateGoal: 'lose',
       modules: { running: true, fasting: true, health: true, recovery: true }, hybridTraining: true,

@@ -35,7 +35,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const state = {
   schemaVersion: 17, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'act',
   weekStartedAt: '2026-11-23',
-  settings: {
+  settings: { sex: 'male',
     name: 'Alex', theme: 'dark', palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km',
     weekStartDay: 'mon', onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate',
     equipmentProfiles: [], restPeriods: {},

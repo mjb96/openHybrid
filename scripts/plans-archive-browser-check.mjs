@@ -48,7 +48,7 @@ const SEED = {
   currentWeek: '1',
   activeProgramId: 'prog_active',
   activeActivationId: 'act_active',
-  settings: { name: 'Athlete', onboardingComplete: true, theme: 'dark', weightUnit: 'kg', fitnessGoal: 'strength', fitnessLevel: 'beginner' },
+  settings: { sex: 'male', name: 'Athlete', onboardingComplete: true, theme: 'dark', weightUnit: 'kg', fitnessGoal: 'strength', fitnessLevel: 'beginner' },
   customPrograms: [program('prog_active', 'Active Block'), program('prog_trained', 'Trained Block'), program('prog_fresh', 'Fresh Block')],
   activations: [
     { id: 'act_active', programId: 'prog_active', startWeek: 1 },

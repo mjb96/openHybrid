@@ -81,7 +81,7 @@ const ok = (cond, label) => { if (!cond) fail(label); else console.log(`  ok · 
 function otherActiveFixture() {
   return {
     schemaVersion: 5, currentWeek: '1', activeProgramId: 'stronglifts_5x5', activeActivationId: 'act_sl',
-    settings: { name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     activations: [{ id: 'act_sl', programId: 'stronglifts_5x5', startWeek: 1, status: 'active', startedAt: new Date(CLOCK).toISOString() }],
     customPrograms: [],
     weeks: { '1': { activationId: 'act_sl', dates: {}, sessionStatus: {}, lifts: {}, liftOrder: {}, runs: {}, runSessions: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {}, liftMeta: {} } },
@@ -95,7 +95,7 @@ function otherActiveFixture() {
 function jtWeek7Fixture() {
   return {
     schemaVersion: 5, currentWeek: '7', activeProgramId: JT_ID, activeActivationId: 'act_jt',
-    settings: { name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     activations: [{ id: 'act_jt', programId: JT_ID, startWeek: 1, status: 'active', startedAt: new Date(CLOCK).toISOString() }],
     customPrograms: [],
     weeks: {},

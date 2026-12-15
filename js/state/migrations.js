@@ -24,6 +24,7 @@ import { convertStoredWeights } from '../metrics/weight-unit.js';
 import { normalizeHomePreviewPreference, normalizeUi } from '../ui/customize.js';
 import { reportHandledError } from '../monitoring/report-error.js';
 import { hasRunData, migrateLegacyRunSessions } from './run-sessions.js';
+import { normalizeSex } from '../profile/sex.js';
 
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
@@ -451,9 +452,20 @@ const MIGRATIONS = [
     state.settings.weightUnit = display;
     state.unitBasis = 'kg';
   },
+
+  // v18 → v19: mandatory Sex selection. Only canonical `male`/`female` are
+  // valid completed-profile values. Missing/null/legacy (`other`,
+  // `prefer_not_to_say`) and any other value become unresolved null so the
+  // mandatory prompt asks for an explicit choice; no value is ever invented.
+  (state) => {
+    if (!state.settings || typeof state.settings !== 'object' || Array.isArray(state.settings)) {
+      state.settings = {};
+    }
+    state.settings.sex = normalizeSex(state.settings.sex);
+  },
 ];
 
-export const CURRENT_SCHEMA_VERSION = MIGRATIONS.length; // 18
+export const CURRENT_SCHEMA_VERSION = MIGRATIONS.length; // 19
 
 /** Error raised when a state upgrade cannot safely commit. */
 export class StateMigrationError extends Error {
@@ -586,6 +598,15 @@ function validateStep(state, version) {
   if (version === 14) {
     if (!Array.isArray(state.routines)) throw new Error('Routine library must be an array');
     if (!Array.isArray(state.libraryFolders)) throw new Error('Routine folders must be an array');
+  }
+
+  if (version === 19) {
+    if (!state.settings || typeof state.settings !== 'object' || Array.isArray(state.settings)) {
+      throw new Error('Settings must be an object');
+    }
+    if (state.settings.sex !== null && state.settings.sex !== 'male' && state.settings.sex !== 'female') {
+      throw new Error('Sex must be canonical male, female or unresolved null');
+    }
   }
 }
 

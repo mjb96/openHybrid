@@ -52,7 +52,7 @@ const TZ = 'Australia/Sydney';
 
 const fixture = (theme) => ({
   schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-  settings: { name: 'Rest', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+  settings: { sex: 'male', name: 'Rest', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
   weeks: {},
 });
 

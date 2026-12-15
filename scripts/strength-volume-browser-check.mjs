@@ -50,7 +50,7 @@ const rep = (n, f) => Array.from({ length: n }, f);
 function fixture(theme) {
   return {
     schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-    settings: { name: 'Volume Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'Volume Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     weeks: { '1': {
       dates: { mon: MON, tue: addDays(MON, 1) },
       gymStats: { mon: { time: '01:05' }, tue: { time: '00:48' } },

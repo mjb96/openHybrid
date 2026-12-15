@@ -1428,6 +1428,15 @@
             <label class="ob-label" for="obName">What's your name?</label>
             <input type="text" id="obName" class="ob-input" placeholder="Your name" autocomplete="given-name">
           </div>
+          <fieldset class="ob-field ob-sex-field">
+            <legend class="ob-label" id="obSexLabel">Sex</legend>
+            <p class="ob-field-hint ob-sex-hint" id="obSexHint">Select your sex to ensure physiological and fitness calculations use the appropriate parameters.</p>
+            <div class="ob-toggle-group ob-sex-options" id="obSexChoices" role="group" aria-labelledby="obSexLabel" aria-describedby="obSexHint">
+              <button type="button" class="ob-toggle-btn ob-sex-btn" data-action="ob-sex" data-sex="male" aria-pressed="false">Male</button>
+              <button type="button" class="ob-toggle-btn ob-sex-btn" data-action="ob-sex" data-sex="female" aria-pressed="false">Female</button>
+            </div>
+            <p class="ob-field-error" id="obSexError" role="alert" hidden></p>
+          </fieldset>
           <button class="ob-cta" data-action="ob-next" data-to="2">Continue →</button>
         </div>
       </div>
@@ -1573,6 +1582,26 @@
       </div>
     </div>
 
+  </div>
+
+  <!-- Mandatory Sex selection for existing/legacy profiles with no resolved value -->
+  <div class="sex-gate" id="sexGate" role="dialog" aria-labelledby="sexGateTitle" aria-describedby="sexGateCopy" data-modal-root data-modal-dismissible="false" inert aria-hidden="true">
+    <div class="sex-gate__card">
+      <div class="sex-gate__mark" data-icon="user" aria-hidden="true"></div>
+      <p class="sex-gate__eyebrow">Profile</p>
+      <h1 class="sex-gate__title" id="sexGateTitle" tabindex="-1">Select your sex</h1>
+      <p class="sex-gate__copy" id="sexGateCopy">Select your sex to ensure physiological and fitness calculations use the appropriate parameters.</p>
+      <div class="sex-gate__field">
+        <span class="sex-gate__label" id="sexGateLabel">Sex</span>
+        <div class="sex-gate__options" role="group" aria-labelledby="sexGateLabel" aria-describedby="sexGateCopy">
+          <button type="button" class="sex-gate__option" data-action="sex-gate-choice" data-sex="male" aria-pressed="false">Male</button>
+          <button type="button" class="sex-gate__option" data-action="sex-gate-choice" data-sex="female" aria-pressed="false">Female</button>
+        </div>
+      </div>
+      <p class="sex-gate__note">You can change this later in Settings → Profile.</p>
+      <p class="sex-gate__error" id="sexGateError" role="alert" hidden></p>
+      <button type="button" class="sex-gate__continue" id="sexGateContinue" data-action="sex-gate-save" disabled>Continue</button>
+    </div>
   </div>
 
   <!-- Settings Panel -->

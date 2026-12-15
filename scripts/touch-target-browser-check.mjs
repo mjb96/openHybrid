@@ -67,7 +67,7 @@ const MIN = 44;
 const STORAGE_KEY = 'hybrid_engine_v2_state';
 const fixture = {
   schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'act1',
-  settings: {
+  settings: { sex: 'male',
     name: 'A11y', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon',
     onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',
     // The private reference link is a real anchor on the card; give the walk one

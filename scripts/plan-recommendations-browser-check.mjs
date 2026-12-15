@@ -52,7 +52,7 @@ const NO_KIT = {
 function fixture(settings) {
   return {
     schemaVersion: 5, currentWeek: '1', activeActivationId: 'a1',
-    settings: {
+    settings: { sex: 'male',
       name: 'Athlete', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km',
       weekStartDay: 'mon', onboardingComplete: true, ...settings,
     },

@@ -150,6 +150,38 @@ test('v17 seeds optional profile fields without inventing values', () => {
   assert.equal(state.settings.name, 'Alex');
 });
 
+test('v18→v19 keeps canonical sex and turns missing/legacy/invalid values into unresolved null', () => {
+  for (const [input, expected] of [
+    ['male', 'male'],
+    ['female', 'female'],
+    [' Male ', 'male'],
+    ['other', null],
+    ['prefer_not_to_say', null],
+    ['', null],
+    [null, null],
+    [undefined, null],
+    ['M', null],
+    [42, null],
+  ]) {
+    const settings = { name: 'Legacy Athlete', onboardingComplete: true };
+    if (input !== undefined) settings.sex = input;
+    const state = { schemaVersion: 18, settings, weeks: { '1': { lifts: {} } }, bodyWeightLog: [{ date: '2026-11-16', weight: 80 }] };
+    const history = JSON.stringify(state.weeks);
+    migrateState(state);
+    assert.equal(state.schemaVersion, CURRENT_SCHEMA_VERSION);
+    assert.equal(state.settings.sex, expected, `input ${JSON.stringify(input)}`);
+    assert.equal(state.settings.name, 'Legacy Athlete');
+    assert.equal(state.settings.onboardingComplete, true);
+    assert.equal(JSON.stringify(state.weeks), history, 'training history is untouched');
+    assert.deepEqual(state.bodyWeightLog, [{ date: '2026-11-16', weight: 80 }], 'metrics are untouched');
+
+    // Re-running is idempotent.
+    const once = JSON.stringify(state);
+    migrateState(state);
+    assert.equal(JSON.stringify(state), once);
+  }
+});
+
 test('v13 seeds an empty measurement log and a unit from the weight choice', () => {
   const pounds = { schemaVersion: 12, settings: { weightUnit: 'lbs' }, weekStartedAt: '2026-11-16' };
   migrateState(pounds);

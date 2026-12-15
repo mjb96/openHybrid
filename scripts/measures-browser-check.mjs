@@ -62,7 +62,7 @@ const set = (w, r) => ({ c: true, w: String(w), r: String(r) });
 function fixture(theme) {
   return {
     schemaVersion: 16, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'measures_check',
-    settings: {
+    settings: { sex: 'male',
       name: 'Measure Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon',
       onboardingComplete: true, modules: { running: true, fasting: false, health: true, recovery: true },
     },

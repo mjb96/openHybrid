@@ -56,7 +56,7 @@ const CUSTOM = {
 const SEED = {
   schemaVersion: 5,
   currentWeek: '1',
-  settings: {
+  settings: { sex: 'male',
     name: 'Athlete', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km',
     weekStartDay: 'mon', onboardingComplete: true,
     fitnessGoal: 'strength', fitnessLevel: 'intermediate', equipmentTier: 'gym',

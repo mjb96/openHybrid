@@ -47,7 +47,7 @@ const done = (w, r = 5) => ({ c: true, w: String(w), r: String(r) });
 const localState = (theme = 'dark') => ({
   schemaVersion: 18, unitBasis: 'kg', currentWeek: '1', activeProgramId: 'hybrid_engine',
   activeActivationId: 'act_local', weekStartedAt: null,
-  settings: { name: 'Local Athlete', theme, palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+  settings: { sex: 'male', name: 'Local Athlete', theme, palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
   weeks: {
     '1': {
       activationId: 'act_local',
@@ -156,12 +156,12 @@ const photoMetadataKey = (photos) => JSON.stringify(
 );
 const v0LocalState = (theme = 'dark') => ({
   ...localState(theme),
-  settings: { ...localState(theme).settings, name: 'Local V0 Athlete' },
+  settings: { sex: 'male', ...localState(theme).settings, name: 'Local V0 Athlete' },
   progressPhotos: localPhotoMetadata(),
 });
 const v0ImportedState = () => ({
   ...localState('dark'),
-  settings: { ...localState('dark').settings, name: 'Imported V0 Athlete' },
+  settings: { sex: 'male', ...localState('dark').settings, name: 'Imported V0 Athlete' },
   activeActivationId: 'act_imported',
   weeks: {
     '1': {
@@ -371,7 +371,7 @@ try {
     await page.waitForSelector('#importSheet.active', { timeout: 10000 });
     const preview = await page.locator('#importSheetBody').innerText();
     ok(/logged days/.test(preview), 'the preview states the logged days');
-    ok(/schema v18/.test(preview), 'the preview states the file’s schema version');
+    ok(/schema v19/.test(preview), 'the preview states the file’s schema version');
     ok(/openhybrid-sample-backup\.json/.test(preview), 'the preview names the file');
     ok(await page.locator('[data-imp-mode="merge"][aria-pressed="true"]').count() === 1, 'Merge is the default choice');
     ok(await page.locator('#importConfirmInput').count() === 0, 'Merge asks for no confirmation word');
@@ -421,7 +421,7 @@ try {
       currentWeek: '1',
       activeProgramId: 'hybrid_engine',
       activeActivationId: 'act_legacy',
-      settings: { name: 'Legacy Athlete', weightUnit: 'kg', onboardingComplete: true },
+      settings: { sex: 'male', name: 'Legacy Athlete', weightUnit: 'kg', onboardingComplete: true },
       weeks: {
         // A week slot the active program does not scaffold, so this asserts the
         // imported records themselves rather than the app's own empty rows.

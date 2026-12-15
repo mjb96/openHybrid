@@ -4,7 +4,85 @@
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
 
-## V3 Settings directory — implementation ready for owner review · 15 December 2026
+## Mandatory Sex selection — implementation ready for owner review · 15 December 2026
+
+Implemented on `opencode/mandatory-sex-selection` from `main` at
+`a51e5be7` (V3 PR #521). **Not merged**; owner approval of the exact PR head is
+required. No signed build, tag or release was created. This is a separate PR
+from V3 and from the later semantic-versioning directive.
+
+**Delivered.** `settings.sex` is now required everywhere with exactly two
+canonical stored values, `male` and `female` (label **Sex**, options **Male**
+and **Female**; no Other/Prefer not to say and no Skip/Dismiss). `js/profile/sex.js`
+owns normalization, strict validation, the unresolved predicate and the
+validated accessor for future calculations; no sex-dependent calculation
+currently exists and none was invented. Schema v18→v19
+(`js/state/migrations.js`, current version 19) preserves canonical values and
+maps missing/null/legacy/invalid values to temporary unresolved `null`, with a
+snapshot/recovery path unchanged. Boot/load normalization and the settings
+registry/store reject clearing or invalid writes, cross-tab sync skips invalid
+incoming Sex, page reset leaves Sex untouched, and Profile can change only
+between Male and Female.
+
+New users must explicitly choose Sex in onboarding step 1 before continuing;
+`_finish` re-checks and refuses to complete without it. Existing/legacy
+profiles with unresolved Sex get the non-dismissible Studio prompt
+(`#sexGate`, `data-modal-root`, `data-modal-dismissible="false"`) before the app
+is usable; valid existing profiles are never prompted. Browser Back, Android
+Back, Escape, direct hash routes, reloads and offline launches cannot bypass
+the prompt or fresh onboarding; background controls are inert and global
+actions are blocked while it is open. Imports stay compatible: sanitizer and
+migration v19 normalize legacy values to `null`, Merge preserves a valid local
+choice or fills unresolved from a valid import (never imports legacy/invalid),
+Replace with unresolved data lands on the prompt before continuing, and exports
+store canonical values. Existing history, metrics, wellness entries, photos
+metadata and preferences are preserved.
+
+**UI and evidence.** New onboarding/Profile/prompt surfaces use the existing
+Studio tokens only (Light and Studio dark; 320/390/412; 200% text; 44px
+controls; no horizontal overflow; tall onboarding steps scroll). Actual
+captures including an Android emulator screenshot are in the
+[mandatory Sex gallery](docs/screenshots/mandatory-sex/README.md).
+
+`npm run verify` passed typecheck, precache check, workflow/theme guards, the
+full Node suite and smoke. Full `npm run preflight` passed **71/71** browser
+checks in 791.0 s (concurrency 3; no timeout retries). The new
+`scripts/mandatory-sex-browser-check.mjs` covers new onboarding, existing valid
+profiles, missing/null/legacy/invalid profiles, Escape/Android Back/browser
+Back/direct route/reload/offline blocking, Profile change-only editing, Merge/
+Replace backup compatibility, Light/Studio dark and 320/390/412/200% layouts;
+`modal-accessibility-check` also verifies the welcome restore sheet stays
+visually above onboarding. After the final CSS layering/comment cleanup,
+`npm run precache:gen`, `npm run verify`, `modal-accessibility-check`,
+`mandatory-sex-browser-check` and `performance-baseline` were re-run.
+
+**Android.** Gradle 8.13 with JDK 21 built the current web assets into
+`android/app/build/outputs/apk/debug/app-debug.apk` and ran
+`testDebugUnitTest assembleDebug` successfully. An API 36 ARM64 emulator
+(`openhybrid_sex`, Pixel 6 profile) was created from the installed Android
+emulator/system image and tested through the debug WebView DevTools endpoint:
+fresh onboarding requires Sex and rejects completion/Android hardware Back
+without it; legacy `other` data shows the prompt; Android hardware Back,
+WebView browser Back and a direct hash route cannot dismiss it; choosing Male
+persists canonical Sex and preserves history/notes/weight; force-stop/relaunch
+does not prompt again. Android emulator capture:
+[android-emulator-gate.png](docs/screenshots/mandatory-sex/android-emulator-gate.png).
+A physical-device pass remains an outstanding human/owner gate; no signed
+build was produced.
+
+**Next.** Implement the owner's separate semantic-versioning/release-management
+PR (review pipeline first; do not reset Android versionCode); V8 Active workout
+cockpit resumes after this correction is delivered.
+
+
+## V3 Settings directory — delivered · 15 December 2026
+
+Merged in [PR #521](https://github.com/mjb96/openHybrid/pull/521) as
+`a51e5be784716c094342086a09a3e41852d56c6c` from approved head
+`a9a87b17c597babf7da609230e6db5ab076e7a14`; the merged tree is
+`aae8f1b1a710964659848428d960a8558164b0e0`, matching the approved tree.
+The implementation notes below are the historical handoff record written
+before merge.
 
 Implemented on `opencode/v3-settings-redesign` from `main` at
 `3061273caf85c958b68430651c80bd0d4b5ab98a`. **Not merged**; owner approval of

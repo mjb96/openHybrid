@@ -75,7 +75,7 @@ const fixture = {
   schemaVersion: 14, currentWeek: '1', activeProgramId: program.id, activeActivationId: 'act_superset',
   weekStartedAt: '2026-11-16',
   activations: [{ id: 'act_superset', programId: program.id, startWeek: 1, status: 'active', startedAt: '2026-11-02' }],
-  settings: {
+  settings: { sex: 'male',
     name: 'Circuit', theme: 'dark', palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km',
     weekStartDay: 'mon', onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate',
     equipmentTier: 'gym', equipment: { barbell: true, rack: true, dumbbells: true, cables: true, pullupBar: true },

@@ -112,9 +112,14 @@ test('every renderable setting has a page, keywords and a summary that cannot th
   }
 });
 
-test('every default passes its own validator', () => {
+test('every default passes its own validator unless the setting is required', () => {
   for (const entry of SETTINGS_REGISTRY) {
     const result = validateSettingValue(entry, entry.default);
+    if (entry.required) {
+      assert.equal(entry.default, null, `${entry.key} required default must be the unresolved placeholder`);
+      assert.equal(result.ok, false, `${entry.key} must reject its unresolved default`);
+      continue;
+    }
     assert.equal(result.ok, true, `${entry.key} default failed: ${result.reason || ''}`);
   }
 });

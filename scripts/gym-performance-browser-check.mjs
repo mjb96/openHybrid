@@ -35,7 +35,7 @@ const working = (w, r) => ({ w: String(w), r: String(r), c: true });
 function fixture(theme) {
   return {
     schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-    settings: { name: 'Gym Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon' },
+    settings: { sex: 'male', name: 'Gym Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon' },
     weeks: {
       '1': {
         activationId: 'current', dates: { mon: monday },

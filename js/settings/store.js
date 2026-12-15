@@ -165,11 +165,15 @@ export function createSettingsStore(options) {
 
   function resetPage(page) {
     const state = getState();
-    const entries = SETTINGS_REGISTRY.filter((entry) => entry.page === page && !entry.deprecated && entry.type !== 'system');
-    const before = Object.fromEntries(entries.map((entry) => [entry.key, clone(readSetting(state, entry))]));
+    const allEntries = SETTINGS_REGISTRY.filter((entry) => entry.page === page && !entry.deprecated && entry.type !== 'system');
+    // A required setting (Sex) has no clear/default value. Reset leaves it
+    // untouched so a page reset can never erase a completed profile choice.
+    const entries = allEntries.filter((entry) => !entry.required);
+    const before = Object.fromEntries(allEntries.map((entry) => [entry.key, clone(readSetting(state, entry))]));
     const defaults = Object.fromEntries(entries.map((entry) => [entry.key, clone(entry.default)]));
     const result = setMany(defaults, { save: true, source: 'reset' });
-    return { page, before, after: defaults, changed: result.changed };
+    const after = Object.fromEntries(allEntries.map((entry) => [entry.key, clone(readSetting(state, entry))]));
+    return { page, before, after, changed: result.changed };
   }
 
   function summary(key) {
@@ -205,6 +209,9 @@ export function createSettingsStore(options) {
       // "reset to default".
       if (!carries(parsed, entry)) continue;
       const incoming = readSetting(parsed, entry);
+      // Cross-tab payloads go through the same validation as UI writes: a
+      // stale/legacy tab must never clear Sex or write an invalid value.
+      if (!validateSettingValue(entry, incoming).ok) continue;
       const current = readSetting(state, entry);
       if (same(current, incoming)) continue;
       writeSetting(state, entry, clone(incoming));

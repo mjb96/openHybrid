@@ -20,6 +20,7 @@ import { DEFAULT_REST_TIERS } from '../workout/rest-duration.js';
 import { fromCanonicalWeight, normalizeWeightUnit } from '../metrics/weight-unit.js';
 import { formatPace } from '../analytics/utils.js';
 import { PALETTES, normalizePalette } from '../theme.js';
+import { SEX_VALUES, sexLabel } from '../profile/sex.js';
 
 /**
  * @typedef {'text'|'number'|'select'|'toggle'|'time'|'object'|'system'} SettingType
@@ -41,6 +42,7 @@ import { PALETTES, normalizePalette } from '../theme.js';
  *   keywords: string[],
  *   anchor?: string,
  *   footer?: string,
+ *   required?: boolean, // must hold a canonical value; cannot be cleared or reset to a default
  *   choices?: ReadonlyArray<string|number>,
  *   min?: number,
  *   max?: number,
@@ -85,7 +87,7 @@ export const SETTINGS_REGISTRY = freeze([
   } },
   { key: 'heightCm', label: 'Height', type: 'number', group: 'profile', section: 'profile', page: 'profile.body', default: null, min: 50, max: 300, step: 0.1, keywords: ['height', 'body'], summary: (s) => s?.settings?.heightCm ? `${s.settings.heightCm} cm` : '' },
   { key: 'birthDate', label: 'Date of birth', type: 'text', group: 'profile', section: 'profile', page: 'profile.body', default: null, keywords: ['birth', 'dob', 'age'], footer: 'Optional. Stored only for future calculations; nothing currently derives from it.', summary: (s) => s?.settings?.birthDate || '' },
-  { key: 'sex', label: 'Sex', type: 'select', group: 'profile', section: 'profile', page: 'profile.body', default: null, choices: ['female', 'male', 'other', 'prefer_not_to_say'], keywords: ['sex', 'gender'], footer: 'Optional. Used for calculations only, never displayed publicly.', summary: (s) => s?.settings?.sex ? titleCase(String(s.settings.sex).replace(/_/g, ' ')) : '' },
+  { key: 'sex', label: 'Sex', type: 'select', group: 'profile', section: 'profile', page: 'profile.body', default: null, required: true, choices: SEX_VALUES, keywords: ['sex', 'gender'], footer: 'Required. Used to ensure physiological and fitness calculations use the appropriate parameters.', summary: (s) => sexLabel(s?.settings?.sex) },
   { key: 'trainingStartDate', label: 'Training start', type: 'text', group: 'profile', section: 'profile', page: 'profile.training-goal', default: null, keywords: ['start', 'member', 'training'], summary: (s) => s?.settings?.trainingStartDate || '' },
   { key: 'prGoals', path: 'prGoals', storage: 'root', label: 'Lift targets', type: 'object', group: 'profile', section: 'profile', page: 'profile.training-goal', default: {}, keywords: ['pr', 'goal', 'target', 'lift'], summary: (s) => `${Object.keys(s?.prGoals || {}).length} targets` },
   { key: 'weeklyFrequency', label: 'Training days per week', type: 'select', group: 'profile', section: 'training', page: 'training.schedule', default: 'some', choices: ['low', 'some', 'high', 'daily'], keywords: ['frequency', 'schedule', 'days'], summary: (s) => titleCase(s?.settings?.weeklyFrequency || 'some') },
@@ -307,6 +309,13 @@ export function validateSettingValue(entry, value) {
       return { ok: true };
     }
     case 'select':
+      if (entry.required) {
+        if (isNullish) return { ok: false, reason: 'Choose Male or Female.' };
+        if (Array.isArray(entry.choices) && entry.choices.length && !entry.choices.includes(value)) {
+          return { ok: false, reason: `Choose one of: ${entry.choices.join(', ')}.` };
+        }
+        return { ok: true };
+      }
       if (isNullish && entry.default === null) return { ok: true };
       if (Array.isArray(entry.choices) && entry.choices.length && !entry.choices.includes(value)) {
         return { ok: false, reason: 'Not one of the allowed values.' };

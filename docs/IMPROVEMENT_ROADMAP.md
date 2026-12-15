@@ -25,7 +25,7 @@ on `main` via [PR #517](https://github.com/mjb96/openHybrid/pull/517).
 [Implementation PR #518](https://github.com/mjb96/openHybrid/pull/518) awaits
 separate exact-head approval. The [session log](#23-session-log) links the
 corrections and staged runtime captures. Physical Android and owner-installed
-PWA acceptance remain open. V5a and V15 retain their existing dependencies. V3 Settings directory is implemented on `opencode/v3-settings-redesign` from `3061273c` for owner review (not merged).
+PWA acceptance remain open. V5a and V15 retain their existing dependencies. V3 Settings directory is delivered on main via [PR #521](https://github.com/mjb96/openHybrid/pull/521) (`a51e5be7`). Mandatory Sex selection is implemented on `opencode/mandatory-sex-selection` from `a51e5be7` for owner review (not merged).
 
 **Direction changed 3 December 2026: experience-first.** Feature expansion pauses
 while the active strength workout is brought to the standard of the best
@@ -2990,6 +2990,14 @@ are unchanged by this handoff.
 
 ## 23. Session log
 
+- **2026-12-15 — Mandatory Sex selection implemented for owner review.**
+  - On `opencode/mandatory-sex-selection` from `main` `a51e5be7`, **Sex** is required with canonical stored values `male`/`female`. New profiles must choose in onboarding step 1; existing/legacy/missing/null/invalid profiles get the non-dismissible prompt on launch; valid profiles are never prompted; Profile can change but not clear/reset; validation, store, cross-tab sync, imports and merge enforce the same rules. Schema v18→v19 maps legacy values to unresolved `null`; no data is invented or deleted and no sex-dependent calculation existed to change.
+  - Backups remain compatible: legacy values normalize to temporary unresolved `null`, Merge keeps a valid local choice or fills unresolved from a valid import, Replace prompts before continuing, exports are canonical. Browser/Android Back, Escape, direct navigation, reload, restart and offline launch cannot bypass. UI follows Studio in Light/dark at 320/390/412 and 200% text.
+  - Evidence: `npm run verify` passed; full `npm run preflight` passed 71/71 browser checks in 791.0 s; new `mandatory-sex-browser-check` and updated modal accessibility pass; Gradle `testDebugUnitTest assembleDebug` succeeded and API 36 ARM64 emulator WebView verification passed onboarding, legacy prompt, hardware Back, direct hash, restart and data preservation. Captures: [mandatory Sex gallery](screenshots/mandatory-sex/README.md). Physical-device acceptance remains outstanding; exact-head Required verification is recorded on the PR. No merge, signed build, tag or release.
+
+- **2026-12-15 — V3 Settings directory merged.**
+  - PR [#521](https://github.com/mjb96/openHybrid/pull/521) squash-merged as `a51e5be7` from approved head `a9a87b17`; merged tree `aae8f1b1` matches the approved tree. The six-category Studio directory, search and single Profile entry are delivered; V8 remains the next visual slice after the mandatory Sex correction.
+
 - **2026-12-15 — V3 Settings directory implemented for owner review.**
   - On `opencode/v3-settings-redesign` from main `3061273c`, Settings now opens the approved six-category Studio directory with one local search, one Athlete → Profile entry and one quiet Your data panel. Existing leaf routes, page IDs, aliases, store paths/defaults and contextual owners are unchanged; six presentation category routes are declared in `js/navigation/destinations.js`.
   - Search finds leaves and visible settings, omits module-hidden entries, scores within one field/word (`thm` → Theme; `backup` → Data & backup) and restores query/focus on Back. Shared leaf/Profile visual polish keeps 64 px rows, 36 px icon tiles, 48 px controls and Light/Studio dark parity.
@@ -3033,18 +3041,5 @@ are unchanged by this handoff.
   - PR [#494](https://github.com/mjb96/openHybrid/pull/494) squash-merged as `a8c0933` from approved head `11ffdc7`; the merged tree matches the approved tree (`587df0c8…`). The independent review corrections are included: real nested target-week protection, attributable planned/full-set occurrences, shared effort validation, independent TI4 cohort selection with TI3 display selection untouched, and explicit finishes for TI4 evidence while TI3 keeps its inferred-completion reporting.
   - Exact-head CI run [47923972471](https://github.com/mjb96/openHybrid/actions/runs/47923972471) passed all browser shards, Android, web static, Required verification and CodeQL. Local `npm run verify` 3,535 tests; `npm run preflight` 67/67 in 597.4 s (two bounded retries).
   - Post-merge security run [47927033186](https://github.com/mjb96/openHybrid/actions/runs/47927033186) passed. Production serves the merged `sw.js` (`openhybrid-v122-hf6dc282988d7`) and key module/CSS/index bytes. No signed Android build, tag or GitHub Release; highest distributed versionCode remains **1547**. G5 physical Android remains **NOT RUN**. TI3's 7px whole-page 320/200% residual remains assigned to Cycle 3.
-
-- **2026-12-08 — TI4 implemented: review a lighter week awaiting exact-head approval.**
-  - On `codex/ti4-lighter-week` from `0ce4d1e`, Block Review now offers an evidence-gated **Review a lighter week** preview. Eligibility uses the four completed calendar weeks, six distinct finished activities across three weeks, 75% logged coverage, latest-four lift cohorts with a 14–27 day span, a 5% (minimum 1 kg) decline, repeated ≤1 RIR evidence and at least two lifts. The target is the upcoming `currentWeek + 1`, untouched, on the current personal activation.
-  - Apply re-resolves the activation, evidence and every effective target, writes only the target modifier's `intensityLabel`, and offers exact Undo. The Home advisory deload card and the warning's direct current-week mutation are retired; the warning evidence/dismiss and the editor's manual deload remain. No schema key, history mutation, signed build or tag.
-  - Review corrections enforce the real nested `week.lifts[day][exercise]` target check (completed, incomplete, drafted, override and blank-scaffolding cases), explicit finishes with matching planned exercises/prescriptions/set counts, the shared effort validator, and independent TI4 cohort evaluation with TI3's display selection untouched. TI3 keeps its historical inferred-finish reporting; an inferred legacy finish or explicit in-progress status cannot supply TI4 attendance or lift evidence.
-  - Local evidence after corrections: `npm run verify` 3,535 Node tests; `npm run preflight` 67/67 in 597.4 s (two bounded retries). `all-lifts` covers zero writes, Escape/focus, stale preview, touched week, save failure, one-label write, exact/failed Undo and 320/200% geometry; `home-today` covers the retained warning and absent advisory; `program-preview-consistency` proves the saved label is `2 × 5` in plan detail and cockpit.
-
-- **2026-12-08 — TI3 delivered: programme block review merged and production-verified.**
-  - PR [#493](https://github.com/mjb96/openHybrid/pull/493) squash-merged as `0ce4d1e` from approved head `a161533`. The TI3 change set is byte-identical to the approved tree (34 files, patch SHA-256 `91753c4407fab26d7273288f66a1f8943ca2348f919fe1ef10075db4bfee351a`); #492's docs were already on main.
-  - Block Review now reports planned attendance, saved set targets and comparable lifts as separate stories; the calendar report's average-adherence claim is removed. No schema, history mutation or new store. Local `npm run verify` passed 3,512 Node tests; focused `progress-hub`, `all-lifts` and `navigation-origins` checks passed 48/48; `npm run preflight` passed 67/67 in 556.8 s with one successful retry. Exact-head CI run `47799841204` was green.
-  - Production build `c09ef271-5663-4bcf-83ed-1b3587012730` serves the merged `sw.js` (`openhybrid-v122-h96ebbf4edb3b`); security scan `47894483492` passed. No signed Android build, tag or GitHub Release was created. Highest distributed versionCode remains **1547** (`docs/RELEASES.md`).
-  - **Residual:** the 320px/200% text audit exposed a 7px whole-page horizontal overflow from chrome outside Block Review. The Block Review host and descendants pass their scoped check; the whole-page audit is assigned to Cycle 3. Do not claim whole-page overflow is resolved.
-
 
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 15 December 2026).

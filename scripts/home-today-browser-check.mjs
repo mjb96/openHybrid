@@ -144,7 +144,7 @@ function fixture({ state = 'ready', theme = 'dark', hideWeekStrip = false, pastW
     activeActivationId: 'act_today',
     weekStartedAt: now.toISOString(),
     activations: [{ id: 'act_today', programId: testProgram.id, startWeek: 1, status: 'active', startedAt: now.toISOString() }],
-    settings: {
+    settings: { sex: 'male',
       name: 'Browser', theme, onboardingComplete: true,
       weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon',
       fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',
@@ -245,7 +245,7 @@ function coachingState(mode, theme = 'dark') {
     activeActivationId: 'act_coach',
     weekStartedAt: '2026-11-16',
     activations: [{ id: 'act_coach', programId: 'coach_test', startWeek: 1, status: 'active' }],
-    settings: {
+    settings: { sex: 'male',
       name: 'Coaching', theme, onboardingComplete: true,
       weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon',
       fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',

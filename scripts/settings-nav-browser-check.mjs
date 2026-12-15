@@ -32,7 +32,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const state = {
   schemaVersion: 16, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'act_set',
   weekStartedAt: '2026-11-16',
-  settings: {
+  settings: { sex: 'male',
     name: 'Browser', theme: 'dark', palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true,
     fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym', reducedMotion: 'system',
     equipment: { barbell: true, rack: true, dumbbells: true, cables: true, pullupBar: true },
@@ -484,7 +484,7 @@ try {
   // Narrow/wide + opposite theme: the same page contract, no overflow.
   for (const [width, theme] of [[320, 'light'], [412, 'dark']]) {
     const ctx = await createBrowserContext(browser, { viewport: { width, height: 844 }, timezoneId: 'Australia/Sydney', colorScheme: theme });
-    await ctx.addInitScript(([key, value]) => localStorage.setItem(key, value), ['hybrid_engine_v2_state', JSON.stringify({ ...state, settings: { ...state.settings, theme } })]);
+    await ctx.addInitScript(([key, value]) => localStorage.setItem(key, value), ['hybrid_engine_v2_state', JSON.stringify({ ...state, settings: { sex: 'male', ...state.settings, theme } })]);
     await ctx.addInitScript(pinClock, Date.parse('2026-11-20T09:00:00+11:00'));
     const p2 = await ctx.newPage();
     const errs = [];
@@ -526,7 +526,7 @@ try {
   // inside their rows.
   {
     const ctx = await createBrowserContext(browser, { viewport: { width: 320, height: 900 }, timezoneId: 'Australia/Sydney', colorScheme: 'light' });
-    await ctx.addInitScript(([key, value]) => localStorage.setItem(key, value), ['hybrid_engine_v2_state', JSON.stringify({ ...state, settings: { ...state.settings, theme: 'light' } })]);
+    await ctx.addInitScript(([key, value]) => localStorage.setItem(key, value), ['hybrid_engine_v2_state', JSON.stringify({ ...state, settings: { sex: 'male', ...state.settings, theme: 'light' } })]);
     await ctx.addInitScript(pinClock, Date.parse('2026-11-20T09:00:00+11:00'));
     const p = await ctx.newPage();
     const errs = [];

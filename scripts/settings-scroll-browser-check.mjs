@@ -41,7 +41,7 @@ const CLOCK = Date.parse(`${TODAY}T09:00:00+11:00`);
 
 const fixture = {
   schemaVersion: 17, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'scroll_check',
-  settings: {
+  settings: { sex: 'male',
     name: 'Scroll Athlete', theme: 'midnight', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon',
     onboardingComplete: true, modules: { running: true, fasting: true, health: true, recovery: true },
     equipmentTier: 'full_gym', equipment: ['barbell', 'dumbbells', 'cable', 'machine', 'pullup_bar'],

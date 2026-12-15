@@ -57,7 +57,7 @@ function baseFixture() {
   days[todayKey] = { title: 'Upper Strength', badge: 'Gym', color: '#3b82f6', desc: '', runs: 'Rest', lifts: ['Bench Press', 'Barbell Row'] };
   return {
     schemaVersion: 5, currentWeek: '1', activeProgramId: 'prog_mine', activeActivationId: 'act1',
-    settings: { name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     customPrograms: [{
       id: 'prog_mine', name: 'My Active Plan', totalWeeks: 4,
       isPrimaryCustomization: true, sourceProgramId: 'stronglifts_5x5',
@@ -88,7 +88,7 @@ const eq = (actual, expected, label) => {
 function builtInFixture() {
   return {
     schemaVersion: 5, currentWeek: '2', activeProgramId: 'stronglifts_5x5', activeActivationId: 'act_bi',
-    settings: { name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     activations: [{ id: 'act_bi', programId: 'stronglifts_5x5', startWeek: 1, status: 'active', startedAt: new Date(CLOCK).toISOString() }],
     customPrograms: [],
     weeks: { '2': { activationId: 'act_bi', dates: {}, sessionStatus: {}, lifts: {}, liftOrder: {}, runs: {}, runSessions: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {}, liftMeta: {} } },

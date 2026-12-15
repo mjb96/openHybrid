@@ -136,7 +136,7 @@ function seedState({
     activeActivationId: ACTIVATION,
     weekStartedAt: '2026-08-03',
     activations: [{ id: ACTIVATION, programId: program?.id || PROGRAM_ID, startWeek: 1, status: 'active', startedAt: new Date(CLOCK).toISOString() }],
-    settings: {
+    settings: { sex: 'male',
       name: 'Sam', theme, palette: 'midnight', weightUnit, distanceUnit, weekStartDay: 'mon',
       onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',
       equipmentProfiles: [{ id: 'eq_main', name: 'Main gym', equipment: {}, bandWeights: { L: 10, M: 20, H: 30 }, plateSetup: null, dumbbells: { kg: [], lb: [] }, machineStacks: {} }],
@@ -811,7 +811,7 @@ try {
 
   // Train keeps the standard three-exercise preview even when Home is Compact.
   {
-    const seed = seedState({ settings: { ui: { home: { hidden: [], previewDensity: 'compact' }, progress: { hidden: [], order: [] } } } });
+    const seed = seedState({ settings: { sex: 'male', ui: { home: { hidden: [], previewDensity: 'compact' }, progress: { hidden: [], order: [] } } } });
     const { context, page } = await openPage(seed, { surface: 'train' });
     const visible = await page.locator('#trainLanding .today-card__preview-row:visible .today-card__preview-name').allTextContents();
     ok(visible.length === 3, `Train keeps its three-exercise preview while Home is Compact (${visible.length})`);
@@ -1069,7 +1069,7 @@ try {
     const program = buildProgram();
     const seed = seedState({
       program, week: buildWeek(program),
-      settings: { weekStartDay: 'sun' },
+      settings: { sex: 'male', weekStartDay: 'sun' },
     });
     const { context, page } = await openPage(seed, { surface: 'home' });
     const days = await page.locator('#homeWeekDays .home-week-day').evaluateAll((els) => els.map((el) => ({
@@ -1454,7 +1454,7 @@ try {
     const seed = seedState({
       includePrior: true,
       bodyWeightLog: [],
-      settings: { openhybridTest: true },
+      settings: { sex: 'male', openhybridTest: true },
     });
     seed.lastBackupAt = new Date(CLOCK - 20 * 86400000).toISOString();
     const { context, page } = await openPage(seed, { surface: 'home' });

@@ -47,7 +47,7 @@ const MODES = [
 
 const stateFor = (theme) => ({
   schemaVersion: 18, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'act_w1_capture',
-  settings: {
+  settings: { sex: 'male',
     name: 'Wellness Athlete', theme, palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km',
     weekStartDay: 'mon', onboardingComplete: true,
     modules: { running: true, fasting: true, health: true, recovery: true },

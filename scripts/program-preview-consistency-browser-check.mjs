@@ -58,7 +58,7 @@ const eq = (actual, expected, label) => {
 function fixture() {
   return {
     schemaVersion: 5, currentWeek: WEEK, activeProgramId: PROGRAM_ID, activeActivationId: 'act_hg',
-    settings: { name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     activations: [{ id: 'act_hg', programId: PROGRAM_ID, startWeek: 1, status: 'active', startedAt: new Date().toISOString() }],
     customPrograms: [],
     weeks: { [WEEK]: { activationId: 'act_hg', dates: {}, sessionStatus: {}, lifts: {}, liftOrder: {}, runs: {}, runSessions: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {}, liftMeta: {} } },
@@ -236,7 +236,7 @@ try {
       schemaVersion: 18, currentWeek: '6', activeProgramId: 'prog_ti4', activeActivationId: 'act_ti4',
       weekStartedAt: '2026-11-30',
       activations: [{ id: 'act_ti4', programId: 'prog_ti4', startWeek: 1, startedAt: '2026-10-26T09:00:00Z', status: 'active' }],
-      settings: { name: 'TI4', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+      settings: { sex: 'male', name: 'TI4', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
       customPrograms: [program],
       weeks: { '6': { activationId: 'act_ti4', programId: 'prog_ti4', dates: { wed: '2026-12-02' }, sessionStatus: {}, lifts: {}, liftOrder: {}, runs: {}, runSessions: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {}, liftMeta: {} } },
       bodyWeightLog: [], bodyMeasurements: [],

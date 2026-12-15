@@ -65,7 +65,7 @@ function fixture({ notes = '', beatsPrevious = true } = {}) {
   const load = beatsPrevious ? 105 : 90;
   return {
     schemaVersion: 5, currentWeek: '2', activeProgramId: 'hybrid_engine', activeActivationId: 'a1',
-    settings: { name: 'Review', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'Review', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     weeks: {
       '1': { activationId: 'a1', dates: { [DAY]: prior }, lifts: { [DAY]: { [LIFT]: [set(100, 5)] } } },
       '2': {

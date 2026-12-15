@@ -32,7 +32,7 @@ const state = {
   schemaVersion: 11, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'act_cust',
   weekStartedAt: '2026-11-16',
   activations: [{ id: 'act_cust', programId: 'hybrid_engine', startWeek: 1, status: 'active', startedAt: '2026-10-26' }],
-  settings: {
+  settings: { sex: 'male',
     name: 'Browser', theme: 'dark', palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true,
     fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',
     equipment: { barbell: true, rack: true, dumbbells: true, cables: true, pullupBar: true },

@@ -55,8 +55,9 @@ export const CM_PER_INCH = 2.54;
 export const MIN_MEASUREMENT_CM = 20;
 export const MAX_MEASUREMENT_CM = 300;
 /**
- * Body fat is an ENTERED reading (scale, calipers, DEXA), never estimated: there
- * is no height, sex or age, and inventing them would fabricate a number.
+ * Body fat is an ENTERED reading (scale, calipers, DEXA), never estimated:
+ * Profile stores height/DOB/Sex, but no body-fat formula is used, and inventing
+ * a derived estimate would fabricate a number.
  */
 export const BODY_FAT_MIN = 2;
 export const BODY_FAT_MAX = 70;

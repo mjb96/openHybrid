@@ -74,7 +74,7 @@ The existing `scheduleLocalSave`, `flushLocalSave`,
 the current state. Android mirror is a durability layer, not a separate app state.
 
 `js/state/migrations.js` is the ordered migration owner (`CURRENT_SCHEMA_VERSION`
-is `MIGRATIONS.length`, currently 18). Migration uses snapshot/repair and recovery
+is `MIGRATIONS.length`, currently 19). Migration uses snapshot/repair and recovery
 gates; `corrupt-state.js`, `migration-recovery-ui.js`, `recovery-gate.js`,
 `import-validate.js`, `import-merge.js` and `import-export.js` in the same
 directory are the established safe paths. Never silently drop malformed but
@@ -93,7 +93,7 @@ the real outcome, don't declare saved or clear the previous backup.
 | One-off/import shapes | `session:` weeks for independent sessions; imported CSV/FIT history uses archived keys (e.g. `arch:import:<id>`) with stable identity, never reseeds or activates the plan. `source`, `sessionTitle`, `sessionId`, `sourceRoutineId` preserve provenance. |
 | `customPrograms`, `programLibrary` | Personal/saved plans, bookmarks, completions and ratings. Catalog/built-ins resolved by `js/programs/resolve.js`. Archive used plan rather than deleting it, to preserve history title lookup. |
 | `routines`, `libraryFolders` | `js/routines/store.js` owns `rtn_`/`fld_`; routine `kind:'routine'`/source and prescriptions are a reusable **session template**, not a program. `routine.folderId` is only membership, deleting folder unfiles routines; start copies into one-off session. |
-| `settings`, `bodyWeightLog`, `bodyMeasurements` | Registry `js/settings/registry.js` covers stored preference paths, `store.js` validated set/setMany/reset/subscriptions; some domain writes remain existing hand-written paths. Weigh-ins canonical kg, tape canonical cm; body-fat optional entered %, not estimated. No duplicate setting owner. |
+| `settings`, `bodyWeightLog`, `bodyMeasurements` | Registry `js/settings/registry.js` covers stored preference paths, `store.js` validated set/setMany/reset/subscriptions; some domain writes remain existing hand-written paths. `settings.sex` is required (`male`/`female` only; `null` is temporary unresolved onboarding/migration state resolved by `js/profile/sex.js`/`sex-gate.js` and schema v19); no Other/Prefer option, clear/reset, or auto-assignment. Weigh-ins canonical kg, tape canonical cm; body-fat optional entered %, not estimated. No duplicate setting owner. |
 | `healthConnect`, `wellnessLog`, `fastingSession`, `streakData` etc. | Existing domain state/derived readers. Health data stays local, supported field permission/error/status distinct; no ingestion for legacy VO₂ max. Use respective pure metric/owner, not guessed defaults. |
 
 Date keys are local `YYYY-MM-DD` (see `js/dates.js`,
