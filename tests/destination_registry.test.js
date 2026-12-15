@@ -27,6 +27,7 @@ import {
   DESTINATIONS,
   DYNAMIC_NAVIGATE,
   MODULE_GATES,
+  SETTINGS_CATEGORY_DESTINATIONS,
   SETTINGS_PAGE_DESTINATIONS,
   SHEET_ROOTS,
   TAB_TARGETS,
@@ -41,6 +42,7 @@ test('every declared live sheet has exactly one observation root', () => {
   assert.equal(new Set(Object.values(SHEET_ROOTS)).size, sheets.length);
 });
 import { SETTINGS_PAGES } from '../js/settings/registry.js';
+import { SETTINGS_CATEGORIES, SETTINGS_CATEGORY_BY_PAGE } from '../js/settings/categories.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -166,7 +168,30 @@ test('every settings page has a destination and a route', () => {
     assert.equal(destinationId, `settings/${pageId}`);
     const destination = destinationById(destinationId);
     assert.ok(destination, `${pageId}: destination ${destinationId} is missing`);
+    const declared = SETTINGS_CATEGORIES.find((category) => category.leaves.includes(pageId));
+    assert.ok(declared, `${pageId}: no V3 category owns this leaf`);
+    assert.equal(destination.parent, `settings/${declared.id}`);
+  }
+  assert.equal(
+    destinationById('profile').parent,
+    `settings/${SETTINGS_CATEGORY_BY_PAGE.profile}`,
+    'Profile Back targets the Athlete category',
+  );
+});
+
+test('every settings category has a declared presentation destination and route', () => {
+  assert.deepEqual(
+    Object.keys(SETTINGS_CATEGORY_DESTINATIONS).sort(),
+    SETTINGS_CATEGORIES.map((category) => category.id).sort(),
+  );
+  for (const category of SETTINGS_CATEGORIES) {
+    const destinationId = SETTINGS_CATEGORY_DESTINATIONS[category.id];
+    const destination = destinationById(destinationId);
+    assert.ok(destination, `${category.id}: destination missing`);
     assert.equal(destination.parent, 'settings');
+    assert.equal(destination.kind, 'screen');
+    assert.equal(destination.open?.kind, 'hash');
+    assert.equal(destination.open.value, `/settings/${category.route}`);
   }
 });
 

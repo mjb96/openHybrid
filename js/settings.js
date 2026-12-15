@@ -102,6 +102,7 @@ import { openManagedModal, closeManagedModal, modalStackDepth, suspendManagedMod
 import { destinationById, SETTINGS_PAGE_DESTINATIONS } from './navigation/destinations.js';
 import { captureReturn, goBack, navigationIsTraversing, navigationOrigin, pushNavigation, retireNavigation } from './navigation/history.js';
 import { settingAnchor, settingsEntry, settingsEntryByAnchor, settingsPageById, settingsPageForRoute } from './settings/registry.js';
+import { settingsCategoryById, settingsCategoryForRoute } from './settings/categories.js';
 import { REST_PRESETS, restPresetFor } from './settings/rest-presets.js';
 import { DEFAULT_REST_TIERS } from './workout/rest-duration.js';
 
@@ -181,10 +182,29 @@ function _refreshSettingsSurface() {
 }
 
 function _openSettingResult(key, trigger) {
+  if (!key) return;
   const entry = settingsEntry(key);
-  const page = entry ? settingsPageById(entry.page) : null;
-  if (!entry || !page) return;
-  openSettings(page.route, settingAnchor(entry), trigger);
+  if (entry) {
+    const rawPage = String(entry.page || '');
+    if (rawPage === 'profile' || rawPage.startsWith('profile.')) {
+      openSettings('profile', '', trigger);
+      return;
+    }
+    const page = settingsPageById(rawPage);
+    if (page) openSettings(page.route, settingAnchor(entry), trigger);
+    return;
+  }
+  if (key === 'profile') {
+    openSettings('profile', '', trigger);
+    return;
+  }
+  const page = settingsPageById(key);
+  if (page) {
+    openSettings(page.route, '', trigger);
+    return;
+  }
+  const category = settingsCategoryById(key) || settingsCategoryForRoute(key);
+  if (category) openSettings(category.route, '', trigger);
 }
 
 /**
@@ -292,7 +312,7 @@ export function initSettings(getStateFn) {
     _settingsHashBound = true;
     window.addEventListener('hashchange', applySettingsRouteFromHash);
     document.addEventListener('click', (event) => {
-      const target = event.target instanceof Element ? event.target.closest('[data-setting-segment], [data-setting-step], [data-action="open-settings-page"], [data-action="open-settings-result"], [data-action="open-workout-settings"], [data-action="close-workout-settings"], [data-action="reset-rest-override"], [data-action="reset-settings-page"], [data-action="open-customize"], [data-action="open-licenses"], [data-action="close-licenses"]') : null;
+      const target = event.target instanceof Element ? event.target.closest('[data-setting-segment], [data-setting-step], [data-action="open-settings-page"], [data-action="open-settings-category"], [data-action="open-settings-result"], [data-action="open-workout-settings"], [data-action="close-workout-settings"], [data-action="reset-rest-override"], [data-action="reset-settings-page"], [data-action="open-customize"], [data-action="open-licenses"], [data-action="close-licenses"]') : null;
       if (!target) return;
       const action = target.getAttribute('data-action');
       if (action === 'open-licenses') { openLicensesSheet(); return; }
@@ -320,6 +340,11 @@ export function initSettings(getStateFn) {
       if (target.getAttribute('data-action') === 'open-settings-page') {
         const page = target.getAttribute('data-context') || '';
         if (page) openSettings(page, '', target);
+        return;
+      }
+      if (target.getAttribute('data-action') === 'open-settings-category') {
+        const category = target.getAttribute('data-context') || '';
+        if (category) openSettings(category, '', target);
         return;
       }
       if (target.getAttribute('data-action') === 'reset-settings-page') {
@@ -527,7 +552,12 @@ function _homeUrl() {
 
 function settingsReturnLabel() {
   const route = settingsRouteFromHash(_settingsRoute);
-  if (route) return route.page === 'profile' ? 'Profile' : (settingsPageForRoute(route.page)?.label || 'Settings');
+  if (route) {
+    if (route.page === 'profile') return 'Profile';
+    return settingsPageForRoute(route.page)?.label
+      || settingsCategoryForRoute(route.page)?.label
+      || 'Settings';
+  }
   const active = document.querySelector('.view-container.active')?.id;
   return ({ 'view-home': 'Home', 'view-workout': 'Train', 'view-analytics': 'Progress', 'view-program': 'Plans' })[active] || 'Home';
 }
@@ -537,6 +567,7 @@ function paintSettingsBackLabel(panel, fallback) {
   if (!back) return;
   const label = navigationOrigin('settings') || fallback;
   back.setAttribute('aria-label', `Back to ${label}`);
+  back.classList.toggle('s-back--compact', label.length > 16);
   const text = back.querySelector('span:last-child');
   if (text) text.textContent = label;
 }
@@ -584,7 +615,7 @@ function _showSettings(page, anchor = '', options = {}) {
     profilePanel.classList.remove('active');
     panel.classList.add('active');
     const rootHeader = document.getElementById('settingsRootHeader');
-    if (rootHeader) rootHeader.hidden = !!(page && settingsPageForRoute(page));
+    if (rootHeader) rootHeader.hidden = !!(page && (settingsPageForRoute(page) || settingsCategoryForRoute(page)));
     const host = document.getElementById('settingsPageHost');
     const state = _getState?.();
     const store = settingsStore();
@@ -649,9 +680,13 @@ function _hideSettings() {
 
 function resolveSettings(page, anchor = '') {
   const entry = settingsPageForRoute(page);
+  const category = settingsCategoryForRoute(page);
   const gate = entry && destinationById(SETTINGS_PAGE_DESTINATIONS[entry.id])?.module;
-  const target = page === 'profile' || (entry && (!gate || moduleEnabled(_getState?.(), gate))) ? page : '';
-  const setting = settingsEntryByAnchor(anchor) || settingsEntry(anchor);
+  let target = '';
+  if (page === 'profile') target = 'profile';
+  else if (entry) target = !gate || moduleEnabled(_getState?.(), gate) ? page : '';
+  else if (category) target = category.route;
+  const setting = entry ? (settingsEntryByAnchor(anchor) || settingsEntry(anchor)) : null;
   return {
     page: target,
     anchor: setting && setting.page === entry?.id && (!setting.visibleWhen || setting.visibleWhen(_getState?.())) ? anchor : '',
@@ -1099,7 +1134,7 @@ function _refreshAvatar() {
   const nameEl  = document.getElementById('settingsNameDisplay');
 
   if (btnEl)   _paintAvatar(btnEl, initials, avatarUrl, '50%', false);
-  if (largeEl) _paintAvatar(largeEl, initials, avatarUrl, 'inherit', true);
+  if (largeEl) _paintAvatar(largeEl, initials, avatarUrl, 'inherit', false);
   if (nameEl)  nameEl.textContent = name.trim() || 'Athlete';
 }
 

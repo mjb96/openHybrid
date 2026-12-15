@@ -16,6 +16,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
+import { settingsCategoryForPage } from '../js/settings/categories.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = await resolveChromium();
@@ -56,13 +57,24 @@ const ok = (condition, label) => {
   else { failures.push(label); console.error(`FAIL: ${label}`); }
 };
 
+async function backToHome(page) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (await page.locator('#settingsPageHost .s-home').count()) return;
+    const back = page.locator('#settingsPageHost [data-action="back-to-settings"]').first();
+    if (!(await back.count())) break;
+    await back.click();
+    await page.waitForTimeout(200);
+  }
+  await page.waitForSelector('#settingsPageHost .s-home', { timeout: 4000 });
+}
 async function openPage(page, contextId) {
   await page.waitForSelector('#settingsOverlay.active', { timeout: 4000 });
-  await page.evaluate((ctx) => {
-    const row = [...document.querySelectorAll('#settingsPageHost .s-row[data-context]')]
-      .find((r) => r.getAttribute('data-context') === ctx);
-    row?.click();
-  }, contextId);
+  await backToHome(page);
+  const category = settingsCategoryForPage(contextId);
+  if (!category) throw new Error(`No Settings category for ${contextId}`);
+  await page.click(`#settingsPageHost [data-action="open-settings-category"][data-context="${category.id}"]`);
+  await page.waitForSelector(`#settingsPageHost [data-action="open-settings-page"][data-context="${contextId}"]`, { timeout: 4000 });
+  await page.click(`#settingsPageHost [data-action="open-settings-page"][data-context="${contextId}"]`);
   await page.waitForSelector('#settingsPageHost .s-page', { timeout: 4000 });
   await page.waitForTimeout(300);
 }

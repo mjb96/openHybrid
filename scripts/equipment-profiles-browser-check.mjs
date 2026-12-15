@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
+import { settingsCategoryForPage } from '../js/settings/categories.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = await resolveChromium();
@@ -67,6 +68,24 @@ const state = {
   programLibrary: { bookmarks: [], completions: [], recentlyViewed: [], personalRatings: {}, activeFilters: {} },
   hybridScore: { history: [], xp: 0, lastRecordedDate: null }, loadMetrics: { atl: 0, ctl: 0 },
 };
+const backToHome = async (page) => {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (await page.locator('#settingsPageHost .s-home').count()) return;
+    const back = page.locator('#settingsPageHost [data-action="back-to-settings"]').first();
+    if (!(await back.count())) break;
+    await back.click();
+    await page.waitForTimeout(200);
+  }
+  await page.waitForSelector('#settingsPageHost .s-home');
+};
+const openLeaf = async (page, id) => {
+  await backToHome(page);
+  const category = settingsCategoryForPage(id);
+  await page.click(`#settingsPageHost [data-action="open-settings-category"][data-context="${category.id}"]`);
+  await page.waitForSelector(`#settingsPageHost [data-action="open-settings-page"][data-context="${id}"]`);
+  await page.click(`#settingsPageHost [data-action="open-settings-page"][data-context="${id}"]`);
+  await page.waitForSelector('#settingsPageHost .s-page');
+};
 const browser = await chromium.launch({ headless: true, executablePath });
 const failures = [];
 const ok = (condition, label) => { if (condition) console.log(`  ok · ${label}`); else { failures.push(label); console.error(`FAIL: ${label}`); } };
@@ -82,8 +101,7 @@ try {
 
   await page.click('#homeSettingsBtn');
   await page.waitForSelector('#settingsOverlay.active');
-  await page.click('[data-action="open-settings-page"][data-context="once.equipment"]');
-  await page.waitForSelector('#settingsPageHost .s-page');
+  await openLeaf(page, 'once.equipment');
 
   const select = page.locator('#settingsEquipmentProfile');
   const nameInput = page.locator('#settingsEquipmentProfileName');
@@ -109,30 +127,18 @@ try {
   ok((await plateBar.inputValue()) === '15', 'switching profiles loads that gym bar weight');
   ok((await platesInput.inputValue()) === '20, 10, 5, 2.5', 'switching profiles loads that gym plate set');
 
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForSelector('#settingsPageHost .s-home');
-  await page.click('[data-action="open-settings-page"][data-context="once.units"]');
-  await page.waitForSelector('#settingsPageHost .s-page');
+  await openLeaf(page, 'once.units');
   // ST6: the unit switch is display-only (no confirmation, no stored rewrite);
   // the per-unit plate setup still follows the displayed unit.
   await page.click('[data-setting-segment="weightUnit"][data-value="lbs"]');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.settings?.weightUnit === 'lbs');
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForSelector('#settingsPageHost .s-home');
-  await page.click('[data-action="open-settings-page"][data-context="once.equipment"]');
-  await page.waitForSelector('#settingsPageHost .s-page');
+  await openLeaf(page, 'once.equipment');
   await page.waitForFunction(() => document.getElementById('settingsPlateBar')?.value === '35');
   ok((await platesInput.inputValue()) === '45, 25, 10', 'the lb setup is stored separately');
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForSelector('#settingsPageHost .s-home');
-  await page.click('[data-action="open-settings-page"][data-context="once.units"]');
-  await page.waitForSelector('#settingsPageHost .s-page');
+  await openLeaf(page, 'once.units');
   await page.click('[data-setting-segment="weightUnit"][data-value="kg"]');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.settings?.weightUnit === 'kg');
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForSelector('#settingsPageHost .s-home');
-  await page.click('[data-action="open-settings-page"][data-context="once.equipment"]');
-  await page.waitForSelector('#settingsPageHost .s-page');
+  await openLeaf(page, 'once.equipment');
   await page.waitForFunction(() => document.getElementById('settingsPlateBar')?.value === '15');
   ok((await platesInput.inputValue()) === '20, 10, 5, 2.5', 'switching back restores the kg setup');
 

@@ -7,6 +7,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
+import { settingsCategoryForPage } from '../js/settings/categories.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outArg = process.argv.indexOf('--out');
 const OUT = path.resolve(ROOT, outArg >= 0 ? process.argv[outArg + 1] : 'docs/screenshots');
@@ -48,17 +49,30 @@ try {
     await page.waitForSelector('#settingsOverlay.active');
     await page.waitForTimeout(450);
     await page.screenshot({ path: path.join(OUT, `settings-home-${width}-${theme}.png`) });
-    for (const [route, name] of [['workout', 'workout'], ['look-home', 'look'], ['data', 'data'], ['equipment', 'equipment'], ['profile', 'profile']]) {
-      if (!(await page.locator('#settingsPageHost .s-home').count())) {
+    const backToHome = async () => {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        if (await page.locator('#settingsPageHost .s-home').count()) return;
         await page.click('#settingsPageHost .s-back');
-        await page.waitForSelector('#settingsPageHost .s-home');
+        await page.waitForTimeout(180);
       }
+      await page.waitForSelector('#settingsPageHost .s-home');
+    };
+    for (const [route, name] of [['workout', 'workout'], ['look-home', 'look'], ['data', 'data'], ['equipment', 'equipment'], ['profile', 'profile']]) {
+      await backToHome();
       if (route === 'profile') {
+        await page.click('#settingsPageHost [data-action="open-settings-category"][data-context="athlete"]');
+        await page.waitForSelector('#settingsPageHost [data-action="open-settings-profile"]');
         await page.click('#settingsPageHost [data-action="open-settings-profile"]');
+        await page.waitForSelector('#settingsProfilePanel.active');
       } else {
-        await page.click(`[data-action="open-settings-page"][data-context="${route.startsWith('data') ? 'data.backup' : route.startsWith('look') ? 'once.look' : route === 'equipment' ? 'once.equipment' : 'training.workout'}"]`);
+        const id = route.startsWith('data') ? 'data.backup' : route.startsWith('look') ? 'once.look' : route === 'equipment' ? 'once.equipment' : 'training.workout';
+        const category = settingsCategoryForPage(id);
+        await page.click(`#settingsPageHost [data-action="open-settings-category"][data-context="${category.id}"]`);
+        await page.waitForSelector(`#settingsPageHost [data-action="open-settings-page"][data-context="${id}"]`);
+        await page.click(`#settingsPageHost [data-action="open-settings-page"][data-context="${id}"]`);
+        await page.waitForSelector('#settingsPageHost .s-page');
       }
-      await page.waitForTimeout(200);
+      await page.waitForTimeout(240);
       await page.screenshot({ path: path.join(OUT, `settings-${name}-${width}-${theme}.png`) });
     }
     await context.close();

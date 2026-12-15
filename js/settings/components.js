@@ -83,12 +83,16 @@ export function settingsRow(row) {
 }
 
 /**
- * @param {{ label: string, rows: string[], footnote?: string, id?: string }} group
+ * @param {{ label: string, rows: string[], footnote?: string, id?: string, plain?: boolean }} group
  */
-export function settingsGroup({ label, rows, footnote, id }) {
+export function settingsGroup({ label, rows, footnote, id, plain = false }) {
   const labelId = id ? `${id}-title` : `s-group-${Math.random().toString(36).slice(2, 8)}`;
-  return `<section class="s-group" aria-labelledby="${escapeHTML(labelId)}">
-    <h2 class="s-group__label" id="${escapeHTML(labelId)}">${escapeHTML(label)}</h2>
+  const heading = plain
+    ? ''
+    : `<h2 class="s-group__label" id="${escapeHTML(labelId)}">${escapeHTML(label)}</h2>`;
+  const labelledBy = plain ? `aria-label="${escapeHTML(label)}"` : `aria-labelledby="${escapeHTML(labelId)}"`;
+  return `<section class="s-group${plain ? ' s-group--plain' : ''}" ${labelledBy}>
+    ${heading}
     <div class="s-group__card">${rows.filter(Boolean).join('')}</div>
     ${footnote ? `<p class="s-group__footnote">${escapeHTML(footnote)}</p>` : ''}
   </section>`;

@@ -72,38 +72,40 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   NEVER rewrites the four module switches, so Running/Recovery/Health/Fasting stay
   the athlete's own choices. It is deliberately separate from
   `settings.fitnessGoal`, which drives recommendations and Hybrid Score weights.
-- Settings navigation: `js/settings/nav.js` is the pure navigation model — five
-  fixed destinations (Profile / Training / Health / Appearance / Data), the
-  card-label → group map (`settingsGroupForLabel`; unknown and
-  Object.prototype labels land in Training) and `sectionMatchesQuery` (visible
-  text + `aria-label`/`title`/option text, skipping any subtree whose
-  `[data-module]` is disabled). `js/settings.js` renders the filters as a
-  `role="group"` of `aria-pressed` buttons (never a fake tablist), clears the
-  query on open/close, resets scroll on search and announces no-results with
-  `role="status"`; the visible count ignores cards hidden by a module switch.
-  A matching search also marks the exact row (`.settings-search-hit`) and
-  scrolls the panel to it, so the athlete lands on the control, not a card top.
+- Settings navigation (V3 directory and search): `js/settings/categories.js` is the pure
+  six-category presentation map — Athlete, Training, Personalisation,
+  Notifications & integrations, Data & storage, App & support — with every
+  `SETTINGS_PAGES` leaf plus Profile assigned exactly once. `js/settings/search.js`
+  is the pure local search over leaves and visible registered settings; it
+  scores one field/word at a time (so `thm` still finds Theme without `backup`
+  matching Equipment), includes category paths, and skips module-hidden leaves
+  and settings (`settingVisible` plus the leaf `module` gate). `js/settings.js`
+  renders the live query with focus preserved, opens the exact leaf or setting
+  row, and restores the query and focused result/row on Back; `settings.js`
+  never rewrites a stored key. The six category routes are presentation routes
+  over the existing leaf routes (`#/settings/athlete`, `training`,
+  `personalisation`, `notifications`, `data-storage`, `app-support`); leaf
+  routes, aliases, `SETTINGS_PAGES` IDs and `settings/store.js` paths are
+  unchanged. The old `js/settings/nav.js` filter model remains as a legacy
+  helper pinned by its unit tests and is not rendered by the Settings UI.
   `settings.reducedMotion` is system|reduce|full; `ui/motion.js` publishes
   `data-reduced-motion` on `<html>` for the CSS hook. A control change keeps the
   panel's scroll position and returns focus to the row it was pressed in, and a
   deep-link anchor is resolved through `settingsEntryByAnchor` to the registry
   key before the row is found. The closed route is `inert` as well as hidden.
-  Training order is Training (units) → Logging (rest tiers/presets/sound,
-  progression, previous values, warm-up, plate hints, keep-awake, live-PR
-  banners) → Program Week → Equipment
-  → Modules. `.settings-switch` is a 44px hit area around the unchanged 42×24
-  track, every switch has an accessible name, `.hc-data-toggle` is a 44px row,
-  and `.settings-body` pads with `--safe-bottom` after the env() fallback.
+  `.settings-switch` is a 44px hit area around the unchanged 42×24 track, every
+  switch has an accessible name, `.hc-data-toggle` is a 44px row, and
+  `.settings-body` pads with `--safe-bottom` after the env() fallback.
   `.settings-body` is the ONE scroller for the panel: `.s-page__body` grows with
   its content and must NOT declare its own `overflow-y` — a nested scroll
   container with `overscroll-behavior: contain` swallowed every wheel/touch
   gesture and froze all 13 detail pages while programmatic `scrollTop` still
   worked. `scripts/settings-scroll-browser-check.mjs` drives a REAL wheel at
-  390/320 to keep it that way.
-  Threshold pace accepts strict `mm:ss` (60–3600 s) or legacy seconds and leaves
-  the stored value untouched on invalid input. `tests/settings_wiring.test.js`
-  ratchets the STATIC settings input/select/textarea ids to a handler (not
-  buttons or JS-rendered controls); add a real handler rather than a sixth tab.
+  390/320 to keep it that way. Threshold pace accepts strict `mm:ss` (60–3600 s)
+  or legacy seconds and leaves the stored value untouched on invalid input.
+  `tests/settings_wiring.test.js` ratchets the STATIC settings
+  input/select/textarea ids to a handler (not buttons or JS-rendered controls);
+  add a real handler rather than a sixth tab.
   `settings.notificationsEnabled` is the persisted master reminder preference:
   a granted OS permission alone never arms a reminder, and switching it off
   cancels the native alarm (S-F5).
@@ -177,32 +179,42 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   fake last-performed date, and "Open in Progress" enters the existing Progress
   drilldown. `js/exercises/library-detail-model.js` is pure; `pr-label.js` is
   the one PR badge (canonical kilograms converted before the unit is named).
-- Settings components (§14.12, Phase 3): `js/settings/components.js` is the ONE
-  builder set for pages/groups/rows and every control (toggle, segmented,
-  stepper, slider, time, text, select list, picker, danger). Rows are 64px with
-  a 36px icon tile and inset dividers; controls are 44/48px. `css/settings.css`
-  uses existing semantic tokens only and is in the precache CORE list. Pages
-  must compose these builders; Phase 4 switches the legacy cards to them.
-- Settings routing (§14.10, Phase 1): the Home header's 48px **gear** opens a
+- Settings components (§14.12, Phase 3 + V3): `js/settings/components.js` is
+  the ONE builder set for pages/groups/rows and every control (toggle,
+  segmented, stepper, slider, time, text, select list, picker, danger). Rows
+  are at least 64px with a 36px icon tile and inset dividers; controls are
+  44/48px; `settingsGroup({ plain: true })` renders the unlabelled card used by
+  the V3 directory/category rows. `css/settings.css` owns the Studio Settings
+  geometry and uses existing semantic tokens only (in the precache CORE list);
+  `css/brand-consistency.css` keeps the shared Studio overrides. Pages must
+  compose these builders. The V3 visual specification is
+  `docs/design/cycle-3/settings-v3-visual-spec.md`.
+- Settings routing (§14.10 + V3): the Home header's 48px **gear** opens a
   full-screen Settings route; the avatar is gone. The route token is
   `#/settings` (the `/settings` path cannot be refreshed on a static host or the
   Android WebViewAssetLoader origin without a server rewrite), with
-  `#/settings/profile` for Profile. Profile is reached ONLY from the profile
-  card at the top of Settings; the old `open-profile` action and `#profile`
-  hash redirect there. The bottom tab bar is hidden inside the route and
-  restored on Home; the back chevron, browser Back and Android Back pop one
-  level and Home's scroll position is restored. The Home sliders button remains
-  **Customize Home**, not Settings. `js/settings/route.js` is the pure route
-  model. The route renders the registry-driven 13-row IA through
-  `js/settings/render.js`: profile card + search + Training/Set once/Connections/
-  Data/About pages; the legacy cards are gone. Profile is editable (name,
-  weigh-in, height/DOB/sex, goals) and schema v17 seeds those optional fields
-  null. Search opens the exact setting, setting anchors survive refresh, and the
-  active workout's gear opens a settings sheet that returns with the session
-  intact. The bottom tab bar stays hidden throughout.
-  Settings history is scoped to the current document: its Back label names the
-  actual prior in-app screen/page; a refreshed deep link falls back to the
-  Settings root, and Android/keyboard Back use the same one-level action.
+  `#/settings/<category>` for the six V3 category presentation pages,
+  `#/settings/<leaf>` for the 13 existing leaves and `#/settings/profile` for
+  Profile. The single Profile entry sits on the Athlete category; the old
+  `open-profile` action and `#profile` hash still redirect there. The bottom
+  tab bar is hidden inside the route and restored on Home; the named Back
+  control, browser Back and Android Back pop one level (leaf → category →
+  Settings root, or Profile → Athlete → Settings) and restore the prior
+  row/control focus and scroll; Home's scroll position is restored on close.
+  The Home sliders button remains **Customize Home**, not Settings. Profile is
+  reached only from its single category entry; it is editable (name, weigh-in,
+  height/DOB/sex, goals) and schema v17 seeds those optional fields null.
+  The landing renders the approved six-category directory (`js/settings/render.js`
+  + `categories.js`), one local search and one quiet `Your data` panel using
+  `describeLastBackup`; each category lists its leaves through shared
+  `settingsRow` builders. The legacy static cards are gone. Search opens the
+  exact leaf or setting, setting anchors survive refresh, and the active
+  workout's gear opens a settings sheet that returns with the session intact.
+  The bottom tab bar stays hidden throughout. Settings history is scoped to the
+  current document: its Back label names the actual prior in-app screen/page
+  (long labels collapse to a chevron visually at narrow widths), a refreshed
+  deep link falls back to the Settings root, and Android/keyboard Back use the
+  same one-level action.
 - Saved activity editing: `js/workout/edit-saved.js` edits a finished strength
   workout through a lossless DRAFT (weights, reps, holds, carries, notes) or a
   run's distance/time/HR/notes. Cancel never touches stored state. Strength can

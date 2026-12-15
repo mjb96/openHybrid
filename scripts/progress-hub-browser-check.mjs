@@ -1844,13 +1844,18 @@ try {
 
     // Drive the REAL Settings control, not the state object.
     await page.click('#homeSettingsBtn');
-    await page.waitForSelector('#settingsOverlay [data-action="open-settings-page"]');
-    await page.click('#settingsOverlay [data-action="open-settings-page"][data-context="training.schedule"]');
+    await page.waitForSelector('#settingsOverlay [data-action="open-settings-category"]');
+    await page.click('#settingsOverlay [data-action="open-settings-category"][data-context="training"]');
+    await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="training.schedule"]');
+    await page.click('#settingsPageHost [data-action="open-settings-page"][data-context="training.schedule"]');
     await page.waitForSelector('#settingsPageHost [data-setting-segment="weekStartDay"][data-value="sun"]', { timeout: 4000 })
       .catch(() => failures.push('week start: the Settings control for "Week starts on" is missing'));
     await page.click('#settingsPageHost [data-setting-segment="weekStartDay"][data-value="sun"]');
-    // One level back to the Settings index, then out to Home.
+    // Two levels back: leaf → Training → Settings root, then out to Home.
     await page.click('#settingsPageHost .s-back');
+    await page.waitForFunction(() => document.querySelector('#settingsPageHost .s-page__title')?.textContent?.trim() === 'Training');
+    await page.click('#settingsPageHost .s-back');
+    await page.waitForSelector('#settingsPageHost .s-home');
     await page.click('#settingsOverlay [data-action="close-settings"]');
 
     // S-F3: no reload, no tab switch — the rail under the sheet must be the

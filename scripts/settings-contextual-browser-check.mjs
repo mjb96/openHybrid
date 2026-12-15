@@ -72,7 +72,10 @@ try {
 
   await page.click('.bottom-nav [data-target="home"]');
   await page.click('#homeSettingsBtn');
+  await page.click('#settingsPageHost [data-action="open-settings-category"][data-context="training"]');
+  await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="training.workout"]');
   await page.click('#settingsPageHost [data-action="open-settings-page"][data-context="training.workout"]');
+  await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="training.timers"]');
   await page.click('#settingsPageHost [data-action="open-settings-page"][data-context="training.timers"]');
   await page.waitForSelector('#settingsPageHost .s-page');
   ok(await page.locator('#settingsPageHost .s-back').getAttribute('aria-label') === 'Back to Workout', 'nested shortcut names the actual prior Settings page');

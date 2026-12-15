@@ -10,6 +10,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
+import { settingsCategoryForPage } from '../js/settings/categories.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = await resolveChromium();
@@ -74,9 +75,28 @@ const contrastRatio = (foreground, background) => {
   const b = lum(bg);
   return Number(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2));
 };
-const openPage = async (page, id) => {
-  await page.click(`[data-action="open-settings-page"][data-context="${id}"]`);
+const backToHome = async (page) => {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (await page.locator('#settingsPageHost .s-home').count()) return;
+    const back = page.locator('#settingsPageHost [data-action="back-to-settings"]').first();
+    if (!(await back.count())) break;
+    await back.click();
+    await page.waitForTimeout(220);
+  }
+  await page.waitForSelector('#settingsPageHost .s-home');
+};
+const openCategory = async (page, categoryId) => {
+  await page.click(`#settingsPageHost [data-action="open-settings-category"][data-context="${categoryId}"]`);
   await page.waitForSelector('#settingsPageHost .s-page');
+};
+const openPage = async (page, id) => {
+  if (!(await page.locator('#settingsPageHost .s-home').count())) await backToHome(page);
+  const category = settingsCategoryForPage(id);
+  if (!category) throw new Error(`No Settings category for ${id}`);
+  await openCategory(page, category.id);
+  await page.click(`#settingsPageHost [data-action="open-settings-page"][data-context="${id}"]`);
+  await page.waitForSelector('#settingsPageHost .s-page');
+  await page.waitForTimeout(120);
 };
 try {
   const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: 'Australia/Sydney' });
@@ -97,19 +117,81 @@ try {
   await page.waitForSelector('#settingsOverlay.active');
 
   const home = await page.evaluate(() => ({
-    groups: [...document.querySelectorAll('#settingsPageHost .s-group__label')].map((el) => el.textContent.trim()),
+    categories: [...document.querySelectorAll('#settingsPageHost [data-action="open-settings-category"]')].map((el) => el.getAttribute('data-context')),
+    labels: [...document.querySelectorAll('#settingsPageHost [data-action="open-settings-category"] .s-row__label')].map((el) => el.textContent.trim()),
     pages: [...document.querySelectorAll('#settingsPageHost [data-action="open-settings-page"]')].map((el) => el.getAttribute('data-context')),
     tabs: document.querySelectorAll('#settingsTabs').length,
-    profile: !!document.querySelector('#settingsPageHost [data-action="open-settings-profile"]'),
+    profile: document.querySelectorAll('#settingsPageHost [data-action="open-settings-profile"]').length,
     search: !!document.querySelector('#settingsSearch'),
+    dataPanel: !!document.querySelector('#settingsPageHost .s-data-panel'),
+    manageData: document.querySelectorAll('#settingsPageHost .s-data-panel [data-action="open-settings-page"]').length,
   }));
-  ok(home.groups.join('|') === 'Training|Set once|Connections|Data|About', `top-level groups (${home.groups.join('|')})`);
-  ok(home.pages.length === 13, `13 top-level pages (${home.pages.length})`);
+  ok(home.categories.join('|') === 'athlete|training|personalisation|notifications|data-storage|app-support',
+    `six categories in task order (${home.categories.join('|')})`);
+  ok(home.labels.join('|') === 'Athlete|Training|Personalisation|Notifications & integrations|Data & storage|App & support',
+    `category labels (${home.labels.join('|')})`);
+  ok(home.pages.length === 1 && home.pages[0] === 'data.backup', `the data panel is the only direct leaf link (${home.pages.join('|')})`);
   ok(home.tabs === 0, 'no filter tabs remain');
-  ok(home.profile && home.search, 'profile card and search are present');
+  ok(home.search && home.dataPanel && home.manageData === 1, 'search and the quiet data summary are present');
+  ok(home.profile === 0, 'the landing has no duplicate profile entry');
+
+  // Athlete category owns the single profile entry.
+  await openCategory(page, 'athlete');
+  ok(await page.locator('#settingsPageHost .s-page__title').textContent() === 'Athlete', 'Athlete category renders');
+  ok(await page.locator('#settingsPageHost [data-action="open-settings-profile"]').count() === 1,
+    'Athlete category has exactly one profile entry');
+  ok(await page.locator('#settingsPageHost [data-action="open-settings-page"]').count() === 0,
+    'Athlete category has no duplicate leaf rows');
+  await backToHome(page);
+
+  // Category → leaf → Back restores the exact leaf row focus, then Back again
+  // restores the category row focus on the landing.
+  await openCategory(page, 'training');
+  await page.click('#settingsPageHost [data-action="open-settings-page"][data-context="training.workout"]');
+  await page.waitForSelector('#settingsPageHost .s-page');
+  ok(await page.locator('#settingsPageHost .s-back').getAttribute('aria-label') === 'Back to Training',
+    'leaf Back names the Training category');
+  await page.click('#settingsPageHost .s-back');
+  await page.waitForFunction(() => location.hash === '#/settings/training');
+  await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="training.workout"]');
+  await page.waitForTimeout(120);
+  ok(await page.locator('#settingsPageHost [data-action="open-settings-page"][data-context="training.workout"]').evaluate(
+    (row) => document.activeElement === row), 'leaf Back restores focus to the exact category leaf row');
+  await page.click('#settingsPageHost .s-back');
+  await page.waitForSelector('#settingsPageHost .s-home');
+  await page.waitForTimeout(120);
+  ok(await page.locator('#settingsPageHost [data-action="open-settings-category"][data-context="training"]').evaluate(
+    (row) => document.activeElement === row), 'category Back restores focus to the exact directory row');
+
+  // Search finds the Data & backup leaf and no longer false-matches Equipment.
+  await page.fill('#settingsSearch', 'backup');
+  const backupResults = await page.evaluate(() => [...document.querySelectorAll('#settingsPageHost [data-action="open-settings-result"]')].map((el) => el.getAttribute('data-context')));
+  ok(backupResults.includes('data.backup') && !backupResults.includes('once.equipment'),
+    `search backup finds Data & backup, not Equipment (${backupResults.join('|')})`);
+  await page.click('#settingsPageHost [data-action="open-settings-result"][data-context="data.backup"]');
+  await page.waitForFunction(() => location.hash === '#/settings/data');
+  await page.waitForSelector('#settingsPageHost .s-page');
+  ok(await page.locator('#settingsPageHost .s-page__title').textContent() === 'Data & backup', 'search result opens the exact leaf');
+  await page.click('#settingsPageHost .s-back');
+  await page.waitForFunction(() => location.hash === '#/settings');
+  await page.waitForTimeout(140);
+  ok(await page.locator('#settingsSearch').inputValue() === 'backup', 'Back restores the leaf search query');
+  ok(await page.locator('#settingsPageHost [data-action="open-settings-result"][data-context="data.backup"]').evaluate(
+    (row) => document.activeElement === row), 'Back restores focus to the leaf search result');
+  await page.fill('#settingsSearch', '');
+  await page.waitForSelector('#settingsPageHost [data-action="open-settings-category"]');
+
+  // The landing data summary opens the existing Data & backup leaf.
+  await page.click('#settingsPageHost .s-data-panel [data-action="open-settings-page"][data-context="data.backup"]');
+  await page.waitForFunction(() => location.hash === '#/settings/data');
+  await page.waitForSelector('#settingsPageHost .s-page');
+  ok(await page.locator('#settingsPageHost .s-page__title').textContent() === 'Data & backup',
+    'Manage data opens Data & backup');
+  ok(await page.locator('#settingsPageHost .s-back').getAttribute('aria-label') === 'Back to Settings',
+    'deep leaf opened from the landing names Settings');
+  await backToHome(page);
 
   // Appearance: text size scales the ROOT (one CSS hook), not one component.
-  await page.fill('#settingsSearch', '');
   await openPage(page, 'once.look');
   await page.click('[data-setting-segment="textSize"][data-value="xlarge"]');
   await page.waitForFunction(() => document.documentElement.dataset.textSize === 'xlarge');
@@ -124,9 +206,8 @@ try {
   await page.click('[data-setting-segment="textSize"][data-value="default"]');
   await page.waitForFunction(() => document.documentElement.dataset.textSize === 'default');
   ok(true, 'text size returns to Default');
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForFunction(() => location.hash === '#/settings');
-  await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="once.units"]');
+  await backToHome(page);
+  await page.waitForSelector('#settingsPageHost [data-action="open-settings-category"][data-context="personalisation"]');
 
 
   // Search finds a setting, opens its page and pulses the exact row.
@@ -145,7 +226,7 @@ try {
   ok(await page.locator('[data-action="open-settings-result"][data-context="theme"]').evaluate(
     (row) => document.activeElement === row), 'Back restores focus to the exact Settings result');
   await page.fill('#settingsSearch', '');
-  await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="once.units"]');
+  await page.waitForSelector('#settingsPageHost [data-action="open-settings-category"][data-context="personalisation"]');
 
   // ST6: the unit switch is DISPLAY-ONLY — no confirm, no rewrite. Storage stays
   // canonical kilograms; the athlete just reads pounds from now on.
@@ -212,8 +293,7 @@ try {
   const invalid = await readPaceField();
   ok(invalid.stored === 300, `invalid mi pace leaves canonical storage untouched (${invalid.stored})`);
 
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForFunction(() => location.hash === '#/settings');
+  await backToHome(page);
 
   // Rest tiers: presets and a custom value still reach the existing owner.
   await openPage(page, 'training.timers');
@@ -260,13 +340,11 @@ try {
     'reload keeps the Standard selected state');
 
   // Module gating hides the related row and the notification.
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForFunction(() => location.hash === '#/settings');
+  await backToHome(page);
   await openPage(page, 'once.modules');
   await page.locator('label.s-switch', { has: page.locator('input[data-setting-key="modules.fasting"]') }).click();
   await page.waitForFunction(() => document.documentElement.dataset.moduleFasting === 'off');
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForFunction(() => location.hash === '#/settings');
+  await backToHome(page);
   await openPage(page, 'training.reminders');
   ok(await page.locator('input[data-setting-key="notifFastingStage"]').count() === 0, 'fasting nudge hides with its module');
   const notif = await page.evaluate(() => ({
@@ -277,15 +355,34 @@ try {
   ok(notif.permission, 'the reminders page warns about permission');
   ok(notif.allow, 'the permission warning offers an Allow action');
   ok(/permission|notification/i.test(notif.text), `the permission warning explains itself (${notif.text})`);
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForFunction(() => location.hash === '#/settings');
+  await backToHome(page);
   await openPage(page, 'once.modules');
   await page.locator('label.s-switch', { has: page.locator('input[data-setting-key="modules.fasting"]') }).click();
   await page.waitForFunction(() => document.documentElement.dataset.moduleFasting === 'on');
 
+  // Disabled module: Integrations is absent from its category and from search;
+  // the module switch itself stays findable.
+  await page.locator('label.s-switch', { has: page.locator('input[data-setting-key="modules.health"]') }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.moduleHealth === 'off');
+  await backToHome(page);
+  await page.fill('#settingsSearch', 'health connect');
+  const healthResults = await page.evaluate(() => [...document.querySelectorAll('#settingsPageHost [data-action="open-settings-result"]')].map((el) => el.getAttribute('data-context')));
+  ok(!healthResults.includes('connections.integrations')
+    && !healthResults.includes('healthConnect.stepGoal')
+    && !healthResults.includes('healthConnect.syncFields'),
+    `health off: search omits unavailable integration results (${healthResults.join('|')})`);
+  ok(healthResults.includes('modules.health'), 'health off: the Modules switch stays searchable');
+  await page.fill('#settingsSearch', '');
+  await openCategory(page, 'notifications');
+  ok(await page.locator('#settingsPageHost [data-action="open-settings-page"][data-context="connections.integrations"]').count() === 0,
+    'health off: Notifications & integrations omits the gated leaf');
+  await backToHome(page);
+  await openPage(page, 'once.modules');
+  await page.locator('label.s-switch', { has: page.locator('input[data-setting-key="modules.health"]') }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.moduleHealth === 'on');
+
   // Equipment page renders the profile, kit, plates and bands controls.
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForFunction(() => location.hash === '#/settings');
+  await backToHome(page);
   await openPage(page, 'once.equipment');
   const equipment = await page.evaluate(() => ({
     profile: !!document.querySelector('#settingsEquipmentProfile'),
@@ -299,8 +396,7 @@ try {
   ok(!equipment.overflow, 'equipment page does not overflow');
 
   // Data & backup exposes every export/import action, storage and danger.
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForFunction(() => location.hash === '#/settings');
+  await backToHome(page);
   await openPage(page, 'data.backup');
   const dataActions = await page.evaluate(() => [...document.querySelectorAll('#settingsPageHost [data-action]')].map((el) => el.getAttribute('data-action')));
   const autoBackupSupported = await page.evaluate(() => !!window.HybridAutoBackupBridge);
@@ -315,8 +411,7 @@ try {
   ok(await page.locator('#settingsPageHost #settingsImportFile').count() === 1, 'the import file input exists');
 
   // Integrations page has Health Connect controls.
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForFunction(() => location.hash === '#/settings');
+  await backToHome(page);
   await openPage(page, 'connections.integrations');
   ok(await page.locator('#settingsStepGoal').count() === 1, 'Health Connect step goal renders');
   ok((await page.inputValue('#settingsStepGoal')) === '10,000', 'the step goal is grouped (10,000)');
@@ -345,8 +440,7 @@ try {
   ok(keptGoal === 12500 && revertedGoal === '12,500', `an implausible step goal is refused and the field reverts (${keptGoal}/${revertedGoal})`);
 
   // Search no-results is announced, and closing/reopening clears it.
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForFunction(() => location.hash === '#/settings');
+  await backToHome(page);
   await page.fill('#settingsSearch', 'zzzz-no-setting');
   const empty = await page.locator('#settingsPageHost .s-empty').textContent();
   ok(/No settings match/.test(empty || ''), 'no-results state is shown');
@@ -361,8 +455,7 @@ try {
   ok((await page.inputValue('#settingsSearch')) === '', 'reopening Settings clears search');
 
   // Licences: the shipped notices render in-app, not behind a GitHub link.
-  await page.click('[data-action="open-settings-page"][data-context="about"]');
-  await page.waitForSelector('#settingsPageHost .s-page');
+  await openPage(page, 'about');
   await page.click('[data-action="open-licenses"]');
   await page.waitForSelector('#licensesSheet.active');
   await page.waitForSelector('#licensesBody pre', { timeout: 4000 });
@@ -383,8 +476,7 @@ try {
   ok(await page.evaluate(() => !document.querySelector('#licensesSheet.active')), 'Licences closes');
   ok(await page.evaluate(() => document.activeElement?.getAttribute('data-action')) === 'open-licenses',
     'focus returns to the Licences row');
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForSelector('#settingsPageHost .s-home');
+  await backToHome(page);
 
   ok(errors.length === 0, `no page errors (${errors.join('; ') || 'none'})`);
   await context.close();
@@ -401,8 +493,7 @@ try {
     await p2.click('#homeSettingsBtn');
     await p2.waitForSelector('#settingsOverlay.active');
     for (const id of ['training.workout', 'training.timers', 'once.units', 'once.look', 'once.equipment']) {
-      await p2.click(`[data-action="open-settings-page"][data-context="${id}"]`);
-      await p2.waitForSelector('#settingsPageHost .s-page');
+      await openPage(p2, id);
       const overflow = await p2.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
       const rows = await p2.locator('#settingsPageHost .s-row').count();
       ok(!overflow && rows > 0, `${width}px/${theme} ${id}: rows render without overflow`);
@@ -425,8 +516,7 @@ try {
         ok(colors.unit === '/km' && ratio >= 4.5,
           `${width}px/${theme} pace unit "${colors.unit}" contrast ${ratio}:1`);
       }
-      await p2.click('#settingsPageHost .s-back');
-      await p2.waitForSelector('#settingsPageHost .s-home');
+      await backToHome(p2);
     }
     ok(errs.length === 0, `${width}px/${theme}: no page errors`);
     await ctx.close();
@@ -461,8 +551,7 @@ try {
     ok(units.overflow === 0, `320/200 units: no horizontal overflow (${units.overflow}px)`);
     ok(units.suffix && units.row && units.suffix.right <= units.row.right + 1,
       '320/200 units: /km suffix stays inside the row');
-    await p.click('#settingsPageHost .s-back');
-    await p.waitForSelector('#settingsPageHost .s-home');
+    await backToHome(p);
     await openPage(p, 'training.timers');
     const timers = await p.evaluate(() => {
       const selected = document.querySelector('[data-action="rest-preset"].is-selected');
@@ -490,4 +579,4 @@ if (failures.length) {
   for (const failure of failures) console.error(`  - ${failure}`);
   process.exit(1);
 }
-console.log('\nsettings-nav-browser-check: PASS — 13 pages, search, units, modules and data.');
+console.log('\nsettings-nav-browser-check: PASS — six categories, 13 leaves, search, units, modules and data.');

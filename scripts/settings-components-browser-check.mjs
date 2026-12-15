@@ -95,7 +95,7 @@ function inspectSurface(rootSel, options) {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   };
-  const textNodes = [...root.querySelectorAll('.s-row__label, .s-row__value, .s-row__reason, .s-row__footnote, .s-group__label, .s-page__title')];
+  const textNodes = [...root.querySelectorAll('.s-row__label, .s-row__value, .s-row__reason, .s-row__footnote, .s-group__label, .s-page__title, .s-page__intro, .s-data-panel__title, .s-data-panel__detail, .s-data-panel__label')];
   for (const el of textNodes) {
     if (!visible(el)) continue;
     const horizontal = el.scrollWidth > el.clientWidth + 1;
@@ -668,16 +668,35 @@ try {
       else console.log(`  ok · ${where}: the root header back/title do not overlap`);
       if (!rootHeader.missing && rootHeader.titleRight > rootHeader.viewport) failures.push(`${where}: the root title escapes the viewport`);
 
-      const pageIds = await page.evaluate(async () => {
-        const m = await import('/js/settings/registry.js');
-        return m.SETTINGS_PAGES.map((entry) => entry.id);
+      const pages = await page.evaluate(async () => {
+        const registry = await import('/js/settings/registry.js');
+        const categories = await import('/js/settings/categories.js');
+        return registry.SETTINGS_PAGES.map((entry) => ({
+          id: entry.id,
+          category: categories.SETTINGS_CATEGORY_BY_PAGE[entry.id],
+        }));
       });
-      ok(pageIds.length >= 13, `${where}: the registry lists ${pageIds.length} Settings pages`);
-
-      for (const pageId of pageIds) {
+      ok(pages.length >= 13, `${where}: the registry lists ${pages.length} Settings pages`);
+      const inspectedCategories = new Set();
+      for (const { id: pageId, category } of pages) {
+        const categoryRow = page.locator(`#settingsPageHost [data-action="open-settings-category"][data-context="${category}"]`).first();
+        if (!(await categoryRow.count())) {
+          failures.push(`${where}: ${pageId} category ${category} has no row on the Settings home`);
+          continue;
+        }
+        await categoryRow.click();
+        await page.waitForSelector('#settingsPageHost .s-page');
+        await page.waitForTimeout(100);
+        if (!inspectedCategories.has(category)) {
+          inspectedCategories.add(category);
+          const categoryFit = await inspect(page, '#settingsPageHost', { singleLineSegments: scale === 1 });
+          assertSurface(`${where} category ${category}`, categoryFit, { singleLineSegments: scale === 1 });
+        }
         const row = page.locator(`#settingsPageHost [data-action="open-settings-page"][data-context="${pageId}"]`).first();
         if (!(await row.count())) {
-          failures.push(`${where}: ${pageId} has no row on the Settings home`);
+          failures.push(`${where}: ${pageId} has no row in its ${category} category`);
+          await page.click('#settingsPageHost .s-back');
+          await page.waitForSelector('#settingsPageHost .s-home');
           continue;
         }
         await row.click();
@@ -696,11 +715,18 @@ try {
         });
         if (header.missing || !header.inside) failures.push(`${where} ${pageId}: the title leaves the header box`);
         await page.click('#settingsPageHost .s-back');
+        await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"]');
+        await page.click('#settingsPageHost .s-back');
         await page.waitForSelector('#settingsPageHost .s-home');
         await page.waitForTimeout(80);
       }
 
-      // Profile panel (a separate panel, same shared components).
+      // Athlete category owns the single profile entry; the Profile panel is a
+      // separate panel using the same shared components.
+      await page.click('#settingsPageHost [data-action="open-settings-category"][data-context="athlete"]');
+      await page.waitForSelector('#settingsPageHost [data-action="open-settings-profile"]');
+      const athleteFit = await inspect(page, '#settingsPageHost', { singleLineSegments: scale === 1 });
+      assertSurface(`${where} category athlete`, athleteFit, { singleLineSegments: scale === 1 });
       await page.locator('#settingsPageHost [data-action="open-settings-profile"]').first().click();
       await page.waitForSelector('#settingsProfilePanel.active');
       await page.waitForTimeout(200);

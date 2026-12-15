@@ -42,6 +42,8 @@ test('the expected destination resolves attributes, not just the action', () => 
   assert.equal(expectedDestination('open-analytics', { context: 'nonsense' }), 'progress/hub');
   assert.equal(expectedDestination('switch-tab', { target: 'program' }), 'plans/home');
   assert.equal(expectedDestination('open-settings-page', { page: 'once.units' }), 'settings/once.units');
+  assert.equal(expectedDestination('open-settings-category', { context: 'training' }), 'settings/training');
+  assert.equal(categoryOf('open-settings-category'), 'navigate');
   assert.equal(expectedDestination('open-settings', { page: 'once.look' }), 'settings/once.look');
   assert.equal(expectedDestination('open-activities'), 'history/activities');
   assert.equal(categoryOf('open-activities-day'), 'navigate');

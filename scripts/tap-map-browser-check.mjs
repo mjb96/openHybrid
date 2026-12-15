@@ -29,6 +29,7 @@ import { categoryOf, expectedDestination, judgeTap, judgeReturn, summarise } fro
 import { DESTINATIONS, SHEET_ROOTS, destinationById } from '../js/navigation/destinations.js';
 import { resolveExercise } from '../js/exercises/catalog.js';
 import { enterCockpit } from './cockpit-entry.mjs';
+import { SETTINGS_CATEGORIES, settingsCategoryForPage } from '../js/settings/categories.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = process.argv.includes('--required');
@@ -360,8 +361,24 @@ async function openOrigin(originId) {
   }
   if (originId === 'profile' || originId.startsWith('settings/')) {
     await openOrigin('settings');
-    if (originId === 'profile') await clickVisible('#settingsPageHost [data-action="open-settings-profile"]');
-    else await clickVisible(`#settingsPageHost [data-action="open-settings-page"][data-context="${originId.slice('settings/'.length)}"]`);
+    if (originId === 'profile') {
+      await clickVisible('#settingsPageHost [data-action="open-settings-category"][data-context="athlete"]');
+      await page.waitForSelector('#settingsPageHost [data-action="open-settings-profile"]');
+      await clickVisible('#settingsPageHost [data-action="open-settings-profile"]');
+    } else {
+      const token = originId.slice('settings/'.length);
+      const category = SETTINGS_CATEGORIES.find((item) => item.id === token);
+      if (category) {
+        await clickVisible(`#settingsPageHost [data-action="open-settings-category"][data-context="${category.id}"]`);
+      } else {
+        const owner = settingsCategoryForPage(token);
+        if (owner) {
+          await clickVisible(`#settingsPageHost [data-action="open-settings-category"][data-context="${owner.id}"]`);
+          await page.waitForSelector(`#settingsPageHost [data-action="open-settings-page"][data-context="${token}"]`);
+        }
+        await clickVisible(`#settingsPageHost [data-action="open-settings-page"][data-context="${token}"]`);
+      }
+    }
     await page.waitForTimeout(240);
     return;
   }
@@ -613,7 +630,9 @@ try {
       const locator = page.locator(`[data-tapmap-id="${control.id}"]`);
       if (!(await locator.count())) continue;
       const expected = category === 'navigate' || category === 'sheet'
-        ? expectedDestination(control.action, control.attributes)
+        ? (control.action === 'back-to-settings'
+          ? destinationById(before.id)?.parent || 'settings'
+          : expectedDestination(control.action, control.attributes))
         : null;
       let clicked = true;
       await locator.first().click({ timeout: 1500 }).catch(() => { clicked = false; });

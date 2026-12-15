@@ -15,6 +15,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
+import { settingsCategoryForPage } from '../js/settings/categories.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = await resolveChromium();
@@ -57,13 +58,28 @@ const ok = (condition, label) => {
 
 /** Open Settings then one page row, and return the panel host. */
 async function openPage(page, context) {
-  await page.evaluate(() => document.querySelector('[data-action="open-settings"]')?.click());
-  await page.waitForTimeout(450);
+  if (!(await page.locator('#settingsOverlay.active').count())) {
+    await page.evaluate(() => document.querySelector('[data-action="open-settings"]')?.click());
+    await page.waitForTimeout(450);
+  }
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (await page.locator('#settingsPageHost .s-home').count()) break;
+    const back = page.locator('#settingsPageHost [data-action="back-to-settings"]').first();
+    if (await back.count()) { await back.click(); await page.waitForTimeout(260); }
+  }
+  await page.waitForSelector('#settingsPageHost .s-home');
+  const category = settingsCategoryForPage(context);
+  if (!category) throw new Error(`No Settings category for ${context}`);
+  await page.evaluate((cat) => {
+    document.querySelector(`#settingsPageHost [data-action="open-settings-category"][data-context="${cat}"]`)?.click();
+  }, category.id);
+  await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"]');
   await page.evaluate((ctx) => {
-    const row = [...document.querySelectorAll('#settingsPageHost .s-row[data-context]')]
+    const row = [...document.querySelectorAll('#settingsPageHost [data-action="open-settings-page"][data-context]')]
       .find((r) => r.getAttribute('data-context') === ctx);
     row?.click();
   }, context);
+  await page.waitForSelector('#settingsPageHost .s-page');
   await page.waitForTimeout(500);
 }
 
