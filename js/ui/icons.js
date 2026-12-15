@@ -20,6 +20,7 @@ const PATHS = Object.freeze({
   gauge:     '<path d="M4 16.5a8 8 0 1 1 16 0"/><path d="M12 16.5 16 11"/>',
   activity:  '<path d="M3 12h4l2.5-7 5 14 2.5-7H21"/>',
   heart:     '<path d="M12 20s-7-4.6-9-9.2A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 9 4.8C19 15.4 12 20 12 20z"/>',
+  bell:      '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 19a2 2 0 0 0 4 0"/>',
   book:      '<path d="M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 5v13"/>',
   clock:     '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   calendar:  '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3.5v3M16 3.5v3"/>',

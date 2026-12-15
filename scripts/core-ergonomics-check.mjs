@@ -239,7 +239,9 @@ try {
     const { context, page } = await appPage(390);
     await page.click('#homeSettingsBtn');
     await page.waitForSelector('#settingsOverlay[aria-hidden="false"]');
-    await page.click('#settingsOverlay [data-action="open-settings-page"][data-context="data.backup"]');
+    await page.click('#settingsOverlay [data-action="open-settings-category"][data-context="data-storage"]');
+    await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="data.backup"]');
+    await page.click('#settingsPageHost [data-action="open-settings-page"][data-context="data.backup"]');
     await page.waitForSelector('#settingsPageHost [data-action="export-training-context"]');
     await page.evaluate(() => {
       try { Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true }); } catch (_) {}
@@ -257,9 +259,13 @@ try {
   await inspect(page, 'home 360px @200% text', ['.bottom-nav .nav-item', '.home-settings-btn', '.btn-history-link']);
   await page.click('#homeSettingsBtn');
   await page.waitForSelector('#settingsOverlay[aria-hidden="false"]');
-  await page.click('#settingsOverlay [data-action="open-settings-page"][data-context="training.workout"]');
+  await page.click('#settingsOverlay [data-action="open-settings-category"][data-context="training"]');
+  await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="training.workout"]');
+  await page.click('#settingsPageHost [data-action="open-settings-page"][data-context="training.workout"]');
   await page.waitForSelector('#settingsPageHost .s-page');
   await inspect(page, 'settings 360px @200% text', ['#settingsOverlay .s-back', '#settingsOverlay .s-row', '#settingsOverlay .s-switch', '#settingsOverlay .s-action', '#settingsOverlay .s-input']);
+  await page.click('#settingsPageHost .s-back');
+  await page.waitForFunction(() => document.querySelector('#settingsPageHost .s-page__title')?.textContent?.trim() === 'Training');
   await page.click('#settingsPageHost .s-back');
   await page.waitForSelector('#settingsPageHost .s-home');
   await page.click('#settingsOverlay [data-action="close-settings"]');

@@ -66,7 +66,10 @@ try {
     await page.waitForSelector('#settingsOverlay.active');
     await page.waitForTimeout(350);
     await shot(page, `settings-${theme}-${width}`);
+    await page.click('#settingsPageHost [data-action="open-settings-category"][data-context="athlete"]');
+    await page.waitForSelector('#settingsPageHost [data-action="open-settings-profile"]');
     await page.click('#settingsPageHost [data-action="open-settings-profile"]');
+    await page.waitForSelector('#settingsProfilePanel.active');
     await page.waitForTimeout(300);
     await shot(page, `profile-${theme}-${width}`);
 
@@ -109,7 +112,10 @@ try {
     await page.waitForSelector('#settingsOverlay.active');
     await page.waitForTimeout(350);
     await shot(page, `settings-${palette}-dark-390`);
-    await page.locator('#settingsPageHost .s-row', { hasText: 'Look & Home' }).first().click();
+    await page.click('#settingsPageHost [data-action="open-settings-category"][data-context="personalisation"]');
+    await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="once.look"]');
+    await page.click('#settingsPageHost [data-action="open-settings-page"][data-context="once.look"]');
+    await page.waitForSelector('#settingsPageHost .s-page');
     await page.waitForTimeout(400);
     await shot(page, `look-${palette}-dark-390`);
     await context.close();

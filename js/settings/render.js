@@ -22,68 +22,18 @@ import { describeLastBackup } from '../portability/backup-status.js';
 import { currentExportAdapter, exportAdapterSummary } from '../portability/export-service.js';
 import { automaticBackupSupported } from '../portability/auto-backup.js';
 import {
-  SETTINGS_PAGES, settingsEntry, settingsForPage, settingsPageForRoute, settingsPagesForSection,
-  settingEnabled, settingSummary, settingVisible, settingsRegistryKeys, settingsPageById,
+  settingsEntry, settingsForPage, settingsPageForRoute, settingEnabled, settingVisible,
+  settingsPageById,
 } from './registry.js';
+import {
+  SETTINGS_CATEGORIES, SETTINGS_CONTROL_ICONS, SETTINGS_CONTROL_TONES, SETTINGS_PAGE_META,
+  settingsCategoryForRoute,
+} from './categories.js';
+import { searchSettings } from './search.js';
 import {
   dangerRow, escapeHTML, mountCollapsingTitle, segmentedControl, selectList, settingsGroup,
   settingsPage, settingsRow, stepperControl, textControl, timeControl, toggleControl,
 } from './components.js';
-
-const PAGE_META = {
-  'training.workout': { icon: 'dumbbell', tone: 'blue' },
-  'training.timers': { icon: 'clock', tone: 'orange' },
-  'training.schedule': { icon: 'calendar', tone: 'purple' },
-  'training.reminders': { icon: 'gauge', tone: 'pink' },
-  'once.units': { icon: 'scale', tone: 'teal' },
-  'once.equipment': { icon: 'dumbbell', tone: 'green' },
-  'once.look': { icon: 'sparkle', tone: 'blue' },
-  'once.modules': { icon: 'sliders', tone: 'orange' },
-  'connections.watches': { icon: 'activity', tone: 'teal' },
-  'connections.integrations': { icon: 'heart', tone: 'red' },
-  'connections.coach': { icon: 'sparkle', tone: 'purple' },
-  'data.backup': { icon: 'download', tone: 'slate' },
-  about: { icon: 'book', tone: 'slate' },
-};
-
-const PAGE_ICON = {
-  restTimerEnabled: 'clock', previousValuesScope: 'clipboard', progressionIncrement: 'chart',
-  showPlateHints: 'scale', autoWarmupRamp: 'activity', keepAwake: 'clock', livePR: 'trophy',
-  restAlertSound: 'activity', restAlertVolume: 'activity', autoAdvanceWeek: 'calendar',
-  weekStartDay: 'calendar', weeklyFrequency: 'calendar', sessionMinutes: 'clock',
-  notificationsEnabled: 'gauge', reminderTime: 'clock', notifWeeklySummary: 'chart',
-  notifStreak: 'flame', notifMissedWorkout: 'calendar', streakAlertTime: 'clock',
-  notifFastingStage: 'flame', weightUnit: 'scale', distanceUnit: 'run', measurementUnit: 'scale',
-  thresholdPaceSeconds: 'run', theme: 'sparkle', palette: 'sparkle', reducedMotion: 'activity',
-  hybridTraining: 'activity', fastingDefault: 'flame',
-};
-const PAGE_TONE = {
-  restTimerEnabled: 'blue', previousValuesScope: 'purple', progressionIncrement: 'green',
-  showPlateHints: 'teal', autoWarmupRamp: 'orange', keepAwake: 'blue', livePR: 'pink',
-  restAlertSound: 'orange', restAlertVolume: 'orange', autoAdvanceWeek: 'purple',
-  weekStartDay: 'purple', weeklyFrequency: 'purple', sessionMinutes: 'purple',
-  notificationsEnabled: 'pink', reminderTime: 'pink', notifWeeklySummary: 'pink',
-  notifStreak: 'orange', notifMissedWorkout: 'red', streakAlertTime: 'orange',
-  notifFastingStage: 'orange', weightUnit: 'teal', distanceUnit: 'blue', measurementUnit: 'teal',
-  thresholdPaceSeconds: 'blue', theme: 'blue', palette: 'purple', reducedMotion: 'green',
-  hybridTraining: 'green', fastingDefault: 'orange',
-};
-
-const SECTION_LABELS = { training: 'Training', once: 'Set once', connections: 'Connections', data: 'Data', about: 'About', profile: 'Profile', system: 'System' };
-
-/** Lightweight fuzzy match: substring first, then an in-order subsequence. */
-function fuzzyMatch(text, needle) {
-  const haystack = String(text || '').toLowerCase();
-  const wanted = String(needle || '').toLowerCase().trim();
-  if (!wanted) return true;
-  if (haystack.includes(wanted)) return true;
-  let index = 0;
-  for (const char of haystack) {
-    if (char === wanted[index]) index += 1;
-    if (index === wanted.length) return true;
-  }
-  return false;
-}
 
 const titleCase = (value) => {
   const text = String(value || '');
@@ -153,20 +103,23 @@ export function profileSettingsHTML(state, store) {
     })}`;
 }
 
-/** @param {any} state @param {any} store */
-function profileCard(state, store) {
+/** The single profile entry on the Athlete category page. */
+function profileEntry(state) {
   const name = state?.settings?.name?.trim() || 'Athlete';
-  const avatar = state?.settings?.avatarDataUrl;
-  const status = document.getElementById('settingsProfileStatus')?.textContent?.trim() || 'All data stays on this phone';
   const initials = name === 'Athlete' ? '?' : name.split(/\s+/).map((word) => word[0]?.toUpperCase()).slice(0, 2).join('');
-  return `<div class="settings-profile-card s-profile-card">
-    <div class="settings-avatar-large settings-avatar-clickable" id="settingsAvatarLarge" data-action="pick-avatar" role="button" aria-label="Change profile photo" tabindex="0"${avatar ? ` style="background-image:url('${escapeHTML(avatar)}');background-size:cover;background-position:center;color:transparent;"` : ''}>${avatar ? '' : escapeHTML(initials)}<div class="settings-avatar-camera-overlay">📷</div></div>
-    <button type="button" class="settings-profile-card__open" data-action="open-settings-profile" aria-label="Open Profile">
+  const goal = state?.settings?.fitnessGoal ? titleCase(String(state.settings.fitnessGoal).replace(/_/g, ' ')) : '';
+  const level = state?.settings?.fitnessLevel ? titleCase(String(state.settings.fitnessLevel).replace(/_/g, ' ')) : '';
+  const meta = [goal, level].filter(Boolean).join(' · ') || 'Training goal and experience';
+  const status = 'All data stays on this phone';
+  return `<button type="button" class="settings-profile-card s-profile-card" data-action="open-settings-profile" aria-label="Open Profile for ${escapeHTML(name)}">
+    <span class="settings-avatar-large" id="settingsAvatarLarge" aria-hidden="true">${escapeHTML(initials)}</span>
+    <span class="settings-profile-card__copy">
       <span class="settings-name-display" id="settingsNameDisplay">${escapeHTML(name)}</span>
+      <span class="settings-profile-card__meta">${escapeHTML(meta)}</span>
       <span class="settings-profile-status" id="settingsProfileStatus">${escapeHTML(status)}</span>
-    </button>
-    <span class="settings-profile-card__chevron" aria-hidden="true">›</span>
-  </div>`;
+    </span>
+    <span class="s-row__chevron" aria-hidden="true">›</span>
+  </button>`;
 }
 
 /** @param {string} pageId @param {any} state @param {any} store */
@@ -194,73 +147,119 @@ function pageSummary(pageId, state, store) {
 function navRow(pageId, state, store) {
   const page = settingsPageById(pageId);
   if (!page) return '';
-  const meta = PAGE_META[pageId] || { icon: 'sliders', tone: 'slate' };
+  const meta = SETTINGS_PAGE_META[pageId] || { icon: 'sliders', tone: 'slate' };
+  const summary = pageSummary(pageId, state, store);
   return settingsRow({
     label: page.label,
     icon: meta.icon,
     tone: meta.tone,
-    summary: pageSummary(pageId, state, store),
+    summary,
     nav: true,
     action: 'open-settings-page',
     context: pageId,
-    ariaLabel: `${page.label}: ${pageSummary(pageId, state, store)}`,
+    ariaLabel: `${page.label}: ${summary}`,
   });
+}
+
+/** @param {string} categoryId @param {any} state @param {any} store */
+function categorySummary(categoryId, state, store) {
+  const summary = (key) => {
+    try { return store.summary(key); } catch { return ''; }
+  };
+  switch (categoryId) {
+    case 'athlete': {
+      const name = state?.settings?.name?.trim() || 'Athlete';
+      return `${name} · ${summary('fitnessGoal') || 'Hybrid'}`;
+    }
+    case 'training': {
+      const gym = summary('activeEquipmentProfileId') || 'Home gym';
+      return `${gym} · Workout defaults`;
+    }
+    case 'personalisation': {
+      const parts = [summary('theme'), summary('palette'), summary('weightUnit'), summary('distanceUnit')].filter(Boolean);
+      return parts.join(' · ') || 'Appearance and units';
+    }
+    case 'notifications': {
+      const count = ['running', 'fasting', 'health', 'recovery'].filter((id) => moduleEnabled(state, id)).length;
+      const health = moduleEnabled(state, 'health')
+        ? (state?.healthConnect?.connected ? 'Health Connect on' : 'Health Connect off')
+        : 'Health off';
+      return `${count} of 4 modules · ${health}`;
+    }
+    case 'data-storage':
+      return 'Stays on this phone';
+    case 'app-support':
+      return `openHybrid v${APP_VERSION}`;
+    default:
+      return '';
+  }
+}
+
+/** @param {string} categoryId @param {any} state @param {any} store */
+function categoryRow(categoryId, state, store) {
+  const category = SETTINGS_CATEGORIES.find((item) => item.id === categoryId);
+  if (!category) return '';
+  const summary = categorySummary(category.id, state, store);
+  return settingsRow({
+    label: category.label,
+    icon: category.icon,
+    tone: category.tone,
+    summary,
+    nav: true,
+    action: 'open-settings-category',
+    context: category.id,
+    ariaLabel: `${category.label}: ${summary}`,
+  });
+}
+
+/** @param {any} state */
+function dataSummaryPanel(state) {
+  const backup = describeLastBackup(state?.lastBackupAt);
+  return `<section class="s-data-panel" aria-labelledby="settingsDataPanelTitle">
+    <p class="s-data-panel__label">On this installation</p>
+    <h2 class="s-data-panel__title" id="settingsDataPanelTitle">Your data</h2>
+    <p class="s-data-panel__detail">${escapeHTML(backup.detail)}</p>
+    <button type="button" class="s-data-panel__action" data-action="open-settings-page" data-context="data.backup">Manage data</button>
+  </section>`;
 }
 
 /** @param {any} state @param {any} store @param {string} query */
 export function renderSettingsHome(host, state, store, query = '') {
-  const needle = String(query || '').trim().toLowerCase();
-  const matches = (pageId) => {
-    if (!needle) return true;
-    const page = settingsPageById(pageId);
-    if (page && fuzzyMatch(page.label, needle)) return true;
-    return settingsForPage(pageId).some((entry) =>
-      fuzzyMatch(`${entry.label} ${(entry.keywords || []).join(' ')}`, needle));
-  };
-  const group = (label, section) => {
-    const rows = settingsPagesForSection(section).filter((page) => matches(page.id)).map((page) => navRow(page.id, state, store));
-    return rows.length ? settingsGroup({ label, rows }) : '';
-  };
-  const results = needle ? searchRows(state, store, needle) : '';
-  host.innerHTML = `<div class="s-home">
-    ${profileCard(state, store)}
+  const rawQuery = String(query || '');
+  const needle = rawQuery.trim();
+  const results = needle ? searchSettings(state, needle) : [];
+  const body = needle
+    ? (results.length
+      ? settingsGroup({
+        label: 'Results',
+        id: 'settingsSearchResults',
+        rows: results.map((result) => settingsRow({
+          label: result.label,
+          icon: result.icon,
+          tone: result.tone,
+          summary: result.summary,
+          nav: true,
+          action: 'open-settings-result',
+          context: result.context,
+          ariaLabel: result.ariaLabel,
+        })),
+      })
+      : '<div class="s-empty" role="status"><strong>No settings match that search.</strong><span>Try backup, rest timer or units.</span></div>')
+    : `${settingsGroup({
+      label: 'Settings categories',
+      id: 'settingsDirectory',
+      plain: true,
+      rows: SETTINGS_CATEGORIES.map((category) => categoryRow(category.id, state, store)),
+    })}
+    ${dataSummaryPanel(state)}`;
+  host.innerHTML = `<div class="s-home${needle ? ' s-home--searching' : ''}">
     <label class="s-search">
       <span class="s-search__icon" aria-hidden="true">${icon('search', { size: 18 })}</span>
-      <input id="settingsSearch" type="search" value="${escapeHTML(query)}" placeholder="Search settings" aria-label="Search settings" autocomplete="off">
+      <input id="settingsSearch" type="search" value="${escapeHTML(rawQuery)}" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false">
     </label>
-    ${needle
-      ? (results || '<p class="s-empty" role="status">No settings match that search.</p>')
-      : `${group('Training', 'training')}
-        ${group('Set once', 'once')}
-        ${group('Connections', 'connections')}
-        ${group('Data', 'data')}
-        ${group('About', 'about')}`}
+    ${body}
   </div>`;
   return null;
-}
-
-/** @param {any} state @param {any} store @param {string} needle */
-function searchRows(state, store, needle) {
-  const hits = settingsRegistryKeys()
-    .map((key) => settingsEntry(key))
-    .filter((entry) => entry && !entry.deprecated && entry.type !== 'system')
-    .filter((entry) => fuzzyMatch(`${entry.label} ${(entry.keywords || []).join(' ')}`, needle))
-    .slice(0, 12);
-  if (!hits.length) return '';
-  const rows = hits.map((entry) => {
-    const page = settingsPageById(entry.page);
-    return settingsRow({
-      label: entry.label,
-      icon: PAGE_ICON[entry.key] || 'sliders',
-      tone: PAGE_TONE[entry.key] || 'slate',
-      summary: page ? `${SECTION_LABELS[page.section] || ''} › ${page.label}` : '',
-      nav: true,
-      action: 'open-settings-result',
-      context: entry.key,
-      ariaLabel: `${entry.label}. ${page ? page.label : ''}`,
-    });
-  });
-  return settingsGroup({ label: 'Results', rows });
 }
 
 /** @param {string} key @param {any} state @param {any} store @param {{icon?:string,tone?:string}} [meta] */
@@ -277,7 +276,11 @@ function controlRow(key, state, store, meta = {}) {
   if (entry.type === 'toggle') {
     control = toggleControl({ ...base, checked: value !== false });
   } else if (entry.type === 'select') {
-    control = segmentedControl({ key, label, value, disabled: !enabled.ok, options: (entry.choices || []).map((choice) => ({ value: choice, label: titleCase(String(choice).replace(/_/g, ' ')) })) });
+    const optionLabel = (choice) => {
+      if (entry.key === 'palette') return choice === 'midnight' ? 'Studio dark' : titleCase(String(choice).replace(/_/g, ' '));
+      return titleCase(String(choice).replace(/_/g, ' '));
+    };
+    control = segmentedControl({ key, label, value, disabled: !enabled.ok, options: (entry.choices || []).map((choice) => ({ value: choice, label: optionLabel(choice) })) });
   } else if (entry.type === 'number') {
     if (entry.key === 'restAlertVolume') {
       control = stepperControl({ key, label, value: Math.round(Number(value ?? 0.4) * 100), min: 0, max: 100, step: 5, unit: '%', disabled: !enabled.ok });
@@ -325,8 +328,8 @@ function controlRow(key, state, store, meta = {}) {
   return settingsRow({
     label,
     settingKey: key,
-    icon: meta.icon || PAGE_ICON[key] || 'sliders',
-    tone: meta.tone || PAGE_TONE[key] || 'slate',
+    icon: meta.icon || SETTINGS_CONTROL_ICONS[key] || 'sliders',
+    tone: meta.tone || SETTINGS_CONTROL_TONES[key] || 'slate',
     footnote: entry.footer,
     control,
     disabled: !enabled.ok,
@@ -430,6 +433,8 @@ function genericGroups(pageId, state, store) {
       ],
       footnote: 'The Home header sliders button opens the same Home layout sheet.',
     }));
+  } else if (pageId === 'training.timers') {
+    add('Rest alerts', ['restAlertSound', 'restAlertVolume']);
   } else if (pageId === 'once.modules') {
     add('Presentation', ['hybridTraining']);
     add('Feature modules', ['modules.running', 'modules.fasting', 'modules.health', 'modules.recovery']);
@@ -624,14 +629,49 @@ function aboutPage(state) {
     })}`;
 }
 
+/** Render a category directory page (V3 presentation route). */
+function renderSettingsCategory(host, category, state, store) {
+  let body;
+  if (category.leaves.length === 1 && category.leaves[0] === 'profile') {
+    body = `<div class="s-profile-entry-wrap">${profileEntry(state)}</div>`;
+  } else {
+    const rows = category.leaves
+      .filter((leafId) => {
+        const meta = SETTINGS_PAGE_META[leafId];
+        return !meta?.module || moduleEnabled(state, meta.module);
+      })
+      .map((leafId) => navRow(leafId, state, store))
+      .filter(Boolean);
+    body = settingsGroup({
+      label: `${category.label} settings`,
+      id: `settings-category-${category.id}`,
+      plain: true,
+      rows,
+    });
+  }
+  host.innerHTML = settingsPage({
+    title: category.label,
+    backLabel: 'Settings',
+    backAction: 'back-to-settings',
+    intro: category.intro,
+    groups: [body],
+  });
+  const pageEl = host.querySelector('.s-page');
+  if (pageEl) mountCollapsingTitle(pageEl);
+  return pageEl;
+}
+
 /**
- * Render a pushed page. Returns a cleanup function or null.
+ * Render a pushed page. Returns the page element (or null for the directory).
+ * Category routes render their leaf directory without changing leaf routes.
  * @param {HTMLElement} host
  * @param {string} route
  * @param {any} state
  * @param {any} store
  */
 export function renderSettingsPage(host, route, state, store) {
+  const category = settingsCategoryForRoute(route);
+  if (category) return renderSettingsCategory(host, category, state, store);
   const page = settingsPageForRoute(route);
   if (!page) {
     renderSettingsHome(host, state, store, '');
@@ -725,4 +765,3 @@ function timersPage(state, store) {
     })}
 `;
 }
-

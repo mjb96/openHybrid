@@ -229,23 +229,33 @@ try {
     }
 
     // Reminders carries the real disabled-row warning treatment.
+    await page.locator('#settingsPageHost [data-action="open-settings-category"][data-context="notifications"]').first().click();
+    await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="training.reminders"]', { timeout: 15000 });
     await page.locator('#settingsPageHost [data-action="open-settings-page"][data-context="training.reminders"]').first().click();
     await page.waitForSelector('#settingsPageHost .s-page', { timeout: 15000 });
     await page.waitForTimeout(250);
     record.screens.reminders = await shot(page, `settings-reminders-${suffix}`);
     await page.click('#settingsPageHost .s-back');
+    await page.waitForFunction(() => document.querySelector('#settingsPageHost .s-page__title')?.textContent?.trim() === 'Notifications & integrations', null, { timeout: 15000 });
+    await page.click('#settingsPageHost .s-back');
     await page.waitForSelector('#settingsPageHost .s-home', { timeout: 15000 });
     await page.waitForTimeout(200);
 
+    await page.locator('#settingsPageHost [data-action="open-settings-category"][data-context="athlete"]').first().click();
+    await page.waitForSelector('#settingsPageHost [data-action="open-settings-profile"]', { timeout: 15000 });
     await page.locator('#settingsPageHost [data-action="open-settings-profile"]').first().click();
     await page.waitForSelector('#settingsProfilePanel.active', { timeout: 15000 });
     await page.waitForTimeout(250);
     record.screens.profile = await shot(page, `profile-${suffix}`);
     await page.click('#settingsProfilePanel [data-action="back-to-settings"]');
-    await page.waitForSelector('#settingsPanel.active', { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#settingsPageHost .s-page__title')?.textContent?.trim() === 'Athlete', null, { timeout: 15000 });
     await page.waitForTimeout(200);
+    await page.click('#settingsPageHost .s-back');
+    await page.waitForSelector('#settingsPageHost .s-home', { timeout: 15000 });
 
-    await page.locator('#settingsPageHost .s-row', { hasText: 'Look & Home' }).first().click();
+    await page.locator('#settingsPageHost [data-action="open-settings-category"][data-context="personalisation"]').first().click();
+    await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="once.look"]', { timeout: 15000 });
+    await page.locator('#settingsPageHost [data-action="open-settings-page"][data-context="once.look"]').first().click();
     await page.waitForSelector('#settingsPageHost .s-page', { timeout: 15000 });
     await page.waitForTimeout(250);
     record.screens.look = await shot(page, `settings-look-${suffix}`);

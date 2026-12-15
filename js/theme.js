@@ -11,7 +11,7 @@
 import { applyThemeTokens } from './theme/tokens.js';
 
 export const PALETTES = Object.freeze([
-  { id: 'midnight', label: 'Studio', note: 'Warm charcoal, soft mint' },
+  { id: 'midnight', label: 'Studio dark', note: 'Warm charcoal, soft mint' },
   { id: 'slate', label: 'Slate', note: 'The original dark blue' },
   { id: 'forest', label: 'Forest', note: 'Deep green with teal' },
   { id: 'ember', label: 'Ember', note: 'Warm charcoal with amber' },

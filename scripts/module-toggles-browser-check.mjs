@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
+import { settingsCategoryForPage } from '../js/settings/categories.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = await resolveChromium();
@@ -51,6 +52,29 @@ const state = {
   programLibrary: { bookmarks: [], completions: [], recentlyViewed: [], personalRatings: {}, activeFilters: {} },
   hybridScore: { history: [], xp: 0, lastRecordedDate: null }, loadMetrics: { atl: 0, ctl: 0 },
 };
+const openLeaf = async (page, id) => {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (await page.locator('#settingsPageHost .s-home').count()) break;
+    const back = page.locator('#settingsPageHost [data-action="back-to-settings"]').first();
+    if (await back.count()) { await back.click(); await page.waitForTimeout(200); }
+  }
+  await page.waitForSelector('#settingsPageHost .s-home');
+  const category = settingsCategoryForPage(id);
+  await page.click(`#settingsPageHost [data-action="open-settings-category"][data-context="${category.id}"]`);
+  await page.waitForSelector(`#settingsPageHost [data-action="open-settings-page"][data-context="${id}"]`);
+  await page.click(`#settingsPageHost [data-action="open-settings-page"][data-context="${id}"]`);
+  await page.waitForSelector('#settingsPageHost .s-page');
+};
+const backToHome = async (page) => {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (await page.locator('#settingsPageHost .s-home').count()) return;
+    const back = page.locator('#settingsPageHost [data-action="back-to-settings"]').first();
+    if (!(await back.count())) break;
+    await back.click();
+    await page.waitForTimeout(200);
+  }
+  await page.waitForSelector('#settingsPageHost .s-home');
+};
 const browser = await chromium.launch({ headless: true, executablePath });
 const failures = [];
 const ok = (condition, label) => { if (condition) console.log(`  ok · ${label}`); else { failures.push(label); console.error(`FAIL: ${label}`); } };
@@ -85,15 +109,13 @@ try {
 
   await page.click('#homeSettingsBtn');
   await page.waitForSelector('#settingsOverlay.active');
-  await page.click('[data-action="open-settings-page"][data-context="once.modules"]');
-  await page.waitForSelector('#settingsPageHost .s-page');
+  await openLeaf(page, 'once.modules');
   await page.locator('label.s-switch', { has: page.locator('input[data-setting-key="modules.running"]') }).click();
   await page.waitForFunction(() => document.documentElement.dataset.moduleRunning === 'off');
   await page.locator('label.s-switch', { has: page.locator('input[data-setting-key="modules.recovery"]') }).click();
   await page.waitForFunction(() => document.documentElement.dataset.moduleRecovery === 'off');
 
-  await page.click('#settingsPageHost .s-back');
-  await page.waitForSelector('#settingsPageHost .s-home');
+  await backToHome(page);
   await page.click('#settingsOverlay [data-action="close-settings"]');
   await renderLoadWarning();
   ok(!(await loadWarning.isVisible()), 'turning Recovery off removes the load-warning deep link');

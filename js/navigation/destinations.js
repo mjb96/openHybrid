@@ -48,6 +48,8 @@
  * @property {string} [note]
  */
 
+import { SETTINGS_CATEGORIES, SETTINGS_CATEGORY_BY_PAGE } from '../settings/categories.js';
+
 /**
  * Module switches that may gate a destination. `hybridTraining` is a
  * presentation preference, never a fifth module (AGENTS.md).
@@ -95,6 +97,34 @@ export const SETTINGS_PAGE_DESTINATIONS = Object.freeze({
   about: 'settings/about',
 });
 
+/**
+ * Six V3 Settings category ids (`SETTINGS_CATEGORIES[].id`) → destination id.
+ * Category pages are presentation routes over the existing leaves; they add no
+ * stored setting or leaf route. Kept in sync by tests/settings_categories.
+ * @type {Readonly<Record<string,string>>}
+ */
+export const SETTINGS_CATEGORY_DESTINATIONS = Object.freeze(
+  Object.fromEntries(SETTINGS_CATEGORIES.map((category) => [category.id, `settings/${category.id}`])),
+);
+
+/** Back target for a Settings leaf/Profile: its category page (or Settings). */
+function settingsParentFor(pageId) {
+  const category = SETTINGS_CATEGORY_BY_PAGE[pageId];
+  return (category && SETTINGS_CATEGORY_DESTINATIONS[category]) || 'settings';
+}
+
+/** @type {ReadonlyArray<Destination>} */
+const SETTINGS_CATEGORY_DESTINATION_ENTRIES = SETTINGS_CATEGORIES.map((category) => ({
+  id: `settings/${category.id}`,
+  kind: 'screen',
+  label: category.label,
+  owner: 'js/settings/render.js',
+  parent: 'settings',
+  module: null,
+  status: 'live',
+  open: { kind: 'hash', value: `/settings/${category.route}` },
+}));
+
 /** @type {ReadonlyArray<Destination>} */
 export const DESTINATIONS = Object.freeze([
   // ── Bottom-tab destinations ────────────────────────────────────────────────
@@ -103,7 +133,10 @@ export const DESTINATIONS = Object.freeze([
   { id: 'progress', kind: 'tab', label: 'Progress', owner: 'js/analytics.js', parent: null, module: null, status: 'live', root: true, open: { kind: 'tab', target: 'analytics' } },
   { id: 'plans', kind: 'tab', label: 'Plans', owner: 'js/programs/library.js', parent: null, module: null, status: 'live', root: true, open: { kind: 'tab', target: 'program' } },
   { id: 'settings', kind: 'screen', label: 'Settings', owner: 'js/settings/render.js', parent: null, module: null, status: 'live', root: true, open: { kind: 'hash', value: '/settings' } },
-  { id: 'profile', kind: 'screen', label: 'Profile', owner: 'js/athlete-profile.js', parent: 'settings', module: null, status: 'live', open: { kind: 'hash', value: '/settings/profile' } },
+  { id: 'profile', kind: 'screen', label: 'Profile', owner: 'js/athlete-profile.js', parent: settingsParentFor('profile'), module: null, status: 'live', open: { kind: 'hash', value: '/settings/profile' } },
+
+  // ── Settings: V3 six-category directory (presentation routes) ──────────
+  ...SETTINGS_CATEGORY_DESTINATION_ENTRIES,
 
   // ── Train faces ────────────────────────────────────────────────────────────
   { id: 'train/landing', kind: 'face', label: 'Train', owner: 'js/train/view-train-landing.js', parent: 'train', module: null, status: 'live', root: true },
@@ -156,19 +189,19 @@ export const DESTINATIONS = Object.freeze([
   { id: 'progress/weekly-summary', kind: 'screen', label: 'Review · Month', owner: 'js/analytics.js', parent: 'progress/hub', module: null, status: 'orphan', aliasOf: { destination: 'progress/monthly-report', tab: 'month' }, note: 'Notification deep link; no in-app control.' },
 
   // ── Settings: root + 13 pages ─────────────────────────────────────────────
-  { id: 'settings/training.workout', kind: 'screen', label: 'Workout', owner: 'js/settings/render.js', parent: 'settings', module: null, open: { kind: 'hash', value: '/settings/workout' }, status: 'live' },
-  { id: 'settings/training.timers', kind: 'screen', label: 'Timer alerts', owner: 'js/settings/render.js', parent: 'settings', module: null, open: { kind: 'hash', value: '/settings/timer-alerts' }, status: 'live' },
-  { id: 'settings/training.schedule', kind: 'screen', label: 'Plan & schedule', owner: 'js/settings/render.js', parent: 'settings', module: null, open: { kind: 'hash', value: '/settings/plan-schedule' }, status: 'live' },
-  { id: 'settings/training.reminders', kind: 'screen', label: 'Reminders', owner: 'js/settings/render.js', parent: 'settings', module: null, open: { kind: 'hash', value: '/settings/reminders' }, status: 'live' },
-  { id: 'settings/once.units', kind: 'screen', label: 'Units & language', owner: 'js/settings/render.js', parent: 'settings', module: null, open: { kind: 'hash', value: '/settings/units' }, status: 'live' },
-  { id: 'settings/once.equipment', kind: 'screen', label: 'Equipment', owner: 'js/settings/render.js', parent: 'settings', module: null, open: { kind: 'hash', value: '/settings/equipment' }, status: 'live' },
-  { id: 'settings/once.look', kind: 'screen', label: 'Look & Home', owner: 'js/settings/render.js', parent: 'settings', module: null, open: { kind: 'hash', value: '/settings/look-home' }, status: 'live' },
-  { id: 'settings/once.modules', kind: 'screen', label: 'Modules', owner: 'js/settings/render.js', parent: 'settings', module: null, open: { kind: 'hash', value: '/settings/modules' }, status: 'live' },
-  { id: 'settings/connections.watches', kind: 'screen', label: 'Watches', owner: 'js/settings/render.js', parent: 'settings', module: null, open: { kind: 'hash', value: '/settings/watches' }, status: 'live' },
-  { id: 'settings/connections.integrations', kind: 'screen', label: 'Integrations', owner: 'js/settings/render.js', parent: 'settings', module: 'health', open: { kind: 'hash', value: '/settings/integrations' }, status: 'live' },
-  { id: 'settings/connections.coach', kind: 'screen', label: 'AI Coach', owner: 'js/settings/render.js', parent: 'settings', module: null, open: { kind: 'hash', value: '/settings/ai-coach' }, status: 'live' },
-  { id: 'settings/data.backup', kind: 'screen', label: 'Data & backup', owner: 'js/settings/render.js', parent: 'settings', module: null, open: { kind: 'hash', value: '/settings/data' }, status: 'live' },
-  { id: 'settings/about', kind: 'screen', label: 'About', owner: 'js/settings/render.js', parent: 'settings', module: null, open: { kind: 'hash', value: '/settings/about' }, status: 'live' },
+  { id: 'settings/training.workout', kind: 'screen', label: 'Workout', owner: 'js/settings/render.js', parent: settingsParentFor('training.workout'), module: null, open: { kind: 'hash', value: '/settings/workout' }, status: 'live' },
+  { id: 'settings/training.timers', kind: 'screen', label: 'Timer alerts', owner: 'js/settings/render.js', parent: settingsParentFor('training.timers'), module: null, open: { kind: 'hash', value: '/settings/timer-alerts' }, status: 'live' },
+  { id: 'settings/training.schedule', kind: 'screen', label: 'Plan & schedule', owner: 'js/settings/render.js', parent: settingsParentFor('training.schedule'), module: null, open: { kind: 'hash', value: '/settings/plan-schedule' }, status: 'live' },
+  { id: 'settings/training.reminders', kind: 'screen', label: 'Reminders', owner: 'js/settings/render.js', parent: settingsParentFor('training.reminders'), module: null, open: { kind: 'hash', value: '/settings/reminders' }, status: 'live' },
+  { id: 'settings/once.units', kind: 'screen', label: 'Units & language', owner: 'js/settings/render.js', parent: settingsParentFor('once.units'), module: null, open: { kind: 'hash', value: '/settings/units' }, status: 'live' },
+  { id: 'settings/once.equipment', kind: 'screen', label: 'Equipment', owner: 'js/settings/render.js', parent: settingsParentFor('once.equipment'), module: null, open: { kind: 'hash', value: '/settings/equipment' }, status: 'live' },
+  { id: 'settings/once.look', kind: 'screen', label: 'Look & Home', owner: 'js/settings/render.js', parent: settingsParentFor('once.look'), module: null, open: { kind: 'hash', value: '/settings/look-home' }, status: 'live' },
+  { id: 'settings/once.modules', kind: 'screen', label: 'Modules', owner: 'js/settings/render.js', parent: settingsParentFor('once.modules'), module: null, open: { kind: 'hash', value: '/settings/modules' }, status: 'live' },
+  { id: 'settings/connections.watches', kind: 'screen', label: 'Watches', owner: 'js/settings/render.js', parent: settingsParentFor('connections.watches'), module: null, open: { kind: 'hash', value: '/settings/watches' }, status: 'live' },
+  { id: 'settings/connections.integrations', kind: 'screen', label: 'Integrations', owner: 'js/settings/render.js', parent: settingsParentFor('connections.integrations'), module: 'health', open: { kind: 'hash', value: '/settings/integrations' }, status: 'live' },
+  { id: 'settings/connections.coach', kind: 'screen', label: 'AI Coach', owner: 'js/settings/render.js', parent: settingsParentFor('connections.coach'), module: null, open: { kind: 'hash', value: '/settings/ai-coach' }, status: 'live' },
+  { id: 'settings/data.backup', kind: 'screen', label: 'Data & backup', owner: 'js/settings/render.js', parent: settingsParentFor('data.backup'), module: null, open: { kind: 'hash', value: '/settings/data' }, status: 'live' },
+  { id: 'settings/about', kind: 'screen', label: 'About', owner: 'js/settings/render.js', parent: settingsParentFor('about'), module: null, open: { kind: 'hash', value: '/settings/about' }, status: 'live' },
 
   // ── Plans ─────────────────────────────────────────────────────────────────
   { id: 'plans/home', kind: 'face', label: 'Plans', owner: 'js/programs/library.js', parent: 'plans', module: null, status: 'live', root: true },
@@ -678,13 +711,14 @@ export const MUTATE_ACTIONS = Object.freeze([
 
 /**
  * Actions whose destination comes from an attribute.
- * @type {Readonly<Record<string,'tab'|'analytics-context'|'settings-page'>>}
+ * @type {Readonly<Record<string,'tab'|'analytics-context'|'settings-page'|'settings-category'>>}
  */
 export const DYNAMIC_NAVIGATE = Object.freeze({
   'switch-tab': 'tab',
   'tile-nav': 'tab',
   'open-analytics': 'analytics-context',
   'open-settings-page': 'settings-page',
+  'open-settings-category': 'settings-category',
 });
 
 /** Every declared action id, by intent. Built once so callers cannot drift. */
@@ -730,6 +764,11 @@ export function resolveAction(action, attributes = {}) {
     // `data-page`. Accept both so the destination is the page, not Settings.
     const pageId = attributes.page || attributes.context || '';
     const destination = SETTINGS_PAGE_DESTINATIONS[pageId] || 'settings';
+    return { destination, dynamic };
+  }
+  if (dynamic === 'settings-category') {
+    const categoryId = attributes.page || attributes.context || '';
+    const destination = SETTINGS_CATEGORY_DESTINATIONS[categoryId] || 'settings';
     return { destination, dynamic };
   }
   // The gear opens Settings, but a row may name the page it should land on.

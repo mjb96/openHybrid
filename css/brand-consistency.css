@@ -431,13 +431,13 @@ html[data-theme="light"] .cockpit-body { background: var(--surface-1) !important
 /* Settings and record/history chrome use the same quiet material, without
    touching their routing, registry, scrollers or 64px row geometry. */
 .s-home { padding-inline: 16px; max-width: 680px; margin-inline: auto; }
-.s-group__label { font-size: 0.85rem; color: var(--text-primary); text-transform: none; letter-spacing: 0; }
+.s-group__label { color: var(--text-2); }
 .settings-avatar-large { background-color: var(--action-fill); background-image: none; color: var(--action-ink); border-color: transparent; box-shadow: none; }
-.s-group__card { border: 0; border-radius: var(--radius-lg); background: var(--surface-1); }
-.s-row__label { font-weight: 600; }
-.s-icon:not(.s-icon--empty) { background: var(--surface-2); color: var(--accent-text); border-radius: var(--radius-sm); }
+.s-group__card { border: 0; background: var(--surface-1); }
+.s-row__label { font-weight: 620; }
+.s-icon:not(.s-icon--empty) { background: var(--surface-2); color: var(--accent-text); border-radius: 10px; }
 .s-row--danger .s-icon { color: var(--danger-text); }
-.s-search { border-color: transparent; border-radius: var(--radius-md); background: var(--surface-2); }
+.s-search { border-color: var(--divider); border-radius: 12px; background: var(--surface-2); }
 .activity-history-hero { border-radius: 0; border: 0; background: transparent; box-shadow: none; }
 .mbrief, html[data-theme="light"] .mbrief { border-radius: var(--radius-lg); background: var(--surface-1); border-color: var(--divider); }
 .mbrief__mission { background: var(--accent-subtle); border-color: var(--divider); }

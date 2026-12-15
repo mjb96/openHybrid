@@ -12,6 +12,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
+import { settingsCategoryForPage } from '../js/settings/categories.js';
 import { enterCockpit } from './cockpit-entry.mjs';
 import { buildSyntheticAthleteState, SYNTHETIC_CLOCK_MS, SYNTHETIC_STORAGE_KEY, SYNTHETIC_TIMEZONE } from './lib/synthetic-athlete.mjs';
 
@@ -60,7 +61,15 @@ async function pageFor(theme) {
 async function openSettings(page, id) {
   await page.click('#homeSettingsBtn');
   await page.waitForSelector('#settingsOverlay.active');
-  await page.click(`[data-action="open-settings-page"][data-context="${id}"]`);
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (await page.locator('#settingsPageHost .s-home').count()) break;
+    const back = page.locator('#settingsPageHost [data-action="back-to-settings"]').first();
+    if (await back.count()) { await back.click(); await page.waitForTimeout(200); }
+  }
+  const category = settingsCategoryForPage(id);
+  await page.click(`#settingsPageHost [data-action="open-settings-category"][data-context="${category.id}"]`);
+  await page.waitForSelector(`#settingsPageHost [data-action="open-settings-page"][data-context="${id}"]`);
+  await page.click(`#settingsPageHost [data-action="open-settings-page"][data-context="${id}"]`);
   await page.waitForSelector('#settingsPageHost .s-page');
   await page.waitForTimeout(350);
 }

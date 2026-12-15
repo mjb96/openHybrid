@@ -4,6 +4,79 @@
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
 
+## V3 Settings directory — implementation ready for owner review · 15 December 2026
+
+Implemented on `opencode/v3-settings-redesign` from `main` at
+`3061273caf85c958b68430651c80bd0d4b5ab98a`. **Not merged**; owner approval of
+the exact PR head is required. No signed build, tag or release was created.
+
+**Delivered.** The Settings landing is now the approved six-category Studio
+directory — **Athlete, Training, Personalisation, Notifications & integrations,
+Data & storage, App & support** — with a named Back above the editorial
+`Settings` title, one local search, live category summaries and one quiet
+`Your data` panel using the existing `describeLastBackup` copy and linking to
+the existing Data & backup leaf. Each category (`#/settings/athlete`,
+`training`, `personalisation`, `notifications`, `data-storage`, `app-support`)
+lists its existing leaves; Athlete owns the single Profile entry and the old
+landing profile card is retired while Profile photo editing remains in Profile.
+The six category routes are presentation routes declared in
+`js/navigation/destinations.js`; the existing 13 `SETTINGS_PAGES` leaf routes,
+page IDs, aliases, `settings/store.js` keys/defaults, contextual Equipment/
+Progress origins and side-effect owners are unchanged. Leaf Back moves one
+level to its category or Settings root; Profile Back returns to Athlete.
+
+**Search and honesty.** `js/settings/search.js` searches both leaves and
+visible registered settings, scores one field/word at a time (`thm` finds
+Theme; `backup` finds Data & backup, not Equipment), shows the category path,
+opens profile-field results on Profile and omits module-hidden leaves/settings
+(Health off hides Integrations and its fields; the Modules switch stays
+findable). Back restores the search query and exact result/category-row focus
+and scroll. Unchanged stored preferences and invalid-input refusals were
+verified; storage-quota rollback semantics were intentionally not changed.
+
+**Visual pass.** Shared Studio chrome for landing, categories, Profile and
+leaves: aligned 680 px desktop column, named/compact Back headers, 64 px rows,
+same 36 px icon tiles and 42×24 switches, quieter sentence-case group labels,
+larger row labels, 13 px values/footnotes, stacked navigation summaries,
+tracked segmented controls, compact steppers, 48 px inputs/time fields, 2 px
+focus rings and Light/Studio dark parity across all alternate palettes. Timer
+alerts gains the quieter `Rest alerts` group label and Palette shows
+`Studio dark`; no setting was added, moved between leaves or rewritten.
+
+**Deferred separately (not in V3):** V6 Profile parity and Goals migration;
+a Training → Running leaf and moving week start/rest alerts between leaves;
+V5b Data centre (measured counts, transfer preview/recovery); V15a App updates
+and restart lifecycle; V14 Offline/Help/Privacy and Android permission
+diagnostics; new preferences such as display density or date format. Details
+and the complete state matrix are in the
+[V3 visual specification](docs/design/cycle-3/settings-v3-visual-spec.md).
+
+**Evidence.** `npm run verify` passed typecheck, precache check, workflow/theme
+guards, the full Node suite and smoke. The full `npm run preflight` passed
+**70/70** browser checks in 852.6 s (concurrency 3, three timeout
+retries — `settings-scroll`, `set-row`, `hybrid-dashboard` — all passed on retry); `contrast-audit` measured all five modes
+with 0 P0/P1/P2; `theme-visibility`, `core-ergonomics`, `safe-area`,
+`touch-target` (2,070 controls, one documented floor), Settings components/
+navigation/interaction/scroll/contextual, Progress hub, equipment, module
+toggle, hybrid dashboard, import and V2 shell checks passed. `tap-map` surface
+`settings` reached 21/21 origins with 0 defects; the optional full crawl
+reached 54/54 origins (371 probed, 100 declared) with only the pre-existing
+Progress exercise Back expected-destination row noted in V7. The Settings
+surface tests now cover category mapping/routes/destination parents, search
+including disabled modules, category/leaf Back and focus restoration, Profile
+entry, data-panel leaf link, and every category/leaf/Profile at 390/320 default
+and 200% text. Actual before/after captures (73 images including categories,
+search, Profile, leaves, desktop, Light/Studio dark, 320/390/412 and 200% text)
+are in the [V3 gallery](docs/screenshots/v3-settings/README.md). Exact-head
+Required verification is recorded on the PR.
+
+**Next proposed visual refinement slice.** **V8 Active workout cockpit** per the
+approved [Flash handoff](docs/design/cycle-3/flash-next-ui.md) order (after V7
+and V3), including its assigned visual/interaction specification before
+superset work. V6 Profile parity/Goals is the natural follow-on Settings
+slice, but its goal/Profile ownership decision remains separate.
+
+
 ## V7 Home and Train review corrections · 15 December 2026
 
 Design-only [PR #517](https://github.com/mjb96/openHybrid/pull/517) squash-merged

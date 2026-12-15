@@ -45,7 +45,7 @@ capabilities must remain reliable but new running features are deferred.
 | **Progress** | One range control and question-led bands; start with consistency and strength, then muscle/body/balance/endurance/fasting/reviews as relevant. Drill down to exact evidence without duplicating the overview. Every estimate labelled and every chart has usable text. |
 | **Plans** | Active plan, explained recommendations, your plans and reusable routines, then Browse all. One plan-detail/week surface; editor is Plan → Week → Day. Routines are session templates, not activatable programs. |
 | **History** | Exact record of real strength sessions and individual runs, calendar/list from the same rows, search/filter, edit/repeat/share/delete+Undo. Same-day activities remain distinct. Do not duplicate the calendar elsewhere. |
-| **Settings / Profile** | Full-screen route from the Home gear; profile and grouped 13-page information architecture, search deep links and reset/Undo. Active workout settings returns to the existing session. Modules and Customize change visibility only. |
+| **Settings / Profile** | Full-screen route from the Home gear; one local search and a six-category directory (Athlete, Training, Personalisation, Notifications & integrations, Data & storage, App & support) over the existing 13-page information architecture, one Profile entry and a quiet Your data summary. Deep links, reset/Undo and module visibility keep their owners; active workout settings returns to the existing session. |
 
 Home provides an explicit Empty workout quick action. Settings' existing AI
 Coach informational page says **Not set up** and points to a manual training

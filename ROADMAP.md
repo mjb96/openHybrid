@@ -79,6 +79,19 @@ for no-regression checks and bug fixes on existing behavior. See
    Owner exact-head approval is still required; no merge, signed build, tag or
    release.
 
+7. **V3 Settings directory — implemented, open for review (not merged).** On
+   `opencode/v3-settings-redesign` from `main` at `3061273c`, Settings now has
+   the approved six-category Studio directory, one local search with
+   module-aware leaf/setting results, one Athlete → Profile entry, a quiet
+   `Your data` panel and shared leaf/Profile visual polish. Existing leaf
+   routes, aliases, store keys/defaults and side-effect owners are unchanged;
+   deferred structural items are recorded in the
+   [V3 visual specification](docs/design/cycle-3/settings-v3-visual-spec.md).
+   Local `npm run verify` and the full 70-check preflight passed. Owner
+   approval of the exact head is required; no merge, signed build, tag or
+   release. Before/after evidence:
+   [V3 Settings gallery](docs/screenshots/v3-settings/README.md).
+
 ## Blocked / decision required
 
 - Movement demos: old two-frame photos are intentionally removed. Written

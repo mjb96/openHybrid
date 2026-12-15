@@ -97,21 +97,36 @@ try {
     const back = await page.$eval('#settingsOverlay [data-action="close-settings"]', (el) => ({ text: el.textContent.trim(), h: Math.round(el.getBoundingClientRect().height) }));
     ok(/Home/.test(back.text) && back.h >= 48, `${width}px: back chevron is labelled Home and 48px`);
 
-    // Profile card → Profile.
-    ok(await page.locator('#settingsOverlay [data-action="open-settings-profile"]').count() === 1, `${width}px: Settings has a profile card`);
-    await page.click('#settingsOverlay [data-action="open-settings-profile"]');
+    // Six-category directory → Athlete → single profile entry.
+    const categories = await page.evaluate(() => [...document.querySelectorAll('#settingsPageHost [data-action="open-settings-category"]')].map((el) => el.getAttribute('data-context')));
+    ok(categories.join('|') === 'athlete|training|personalisation|notifications|data-storage|app-support',
+      `${width}px: Settings shows the six categories (${categories.join('|')})`);
+    ok(await page.locator('#settingsOverlay [data-action="open-settings-profile"]').count() === 0,
+      `${width}px: the landing has no duplicate profile card`);
+    await page.click('#settingsOverlay [data-action="open-settings-category"][data-context="athlete"]');
+    await page.waitForSelector('#settingsPageHost .s-page');
+    ok(await page.locator('#settingsPageHost [data-action="open-settings-profile"]').count() === 1,
+      `${width}px: Athlete category has one profile entry`);
+    ok(await page.locator('#settingsPageHost .s-back').getAttribute('aria-label') === 'Back to Settings',
+      `${width}px: category Back names Settings`);
+    await page.click('#settingsPageHost [data-action="open-settings-profile"]');
     await page.waitForSelector('#settingsProfilePanel.active');
     const profile = await routeState(page);
-    ok(profile.hash === '#/settings/profile', `${width}px: profile card routes to #/settings/profile (${profile.hash})`);
+    ok(profile.hash === '#/settings/profile', `${width}px: profile entry routes to #/settings/profile (${profile.hash})`);
     ok(profile.profilePanel && !profile.rootPanel, `${width}px: Profile is the active panel`);
     ok(profile.navHidden && profile.htmlClass, `${width}px: the tab bar stays hidden on Profile`);
     ok(profile.profileText.length > 0, `${width}px: Profile content rendered`);
 
-    // Profile → Settings.
-    await page.click('#settingsOverlay [data-action="back-to-settings"]');
+    // Profile → Athlete category → Settings root.
+    await page.click('#settingsProfilePanel [data-action="back-to-settings"]');
+    await page.waitForFunction(() => location.hash === '#/settings/athlete');
+    const backToCategory = await routeState(page);
+    ok(backToCategory.rootPanel && !backToCategory.profilePanel, `${width}px: Profile Back returns to the Athlete category`);
+    ok(await page.locator('#settingsPageHost .s-page__title').textContent() === 'Athlete', `${width}px: Athlete category restored`);
+    await page.click('#settingsPageHost .s-back');
     await page.waitForFunction(() => location.hash === '#/settings');
     const backToSettings = await routeState(page);
-    ok(backToSettings.rootPanel && !backToSettings.profilePanel, `${width}px: Profile Back returns to Settings`);
+    ok(backToSettings.rootPanel && !backToSettings.profilePanel, `${width}px: category Back returns to Settings`);
 
     // Browser Back from Settings returns Home and restores scroll.
     await page.goBack();

@@ -25,7 +25,7 @@ on `main` via [PR #517](https://github.com/mjb96/openHybrid/pull/517).
 [Implementation PR #518](https://github.com/mjb96/openHybrid/pull/518) awaits
 separate exact-head approval. The [session log](#23-session-log) links the
 corrections and staged runtime captures. Physical Android and owner-installed
-PWA acceptance remain open. V5a and V15 retain their existing dependencies.
+PWA acceptance remain open. V5a and V15 retain their existing dependencies. V3 Settings directory is implemented on `opencode/v3-settings-redesign` from `3061273c` for owner review (not merged).
 
 **Direction changed 3 December 2026: experience-first.** Feature expansion pauses
 while the active strength workout is brought to the standard of the best
@@ -255,6 +255,53 @@ follow-up `d2e4b12`; ownership corrections `f87635b`/`273a8954`/`a096ad2`.
 - Residual: physical Android folder/export, restore/reload, mirror witness, G5
   and APK1 remain **NOT RUN**; History top-bar wrap remains V11. No signed build,
   tag or release.
+
+### V3 delivery — Settings directory · 15 December 2026
+
+[V3](design/cycle-3/settings-architecture.md) implemented on
+`opencode/v3-settings-redesign` from `main` at
+`3061273caf85c958b68430651c80bd0d4b5ab98a`; **awaiting owner exact-head
+approval and merge**. Specification:
+[V3 visual specification](design/cycle-3/settings-v3-visual-spec.md);
+evidence gallery: [V3 Settings](screenshots/v3-settings/README.md).
+
+- The Settings root is the approved six-category Studio directory — Athlete,
+  Training, Personalisation, Notifications & integrations, Data & storage and
+  App & support — with a named Back with editorial title, one local search, live
+  summaries and one quiet Your data panel using `describeLastBackup`.
+- Category presentation routes (`#/settings/athlete`, `training`,
+  `personalisation`, `notifications`, `data-storage`, `app-support`) are
+  declared in `js/navigation/destinations.js`; each lists its leaves and owns
+  Back from its leaves. Existing 13 leaf routes/IDs, aliases, store paths/
+  defaults, contextual origins and side-effect owners are unchanged. Athlete
+  owns the single Profile entry; Profile Back returns to Athlete; the old
+  landing profile card is retired (Profile photo stays editable in Profile).
+- One search (`js/settings/search.js`) finds leaves and visible registered
+  settings, shows category paths, opens profile-field results on Profile,
+  scores one field/word at a time (`thm` → Theme; `backup` → Data & backup,
+  not Equipment), hides module-disabled entries and restores query, focus and
+  scroll on Back.
+- Shared Studio visual pass across landing, categories, Profile and leaves:
+  aligned 680 px desktop column, 64 px rows, 36 px icon tiles, 42×24 switches,
+  quieter sentence-case group labels, 14 px labels, 13 px values/footnotes,
+  stacked nav summaries, tracked segmented controls, compact steppers, 48 px
+  inputs/time fields, 2 px focus rings and Light/Studio dark plus alternate
+  palette parity. Timer alerts carries the `Rest alerts` group label; palette
+  option reads `Studio dark`. No new setting, schema, dependency, permission or
+  storage owner.
+- Deferred as separate decisions: V6 Profile parity/Goals, Running leaf,
+  week-start/rest-alert moves, V5b Data centre, V15a App updates, V14
+  Offline/Help/Privacy, Android permission diagnostics, display density/date
+  format preferences and storage-quota UI rollback.
+- Evidence: `npm run verify` passed; full `npm run preflight` passed 70/70
+  browser checks in 852.6 s (three timeout retries, all passed on retry); `contrast-audit`
+  all five modes 0 P0/P1/P2; Settings components/navigation/scroll/
+  interaction/contextual, Progress hub, equipment, module toggles, hybrid
+  dashboard, import, V2 shell, safe-area, touch-target and core-ergonomics
+  passed; `tap-map --surface=settings` 21/21 origins 0 defects; optional full
+  crawl 54/54 origins with only the pre-existing Progress exercise Back row.
+  Exact-head Required verification is recorded on the PR. No signed build, tag
+  or release.
 
 ### Usability sprint W1–W4b — completed 11 December 2026
 
@@ -2943,6 +2990,13 @@ are unchanged by this handoff.
 
 ## 23. Session log
 
+- **2026-12-15 — V3 Settings directory implemented for owner review.**
+  - On `opencode/v3-settings-redesign` from main `3061273c`, Settings now opens the approved six-category Studio directory with one local search, one Athlete → Profile entry and one quiet Your data panel. Existing leaf routes, page IDs, aliases, store paths/defaults and contextual owners are unchanged; six presentation category routes are declared in `js/navigation/destinations.js`.
+  - Search finds leaves and visible settings, omits module-hidden entries, scores within one field/word (`thm` → Theme; `backup` → Data & backup) and restores query/focus on Back. Shared leaf/Profile visual polish keeps 64 px rows, 36 px icon tiles, 48 px controls and Light/Studio dark parity.
+  - Deferred separately: V6 Profile/Goals, Running leaf, week-start/rest-alert moves, V5b Data centre, V15a updates, V14 offline/help/privacy, Android permission diagnostics, new preferences and storage-quota UI rollback. Specification: [V3 visual spec](design/cycle-3/settings-v3-visual-spec.md); captures: [V3 gallery](screenshots/v3-settings/README.md).
+  - Evidence: `npm run verify` passed; full `npm run preflight` passed 70/70 browser checks in 852.6 s (three timeout retries, all passed on retry); `contrast-audit` 0 P0/P1/P2 across five modes; Settings surface checks and `tap-map --surface=settings` (21/21 origins, 0 defects) passed; full tap-map 54/54 origins with only the pre-existing Progress exercise Back expected-destination row.
+  - Exact-head Required verification is recorded on the PR. No merge, signed build, tag or release; owner approval required.
+
 - **2026-12-15 — V7 design merged, implementation held for owner approval.**
   - [PR #517](https://github.com/mjb96/openHybrid/pull/517) squash-merged at `415d7822` from approved head `f7fbb136`. The trees match. The production runtime allowlist is unchanged, and the index, manifest, worker and five other deployed files match both commits. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49416563104) · [Main security scan](https://github.com/mjb96/openHybrid/actions/runs/49417640557).
   - [PR #518](https://github.com/mjb96/openHybrid/pull/518) preserves Flash's shared session sheet, week panel and one-tap workout entry. The review pass restores the Studio surface and reflow, corrects dated recaps and guarded Train previews, and preserves sibling preferences through density saves, Reset and backup transfer. Codex's rebased candidate `d249f5ba` passed exact-head Required verification, CodeQL and the Workers preview. The takeover review corrected Customize Home preview reflow at 320/390 with 200% text, hid the empty Recovery group on rest days without readiness, and suppressed the duplicate week-end next-session line; local `npm run verify` and the full 70-check preflight passed. [Production-bundle screenshots](screenshots/v7-home-train/implementation/README.md) and [handoff](../HANDOFF.md). Exact-head CI is recorded on the PR.
@@ -2992,9 +3046,5 @@ are unchanged by this handoff.
   - Production build `c09ef271-5663-4bcf-83ed-1b3587012730` serves the merged `sw.js` (`openhybrid-v122-h96ebbf4edb3b`); security scan `47894483492` passed. No signed Android build, tag or GitHub Release was created. Highest distributed versionCode remains **1547** (`docs/RELEASES.md`).
   - **Residual:** the 320px/200% text audit exposed a 7px whole-page horizontal overflow from chrome outside Block Review. The Block Review host and descendants pass their scoped check; the whole-page audit is assigned to Cycle 3. Do not claim whole-page overflow is resolved.
 
-- **2026-12-07 — INF3 merged: milestone Android releases.**
-  - PR [#491](https://github.com/mjb96/openHybrid/pull/491) squash-merged as `e6a8d492` from approved head `01df934`; the merged tree matches. The merge triggered only Security scanning — **no automatic signed Android build** — and created no tag or GitHub Release; `v0.2.0` is not published.
-  - Signed builds are tag/manual-only; versionName is semantic, versionCode is the commit count above the last distributed build (1547) and the previous release; APK/AAB identity, signature and certificate are enforced (bundletool/jarsigner); pre-1.0.0 tags are pre-releases; build-only main/tag runs publish nothing; publication is serialized by `refs/openhybrid/release-lock`. 3,495 Node tests; preflight 67/67 in 789.8 s (two retries); exact-head run 47788245145.
-  - The highest distributed versionCode (1547, automatic 1.0.1547) is recorded in `docs/RELEASES.md`; future build-only distributions must be added there so milestones use a later commit and higher versionCode.
 
-- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 14 December 2026).
+- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 15 December 2026).
