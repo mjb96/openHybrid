@@ -27,7 +27,7 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
   const verifyScript = pkg.scripts?.verify || '';
   const browserScript = pkg.scripts?.['browser:verify'] || '';
   const reportScript = pkg.scripts?.['browser:reports'] || '';
-  for (const required of ['typecheck', 'precache:check', 'workflow:check', 'npm test', 'smoke']) {
+  for (const required of ['typecheck', 'version:check', 'build-id:check', 'precache:check', 'workflow:check', 'npm test', 'smoke']) {
     if (!verifyScript.includes(required)) errors.push(`npm run verify must include ${required}`);
   }
   if (!browserScript.includes('scripts/run-browser-checks.mjs')) {
@@ -70,6 +70,12 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
   const webStatic = jobBlock(verify, 'web-static');
   requireText(errors, webStatic, /run:\s*npm ci\b/, 'static verification must install the lockfile with npm ci');
   requireText(errors, webStatic, /run:\s*npm run verify\b/, 'static verification must run the full JS verification');
+  requireText(errors, webStatic, /scripts\/check-version-bump\.mjs/, 'static verification must enforce the public version bump for production PR changes');
+  requireText(errors, webStatic, /BASE_SHA:\s*\$\{\{\s*github\.event\.pull_request\.base\.sha\s*\}\}/,
+    'the version bump gate must compare against the exact PR base');
+  requireText(errors, webStatic, /HEAD_SHA:\s*\$\{\{\s*github\.event\.pull_request\.head\.sha\s*\}\}/,
+    'the version bump gate must compare the exact PR head');
+  requireText(errors, webStatic, /fetch-depth:\s*0/, 'static verification must fetch the PR base commit for the version bump gate');
 
   // Browser checks run as three duration-balanced shards, each with its own
   // Chromium install, retry policy and machine-readable report.
@@ -145,6 +151,8 @@ export function validateWorkflowSources({ verify, release, packageJson }) {
   requireText(errors, guard, /merge-base --is-ancestor HEAD origin\/main/, 'the guard must require a main commit');
   requireText(errors, guard, /gh release view/, 'the guard must refuse an existing release');
   requireText(errors, guard, /scripts\/release-version\.mjs/, 'the guard must use the milestone version script');
+  requireText(errors, guard, /scripts\/version\.mjs --check/, 'the release guard must verify the public version source mirrors stay synced');
+  requireText(errors, guard, /tag \$TAG has no release notes/, 'the guard must require concise user-facing release notes in the annotated tag');
 
   const releaseVerify = jobBlock(release, 'verify');
   const build = jobBlock(release, 'build');

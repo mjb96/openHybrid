@@ -22,22 +22,74 @@ Both files matched the uploaded `SHA256SUMS-0.0.0-main.1554.txt`; the AAB passed
 `jarsigner -verify`. The workflow uploaded artifacts only and published no
 GitHub Release. Physical testing of 1554 remains **NOT RUN**.
 
+## Pre-1.0 semantic versioning
+
+OpenHybrid remains in **pre-1.0 development** on the initial public semantic
+baseline **`0.9.0`** (see [`docs/versioning.md`](versioning.md)):
+- **PATCH**: bug fixes, minor visual refinements and small improvements.
+- **MINOR**: new features, significant redesigns and substantial improvements.
+- **MAJOR / `1.0.0`**: reserved for a generation/breaking change, with
+  **`v1.0.0` reserved for the first complete, stable public GitHub release**.
+
+`package.json` `version` is the single authoritative public source (strict
+`MAJOR.MINOR.PATCH` or `MAJOR.MINOR.PATCH-rc.N`); the app's `APP_VERSION`,
+`package-lock.json` and Android default `versionName` are checked mirrors.
+Every production application update—PWA deployments and Android builds—must
+increase the appropriate public version. The PR version-bump gate enforces a
+newer public version for changes to shipped web/Android files; internal
+development builds, tests/tooling and documentation-only PRs do not bump it.
+**Settings → App & support** displays the running public version and the
+content-derived internal build identifier (`js/build-info.js`), with **About**
+repeating both. Nothing in the app fetches a newer release at runtime.
+
+### Reserved `v1.0.0` release gate
+
+Do not create `v1.0.0` prematurely. The first complete, stable public GitHub
+release requires: completion of the current approved roadmap; comprehensive
+functional and visual review; full regression, accessibility, performance and
+security verification; physical Android device testing; data integrity, backup,
+restore and upgrade verification; final documentation and release notes; and
+explicit owner release authorisation. Release candidates use `-rc.N` and remain
+GitHub pre-releases until that gate is met.
+
 ## Rule
 
 - Record every distributed signed APK here with its versionCode and source.
-- Before creating a milestone tag, the tag commit must be **later** than the
-  recorded build's commit and its commit-count versionCode must be **higher**
-  than the highest recorded versionCode. Do not rely on the GitHub Release list
-  to prove this.
-- Milestone tags are annotated `vMAJOR.MINOR.PATCH` tags on `main`; the tag
-  message is the release notes. Pre-1.0.0 tags publish as GitHub pre-releases.
-- Publication is owner-authorised only. TI1–TI5, APK1 and REL1 are delivered.
-  `v0.2.0` is not tagged or published until physical testing is complete and the
-  owner explicitly approves the exact commit and publication. Use the
-  [v0.2.0 readiness checklist](design/v0.2.0-release-readiness.md).
+- Never reset or decrease Android `versionCode`. It remains the repository commit
+  count and must be **higher** than the highest recorded versionCode here and
+  the previous GitHub Release. The release guard's floor is pinned to the
+  highest number in this ledger by `tests/release_version.test.js`.
+- Production release tags are annotated `v<package.json version>` tags on `main`
+  (strict `vMAJOR.MINOR.PATCH` or `vMAJOR.MINOR.PATCH-rc.N`); a tag that differs
+  from the public version, duplicates an existing release, moves backwards, or
+  tags an RC after its stable release fails closed.
+- Pre-1.0 (`0.x.y`) and `-rc.N` milestones are published as GitHub
+  pre-releases. Stable `v1.0.0` is the first full public GitHub release.
+- The annotated tag message is the **concise, user-facing release notes**
+  published with the GitHub Release. Write short user-facing bullets (new
+  features, improvements, fixes); do not include internal build/cache identifiers
+  or commit hashes. The workflow adds version, source commit and certificate
+  metadata.
+- Draft notes for the initial **`v0.9.0`** baseline (not yet tagged or
+  published; pending owner authorisation after both PRs merge and device gates
+  are reported):
+  - Redesigned Settings with six categories, local search and one Profile entry.
+  - Require an explicit Male or Female profile choice before using the app.
+  - Show the running public version and internal build identifier in Settings.
+- Build-only `main` runs keep the internal versionName
+  `0.0.0-main.<versionCode>` and publish no release. The service-worker
+  `openhybrid-vNN-h<hash>` cache revision and the content-derived internal build
+  identifier are internal and independent of the public semantic version.
+- The historical [v0.2.0 readiness checklist](design/v0.2.0-release-readiness.md)
+  remains superseded; do not create a `v0.2.0` tag. Reuse its physical-device,
+  data, offline, signing and publication checks for the pre-1.0 releases and the
+  reserved `v1.0.0` gate.
+- Publication is owner-authorised only. No tag or GitHub Release is created
+  until the owner explicitly approves the exact commit/tag, physical/device gates
+  are reported and all required exact-head checks are green.
 - Build-only workflow artifacts in this public repository are downloadable by
   anyone with repository access; they are **not private distribution**.
 
-See `HANDOFF.md` (Milestone release handoff) and
-`docs/ENGINEERING_CONTRACTS.md` for the enforced build, identity and
+See `HANDOFF.md`, [`docs/versioning.md`](versioning.md) and
+`docs/ENGINEERING_CONTRACTS.md` for the enforced versioning, identity and
 publication procedure.

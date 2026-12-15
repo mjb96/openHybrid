@@ -109,7 +109,11 @@ testing; the APK is the installable test build.
   are retained for 30 days.
 - This is **not** a Play Store release. Installing replaces an older openHybrid
   build only if it uses the same signing key; the release workflow preserves that
-  key and increments `versionCode`.
+  key and strictly increases `versionCode`. OpenHybrid remains in pre-1.0
+  development on the initial `0.9.0` semantic baseline; stable `v1.0.0` is
+  reserved for the first complete public GitHub release. Settings → App &
+  support shows the running public version and internal build identifier. See
+  [`docs/versioning.md`](docs/versioning.md).
 - Android adds native GPS, Health Connect and notification bridges. Health
   Connect is read-only and enabled field by field.
 

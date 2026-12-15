@@ -1483,37 +1483,81 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   90 s budget and offline/training-data coverage are unchanged. The production
   worker is not involved; Chromium retried the identical new script bytes after
   the failed attempt, so no byte-suppression workaround is needed.
-- Milestone releases: signed Android artifacts are built only for an owner-created
-  annotated `vMAJOR.MINOR.PATCH` tag on `main`, or a manual dispatch on that tag.
-  Main merges deploy the PWA but do not sign. `versionName` is the tag without
-  `v`; `versionCode` remains the repository commit count and must exceed the
-  highest distributed signed build (`1554`, `docs/RELEASES.md`) and the previous
-  GitHub Release. The guard refuses a
-  non-tag ref, a lightweight tag, a tag outside `main`, an existing release, a
-  semantic downgrade, a non-increasing versionCode and empty notes.
-  Pre-1.0.0 tags publish as GitHub **pre-releases**. Before publication the
-  signed APK is checked against the fixed application ID, embedded version
-  metadata and certificate; the AAB is independently checked for the same
-  version metadata via **bundletool**, a valid JAR signature via **jarsigner**
-  and the same certificate via keytool. The annotated tag object and version
-  ordering are revalidated immediately before `gh release create` while holding
-  the atomic `refs/openhybrid/release-lock`; a second publisher fails without
-  cancelling the first. A manual `publish=false` run builds and uploads the
-  signed APK/AAB and checksums without creating a release. It may target the
-  current `main` tip (versionName `0.0.0-main.<commitCount>`) or an existing
-  milestone tag. Signed workflow artifacts in this public repository are
-  downloadable by anyone with repository access and are **not private
-  distribution**. The release publishes the signed APK, AAB, a SHA-256 checksum
-  file, the notes and the exact source commit, and never overwrites an existing
-  release. There is deliberately no shared concurrency group: GitHub can
-  replace a pending run even when `cancel-in-progress` is false; duplicate
-  protection is the guard, the publication lock and the atomic
+- Semantic versioning, pre-1.0 policy and production releases: OpenHybrid
+  remains in **pre-1.0 development** on the initial public semantic baseline
+  `0.9.0` until the current approved roadmap is complete. `package.json`
+  `version` is the single authoritative public source and accepts strict
+  `MAJOR.MINOR.PATCH` or release candidates `MAJOR.MINOR.PATCH-rc.N`
+  (`rc.N` orders before its stable version). Bump policy: PATCH for bug fixes,
+  minor visual refinements and small improvements; MINOR for new features,
+  significant redesigns and substantial improvements; MAJOR for generation/
+  breaking compatibility. **`v1.0.0` is reserved for the first complete, stable
+  public GitHub release** after the approved roadmap, comprehensive functional/
+  visual/accessibility/performance/security verification, physical Android
+  testing, data integrity/backup/restore/upgrade evidence, final documentation
+  and release notes, and explicit owner authorisation; never create `v1.0.0`
+  prematurely.
+  Every production application update—Cloudflare PWA deployments and Android
+  releases—increments the public semantic version. The PR version-bump gate
+  (`scripts/check-version-bump.mjs` in static verification) compares the exact
+  PR base/head and requires a newer public version whenever shipped web assets
+  (`WEB_ROOT_ALLOWLIST`) or Android application sources change. Internal
+  development builds, tests/tooling and documentation-only PRs do not bump the
+  public version; the one-time legacy `1.0.0` placeholder → `0.9.0` transition
+  is explicit in `scripts/lib/version-policy.mjs`.
+  `scripts/version.mjs --check` (inside `npm run verify` and the release guard)
+  keeps `js/constants.js` `APP_VERSION`, `package-lock.json` and Android's
+  default `versionName` (which reads `package.json`; release builds override
+  with the verified tag version) in lockstep. `scripts/build-id.mjs` generates
+  and checks `js/build-info.js` (`APP_BUILD_ID`), a deterministic content digest
+  of the shipped runtime assets; the same source tree produces the same build
+  id in PWA and Android. **Settings → App & support** prominently shows both the
+  running public version (`openHybrid v0.9.0`) and the internal build identifier
+  (`Internal build b<12hex>`), with **About** repeating both; nothing fetches a
+  newer release at runtime. Build-only `0.0.0-main.<versionCode>` and the
+  service-worker `openhybrid-vNN-h<hash>` cache revision remain internal
+  identifiers separate from both the public version and `APP_BUILD_ID`.
+  Signed Android artifacts are built only for an owner-created annotated
+  `v<package.json version>` tag on `main` (including future `-rc.N` tags), or a
+  manual dispatch on that tag. Main merges deploy the PWA but do not sign. The
+  tag must equal the public version; `versionCode` remains the repository commit
+  count and is never reset/decreased: it must exceed the highest distributed
+  signed build (`1554`, `docs/RELEASES.md`, pinned by
+  `tests/release_version.test.js`) and the previous GitHub Release. The guard
+  refuses a non-tag ref, a lightweight tag, a tag outside `main`, an existing
+  release, a tag/version mismatch, a semantic downgrade/duplicate (including RC
+  ordering and an RC after its stable version), a non-increasing versionCode
+  and empty notes. The annotated tag message is the concise, user-facing release
+  notes published with the GitHub Release; keep internal IDs/hashes out of it.
+  Pre-1.0 (`0.x.y`) and `-rc.N` milestones are GitHub pre-releases; stable
+  `v1.0.0` is the first full public release. The old `v0.2.0` readiness
+  checklist is historical (never create a `v0.2.0` tag). Before publication the
+  signed APK is checked against the fixed
+  application ID, embedded version metadata and certificate; the AAB is
+  independently checked for the same version metadata via **bundletool**, a
+  valid JAR signature via **jarsigner** and the same certificate via keytool.
+  The annotated tag object and version ordering are revalidated immediately
+  before `gh release create` while holding the atomic
+  `refs/openhybrid/release-lock`; a second publisher fails without cancelling
+  the first. A manual `publish=false` run builds and uploads the signed APK/AAB
+  and checksums without creating a release. It may target the current `main` tip
+  (internal versionName `0.0.0-main.<commitCount>`) or an existing milestone
+  tag. Signed workflow artifacts in this public repository are downloadable by
+  anyone with repository access and are **not private distribution**. The
+  release publishes the signed APK, AAB, a SHA-256 checksum file, notes and the
+  exact source commit, and never overwrites an existing release. Signing
+  continuity, application ID, existing installations, offline behaviour and
+  user data are preserved. There is deliberately no shared concurrency group:
+  GitHub can replace a pending run even when `cancel-in-progress` is false;
+  duplicate protection is the guard, the publication lock and the atomic
   `gh release create`. The highest distributed versionCode is recorded in
   `docs/RELEASES.md`; every distributed build-only APK must be added there, and
   a milestone must use a later commit and higher versionCode than that ledger,
-  not merely a later GitHub Release. `v0.2.0` is not published until TI1–TI5, APK1 and REL1 are delivered,
-  physical verification is complete and the owner explicitly creates the tag. See
-  [the readiness checklist](design/v0.2.0-release-readiness.md).
+  not merely a later GitHub Release. No tag or publication occurs without
+  explicit owner approval of the exact commit; `v1.0.0` additionally requires
+  the full stable-release gate in [`docs/versioning.md`](versioning.md). The
+  historical [v0.2.0 readiness checklist](design/v0.2.0-release-readiness.md)
+  remains superseded.
 - Imported activities: FIT files are dated from the activity's own start
   (`sessionStartTs`, `js/garmin.js`) — a session `timestamp` is the END of the activity,
   so the duration is subtracted. That timestamp is persisted as `startTs` and is the

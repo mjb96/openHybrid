@@ -15,8 +15,9 @@
 // APK looked more reliable than the PWA. Hashing asset CONTENT into CACHE_NAME
 // makes any asset edit change sw.js, so the upgrade path fires on its own.
 //
-// The manual `openhybrid-vNN` prefix is preserved and still hand-bumpable; it is no
-// longer load-bearing.
+// The manual `openhybrid-vNN` prefix is preserved for cache history only; it is
+// an internal cache-revision identifier, independent of the public semantic
+// version in package.json/APP_VERSION (see docs/versioning.md).
 //
 //   node scripts/gen-precache.mjs         # rewrite sw.js
 //   node scripts/gen-precache.mjs --check # exit 1 if sw.js is out of date

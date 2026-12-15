@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
 import { settingsCategoryForPage } from '../js/settings/categories.js';
+import { APP_BUILD_ID } from '../js/build-info.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = await resolveChromium();
@@ -134,6 +135,23 @@ try {
   ok(home.tabs === 0, 'no filter tabs remain');
   ok(home.search && home.dataPanel && home.manageData === 1, 'search and the quiet data summary are present');
   ok(home.profile === 0, 'the landing has no duplicate profile entry');
+
+  // App & support shows the installed running version prominently.
+  await openCategory(page, 'app-support');
+  const versionDisplay = await page.evaluate(() => ({
+    title: document.querySelector('#settingsInstalledVersionTitle')?.textContent?.trim() || '',
+    buildId: document.querySelector('#settingsInstalledBuildId')?.textContent?.trim() || '',
+    detail: document.querySelector('#settingsPageHost .s-version-panel .s-data-panel__detail')?.textContent?.trim() || '',
+    aboutSummary: document.querySelector('#settingsPageHost [data-action="open-settings-page"][data-context="about"] .s-row__value')?.textContent?.trim() || '',
+  }));
+  ok(/^openHybrid v\d+\.\d+\.\d+(-rc\.[1-9]\d*)?$/.test(versionDisplay.title),
+    `App & support prominently shows the installed semantic version (${versionDisplay.title})`);
+  ok(/^b[0-9a-f]{12}$/.test(versionDisplay.buildId) && versionDisplay.buildId === APP_BUILD_ID,
+    `App & support shows the running internal build identifier (${versionDisplay.buildId})`);
+  ok(versionDisplay.aboutSummary === versionDisplay.title,
+    `About summary agrees with the installed version (${versionDisplay.aboutSummary})`);
+  ok(/running on this device/i.test(versionDisplay.detail), 'version copy identifies the running build');
+  await backToHome(page);
 
   // Athlete category owns the single profile entry.
   await openCategory(page, 'athlete');

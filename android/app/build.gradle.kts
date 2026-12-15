@@ -5,6 +5,14 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+// package.json is the single public semantic-version source. The release
+// workflow overrides VERSION_NAME with the verified tag version; a local debug
+// build uses the same public version by default.
+val packageVersion = Regex("\"version\"\\s*:\\s*\"([0-9]+\\.[0-9]+\\.[0-9]+(?:-rc\\.[1-9][0-9]*)?)\"")
+    .find(rootProject.file("../package.json").readText())
+    ?.groupValues?.get(1)
+    ?: error("package.json must declare a MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-rc.N public version")
+
 android {
     namespace = "com.mjb96.openhybrid"
     compileSdk = 36
@@ -15,7 +23,7 @@ android {
         targetSdk = 36
         // Bump via CI: export VERSION_CODE=$(git rev-list --count HEAD) before the build.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
+        versionName = System.getenv("VERSION_NAME") ?: packageVersion
 
         buildConfigField("String", "APP_URL", "\"https://appassets.androidplatform.net/assets/www/index.html\"")
     }
