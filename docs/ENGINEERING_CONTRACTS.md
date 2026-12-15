@@ -203,7 +203,26 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   row/control focus and scroll; Home's scroll position is restored on close.
   The Home sliders button remains **Customize Home**, not Settings. Profile is
   reached only from its single category entry; it is editable (name, weigh-in,
-  height/DOB/sex, goals) and schema v17 seeds those optional fields null.
+  height/DOB/Sex, goals) and schema v17 seeds those optional fields null.
+- Mandatory Sex selection (schema v19, `js/profile/sex.js`): **Sex** is a
+  required profile field with exactly two selectable/canonical stored values,
+  `male` and `female` (options **Male** and **Female**; no Other, Prefer not to
+  say, Skip or bypass). New profiles must explicitly choose in onboarding step
+  1 before continuing; existing/legacy/missing/invalid values are normalized by
+  v18→v19 and boot/import sanitization to temporary unresolved `null` and get
+  the non-dismissible Studio prompt (`#sexGate`, `data-modal-root`
+  `data-modal-dismissible="false"`) before the app is usable; existing valid
+  profiles are not prompted. Profile can change between Male and Female through
+  the validated settings store but can never clear or reset Sex. Never
+  auto-assign a value. Browser Back, Android Back, Escape, direct hash routes
+  and reloads cannot bypass the onboarding/gate; `js/profile/sex-gate.js` owns
+  the prompt and `js/onboarding.js` the required step. Legacy backups remain
+  importable: `sanitizeImportedStateDetailed` normalizes sex to canonical/null,
+  Merge preserves a valid local choice or fills unresolved from a valid import
+  (never imports legacy/invalid values), Replace with unresolved lands on the
+  prompt before continuing, and exports store canonical values. Keep every
+  sex-dependent calculation on the validated canonical value; no calculation
+  currently fabricates one from a missing value.
   The landing renders the approved six-category directory (`js/settings/render.js`
   + `categories.js`), one local search and one quiet `Your data` panel using
   `describeLastBackup`; each category lists its leaves through shared
@@ -437,8 +456,9 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   legacy arm/thigh import, old six-site files still work, rows for the same date
   merge site by site, implausible readings are skipped, and an existing date is
   never overwritten. Body fat is an ENTERED reading (scale,
-  calipers, DEXA), never estimated — there is no height/sex/age in state, so a
-  formula would fabricate data. It is an additive `bodyFat` percentage on the
+  calipers, DEXA), never estimated — Profile holds height/DOB/Sex, but no
+  body-fat estimation formula is used, so a derived estimate would fabricate
+  data. It is an additive `bodyFat` percentage on the
   same records (2–70, one decimal, `bodyFatPercent`), deliberately NOT a
   `MEASUREMENT_SITES` entry (that set is cm-validated) and never changed by the
   cm/in toggle; `bodyFatTrend` reports percentage-point deltas and the card
@@ -1309,7 +1329,13 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   map, a lift whose sets are not a list, a set that is not an object, a
   `runSessions` day that is not a list, a notes/gymStats/liftMeta map written as
   a string, a program with no days, a routine/folder/program collection written
-  as an object, an undated weigh-in or measurement, `settings` as an array. Each
+  as an object, an undated weigh-in or measurement, `settings` as an array.
+  Legacy Sex (`other`, `prefer_not_to_say`) or missing/invalid `settings.sex`
+  is normalized to unresolved `null` by import sanitization and migration v19;
+  it does not refuse the backup, and the mandatory prompt resolves it before
+  the app is usable. Merge preserves a valid local Sex or fills an unresolved
+  local profile from a valid imported choice, and never imports a legacy or
+  invalid value. Each
   drop is counted as `failed`, listed in the error log, and the rest of the file
   imports — an athlete's only backup must not be refused because one row
   predates today's writer. An EMPTY `weeks` map is a valid state (a fresh
@@ -1457,38 +1483,56 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   90 s budget and offline/training-data coverage are unchanged. The production
   worker is not involved; Chromium retried the identical new script bytes after
   the failed attempt, so no byte-suppression workaround is needed.
-- Semantic versioning and milestone releases: `package.json` `version` is the
-  single authoritative public `MAJOR.MINOR.PATCH` source. Bump policy: PATCH
-  for bug fixes, minor visual improvements and small refinements; MINOR for new
-  features, substantial redesigns and meaningful improvements; MAJOR for major
-  application generation changes or breaking compatibility. Every production
-  release increments the appropriate component; internal development commits
-  and documentation-only PRs do not bump the public version. The proposed
-  baseline for the V3 Settings redesign release is `1.1.0`.
+- Semantic versioning, pre-1.0 policy and production releases: OpenHybrid
+  remains in **pre-1.0 development** on the initial public semantic baseline
+  `0.9.0` until the current approved roadmap is complete. `package.json`
+  `version` is the single authoritative public source and accepts strict
+  `MAJOR.MINOR.PATCH` or release candidates `MAJOR.MINOR.PATCH-rc.N`
+  (`rc.N` orders before its stable version). Bump policy: PATCH for bug fixes,
+  minor visual refinements and small improvements; MINOR for new features,
+  significant redesigns and substantial improvements; MAJOR for generation/
+  breaking compatibility. **`v1.0.0` is reserved for the first complete, stable
+  public GitHub release** after the approved roadmap, comprehensive functional/
+  visual/accessibility/performance/security verification, physical Android
+  testing, data integrity/backup/restore/upgrade evidence, final documentation
+  and release notes, and explicit owner authorisation; never create `v1.0.0`
+  prematurely.
+  Every production application update—Cloudflare PWA deployments and Android
+  releases—increments the public semantic version. The PR version-bump gate
+  (`scripts/check-version-bump.mjs` in static verification) compares the exact
+  PR base/head and requires a newer public version whenever shipped web assets
+  (`WEB_ROOT_ALLOWLIST`) or Android application sources change. Internal
+  development builds, tests/tooling and documentation-only PRs do not bump the
+  public version; the one-time legacy `1.0.0` placeholder → `0.9.0` transition
+  is explicit in `scripts/lib/version-policy.mjs`.
   `scripts/version.mjs --check` (inside `npm run verify` and the release guard)
-  requires strict semver and keeps `js/constants.js` `APP_VERSION`,
-  `package-lock.json` and Android's default `versionName` (which reads
-  `package.json`; release builds override with the verified tag version) in
-  lockstep. The bundled `APP_VERSION` is the version of the app actually running
-  and is shown prominently under **Settings → App & support** plus **About →
-  Installed version**; nothing fetches a newer release at runtime. Build-only
-  `0.0.0-main.<versionCode>` and the service-worker
-  `openhybrid-vNN-h<hash>` cache revision remain internal identifiers separate
-  from the public version.
+  keeps `js/constants.js` `APP_VERSION`, `package-lock.json` and Android's
+  default `versionName` (which reads `package.json`; release builds override
+  with the verified tag version) in lockstep. `scripts/build-id.mjs` generates
+  and checks `js/build-info.js` (`APP_BUILD_ID`), a deterministic content digest
+  of the shipped runtime assets; the same source tree produces the same build
+  id in PWA and Android. **Settings → App & support** prominently shows both the
+  running public version (`openHybrid v0.9.0`) and the internal build identifier
+  (`Internal build b<12hex>`), with **About** repeating both; nothing fetches a
+  newer release at runtime. Build-only `0.0.0-main.<versionCode>` and the
+  service-worker `openhybrid-vNN-h<hash>` cache revision remain internal
+  identifiers separate from both the public version and `APP_BUILD_ID`.
   Signed Android artifacts are built only for an owner-created annotated
-  `vMAJOR.MINOR.PATCH` tag on `main`, or a manual dispatch on that tag. Main
-  merges deploy the PWA but do not sign. The tag must equal the public version
-  (`v1.1.0` baseline); `versionCode` remains the repository commit count and is
-  never reset/decreased: it must exceed the highest distributed signed build
-  (`1554`, `docs/RELEASES.md`, pinned by `tests/release_version.test.js`) and
-  the previous GitHub Release. The guard refuses a non-tag ref, a lightweight
-  tag, a tag outside `main`, an existing release, a tag/version mismatch, a
-  semantic downgrade/duplicate, a non-increasing versionCode and empty notes.
-  The annotated tag message is the concise, user-facing release notes published
-  with the GitHub Release; keep internal IDs/hashes out of it. Pre-1.0.0 tags
-  retain legacy pre-release handling, but the next baseline `v1.1.0` is a full
-  release and the old `v0.2.0` readiness checklist is historical (never create a
-  `v0.2.0` tag). Before publication the signed APK is checked against the fixed
+  `v<package.json version>` tag on `main` (including future `-rc.N` tags), or a
+  manual dispatch on that tag. Main merges deploy the PWA but do not sign. The
+  tag must equal the public version; `versionCode` remains the repository commit
+  count and is never reset/decreased: it must exceed the highest distributed
+  signed build (`1554`, `docs/RELEASES.md`, pinned by
+  `tests/release_version.test.js`) and the previous GitHub Release. The guard
+  refuses a non-tag ref, a lightweight tag, a tag outside `main`, an existing
+  release, a tag/version mismatch, a semantic downgrade/duplicate (including RC
+  ordering and an RC after its stable version), a non-increasing versionCode
+  and empty notes. The annotated tag message is the concise, user-facing release
+  notes published with the GitHub Release; keep internal IDs/hashes out of it.
+  Pre-1.0 (`0.x.y`) and `-rc.N` milestones are GitHub pre-releases; stable
+  `v1.0.0` is the first full public release. The old `v0.2.0` readiness
+  checklist is historical (never create a `v0.2.0` tag). Before publication the
+  signed APK is checked against the fixed
   application ID, embedded version metadata and certificate; the AAB is
   independently checked for the same version metadata via **bundletool**, a
   valid JAR signature via **jarsigner** and the same certificate via keytool.
@@ -1510,9 +1554,10 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   `docs/RELEASES.md`; every distributed build-only APK must be added there, and
   a milestone must use a later commit and higher versionCode than that ledger,
   not merely a later GitHub Release. No tag or publication occurs without
-  explicit owner approval of the exact commit. See
-  [`docs/versioning.md`](versioning.md) and the historical
-  [v0.2.0 readiness checklist](design/v0.2.0-release-readiness.md).
+  explicit owner approval of the exact commit; `v1.0.0` additionally requires
+  the full stable-release gate in [`docs/versioning.md`](versioning.md). The
+  historical [v0.2.0 readiness checklist](design/v0.2.0-release-readiness.md)
+  remains superseded.
 - Imported activities: FIT files are dated from the activity's own start
   (`sessionStartTs`, `js/garmin.js`) — a session `timestamp` is the END of the activity,
   so the duration is subtracted. That timestamp is persisted as `startTs` and is the

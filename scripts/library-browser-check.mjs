@@ -53,7 +53,7 @@ const STATE = {
   activeActivationId: 'act_library',
   onboardingComplete: true,
   unitBasis: 'kg',
-  settings: {
+  settings: { sex: 'male',
     name: 'Library', weightUnit: 'kg', distanceUnit: 'km', theme: 'dark', palette: 'midnight',
     equipmentProfiles: [{ id: 'eq_lib', name: 'Home', equipment: ['barbell', 'dumbbells'], bandWeights: {}, plateSetup: {} }],
     activeEquipmentProfileId: 'eq_lib',

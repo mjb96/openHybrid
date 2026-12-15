@@ -62,7 +62,7 @@ const set = (w, r, extra = {}) => ({ c: true, w: String(w), r: String(r), ...ext
 function fixture(theme, { ratings = true } = {}) {
   return {
     schemaVersion: 5, currentWeek: '2', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-    settings: { name: 'Effort Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'Effort Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     weeks: {
       '1': {
         dates: { mon: '2026-11-23', wed: '2026-11-25' },

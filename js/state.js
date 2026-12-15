@@ -17,6 +17,7 @@ import { CURRENT_SCHEMA_VERSION, migrateState, snapshotBeforeMigration } from '.
 import { showMigrationRecovery } from './state/migration-recovery-ui.js';
 import { preserveCorruptState, recoveryRawState } from './state/corrupt-state.js';
 import { writeMirror, restoreStateMirror, mirrorSupported, clearMirror } from './state/mirror.js';
+import { isCanonicalSex, normalizeSex } from './profile/sex.js';
 import {
   ensureActivation, beginActivation, archiveForeignWeeks,
 } from './state/activation-identity.js';
@@ -937,7 +938,7 @@ export async function pullEngineDataFromStorage() {
     wellnessLog: [],
     fastingSession: { active: false, startTime: null, goal: 16, history: [] },
     programLibrary: { bookmarks: [], completions: [], recentlyViewed: [], personalRatings: {}, activeFilters: {} },
-settings: { name: '', weightUnit: 'kg', distanceUnit: 'km', progressionIncrement: 2.5, defaultBodyWeight: null, autoAdvanceWeek: true, theme: 'dark', reducedMotion: 'system', textSize: 'default', haptics: true, onboardingComplete: false, fitnessGoal: 'hybrid', weightGoal: 'maintain', fitnessLevel: 'intermediate', equipmentTier: 'gym', weekStartDay: 'mon', weeklyFrequency: 'some', sessionMinutes: 45, fastingDefault: 16, reminderTime: { hour: 7, minute: 30 }, notificationsEnabled: false, notifWeeklySummary: false, notifStreak: false, streakAlertTime: { hour: 20, minute: 0 }, notifMissedWorkout: false, notifFastingStage: true, musclePriorities: {}, equipment: { barbell: true, rack: true, dumbbells: true, cables: true, pullupBar: true, bands: false, kettlebells: false, ezBar: false, treadmill: false }, bandWeights: { L: 10, M: 20, H: 30 }, equipmentProfiles: [], activeEquipmentProfileId: null, restPeriods: { ...DEFAULT_REST_TIERS }, restTimerEnabled: true, restAlertSound: true, restAlertVolume: 0.4, restOverrides: {}, exercisePrefs: {}, favouriteExercises: {}, previousValuesScope: 'all', showPlateHints: false, autoWarmupRamp: false, keepAwake: true, livePR: true, hybridTraining: true, targetWeight: null, rateGoal: null, palette: 'midnight', avatarDataUrl: null },
+settings: { name: '', sex: null, weightUnit: 'kg', distanceUnit: 'km', progressionIncrement: 2.5, defaultBodyWeight: null, autoAdvanceWeek: true, theme: 'dark', reducedMotion: 'system', textSize: 'default', haptics: true, onboardingComplete: false, fitnessGoal: 'hybrid', weightGoal: 'maintain', fitnessLevel: 'intermediate', equipmentTier: 'gym', weekStartDay: 'mon', weeklyFrequency: 'some', sessionMinutes: 45, fastingDefault: 16, reminderTime: { hour: 7, minute: 30 }, notificationsEnabled: false, notifWeeklySummary: false, notifStreak: false, streakAlertTime: { hour: 20, minute: 0 }, notifMissedWorkout: false, notifFastingStage: true, musclePriorities: {}, equipment: { barbell: true, rack: true, dumbbells: true, cables: true, pullupBar: true, bands: false, kettlebells: false, ezBar: false, treadmill: false }, bandWeights: { L: 10, M: 20, H: 30 }, equipmentProfiles: [], activeEquipmentProfileId: null, restPeriods: { ...DEFAULT_REST_TIERS }, restTimerEnabled: true, restAlertSound: true, restAlertVolume: 0.4, restOverrides: {}, exercisePrefs: {}, favouriteExercises: {}, previousValuesScope: 'all', showPlateHints: false, autoWarmupRamp: false, keepAwake: true, livePR: true, hybridTraining: true, targetWeight: null, rateGoal: null, palette: 'midnight', avatarDataUrl: null },
     profileSections: { order: null, hidden: [] },
     dashboardTiles: { order: null, hidden: null },   // hidden:null = focused default set (R4)
     hybridScore: { history: [], xp: 0, lastRecordedDate: null },
@@ -1038,6 +1039,12 @@ settings: { name: '', weightUnit: 'kg', distanceUnit: 'km', progressionIncrement
   } catch (migrationError) {
     showMigrationRecovery(migrationError);
     throw migrationError;
+  }
+
+  // Even a stamped blob can carry a legacy/manual value; converge it to the
+  // canonical value or the temporary unresolved null. Never invent a choice.
+  if (!isCanonicalSex(appState.settings.sex)) {
+    appState.settings.sex = normalizeSex(appState.settings.sex);
   }
 
   // Keep the active profile and the legacy projection fields in lockstep even

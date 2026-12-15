@@ -1,20 +1,59 @@
 # Versioning & Toolchain Reproducibility
 
-## Public semantic versioning policy
+## Pre-1.0 public semantic versioning policy
 
-OpenHybrid uses **MAJOR.MINOR.PATCH** for every production release, with
-`1.1.0` as the proposed baseline for the V3 Settings redesign release.
+OpenHybrid uses strict public semantic versions (`MAJOR.MINOR.PATCH` or a
+release candidate `MAJOR.MINOR.PATCH-rc.N`). The initial semantic baseline for
+the V3 Settings redesign, mandatory Sex selection and versioning infrastructure
+is **`0.9.0`**.
+
+**OpenHybrid remains in pre-1.0 development** until the current approved
+product roadmap is completed. Bump the public version as follows:
 
 | Increment | Use for |
 | --- | --- |
-| **PATCH** (`1.1.0` → `1.1.1`) | Bug fixes, minor visual improvements and small refinements. |
-| **MINOR** (`1.1.0` → `1.2.0`) | New features, substantial redesigns and meaningful improvements. |
-| **MAJOR** (`1.2.0` → `2.0.0`) | Major application generation changes or breaking compatibility. |
+| **PATCH** (`0.9.0` → `0.9.1`) | Bug fixes, minor visual refinements and small improvements. |
+| **MINOR** (`0.9.0` → `0.10.0`) | New features, significant redesigns and substantial improvements. |
+| **MAJOR** (`0.xx.x` → `1.0.0`) | Generation changes or breaking compatibility; **`v1.0.0` is reserved** for the first complete, stable public GitHub release. |
 
-Every production release increments the appropriate component. Internal
-development commits and documentation-only PRs do **not** bump the public
-version. The version shown in the app is always the version of the bundle
-actually running on the device; nothing fetches a newer release at runtime.
+### Every production update is versioned
+
+Every production application update—both **Cloudflare Workers PWA deployments**
+and signed Android releases—carries an identifiable public semantic version.
+Merging a production change to `main` deploys the PWA, so the PR version-bump
+gate requires any PR that changes shipped web assets (`WEB_ROOT_ALLOWLIST`) or
+Android application sources to increase `package.json` `version` over its exact
+base commit. A PR may choose PATCH or MINOR appropriate to its user-visible
+change; the gate enforces that a strictly newer semver is present and synced.
+
+**Internal development builds, tests/tooling-only changes and documentation-only
+PRs do not bump the public version.** Local/branch/CI builds may share the current
+public version and are distinguished by their content-derived internal build
+identifiers. The existing pre-versioning `1.0.0` `package.json` placeholder was
+never a released product version; the transition to `0.9.0` is the one explicit
+legacy-baseline exception in the version-bump gate.
+
+### Release candidates
+
+Release candidates use `MAJOR.MINOR.PATCH-rc.N` (for example `0.10.0-rc.1` or
+`1.0.0-rc.1`) in both `package.json` and the annotated tag. Candidates order
+numerically (`-rc.2` after `-rc.1`), and the stable version sorts after all of
+its candidates and before the next version. Pre-1.0 and release-candidate
+milestones are published as GitHub **pre-releases**; stable `v1.0.0` is the first
+full public GitHub release.
+
+### `v1.0.0` is reserved
+
+Do not bump to or tag `v1.0.0` prematurely. The first stable `v1.0.0` public
+GitHub release requires all of:
+
+- completion of the current approved product roadmap;
+- comprehensive functional and visual review;
+- full regression, accessibility, performance and security verification;
+- physical Android device testing;
+- data integrity, backup, restore and upgrade verification;
+- final documentation and release notes; and
+- explicit owner release authorisation.
 
 ## Single authoritative source and checked mirrors
 
@@ -22,23 +61,35 @@ actually running on the device; nothing fetches a newer release at runtime.
 
 | Derived mirror | How it is kept in sync |
 | --- | --- |
-| `js/constants.js` `APP_VERSION` | Checked by `npm run version:check`; baked into the shipped PWA/APK bundle and shown under **Settings → App & support** and **Settings → App & support → About → Installed version**. |
+| `js/constants.js` `APP_VERSION` | Checked by `npm run version:check`; baked into the shipped PWA/APK bundle and shown under **Settings → App & support** and **About → Installed version**. |
 | `package-lock.json` top-level + root package version | Checked by `npm run version:check`; update with `npm install --package-lock-only` when bumping. |
-| Android `versionName` | `android/app/build.gradle.kts` reads `package.json` for its local default; the signed release workflow overrides it with the verified tag version and checks the embedded APK/AAB metadata matches. |
-| GitHub Release tag / `versionName` | The annotated `vMAJOR.MINOR.PATCH` tag must equal `v<package.json version>`; the release guard computes `versionName` from the tag and rechecks the public version sources. |
+| Android `versionName` | `android/app/build.gradle.kts` reads `package.json` for its local default (accepting `-rc.N`); the signed release workflow overrides it with the verified tag version and checks the embedded APK/AAB metadata matches. |
+| GitHub Release tag / `versionName` | The annotated `v<public version>` tag must equal `v<package.json version>`; the release guard computes `versionName` from the tag and rechecks the public version sources. |
 | Data export `appVersion` | Uses the bundled `APP_VERSION` of the running build. |
 
 `npm run version:check` (part of `npm run verify`) and the release guard fail on
 any drift, malformed version, missing lockfile mirror or a Gradle default that
-does not read `package.json`. Precache generation does not change the public
-version.
+does not read `package.json`.
 
-## Android versionCode and internal identifiers
+## Public version, internal build identifier and Android versionCode
 
+- **Settings → App & support** displays both identifiers of the application
+  actually running on the device:
+  - the bundled public semantic version (`openHybrid v0.9.0`), and
+  - the **internal build identifier** (`Internal build b<12 hex>`), generated by
+    `npm run build-id:gen` into `js/build-info.js` and checked by
+    `npm run build-id:check` in `npm run verify`.
+- The internal build identifier is a deterministic content digest of the shipped
+  runtime assets (excluding the generated module itself). The same source tree
+  produces the same identifier in the PWA and Android bundle; any shipped asset
+  edit produces a new identifier even when the public version is unchanged.
+  **About** repeats both values. Nothing in Settings fetches a newer release at
+  runtime.
 - Android `versionCode` remains the **repository commit count**, strictly
   increasing along `main`. It is **never reset or decreased**. It must exceed
   the last distributed signed build in [`docs/RELEASES.md`](RELEASES.md)
-  (currently **1554**) and every previous GitHub Release.
+  (currently **1554**) and every previous GitHub Release. It is separate from the
+  public semantic version and from the internal build identifier.
 - Signed **build-only** runs from `main` keep the internal versionName
   `0.0.0-main.<versionCode>`; they are not production releases and do not
   change the public semantic version.
@@ -52,20 +103,29 @@ version.
   `com.mjb96.openhybrid`, the existing certificate and all data/offline
   behaviour are unchanged by a version bump.
 
-## Production releases and release notes
-
-Production release tags are annotated `vMAJOR.MINOR.PATCH` tags on `main`, for
-example `v1.1.0`. The **annotated tag message is the concise, user-facing
-release notes** shown in the GitHub Release (the workflow adds version,
-source-commit and certificate metadata). Use short user-facing bullets covering
-new features, improvements and fixes; keep internal build/cache identifiers and
-commit hashes out of the notes. For example:
+When a shipped asset changes, run:
 
 ```sh
-git tag -a v1.1.0 -m "Settings redesign
+npm run build-id:gen
+npm run precache:gen
+npm run verify
+```
+
+## Production releases and release notes
+
+Signed Android production releases use annotated `v<public version>` tags on
+`main`, for example `v0.9.0` or `v1.0.0-rc.1`. The **annotated tag message is
+the concise, user-facing release notes** shown in the GitHub Release (the
+workflow adds version, source-commit and certificate metadata). Use short
+user-facing bullets covering new features, improvements and fixes; keep internal
+build/cache identifiers and commit hashes out of the notes. For example:
+
+```sh
+git tag -a v0.9.0 -m "Settings, profile and version foundations
 
 - Redesigned Settings with six categories, local search and one Profile entry.
-- Studio visual polish across Settings in Light and dark."
+- Require an explicit Male or Female profile choice before using the app.
+- Show the running app version and internal build in Settings."
 ```
 
 The GitHub Release publishes the signed APK, AAB, SHA-256 checksums, notes and
@@ -75,10 +135,11 @@ The release guard fails closed when:
 
 - the ref is not a tag on `main`, the tag is lightweight, the commit is not on
   `main`, or the annotated tag message has no notes;
-- the tag is not strict `vMAJOR.MINOR.PATCH`;
+- the tag is not strict `vMAJOR.MINOR.PATCH` or `vMAJOR.MINOR.PATCH-rc.N`;
 - the tag version does not equal `package.json` (`APP_VERSION` must match too);
 - a GitHub Release with that tag already exists, or the tag is not a strict
-  semantic increase over the previous GitHub Release;
+  semantic increase over the previous GitHub Release (including RC ordering and
+  RC-before-stable);
 - the commit-count `versionCode` does not exceed the last distributed signed
   build ledger floor (`1554`) or the previous GitHub Release.
 
@@ -86,8 +147,9 @@ Publication is owner-authorised only, uses the existing
 `refs/openhybrid/release-lock`, revalidates the tag object and version ordering
 before `gh release create`, and never overwrites an existing release. The old
 [v0.2.0 readiness checklist](design/v0.2.0-release-readiness.md) is retained
-for historical context; the next production baseline is `v1.1.0` under this
-policy, and a `v0.2.0` tag must not be created.
+for historical context; `v0.2.0` must not be created, and `v1.0.0` must not be
+created until every reservation gate above is satisfied with explicit owner
+approval.
 
 ## Supported toolchain
 
@@ -107,8 +169,8 @@ policy, and a `v0.2.0` tag must not be created.
   loads from a CDN and the app has no backend client.
 - **Dependency updates:** bump the exact version in `package.json`, run
   `npm install` to refresh the lockfile, copy the reviewed Leaflet files into
-  `js/vendor/`, regenerate the precache, and run `npm run verify`. Do not enable
-  automatic major upgrades.
+  `js/vendor/`, regenerate the build identifier and precache, and run
+  `npm run verify`. Do not enable automatic major upgrades.
 
 ## Known local wrapper gap
 

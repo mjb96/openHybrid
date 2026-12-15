@@ -302,8 +302,10 @@ export function initSettings(getStateFn) {
       }
     },
   });
-  // The displayed version comes from the bundled APP_VERSION in settings/render.js;
-  // scripts/version.mjs --check keeps it synced with package.json and Android.
+  // The displayed identifiers come from the bundled APP_VERSION and generated
+  // APP_BUILD_ID in settings/render.js; scripts/version.mjs --check and
+  // scripts/build-id.mjs --check keep them synced with package.json, Android and
+  // the shipped runtime bytes.
   _setupSettingsNavigation();
   if (!_settingsHashBound && typeof window !== 'undefined') {
     _settingsHashBound = true;

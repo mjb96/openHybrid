@@ -7,9 +7,10 @@ import { exerciseLibraryByCategory } from './exercises/catalog.js';
 // Public semantic version baked into THIS running build. package.json "version"
 // is the authoritative source; scripts/version.mjs --check keeps this constant,
 // package-lock.json and Android's default versionName in lockstep, and the
-// release guard requires the annotated tag to match it. Never fetch a latest
-// release at runtime (see docs/versioning.md).
-export const APP_VERSION = '1.1.0';
+// release guard requires the annotated tag to match it. The internal build id
+// in js/build-info.js is generated separately from the shipped asset bytes.
+// Never fetch a latest release at runtime (see docs/versioning.md).
+export const APP_VERSION = '0.9.0';
 
 export const CONFIG = {
   stallSetReductionModifier: 0.8,

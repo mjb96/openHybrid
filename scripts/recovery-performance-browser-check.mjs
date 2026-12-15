@@ -32,7 +32,7 @@ const addDays = (key, amount) => {
 function fixture(theme) {
   return {
     schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-    settings: { name: 'Recovery Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'Recovery Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     weeks: {}, wellnessLog: [
       { date: today, sleep: 7.5, mood: 4, soreness: 2 },
       { date: addDays(today, -1), sleep: 8, mood: 3, soreness: 3 },

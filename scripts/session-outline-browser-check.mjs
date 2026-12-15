@@ -44,7 +44,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date
 function fixture(theme) {
   return {
     schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-    settings: { name: 'Outline', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'Outline', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     weeks: {},
   };
 }

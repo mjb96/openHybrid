@@ -121,6 +121,10 @@ export interface RoutineFolder {
 
 export interface AppSettings {
   name?: string;
+  sex?: 'male' | 'female' | null;
+  heightCm?: number | null;
+  birthDate?: string | null;
+  onboardingComplete?: boolean;
   weightUnit?: 'kg' | 'lbs';
   distanceUnit?: 'km' | 'mi';
   theme?: 'dark' | 'light' | 'system';

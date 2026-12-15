@@ -43,7 +43,7 @@ const ok = (cond, label) => { if (!cond) fail(label); else console.log(`  ok · 
 function fixture() {
   return {
     schemaVersion: 5, currentWeek: WEEK, activeProgramId: PROGRAM_ID, activeActivationId: 'act_hg',
-    settings: { name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'T', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     activations: [{ id: 'act_hg', programId: PROGRAM_ID, startWeek: 1, status: 'active', startedAt: new Date().toISOString() }],
     customPrograms: [],
     weeks: { [WEEK]: { activationId: 'act_hg', dates: {}, sessionStatus: {}, lifts: {}, liftOrder: {}, runs: {}, runSessions: {}, notes: {}, gymRpe: {}, bodyWeight: {}, gymStats: {}, liftMeta: {} } },

@@ -61,7 +61,7 @@ function fixture(theme) {
   }
   return {
     schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-    settings: { name: 'Recovery Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'Recovery Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     weeks: {}, wellnessLog, healthConnect: { restingHR, hrv },
   };
 }
@@ -207,7 +207,7 @@ try {
     const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, timezoneId: TZ, colorScheme: 'dark' });
     await context.addInitScript(([k, v]) => localStorage.setItem(k, v), ['hybrid_engine_v2_state', JSON.stringify({
       schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-      settings: { name: 'New', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+      settings: { sex: 'male', name: 'New', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
       weeks: {},
     })]);
     const page = await context.newPage();

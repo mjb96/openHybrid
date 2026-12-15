@@ -363,7 +363,7 @@ export function buildSyntheticAthleteState(options = {}) {
     activeProgramId: SYNTHETIC_PROGRAM_ID,
     activeActivationId: SYNTHETIC_ACTIVATION_ID,
     onboardingComplete: true,
-    settings: {
+    settings: { sex: 'male',
       name: 'Synthetic Athlete',
       theme,
       palette,

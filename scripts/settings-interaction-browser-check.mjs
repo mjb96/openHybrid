@@ -42,7 +42,7 @@ const CLOCK = Date.parse(`${TODAY}T09:00:00+11:00`);
 
 const fixture = {
   schemaVersion: 18, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'settings_check',
-  settings: {
+  settings: { sex: 'male',
     name: 'Settings Athlete', theme: 'dark', palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon',
     onboardingComplete: true, modules: { running: true, fasting: true, health: true, recovery: true },
     equipmentTier: 'full_gym', equipment: ['barbell', 'dumbbells', 'cable', 'machine', 'pullup_bar'],

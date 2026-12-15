@@ -69,7 +69,7 @@ function fixture() {
     currentWeek: '1',
     activeProgramId: 'stronglifts_5x5',
     activeActivationId: 'act_existing',
-    settings: {
+    settings: { sex: 'male',
       name: 'Browser Test',
       theme: 'dark',
       weightUnit: 'kg',

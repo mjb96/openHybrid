@@ -2,11 +2,13 @@
 // =============================================================================
 // PUBLIC VERSION SOURCE CHECK (scripts/version.mjs)
 //
-// package.json `version` is the single authoritative public semantic version.
-// Everything else is a checked mirror:
+// package.json `version` is the single authoritative public semantic version
+// (strict MAJOR.MINOR.PATCH or pre-1.0/stable release candidate
+// MAJOR.MINOR.PATCH-rc.N). Everything else is a checked mirror:
 //   • package-lock.json top-level + root package version (npm metadata)
 //   • js/constants.js APP_VERSION (baked into the running PWA/APK bundle and
-//     displayed under Settings → App & support)
+//     displayed under Settings → App & support, alongside the separately
+//     generated content-derived APP_BUILD_ID in js/build-info.js)
 //   • android/app/build.gradle.kts derives its default versionName from
 //     package.json; release builds override it with the verified tag version.
 //

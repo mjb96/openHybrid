@@ -59,7 +59,7 @@ const CLOCK = Date.parse(`${today}T09:00:00+10:00`);
 function fixture(distanceUnit) {
   return {
     schemaVersion: 5, currentWeek: '2', activeProgramId: 'hybrid_engine', activeActivationId: 'a1',
-    settings: {
+    settings: { sex: 'male',
       name: 'Runner', theme: 'dark', weightUnit: 'kg', distanceUnit,
       weekStartDay: 'mon', onboardingComplete: true,
     },

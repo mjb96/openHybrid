@@ -4,10 +4,11 @@ name: Milestone Android release
 # milestone tag, plus a signed build-only path on the approved main commit.
 #
 # There is NO automatic build on main merges and NO automatic tag creation.
-# Publishing requires an annotated `vMAJOR.MINOR.PATCH` tag on main, whose
-# message is the release notes. A manual `publish=false` dispatch (the default)
-# builds, verifies and uploads signed artifacts without creating a release; it
-# runs on main or on an existing milestone tag.
+# Publishing requires an annotated `vMAJOR.MINOR.PATCH` or
+# `vMAJOR.MINOR.PATCH-rc.N` tag on main, whose message is the user-facing
+# release notes. Pre-1.0 and rc tags publish as pre-releases. A manual
+# `publish=false` dispatch (the default) builds, verifies and uploads signed
+# artifacts without creating a release; it runs on main or on an existing tag.
 #
 # Signed workflow artifacts in this public repository are downloadable by anyone
 # with repository access. They are a testing/QA channel, not private
@@ -331,7 +332,7 @@ jobs:
           cd "$RUNNER_TEMP/release-assets"
           args=()
           if [ "$PRERELEASE" = "true" ]; then
-            echo "Publishing $TAG as a pre-release (pre-1.0.0 milestone)."
+            echo "Publishing $TAG as a pre-release (pre-1.0.0 or release-candidate milestone)."
             args+=(--prerelease)
           fi
           # An existing release must fail rather than be overwritten; no overwrite flag is used.

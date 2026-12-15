@@ -29,7 +29,7 @@ test('failure injection: a static web verification failure cannot be removed sil
 
 test('failure injection: npm verify cannot drop a required JS gate', () => {
   const pkg = JSON.parse(sources.packageJson);
-  for (const gate of ['typecheck', 'version:check', 'precache:check', 'workflow:check', 'npm test', 'smoke']) {
+  for (const gate of ['typecheck', 'version:check', 'build-id:check', 'precache:check', 'workflow:check', 'npm test', 'smoke']) {
     const brokenPackage = structuredClone(pkg);
     brokenPackage.scripts.verify = brokenPackage.scripts.verify.replace(gate, 'removed');
     const broken = { ...sources, packageJson: JSON.stringify(brokenPackage) };
@@ -52,6 +52,28 @@ test('failure injection: a skipped browser installation/report/check is rejected
     .replace('shard-${SHARD}-attempt-${RUN_ATTEMPT}.json', 'shard-${SHARD}.json') };
   assert.match(validateWorkflowSources(noAttempt).join('\n'), /run id and attempt/);
   assert.match(validateWorkflowSources(noAttempt).join('\n'), /attempt-scoped filename/);
+});
+
+test('failure injection: the production public-version bump gate is required on PRs', () => {
+  const noGate = { ...sources, verify: sources.verify.replace('node scripts/check-version-bump.mjs "$BASE_SHA" "$HEAD_SHA"', 'echo skipped') };
+  assert.match(validateWorkflowSources(noGate).join('\n'), /public version bump/);
+
+  const noBase = { ...sources, verify: sources.verify.replaceAll(
+    '          BASE_SHA: ${{ github.event.pull_request.base.sha }}\n',
+    '',
+  ) };
+  assert.match(validateWorkflowSources(noBase).join('\n'), /exact PR base/);
+  const noHead = { ...sources, verify: sources.verify.replaceAll(
+    '          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n',
+    '',
+  ) };
+  assert.match(validateWorkflowSources(noHead).join('\n'), /exact PR head/);
+
+  const noHistory = { ...sources, verify: sources.verify.replace(
+    '    timeout-minutes: 15\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n        with:\n          fetch-depth: 0',
+    '    timeout-minutes: 15\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7',
+  ) };
+  assert.match(validateWorkflowSources(noHistory).join('\n'), /fetch the PR base commit/);
 });
 
 test('failure injection: duplicate branch verification or an uncancelled PR run is rejected', () => {

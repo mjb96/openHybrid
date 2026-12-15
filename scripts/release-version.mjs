@@ -3,15 +3,18 @@
 // MILESTONE RELEASE VERSION CLI (scripts/release-version.mjs)
 //
 // Two modes:
-//   node scripts/release-version.mjs v1.1.0 --github-output
+//   node scripts/release-version.mjs v0.9.0 --github-output
+//   node scripts/release-version.mjs v1.0.0-rc.1 --github-output
 //   node scripts/release-version.mjs --main-build --github-output
 //
 // Tag mode validates a production milestone: the tag must equal the
-// authoritative public version in package.json, move forward from the previous
-// release and carry a versionCode above the last distributed build. Main-build
-// mode is the signed build-only path on the approved main commit: no tag, no
-// publication, versionName `0.0.0-main.<commitCount>`, and a versionCode that
-// still strictly exceeds the last signed build and the latest GitHub Release.
+// authoritative public version in package.json (strict MAJOR.MINOR.PATCH or
+// MAJOR.MINOR.PATCH-rc.N), move forward from the previous release (including
+// RC ordering) and carry a versionCode above the last distributed build.
+// Main-build mode is the signed build-only path on the approved main commit:
+// no tag, no publication, versionName `0.0.0-main.<commitCount>`, and a
+// versionCode that still strictly exceeds the last signed build and the latest
+// GitHub Release.
 //
 // Fail closed on a missing previous release in history, a non-descendant
 // release line, a non-increasing versionCode, a semantic downgrade, a tag that

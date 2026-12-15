@@ -32,7 +32,7 @@ dates.forEach((date, idx) => {
 });
 const state = {
   schemaVersion: 17, currentWeek: '5', activeProgramId: 'hybrid_engine', activeActivationId: 'act', weekStartedAt: '2026-11-23',
-  settings: { name: 'Alex', theme: 'dark', palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentProfiles: [], restPeriods: {} },
+  settings: { sex: 'male', name: 'Alex', theme: 'dark', palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentProfiles: [], restPeriods: {} },
   weeks: { ...weeks, '5': { activationId: 'act', programId: 'hybrid_engine', dates: {}, lifts: {}, gymStats: {}, runSessions: {} } },
   bodyWeightLog: [{ date: '2026-11-23', weight: 78 }], bodyMeasurements: [],
   programLibrary: { bookmarks: [], completions: [], recentlyViewed: [], personalRatings: {}, activeFilters: {} },
@@ -151,7 +151,7 @@ try {
       schemaVersion: 17, currentWeek: '5', activeProgramId: 'custom_stall', activeActivationId: 'act',
       weekStartedAt: '2026-11-23',
       activations: [{ id: 'act', programId: 'custom_stall', startWeek: 1, startedAt: '2026-10-26T09:00:00Z', status: 'active' }],
-      settings: { ...state.settings, name: 'Lighter Week Athlete' },
+      settings: { sex: 'male', ...state.settings, name: 'Lighter Week Athlete' },
       customPrograms: [custom],
       weeks: {
         '1': session('wed', '2026-10-28', 'Back Squat', 140),

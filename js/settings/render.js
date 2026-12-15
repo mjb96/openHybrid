@@ -10,6 +10,7 @@
 import { icon } from '../ui/icons.js';
 import { formatCount } from '../util.js';
 import { APP_VERSION } from '../constants.js';
+import { APP_BUILD_ID } from '../build-info.js';
 import { moduleEnabled, hybridTrainingEnabled } from '../modules.js';
 import { getActiveEquipmentProfile, ensureEquipmentProfiles, EQUIPMENT_KEYS } from '../equipment-profiles.js';
 import { latestWeighIn } from '../metrics/bodyweight.js';
@@ -614,7 +615,8 @@ function installedVersionPanel() {
   return `<section class="s-data-panel s-version-panel" aria-labelledby="settingsInstalledVersionTitle">
     <p class="s-data-panel__label">Installed on this device</p>
     <h2 class="s-data-panel__title" id="settingsInstalledVersionTitle">openHybrid v${escapeHTML(APP_VERSION)}</h2>
-    <p class="s-data-panel__detail">This is the version running on this device. Nothing here fetches a newer release automatically.</p>
+    <p class="s-version-panel__build">Internal build <span id="settingsInstalledBuildId">${escapeHTML(APP_BUILD_ID)}</span></p>
+    <p class="s-data-panel__detail">This public version and internal build identify the app running on this device. Nothing here fetches a newer release automatically.</p>
   </section>`;
 }
 
@@ -625,6 +627,7 @@ function aboutPage(state) {
       label: 'App',
       rows: [
         settingsRow({ label: 'Installed version', icon: 'book', tone: 'slate', summary: `openHybrid v${APP_VERSION}`, footnote: 'The version running on this device.' }),
+        settingsRow({ label: 'Internal build', icon: 'book', tone: 'slate', summary: APP_BUILD_ID, footnote: 'Identifies the exact bundled application build.' }),
         settingsRow({ label: 'Source code', icon: 'book', tone: 'blue', summary: 'GitHub · AGPL-3.0', nav: true, href: 'https://github.com/mjb96/openHybrid' }),
         settingsRow({ label: 'Licences', icon: 'book', tone: 'slate', summary: 'AGPL-3.0 · third-party notices', nav: true, action: 'open-licenses' }),
       ],

@@ -16,6 +16,21 @@ feature expansion without a reviewed spec. Running work remains deferred except
 for no-regression checks and bug fixes on existing behavior. See
 [PRODUCT.md](PRODUCT.md) and [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
 
+## Release versioning policy (15 December 2026)
+
+OpenHybrid remains in **pre-1.0 development** on the initial public semantic
+baseline **`0.9.0`** until this approved roadmap is completed. PATCH covers bug
+fixes and minor refinements; MINOR covers new features, significant redesigns
+and substantial improvements. Every production PWA or Android update increments
+the public version; Settings → App & support shows both the running public
+version and the internal build identifier. **`v1.0.0` is reserved** for the
+first complete, stable public GitHub release only after the roadmap,
+comprehensive functional/visual/accessibility/performance/security
+verification, physical Android testing, data integrity/backup/restore/upgrade
+verification, final documentation/release notes and explicit owner release
+authorisation. See [`docs/versioning.md`](docs/versioning.md) and
+[`docs/RELEASES.md`](docs/RELEASES.md).
+
 ## Complete / integrated (selected milestones)
 
 | Milestone | Evidence / source |

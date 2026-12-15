@@ -73,7 +73,7 @@ const MIME = {
 const STATE = {
   schemaVersion: 18, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'act',
   weekStartedAt: '2026-11-23', unitBasis: 'kg',
-  settings: {
+  settings: { sex: 'male',
     name: 'Alex', theme: 'dark', palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km',
     weekStartDay: 'mon', onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate',
     targetWeight: 76, rateGoal: -0.25, heightCm: 178, equipmentProfiles: [], showPlateHints: true,
@@ -513,7 +513,7 @@ try {
       // and measured 45 more text runs than a Sydney machine.
       timezoneId: 'Australia/Sydney',
     });
-    const seeded = { ...STATE, settings: { ...STATE.settings, theme: mode.theme, palette: mode.palette } };
+    const seeded = { ...STATE, settings: { sex: 'male', ...STATE.settings, theme: mode.theme, palette: mode.palette } };
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value),
       ['hybrid_engine_v2_state', JSON.stringify(seeded)]);
     await context.addInitScript(pinClock, Date.parse('2026-11-26T09:00:00+11:00'));

@@ -54,7 +54,7 @@ function fixture(theme) {
   const done = (w, r) => ({ w: String(w), r: String(r), c: true });
   return {
     schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-    settings: { name: 'Row', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true, showPlateHints: true },
+    settings: { sex: 'male', name: 'Row', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true, showPlateHints: true },
     weeks: {
       'arch:old:1': {
         activationId: 'old', programId: 'hybrid_engine',

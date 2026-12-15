@@ -36,7 +36,7 @@ const program = {
   },
 };
 const seed = {
-  schemaVersion: 5, settings: { name: 'Athlete', onboardingComplete: true },
+  schemaVersion: 5, settings: { sex: 'male', name: 'Athlete', onboardingComplete: true },
   currentWeek: '1', activeProgramId: program.id, activeActivationId: 'browser-activation',
   customPrograms: [program], weeks: {},
 };

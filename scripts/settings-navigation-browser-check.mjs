@@ -32,7 +32,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const STORAGE_KEY = 'hybrid_engine_v2_state';
 const state = {
   schemaVersion: 16, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-  settings: { name: 'Route Athlete', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+  settings: { sex: 'male', name: 'Route Athlete', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
   weeks: {
     '1': {
       activationId: 'current',

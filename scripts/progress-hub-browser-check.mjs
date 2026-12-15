@@ -84,7 +84,7 @@ const set = (w, r, extra = {}) => ({ c: true, w: String(w), r: String(r), ...ext
 function fixture(theme) {
   return {
     schemaVersion: 5, currentWeek: '2', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-    settings: { name: 'Progress Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+    settings: { sex: 'male', name: 'Progress Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
     // Body data INSIDE the selected range, so the Body band renders and its
     // route into Measures can be exercised. Without it the band is absent by
     // design (it only appears when it has something true to say).
@@ -143,7 +143,7 @@ function coachingFixture(theme = 'dark') {
     activeProgramId: 'week_coaching',
     activeActivationId: 'act_coach',
     activations: [{ id: 'act_coach', programId: 'week_coaching', startWeek: 1, status: 'active' }],
-    settings: {
+    settings: { sex: 'male',
       name: 'Week Coaching', theme, weightUnit: 'kg', distanceUnit: 'km',
       weekStartDay: 'mon', onboardingComplete: true,
       fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',
@@ -234,7 +234,7 @@ function blockReviewFixture(theme = 'light') {
     schemaVersion: 5, currentWeek: '5', weekStartedAt: '2026-11-23',
     activeProgramId: 'block_ti3', activeActivationId: 'act_block',
     activations: [{ id: 'act_block', programId: 'block_ti3', startWeek: 1, startedAt: '2026-10-26T09:00:00Z', status: 'active' }],
-    settings: {
+    settings: { sex: 'male',
       name: 'Block Athlete', theme, weightUnit: 'kg', distanceUnit: 'km',
       weekStartDay: 'mon', onboardingComplete: true,
       fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',
@@ -278,7 +278,7 @@ function yearReviewFixture({ weightUnit = 'kg', distanceUnit = 'km', theme = 'da
   weeks['arch:streak:2'] = { dates: { wed: '2026-01-12' }, lifts: { wed: { 'Back Squat': [set(100, 5), set(100, 5)] } } };
   return {
     schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-    settings: {
+    settings: { sex: 'male',
       name: 'Year Athlete', theme, weightUnit, distanceUnit,
       weekStartDay: 'mon', onboardingComplete: true,
     },
@@ -1478,7 +1478,7 @@ try {
     const context = await mainContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify({
       schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-      settings: { name: 'New', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+      settings: { sex: 'male', name: 'New', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
       weeks: {},
     })]);
     const page = await context.newPage();

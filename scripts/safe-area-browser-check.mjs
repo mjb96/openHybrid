@@ -56,7 +56,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date
 
 const onboarded = (theme) => ({
   schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
-  settings: { name: 'Safe Area', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
+  settings: { sex: 'male', name: 'Safe Area', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
   weeks: { '1': { activationId: 'current', dates: { mon: today }, lifts: { mon: { 'Bench Press': [{ c: true, w: '100', r: '5' }] } } } },
 });
 

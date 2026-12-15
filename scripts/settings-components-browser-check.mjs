@@ -220,7 +220,7 @@ try {
   // ── 1. The component probe: contract + the four new failures ───────────────
   for (const [width, theme] of [[320, 'light'], [390, 'dark'], [412, 'dark']]) {
     const context = await createBrowserContext(browser, { viewport: { width, height: 844 }, colorScheme: theme });
-    const probeState = { ...seed, settings: { ...seed.settings, theme, palette: 'midnight' } };
+    const probeState = { ...seed, settings: { sex: 'male', ...seed.settings, theme, palette: 'midnight' } };
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), ['hybrid_engine_v2_state', JSON.stringify(probeState)]);
     const page = await context.newPage();
     const errors = [];
@@ -486,7 +486,7 @@ try {
   // ── 1b. Alternate dark palettes: the same primitive contract, resolved from
   //       each palette's own action/ink, status and focus tokens. ─────────────
   for (const palette of ['slate', 'forest', 'ember']) {
-    const state = { ...seed, settings: { ...seed.settings, theme: 'dark', palette } };
+    const state = { ...seed, settings: { sex: 'male', ...seed.settings, theme: 'dark', palette } };
     const context = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value), ['hybrid_engine_v2_state', JSON.stringify(state)]);
     const page = await context.newPage();

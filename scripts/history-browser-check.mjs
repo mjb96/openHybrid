@@ -55,7 +55,7 @@ const state = {
   activeActivationId: 'act_history',
   customPrograms: [program],
   customExercises: [],
-  settings: {
+  settings: { sex: 'male',
     name: 'Athlete', onboardingComplete: true, theme: 'dark',
     weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon',
   },

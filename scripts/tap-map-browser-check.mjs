@@ -83,7 +83,7 @@ const STATE = {
   activeActivationId: 'act_tapmap',
   onboardingComplete: true,
   unitBasis: 'kg',
-  settings: {
+  settings: { sex: 'male',
     name: 'Tap Map', weightUnit: 'kg', distanceUnit: 'km', theme: 'dark', palette: 'midnight',
     fitnessGoal: 'build_muscle', fitnessLevel: 'intermediate', equipmentTier: 'commercial_gym',
     equipment: ['barbell', 'dumbbell', 'machine'], equipmentProfiles: [

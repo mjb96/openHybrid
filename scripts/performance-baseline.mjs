@@ -157,7 +157,7 @@ function fiveYearsOfWeeks() {
 
 const fixture = (weeks, currentWeek) => ({
   schemaVersion: 5, currentWeek, activeProgramId: 'hybrid_engine', activeActivationId: 'act_0',
-  settings: {
+  settings: { sex: 'male',
     name: 'Perf', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon',
     onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',
   },

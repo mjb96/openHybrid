@@ -39,9 +39,10 @@ const CLOCK = Date.parse('2026-11-25T09:00:00+11:00');
 
 function seed(theme) {
   return {
-    schemaVersion: 18, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'act_capture',
+    schemaVersion: 19, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'act_capture',
     weekStartedAt: '2026-11-23',
     settings: {
+      sex: 'male',
       name: 'Alex Morgan', theme, palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km',
       weekStartDay: 'mon', onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate',
       reducedMotion: 'system', textSize: 'default', modules: { running: true, fasting: true, health: true, recovery: true },
@@ -87,7 +88,7 @@ async function capture({ width = 390, height = 844, theme = 'dark', text200 = fa
 try {
   await capture({ theme: 'dark', name: 'app-support-390-dark.png' });
   await capture({ theme: 'light', name: 'app-support-390-light.png' });
-  await capture({ width: 320, theme: 'light', text200: true, name: 'app-support-320-light-200.png' });
+  await capture({ width: 320, height: 1120, theme: 'light', text200: true, name: 'app-support-320-light-200.png' });
   await capture({ width: 390, theme: 'dark', leaf: 'about', name: 'about-installed-version-390-dark.png' });
   console.log(`Captured versioning screenshots in ${path.relative(ROOT, OUT)}`);
 } finally {

@@ -37,7 +37,7 @@ const todayISO = '2026-11-19';
 const state = {
   schemaVersion: 8, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'act_bw', weekStartedAt: '2026-11-16',
   activations: [{ id: 'act_bw', programId: 'hybrid_engine', startWeek: 1, status: 'active', startedAt: '2026-10-26' }],
-  settings: {
+  settings: { sex: 'male',
     name: 'Browser', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true,
     fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',
     equipment: { barbell: true, rack: true, dumbbells: true, cables: true, pullupBar: true },
@@ -713,7 +713,7 @@ try {
     ...state,
     bodyWeightLog: [],
     bodyMeasurements: [],
-    settings: { ...state.settings, targetWeight: null, rateGoal: null },
+    settings: { sex: 'male', ...state.settings, targetWeight: null, rateGoal: null },
   };
   const freshContext = await createBrowserContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: 'Australia/Sydney' });
   await freshContext.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(freshState)]);
@@ -869,7 +869,7 @@ try {
   // label, its `%` and its delta.
   const lightState = {
     ...state,
-    settings: { ...state.settings, theme: 'light' },
+    settings: { sex: 'male', ...state.settings, theme: 'light' },
     bodyMeasurements: [
       { date: '2026-11-10', waist: 85.5, bodyFat: 19 },
       { date: '2026-11-19', waist: 84.5, chest: 102, bodyFat: 18.4 },

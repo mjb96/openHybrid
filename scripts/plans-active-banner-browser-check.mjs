@@ -66,7 +66,7 @@ function fixture(week) {
     activeActivationId: 'a1',
     activeProgramId: PROGRAM.id,
     customPrograms: [PROGRAM],
-    settings: {
+    settings: { sex: 'male',
       name: 'Athlete', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km',
       weekStartDay: 'mon', onboardingComplete: true,
       fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym',

@@ -41,7 +41,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const state = {
   schemaVersion: 17, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'act',
   weekStartedAt: '2026-11-23',
-  settings: {
+  settings: { sex: 'male',
     name: 'Alex', theme: 'dark', palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km',
     weekStartDay: 'mon', onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate',
     targetWeight: 76, heightCm: 178, equipmentProfiles: [],
@@ -201,7 +201,7 @@ try {
   for (const run of runs) {
     const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, colorScheme: run.theme });
     await context.addInitScript(([key, value]) => localStorage.setItem(key, value),
-      ['hybrid_engine_v2_state', JSON.stringify({ ...state, settings: { ...state.settings, theme: run.theme, palette: run.palette } })]);
+      ['hybrid_engine_v2_state', JSON.stringify({ ...state, settings: { sex: 'male', ...state.settings, theme: run.theme, palette: run.palette } })]);
     await context.addInitScript(pinClock, Date.parse('2026-11-25T09:00:00+11:00'));
     const page = await context.newPage();
     await page.goto(base, { waitUntil: 'networkidle' });

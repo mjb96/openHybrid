@@ -51,7 +51,7 @@ function fixture(theme) {
     currentWeek: '1',
     activeProgramId: 'hybrid_engine',
     activeActivationId: 'current',
-    settings: {
+    settings: { sex: 'male',
       name: 'Unit Athlete', theme, weightUnit: 'lbs', distanceUnit: 'mi',
       weekStartDay: 'mon', onboardingComplete: true,
     },

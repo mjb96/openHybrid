@@ -62,7 +62,7 @@ function baseState() {
     currentWeek: '1',
     activeProgramId: 'hybrid_engine',
     activeActivationId: 'current',
-    settings: {
+    settings: { sex: 'male',
       name: 'C1', theme: 'light', weightUnit: 'kg', distanceUnit: 'km',
       weekStartDay: 'mon', onboardingComplete: true, previousValuesScope: 'all',
     },

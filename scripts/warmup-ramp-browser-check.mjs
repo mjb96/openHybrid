@@ -35,7 +35,7 @@ const program = {
 const state = {
   schemaVersion: 9, currentWeek: '1', activeProgramId: program.id, activeActivationId: 'act_warm', weekStartedAt: '2026-11-16',
   activations: [{ id: 'act_warm', programId: program.id, startWeek: 1, status: 'active', startedAt: todayISO }],
-  settings: {
+  settings: { sex: 'male',
     name: 'Browser', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true,
     autoWarmupRamp: true,
     equipment: { barbell: true, rack: true, dumbbells: true, cables: true, pullupBar: true },

@@ -62,7 +62,7 @@ const seedForTheme = (theme) => ({
   customPrograms: [program],
   customExercises: [],
   exerciseStats: {},
-  settings: {
+  settings: { sex: 'male',
     name: 'Athlete',
     onboardingComplete: true,
     theme,
