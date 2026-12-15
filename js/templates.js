@@ -140,14 +140,16 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   ].filter(Boolean).join('');
   const detailHtml = detailHints ? `<div class="set-row-detail">${detailHints}</div>` : '';
 
-  return `<div class="cockpit-set-row ${sData.c ? 'is-complete' : ''} ${typeClass} ${sData.isPR ? 'is-pr' : ''}"${hasRole ? ` data-set-role="${escapeHtml(String(roleTag.role))}"` : ''}${boAttrs} data-set-index="${sIdx}" data-set-mode="${escapeHtml(String(mode))}" data-load-mode="${escapeHtml(String(directMode))}"${basisCapable ? ` data-load-basis="${escapeHtml(basis)}"` : ''} data-set-type="${escapeHtml(String(type))}" data-rest-label="${escapeHtml(restLabel)}" data-load-label="${escapeHtml(loadCls)}" data-basis-label="${escapeHtml(basisCapable ? basisLabel(basis) : '')}" data-failure="${sData.failure ? '1' : ''}" data-rir="${escapeHtml(String(rirAttr))}"${sData.prKind ? ` data-pr-kind="${escapeHtml(String(sData.prKind))}"` : ''}>
+  return `<div class="set-row-shell" data-set-row-shell data-set-index="${sIdx}">
+    <button type="button" class="set-row-delete-action" data-action="remove-set" data-liftname="${safeLiftName}" data-sidx="${sIdx}" aria-label="Delete set ${sIdx + 1} of ${escapeHtml(String(exerciseName || safeLiftName))}" aria-hidden="true" tabindex="-1">${icon('trash', { size: 18 })}<span>Delete</span></button>
+    <div class="cockpit-set-row ${sData.c ? 'is-complete' : ''} ${typeClass} ${sData.isPR ? 'is-pr' : ''}"${hasRole ? ` data-set-role="${escapeHtml(String(roleTag.role))}"` : ''}${boAttrs} data-set-index="${sIdx}" data-set-mode="${escapeHtml(String(mode))}" data-load-mode="${escapeHtml(String(directMode))}"${basisCapable ? ` data-load-basis="${escapeHtml(basis)}"` : ''} data-set-type="${escapeHtml(String(type))}" data-rest-label="${escapeHtml(restLabel)}" data-load-label="${escapeHtml(loadCls)}" data-basis-label="${escapeHtml(basisCapable ? basisLabel(basis) : '')}" data-failure="${sData.failure ? '1' : ''}" data-rir="${escapeHtml(String(rirAttr))}"${sData.prKind ? ` data-pr-kind="${escapeHtml(String(sData.prKind))}"` : ''}>
     ${roleTagHtml}
     ${sData.isPR ? `<span class="pr-badge">${escapeHtml(prKindLabel(sData.prKind))}</span>` : ''}
     <button type="button" class="set-num-lbl" data-action="open-set-sheet"
          data-liftname="${safeLiftName}" data-sidx="${sIdx}"
          aria-haspopup="dialog"
          aria-label="Set ${sIdx + 1} options: ${escapeHtml(restLabel.toLowerCase())}"
-         title="Set type, load, rest, note">${setRowNumberLabel(type, sIdx)}</button>
+         title="Set type, load, rest, note"><span>${setRowNumberLabel(type, sIdx)}</span><span class="set-num-chevron" aria-hidden="true">${icon('chevron-right', { size: 12 })}</span></button>
     ${prevCol}
     <div class="set-entry set-entry--weight">
       <input type="number" inputmode="decimal" class="input-weight-node" enterkeyhint="next" aria-label="Effective load for set ${sIdx + 1}" placeholder="${escapeHtml(weightPlaceholder)}" data-ghost-default="${escapeHtml(ghostDefault)}" data-prescribed="${escapeHtml(prescribedPlaceholder)}" data-display-value="${escapeHtml(effectiveValue)}" value="${escapeHtml(effectiveValue)}">
@@ -169,6 +171,7 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
     <div class="set-row-msg" role="status" aria-live="polite" hidden></div>
     ${noteHtml}
     <div class="set-plate-line" data-set-plate hidden></div>
+    </div>
   </div>`;
 }
 
@@ -201,7 +204,7 @@ function exerciseFocusHTML({ focus, safeLiftName }) {
   </div>`;
 }
 
-export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, positionLabel = '', weightUnit = 'kg', weightColumnLabel = 'Reps', focus, hasTechnique = false, progress = null }) {
+export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, positionLabel = '', weightUnit = 'kg', weightColumnLabel = 'Reps', focus, hasTechnique = false, progress = null, showSetRowsHint = false }) {
   const foldedIntoFocus = diagnostic?.reasonInFocus === true;
   const stalledBadge = diagnostic.isStalled && !foldedIntoFocus ? `<span class="badge-stall-indicator">PROGRESS CHECK</span>` : '';
   const targetStyle  = diagnostic.isStalled && !foldedIntoFocus ? 'color: var(--color-amber); font-weight: 800;' : '';
@@ -269,6 +272,11 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
     <div class="local-timer-placeholder"></div>
     ${!historyPanelHTML && historyLine ? `<span class="cockpit-history-line">${historyLine}</span>` : ''}
     ${setsMarkup ? `<div class="set-rows">
+      ${showSetRowsHint ? `<div class="set-rows-hint" data-set-rows-hint role="note">
+        <span class="set-rows-hint__touch">Tap a set number for settings. Swipe left on a set to reveal Delete.</span>
+        <span class="set-rows-hint__pointer">Select a set number for settings. Drag left on a set to reveal Delete.</span>
+        <button type="button" class="set-rows-hint__dismiss" data-action="dismiss-set-rows-hint" aria-label="Dismiss set row gesture tip">Got it</button>
+      </div>` : ''}
       <div class="set-rows-head" aria-hidden="true">
         <span class="srh-lbl">Set</span>
         <span class="srh-lbl">Prev</span>

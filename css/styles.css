@@ -1276,6 +1276,72 @@ html[data-theme="light"] .cockpit-focus__use {
 
 
 /* --- 6e. Set rows --- */
+/* Each existing row lives in a clipping shell so a left swipe can reveal the
+   trailing Delete action without changing the closed-row look. The closed row
+   remains visually identical to the pre-swipe logger. */
+.set-row-shell {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  background: var(--surface-1);
+  touch-action: pan-y;
+}
+.set-row-shell * { touch-action: pan-y; }
+.set-row-shell .cockpit-set-row {
+  position: relative;
+  z-index: 1;
+  background: var(--surface-1);
+  transition: transform var(--duration-base, .22s) var(--ease-out, ease);
+  will-change: transform;
+}
+.set-row-shell.is-revealed .cockpit-set-row {
+  transform: translateX(calc(-1 * var(--swipe-action-width, 92px)));
+}
+.set-row-shell.is-dragging .cockpit-set-row {
+  transition: none;
+  transform: translateX(var(--swipe-x, 0px));
+}
+.set-row-delete-action {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 0;
+  width: var(--swipe-action-width, 92px);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--danger);
+  color: var(--text-inverse);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 850;
+  line-height: 1.1;
+  cursor: pointer;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.set-row-shell.is-revealed .set-row-delete-action,
+.set-row-shell.is-dragging .set-row-delete-action {
+  pointer-events: auto;
+  opacity: 1;
+  visibility: visible;
+}
+.set-row-shell.is-dragging .set-row-delete-action { pointer-events: none; }
+.set-row-delete-action svg { width: 18px; height: 18px; }
+.set-row-delete-action:active { filter: brightness(.94); }
+.set-row-delete-action:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+html[data-reduced-motion="reduce"] .set-row-shell .cockpit-set-row,
+html[data-reduced-motion="reduced"] .set-row-shell .cockpit-set-row { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .set-row-shell .cockpit-set-row { transition: none; }
+}
+
 .cockpit-set-row {
   display: grid;
   /* SET | PREVIOUS | WEIGHT | VALUE | DONE — the five columns the logger
@@ -1289,6 +1355,42 @@ html[data-theme="light"] .cockpit-focus__use {
   border-bottom: 1px solid var(--overlay-sm);
   position: relative;
 }
+
+/* First-use discoverability hint: one quiet, dismissible inline strip above the
+   table; no card stack and no permanently repeating instructions. */
+.set-rows-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+.set-rows-hint__touch, .set-rows-hint__pointer { flex: 1; min-width: 0; }
+.set-rows-hint__pointer { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .set-rows-hint__touch { display: none; }
+  .set-rows-hint__pointer { display: block; }
+}
+.set-rows-hint__dismiss {
+  flex: 0 0 auto;
+  min-height: var(--touch-target);
+  min-width: var(--touch-target);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 850;
+  cursor: pointer;
+}
+.set-rows-hint__dismiss:hover { background: var(--accent-subtle); }
 
 /* Column header so the two bare number fields are never ambiguous. Mirrors the
    set-row grid so the labels sit over the weight / reps / done columns. */
@@ -1358,23 +1460,26 @@ html[data-theme="light"] .cockpit-focus__use {
 .cockpit-exercise.has-completed-set .swap-action-label--alt { display: inline; }
 
 .cockpit-set-row.is-complete {
-  background: linear-gradient(90deg, var(--green-alpha), transparent);
+  background: linear-gradient(90deg, var(--green-alpha), var(--surface-1));
 }
 
 /* The set label is the sheet opener: `S1`, `W1`, `D1`, `F1`. It is a plain
    label, not a Log button — the tick is the single completion action, and it
    already fills a blank row from its visible target before validating. */
 .set-num-lbl {
-  display: flex; align-items: center; justify-content: flex-start;
+  display: flex; align-items: center; justify-content: center; gap: 1px;
   width: 44px; min-height: var(--touch-target);
-  padding: 0 0 0 4px;
-  border: 0; border-radius: var(--radius-md);
+  padding: 0 1px 0 2px;
+  border: 1px solid var(--border-medium); border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-secondary);
   font: inherit; font-size: var(--text-sm); font-weight: 800;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+.set-num-lbl .set-num-chevron { display: inline-flex; align-items: center; opacity: .68; }
+.set-num-lbl .set-num-chevron svg { width: 11px; height: 11px; }
+.set-num-lbl:hover { border-color: var(--border-strong); color: var(--text-primary, var(--text)); }
 .set-num-lbl:active { background: var(--overlay-sm); }
 .cockpit-set-row.type-warmup .set-num-lbl { color: #cbd5e1; }
 .cockpit-set-row.type-dropset .set-num-lbl { color: var(--color-orange); }
@@ -4561,8 +4666,8 @@ html[data-theme="light"] .global-timer-bar {
    PR BADGE
    ========================================================================== */
 @keyframes prRowGlow {
-  0%   { background: linear-gradient(90deg, color-mix(in srgb, var(--warning) 18%, transparent), transparent); }
-  100% { background: transparent; }
+  0%   { background: linear-gradient(90deg, color-mix(in srgb, var(--warning) 18%, var(--surface-1)), var(--surface-1)); }
+  100% { background: var(--surface-1); }
 }
 @keyframes prBadgePop {
   0%   { transform: scale(0.4) rotate(-8deg); opacity: 0; }
@@ -6546,7 +6651,7 @@ html[data-theme="light"] .cockpit-set-row {
 
 /* Completed set row highlight */
 html[data-theme="light"] .cockpit-set-row.is-complete {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--success) 7%, transparent), transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--success) 7%, var(--surface-1)), var(--surface-1));
 }
 
 /* Rest timer — adj/skip buttons */

@@ -25,6 +25,7 @@ import { effectiveSetMode } from './workout/set-shape.js';
 import { perSideRepsLabel } from './workout/load-basis.js';
 import { handleSetSheetAction, openSetSheet } from './workout/set-sheet.js';
 import { handlePlateSheetAction } from './workout/plate-sheet.js';
+import { initSwipeRows, closeSwipeRows } from './workout/swipe-row.js';
 import { triggerRestTimerEngine, adjustRestDuration, moveRestTimerToActiveExercise, dismissRestTimer, stopAndResetWorkoutTimer, getWorkoutElapsedSeconds, getWorkoutTimerSessionKey, startWorkoutTimer, bindWorkoutTimerSession, getRestTiers, setRestNextSetContext, isRestTimerActive, restHasKnownSession, restBelongsToSession } from './timers.js';
 import { mountExerciseDragAndDropSystems } from './dragdrop.js';
 import { showToast, saveNewCustomExerciseToLibrary, hasPendingLocalSave } from './state.js';
@@ -239,6 +240,7 @@ export function initWorkout(getStateFn, getSelectedDayFn, getDaysFn, saveStateFn
   // the accordion's own single-open rule, so it is registered here instead of
   // letting the picker add/remove `collapsed` classes itself.
   setExerciseFocuser(jumpToExercise);
+  initSwipeRows({ onReveal: markSetRowsHintSeen });
   // Typing a new target must refresh the rest dock as it changes, not only on
   // blur. Presentation only; the row remains the owner of the value.
   const container = document.getElementById('cockpitExercisesContainer');
@@ -248,6 +250,38 @@ export function initWorkout(getStateFn, getSelectedDayFn, getDaysFn, saveStateFn
       const target = /** @type {Element|null} */ (event.target);
       if (target?.matches?.('.input-weight-node, .input-set-value-node')) syncRestNextSetContext();
     });
+  }
+}
+
+/**
+ * Mark the first-use set-row gesture hint as learned/dismissed. Presentation
+ * only: no training data is changed, and the tip never repeats after this.
+ */
+function markSetRowsHintSeen({ persist = true } = {}) {
+  const appState = _getState?.();
+  const already = appState?.settings?.ui?.workout?.setRowHintDismissed === true;
+  const hints = Array.from(document.querySelectorAll?.('[data-set-rows-hint]') || []);
+  if (!already) {
+    if (appState) {
+      if (!appState.settings) appState.settings = {};
+      if (!appState.settings.ui || typeof appState.settings.ui !== 'object') appState.settings.ui = {};
+      if (!appState.settings.ui.workout || typeof appState.settings.ui.workout !== 'object') {
+        appState.settings.ui.workout = {};
+      }
+      appState.settings.ui.workout.setRowHintDismissed = true;
+      if (persist) {
+        try { void _saveState?.(true); } catch (error) { console.warn('Set-row hint save failed:', error); }
+      }
+    }
+  }
+  for (const hint of hints) {
+    const active = document.activeElement;
+    const card = hint.closest?.('.cockpit-exercise');
+    const hadFocus = !!active && hint.contains(active);
+    hint.remove();
+    if (hadFocus) {
+      try { card?.querySelector('.set-num-lbl')?.focus?.(); } catch (_) {}
+    }
   }
 }
 
@@ -726,7 +760,9 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       const circuit = `Superset ${ssOrdinal.index} of ${ssOrdinal.total}`;
       positionLabel = positionLabel ? `${positionLabel} · ${circuit}` : circuit;
     }
-    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, positionLabel, weightUnit: wUnit, weightColumnLabel, focus, hasTechnique, progress });
+    const showSetRowsHint = !isCollapsed && setsArr.length > 0
+      && appState.settings?.ui?.workout?.setRowHintDismissed !== true;
+    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, positionLabel, weightUnit: wUnit, weightColumnLabel, focus, hasTechnique, progress, showSetRowsHint });
     // Free-text note and the private reference link both sit directly under the
     // history line. The note is DOM text (never HTML); the link is a real anchor
     // built through DOM APIs — neither value ever touches innerHTML.
@@ -1228,6 +1264,12 @@ function _wireDaySwipe() {
   view._swipeWired = true;
   let x0 = null, y0 = null, t0 = 0;
   view.addEventListener('touchstart', (e) => {
+    // Set rows own horizontal swipes (reveal Delete). Never let the same touch
+    // also switch workout days.
+    if (e.target?.closest?.('.set-row-shell, .set-rows, input, textarea, select, .set-sheet')) {
+      x0 = null;
+      return;
+    }
     const t = e.changedTouches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
   }, { passive: true });
   view.addEventListener('touchend', (e) => {
@@ -3254,7 +3296,8 @@ document.addEventListener('click', (e) => {
     handleSetSheetAction(target, action, liftName, sIdx);
     return;
   }
-  if (action === 'open-set-sheet') { openSetSheet(liftName, sIdx); return; }
+  if (action === 'open-set-sheet') { markSetRowsHintSeen(); openSetSheet(liftName, sIdx); return; }
+  if (action === 'dismiss-set-rows-hint') { markSetRowsHintSeen(); return; }
   // The calculator is its own stacked dialog: its controls live outside any
   // `.cockpit-exercise`, so they carry no lift context and read it from module
   // state instead.
@@ -3269,7 +3312,7 @@ document.addEventListener('click', (e) => {
   else if (action === 'append-set') appendCustomSetRow(target, liftName);
   else if (action === 'append-warmup-set') appendWarmupSetRow(target, liftName);
   else if (action === 'append-drop-set') appendDropSetRow(target, liftName);
-  else if (action === 'remove-set') removeCustomSetRow(liftName, sIdx);
+  else if (action === 'remove-set') { closeSwipeRows(); void removeCustomSetRow(liftName, sIdx); }
   else if (action === 'cycle-set-type') cycleSetType(liftName, sIdx);
   else if (action === 'cycle-set-mode') cycleSetMode(liftName, sIdx);
   else if (action === 'set-load-mode') setSetLoadMode(liftName, sIdx, target.getAttribute('data-mode'));

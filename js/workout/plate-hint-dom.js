@@ -110,8 +110,9 @@ export function refreshSetPlateLine(row, options = {}) {
     host.hidden = true;
     return false;
   }
-  const rows = row.parentElement
-    ? [...row.parentElement.querySelectorAll('.cockpit-set-row')]
+  const list = row.closest?.('.set-rows-list') || row.parentElement;
+  const rows = list
+    ? [...list.querySelectorAll('.cockpit-set-row')]
     : [];
   const index = rows.indexOf(row);
   const previousParts = index > 0 ? weightParts(rows[index - 1]) : { entered: 0, ghost: 0 };

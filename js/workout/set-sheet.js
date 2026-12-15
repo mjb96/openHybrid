@@ -239,7 +239,13 @@ export async function handleSetSheetAction(target, action, liftName, sIdx) {
     return;
   }
   if (action === 'set-sheet-remove') {
-    removeCustomSetRow(name, index);
-    closeSetSheet();
+    const removed = await removeCustomSetRow(name, index);
+    if (removed) {
+      closeSetSheet();
+    } else {
+      // Persistence failed and the original row was restored; keep the sheet
+      // open on the still-existing set so the athlete can retry safely.
+      refreshSetSheet();
+    }
   }
 }

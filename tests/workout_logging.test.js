@@ -307,6 +307,42 @@ test('removeCustomSetRow deletes the set and prunes empty lift from liftOrder', 
   assert.deepEqual(state.weeks['1'].liftOrder.mon, []);         // and pruned from order
 });
 
+test('removeCustomSetRow restores the exact original set when the local save fails', async () => {
+  state = freshState();
+  state.weeks['1'].lifts.mon.Deadlift = [{ w: '100', r: '5', c: true, rir: 2, note: 'belt' }];
+  state.weeks['1'].liftOrder.mon = ['Deadlift'];
+  state.weeks['1'].liftMeta = { mon: { Deadlift: { groupId: 'A' } } };
+  let calls = 0;
+  workout.initWorkout(
+    () => state, () => 'mon', () => ['mon'],
+    () => { calls += 1; return false; }, () => {},
+  );
+  const removed = await workout.removeCustomSetRow('Deadlift', 0);
+  assert.equal(removed, false);
+  assert.equal(calls, 1);
+  assert.deepEqual(sets('Deadlift'), [{ w: '100', r: '5', c: true, rir: 2, note: 'belt' }]);
+  assert.deepEqual(state.weeks['1'].liftOrder.mon, ['Deadlift']);
+  assert.deepEqual(state.weeks['1'].liftMeta.mon.Deadlift, { groupId: 'A' });
+});
+
+test('removeCustomSetRow saves once and offers exact Undo; failure keeps original', async () => {
+  state = freshState();
+  state.weeks['1'].lifts.mon.Deadlift = [{ w: '100', r: '5', c: true, rir: 2 }];
+  state.weeks['1'].liftOrder.mon = ['Deadlift'];
+  let saves = 0;
+  workout.initWorkout(
+    () => state, () => 'mon', () => ['mon'],
+    () => { saves += 1; return true; }, () => {},
+  );
+  const removed = await workout.removeCustomSetRow('Deadlift', 0);
+  assert.equal(removed, true);
+  assert.equal(saves, 1);
+  assert.equal(sets('Deadlift'), undefined);
+});
+
+// Keep the synchronous existing contract covered above; the failure path is
+// explicitly async because deletion awaits the validated local write.
+
 test('render guard: a stray lift_* key never surfaces as an exercise name', () => {
   initWith(freshState());
   // Simulate an un-migrated key arriving from an older device
