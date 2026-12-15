@@ -24,8 +24,9 @@ GitHub Release. Physical testing of 1554 remains **NOT RUN**.
 
 ## Pre-1.0 semantic versioning
 
-OpenHybrid remains in **pre-1.0 development** on the initial public semantic
-baseline **`0.9.0`** (see [`docs/versioning.md`](versioning.md)):
+OpenHybrid remains in **pre-1.0 development** from the initial public semantic
+baseline **`0.9.0`**; the current V8 Active workout cockpit update targets
+**`0.10.0`** (see [`docs/versioning.md`](versioning.md)):
 - **PATCH**: bug fixes, minor visual refinements and small improvements.
 - **MINOR**: new features, significant redesigns and substantial improvements.
 - **MAJOR / `1.0.0`**: reserved for a generation/breaking change, with
@@ -70,12 +71,16 @@ GitHub pre-releases until that gate is met.
   features, improvements, fixes); do not include internal build/cache identifiers
   or commit hashes. The workflow adds version, source commit and certificate
   metadata.
-- Draft notes for the initial **`v0.9.0`** baseline (not yet tagged or
-  published; pending owner authorisation after both PRs merge and device gates
-  are reported):
+- Draft notes for the initial **`v0.9.0`** baseline (currently live on the PWA;
+  no tag or GitHub Release; any tag/publication awaits separate owner
+  authorisation after device gates are reported):
   - Redesigned Settings with six categories, local search and one Profile entry.
   - Require an explicit Male or Female profile choice before using the app.
   - Show the running public version and internal build identifier in Settings.
+- Draft notes for the pending **`v0.10.0`** V8 Active workout cockpit update
+  (not yet tagged or published):
+  - Show your current exercise position and next set more clearly while logging.
+  - Keep your draft open with recovery options if finishing cannot be saved.
 - Build-only `main` runs keep the internal versionName
   `0.0.0-main.<versionCode>` and publish no release. The service-worker
   `openhybrid-vNN-h<hash>` cache revision and the content-derived internal build

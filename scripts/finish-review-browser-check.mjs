@@ -305,6 +305,107 @@ try {
     await context.close();
   }
 
+  // ── Finish storage failure preserves the draft and shows recovery ─────────
+  {
+    const state = fixture({ notes: 'keep this draft' });
+    state.settings.theme = 'light';
+    state.weeks['1'].programId = 'hybrid_engine';
+    state.weeks['2'].programId = 'hybrid_engine';
+    state.weeks['2'].sessionStatus = { [DAY]: 'in_progress' };
+    const { context, page, errors } = await session(state, 390, 'light');
+    try {
+      await page.locator('.bottom-nav .nav-item[data-target="workout"]').click();
+      await page.locator(`#trainLanding .tl-today__primary[data-day="${DAY}"]`).click();
+      await page.locator('#trainCockpit:not([hidden])').waitFor({ state: 'visible' });
+      if (!(await page.locator('#cockpitActiveHead').isVisible())) await page.locator('#startWorkoutBtn').click();
+      const storedBefore = await page.evaluate(([key, day]) => {
+        const saved = JSON.parse(localStorage.getItem(key) || '{}');
+        const week = saved.weeks?.['2'] || {};
+        return {
+          status: week.sessionStatus?.[day] || null,
+          summary: week.sessionSummary?.[day] || null,
+          notes: week.notes?.[day] || '',
+          lifts: JSON.stringify(week.lifts?.[day] || {}),
+        };
+      }, [STORAGE_KEY, DAY]);
+
+      await page.locator('#cockpitActiveHead [data-action="open-finish-modal"]').click();
+      await page.locator('#summaryModal.active').waitFor({ state: 'visible' });
+      await page.fill('#summaryNotes', 'draft note from finish');
+      await page.fill('#summaryDuration', '42:00');
+      await page.evaluate((key) => {
+        window.__finishOriginalSetItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function setItem(name, value) {
+          if (name === key) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+          return window.__finishOriginalSetItem.call(this, name, value);
+        };
+      }, STORAGE_KEY);
+      await page.locator('#summarySaveAction').click();
+      await page.waitForSelector('#summarySaveStatus:not([hidden])', { timeout: 5000 });
+      const failed = await page.evaluate(([key, day]) => {
+        const saved = JSON.parse(localStorage.getItem(key) || '{}');
+        const week = saved.weeks?.['2'] || {};
+        const status = document.getElementById('summarySaveStatus');
+        const action = document.getElementById('summarySaveAction');
+        const recovery = document.getElementById('summarySaveRecovery');
+        const recap = document.getElementById('sessionRecapScreen');
+        return {
+          modalActive: document.getElementById('summaryModal')?.classList.contains('active'),
+          modalAriaHidden: document.getElementById('summaryModal')?.getAttribute('aria-hidden'),
+          statusText: status?.textContent?.trim() || '',
+          statusVisible: !!status && !status.hidden,
+          recoveryVisible: !!recovery && !recovery.hidden,
+          saveDisabled: !!action?.disabled,
+          saveLabel: action?.textContent?.trim() || '',
+          recapVisible: !!recap && getComputedStyle(recap).display !== 'none' && recap.getBoundingClientRect().height > 0,
+          activeTab: document.querySelector('.view-container.active')?.id || '',
+          storedStatus: week.sessionStatus?.[day] || null,
+          storedSummary: week.sessionSummary?.[day] || null,
+          storedNotes: week.notes?.[day] || '',
+          storedLifts: JSON.stringify(week.lifts?.[day] || {}),
+          guard: window._hybridGetWorkoutLifecycle?.() || null,
+        };
+      }, [STORAGE_KEY, DAY]);
+      console.log('finish storage failure:', JSON.stringify(failed));
+      if (!failed.modalActive || failed.modalAriaHidden === 'true') failures.push('failed finish must keep the review dialog open');
+      if (!failed.statusVisible || !/Couldn’t save this workout/.test(failed.statusText)) failures.push(`failed finish recovery copy is missing (${failed.statusText})`);
+      if (!failed.recoveryVisible) failures.push('failed finish must offer the backup recovery action');
+      if (failed.saveDisabled || failed.saveLabel !== 'Finish Workout') failures.push(`failed finish did not restore retry action (${failed.saveDisabled}/${failed.saveLabel})`);
+      if (failed.recapVisible) failures.push('failed finish opened a receipt for an unsaved workout');
+      if (failed.activeTab !== 'view-workout') failures.push(`failed finish left the workout (${failed.activeTab})`);
+      if (failed.storedStatus !== storedBefore.status || failed.storedSummary !== null || failed.storedNotes !== storedBefore.notes || failed.storedLifts !== storedBefore.lifts) {
+        failures.push('failed finish changed persisted training data instead of preserving the prior draft');
+      }
+      if (failed.guard?.blocked !== true) failures.push('failed finish did not keep the restart guard blocked');
+      if (errors.some((error) => !/Failed to save state locally/.test(error))) {
+        failures.push(`finish storage failure browser errors: ${errors.filter((error) => !/Failed to save state locally/.test(error)).join(' | ')}`);
+      }
+
+      await page.evaluate(() => {
+        if (window.__finishOriginalSetItem) Storage.prototype.setItem = window.__finishOriginalSetItem;
+      });
+      await page.locator('#summarySaveAction').click();
+      await page.locator('#sessionRecapScreen').waitFor({ state: 'visible' });
+      const recovered = await page.evaluate(([key, day]) => {
+        const saved = JSON.parse(localStorage.getItem(key) || '{}');
+        const week = saved.weeks?.['2'] || {};
+        return {
+          status: week.sessionStatus?.[day] || null,
+          notes: week.notes?.[day] || '',
+          duration: week.gymStats?.[day]?.time || '',
+          modalActive: document.getElementById('summaryModal')?.classList.contains('active') || false,
+        };
+      }, [STORAGE_KEY, DAY]);
+      console.log('finish retry after failure:', JSON.stringify(recovered));
+      if (recovered.status !== 'finished') failures.push(`retry after failure did not finish the session (${recovered.status})`);
+      if (recovered.notes !== 'draft note from finish') failures.push(`retry after failure lost the finish note (${recovered.notes})`);
+      if (recovered.duration !== '42:00') failures.push(`retry after failure lost the finish duration (${recovered.duration})`);
+      if (recovered.modalActive) failures.push('retry after failure left the finish modal open');
+    } finally {
+      await context.close();
+    }
+  }
+
   // AC1 — advance to the next matching slot and compare the real cockpit with
   // the receipt just rendered. Equivalent evidence must produce one decision.
   if (savedStateForNext) {

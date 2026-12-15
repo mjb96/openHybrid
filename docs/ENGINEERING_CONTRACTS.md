@@ -1558,6 +1558,28 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   the full stable-release gate in [`docs/versioning.md`](versioning.md). The
   historical [v0.2.0 readiness checklist](design/v0.2.0-release-readiness.md)
   remains superseded.
+- Active workout cockpit (V8): the open exercise card shows the current
+  `Exercise N of M` position (and superset member position where applicable);
+  the next incomplete set is the single `.is-next` cue and carries
+  `aria-current="true"`, while the tick remains the only completion action. The
+  compact active header uses the existing session/volume/set/clock owners and
+  reflows its stats grid at narrow/enlarged text (320/200%) without hiding
+  labels. `closeFinishSessionModal` is transactional: it snapshots the day's
+  draft, active session key and PR stats before mutating, awaits the local save
+  with `{ requireLocal: true, notifyFailure: false }`, and on failure restores
+  the exact draft, keeps the finish review open with an inline recovery message
+  and **Export backup** action (plus re-enabled **Finish Workout** / **Keep
+  Training**), and never stops timers, switches tab or emits `session:finished`.
+  Existing set-shape, performed identity, rest-dock, keyboard, review and
+  receipt owners remain authoritative. `js/workout/lifecycle.js`
+  (`buildWorkoutRestartGuard`) reads the existing draft/in-progress/timer/rest/
+  pending-save owners; `window._hybridGetWorkoutLifecycle()` and
+  `window._hybridFlushWorkoutForRestart()` expose the verified guard and draft
+  flush for V15b. V15b must not offer activation while the guard is blocked and
+  must still enforce its worker/multi-client protocol; this slice adds no
+  reload, worker activation or update control. See
+  [`docs/design/cycle-3/v8-cockpit.md`](design/cycle-3/v8-cockpit.md) and the
+  [V8 gallery](screenshots/v8-cockpit/README.md).
 - Imported activities: FIT files are dated from the activity's own start
   (`sessionStartTs`, `js/garmin.js`) — a session `timestamp` is the END of the activity,
   so the duration is subtracted. That timestamp is persisted as `startTs` and is the

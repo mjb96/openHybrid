@@ -88,7 +88,7 @@ import {
   openFinishSessionModal, closeFinishSessionModal,
   handleExerciseSearch, addExerciseToDayFromLibrary,
   activeWorkoutSwitchStatus, resolveWorkoutBeforeProgramSwitch,
-  activeWorkoutTimerKey,
+  activeWorkoutTimerKey, getActiveWorkoutGuard, flushActiveWorkoutForRestart,
   restoreWorkoutFocusAfterRestDismiss,
 } from './workout.js';
 
@@ -2678,7 +2678,7 @@ document.addEventListener('library:return', () => {
 const getState = () => appState;
 const getSelectedDay = () => selectedDay;
 const getDays = () => DEFAULT_DAYS;
-const saveState = (suppress) => saveStateToLocalStorage(suppress);
+const saveState = (suppress, options) => saveStateToLocalStorage(suppress, options);
 
 initEngine(getState, getDays);
 initHome(getState, getSelectedDay, getDays);
@@ -3137,6 +3137,8 @@ async function bootstrapApp() {
     }
     checkActiveTimerOnLoad(activeWorkoutTimerKey());
     window._hybridGetProgram = () => getProgramById(appState.activeProgramId);
+    window._hybridGetWorkoutLifecycle = () => getActiveWorkoutGuard();
+    window._hybridFlushWorkoutForRestart = () => flushActiveWorkoutForRestart({ skipCommit: _datedWorkoutPreview });
     applySettingsOnBoot(appState);
     // A rest that was running when the page unloaded resumes from its absolute
     // end time — backgrounding or a reload must not silently end the countdown.

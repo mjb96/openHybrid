@@ -786,7 +786,7 @@ export function setPersistenceSuspended(suspended) {
 // The one place that actually serialises + writes local state. Cancels any
 // pending debounce (it just wrote the latest), recomputes memoized load metrics,
 // and — in dev — warns when a single write blows the frame budget.
-function writeLocalNow({ requireLocal = false } = {}) {
+function writeLocalNow({ requireLocal = false, notifyFailure = true } = {}) {
   if (_persistenceSuspended) return false;
   if (!requireLocal) cancelPendingLocalSave();
   // Do not turn boot's empty defaults into a "returning" local profile while
@@ -819,7 +819,7 @@ function writeLocalNow({ requireLocal = false } = {}) {
   const mirrorWrite = mirrorOn ? writeMirror(json) : Promise.resolve({ status: 'unavailable' });
   void mirrorWrite.then((result) => {
     if (saved) { _storageFailureNotified = false; return; }
-    _notifyStorageFailure(!!result && result.status === 'saved');
+    if (notifyFailure) _notifyStorageFailure(!!result && result.status === 'saved');
   });
   if (_persistDebug) {
     const dt = _now() - t0;
@@ -839,9 +839,15 @@ export function scheduleLocalSave() {
   }
 }
 
+/** True when a debounced local write has not been serialised yet. */
+export function hasPendingLocalSave() {
+  return _localPending || _localTimer != null;
+}
+
 // Force any pending debounced LOCAL write to happen now (before unload/reads).
 export function flushLocalSave() {
-  if (_localPending || _localTimer) writeLocalNow();
+  if (_localPending || _localTimer) return writeLocalNow();
+  return false;
 }
 
 if (typeof window !== 'undefined') {

@@ -5,7 +5,8 @@
 OpenHybrid uses strict public semantic versions (`MAJOR.MINOR.PATCH` or a
 release candidate `MAJOR.MINOR.PATCH-rc.N`). The initial semantic baseline for
 the V3 Settings redesign, mandatory Sex selection and versioning infrastructure
-is **`0.9.0`**.
+is **`0.9.0`**. The current pre-1.0 development version for the V8 Active
+workout cockpit slice is **`0.10.0`** (a MINOR feature/refinement update).
 
 **OpenHybrid remains in pre-1.0 development** until the current approved
 product roadmap is completed. Bump the public version as follows:
