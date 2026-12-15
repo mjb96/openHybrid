@@ -95,6 +95,7 @@ async function layout() {
           const view = document.querySelector('.view-container.active').getBoundingClientRect();
           return {
             x: rect.x, right: rect.right, bottom: rect.bottom, viewX: view.x, viewWidth: view.width,
+            contentX: document.querySelector('.view-container.active .v7-session-col')?.getBoundingClientRect().x ?? view.x,
             width: window.innerWidth, height: window.innerHeight,
             scrollWidth: document.documentElement.scrollWidth,
             controls: [...bar.querySelectorAll('button')].map((control) => {
@@ -115,7 +116,16 @@ async function layout() {
             && control.left >= control.boxLeft && control.right <= control.boxRight), JSON.stringify(geometry));
           assert(geometry.scrollWidth <= geometry.width, mode);
           if (width >= 864) {
-            assert(geometry.right < geometry.viewX && geometry.viewWidth <= 600, mode);
+            // V7 widens Home and Train into the approved 1256px wrapper with
+            // the session lane beside the rail; the other destinations keep the
+            // V2 600px single-column shell unchanged.
+            if (name === 'Home' || name === 'Train') {
+              assert(geometry.viewWidth <= 1256, mode);
+              assert(geometry.right <= geometry.contentX && geometry.right <= geometry.viewX + geometry.viewWidth, JSON.stringify(geometry));
+              assert(geometry.viewWidth <= Math.max(600, geometry.width - geometry.x), mode);
+            } else {
+              assert(geometry.right < geometry.viewX && geometry.viewWidth <= 600, mode);
+            }
           } else assert(Math.abs(geometry.bottom - (geometry.height - inset)) < 2, mode);
         }
         assert.deepEqual(errors, [], mode);

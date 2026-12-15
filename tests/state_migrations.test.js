@@ -297,3 +297,24 @@ test('future schema is never downgraded or overwritten', () => {
   assert.throws(() => migrateState(state), StateMigrationError);
   assert.equal(JSON.stringify(state), originalBytes);
 });
+
+test('current-schema migration validates Home previewDensity and keeps legacy records absent', () => {
+  const valid = {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    settings: { ui: { home: { hidden: ['bodyweight'], previewDensity: 'compact' }, progress: { hidden: [], order: [] } } },
+  };
+  migrateState(valid);
+  assert.equal(valid.settings.ui.home.previewDensity, 'compact');
+  assert.deepEqual(valid.settings.ui.home.hidden, ['bodyweight']);
+
+  const invalid = {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    settings: { ui: { home: { hidden: [], previewDensity: 'extra-large', sibling: true }, progress: { hidden: [], order: ['bodyweight'], sibling: true } } },
+  };
+  migrateState(invalid);
+  assert.deepEqual(invalid.settings.ui, { home: { hidden: [], sibling: true }, progress: { hidden: [], order: ['bodyweight'], sibling: true } });
+
+  const legacy = { schemaVersion: CURRENT_SCHEMA_VERSION, settings: { ui: { home: { hidden: [] }, progress: { hidden: [], order: [] } } } };
+  migrateState(legacy);
+  assert.equal('previewDensity' in legacy.settings.ui.home, false);
+});

@@ -366,8 +366,13 @@ async function openOrigin(originId) {
     return;
   }
   if (originId === 'history/activities' || originId === 'history/detail') {
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await waitForHomeBoot();
+    // Open History from Home through the tabs rather than reloading the page:
+    // a full reload while the active service worker is serving the module
+    // graph intermittently aborts the module fetch batch in headless Chromium
+    // (pre-existing on main, unrelated to app state), which would make this
+    // navigation gate flaky. Dedicated offline/SW checks cover reload.
+    if ((await current()).id.startsWith('history/')) await closeHistoryTo('');
+    await openOrigin('home');
     await clickVisible('#view-home [data-action="open-activities"]');
     await page.waitForSelector('#activitiesScreen[data-view="list"]:visible', { timeout: 4000 });
     if (originId === 'history/detail') {
@@ -716,6 +721,9 @@ try {
   console.log(`tap map: ${coverage.length}/${visited.size} origins reached · ${counts.probed} probed · ${counts.declared} declared · ${defects.length} defects`);
   for (const defect of defects.slice(0, 25)) {
     console.log(`  ${defect.code}  ${defect.destination}  ${defect.action}  "${defect.name}"  → ${defect.landed}`);
+  }
+  for (const failure of results.filter((result) => result.outcome === 'origin-unreachable')) {
+    console.log(`  origin unreachable  ${failure.destination}  landed ${failure.landed} — ${failure.note}`);
   }
   if (consoleErrors.length) console.log(`page errors: ${consoleErrors.slice(0, 3).join(' | ')}`);
 

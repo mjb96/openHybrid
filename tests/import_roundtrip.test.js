@@ -192,3 +192,30 @@ test('a partial failure never leaves a half-written state: merge is pure', () =>
   assert.equal(state.routines.length, 1, 'the valid routine survives');
   assert.ok(report.totals.failed >= 1, 'the broken routine is reported');
 });
+
+test('Home previewDensity survives JSON export and restore, and invalid import values normalize to Standard', () => {
+  const withCompact = exportedState({
+    settings: {
+      ...exportedState().settings,
+      ui: { home: { hidden: ['insight'], previewDensity: 'compact' }, progress: { hidden: ['body'], order: ['pulse'] } },
+    },
+  });
+  const text = JSON.stringify(wrapExport(withCompact, []), null, 2);
+  const { state, migrated } = importFile(text);
+  assert.equal(migrated.settings.ui.home.previewDensity, 'compact');
+  assert.equal(state.settings.ui.home.previewDensity, 'compact');
+  assert.deepEqual(state.settings.ui.home.hidden, ['insight']);
+  // Standard is an explicit choice and also round-trips.
+  const standardText = JSON.stringify(wrapExport(exportedState({
+    settings: { ...exportedState().settings, ui: { home: { hidden: [], previewDensity: 'standard' }, progress: { hidden: [], order: [] } } },
+  }), []));
+  assert.equal(importFile(standardText).state.settings.ui.home.previewDensity, 'standard');
+  // Invalid imported values are dropped by the validated import migration and render Standard.
+  const invalidText = JSON.stringify(wrapExport(exportedState({
+    settings: { ...exportedState().settings, ui: { home: { hidden: [], previewDensity: 'giant' }, progress: { hidden: [], order: [] } } },
+  }), []));
+  const invalid = importFile(invalidText);
+  assert.equal('previewDensity' in invalid.state.settings.ui.home, false);
+  // A restored/imported file with no valid choice renders Standard.
+  assert.equal(importFile(JSON.stringify(wrapExport(exportedState(), []))).state.settings.ui?.home?.previewDensity ?? 'standard', 'standard');
+});

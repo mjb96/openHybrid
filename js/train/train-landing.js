@@ -20,6 +20,7 @@
 
 import { buildTodayCardModel } from '../home/today-card.js';
 import { buildHomeWeekStrip } from '../home/week-strip.js';
+import { buildWeekPanel } from '../home/week-panel.js';
 import { buildActivityHistory } from '../activities/model.js';
 import { moduleEnabled } from '../modules.js';
 import { localDayKey, startOfProgramWeek, todayProgramDay } from '../dates.js';
@@ -73,13 +74,14 @@ export function recentActivities(state, limit = 3) {
  * @param {{
  *   state: any, program?: any, model?: any, briefing?: any,
  *   now?: Date, tz?: string, offline?: boolean, recentLimit?: number,
- *   days?: string[],
+ *   days?: string[], weekOffset?: number, selectedDate?: string|null,
+ *   programLookup?: (id: string) => any,
  * }} options
  */
 export function buildTrainLanding(options) {
   const { state, program = null, model = null, briefing = null,
     now = new Date(), tz = undefined, offline = false, recentLimit = 3,
-    days = DAY_KEYS } = options || {};
+    days = DAY_KEYS, weekOffset = 0, selectedDate = null, programLookup = undefined } = options || {};
 
   const todayISO = localDayKey(now, tz);
   // A moved workout owns today's date; a plan moved away leaves today at rest.
@@ -88,8 +90,35 @@ export function buildTrainLanding(options) {
   const scheduledToday = scheduledDayForDate(state, program, todayISO);
   const todayDay = scheduledToday?.day || null;
   const noSession = !scheduledToday && !!weekStart && isMovedAway(state, weekday, weekStart);
-  const today = buildTodayCardModel({ state, program, model, briefing, now, offline, tz, todayDay, noSession });
   const week = buildHomeWeekStrip({ state, program, days, today: todayISO });
+  const today = buildTodayCardModel({
+    state, program, model, briefing, now, offline, tz, todayDay, noSession,
+    nextPlanned: week.nextPlanned,
+  });
+  // Train enables Choose a workout without an active plan; Home keeps
+  // Choose a plan (the plan setup surface) beside its quiet Empty workout.
+  if (today.state === 'no_plan') {
+    today.primary = { action: 'open-program-workout-picker', label: 'Choose a workout' };
+    today.secondary = null;
+    today.description = '';
+  }
+  const suppressNext = today.state === 'rest'
+    && (today.nextPlanned?.date
+      ? !!week.nextPlanned
+        && today.nextPlanned.date === week.nextPlanned.date
+        && String(today.nextPlanned.title || '') === String(week.nextPlanned.title || '')
+      : !week.nextPlanned);
+  const weekPanel = buildWeekPanel({
+    state, program, today: todayISO,
+    offset: weekOffset,
+    selectedDate,
+    surface: 'train',
+    programLookup: programLookup || undefined,
+    suppressNext,
+    strip: week,
+    weightUnit: state?.settings?.weightUnit,
+    distanceUnit: state?.settings?.distanceUnit,
+  });
   const recent = recentActivities(state, recentLimit)
     .filter((row) => !['run', 'walk', 'ride'].includes(row.kind) || moduleEnabled(state, 'running'));
   const quickStart = QUICK_START_ACTIONS.filter((item) =>
@@ -105,6 +134,7 @@ export function buildTrainLanding(options) {
   return {
     today,
     week,
+    weekPanel,
     exercises,
     resumable,
     quickStart,

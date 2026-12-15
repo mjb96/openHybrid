@@ -1,8 +1,48 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-14, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-15, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+
+## V7 Home and Train review corrections · 15 December 2026
+
+Design-only [PR #517](https://github.com/mjb96/openHybrid/pull/517) squash-merged
+as `415d782247b4fb8c21a4a4ac04e3398758906167` from the owner's approved head
+`f7fbb136b39c1c3891a2e66b4a67e83b3d01b13d`. Both have tree
+`aa2f1af012c3e6a862e47bf63a624fa728af5e8a`. The fix constrains prototype
+settings to their declared fields and renders bridge labels as DOM text.
+The production allowlist is identical to its parent. Eight live files matched
+both commits, including the index, worker, manifest, Studio styles and the
+Home/Train runtime. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49416563104) ·
+[CodeQL](https://github.com/mjb96/openHybrid/runs/152106214617) ·
+[Main security scan](https://github.com/mjb96/openHybrid/actions/runs/49417640557).
+
+Implementation [PR #518](https://github.com/mjb96/openHybrid/pull/518) is
+held for separate exact-head owner approval. Flash's original implementation
+head was `d2930c9cc82f96611debdd8a0907a6ac2ccad232`.
+[Original required verification](https://github.com/mjb96/openHybrid/actions/runs/49409233622).
+Codex's rebased candidate `d249f5bab8f1c68b45313b2d32c7a887d47a3fd2` passed
+exact-head Required verification, CodeQL and the Workers preview.
+
+| Review item | Change and evidence |
+| --- | --- |
+| Studio fidelity and reflow | Home and Train share the flat padded session grouping. The plan context sits in the session, and the disclosure has one chevron. At 320/390 and 200% the ordinary title breaks between words and targets stack on the left. [Staged runtime captures](docs/screenshots/v7-home-train/implementation/README.md). |
+| Dated week inspection | Explicit Today inspection opens the recap. Date-filtered History preserves the exact strength, run and walk records and returns to the selected date and trigger. An activity marker includes off-schedule work. Planned adherence retains its modality and Finish rules and credits the matching scheduled slot. Past unlogged slots remain observational. |
+| Preview choice | Standard remains implicit until chosen explicitly. Failed density changes and Reset roll back the exact UI object and keep failed candidates out of the Android mirror. Merge fills only a missing choice. Replace and previous-backup restore use the existing validated import path. |
+| Navigation and offline coverage | History origins use the real Home → History → list/detail routes without reloading between origins. The 48-origin gate and the installed-worker, offline reload and update assertions remain separate. The optional full crawl flagged the Progress exercise Back action's expected destination on both the original and corrected heads. |
+
+The 15 December takeover review corrected three edge defects without changing
+the approved design: Customize Home's preview label/control stacks and remains
+readable at 320/390 with 200% text; a rest day with no readiness row hides the
+empty Recovery & wellness group while keeping Check-in primary; and a rest day
+with no remaining planned session suppresses the duplicate week-end
+next-session line on Home and Train. Regression assertions cover all three.
+`npm run verify` and the full local `npm run preflight` passed on this final
+tree; exact-head GitHub verification is recorded on the PR.
+
+The change uses the existing schema and storage for training records and
+preferences. Physical Android and owner-installed PWA checks are outstanding.
+The owner reviews and approves the implementation separately.
 
 ## V2 Studio shell and exact return — delivered 14 December 2026
 

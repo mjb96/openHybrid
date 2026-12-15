@@ -84,7 +84,12 @@ try {
   await page.goto(base, { waitUntil: 'networkidle' });
   await page.click('.bottom-nav [data-target="workout"]');
   await page.waitForSelector('#view-workout.active');
-  await page.click('#trainLanding .tl-today__primary, [data-action="open-train-cockpit"]');
+  await page.waitForSelector('#trainLanding .tl-today__secondary');
+  await page.click('#trainLanding .tl-today__secondary');
+  await page.waitForSelector('#programWorkoutPicker.active');
+  const pick = page.locator('#programWorkoutPicker [data-action="select-program-workout"]');
+  if (await pick.count()) await pick.first().click();
+  else await page.click('#programWorkoutPicker [data-action="start-empty-workout"]');
   await page.waitForSelector('#trainCockpit:not([hidden])');
   const before = await page.evaluate(() => ({
     cockpit: !document.getElementById('trainCockpit')?.hidden,

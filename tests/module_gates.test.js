@@ -54,3 +54,33 @@ test('Train previews the day exercises through the same liftTarget', () => {
   assert.ok(String(landing.exercises[0].reps).length > 0);
   assert.equal(landing.week.days.length, 7);
 });
+
+test('Train suppresses the week next-session line when the rest card already states it', () => {
+  const mondayRest = {
+    ...program,
+    days: { ...program.days, mon: { title: 'Rest day', lifts: [], runs: 'Rest' } },
+  };
+  const mondayState = {
+    ...state(), weeks: { '1': { dates: {}, lifts: {}, runs: {}, runSessions: {} } },
+  };
+  const withNext = buildTrainLanding({
+    state: mondayState, program: mondayRest,
+    now: new Date('2026-11-16T09:00:00+10:00'), tz: 'Australia/Sydney',
+  });
+  assert.equal(withNext.today.state, 'rest');
+  assert.equal(withNext.today.nextPlanned?.date, '2026-11-17');
+  assert.equal(withNext.weekPanel.showNext, false);
+
+  const sundayRest = {
+    ...program,
+    days: { ...program.days, sun: { title: 'Rest day', lifts: [], runs: 'Rest' } },
+  };
+  const atWeekEnd = buildTrainLanding({
+    state: mondayState, program: sundayRest,
+    now: new Date('2026-11-22T09:00:00+10:00'), tz: 'Australia/Sydney',
+  });
+  assert.equal(atWeekEnd.today.state, 'rest');
+  assert.equal(atWeekEnd.today.nextPlanned, null);
+  assert.equal(atWeekEnd.today.meta, 'No more planned sessions this week');
+  assert.equal(atWeekEnd.weekPanel.showNext, false);
+});

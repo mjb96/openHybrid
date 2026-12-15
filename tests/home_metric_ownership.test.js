@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pickTopInsight } from '../js/home/dashboard-model.js';
-import { buildTodayCardModel, todayCardHTML } from '../js/home/today-card.js';
+import { buildTodayCardModel, readinessRowHTML, todayCardHTML } from '../js/home/today-card.js';
 
 const model = (overrides = {}) => ({
   rec: { badge: 'Productive', headline: 'On track' },
@@ -87,9 +87,10 @@ test('the Today card remains the one readiness surface, with the score in its ow
     now: new Date('2026-08-03T09:00:00+10:00'),
     tz: 'Australia/Sydney',
   });
-  // The figure has one owner: the readiness row. Guidance is advice only, so a
-  // collapsed card can never hide the score behind the chevron.
+  // The figure has one owner: the Recovery & wellness readiness row. Guidance
+  // is advice only and never repeats the score.
   assert.equal(card.readiness.score, 78);
   assert.doesNotMatch(card.guidance, /readiness|\b78\b/i);
-  assert.match(todayCardHTML(card, { expanded: false }), /today-card__readiness/);
+  assert.match(readinessRowHTML(card), /today-card__readiness/);
+  assert.doesNotMatch(todayCardHTML(card, { expanded: false }), /today-card__readiness/);
 });

@@ -31,6 +31,7 @@
 // whether to commit it.
 // =============================================================================
 import { isValidRoutine, isValidRoutineFolder } from './import-validate.js';
+import { isHomePreviewDensity, normalizeHomePreviewPreference, setHomePreviewDensity } from '../ui/customize.js';
 import { isValidWorkingSet } from '../set-utils.js';
 import { resolveExercise, sanitizeExerciseName } from '../exercises/catalog.js';
 
@@ -660,6 +661,15 @@ export function mergeStates(current, imported) {
         ? mergeById(currentSettings[key], imported.settings[key], { kind: key, counts: counts.preferences, dropped })
         : mergePreferenceMap(currentSettings[key], imported.settings[key], counts.preferences);
       /** @type {any} */ (state.settings)[key] = merged;
+    }
+
+    // The UI object keeps its existing merge rule. A valid explicit density
+    // is the one nested choice that can fill an unset local value.
+    if (state.settings.ui) state.settings.ui = normalizeHomePreviewPreference(state.settings.ui);
+    const importedDensity = imported.settings.ui?.home?.previewDensity;
+    if (!isHomePreviewDensity(state.settings.ui?.home?.previewDensity) && isHomePreviewDensity(importedDensity)) {
+      setHomePreviewDensity(state.settings, importedDensity);
+      counts.settings.updated += 1;
     }
   }
   state.prGoals = mergePreferenceMap(current?.prGoals, imported?.prGoals, counts.preferences);

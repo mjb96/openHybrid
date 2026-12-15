@@ -102,16 +102,18 @@ async function newPage(browser, { width = 390, height = 844, theme = 'dark', zoo
 async function enterCockpit(page) {
   await page.click('.nav-item[data-target="workout"]');
   await page.waitForSelector('#trainLanding .tl-today');
-  const primary = page.locator('#trainLanding .tl-today__primary');
-  if (await primary.count()) {
-    await primary.first().click();
+  // V7 makes a ready strength Start one tap into the running cockpit. These
+  // checks need the unstarted preview with its day selector, so use the
+  // existing Choose another workout picker.
+  const secondary = page.locator('#trainLanding .tl-today__secondary');
+  if (await secondary.count()) {
+    await secondary.first().click();
+    await page.waitForSelector('#programWorkoutPicker.active');
+    const mon = page.locator('#programWorkoutPicker [data-action="select-program-workout"][data-day="mon"]');
+    if (await mon.count()) await mon.first().click();
+    else await page.locator('#programWorkoutPicker [data-action="select-program-workout"]').first().click();
   } else {
-    const secondary = page.locator('#trainLanding .tl-today__secondary');
-    if (await secondary.count()) {
-      await secondary.first().click();
-      await page.waitForSelector('#programWorkoutPicker.active');
-      await page.locator('#programWorkoutPicker [data-action="select-program-workout"][data-day="mon"]').first().click();
-    }
+    await page.locator('#trainLanding .tl-today__primary').first().click();
   }
   await page.waitForSelector('#trainCockpit:not([hidden])');
   await page.waitForSelector('#cockpitExercisesContainer .cockpit-exercise');

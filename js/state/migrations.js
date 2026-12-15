@@ -21,7 +21,7 @@
 import { isInternalLiftId, UNKNOWN_LIFT_NAME } from './lift-id.js';
 import { startOfProgramWeek } from '../dates.js';
 import { convertStoredWeights } from '../metrics/weight-unit.js';
-import { normalizeUi } from '../ui/customize.js';
+import { normalizeHomePreviewPreference, normalizeUi } from '../ui/customize.js';
 import { reportHandledError } from '../monitoring/report-error.js';
 import { hasRunData, migrateLegacyRunSessions } from './run-sessions.js';
 
@@ -654,6 +654,11 @@ export function migrateState(state, options = {}) {
       });
       throw migrationError;
     }
+  }
+  // Current backups can already carry a density. Validate this one optional
+  // field without re-normalizing sibling preferences or writing to storage.
+  if (state.settings?.ui) {
+    state.settings.ui = normalizeHomePreviewPreference(state.settings.ui);
   }
   return state;
 }

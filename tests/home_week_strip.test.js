@@ -114,7 +114,7 @@ test('a rest-only week reports no plan percentage', () => {
   assert.equal(strip.pct, null);
 });
 
-test('an imported/archived session on today’s date counts as done', () => {
+test('an independent imported session marks activity on its date without programme credit', () => {
   const imported = {
     currentWeek: '1',
     settings: { weekStartDay: 'mon' },
@@ -130,7 +130,9 @@ test('an imported/archived session on today’s date counts as done', () => {
   };
   const strip = buildHomeWeekStrip({ state: imported, program, days, today: '2026-11-19' });
   const mon = strip.days.find((day) => day.day === 'mon');
-  assert.equal(mon.status, 'done');
+  assert.equal(mon.hasActivity, true);
+  assert.equal(mon.logged, false);
+  assert.equal(strip.loggedCount, 0);
   assert.equal(mon.date, '2026-11-16');
   assert.equal(strip.weekStart, '2026-11-16');
   assert.equal(strip.range, '16 Nov – 22 Nov');

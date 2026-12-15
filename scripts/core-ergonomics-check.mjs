@@ -158,15 +158,25 @@ try {
 
     await page.click('.bottom-nav [data-target="workout"]');
     await page.waitForSelector('#view-workout.active');
-    // Train opens on its landing; this check is about COCKPIT ergonomics, so
-    // enter the cockpit deterministically via the landing's Workout quick start
-    // (present regardless of whether today is a training or rest day).
-    if (await page.locator('#trainLanding [data-action="select-program-workout"][data-day="thu"]').count()) {
-      await page.click('#trainLanding [data-action="select-program-workout"][data-day="thu"]');
-      await page.waitForTimeout(400);
-    }
-    if (!(await page.locator('#trainCockpit:not([hidden])').count())) {
-      await page.click('#trainLanding .tl-today__primary');
+    // Train opens on its landing; enter the cockpit deterministically through
+    // the programme picker (the primary may be a check-in on a rest day).
+    const secondary = page.locator('#trainLanding .tl-today__secondary');
+    if (await secondary.count()) {
+      await secondary.first().click();
+      await page.waitForSelector('#programWorkoutPicker.active');
+      const choice = page.locator('#programWorkoutPicker [data-action="select-program-workout"][data-day="thu"]');
+      if (await choice.count()) await choice.first().click();
+      else await page.locator('#programWorkoutPicker [data-action="select-program-workout"]').first().click();
+    } else {
+      const cell = page.locator('#trainLanding .tl-week__day[data-day="thu"]:not([disabled])');
+      if (await cell.count()) {
+        await cell.first().click();
+        const open = page.locator('#trainLanding [data-action="select-program-workout"][data-day="thu"]');
+        if (await open.count()) await open.first().click();
+        else await page.click('#trainLanding .tl-today__primary');
+      } else {
+        await page.click('#trainLanding .tl-today__primary');
+      }
     }
     await page.waitForSelector('#trainCockpit:not([hidden])');
     const trainCurrent = await page.$$eval('.bottom-nav [aria-current="page"]', (items) => items.map((item) => item.textContent.trim()));
@@ -259,12 +269,25 @@ try {
   // The Train landing is itself a primary surface at 200% text, so assert it
   // BEFORE stepping into the cockpit — it is where the tab now opens.
   await inspect(page, 'train landing 360px @200% text', ['#trainLanding .tl-today__primary', '#trainLanding .tl-quick__item', '#trainLanding .tl-section__more']);
-  if (await page.locator('#trainLanding [data-action="select-program-workout"][data-day="thu"]').count()) {
-    await page.click('#trainLanding [data-action="select-program-workout"][data-day="thu"]');
-    await page.waitForTimeout(400);
-  }
-  if (!(await page.locator('#trainCockpit:not([hidden])').count())) {
-    await page.click('#trainLanding .tl-today__primary');
+  {
+    const secondary = page.locator('#trainLanding .tl-today__secondary');
+    if (await secondary.count()) {
+      await secondary.first().click();
+      await page.waitForSelector('#programWorkoutPicker.active');
+      const choice = page.locator('#programWorkoutPicker [data-action="select-program-workout"][data-day="thu"]');
+      if (await choice.count()) await choice.first().click();
+      else await page.locator('#programWorkoutPicker [data-action="select-program-workout"]').first().click();
+    } else {
+      const cell = page.locator('#trainLanding .tl-week__day[data-day="thu"]:not([disabled])');
+      if (await cell.count()) {
+        await cell.first().click();
+        const open = page.locator('#trainLanding [data-action="select-program-workout"][data-day="thu"]');
+        if (await open.count()) await open.first().click();
+        else await page.click('#trainLanding .tl-today__primary');
+      } else {
+        await page.click('#trainLanding .tl-today__primary');
+      }
+    }
   }
   await page.waitForSelector('#trainCockpit:not([hidden])');
   await inspect(page, 'workout 360px @200% text', ['#view-workout .day-pill', '#view-workout #startWorkoutBtn', '#view-workout .set-num-lbl', '#view-workout .gym-check-wrap']);

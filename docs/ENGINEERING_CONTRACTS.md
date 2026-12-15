@@ -652,122 +652,140 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   Equipment switches, adds, renames and deletes profiles (the last cannot be
   deleted). v6→v7 seeds the optional inventory shape; v5→v6 seeded the first
   profile from the legacy kit.
-- Home quick actions: exactly three — **Empty workout · Weight · History**.
-  Run lives in Train's Quick start (the surface that owns starting an activity),
-  and the module switches hide its Run/Walk offers. HM5's "log a past session"
-  waits for G3; do not add a fourth tile.
-- Per-side reps (G2): a unilateral lift's row states the split of the logged
-  TOTAL (`perSideRepsLabel`: 8 → 4 per side, odd 9 → 4.5 per side honestly). The
-  stored `r`, history and 1RM keep the total — display only, no schema change,
-  and the plan's prescription is never re-interpreted.
-- Home decision surface: `index.html` renders ONE week surface
-  (`#homeWeekStrip`) led by the pinned Today decision (`#homeTodayCard`, rendered
-  by `js/home/today-card.js`), then the optional seven-day rail
-  (`js/home/week-strip.js` → `#homeWeekDays`, `data-home-card="weekStrip"`).
-  The Studio header pairs the wordmark and full calendar date with quiet
-  program context. A fresh `ready` day collapses the optional Today detail
-  but KEEPS the 48px `#homePrimaryCta` above the preview and calendar; tapping today's date cell or the heading
-  expands the full workout and guidance; longer workouts also get an explicit
-  44px “Show all N exercises” control. `isTodayCardCollapsible` keeps in-progress/
-  completed/rest/no-plan/unresolved states fully open. Browsing a different
-  date or past week moves the same rail before that recap, in DOM/focus order.
-  A fresh strength Start uses `startHomeWorkout` in `app.js` to open the correct
-  day, mark it in progress on the real date without completing a set, and call
-  `beginActiveWorkoutSession` (one tap, the existing clock). Resume preserves
-  that date and clock; a run-only day opens its own panel without starting the
-  strength clock. An earlier dated slot is opened for inspection, not restamped.
-  Train's shared Today presenter retains the pre-session cockpit and day/setup
-  controls; an active session keeps workout-wide Settings beside the exercise rail.
-  States stay honest: a no-history athlete gets a `First session` state, the
-  offline note sits in the visible head, and a one-signal readiness read says
-  `Limited signal`. **Readiness has its own visible row** below the primary action
-  (`card.readiness`, a 44px button): score + confidence-aware status, the one
-  limiting signal when two or more signals contributed, and the signal list in
-  the expanded detail. It links to `recovery-score` only while the Recovery
-  module is on; with the module off it still states the day's read. Guidance is
-  advice only and never repeats the number, so the figure has one owner (HM7) —
-  the collapsed card used to hide the score inside the detail block. The ready
-  card renders ONE ordered list of all planned lifts with the same target and
-  last-time numbers the cockpit resolves through `workout/session-preview.js`
-  (shared with Train). The collapsed list shows the first three numbered rows;
-  opening the full workout reveals every row and available last-time result,
-  and the heading, list disclosure and today cell share one expansion state.
-  The meta ends with the exact size
-  (`6 lifts · 18 sets`, summed from the same `liftTarget`; lifts only, never an
-  invented duration). The rail prints **Next up: <date> · <title>**
-  (`strip.nextPlanned`, the first planned date AFTER today) or an honest "no
-  more planned sessions" line; a past week shows none. The weekly count leads
-  with finished; the logged count is also shown when the two differ. Hiding "This week" in
-  Customize hides only the rail, never Today. Completed days add the session
-  summary and anatomical heat map (`js/home/session-summary.js` /
-  `js/home/body-heatmap.js`: the static path geometry is Apache-2.0 Body
-  Muscles, vendored with its notice). Attribution lives in `NOTICE.md` and
-  Settings → About → Licences; the heat map carries no per-card credit line),
-  and the rail pages back through four
-  previous weeks as a recap (`js/home/week-view.js`), never a Start action.
-  A date cell NEVER navigates: today shows the Today decision/summary; a
-  completed date selects in place and renders `dayRecapHTML` (stats, heat map,
-  muscles) with Back to week/today. Only the explicit "Open full activity"
-  opens History. A planned (unlogged) date renders `plannedDayHTML` and can be
-  **moved** to a free date in the same calendar week (`js/schedule/week.js`
-  with `state.weekSchedule`): the rail, Today card, Train landing and cockpit
-  resolve which program day owns a date, the old weekday reads rest, logged
-  dates are never rewritten, and the shared undo bar restores the override.
-  A move is a CURRENT-week action only (a past selection is rejected), and
-  `movableDay` reads the week that owns the planned date, not
-  `state.currentWeek`. `buildDayRecap`/`summariseSlots` resolve the stored
-  program-day title. The card deliberately omits the state pill, score row and
-  evidence drawer. Quick actions precede the optional hybrid section
-  (`#homeHybridSection`, `js/home/hybrid-dashboard.js`): Strength and Endurance
-  week cards, then a Training balance card with a 5-week split trend. An
-  unlogged week has no comparison badge or fabricated percentage split.
-  The balance and endurance cards carry `data-hybrid` (hidden by the Hybrid
-  training switch) and the endurance card also carries `data-module="running"`;
-  the strength card is never removed by either, so strength-only mode keeps it.
-  A **true first run** (no dated training, no stored training of any kind, no
-  weigh-in, no saved Home customization) hides the hybrid pair and the
-  bodyweight card behind one `#homeFirstRun` start-here card; any real data
-  restores them. `hasAnyStoredTraining()` (`analytics/logged-days.js`) is the one
-  owner of "has this athlete ever trained", and it is deliberately broader than
-  the date-strict calendar readers. Below that sit the compact
-  bodyweight card (`js/home/bodyweight-card.js` → `#homeBodyweightCard`) with
-  one-tap prefilled logging and the pure `bodyweightCardText` meta: latest value,
-  its age when 7+ days old, the weekly rate, the athlete's own corridor verdict
-  (`rateStatusLabel`, shared with Progress) and the goal. No corridor set means
-  no verdict. Below quick actions and the weekly hybrid summaries, the coach
-  card (`#homeInsightCard`) carries ONE optional advisory
-  line plus two 44px **ask-the-coach** chips (`Train today?`, `How recovered am
-  I?`) answered deterministically into `#coachAnswer` (`brain/coach-qa.js`,
-  `aria-live`). Line precedence: warning → strength stall/deload
-  (`js/home/strength-insight.js`, the stall decision owned by
-  `computeDiagnosticForLift`) → the briefing's streak-at-risk → its memory line →
-  nothing. It never replaces a warning, and the line yields (chips stay) while
-  the overtraining card is up; the whole card hides for a past week or a picked
-  day. `pickTopInsight` returns `null` rather than a platitude when there is no
-  story; only an empty profile gets a prompt. The coach is advisory only — never
-  a figure another card owns (readiness the Today row, weight the bodyweight
-  card, volume/sets the Strength card, plan progress the rail) — and
-  `home_metric_ownership` pins that rule. Optional cards (week strip, training
-  balance, strength this week, endurance this week, bodyweight, coach insight,
-  muscle volume) can be hidden from the Home header's Customize sheet:
-  `js/ui/customize.js` owns the card catalogue and `settings.ui`, and
-  `js/ui/customize-sheet.js` persists/applies it. Today, safety flags, quick
-  actions and navigation stay pinned. The three quick actions are **Check-in ·
-  Empty workout · History**: the daily wellness check-in is the one readiness
-  input the athlete supplies (done state from `readiness.available`, entry
-  hidden by `data-module="recovery"`), and the old Weight tile only duplicated
-  the bodyweight card. Keep `#homePrimaryCta`, `.btn-log`/`#qaCheckin` and
-  `.btn-history-link` in the Home DOM — browser checks measure them. A rest that
-  outlived a tab switch shows a 44px `#homeRestPill` above Today ("Resting 1:12 · Back to
-  workout") from the pure `readRestSnapshot()` (`js/timers.js`), returning directly
-  to the cockpit; it is a
-  presenter over the ONE cockpit timer, never a second clock. On browser/PWA
-  builds only, `#homeBackupNudge` asks for a JSON export when the backup is
-  14+ days stale (or missing after three weeks of use); it is dismissible for 30
-  days (`backupNudgeDismissedAt`, presentation-only root metadata), gated on the
-  native `HybridAutoBackupBridge` so Android is never nagged, and disappears the
-  moment an export succeeds (`app:backup-exported`). Run lives in
-  Train's Quick start (its Run/Walk offers carry the module hooks).
+- Home quiet actions and V7 decision surface: Home and Train share one
+  decision-first session sheet (`js/home/today-card.js`, built from the same
+  `buildTodayCardModel` and `workout/session-preview.js` owners) and one
+  seven-day panel (`js/home/week-panel.js` with `week-strip.js`/`week-view.js`).
+  DOM order is the mobile reading order and the desktop Tab order: header
+  wordmark/actions and local weekday/date with optional first name → safety
+  notice/active fast → session sheet (kicker with relevant icon, name, plan/week/
+  phase/counts meta and Train-only equipment context, primary action, ordered
+  prescription, one disclosure, secondary/Workout options) → This week with its
+  inline dated detail → Recovery & wellness → Coaching → quiet quick actions →
+  optional Home sections. At ≥992 px (and only when both lanes contain their
+  content) `.v7-layout` uses `minmax(0,1fr) minmax(320px,.64fr)` with a 32 px
+  gap inside the 1256 px wrapper and V2's 144 px rail: session + quick actions/
+  summaries left, week + recovery/coaching right. Between 864–991 px and at
+  200% root text it stays one content lane. Session title is 40 px at 390,
+  34 px at ≤365, 52 px at rail widths and 56 px in the split pane; the single
+  filled primary is 51 px (capped at 276 px on desktop) and the whole card uses
+  one `--surface-1` grouping with a 1 px `--divider` border and 14 px radius.
+  - **Exact action identity.** Ready strength on Home or Train is one tap via
+    `start-today-workout` → `startHomeWorkout` (existing durable date/session
+    guards; frozen/foreign slots and run-only days keep the preview path).
+    Active programme work resumes with `select-program-workout`; active or
+    earlier one-off/routine work keeps its title/date/progress and
+    `start-today-workout`. Completed strength uses `open-today-summary` (Review
+    workout); archived/imported work uses `home-open-day-activity` (Review
+    activity). A separate same-date run/walk stays a distinct exact record:
+    the strength title and figures exclude it and a quiet `View the separate
+    run` link opens the exact activity (or the same-date list when ambiguous).
+    Rest/moved days show the real next planned session once, offer Log/Review
+    wellness check-in when Recovery is on (otherwise Choose a workout) and
+    invent no work; the week next-date line is suppressed when the same fact
+    is on the rest card, including when no planned session remains. Run-only keeps `Open run session` without starting
+    GPS/strength tracking and falls back to the honest no-strength state when
+    Running is off. No plan keeps Home's Choose a plan + quiet Empty workout
+    and Train's Choose a workout picker routes.
+  - **Prescription and density.** One ordered DOM list holds every prescribed
+    exercise in plan order; `Show all N exercises` / `Show fewer exercises` is
+    the single `aria-expanded`/`aria-controls` disclosure (present only while
+    rows are hidden; no clickable title/cell override), keeps focus on collapse
+    and reveals itself if it would leave the viewport. `Standard` starts at
+    three rows on Home, `Compact` at two; Train always starts at three. Targets
+    come from `liftTarget`/`session-preview` (sets × reps ranges, holds/carries,
+    per-side text, authored starting `Plan load {value} {unit}` only when
+    present; an empty target renders sets or authored text, never `0 ×`). Dated
+    `Last logged … · date` evidence appears only in the expanded Home list or
+    on Train's visible rows, never as today's target or for a first-ever
+    baseline; TI1's suggestion/Use action stays in the cockpit. Prescription
+    expansion is presentation-only per current dated session and resets on a
+    new day/fresh launch (re-expansion after reload works from the DOM list).
+  - **Week panel.** Same panel on Home and Train with the athlete's week-start
+    preference, local dates, date/title/exact-state accessible names, accent
+    today disc + `aria-current="date"` and independent selection
+    (`aria-pressed`/`--surface-2`). Marks: check finished, filled pip
+    logged/incomplete, outlined pip planned, dashed ring missed, dash rest.
+    Selecting a date never starts, replaces or commits a workout: Today's
+    session stays stable and the dated evidence renders inline (recap with
+    strength/run separation, muscle map/text alternative and Open full
+    activity; planned-day preview with contextual Move to… on Home only, or
+    Train's explicit Open scheduled session on an eligible current or future
+    date). Selecting Today can show the full recap. Same-day records retain
+    exact row identities in date-filtered History. A planned session earns
+    credit only for work matching its slot, activation when known, and
+    modality. Independent records and other work still mark the date as logged.
+    An untouched dated preview and its Back transition leave training storage
+    alone. The four previous weeks show the historical summary, exact History
+    and observational absence.
+    Move is a current-week action only; Undo restores the exact schedule and
+    plan/activity identities, and focus/scroll/selected date return after
+    History and docking sheets. At 320/200% only the week row scrolls locally,
+    today starts in view, and the rest of the page scrolls vertically.
+  - **Workout options and return.** A ready Home session folds Choose another
+    workout and eligible Move this workout… into the existing managed
+    action-menu (`workout-options`). Other states keep the quiet Choose another
+    workout; Train renders it directly below the session sheet. Modals/sheets
+    keep V2's managed Back order, and controls restore the invoking surface
+    heading when their exact trigger is unavailable.
+  - **Recovery, wellness, coaching and safety.** Readiness is the
+    confidence-first row inside Recovery & wellness (`Limited signal`/etc.
+    before the score; links to `recovery-score` only while Recovery is on; a
+    high score with limited confidence never implies clearance or blocks
+    Start). The daily check-in (`#qaCheckin`) is the group row; on a rest day
+    where it is the primary action the duplicate row is hidden, and a group
+    with neither readiness nor a visible check-in row is hidden instead of
+    leaving an empty heading; module-off hides the entry point. Coaching keeps
+    one evidence-backed line (`#homeInsightLine`)
+    with the existing TI2 precedence/duplicate-route suppression and the two
+    non-blocking ask-the-coach chips (`#coachAnswer` aria-live), hidden for a
+    past week or selected date other than Today. Safety warnings stay adjacent to the session with
+    their existing evidence/dismiss and never block valid Start/Resume. A live
+    rest (`#homeRestPill`, read from the ONE cockpit timer) is the single cue
+    beside Resume, retains its accessible timer status and adds no second
+    Resume action. The quiet quick actions are **Empty workout · History**.
+    A live fast shows its existing status pill. Hiding optional cards,
+    This week or Coaching never hides the workout, a warning or pinned actions.
+  - **Preview preference (V7).** `settings.ui.home.previewDensity` is the only
+    new optional field, inside the existing Home/UI preference owner
+    (`normalizeUi` in `js/ui/customize.js`), accepting only `standard` or
+    `compact`; absent/invalid resolves to Standard and stays absent for legacy/
+    default records until explicitly chosen. Customize Home places a labelled
+    `Home preview` choice (`Standard · 3 exercises`, `Compact · 2 exercises`)
+    above the card switches, stacks its label and control at narrow widths and
+    200% text without clipped option text, saves through the existing local
+    adapter on selection, keeps the selected control/focus while Home
+    re-renders behind it, and surfaces a failed save (`Couldn’t save Home preview.` + toast) while
+    reverting to the prior saved choice. Reset to default restores Standard and
+    clears the field. Startup and import validate just the optional density
+    on the current schema, preserving sibling preferences byte-for-byte.
+    A failed local write restores the prior UI object and leaves the Android
+    mirror on the previously committed state. Merge preserves an explicit local
+    choice and fills an unset density from a valid imported one. Replace and
+    Restore previous import backup recover the saved choice through the
+    existing backup flow.
+  - Preserved Home surfaces: the optional seven-day rail can be hidden in
+    Customize (never Today); the hybrid pair (Strength + Endurance week cards,
+    Training balance with `data-hybrid`/Running gates), bodyweight card, coach
+    insight, and muscle volume stay hidden/visible per the existing catalogue
+    and module gates. A true first run (`showHomeFirstRun`: no training, no
+    weigh-in, no saved customization) hides the hybrid pair/bodyweight behind
+    `#homeFirstRun`; real data restores them. The bodyweight card keeps its
+    prefilled one-tap logging and corridor verdict. Completed strength adds
+    `sessionSummaryHTML` and the anatomical heat map (Apache-2.0 Body Muscles,
+    attributed in `NOTICE.md`/Settings → About); summaries exclude a separate
+    run. The browser/PWA backup nudge remains gated on the native
+    `HybridAutoBackupBridge`, dismissible for 30 days and cleared on export.
+- Train landing: `js/train/train-landing.js` + `view-train-landing.js` reuse the
+  V7 session-sheet and week-panel renderers, session preview and Today model.
+  Order: title + local date → session sheet with equipment-profile context →
+  Choose another workout directly below → This week and selected scheduled
+  date (explicit Open scheduled session; selecting a date never starts/replaces
+  it) → Run/Walk/Fast quick starts only when their modules are on → Exercise
+  library → existing recent activities (existing limit, each row opened by its
+  exact activity ID) and History. At wide widths the week/quick starts sit in
+  the right column. Start opens the cockpit directly for an eligible ready
+  strength session; an active session is Resume. No Workout quick start.
 - Body map ownership (PG12): `js/home/session-muscles.js` is the ONE muscle-credit
   reducer. It counts completed WORKING sets only — `isValidWorkingSet` excludes
   warm-ups and invalid completed rows (0 reps, a blank hold) — so the map, the

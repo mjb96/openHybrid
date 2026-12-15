@@ -1,5 +1,5 @@
 // Home Today-card browser contract:
-// - the header leads with the calendar day, one week chip, and one-way Start
+// - the header leads with the calendar day, one session context, and one-way Start
 //   (no duplicate Workout quick action);
 // - one primary action in the first decision surface;
 // - calendar-day routing, including resume/review/rest/no-plan states;
@@ -315,14 +315,13 @@ try {
         const secondary = document.querySelector('.today-card__secondary');
         const cardRect = card?.getBoundingClientRect();
         const meta = document.querySelector('.home-header-meta');
-        const chip = document.getElementById('homePhaseLabelTag');
-        const chipRect = chip?.getBoundingClientRect();
         const metaRect = meta?.getBoundingClientRect();
         const insight = document.getElementById('homeInsightCard');
         const todayMount = document.getElementById('homeTodayCard');
         return {
           state: card?.getAttribute('data-today-state'),
-          insideWeek: !!card?.closest('#homeWeekStrip'),
+          inSessionCol: !!card?.closest('.v7-session-col'),
+          weekSeparate: !!document.getElementById('homeWeekStrip') && !card?.closest('#homeWeekStrip'),
           collapsed: !!card?.classList.contains('is-collapsed'),
           primaryCount: card?.querySelectorAll('.today-card__primary').length || 0,
           previewRows: card?.querySelectorAll('.today-card__preview-row').length || 0,
@@ -332,15 +331,15 @@ try {
           primaryBeforePreview: primary?.getBoundingClientRect().bottom <= card?.querySelector('.today-card__preview--workout')?.getBoundingClientRect().top,
           cardWithinViewport: !!cardRect && cardRect.left >= 0 && cardRect.right <= innerWidth && cardRect.bottom <= innerHeight,
           headline: document.getElementById('homeWeekBlockIndicator')?.textContent?.trim() || '',
-          headerFits: !!chipRect && !!metaRect && chipRect.left >= 0
-            && chipRect.right <= metaRect.right + 0.5 && metaRect.right <= innerWidth,
+          headerFits: !!metaRect && metaRect.left >= 0 && metaRect.right <= innerWidth,
           primaryHeight: primary?.getBoundingClientRect().height || 0,
           primaryBeforeRail: primary?.getBoundingClientRect().bottom <= document.getElementById('homeWeekDays').getBoundingClientRect().top,
           actionsBeforeMetrics: document.getElementById('homeQuickActions').compareDocumentPosition(document.getElementById('homeHybridSection')) & Node.DOCUMENT_POSITION_FOLLOWING,
           secondaryHeight: secondary?.getBoundingClientRect().height || 0,
           inFocusCards: document.querySelectorAll('#strengthBarChart, #runBarChart, #homeInFocus').length,
           glanceGrids: document.querySelectorAll('#glanceGrid').length,
-          insightAfterQuickActions: !!(insight && document.getElementById('homeQuickActions')?.compareDocumentPosition(insight) & Node.DOCUMENT_POSITION_FOLLOWING),
+          insightBeforeQuickActions: !!(insight && (insight.compareDocumentPosition(document.getElementById('homeQuickActions')) & Node.DOCUMENT_POSITION_FOLLOWING)),
+          insightAfterRecovery: !!(insight && (document.getElementById('homeRecovery')?.compareDocumentPosition(insight) & Node.DOCUMENT_POSITION_FOLLOWING)),
           insightAfterToday: !!(insight && todayMount
             && (todayMount.compareDocumentPosition(insight) & Node.DOCUMENT_POSITION_FOLLOWING)),
           insightVisible: !!insight && !insight.hidden,
@@ -355,7 +354,7 @@ try {
             };
           })(),
           readiness: (() => {
-            const row = card?.querySelector('.today-card__readiness');
+            const row = document.querySelector('#homeReadiness .today-card__readiness');
             if (!row) return null;
             const box = row.getBoundingClientRect();
             const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
@@ -385,12 +384,12 @@ try {
       ok(layout.state === 'ready', `${theme} ${width}px renders ready state`);
       ok(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),? \d{1,2} [A-Z][a-z]+$/.test(layout.headline), `${theme} ${width}px headline is the calendar day (got "${layout.headline}")`);
       ok(!/^Week \d/.test(layout.headline), `${theme} ${width}px headline never claims a program week`);
-      ok(layout.headerFits, `${theme} ${width}px keeps the week chip inside the header`);
-      ok(layout.insideWeek, `${theme} ${width}px keeps Today inside the week surface`);
+      ok(layout.headerFits, `${theme} ${width}px keeps the dated header inside the viewport`);
+      ok(layout.inSessionCol && layout.weekSeparate, `${theme} ${width}px renders the session sheet separately from the week panel`);
       ok(layout.primaryBeforeRail, `${theme} ${width}px puts the primary action before the calendar`);
       ok(layout.primaryBeforePreview, `${theme} ${width}px puts the primary action before the quiet exercise rows`);
       ok(layout.actionsBeforeMetrics, `${theme} ${width}px keeps quick actions before secondary metrics`);
-      ok(layout.insightAfterQuickActions && layout.insightAfterToday, `${theme} ${width}px keeps coach advice below the decision and quick actions`);
+      ok(layout.insightBeforeQuickActions && layout.insightAfterRecovery && layout.insightAfterToday, `${theme} ${width}px keeps coaching after the session and recovery, before quiet quick actions`);
       ok(layout.insightVisible && layout.insightHeight >= 44, `${theme} ${width}px renders the coach line at 44px or taller`);
       ok(layout.insightChips.count === 2 && layout.insightChips.insideGroup, `${theme} ${width}px offers both ask-the-coach chips in one named group`);
       ok(layout.insightChips.labels.includes('Train today?') && layout.insightChips.labels.includes('How recovered am I?'), `${theme} ${width}px names the coach questions (${layout.insightChips.labels.join(' · ')})`);
@@ -414,18 +413,30 @@ try {
       ok(layout.primaryCount === 1, `${theme} ${width}px has exactly one Today primary action`);
       ok(layout.primaryHeight >= 48, `${theme} ${width}px Start meets 48px touch target while collapsed`);
       ok(layout.previewRows === 1, `${theme} ${width}px previews today's one lift`);
-      ok(/EZ-Bar Curl/.test(layout.previewText) && /2×8/.test(layout.previewText), `${theme} ${width}px preview shows the lift and target (${layout.previewText})`);
-      ok(layout.compactPreviewVisible && /EZ-Bar Curl 2×8/.test(layout.compactPreview), `${theme} ${width}px keeps a compact preview in the collapsed row (${layout.compactPreview})`);
-      ok(/1 lift · 2 sets/.test(layout.metaText), `${theme} ${width}px states what today costs (${layout.metaText})`);
+      ok(/EZ-Bar Curl/.test(layout.previewText) && /2 × 8/.test(layout.previewText), `${theme} ${width}px preview shows the lift and target (${layout.previewText})`);
+      ok(layout.compactPreviewVisible && /EZ-Bar Curl 2 × 8/.test(layout.compactPreview), `${theme} ${width}px keeps a compact preview in the collapsed row (${layout.compactPreview})`);
+      ok(/1 exercise · 2 sets/.test(layout.metaText), `${theme} ${width}px states what today costs (${layout.metaText})`);
       ok(layout.nextUpVisible && /^Next up: /.test(layout.nextUp), `${theme} ${width}px names the next planned session (${layout.nextUp})`);
       // The readiness score used to hide in the detail block of a collapsed
       // card. It must be readable and reachable in the default state.
-      ok(!!layout.readiness, `${theme} ${width}px shows the readiness row on the collapsed ready card`);
+      ok(!!layout.readiness, `${theme} ${width}px shows the readiness row in Recovery & wellness`);
       if (layout.readiness) {
         ok(/^Readiness \d+/.test(layout.readiness.aria), `${theme} ${width}px names the readiness read ("${layout.readiness.aria}")`);
         ok(/Limited signal|Developing read|Ready|Moderate|Peak|Low|Rest Advised/.test(layout.readiness.text), `${theme} ${width}px states the readiness status (${layout.readiness.text})`);
         ok(layout.readiness.height >= 44, `${theme} ${width}px readiness row meets 44px`);
-        ok(layout.readiness.reachable, `${theme} ${width}px readiness row is not covered`);
+      }
+      if (layout.readiness) {
+        const readinessHit = await page.evaluate(() => {
+          const row = document.querySelector('#homeReadiness .today-card__readiness');
+          if (!row) return false;
+          row.scrollIntoView({ block: 'center' });
+          const box = row.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          const okHit = !!hit && (row === hit || row.contains(hit));
+          window.scrollTo(0, 0);
+          return okHit;
+        });
+        ok(readinessHit, `${theme} ${width}px readiness row is reachable and not covered`);
       }
       ok(layout.cardWithinViewport, `${theme} ${width}px keeps the complete Today decision in the first viewport`);
       ok(layout.inFocusCards === 0, `${theme} ${width}px removes the In Focus cards`);
@@ -437,22 +448,29 @@ try {
       ok(!layout.weekRangeClipped, `${theme} ${width}px shows the whole week range`);
       await todayFit(page, `${theme} ${width}px ready`);
 
+      // V7: tapping a date selects it for inspection; it never toggles or
+      // starts the workout. The session sheet keeps one explicit disclosure
+      // only when there are undisplayed rows (this fixture's single lift fits).
       await page.locator('.home-week-day.is-today').click();
-      const expanded = await page.evaluate(() => {
+      const selected = await page.evaluate(() => {
         const card = document.querySelector('.today-card');
-        const secondary = document.querySelector('.today-card__secondary');
+        const cell = document.querySelector('.home-week-day.is-today');
+        const options = card?.querySelector('[data-action="workout-options"]');
         return {
+          cellPressed: cell?.getAttribute('aria-pressed') === 'true',
+          cellCurrent: cell?.getAttribute('aria-current') === 'date',
           collapsed: card?.classList.contains('is-collapsed'),
-          expandedAttr: card?.querySelector('[data-action="toggle-today-card"]')?.getAttribute('aria-expanded'),
-          secondaryHeight: secondary?.getBoundingClientRect().height || 0,
-          previewVisible: (card?.querySelector('.today-card__preview')?.getBoundingClientRect().height || 0) > 0,
+          noDisclosure: !card?.querySelector('[data-action="toggle-today-card"]'),
+          optionsHeight: options?.getBoundingClientRect().height || 0,
+          detail: document.getElementById('homeWeekDetail')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+          cardStable: !!document.querySelector('#homeTodayCard .today-card[data-today-state="ready"]'),
         };
       });
-      ok(!expanded.collapsed && expanded.expandedAttr === 'true', `${theme} ${width}px tapping today expands the decision`);
-      ok(expanded.previewVisible, `${theme} ${width}px expanded preview lists the lifts`);
-      ok(expanded.secondaryHeight >= 44, `${theme} ${width}px expanded controls meet 44px touch target`);
-      await page.locator('.home-week-day.is-today').click();
-      ok(await page.locator('.today-card').evaluate((el) => el.classList.contains('is-collapsed')), `${theme} ${width}px tapping today again collapses it`);
+      ok(selected.cellPressed && selected.cellCurrent, `${theme} ${width}px selected today is pressed and marked as the current date`);
+      ok(selected.collapsed && selected.noDisclosure, `${theme} ${width}px single-lift sheet needs no disclosure`);
+      ok(selected.optionsHeight >= 44, `${theme} ${width}px Workout options meets 44px (${selected.optionsHeight}px)`);
+      ok(/Today · Planned/.test(selected.detail) && /Today Strength/.test(selected.detail), `${theme} ${width}px today detail keeps status and title`);
+      ok(selected.cardStable, `${theme} ${width}px selecting today keeps the session sheet stable`);
       await context.close();
     }
   }
@@ -473,19 +491,22 @@ try {
     await show.click();
     const hide = page.getByRole('button', { name: 'Show fewer exercises', exact: true });
     ok(JSON.stringify(await rowNames()) === JSON.stringify(LONG_WORKOUT), `${label}: all six exercises appear in plan order`);
-    ok((await page.locator('#homeTodayWorkoutList .today-card__preview-target:visible').allTextContents()).every((target) => target === '2×8'), `${label}: every exercise keeps its real prescription`);
-    ok(await page.locator('#homeTodayWorkoutList .today-card__preview-last:visible').count() > 0, `${label}: expanded view includes available last-time results`);
-    ok(await hide.getAttribute('aria-expanded') === 'true' && await page.locator('.today-card__toggle').getAttribute('aria-expanded') === 'true' && await page.locator('.home-week-day.is-today').getAttribute('aria-expanded') === 'true', `${label}: all disclosure controls stay synchronized`);
+    ok((await page.locator('#homeTodayWorkoutList .today-card__preview-target:visible').allTextContents()).every((target) => target === '2 × 8'), `${label}: every exercise keeps its real prescription`);
+    ok(await page.locator('#homeTodayWorkoutList .today-card__preview-detail:visible').count() > 0, `${label}: expanded view includes available last-time results`);
+    ok(await hide.getAttribute('aria-expanded') === 'true' && await hide.getAttribute('aria-controls') === 'homeTodayWorkoutList' && await page.locator('.today-card [data-action="toggle-today-card"]').count() === 1 && await page.locator('.today-card__toggle').count() === 0, `${label}: one explicit disclosure controls the list`);
     ok(await page.locator('#view-home.active').count() === 1 && await page.locator('#homePrimaryCta').count() === 1, `${label}: stays on Home with one Start action`);
     await todayFit(page, label, { requirePrimary: false });
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${label}: no page-level horizontal overflow`);
+    await hide.focus();
     await hide.click();
     ok((await rowNames()).length === 3 && await show.isVisible(), `${label}: collapses back to three exercises`);
-    await page.locator('.today-card__toggle').click();
-    ok((await rowNames()).length === 6, `${label}: the heading also opens every exercise`);
+    ok(await page.evaluate(() => document.activeElement?.getAttribute('data-action') === 'toggle-today-card'), `${label}: collapse keeps focus on the disclosure`);
     await page.locator('.home-week-day.is-today').click();
-    ok((await rowNames()).length === 3 && await show.isVisible(), `${label}: the calendar cell collapses the same list`);
-    ok(await persisted() === before, `${label}: expanding and collapsing never changes stored training`);
+    ok((await rowNames()).length === 3 && await show.isVisible(), `${label}: selecting today leaves the full list collapsed`);
+    await show.click();
+    await page.locator('.home-week-day.is-today').click();
+    ok((await rowNames()).length === 6, `${label}: selecting today does not collapse an open list`);
+    ok(await persisted() === before, `${label}: expanding, collapsing and selecting never change stored training`);
     await context.close();
   }
 
@@ -619,22 +640,13 @@ try {
     await context.close();
   }
 
-  // ---- Home hierarchy: day headline, week chip, ONE Start -------------------
-  // The h1 is the calendar day and the chip carries the program week, so a
-  // boot can never flash "Week 1" as the headline and the header never states
-  // the week three times on one screen.
+  // The header shows the calendar date and the session owns its plan context.
   {
     const { context, page } = await openState({ state: 'ready' });
     const header = await page.evaluate(() => ({
       headline: document.getElementById('homeWeekBlockIndicator')?.textContent?.trim() || '',
-      chip: document.getElementById('homePhaseLabelTag')?.textContent?.trim() || '',
-      chipLayout: (() => {
-        const el = document.getElementById('homePhaseLabelTag');
-        if (!el) return null;
-        const s = getComputedStyle(el);
-        const rect = el.getBoundingClientRect();
-        return { flat: parseFloat(s.borderTopLeftRadius) === 0, fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 && rect.right <= innerWidth, compact: rect.height <= 2 * parseFloat(s.fontSize), wraps: s.whiteSpace === 'normal' };
-      })(),
+      context: document.querySelector('#homeTodayCard .today-card__meta')?.innerText || '',
+      headerMeta: document.querySelector('.home-header-meta')?.innerText || '',
       workoutQuickStarts: document.querySelectorAll('#homeQuickActions [data-action="open-quick-start"]').length,
       quickActions: document.querySelectorAll('#homeQuickActions .home-quick-btn').length,
       primaryCtas: document.querySelectorAll('#homePrimaryCta').length,
@@ -643,10 +655,11 @@ try {
     }));
     ok(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),? \d{1,2} [A-Z][a-z]+$/.test(header.headline), `Home headline is the calendar day (got "${header.headline}")`);
     ok(!/^Week \d/.test(header.headline), 'Home headline never claims a program week');
-    ok(header.chip === 'Week 1 of 4 · Working Sets', `Home chip states week and phase (got "${header.chip}")`);
-    ok(header.chipLayout?.flat && header.chipLayout?.fits && header.chipLayout?.compact && header.chipLayout?.wraps, 'the week context is flat, compact and can wrap without clipping');
+    ok(/Week 1 of 4 · Working Sets/.test(header.context) && !/Week 1/.test(header.headerMeta),
+      `the session shows week and phase once (${header.context})`);
     ok(header.workoutQuickStarts === 0, 'Home quick actions no longer offer a second Workout start');
-    ok(header.quickActions === 3, 'Home quick actions keep Weight, Run and History');
+    ok(header.quickActions === 2, 'Home quiet quick actions keep Empty workout and History');
+    ok(await page.locator('#homeRecovery #qaCheckin').isVisible(), 'Check-in lives with Recovery & wellness');
     ok(header.primaryCtas === 1, 'Home still offers exactly one primary Start');
     ok(header.weekDays === 7, 'Home still renders the seven-day rail');
     ok(!header.overflow, 'the Home header does not overflow the viewport');
@@ -689,19 +702,18 @@ try {
     const { context, page } = await openState({ state: 'ready' });
     await page.locator('[data-action="home-week-prev"]').click();
     ok((await page.locator('#homeWeekLabel').textContent())?.trim() === 'Last week', 'previous-week control moves the rail back one week');
-    ok(await page.locator('.week-recap').count() === 1, 'a past week renders a recap, not a Today decision');
-    ok(await page.locator('.home-week__rail + #homeTodayCard').count() === 1, 'browsing places the rail before its recap');
+    ok(await page.locator('#homeWeekDetail .week-recap').count() === 1, 'a past week renders its recap inside the week area');
+    ok(await page.locator('#homeTodayCard .today-card[data-today-state="ready"]').count() === 1, 'a past week keeps Today stable');
+    ok(await page.locator('#homePrimaryCta').isVisible(), 'a past week keeps the current Start action');
     ok(await page.locator('#homeInsightCard').isHidden(), 'a past week hides the coach line');
-    ok(await page.locator('#homePrimaryCta').count() === 0, 'a past week does not offer a start action');
     const arrow = await page.locator('[data-action="home-week-prev"]').boundingBox();
     ok(!!arrow && arrow.width >= 44 && arrow.height >= 44, 'week navigation meets the 44px touch target');
     await page.locator('[data-action="home-week-today"]').click();
-    ok((await page.locator('#homeWeekLabel').textContent())?.trim() === 'This week', 'Back to this week returns to the decision');
-    ok(await page.locator('#homePrimaryCta').isVisible(), 'returning to this week restores the primary action');
-    ok(await page.locator('#homeTodayCard + .home-week__rail').count() === 1, 'returning restores the decision-first order');
+    ok((await page.locator('#homeWeekLabel').textContent())?.trim() === 'This week', 'Back to this week returns to the current week');
+    ok(await page.locator('#homeThursdayDetail, #homeWeekDetail').first().isVisible(), 'the week detail is visible after returning');
     ok(await page.locator('#homeInsightCard').isVisible(), 'returning to this week restores the coach line');
-    for (let i = 0; i < 4; i++) await page.locator('[data-action="home-week-prev"]').click();
-    ok(await page.locator('[data-action="home-week-prev"]').isDisabled(), 'week history is bounded at four previous weeks');
+    for (let i = 0; i < 4; i++) await page.locator('#view-home [data-action="home-week-prev"]').click();
+    ok(await page.locator('#view-home [data-action="home-week-prev"]').isDisabled(), 'week history is bounded at four previous weeks');
     await context.close();
   }
 
@@ -770,18 +782,20 @@ try {
     const { context, page } = await openState({ state: 'ready', pastWeek: true });
     await page.locator('.home-week-day.is-today').click();
     ok(await page.locator('#view-home.active').count() === 1, 'today date stays on Home');
-    await page.locator('[data-action="home-week-prev"]').click();
-    await page.waitForSelector('.week-recap');
+    ok(await page.locator('#homeTodayCard .today-card[data-today-state="ready"]').count() === 1, 'today stays stable while selecting a date');
+    await page.locator('#view-home [data-action="home-week-prev"]').click();
+    await page.waitForSelector('#homeWeekDetail .week-recap');
     ok(await page.locator('#homeWeekNext').isHidden(), 'a past week does not promise a next session');
     const done = page.locator('#homeWeekDays .home-week-day--done').first();
     ok(await done.count() >= 1, 'past week shows a completed day');
     await done.click();
-    await page.waitForSelector('.day-recap');
+    await page.waitForSelector('#homeWeekDetail .day-recap');
     ok(await page.locator('#view-home.active').count() === 1, 'a completed date stays on Home');
-    ok(await page.locator('.day-recap .session-map svg').count() === 2, 'day recap shows the muscle map');
+    ok(await page.locator('#homeWeekDetail .day-recap .session-map svg').count() === 2, 'day recap shows the muscle map');
+    ok(await page.locator('#homeTodayCard .today-card').isVisible(), 'Today remains stable while inspecting a past date');
     ok(await page.locator('#homeInsightCard').isHidden(), 'a picked day hides the coach line');
-    await page.locator('[data-action="home-week-recap"]').click();
-    ok(await page.locator('.week-recap').count() === 1, 'back to week restores the weekly recap');
+    await page.locator('#homeWeekDetail [data-action="home-week-recap"]').click();
+    ok(await page.locator('#homeWeekDetail .week-recap').count() === 1, 'back to week restores the weekly recap');
     await context.close();
   }
 

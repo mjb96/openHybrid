@@ -120,9 +120,13 @@ async function session(distanceUnit, width = 390, theme = 'dark', { deny = false
  */
 async function openRunCard(page) {
   await page.evaluate(() => /** @type {any} */ (document.querySelector('.bottom-nav .nav-item[data-target="workout"]'))?.click());
-  await page.waitForTimeout(500);
+  await page.waitForSelector('#trainLanding .tl-today__secondary');
+  // V7 Train selecting a date never starts or opens a session; the explicit
+  // preview path is the existing Choose another workout picker.
+  await page.click('#trainLanding .tl-today__secondary');
+  await page.waitForSelector('#programWorkoutPicker.active');
   await page.evaluate((day) => {
-    const choices = [...document.querySelectorAll('[data-action="select-program-workout"]')];
+    const choices = [...document.querySelectorAll('#programWorkoutPicker [data-action="select-program-workout"]')];
     const pick = choices.find((el) => el.getAttribute('data-day') === day) || choices[0];
     if (pick) /** @type {any} */ (pick).click();
   }, DAY);

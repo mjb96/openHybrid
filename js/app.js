@@ -57,6 +57,7 @@ import { computeDashboardModel } from './home/dashboard-model.js';
 import { scheduledDayForDate } from './schedule/week.js';
 import { buildTrainLanding } from './train/train-landing.js';
 import { renderTrainLanding } from './train/view-train-landing.js';
+import { focusWeekPanel, getWeekPanelUi, initWeekPanelInteractions } from './home/week-panel.js';
 import { initAnalytics, renderAnalytics, saveThresholdPace, saveThresholdPaceForUnit, saveBodyweightGoal, setBodyweightRangeAction, analyticsContext, captureAnalyticsPosition, setAnalyticsContext, shareScoreCard } from './analytics.js';
 import { openAllLiftsSheet } from './analytics/all-lifts-sheet.js';
 import { buildLighterWeekPreview, applyLighterWeekPreview } from './analytics/block-deload.js';
@@ -139,6 +140,7 @@ import { buildActivityHistory, findUniqueActivity } from './activities/model.js'
 import {
   clearActiveOneOffSession, createOneOffStrengthSession, activeOneOffSession,
 } from './workout/one-off-session.js';
+import { classifyPlannedSession } from './workout/completion-policy.js';
 import { markSessionInProgress } from './workout/session-status.js';
 import { initAutomaticBackups, checkDailyAutomaticBackup } from './portability/auto-backup.js';
 import { buildRoutineFromSession, routineSourceWeek } from './routines/model.js';
@@ -253,6 +255,7 @@ function rememberPrimary(trigger) {
   const analytics = tab === 'analytics' && captureAnalyticsPosition();
   const train = tab === 'workout' && {
     face: _trainFace, filters: _libraryFilters, name: _libraryDetailName, session: activeWorkoutTimerKey(),
+    datedWorkoutPreview: _datedWorkoutPreview,
   };
   const plans = tab === 'program' && capturePlansPosition();
   return () => {
@@ -267,7 +270,12 @@ function rememberPrimary(trigger) {
     }
     const trainFace = train?.face === 'cockpit' && train.session !== activeWorkoutTimerKey()
       ? 'landing' : train?.face;
-    switchGlobalAppTab(tab, { resetScroll: false, trainFace, deferTrainDetail: train?.face === 'exercise' });
+    switchGlobalAppTab(tab, {
+      resetScroll: false,
+      trainFace,
+      deferTrainDetail: train?.face === 'exercise',
+      datedWorkoutPreview: trainFace === 'cockpit' && train.datedWorkoutPreview,
+    });
     if (plans) plans();
     syncWorkoutResume();
     if (train?.face === 'library') void renderTrainLibrary().then(position);
@@ -343,7 +351,7 @@ export function switchGlobalAppTab(targetViewID, options = {}) {
   if (document.documentElement.classList.contains('settings-route')) {
     closeSettings({ replaceHash: true });
   }
-  if (activeTab === 'workout' && _trainFace === 'cockpit' && !options.skipWorkoutCommit) {
+  if (activeTab === 'workout' && _trainFace === 'cockpit' && !options.skipWorkoutCommit && !_datedWorkoutPreview) {
     try { commitWorkoutUIState(); } catch(e) { console.warn(e); }
   }
   
@@ -351,6 +359,9 @@ export function switchGlobalAppTab(targetViewID, options = {}) {
   
   setActiveTab(targetViewID);
   if (options.trainFace) setTrainFace(options.trainFace);
+  if (targetViewID !== 'workout' || _trainFace !== 'cockpit' || options.datedWorkoutPreview != null) {
+    _datedWorkoutPreview = targetViewID === 'workout' && _trainFace === 'cockpit' && options.datedWorkoutPreview === true;
+  }
   // The wake lock belongs to the workout surface, not to the session clock:
   // leaving the cockpit must let the screen sleep even while a session is open.
   if (targetViewID !== 'workout') releaseWorkoutWakeLock();
@@ -416,7 +427,10 @@ export function setCockpitActiveDay(dayKey) {
   const cockpit = document.getElementById('trainCockpit');
   const cockpitVisible = !!cockpit && !cockpit.hidden;
   if (activeTab === 'workout' && cockpitVisible) {
-    try { commitWorkoutUIState(); } catch(e) { console.warn(e); }
+    if (!_datedWorkoutPreview) {
+      try { commitWorkoutUIState(); } catch(e) { console.warn(e); }
+    }
+    _datedWorkoutPreview = false;
   }
   const previousKey = activeWorkoutTimerKey();
   setSelectedDay(dayKey);
@@ -433,6 +447,8 @@ export function setCockpitActiveDay(dayKey) {
 // entered from the nav, so the tab always answers "what am I doing today?"
 // before it answers "log this set".
 let _trainFace = 'landing';
+// The dated week preview stays observational until cockpit input or Start.
+let _datedWorkoutPreview = false;
 
 export function setTrainFace(face) {
   _trainFace = face === 'cockpit' ? 'cockpit'
@@ -616,13 +632,22 @@ function renderTrainLandingView() {
   const program = getProgramById(appState.activeProgramId);
   const dayKey = scheduledDayForDate(appState, program, todayKey())?.day || _todayProgramDay();
   const model = computeDashboardModel(appState, DEFAULT_DAYS, program, dayKey);
-  renderTrainLanding(container, buildTrainLanding({ state: appState, program, model }));
+  const weekUi = getWeekPanelUi('train', todayKey());
+  renderTrainLanding(container, buildTrainLanding({
+    state: appState,
+    program,
+    model,
+    weekOffset: weekUi.offset,
+    selectedDate: weekUi.selectedDate,
+    programLookup: (id) => getProgramById(id),
+  }));
   paintIcons(container);
 }
 
-export function launchActiveWorkoutCockpit(trigger) {
+export function launchActiveWorkoutCockpit(trigger, previewDay = null) {
   const enter = () => {
-    switchGlobalAppTab('workout', { trainFace: 'cockpit' });
+    if (previewDay) setCockpitActiveDay(previewDay);
+    switchGlobalAppTab('workout', { trainFace: 'cockpit', datedWorkoutPreview: !!previewDay });
     const back = document.querySelector('#trainCockpit [data-action="back-to-train-landing"]');
     const label = `Back to ${navigationOrigin('cockpit') || 'Train'}`;
     back?.setAttribute('aria-label', label);
@@ -631,7 +656,7 @@ export function launchActiveWorkoutCockpit(trigger) {
   };
   if (activeTab === 'workout' && _trainFace === 'cockpit') enter();
   else pushPrimary('cockpit', enter, trigger);
-  setCockpitActiveDay(selectedDay);
+  if (!previewDay) setCockpitActiveDay(selectedDay);
 }
 
 /**
@@ -645,6 +670,7 @@ export function launchActiveWorkoutCockpit(trigger) {
  * before that render happens.
  */
 export function beginActiveWorkoutSession() {
+  _datedWorkoutPreview = false;
   startWorkoutTimer(activeWorkoutTimerKey());
   try { renderWorkout(); } catch (err) { console.warn(err); }
   try { scrollCockpitToActiveExercise(); } catch (_) { /* best-effort */ }
@@ -660,10 +686,26 @@ export function openProgramWorkoutPicker() {
   const backdrop = document.getElementById('programWorkoutPickerBackdrop');
   const list = document.getElementById('programWorkoutPickerList');
   const program = getProgramById(appState.activeProgramId);
-  if (!sheet || !list || !program) return;
+  if (!sheet || !list) return;
   const title = document.getElementById('programWorkoutPickerTitle');
   if (title) title.textContent = 'Choose a workout';
-  const choices = buildProgramSessionChoices(appState, program, _todayProgramDay());
+  const choices = program ? buildProgramSessionChoices(appState, program, _todayProgramDay()) : [];
+  const programmed = program
+    ? `<div class="program-workout-picker__section-label">Programmed this week</div>` + (choices.map((choice) => {
+      const status = choice.status === 'complete'
+        ? `Completed${choice.moved ? ` ${escapeHtml(choice.performedLabel)}` : ''}`
+        : choice.status === 'partial' ? 'In progress'
+        : choice.isToday ? "Today's plan" : 'Planned this week';
+      return `<button class="program-workout-choice${choice.isToday ? ' program-workout-choice--today' : ''}" data-action="select-program-workout" data-day="${choice.day}">
+      <span class="program-workout-choice__day">${escapeHtml(String(choice.dayLabel).slice(0, 3))}</span>
+      <span class="program-workout-choice__main">
+        <strong>${escapeHtml(choice.title)}</strong>
+        <span>${escapeHtml(choice.sessionLabel)} · ${escapeHtml(status)}</span>
+      </span>
+      <span class="program-workout-choice__chev" aria-hidden="true">›</span>
+    </button>`;
+    }).join('') || '<p class="program-workout-picker-empty">No programmed sessions are available this week.</p>')
+    : '<p class="program-workout-picker-empty">No active plan yet. Start an empty workout, copy a past workout, or choose a plan in Plans.</p>';
   list.innerHTML = `<div class="program-workout-picker__quick">
     <button class="program-workout-choice" data-action="start-empty-workout">
       <span class="program-workout-choice__day" aria-hidden="true">${svgIcon('plus', { size: 18 })}</span>
@@ -675,20 +717,7 @@ export function openProgramWorkoutPicker() {
       <span class="program-workout-choice__main"><strong>Copy past workout</strong><span>Reuse exercises, weights and reps</span></span>
       <span class="program-workout-choice__chev" aria-hidden="true">›</span>
     </button>
-  </div><div class="program-workout-picker__section-label">Programmed this week</div>` + choices.map((choice) => {
-    const status = choice.status === 'complete'
-      ? `Completed${choice.moved ? ` ${escapeHtml(choice.performedLabel)}` : ''}`
-      : choice.status === 'partial' ? 'In progress'
-      : choice.isToday ? "Today's plan" : 'Planned this week';
-    return `<button class="program-workout-choice${choice.isToday ? ' program-workout-choice--today' : ''}" data-action="select-program-workout" data-day="${choice.day}">
-      <span class="program-workout-choice__day">${escapeHtml(String(choice.dayLabel).slice(0, 3))}</span>
-      <span class="program-workout-choice__main">
-        <strong>${escapeHtml(choice.title)}</strong>
-        <span>${escapeHtml(choice.sessionLabel)} · ${escapeHtml(status)}</span>
-      </span>
-      <span class="program-workout-choice__chev" aria-hidden="true">›</span>
-    </button>`;
-  }).join('') || '<p class="program-workout-picker-empty">No programmed sessions are available this week.</p>';
+  </div>` + programmed;
   sheet.classList.add('active');
   backdrop?.classList.add('active');
   openManagedModal(sheet, { initialFocus: '.program-workout-choice' });
@@ -712,6 +741,27 @@ export function selectProgramWorkout(day) {
   // one-off cannot survive by matching only the post-clear programme key.
   reconcileRestWorkoutSession({ previousKey, nextKey: activeWorkoutTimerKey() });
   launchActiveWorkoutCockpit();
+}
+
+/** A dated week-panel preview must still resolve to the same available slot. */
+function openScheduledWorkout(day, date, trigger) {
+  const today = todayKey();
+  const program = getProgramById(appState.activeProgramId);
+  const scheduled = scheduledDayForDate(appState, program, date);
+  const week = appState.weeks?.[appState.currentWeek];
+  const stamped = localDayKey(week?.dates?.[day]);
+  const planned = classifyPlannedSession(program?.days?.[day]);
+  if (date < today || scheduled?.day !== day || !week || (stamped && stamped !== date)
+    || (planned.hasRun && !planned.hasGym && !moduleEnabled(appState, 'running'))) {
+    showToast('That scheduled session is unavailable', true);
+    return;
+  }
+  if (activeOneOffSession(appState) || Object.entries(week.sessionStatus || {}).some(([slot, status]) =>
+    slot !== day && status === 'in_progress')) {
+    showToast('Finish or discard your active workout first', true);
+    return;
+  }
+  launchActiveWorkoutCockpit(trigger, day);
 }
 
 /** Home's explicit Start enters the same live strength session as the cockpit
@@ -2031,7 +2081,12 @@ document.addEventListener('click', (e) => {
   else if (action === 'back-to-train-landing' && !goBack(_trainFace === 'library' ? 'train-library' : 'cockpit')) { setTrainFace('landing'); hydrateCurrentView(); }
   else if (action === 'open-program-workout-picker') openProgramWorkoutPicker();
   else if (action === 'close-program-workout-picker') closeProgramWorkoutPicker();
-  else if (action === 'select-program-workout') selectProgramWorkout(target.getAttribute('data-day'));
+  else if (action === 'select-program-workout') {
+    const day = target.getAttribute('data-day');
+    const date = target.getAttribute('data-date');
+    if (date) openScheduledWorkout(day, date, target);
+    else selectProgramWorkout(day);
+  }
   else if (action === 'start-empty-workout') startEmptyWorkout();
   else if (action === 'show-copy-workouts') showCopyWorkouts();
   else if (action === 'show-program-workouts') openProgramWorkoutPicker();
@@ -2543,6 +2598,7 @@ document.addEventListener('blur', (e) => {
 }, true);
 
 document.addEventListener('input', (e) => {
+  if (_datedWorkoutPreview && e.target.closest?.('#trainCockpit')) _datedWorkoutPreview = false;
   if (e.target.id === 'elSearchInput') handleExerciseSearch(e.target.value);
   else if (e.target.id === 'exLibSearch') {
     _libraryFilters = { ..._libraryFilters, query: e.target.value, page: 1 };
@@ -2632,7 +2688,21 @@ initOnboarding(getState);
 initProgramLibrary(appState);
 initAthleteProfile(getState, getDays, saveState);
 initActivities(getState, saveState);
-initCustomizeSheet(getState, (suppress) => saveStateToLocalStorage(suppress), () => hydrateCurrentView());
+initCustomizeSheet(getState, saveStateToLocalStorage, () => hydrateCurrentView());
+initWeekPanelInteractions({
+  getState,
+  programLookup: (id) => getProgramById(id),
+  saveState: (suppress) => saveStateToLocalStorage(suppress),
+  rerender: (surface, focus) => {
+    if (surface === 'train') {
+      renderTrainLandingView();
+      focusWeekPanel('train', focus);
+    } else {
+      renderHome();
+      focusWeekPanel('home', focus);
+    }
+  },
+});
 
 document.addEventListener('session:deleted', () => {
   try { hydrateCurrentView(); } catch (_) {}
@@ -3018,7 +3088,7 @@ async function bootstrapApp() {
       activationId: e.detail?.activationId || null,
       label: e.detail?.label || null,
       view: e.detail?.view === 'calendar' ? 'calendar' : undefined,
-    }));
+    }, e.detail?.trigger || null));
     determineDefaultCalendarDay();
     await pullEngineDataFromStorage();
     // Recovery may immediately attach a device-local active session to app

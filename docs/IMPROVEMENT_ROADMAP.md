@@ -14,15 +14,18 @@
 >
 > History lives in `docs/ROADMAP_ARCHIVE.md`. It is evidence, not a tracker.
 
-## Current delivery view — 14 December 2026
+## Current delivery view — 15 December 2026
 
 **V2 Studio shell and exact return is delivered.** [PR #515](https://github.com/mjb96/openHybrid/pull/515)
 merged as `ca44ffb6` from approved head `8e96dd4b`. The desktop Studio rail,
 mobile dock and exact contextual return are production-verified. The
 [real-app comparison](screenshots/v2-shell/README.md) and [Flash handoff](design/cycle-3/flash-next-ui.md)
-carry forward the V7, V3 and V8 implementation assignments. Physical Android
-and owner-installed PWA acceptance remain open. V5a and V15 retain their
-existing dependencies.
+carry forward the V7, V3 and V8 implementation assignments. The V7 design is
+on `main` via [PR #517](https://github.com/mjb96/openHybrid/pull/517).
+[Implementation PR #518](https://github.com/mjb96/openHybrid/pull/518) awaits
+separate exact-head approval. The [session log](#23-session-log) links the
+corrections and staged runtime captures. Physical Android and owner-installed
+PWA acceptance remain open. V5a and V15 retain their existing dependencies.
 
 **Direction changed 3 December 2026: experience-first.** Feature expansion pauses
 while the active strength workout is brought to the standard of the best
@@ -2940,6 +2943,11 @@ are unchanged by this handoff.
 
 ## 23. Session log
 
+- **2026-12-15 — V7 design merged, implementation held for owner approval.**
+  - [PR #517](https://github.com/mjb96/openHybrid/pull/517) squash-merged at `415d7822` from approved head `f7fbb136`. The trees match. The production runtime allowlist is unchanged, and the index, manifest, worker and five other deployed files match both commits. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49416563104) · [Main security scan](https://github.com/mjb96/openHybrid/actions/runs/49417640557).
+  - [PR #518](https://github.com/mjb96/openHybrid/pull/518) preserves Flash's shared session sheet, week panel and one-tap workout entry. The review pass restores the Studio surface and reflow, corrects dated recaps and guarded Train previews, and preserves sibling preferences through density saves, Reset and backup transfer. Codex's rebased candidate `d249f5ba` passed exact-head Required verification, CodeQL and the Workers preview. The takeover review corrected Customize Home preview reflow at 320/390 with 200% text, hid the empty Recovery group on rest days without readiness, and suppressed the duplicate week-end next-session line; local `npm run verify` and the full 70-check preflight passed. [Production-bundle screenshots](screenshots/v7-home-train/implementation/README.md) and [handoff](../HANDOFF.md). Exact-head CI is recorded on the PR.
+  - Physical Android and owner-installed PWA remain outstanding. The implementation still requires exact-head owner approval.
+
 - **2026-12-14 — V2 Studio shell and exact return delivered.**
   - [PR #515](https://github.com/mjb96/openHybrid/pull/515) squash-merged as `ca44ffb69ee07ba5bef39e1869fa7484c9622738` from approved head `8e96dd4b48291f9515ee444f78135d422049c227`. Both commits have tree `44437ec995da00edc403761ac36086f12f5cc3ce`.
   - [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49206476793) passed static, 69 browser checks and Android CI on the approved head. The Progress check now clicks at the measured viewport position after entry motion and keeps the two-pixel and focus requirements. [Post-merge CodeQL](https://github.com/mjb96/openHybrid/actions/runs/49208731164) passed.
@@ -2988,10 +2996,5 @@ are unchanged by this handoff.
   - PR [#491](https://github.com/mjb96/openHybrid/pull/491) squash-merged as `e6a8d492` from approved head `01df934`; the merged tree matches. The merge triggered only Security scanning — **no automatic signed Android build** — and created no tag or GitHub Release; `v0.2.0` is not published.
   - Signed builds are tag/manual-only; versionName is semantic, versionCode is the commit count above the last distributed build (1547) and the previous release; APK/AAB identity, signature and certificate are enforced (bundletool/jarsigner); pre-1.0.0 tags are pre-releases; build-only main/tag runs publish nothing; publication is serialized by `refs/openhybrid/release-lock`. 3,495 Node tests; preflight 67/67 in 789.8 s (two retries); exact-head run 47788245145.
   - The highest distributed versionCode (1547, automatic 1.0.1547) is recorded in `docs/RELEASES.md`; future build-only distributions must be added there so milestones use a later commit and higher versionCode.
-
-- **2026-12-07 — INF2 merged: one exact-head run and a fail-closed docs-only path.**
-  - PR [#489](https://github.com/mjb96/openHybrid/pull/489) squash-merged as `39ddb13` from approved head `2b3be9f`; the merged tree matches. One PR run (7 jobs, 6 m 04 s), no branch-push duplicate; a superseded PR run and its CodeQL run were cancelled. The separate installed-upgrade harness fix merged as `6ea5273`.
-  - The aggregate recomputes the docs-only classification, requires the exact PR head in every report and fails closed on missing, stale, cancelled or misclassified evidence. 3,479 Node tests; preflight 67/67 in 535.3 s (one bounded retry); exact-head run 47770261854 with all seven jobs green.
-  - Residual: local preflight wall-clock still varies with desktop load; exact-head CI is the authority. The TI2 closeout PR is the first live docs-only demonstration.
 
 - Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 14 December 2026).

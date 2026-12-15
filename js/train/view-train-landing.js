@@ -1,83 +1,57 @@
 // @ts-check
 // =============================================================================
-// TRAIN LANDING VIEW (js/train/view-train-landing.js) — roadmap Phase 0/2
+// TRAIN LANDING VIEW (js/train/view-train-landing.js) — V7
 //
-// Train is a session preview: the week rail, one session card with the actual
-// exercises and targets, then the unplanned quick starts and one recent line.
+// Train shares Home's session-sheet renderer, session-preview owner and week
+// panel. Layout: title + local date → session sheet with equipment context →
+// Choose another workout → week and selected scheduled date → quiet quick
+// starts → Exercise library → recent activities and History. At wide widths the
+// week and quick starts sit in the side column, with Choose another workout
+// directly below the session sheet in the main column.
 // Presentation only — every value comes from buildTrainLanding.
 // =============================================================================
 
 import { esc } from '../analytics/views/screen-kit.js';
 import { icon } from '../ui/icons.js';
+import { todayCardHTML } from '../home/today-card.js';
+import { observeWeekRail, weekPanelHTML } from '../home/week-panel.js';
 
-const STATUS_LABEL = {
-  done: 'completed',
-  missed: 'missed',
-  today: 'today',
-  planned: 'planned',
-  rest: 'rest',
-};
+let _trainExpanded = false;
+let _trainExpandedDate = null;
 
-function weekRailHTML(week) {
-  if (!week?.days?.length) return '';
-  return `<div class="tl-week" role="group" aria-label="This week">
-    ${week.days.map((cell) => {
-      const classes = ['tl-week__day', `tl-week__day--${esc(cell.status)}`];
-      if (cell.isToday) classes.push('is-today');
-      const disabled = !cell.date || (!cell.planned && !cell.done && !cell.isToday);
-      const dateLabel = cell.date ? cell.date.slice(8) : '';
-      return `<button type="button" class="${classes.join(' ')}" data-action="select-program-workout" data-day="${esc(cell.day)}" ${disabled ? 'disabled' : ''} aria-label="${esc(`${cell.label} ${cell.date || ''}, ${STATUS_LABEL[cell.status] || cell.status}`)}">
-        <span class="tl-week__name">${esc(cell.label)}</span>
-        <span class="tl-week__dot" aria-hidden="true"></span>
-        <span class="tl-week__date">${esc(dateLabel)}</span>
-      </button>`;
-    }).join('')}
-  </div>`;
+function fullDateLabel(iso) {
+  const [y, m, d] = String(iso || '').split('-').map(Number);
+  if (!y || !m || !d) return '';
+  return new Date(Date.UTC(y, m - 1, d, 12))
+    .toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
 
-function exerciseListHTML(exercises) {
-  if (!exercises?.length) return '';
-  return `<div class="tl-exercises">
-    ${exercises.map((exercise, index) => `<div class="tl-exercise">
-      <span class="tl-exercise__num" aria-hidden="true">${index + 1}</span>
-      <span class="tl-exercise__name">${esc(exercise.name)}</span>
-      <span class="tl-exercise__target">${esc(exercise.sets)} × ${esc(exercise.reps)}</span>
-      ${exercise.note ? `<span class="tl-exercise__note">${esc(exercise.note)}</span>` : ''}
-    </div>`).join('')}
-  </div>`;
+function todayDateISO(model) {
+  const todayCell = model?.week?.days?.find((cell) => cell.isToday);
+  if (todayCell?.date) return todayCell.date;
+  return '';
 }
 
-function todayCardHTML(today, exercises, resumable) {
-  // Home's Start bypasses the pre-session cockpit; Train deliberately keeps
-  // its preview entry (day selector and setup controls). Both still use the
-  // same Today identity, state and day, and one-off Resume is untouched.
-  const primary = today.state === 'ready' && today.primary?.action === 'start-today-workout' && today.primary?.day
-    ? { ...today.primary, action: 'select-program-workout', label: 'Open workout' }
-    : today.primary;
-  const secondary = today.secondary;
-  const primaryAttrs = primary
-    ? `data-action="${esc(primary.action)}"${primary.target ? ` data-target="${esc(primary.target)}"` : ''}${primary.day ? ` data-day="${esc(primary.day)}"` : ''}`
-    : '';
-  const showGuidance = today.state !== 'ready' || !exercises.length;
-
-  return `<article class="tl-today tl-today--${esc(today.tone || 'quiet')}" data-train-state="${esc(today.state)}">
-    <div class="tl-today__eyebrow">${esc(today.eyebrow || 'Today')}${resumable ? '<span class="tl-today__pip" aria-hidden="true"></span>' : ''}</div>
-    <h2 class="tl-today__title">${esc(today.title || 'Today')}</h2>
-    ${today.meta ? `<p class="tl-today__meta">${esc(today.meta)}</p>` : ''}
-    ${exerciseListHTML(exercises)}
-    ${showGuidance && today.guidance ? `<p class="tl-today__guidance">${esc(today.guidance)}</p>` : ''}
-    ${primary ? `<button type="button" class="tl-today__primary" ${primaryAttrs}>${esc(primary.label)}</button>` : ''}
-    ${secondary ? `<button type="button" class="tl-today__secondary" data-action="${esc(secondary.action)}"${secondary.target ? ` data-target="${esc(secondary.target)}"` : ''}${secondary.day ? ` data-day="${esc(secondary.day)}"` : ''}>${esc(secondary.label)}</button>` : ''}
-  </article>`;
+function secondaryHTML(today) {
+  const secondary = today?.secondary;
+  if (!secondary) return '';
+  if (secondary.action === today.primary?.action && secondary.action === 'open-program-workout-picker') return '';
+  const attrs = [
+    `data-action="${esc(secondary.action)}"`,
+    secondary.target ? `data-target="${esc(secondary.target)}"` : '',
+    secondary.day ? `data-day="${esc(secondary.day)}"` : '',
+    secondary.date ? `data-date="${esc(secondary.date)}"` : '',
+  ].filter(Boolean).join(' ');
+  return `<div class="v7-alt-links"><button type="button" class="v7-quiet tl-today__secondary" ${attrs}>${esc(secondary.label)} ${icon('chevron-right', { size: 16 })}</button></div>`;
 }
 
 function quickStartHTML(actions) {
   if (!actions?.length) return '';
-  return `<section class="tl-section" aria-labelledby="trainQuickStartTitle">
-    <h3 id="trainQuickStartTitle" class="tl-section__title">Quick start</h3>
-    <div class="tl-quick">
-      ${actions.map((item) => `<button type="button" class="tl-quick__item" data-action="${esc(item.action)}" aria-label="${esc(item.hint)}">
-        <span class="tl-quick__icon">${icon(item.icon, { size: 20 })}</span>
+  return `<section class="tl-section v7-train-tools" aria-labelledby="trainQuickStartTitle">
+    <h2 id="trainQuickStartTitle" class="v7-support-title tl-section__title">Quick start</h2>
+    <div class="tl-quick v7-quick-start">
+      ${actions.map((item) => `<button type="button" class="tl-quick__item v7-quick-link" data-action="${esc(item.action)}" aria-label="${esc(item.hint)}">
+        <span class="tl-quick__icon v7-quick-link__icon">${icon(item.icon, { size: 20 })}</span>
         <span class="tl-quick__label">${esc(item.label)}</span>
       </button>`).join('')}
     </div>
@@ -85,31 +59,51 @@ function quickStartHTML(actions) {
 }
 
 function libraryHTML() {
-  return `<section class="tl-section" aria-labelledby="trainLibraryTitle">
-    <div class="tl-section__head">
-      <h3 id="trainLibraryTitle" class="tl-section__title">Exercises</h3>
-      <button type="button" class="tl-section__more" data-action="open-exercise-library">Browse all →</button>
-    </div>
-    <p class="tl-section__subtle">Every lift, how it is done and when you last trained it.</p>
+  return `<section class="tl-section v7-train-library" aria-labelledby="trainLibraryTitle">
+    <h2 id="trainLibraryTitle" class="v7-support-title">Exercise library</h2>
+    <button type="button" class="v7-row v7-row--button tl-section__more tl-library-row" data-action="open-exercise-library">
+      <span class="v7-row__icon" aria-hidden="true">${icon('book', { size: 20 })}</span>
+      <span class="v7-row__copy"><strong>Exercise library</strong><small>Find a lift or view technique</small></span>
+      <span class="v7-row__arrow" aria-hidden="true">${icon('chevron-right', { size: 16 })}</span>
+    </button>
   </section>`;
 }
 
 function recentHTML(recent) {
-  if (!recent?.length) return '';
-  const row = recent[0];
+  if (!recent?.length) {
+    return `<section class="tl-section tl-recent-section" aria-labelledby="trainRecentTitle">
+      <div class="v7-section-head"><h2 id="trainRecentTitle" class="v7-support-title">Recent</h2><button type="button" class="v7-quiet tl-section__more" data-action="open-activities">History ${icon('chevron-right', { size: 16 })}</button></div>
+      <p class="v7-empty-line small">No dated activities yet. Logged workouts and runs appear here.</p>
+    </section>`;
+  }
   return `<section class="tl-section tl-recent-section" aria-labelledby="trainRecentTitle">
-    <div class="tl-section__head">
-      <h3 id="trainRecentTitle" class="tl-section__title">Recent</h3>
-      <button type="button" class="tl-section__more" data-action="open-activities">History →</button>
-    </div>
-    <button type="button" class="tl-recent__row" data-action="open-activity-detail" data-activity-id="${esc(row.id)}">
-      <span class="tl-recent__body">
-        <span class="tl-recent__title">${esc(row.title)}</span>
-        <span class="tl-recent__meta">${esc(row.dateLabel)}${row.subtitle ? ` · ${esc(row.subtitle)}` : ''}</span>
+    <div class="v7-section-head"><h2 id="trainRecentTitle" class="v7-support-title">Recent</h2><button type="button" class="v7-quiet tl-section__more" data-action="open-activities">History ${icon('chevron-right', { size: 16 })}</button></div>
+    ${recent.map((row) => `<button type="button" class="tl-recent__row v7-row v7-row--button" data-action="open-activity-detail" data-activity-id="${esc(row.id)}">
+      <span class="v7-row__icon" aria-hidden="true">${icon(row.kind === 'run' ? 'run' : 'dumbbell', { size: 20 })}</span>
+      <span class="v7-row__copy tl-recent__body">
+        <strong class="tl-recent__title">${esc(row.title)}</strong>
+        <small class="tl-recent__meta">${esc(row.dateLabel)}${row.subtitle ? ` · ${esc(row.subtitle)}` : ''}</small>
       </span>
-      <span class="tl-recent__arrow" aria-hidden="true">›</span>
-    </button>
+      <span class="v7-row__arrow tl-recent__arrow" aria-hidden="true">${icon('chevron-right', { size: 16 })}</span>
+    </button>`).join('')}
   </section>`;
+}
+
+function toggleTrainSheet(container, button) {
+  const card = button.closest('.today-card');
+  if (!card || !card.classList.contains('is-collapsible')) return false;
+  const expanded = card.classList.contains('is-collapsed');
+  _trainExpanded = !!expanded;
+  card.classList.toggle('is-collapsed', !_trainExpanded);
+  for (const control of card.querySelectorAll('[data-action="toggle-today-card"]')) {
+    control.setAttribute('aria-expanded', String(_trainExpanded));
+  }
+  if (!_trainExpanded && button.getBoundingClientRect().top < 0) {
+    try { button.scrollIntoView({ block: 'nearest' }); } catch (_) { /* ignore */ }
+  }
+  const status = container.querySelector('.v7-week-status');
+  if (status) status.textContent = _trainExpanded ? 'All exercises shown' : 'Exercise preview collapsed';
+  return true;
 }
 
 /**
@@ -118,13 +112,54 @@ function recentHTML(recent) {
  */
 export function renderTrainLanding(container, model) {
   if (!container || !model) return;
+  const dateISO = todayDateISO(model);
+  if (_trainExpandedDate !== dateISO) {
+    _trainExpandedDate = dateISO;
+    _trainExpanded = false;
+  }
+  const today = model.today;
+  const expanded = (today.state === 'ready') && _trainExpanded;
+  const sheet = todayCardHTML(today, {
+    surface: 'train',
+    expanded,
+    previewDensity: 'standard',
+  });
+  const weekHtml = model.weekPanel
+    ? weekPanelHTML(model.weekPanel)
+    : '';
   container.innerHTML = `
-    <div class="tl-head">
+    <header class="tl-head v7-header">
       <h1 class="tl-title">Train</h1>
+    </header>
+    <div class="v7-context"><strong id="trainDateLabel">${esc(fullDateLabel(dateISO))}</strong></div>
+    <div class="v7-layout-wrap">
+    <div class="v7-layout">
+      <div class="v7-session-col">
+        <div class="tl-today-mount">${sheet}</div>
+        ${secondaryHTML(today)}
+      </div>
+      <aside class="v7-aside-col" aria-label="Schedule and quick starts">
+        <section class="home-week v7-week" id="trainWeek" aria-labelledby="trainWeekLabel">
+          <div class="home-week__rail" id="trainWeekRail">${weekHtml}</div>
+        </section>
+        ${quickStartHTML(model.quickStart)}
+      </aside>
+      <div class="v7-tail-col">
+        ${libraryHTML()}
+        ${recentHTML(model.recent)}
+      </div>
     </div>
-    ${weekRailHTML(model.week)}
-    ${todayCardHTML(model.today, model.exercises, model.resumable)}
-    ${quickStartHTML(model.quickStart)}
-    ${libraryHTML()}
-    ${recentHTML(model.recent)}`;
+    </div>
+    <span class="v7-week-status sr-only" role="status" aria-live="polite"></span>`;
+
+  observeWeekRail(container);
+
+  container.onclick = (event) => {
+    const target = /** @type {HTMLElement|null} */ (event.target instanceof Element ? event.target : null);
+    const toggle = target?.closest?.('[data-action="toggle-today-card"]');
+    if (toggle) {
+      event.preventDefault();
+      toggleTrainSheet(container, toggle);
+    }
+  };
 }

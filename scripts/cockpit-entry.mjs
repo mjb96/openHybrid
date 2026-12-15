@@ -38,9 +38,17 @@ export async function enterCockpit(page, { day = 'thu' } = {}) {
       await page.locator('#programWorkoutPicker [data-action="select-program-workout"]').first().click();
     }
   } else {
-    // No programme picker (no active plan / unresolved session): the week rail
-    // is the only way in, and only enabled cells are actionable.
-    await page.click(`#trainLanding .tl-week__day[data-day="${day}"]:not([disabled])`);
+    // No programme picker (no active plan / unresolved session): select the
+    // planned date, then use its explicit scheduled-session preview.
+    const cell = page.locator(`#trainLanding .tl-week__day[data-day="${day}"]:not([disabled])`);
+    if (await cell.count()) {
+      await cell.first().click();
+      const open = page.locator(`#trainLanding [data-action="select-program-workout"][data-day="${day}"]`);
+      if (await open.count()) await open.first().click();
+      else await page.click('#trainLanding .tl-today__primary');
+    } else {
+      await page.click('#trainLanding .tl-today__primary');
+    }
   }
   await page.waitForSelector('#trainCockpit:not([hidden])');
   await page.waitForSelector('#cockpitExercisesContainer .cockpit-exercise');

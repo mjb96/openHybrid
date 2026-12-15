@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildTodayCardModel, isTodayCardCollapsible, todayCardHTML, todayProgramDay,
+  buildTodayCardModel, isTodayCardCollapsible, readinessRowHTML, todayCardHTML, todayProgramDay,
 } from '../js/home/today-card.js';
 
 const MONDAY = new Date('2026-08-03T09:00:00+10:00');
@@ -52,7 +52,7 @@ test('ready state uses the real calendar day and exposes one primary action', ()
   assert.equal((html.match(/id="homePrimaryCta"/g) || []).length, 1);
   assert.match(html, /data-day="mon"/);
   // What today costs, from the same liftTarget the cockpit honours.
-  assert.match(card.meta, /1 lift · 2 sets$/);
+  assert.match(card.meta, /1 exercise · 2 sets$/);
 });
 
 test('today is independent of a previously selected cockpit day', () => {
@@ -80,7 +80,7 @@ test('an unfinished session from another day takes resume priority', () => {
   assert.equal(card.state, 'unresolved');
   assert.equal(card.day, 'wed');
   assert.equal(card.eyebrow, 'Unfinished Wednesday');
-  assert.match(card.meta, /Today is Monday/);
+  assert.match(card.meta, /Started 1 Aug · 1 of 2 planned sets/);
   assert.match(card.guidance, /Wednesday's workout/);
   assert.equal(card.primary.label, 'Resume workout');
   assert.equal(card.secondary, null);
@@ -162,7 +162,7 @@ test('one-off workouts remain resumable across days', () => {
   assert.equal(card.state, 'unresolved');
   assert.equal(card.title, 'Upper body');
   assert.equal(card.eyebrow, 'Unfinished Sunday');
-  assert.match(card.meta, /Today is Monday/);
+  assert.match(card.meta, /Started 2 Aug/);
   assert.equal(card.primary.action, 'start-today-workout');
 });
 
@@ -212,20 +212,22 @@ test('the ready card keeps a compact workout list and its primary action', () =>
   const html = todayCardHTML(card, { expanded: false });
   assert.match(html, /is-collapsible/);
   assert.match(html, /is-collapsed/);
-  assert.match(html, /data-action="toggle-today-card"/);
-  assert.match(html, /aria-expanded="false"/);
-  assert.match(html, /aria-controls="homeTodayWorkoutList homeTodayCardDetail"/);
+  // V7 removes the redundant clickable title/chevron: one disclosure button
+  // exists only when the list actually has undisplayed rows.
+  assert.doesNotMatch(html, /today-card__toggle/);
   assert.equal((html.match(/id="homePrimaryCta"/g) || []).length, 1);
-  assert.match(html, /id="homeTodayCardDetail"/);
+  assert.match(html, /id="homeTodayWorkoutList"/);
 });
 
-test('expanding the ready card removes the collapsed class and flips the toggle', () => {
+test('expanding the ready card removes the collapsed class and flips the disclosure', () => {
+  const names = ['Bench Press', 'Incline Dumbbell Press', 'Cable Fly', 'Overhead Press'];
+  const program = { ...PROGRAM, days: { ...PROGRAM.days, mon: { ...PROGRAM.days.mon, lifts: names } } };
   const card = buildTodayCardModel({
-    state: state(), program: PROGRAM, model, now: MONDAY, tz: DISPLAY_TZ,
+    state: state(), program, model, now: MONDAY, tz: DISPLAY_TZ,
   });
   const html = todayCardHTML(card, { expanded: true });
   assert.doesNotMatch(html, /is-collapsed/);
-  assert.match(html, /aria-expanded="true"/);
+  assert.match(html, /class="today-card__show-all[^"]*"[^>]+aria-expanded="true"/);
   assert.equal((html.match(/id="homePrimaryCta"/g) || []).length, 1);
 });
 
@@ -331,8 +333,11 @@ test('a ready card previews the planned lifts with target and last time', () => 
   const html = todayCardHTML(card);
   assert.match(html, /today-card__preview/);
   assert.match(html, /Bench Press/);
-  assert.match(html, /2×5/);
-  assert.match(html, /last 100 kg × 5/);
+  assert.match(html, /2 × 5/);
+  // Dated prior evidence renders as a supporting detail marked for the
+  // collapsed card to hide (CSS), never as a stand-in for today's target.
+  assert.match(html, /today-card__preview-detail--last/);
+  assert.match(html, /Last logged 100 kg × 5 · 27 July/);
   assert.match(html, /id="homeTodayWorkoutList"/);
   assert.doesNotMatch(html, /today-card__show-all"/);
 });
@@ -348,8 +353,8 @@ test('a longer workout renders one complete ordered list and a discoverable disc
     const list = html.match(/<ol[^>]*id="homeTodayWorkoutList"[^>]*>(.*?)<\/ol>/s)?.[1] || '';
     assert.deepEqual([...list.matchAll(/class="today-card__preview-name">([^<]+)/g)].map((m) => m[1]), names);
     assert.equal((list.match(/today-card__preview-row--more/g) || []).length, 3);
-    assert.match(list, /Triceps Pushdown<\/span> <span class="today-card__preview-target">3×12/);
-    assert.match(html, new RegExp(`class="today-card__show-all"[^>]+aria-expanded="${expanded}"`));
+    assert.match(list, /Triceps Pushdown<\/span> <span class="today-card__preview-target">3 × 12/);
+    assert.match(html, new RegExp(`class="today-card__show-all[^"]*"[^>]+aria-expanded="${expanded}"`));
     assert.match(html, /Show all 6 exercises/);
     assert.match(html, /Show fewer exercises/);
     assert.equal((html.match(/id="homePrimaryCta"/g) || []).length, 1);
@@ -374,7 +379,7 @@ test('a brand-new athlete gets an explicit first-session state', () => {
     state: fresh, program: PROGRAM, model, now: MONDAY, tz: DISPLAY_TZ,
   });
   assert.equal(card.state, 'ready');
-  assert.equal(card.eyebrow, 'First session');
+  assert.equal(card.eyebrow, 'First planned workout');
   assert.match(card.guidance, /sets your baseline/);
   assert.deepEqual(card.primary, { action: 'start-today-workout', day: 'mon', label: 'Start workout' });
 });
@@ -387,7 +392,7 @@ test('one completed set removes the first-session label', () => {
   const card = buildTodayCardModel({
     state: started, program: PROGRAM, model, now: MONDAY, tz: DISPLAY_TZ,
   });
-  assert.notEqual(card.eyebrow, 'First session');
+  assert.notEqual(card.eyebrow, 'First planned workout');
 });
 
 test('a one-signal readiness read says it is limited instead of settled', () => {
@@ -397,12 +402,12 @@ test('a one-signal readiness read says it is limited instead of settled', () => 
     state: started, program: PROGRAM, now: MONDAY, tz: DISPLAY_TZ,
     model: { ready: { hasData: true, score: 55, confidence: 'low' }, rec: { badge: 'Productive', headline: 'On track' } },
   });
-  const html = todayCardHTML(card, { expanded: false });
+  const html = readinessRowHTML(card);
   assert.equal(card.readiness.confidence, 'low');
-  // The confidence caveat moved from prose (hidden while collapsed) into the
-  // always-visible readiness row.
+  // Confidence leads the Recovery & wellness row; the score supports it.
   assert.match(html, /Limited signal/);
   assert.doesNotMatch(html, /is limiting/);
+  assert.match(html, />55</);
   assert.doesNotMatch(card.guidance, /readiness 55/i);
 });
 
@@ -426,10 +431,9 @@ test('the readiness row names the limiting signal only when there is more than o
   });
   assert.equal(card.readiness.limiting, 'Latest sleep');
   assert.equal(card.readiness.tone, 'moderate');
-  const html = todayCardHTML(card, { expanded: false });
+  const html = readinessRowHTML(card);
   assert.match(html, /Latest sleep is limiting/);
-  const expandedHtml = todayCardHTML(card, { expanded: true });
-  assert.match(expandedHtml, /Read from HRV vs baseline · Latest sleep · Training load balance\./);
+  assert.match(html, /Read from HRV vs baseline · Latest sleep · Training load balance\./);
 });
 
 test('no readiness data renders no row at all', () => {
@@ -438,6 +442,7 @@ test('no readiness data renders no row at all', () => {
     model: { ready: { hasData: false }, rec: { badge: 'Getting Started', headline: 'Easy does it' } },
   });
   assert.equal(card.readiness, null);
+  assert.equal(readinessRowHTML(card), '');
   assert.doesNotMatch(todayCardHTML(card, { expanded: false }), /today-card__readiness/);
 });
 
@@ -448,7 +453,7 @@ test('the readiness row is a link only while the Recovery module is on', () => {
     model: { ready, rec: { badge: 'Productive', headline: 'On track' } },
   });
   assert.equal(on.readiness.linked, true);
-  assert.match(todayCardHTML(on, { expanded: false }), /data-context="recovery-score"/);
+  assert.match(readinessRowHTML(on), /data-context="recovery-score"/);
 
   const offState = state();
   offState.settings = { modules: { recovery: false } };
@@ -457,7 +462,7 @@ test('the readiness row is a link only while the Recovery module is on', () => {
     model: { ready, rec: { badge: 'Productive', headline: 'On track' } },
   });
   assert.equal(off.readiness.linked, false);
-  const html = todayCardHTML(off, { expanded: false });
+  const html = readinessRowHTML(off);
   assert.match(html, /today-card__readiness/);
   assert.doesNotMatch(html, /recovery-score/);
 });
@@ -468,7 +473,7 @@ test('the offline note is visible in the card head, not only the detail', () => 
     state: state(), program: PROGRAM, model, now: MONDAY, offline: true, tz: DISPLAY_TZ,
   });
   const html = todayCardHTML(card);
-  const head = html.slice(html.indexOf('today-card__head'), html.indexOf('today-card__detail'));
+  const head = html.slice(html.indexOf('today-card__head'), html.indexOf('</article>'));
   assert.match(head, /logging still saves on this device/);
 });
 

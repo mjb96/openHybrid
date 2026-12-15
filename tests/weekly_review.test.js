@@ -132,8 +132,8 @@ test('buildWeeklyReview: the live week keeps the literal "This week" label', () 
 
 test('buildWeeklyReview: adherence counts planned DAYS, not total sessions', () => {
   // The audit's "8 of 4" contradiction: sessions (strength + every run) divided
-  // by planned days. A run on a day the plan does not train does not complete a
-  // planned day, and imported archives count by their real date.
+  // by planned days. The imported sessions add to observed totals on their
+  // real dates while the adherence fraction credits the matching plan slot.
   const state = makeState();
   const importedDay = (day, date) => ({
     lifts: { [day]: { 'Back Squat': [{ w: '100', r: 5, c: true }, { w: '100', r: 5, c: true }] } },
@@ -156,10 +156,9 @@ test('buildWeeklyReview: adherence counts planned DAYS, not total sessions', () 
   };
   const r = buildWeeklyReview(state, DAYS, program, { today: TODAY });
   assert.equal(r.consistency.total, 4, 'four planned days');
-  // Mon lift, Thu + Fri imports complete those planned days. The Wednesday run
-  // is real training but it is not Tuesday's planned session.
-  assert.equal(r.consistency.done, 3);
-  assert.equal(r.consistency.pct, 75);
+  // Only the Monday lift matched the planned slot.
+  assert.equal(r.consistency.done, 1);
+  assert.equal(r.consistency.pct, 25);
   assert.equal(r.consistency.unit, 'days');
 });
 

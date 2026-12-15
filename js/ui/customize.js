@@ -111,6 +111,32 @@ function dedupe(values) {
   return [...new Set(values)];
 }
 
+/** @param {unknown} value @returns {value is 'standard'|'compact'} */
+export function isHomePreviewDensity(value) {
+  return value === 'standard' || value === 'compact';
+}
+
+/** @param {any} settings */
+export function homePreviewDensity(settings) {
+  return settings?.ui?.home?.previewDensity === 'compact' ? 'compact' : 'standard';
+}
+
+/** Drop only an invalid explicit choice when reading a saved or imported record. */
+export function normalizeHomePreviewPreference(ui) {
+  const home = ui?.home;
+  if (!home || !Object.hasOwn(home, 'previewDensity') || isHomePreviewDensity(home.previewDensity)) return ui;
+  const { previewDensity, ...siblings } = home;
+  return { ...ui, home: siblings };
+}
+
+/** @param {any} settings @param {unknown} value */
+export function setHomePreviewDensity(settings, value) {
+  if (!settings || !isHomePreviewDensity(value)) return settings?.ui;
+  const ui = settings.ui;
+  settings.ui = { ...ui, home: { ...ui?.home, previewDensity: value } };
+  return settings.ui;
+}
+
 /** Coerce persisted UI settings into the current card catalogue. */
 export function normalizeUi(value) {
   const input = value && typeof value === 'object' ? value : {};
@@ -120,6 +146,12 @@ export function normalizeUi(value) {
   const homeIds = idsFor('home');
   const rawHomeHidden = Array.isArray(input?.home?.hidden) ? input.home.hidden : [];
   out.home.hidden = dedupe(rawHomeHidden.filter((id) => homeIds.has(id)));
+
+  // The preview density is carried through only when it is a valid, explicit
+  // choice. Absent or invalid values stay absent so a legacy record never
+  // gains a stored Standard that would block a later Merge from filling it.
+  const density = input?.home?.previewDensity;
+  if (isHomePreviewDensity(density)) out.home.previewDensity = density;
 
   const progressIds = idsFor('progress');
   const rawHidden = Array.isArray(input?.progress?.hidden) ? input.progress.hidden : [];
@@ -220,11 +252,12 @@ export function moveCard(settings, id, direction) {
 
 /** @param {any} settings @param {'home'|'progress'} surface */
 export function resetSurface(settings, surface) {
-  const ui = normalizeUi(settings?.ui);
-  if (ui[surface]) {
-    ui[surface].hidden = [];
-    if (surface === 'progress') ui.progress.order = PROGRESS_CARDS.map((card) => card.id);
-  }
-  if (settings) settings.ui = ui;
-  return ui;
+  const ui = settings?.ui;
+  if (!CARDS[surface]) return ui;
+  const bucket = { ...ui?.[surface], hidden: [] };
+  if (surface === 'progress') bucket.order = PROGRESS_CARDS.map((card) => card.id);
+  else delete bucket.previewDensity;
+  const next = { ...ui, [surface]: bucket };
+  if (settings) settings.ui = next;
+  return next;
 }

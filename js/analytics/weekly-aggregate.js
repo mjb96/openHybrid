@@ -142,6 +142,7 @@ export function strengthDayStats(dayLifts) {
  * @property {number} weekNum      program week the slot lives in
  * @property {string} day          weekday key (mon..sun)
  * @property {string|null} programId program that prescribed this stored week
+ * @property {string|null} activationId recorded run of that program
  * @property {string} dateISO      resolved local calendar date
  * @property {Record<string, any[]>|undefined} lifts
  * @property {object|undefined} run          this slot's own summary of its runs
@@ -204,6 +205,7 @@ export function indexSlotsByDate(state, opts = {}) {
         // the full list rather than pick one slot's summary and drop the rest.
         weekNum, day, lifts, run, runSessions: runSessionsForDay(wd, day), gymStats, stats,
         programId: wd.programId || state?.activeProgramId || null,
+        activationId: wd.activationId || null,
         sessionId: wd.sessionId || null,
         sessionTitle: wd.sessionTitle || null,
         dateISO: /** @type {string} */ (localDayKey(storedDates[day], opts.tz)),
@@ -212,20 +214,14 @@ export function indexSlotsByDate(state, opts = {}) {
       if (!slot.dateISO) { undated.push(slot); return; }
 
       const dateSlots = allByDate.get(slot.dateISO) || [];
-      // Stable strength session IDs define independent records. For everything
-      // else the identity is the PROGRAM DAY, and that matters enormously:
-      // `!candidate.sessionId` alone treated every programmed slot on a date as
-      // one family, so completing Monday's Push AND Tuesday's Pull on the same
-      // day made the smaller of the two a "duplicate" of the larger and threw it
-      // away — 17 sets reported for a 33-set day, before any merging could run.
-      //
-      // Two different program days are different sessions and can never be
-      // duplicates of each other. A genuine duplicate — a cloud/local copy, or a
-      // re-activation that reused week numbers — is the SAME program day
-      // appearing under two week keys, which this still collapses.
+      // Distinct stored sessions can share a calendar date. Keep explicit
+      // program and activation boundaries, while still deduplicating legacy
+      // copies of the same slot whose activation was never stored.
       const sameIdentityIndex = dateSlots.findIndex((candidate) => slot.sessionId
         ? candidate.sessionId === slot.sessionId
-        : !candidate.sessionId && candidate.day === slot.day);
+        : !candidate.sessionId && candidate.day === slot.day
+          && candidate.programId === slot.programId
+          && (!candidate.activationId || !slot.activationId || candidate.activationId === slot.activationId));
       if (sameIdentityIndex < 0) {
         dateSlots.push(slot);
       } else {

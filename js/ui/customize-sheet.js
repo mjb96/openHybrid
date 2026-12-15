@@ -11,11 +11,12 @@
 // its detail switches are indented underneath. Hiding a section only removes it
 // from the Overview — the row stays here and Open still reaches it.
 // =============================================================================
-import { cardsFor, isCardVisible, moveCard, orderedCards, resetSurface, setCardVisible, subCardsFor } from './customize.js';
+import { cardsFor, homePreviewDensity, isCardVisible, isHomePreviewDensity, moveCard, orderedCards, resetSurface, setCardVisible, setHomePreviewDensity, subCardsFor } from './customize.js';
 import {
   progressSection, progressSectionModuleOff, progressSectionSubtitle,
 } from '../analytics/progress-sections.js';
 import { openManagedModal, closeManagedModal } from './modal-stack.js';
+import { showToast } from '../toast.js';
 
 let _getState = null;
 let _save = null;
@@ -101,6 +102,26 @@ function homeRow(card) {
   </div>`;
 }
 
+/**
+ * The Home preview density choice. Sits above the card-visibility switches; a
+ * stacked label/control at narrow widths and large text so the two options never
+ * collide. Saving on selection uses the same local Customize Home adapter.
+ */
+function homePreviewRow() {
+  const density = homePreviewDensity(_getState?.()?.settings);
+  return `<div class="customize-row customize-row--preview">
+    <label class="customize-row__copy" for="customizePreviewDensity">
+      <span class="customize-row__label">Home preview</span>
+      <span class="customize-row__note">How many exercises show before expanding</span>
+    </label>
+    <select id="customizePreviewDensity" class="customize-preview-select" data-customize-density aria-label="Home preview">
+      <option value="standard" ${density === 'standard' ? 'selected' : ''}>Standard · 3 exercises</option>
+      <option value="compact" ${density === 'compact' ? 'selected' : ''}>Compact · 2 exercises</option>
+    </select>
+    <p class="customize-preview-error" data-diagnostic="previewDensity" role="alert" hidden>Couldn’t save Home preview.</p>
+  </div>`;
+}
+
 function render() {
   const { sheet, list, title, sub } = elements();
   if (!sheet || !list) return;
@@ -116,7 +137,7 @@ function render() {
       order: { first: index === 0, last: index === ordered.length - 1 },
     }) + subCardsFor(card.id).map((detail) => progressRow(detail, { sub: true })).join('')).join('');
   } else {
-    list.innerHTML = cards.map(homeRow).join('');
+    list.innerHTML = homePreviewRow() + cards.map(homeRow).join('');
   }
 }
 
@@ -148,13 +169,45 @@ function handleChange(target) {
   _onChange?.(_surface);
 }
 
-function handleReset() {
-  const state = _getState?.();
-  if (!state) return;
-  resetSurface(state.settings, _surface);
-  _save?.(true);
+async function saveUiChange(settings, change) {
+  const hadUi = Object.hasOwn(settings, 'ui');
+  const previous = settings.ui;
+  change();
+  const candidate = settings.ui;
+  try {
+    if (await _save?.(true, { requireLocal: true }) === true) return true;
+  } catch (_) { /* The caller presents the save failure. */ }
+  if (settings.ui === candidate) {
+    if (hadUi) settings.ui = previous;
+    else delete settings.ui;
+  }
+  return false;
+}
+
+async function handleDensityChange(target) {
+  const settings = _getState?.()?.settings;
+  const value = target.value;
+  if (!settings || !isHomePreviewDensity(value)) return;
+  const error = elements().list?.querySelector('[data-diagnostic="previewDensity"]');
+  if (error instanceof HTMLElement) error.hidden = true;
+  if (!await saveUiChange(settings, () => setHomePreviewDensity(settings, value))) {
+    target.value = homePreviewDensity(settings);
+    if (error instanceof HTMLElement) error.hidden = false;
+    showToast('Couldn’t save Home preview', true);
+  }
+  // Only Home re-renders. The choice and its focus stay in the open sheet.
+  _onChange?.('home');
+}
+
+async function handleReset() {
+  const settings = _getState?.()?.settings;
+  if (!settings) return;
+  const surface = _surface;
+  if (!await saveUiChange(settings, () => resetSurface(settings, surface))) {
+    showToast('Couldn’t save changes', true);
+  }
   render();
-  _onChange?.(_surface);
+  _onChange?.(surface);
 }
 
 /**
@@ -218,7 +271,9 @@ export function initCustomizeSheet(getStateFn, saveFn, onChangeFn) {
   });
 
   document.addEventListener('change', (event) => {
-    const target = /** @type {HTMLElement|null} */ (event.target instanceof Element ? event.target.closest('[data-customize-card]') : null);
-    if (target) handleChange(target);
+    const target = /** @type {HTMLElement|null} */ (event.target instanceof Element ? event.target.closest('[data-customize-card], [data-customize-density]') : null);
+    if (!target) return;
+    if (target.hasAttribute('data-customize-density')) handleDensityChange(target);
+    else handleChange(target);
   });
 }

@@ -179,10 +179,10 @@ test('a hybrid day is logged by either required component, and finished by Finis
 test('a moved day is evaluated on its target date, and its own weekday reads rest', () => {
   const moved = structuredClone(state);
   moved.weekSchedule = { '2026-11-23': { mon: '2026-11-26' } };
-  moved.weeks['1'].dates = { thu: '2026-11-26' };
-  moved.weeks['1'].lifts = { thu: { 'Bench Press': [set(100)] } };
+  moved.weeks['1'].dates = { mon: '2026-11-26' };
+  moved.weeks['1'].lifts = { mon: { 'Bench Press': [set(100)] } };
   moved.weeks['1'].runSessions = {};
-  moved.weeks['1'].sessionStatus = { thu: 'finished' };
+  moved.weeks['1'].sessionStatus = { mon: 'finished' };
 
   const strip = buildHomeWeekStrip({ state: moved, program, today: TODAY });
   const byDay = Object.fromEntries(strip.days.map((day) => [day.day, day]));
@@ -196,6 +196,34 @@ test('a moved day is evaluated on its target date, and its own weekday reads res
   const pulse = buildPulseModel(moved, { todayISO: TODAY, program });
   assert.equal(pulse.plannedDaysElapsed, 4, 'the moved day is still one planned day');
   assert.equal(pulse.completedPlannedDays, 1, 'Pulse finds it on the target date');
+});
+
+test('same-date work from a different slot, one-off or activation does not earn planned-session credit', () => {
+  const fixture = structuredClone(state);
+  fixture.weeks['1'].dates = { fri: '2026-11-25' };
+  fixture.weeks['1'].lifts = { fri: { Press: [set(50)] } };
+  fixture.weeks['1'].runSessions = {};
+  fixture.weeks['session:independent'] = {
+    sessionId: 'independent', dates: { wed: '2026-11-25' }, lifts: { wed: { Row: [set(70)] } },
+    sessionStatus: { wed: 'finished' },
+  };
+  fixture.weeks['arch:prior'] = {
+    programId: program.id, activationId: 'prior', dates: { wed: '2026-11-25' },
+    lifts: { wed: { Row: [set(90)] } }, sessionStatus: { wed: 'finished' },
+  };
+  const strip = buildHomeWeekStrip({ state: fixture, program, today: TODAY });
+  const wednesday = strip.days.find(day => day.day === 'wed');
+  assert.equal(wednesday.hasActivity, true);
+  assert.equal(wednesday.logged, false);
+  assert.equal(strip.finishedCount, 0);
+  assert.equal(buildPulseModel(fixture, { todayISO: TODAY, program }).completedPlannedDays, 0);
+
+  fixture.weeks['1'].dates.wed = '2026-11-25';
+  fixture.weeks['1'].lifts.wed = { Row: [set(40)] };
+  fixture.weeks['1'].sessionStatus.wed = 'finished';
+  const slots = indexSlotsByDate(fixture).allByDate.get('2026-11-25');
+  assert.equal(slots.length, 4);
+  assert.equal(buildHomeWeekStrip({ state: fixture, program, today: TODAY }).finishedCount, 1);
 });
 
 test('the labels are singular for one day and honest for none', () => {

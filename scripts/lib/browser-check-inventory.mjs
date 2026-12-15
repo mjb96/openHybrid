@@ -39,6 +39,10 @@ export const BROWSER_CHECK_TIMEOUT_SECONDS = Object.freeze({
   // hit 180 s. Every assertion and the one retry stay; only the kill bound is
   // sized to the check's real cost.
   'scripts/home-today-browser-check.mjs': 300,
+  // V7 Home/Train matrix: 81–120 s locally and 180+ s under CI shard load
+  // (timed out once at 180 s and passed on retry). Keep every assertion and
+  // the one timeout retry; only the kill bound follows the measured cost.
+  'scripts/v7-home-train-browser-check.mjs': 300,
   // Locally measured at 199.5 s after a 180 s timeout retry on the 3-worker
   // preflight; the same check took 20.0 s on a clean re-run, so the cost is
   // load, not the check. The ceiling only absorbs a load spike; every assertion
@@ -88,6 +92,9 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/volume-guide-browser-check.mjs', seconds: 20.3 },
   { script: 'scripts/strength-volume-browser-check.mjs', seconds: 19.5 },
   { script: 'scripts/train-landing-browser-check.mjs', seconds: 39.5 },
+  // V7 Home/Train implementation: all seven acceptance contracts, including
+  // density persistence, week selection/Move/Undo, responsive split and 200% text.
+  { script: 'scripts/v7-home-train-browser-check.mjs', seconds: 85.0 },
   { script: 'scripts/session-outline-browser-check.mjs', seconds: 26.7 },
   { script: 'scripts/ux-active-workout-browser-check.mjs', seconds: 134.1 },
   { script: 'scripts/set-row-browser-check.mjs', seconds: 108.3 },

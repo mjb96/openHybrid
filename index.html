@@ -498,9 +498,9 @@
       <button type="button" class="shell-resume__action" data-action="start-today-workout">Resume workout</button>
     </aside>
 
-    <section id="view-home" class="view-container active" aria-label="Home Dashboard">
+    <section id="view-home" class="view-container v7-surface v7-home active" aria-label="Home Dashboard">
 
-      <header class="home-header">
+      <header class="home-header v7-header">
         <div class="home-header-brand">
           <span class="home-wordmark" aria-label="openHybrid">open<span>Hybrid</span></span>
           <div class="home-header-actions">
@@ -514,22 +514,14 @@
         </div>
         <div class="home-header-meta">
           <span class="home-greeting sr-only" id="homeGreeting">Good morning</span>
-          <!-- The visible day and program context are separate from the workout. -->
+          <!-- The visible calendar day leads; the program week/phase supports it. -->
           <h1 id="homeWeekBlockIndicator" class="home-week-label">Today</h1>
-          <span class="home-phase-label" id="homePhaseLabelTag"></span>
+          <span class="home-first-name" id="homeFirstName" hidden></span>
         </div>
       </header>
 
-      <!-- A live fast is status, not a menu: never hide an in-progress timer. -->
-      <div class="qa-row qa-row--fasting mb-4" id="dashboardQuickActions" data-module="fasting" aria-label="Active fast" style="grid-template-columns:1fr;margin-top:10px;display:none;">
-        <button class="qa-btn" id="qaFasting" data-action="open-fasting-detail" aria-label="View your active fast">
-          <span class="qa-icon">⏱️</span>
-          <span class="qa-text"><span class="qa-label">Fasting</span><span class="qa-sub">Intermittent fasting</span></span>
-        </button>
-      </div>
-
-      <!-- Safety and load flags stay above everything, but only render when the
-           model actually raises them. -->
+      <!-- Safety and load flags are adjacent to the workout decision, but only
+           render when the model actually raises them. -->
       <div id="homeAlerts">
         <article id="homeOvertrainingCard" class="card-dark home-alert-card home-alert-card--danger" style="display:none;" role="alert">
           <details id="homeOvertrainingDetails">
@@ -552,119 +544,132 @@
         </article>
       </div>
 
-      <!-- A live rest is time-critical and returns directly to the workout. -->
-      <div id="homeRestPill" class="home-rest-pill" hidden>
-        <button type="button" class="home-rest-pill__btn" data-action="start-today-workout">
-          <span class="home-rest-pill__label" id="homeRestPillLabel">Resting</span>
-          <span class="home-rest-pill__clock" id="homeRestPillClock">0:00</span>
-          <span class="home-rest-pill__go" aria-hidden="true">Back to workout ›</span>
+      <!-- A live fast is status, not a menu: never hide an in-progress timer. -->
+      <div class="qa-row qa-row--fasting mb-4" id="dashboardQuickActions" data-module="fasting" aria-label="Active fast" style="grid-template-columns:1fr;margin-top:10px;display:none;">
+        <button class="qa-btn" id="qaFasting" data-action="open-fasting-detail" aria-label="View your active fast">
+          <span class="qa-icon">⏱️</span>
+          <span class="qa-text"><span class="qa-label">Fasting</span><span class="qa-sub">Intermittent fasting</span></span>
         </button>
       </div>
 
-      <section class="home-week" id="homeWeekStrip" aria-label="This week">
-        <!-- Pinned: the strip may be hidden in Customize; the decision cannot. -->
-        <div id="homeTodayCard"></div>
-        <div class="home-week__rail" data-home-card="weekStrip">
-          <div class="home-week__head">
-            <div class="home-week__nav">
-              <button type="button" class="home-week__nav-btn" data-action="home-week-prev" aria-label="Show previous week">‹</button>
-              <div class="home-week__titles" aria-live="polite">
-                <span class="home-week__eyebrow" id="homeWeekLabel">This week</span>
-                <strong class="home-week__range" id="homeWeekRange">Your seven-day plan</strong>
-              </div>
-              <button type="button" class="home-week__nav-btn" data-action="home-week-next" aria-label="Show next week">›</button>
-            </div>
-            <span class="home-week__counts">
-              <span class="home-week__count" id="homeWeekFinished">—</span>
-              <span class="home-week__count home-week__count--quiet" id="homeWeekCount">—</span>
-            </span>
+      <div class="v7-layout-wrap">
+      <div class="v7-layout">
+        <div class="v7-session-col">
+          <!-- A live rest is time-critical, returns directly to the workout and
+               is the single rest cue beside the Resume action. -->
+          <div id="homeRestPill" class="home-rest-pill" hidden>
+            <button type="button" class="home-rest-pill__btn" data-action="start-today-workout">
+              <span class="home-rest-pill__label" id="homeRestPillLabel">Resting</span>
+              <span class="home-rest-pill__clock" id="homeRestPillClock">0:00</span>
+              <span class="home-rest-pill__go" aria-hidden="true">Back to workout ›</span>
+            </button>
           </div>
-          <div class="home-week__days" id="homeWeekDays"></div>
-          <p class="home-week__next" id="homeWeekNext" hidden></p>
+
+          <!-- Pinned decision-first session sheet. Focused by Today's state. -->
+          <div id="homeTodayCard"></div>
         </div>
-      </section>
 
-      <!-- A true first run: no training and no weigh-in yet. One honest start
-           beat four cards of dashes; any real data restores them. -->
-      <article id="homeFirstRun" class="card-dark home-first-run" hidden>
-        <span class="home-first-run__eyebrow">Start here</span>
-        <strong class="home-first-run__title">Your first week starts here</strong>
-        <p class="home-first-run__copy">Start today's session above, add a weigh-in, or log a past workout from History. These cards fill in as you train.</p>
-        <button type="button" class="home-first-run__action" data-action="open-bw-sheet">Log a weigh-in</button>
-      </article>
+        <aside class="v7-aside-col" aria-label="Schedule and daily context">
+          <section class="home-week v7-week" id="homeWeekStrip" aria-labelledby="homeWeekLabel">
+            <div class="home-week__rail" data-home-card="weekStrip" id="homeWeekRail"></div>
+          </section>
 
-      <!-- A rare, dismissible backup reminder: on the browser/PWA build a JSON
-           export is the only copy of this device's training. -->
-      <div id="homeBackupNudge" class="home-backup-nudge" role="status" hidden>
-        <p class="home-backup-nudge__text" id="homeBackupNudgeText"></p>
-        <div class="home-backup-nudge__actions">
-          <button type="button" class="home-backup-nudge__export" data-action="export-data">Export</button>
-          <button type="button" class="home-backup-nudge__dismiss" data-action="dismiss-backup-nudge" aria-label="Dismiss backup reminder">×</button>
+          <section class="v7-support-group" id="homeRecovery" aria-labelledby="homeRecoveryTitle">
+            <h2 id="homeRecoveryTitle" class="v7-support-title">Recovery &amp; wellness</h2>
+            <button class="v7-row v7-row--button home-quick-btn" id="qaCheckin" data-action="open-wellness-checkin" data-module="recovery" aria-label="Daily wellness check-in">
+              <span class="v7-row__icon home-quick-btn__icon" data-icon="heart" aria-hidden="true"></span>
+              <span class="v7-row__copy"><strong id="qaCheckinLabel">Daily check-in</strong><small class="home-quick-btn__sub" id="qaCheckinSub">Sleep · mood · soreness</small></span>
+              <span class="v7-row__arrow" aria-hidden="true" data-icon="chevron-right"></span>
+            </button>
+            <div id="homeReadiness"></div>
+          </section>
+
+          <!-- One evidence-backed coaching item at most; ask-the-coach chips
+               remain available without blocking training. -->
+          <div class="home-insight v7-coach" id="homeInsightCard" data-home-card="insight" hidden>
+            <section class="v7-support-group" aria-labelledby="homeCoachingTitle">
+              <h2 class="v7-support-title" id="homeCoachingTitle">Coaching</h2>
+              <button type="button" class="home-insight__line" id="homeInsightLine" data-action="open-analytics" data-context="progress">
+                <span class="home-insight__eyebrow sr-only">Coach</span>
+                <span class="home-insight__copy">
+                  <span class="home-insight__text" id="homeInsightText"></span>
+                  <span class="home-insight__evidence" id="homeInsightEvidence"></span>
+                  <span class="home-insight__action" id="homeInsightAction"></span>
+                </span>
+                <span class="home-insight__arrow" aria-hidden="true">›</span>
+              </button>
+              <div class="home-insight__ask" role="group" aria-label="Ask the coach">
+                <button type="button" class="home-insight__chip" data-action="coach-ask" data-q="train-today">Train today?</button>
+                <button type="button" class="home-insight__chip" data-action="coach-ask" data-q="readiness">How recovered am I?</button>
+              </div>
+              <p class="home-insight__answer" id="coachAnswer" aria-live="polite" hidden></p>
+            </section>
+          </div>
+        </aside>
+
+        <div class="v7-tail-col">
+          <!-- Quiet secondary destinations. Check-in lives with Recovery. -->
+          <div class="home-quick-actions" id="homeQuickActions" aria-label="Quick actions">
+            <button class="home-quick-btn" data-action="start-empty-workout">
+              <span class="home-quick-btn__icon" data-icon="dumbbell" aria-hidden="true"></span>
+              <span>Empty workout</span>
+            </button>
+            <button class="home-quick-btn btn-history-link" data-action="open-activities">
+              <span class="home-quick-btn__icon" data-icon="history" aria-hidden="true"></span>
+              <span>History</span>
+            </button>
+          </div>
+
+          <!-- A rare, dismissible backup reminder: on the browser/PWA build a JSON
+               export is the only copy of this device's training. -->
+          <div id="homeBackupNudge" class="home-backup-nudge" role="status" hidden>
+            <p class="home-backup-nudge__text" id="homeBackupNudgeText"></p>
+            <div class="home-backup-nudge__actions">
+              <button type="button" class="home-backup-nudge__export" data-action="export-data">Export</button>
+              <button type="button" class="home-backup-nudge__dismiss" data-action="dismiss-backup-nudge" aria-label="Dismiss backup reminder">×</button>
+            </div>
+          </div>
+
+          <!-- Optional configured Home sections. -->
+          <div class="v7-optional">
+            <!-- A true first run: no training and no weigh-in yet. One honest start
+                 beat four cards of dashes; any real data restores them. -->
+            <article id="homeFirstRun" class="card-dark home-first-run" hidden>
+              <span class="home-first-run__eyebrow">Start here</span>
+              <strong class="home-first-run__title">Your first week starts here</strong>
+              <p class="home-first-run__copy">Start today's session above, add a weigh-in, or log a past workout from History. These cards fill in as you train.</p>
+              <button type="button" class="home-first-run__action" data-action="open-bw-sheet">Log a weigh-in</button>
+            </article>
+
+            <!-- Weekly analytics support the decision rather than precede it. Keep
+                 all the existing per-card customization and module gates. -->
+            <section class="home-hybrid" id="homeHybridSection" aria-label="Hybrid training">
+              <div class="home-hybrid__pair">
+                <div id="homeStrengthWeekCard" data-home-card="strengthWeek"></div>
+                <div id="homeEnduranceWeekCard" data-home-card="enduranceWeek" data-hybrid data-module="running"></div>
+              </div>
+              <div id="homeBalanceCard" data-home-card="hybridBalance" data-hybrid></div>
+            </section>
+
+            <div id="homeBodyweightCard" data-home-card="bodyweight"></div>
+
+            <div data-home-card="volumeGuide">
+              <button id="homeVolumeGuideCard" class="card-dark home-volume-guide mb-4" data-action="open-analytics" data-context="strength_pr" aria-label="Open Volume Guide" style="display:none;">
+                <span class="home-volume-guide__eyebrow">MUSCLE VOLUME</span>
+                <strong id="homeVolumeGuideValue">0 of 0 focus muscles covered</strong>
+                <span id="homeVolumeGuideSub">View planned and logged set credits</span>
+                <span class="home-volume-guide__arrow" aria-hidden="true">›</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
-
-      <!-- One Start lives on the Today decision above. A second "Workout"
-           quick start here competed with it, so these three are secondary
-           destinations only. -->
-      <div class="home-quick-actions" id="homeQuickActions" aria-label="Quick actions">
-        <button class="home-quick-btn" id="qaCheckin" data-action="open-wellness-checkin" data-module="recovery" aria-label="Daily wellness check-in">
-          <span class="home-quick-btn__icon" data-icon="heart" aria-hidden="true"></span>
-          <span>Check-in</span>
-          <span class="home-quick-btn__sub" id="qaCheckinSub">Sleep · mood · soreness</span>
-        </button>
-        <button class="home-quick-btn" data-action="start-empty-workout">
-          <span class="home-quick-btn__icon" data-icon="dumbbell" aria-hidden="true"></span>
-          <span>Empty workout</span>
-        </button>
-        <button class="home-quick-btn btn-history-link" data-action="open-activities">
-          <span class="home-quick-btn__icon" data-icon="history" aria-hidden="true"></span>
-          <span>History</span>
-        </button>
       </div>
-
-      <!-- Weekly analytics support the decision rather than precede it. Keep
-           all the existing per-card customization and module gates. -->
-      <section class="home-hybrid" id="homeHybridSection" aria-label="Hybrid training">
-        <div class="home-hybrid__pair">
-          <div id="homeStrengthWeekCard" data-home-card="strengthWeek"></div>
-          <div id="homeEnduranceWeekCard" data-home-card="enduranceWeek" data-hybrid data-module="running"></div>
-        </div>
-        <div id="homeBalanceCard" data-home-card="hybridBalance" data-hybrid></div>
-      </section>
-
-      <!-- Advice is secondary to the workout, calendar and common actions.
-           The model still follows the settled day/week selection. -->
-      <div class="home-insight" id="homeInsightCard" data-home-card="insight" hidden>
-        <button type="button" class="home-insight__line" id="homeInsightLine" data-action="open-analytics" data-context="progress">
-          <span class="home-insight__eyebrow">Coach</span>
-          <span class="home-insight__copy">
-            <span class="home-insight__text" id="homeInsightText"></span>
-            <span class="home-insight__evidence" id="homeInsightEvidence"></span>
-            <span class="home-insight__action" id="homeInsightAction"></span>
-          </span>
-          <span class="home-insight__arrow" aria-hidden="true">›</span>
-        </button>
-        <div class="home-insight__ask" role="group" aria-label="Ask the coach">
-          <button type="button" class="home-insight__chip" data-action="coach-ask" data-q="train-today">Train today?</button>
-          <button type="button" class="home-insight__chip" data-action="coach-ask" data-q="readiness">How recovered am I?</button>
-        </div>
-        <p class="home-insight__answer" id="coachAnswer" aria-live="polite" hidden></p>
-      </div>
-
-      <div id="homeBodyweightCard" data-home-card="bodyweight"></div>
-
-      <div data-home-card="volumeGuide">
-        <button id="homeVolumeGuideCard" class="card-dark home-volume-guide mb-4" data-action="open-analytics" data-context="strength_pr" aria-label="Open Volume Guide" style="display:none;">
-          <span class="home-volume-guide__eyebrow">MUSCLE VOLUME</span>
-          <strong id="homeVolumeGuideValue">0 of 0 focus muscles covered</strong>
-          <span id="homeVolumeGuideSub">View planned and logged set credits</span>
-          <span class="home-volume-guide__arrow" aria-hidden="true">›</span>
-        </button>
-      </div>
+      <span id="weekPanelStatus" class="sr-only" role="status" aria-live="polite"></span>
 
     </section>
 
-    <section id="view-workout" class="view-container" aria-label="Train">
+    <section id="view-workout" class="view-container v7-surface v7-train" aria-label="Train">
 
       <!-- Phase 0/2: Train is a LANDING first, not the cockpit. Today's session,
            quick starts and recent activity live here; the cockpit opens on an

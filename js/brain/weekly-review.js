@@ -186,6 +186,7 @@ export function buildWeeklyReview(state, days, program, opts = {}) {
       state,
       program: plan,
       blueprint: programDays[scheduled.day],
+      scheduledDay: scheduled.day,
       slots: index.allByDate.get(date) || [],
     });
   };

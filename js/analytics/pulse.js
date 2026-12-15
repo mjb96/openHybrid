@@ -164,7 +164,7 @@ export function buildPulseModel(state, options = {}) {
     const scheduled = scheduledDayForDate(state, options.program, dateISO);
     const blueprint = scheduled ? options.program?.days?.[scheduled.day] : null;
     const planProgress = blueprint
-      ? plannedDayProgress({ state, program: options.program, blueprint, slots })
+      ? plannedDayProgress({ state, program: options.program, blueprint, slots, scheduledDay: scheduled?.day })
       : null;
     return {
       day,
