@@ -1,0 +1,721 @@
+{
+  "capturedAt": "2026-12-15T10:02:30.138Z",
+  "url": "https://openhybrid.app",
+  "note": "Fictional synthetic athlete only. Production before-state geometry for the design audit.",
+  "measurements": {
+    "bss-dark-320": {
+      "title": "Upper Strength",
+      "openLift": "Bulgarian Split Squat",
+      "row": {
+        "top": 493.6,
+        "bottom": 618.6,
+        "left": 27,
+        "right": 293,
+        "width": 266,
+        "height": 125
+      },
+      "weightInput": {
+        "top": 557.6,
+        "bottom": 601.6,
+        "left": 27,
+        "right": 169,
+        "width": 142,
+        "height": 44
+      },
+      "repsInput": {
+        "top": 547.6,
+        "bottom": 591.6,
+        "left": 173,
+        "right": 245,
+        "width": 72,
+        "height": 44
+      },
+      "checkbox": {
+        "top": 532.1,
+        "bottom": 576.1,
+        "left": 249,
+        "right": 293,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": {
+        "top": 596.6,
+        "bottom": 611.6,
+        "left": 173,
+        "right": 245,
+        "width": 72,
+        "height": 15
+      },
+      "perSideText": "5 per side",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 64,
+      "repsTopDeltaFromRow": 54,
+      "checkboxTopDeltaFromRow": 38.5,
+      "hintTopDeltaFromRow": 103,
+      "overflow": 0
+    },
+    "bss-light-320": {
+      "title": "Upper Strength",
+      "openLift": "Bulgarian Split Squat",
+      "row": {
+        "top": 493.6,
+        "bottom": 618.6,
+        "left": 27,
+        "right": 293,
+        "width": 266,
+        "height": 125
+      },
+      "weightInput": {
+        "top": 557.6,
+        "bottom": 601.6,
+        "left": 27,
+        "right": 169,
+        "width": 142,
+        "height": 44
+      },
+      "repsInput": {
+        "top": 547.6,
+        "bottom": 591.6,
+        "left": 173,
+        "right": 245,
+        "width": 72,
+        "height": 44
+      },
+      "checkbox": {
+        "top": 532.1,
+        "bottom": 576.1,
+        "left": 249,
+        "right": 293,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": {
+        "top": 596.6,
+        "bottom": 611.6,
+        "left": 173,
+        "right": 245,
+        "width": 72,
+        "height": 15
+      },
+      "perSideText": "5 per side",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 64,
+      "repsTopDeltaFromRow": 54,
+      "checkboxTopDeltaFromRow": 38.5,
+      "hintTopDeltaFromRow": 103,
+      "overflow": 0
+    },
+    "bss-dark-390": {
+      "title": "Upper Strength",
+      "openLift": "Bulgarian Split Squat",
+      "row": {
+        "top": 347.4,
+        "bottom": 439.4,
+        "left": 33,
+        "right": 357,
+        "width": 324,
+        "height": 92
+      },
+      "weightInput": {
+        "top": 370.9,
+        "bottom": 414.9,
+        "left": 153,
+        "right": 243,
+        "width": 90,
+        "height": 44
+      },
+      "repsInput": {
+        "top": 353.4,
+        "bottom": 397.4,
+        "left": 251,
+        "right": 305,
+        "width": 54,
+        "height": 44
+      },
+      "checkbox": {
+        "top": 369.4,
+        "bottom": 413.4,
+        "left": 313,
+        "right": 357,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": {
+        "top": 402.4,
+        "bottom": 432.4,
+        "left": 251,
+        "right": 305,
+        "width": 54,
+        "height": 30
+      },
+      "perSideText": "5 per side",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 23.5,
+      "repsTopDeltaFromRow": 6,
+      "checkboxTopDeltaFromRow": 22,
+      "hintTopDeltaFromRow": 55,
+      "overflow": 0
+    },
+    "bss-light-390": {
+      "title": "Upper Strength",
+      "openLift": "Bulgarian Split Squat",
+      "row": {
+        "top": 347.4,
+        "bottom": 439.4,
+        "left": 33,
+        "right": 357,
+        "width": 324,
+        "height": 92
+      },
+      "weightInput": {
+        "top": 370.9,
+        "bottom": 414.9,
+        "left": 153,
+        "right": 243,
+        "width": 90,
+        "height": 44
+      },
+      "repsInput": {
+        "top": 353.4,
+        "bottom": 397.4,
+        "left": 251,
+        "right": 305,
+        "width": 54,
+        "height": 44
+      },
+      "checkbox": {
+        "top": 369.4,
+        "bottom": 413.4,
+        "left": 313,
+        "right": 357,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": {
+        "top": 402.4,
+        "bottom": 432.4,
+        "left": 251,
+        "right": 305,
+        "width": 54,
+        "height": 30
+      },
+      "perSideText": "5 per side",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 23.5,
+      "repsTopDeltaFromRow": 6,
+      "checkboxTopDeltaFromRow": 22,
+      "hintTopDeltaFromRow": 55,
+      "overflow": 0
+    },
+    "bss-dark-412": {
+      "title": "Upper Strength",
+      "openLift": "Bulgarian Split Squat",
+      "row": {
+        "top": 329.4,
+        "bottom": 421.4,
+        "left": 33,
+        "right": 379,
+        "width": 346,
+        "height": 92
+      },
+      "weightInput": {
+        "top": 352.9,
+        "bottom": 396.9,
+        "left": 153,
+        "right": 265,
+        "width": 112,
+        "height": 44
+      },
+      "repsInput": {
+        "top": 335.4,
+        "bottom": 379.4,
+        "left": 273,
+        "right": 327,
+        "width": 54,
+        "height": 44
+      },
+      "checkbox": {
+        "top": 351.4,
+        "bottom": 395.4,
+        "left": 335,
+        "right": 379,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": {
+        "top": 384.4,
+        "bottom": 414.4,
+        "left": 273,
+        "right": 327,
+        "width": 54,
+        "height": 30
+      },
+      "perSideText": "5 per side",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 23.5,
+      "repsTopDeltaFromRow": 6,
+      "checkboxTopDeltaFromRow": 22,
+      "hintTopDeltaFromRow": 55,
+      "overflow": 0
+    },
+    "bss-light-412": {
+      "title": "Upper Strength",
+      "openLift": "Bulgarian Split Squat",
+      "row": {
+        "top": 329.4,
+        "bottom": 421.4,
+        "left": 33,
+        "right": 379,
+        "width": 346,
+        "height": 92
+      },
+      "weightInput": {
+        "top": 352.9,
+        "bottom": 396.9,
+        "left": 153,
+        "right": 265,
+        "width": 112,
+        "height": 44
+      },
+      "repsInput": {
+        "top": 335.4,
+        "bottom": 379.4,
+        "left": 273,
+        "right": 327,
+        "width": 54,
+        "height": 44
+      },
+      "checkbox": {
+        "top": 351.4,
+        "bottom": 395.4,
+        "left": 335,
+        "right": 379,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": {
+        "top": 384.4,
+        "bottom": 414.4,
+        "left": 273,
+        "right": 327,
+        "width": 54,
+        "height": 30
+      },
+      "perSideText": "5 per side",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 23.5,
+      "repsTopDeltaFromRow": 6,
+      "checkboxTopDeltaFromRow": 22,
+      "hintTopDeltaFromRow": 55,
+      "overflow": 0
+    },
+    "bss-dark-900": {
+      "title": "Upper Strength",
+      "openLift": "Bulgarian Split Squat",
+      "row": {
+        "top": 312.6,
+        "bottom": 404.6,
+        "left": 261,
+        "right": 795,
+        "width": 534,
+        "height": 92
+      },
+      "weightInput": {
+        "top": 336.1,
+        "bottom": 380.1,
+        "left": 381,
+        "right": 681,
+        "width": 300,
+        "height": 44
+      },
+      "repsInput": {
+        "top": 318.6,
+        "bottom": 362.6,
+        "left": 689,
+        "right": 743,
+        "width": 54,
+        "height": 44
+      },
+      "checkbox": {
+        "top": 334.6,
+        "bottom": 378.6,
+        "left": 751,
+        "right": 795,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": {
+        "top": 367.6,
+        "bottom": 397.6,
+        "left": 689,
+        "right": 743,
+        "width": 54,
+        "height": 30
+      },
+      "perSideText": "5 per side",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 23.5,
+      "repsTopDeltaFromRow": 6,
+      "checkboxTopDeltaFromRow": 22,
+      "hintTopDeltaFromRow": 55,
+      "overflow": 0
+    },
+    "bss-light-900": {
+      "title": "Upper Strength",
+      "openLift": "Bulgarian Split Squat",
+      "row": {
+        "top": 312.6,
+        "bottom": 404.6,
+        "left": 261,
+        "right": 795,
+        "width": 534,
+        "height": 92
+      },
+      "weightInput": {
+        "top": 336.1,
+        "bottom": 380.1,
+        "left": 381,
+        "right": 681,
+        "width": 300,
+        "height": 44
+      },
+      "repsInput": {
+        "top": 318.6,
+        "bottom": 362.6,
+        "left": 689,
+        "right": 743,
+        "width": 54,
+        "height": 44
+      },
+      "checkbox": {
+        "top": 334.6,
+        "bottom": 378.6,
+        "left": 751,
+        "right": 795,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": {
+        "top": 367.6,
+        "bottom": 397.6,
+        "left": 689,
+        "right": 743,
+        "width": 54,
+        "height": 30
+      },
+      "perSideText": "5 per side",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 23.5,
+      "repsTopDeltaFromRow": 6,
+      "checkboxTopDeltaFromRow": 22,
+      "hintTopDeltaFromRow": 55,
+      "overflow": 0
+    },
+    "bss-dark-390-200": {
+      "title": "Upper Strength",
+      "openLift": "Bulgarian Split Squat",
+      "row": {
+        "top": 681,
+        "bottom": 865,
+        "left": 33,
+        "right": 357,
+        "width": 324,
+        "height": 184
+      },
+      "weightInput": {
+        "top": 767.5,
+        "bottom": 825.5,
+        "left": 33,
+        "right": 225,
+        "width": 192,
+        "height": 58
+      },
+      "repsInput": {
+        "top": 735,
+        "bottom": 793,
+        "left": 233,
+        "right": 305,
+        "width": 72,
+        "height": 58
+      },
+      "checkbox": {
+        "top": 747,
+        "bottom": 791,
+        "left": 313,
+        "right": 357,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": {
+        "top": 798,
+        "bottom": 858,
+        "left": 233,
+        "right": 305,
+        "width": 72,
+        "height": 60
+      },
+      "perSideText": "5 per side",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 86.5,
+      "repsTopDeltaFromRow": 54,
+      "checkboxTopDeltaFromRow": 66,
+      "hintTopDeltaFromRow": 117,
+      "overflow": 0
+    },
+    "bss-light-390-200": {
+      "title": "Upper Strength",
+      "openLift": "Bulgarian Split Squat",
+      "row": {
+        "top": 681,
+        "bottom": 865,
+        "left": 33,
+        "right": 357,
+        "width": 324,
+        "height": 184
+      },
+      "weightInput": {
+        "top": 767.5,
+        "bottom": 825.5,
+        "left": 33,
+        "right": 225,
+        "width": 192,
+        "height": 58
+      },
+      "repsInput": {
+        "top": 735,
+        "bottom": 793,
+        "left": 233,
+        "right": 305,
+        "width": 72,
+        "height": 58
+      },
+      "checkbox": {
+        "top": 747,
+        "bottom": 791,
+        "left": 313,
+        "right": 357,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": {
+        "top": 798,
+        "bottom": 858,
+        "left": 233,
+        "right": 305,
+        "width": 72,
+        "height": 60
+      },
+      "perSideText": "5 per side",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 86.5,
+      "repsTopDeltaFromRow": 54,
+      "checkboxTopDeltaFromRow": 66,
+      "hintTopDeltaFromRow": 117,
+      "overflow": 0
+    },
+    "bss-dark-320-200": {
+      "title": "Upper Strength",
+      "openLift": "Bulgarian Split Squat",
+      "row": {
+        "top": 832.3,
+        "bottom": 1016.3,
+        "left": 27,
+        "right": 293,
+        "width": 266,
+        "height": 184
+      },
+      "weightInput": {
+        "top": 918.8,
+        "bottom": 976.8,
+        "left": 27,
+        "right": 169,
+        "width": 142,
+        "height": 58
+      },
+      "repsInput": {
+        "top": 886.3,
+        "bottom": 944.3,
+        "left": 173,
+        "right": 245,
+        "width": 72,
+        "height": 58
+      },
+      "checkbox": {
+        "top": 898.3,
+        "bottom": 942.3,
+        "left": 249,
+        "right": 293,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": {
+        "top": 949.3,
+        "bottom": 1009.3,
+        "left": 173,
+        "right": 245,
+        "width": 72,
+        "height": 60
+      },
+      "perSideText": "5 per side",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 86.5,
+      "repsTopDeltaFromRow": 54,
+      "checkboxTopDeltaFromRow": 66,
+      "hintTopDeltaFromRow": 117,
+      "overflow": 0
+    },
+    "bss-light-320-200": {
+      "title": "Upper Strength",
+      "openLift": "Bulgarian Split Squat",
+      "row": {
+        "top": 832.3,
+        "bottom": 1016.3,
+        "left": 27,
+        "right": 293,
+        "width": 266,
+        "height": 184
+      },
+      "weightInput": {
+        "top": 918.8,
+        "bottom": 976.8,
+        "left": 27,
+        "right": 169,
+        "width": 142,
+        "height": 58
+      },
+      "repsInput": {
+        "top": 886.3,
+        "bottom": 944.3,
+        "left": 173,
+        "right": 245,
+        "width": 72,
+        "height": 58
+      },
+      "checkbox": {
+        "top": 898.3,
+        "bottom": 942.3,
+        "left": 249,
+        "right": 293,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": {
+        "top": 949.3,
+        "bottom": 1009.3,
+        "left": 173,
+        "right": 245,
+        "width": 72,
+        "height": 60
+      },
+      "perSideText": "5 per side",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 86.5,
+      "repsTopDeltaFromRow": 54,
+      "checkboxTopDeltaFromRow": 66,
+      "hintTopDeltaFromRow": 117,
+      "overflow": 0
+    },
+    "bilateral-dark-390": {
+      "title": "Upper Strength",
+      "openLift": "Barbell Bench Press",
+      "row": {
+        "top": 549.2,
+        "bottom": 634.4,
+        "left": 33,
+        "right": 357,
+        "width": 324,
+        "height": 85.2
+      },
+      "weightInput": {
+        "top": 556.7,
+        "bottom": 600.7,
+        "left": 153,
+        "right": 243,
+        "width": 90,
+        "height": 44
+      },
+      "repsInput": {
+        "top": 556.7,
+        "bottom": 600.7,
+        "left": 251,
+        "right": 305,
+        "width": 54,
+        "height": 44
+      },
+      "checkbox": {
+        "top": 555.2,
+        "bottom": 599.2,
+        "left": 313,
+        "right": 357,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": null,
+      "perSideText": "",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 7.5,
+      "repsTopDeltaFromRow": 7.5,
+      "checkboxTopDeltaFromRow": 6,
+      "hintTopDeltaFromRow": null,
+      "overflow": 0
+    },
+    "bilateral-light-390": {
+      "title": "Upper Strength",
+      "openLift": "Barbell Bench Press",
+      "row": {
+        "top": 549.2,
+        "bottom": 634.4,
+        "left": 33,
+        "right": 357,
+        "width": 324,
+        "height": 85.2
+      },
+      "weightInput": {
+        "top": 556.7,
+        "bottom": 600.7,
+        "left": 153,
+        "right": 243,
+        "width": 90,
+        "height": 44
+      },
+      "repsInput": {
+        "top": 556.7,
+        "bottom": 600.7,
+        "left": 251,
+        "right": 305,
+        "width": 54,
+        "height": 44
+      },
+      "checkbox": {
+        "top": 555.2,
+        "bottom": 599.2,
+        "left": 313,
+        "right": 357,
+        "width": 44,
+        "height": 44
+      },
+      "perSideHint": null,
+      "perSideText": "",
+      "perSideHintOverflowsRow": false,
+      "backoffHint": null,
+      "weightTopDeltaFromRow": 7.5,
+      "repsTopDeltaFromRow": 7.5,
+      "checkboxTopDeltaFromRow": 6,
+      "hintTopDeltaFromRow": null,
+      "overflow": 0
+    }
+  }
+}

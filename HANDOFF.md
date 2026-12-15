@@ -3,6 +3,43 @@
 *Snapshot: 2026-12-15, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## Workout Logging and Calculation Accuracy — design PROPOSED (mandatory v1.0.0) · 15 December 2026
+
+A consolidated design/tracker package is recorded for owner approval; **no
+implementation code, schema, version, precache or production asset changed**.
+Source: [docs/design/workout-logging-calculation/README.md](docs/design/workout-logging-calculation/README.md)
+plus companions:
+[set-options-and-swipe.md](docs/design/workout-logging-calculation/set-options-and-swipe.md),
+[catalogue-audit.md](docs/design/workout-logging-calculation/catalogue-audit.md),
+[migration-and-regression.md](docs/design/workout-logging-calculation/migration-and-regression.md),
+and [screenshots/evidence gallery](docs/screenshots/workout-logging-calculation/README.md).
+
+The ledger WLC-01–WLC-14 records every recent owner requirement (calculation
+accuracy, independent conventions, compact paired/optional independent sides,
+BSS alignment, inline RIR/RPE and logging settings, swipe Delete + Undo,
+set-number discoverability, set options/rest review, exercise prefs, catalogue
+and bodyweight exercises without mandatory 0 kg weight, historical integrity,
+portability compatibility and tracked status). It includes 14 reproduced
+defects, competitor review (Hevy/openGym), current data-flow map, canonical
+exercise/set calculator and bodyweight load-class model, catalogue audit (157
+core + 5,555 metadata-only; 2,371 metadata-only bodyweight entries), schema v20
+compatibility strategy, comprehensive regression matrix, physical Android
+acceptance checklist and a bounded 10-PR sequence (PR0 docs; PR1 BSS alignment
+`0.10.1`; PR2 swipe/discoverability `0.11.0`; PR3–PR9 calculation/bodyweight/
+conventions/effort/sides/options/portability `0.12.0`–`0.18.0`). All statuses
+are **PROPOSED** pending owner approval of the specification/layout/sequence
+before the first code PR.
+
+Evidence produced: production `0.10.0` BSS captures at 320/390/412/desktop/200%
+Light + Studio dark with measured geometry (`measurements.json`: at 390 reps
+input 17.5px above weight; at 320/200% 32.5px), current set-options captures,
+and 13 inspected proposed Studio mockups preserving the current logger's
+identity/layout. Reproduce with `scripts/workout-logging-audit-capture.mjs` and
+`scripts/workout-logging-mockup-capture.mjs`. No PR was opened or pushed; no
+merge/tag/release/signed build. The paused C4 WIP remains untouched in the
+original worktree (`opencode/c4-rate-set-during-rest`). Physical Android and
+existing G5/APK1 gates remain **NOT RUN**.
+
 ## V8 Active workout cockpit — implementation ready for owner review · 15 December 2026
 
 Implemented on `opencode/v8-active-workout-cockpit` from `main` at `7a89cc7d`,
