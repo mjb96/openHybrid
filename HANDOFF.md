@@ -57,11 +57,24 @@ internal and separate. Signing identity, application ID, existing installs,
 offline behavior and user data are unchanged.
 
 **Integration and evidence.** The updated `main` (PR #522 merged as `4c810f4c`)
-is merged into this branch preserving mandatory Sex selection, schema v19 and
-all 71 browser checks. Conflict resolution, final generated build/precache
-files and full verification evidence are recorded below and on PR #523 after
-the updated head is pushed. Exact-head Required verification is authoritative.
-No merge, tag, release or signed build is authorised by this handoff.
+is merged into this branch at `f9314c34` preserving mandatory Sex selection,
+schema v19 and all 71 browser checks. Conflicts in the agent brief, handoff,
+roadmap/archive and `sw.js` were resolved; `js/build-info.js` and `sw.js` were
+regenerated (`APP_BUILD_ID` `b528982913cea`). Local evidence on the integrated
+tree: `npm run verify` passed typecheck, `version:check` (0.9.0), `build-id:check`,
+precache, workflow/theme guards, **3,721 Node tests** and smoke; targeted
+`settings-nav-browser-check` and `settings-components-browser-check` passed;
+full `npm run preflight` passed **71/71 browser checks in 659.3 s**
+(concurrency 3, one timeout retry which passed). That includes the new
+`mandatory-sex-browser-check`, offline/installed-upgrade performance baseline,
+the Settings display and 320/390/412/200% layouts. The four versioning captures
+were regenerated and inspected (full 320/200% panel, both identifiers visible in
+Light and Studio dark). Gradle `testDebugUnitTest assembleDebug` passed; the
+merged debug manifest reports `versionName="0.9.0"` and the staged Android
+assets carry `APP_BUILD_ID` `b528982913cea`. The PR version-bump gate accepts
+this PR's explicit legacy `1.0.0` → `0.9.0` baseline transition and requires a
+strict increase for future production PRs. Exact-head Required verification is
+authoritative on the final PR head. No tag, release or signed build was created.
 
 **Next.** Owner approval of the new exact PR #523 head before merge; then
 prepare the `v0.9.0` release notes and obtain separate owner authorisation
