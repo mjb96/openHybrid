@@ -95,14 +95,27 @@ dedicated full-width detail line; the input cells stay uniform and aligned.
 
 ## PR2 swipe and first-use hint
 
-Rendered with Chromium touch input from the synthetic workout. The inspected
-captures show the existing table and the 86px red action in
-[Studio dark at 390px](after-pr2/swipe-dark-390.png) and
-[Light at 320px with 200% text](after-pr2/swipe-light-320-200.png). The
-[first-use hint at 390px](after-pr2/hint-dark-390.png) fits above the table.
-Touch reveal and the explicit Delete tap also passed at 412px in Studio dark.
-The action uses white text on `#b91c1c` with a contrast ratio of 6.47:1.
-Physical Android testing remains outstanding.
+Rendered from the synthetic workout and inspected at Studio dark 390/412 and
+Light 320 with 200% text. After owner review the first implementation was
+refined: the row shifts 28px with its left edge compensated so the set number
+stays identifiable, while a 76px red Delete action overlays the trailing DONE
+column and leaves the entered value visible (4px clearance at 390).
+
+| State | Capture |
+| --- | --- |
+| Studio dark, 390, normal rows and set-number chips | [after-pr2/normal-dark-390.png](after-pr2/normal-dark-390.png) |
+| Studio dark, 390, first-use hint | [after-pr2/hint-dark-390.png](after-pr2/hint-dark-390.png) |
+| Studio dark, 390, swipe reveal | [after-pr2/swipe-dark-390.png](after-pr2/swipe-dark-390.png) |
+| Studio dark, 412, swipe reveal | [after-pr2/swipe-dark-412.png](after-pr2/swipe-dark-412.png) |
+| Light, 320 / 200% text, first-use hint | [after-pr2/hint-light-320-200.png](after-pr2/hint-light-320-200.png) |
+| Light, 320 / 200% text, swipe reveal | [after-pr2/swipe-light-320-200.png](after-pr2/swipe-light-320-200.png) |
+
+The compact hint is one flat strip with a 44px dismiss icon; at 320/200% the
+decorative icon yields its column and the copy wraps to two lines without
+overflow. Touch reveal, only-one-open, exact Undo and the explicit Delete tap
+are covered by `scripts/rest-timer-browser-check.mjs` at 320/390/412. The
+action uses white text on `#b91c1c` with a contrast ratio of 6.47:1. Physical
+Android testing remains outstanding.
 
 ## Proposed mockups
 

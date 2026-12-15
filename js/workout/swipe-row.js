@@ -9,7 +9,7 @@
 // swipe; the athlete must explicitly tap Delete.
 // =============================================================================
 
-const REVEAL_CSS_VAR = '--swipe-action-width';
+const SWIPE_SHIFT_PX = 28;
 const AXIS_LOCK_PX = 10;
 const HORIZONTAL_RATIO = 1.25;
 const VELOCITY_OPEN = 0.35;
@@ -17,7 +17,7 @@ let _wired = false;
 let _onReveal = /** @type {null | (() => void)} */ (null);
 /** @type {HTMLElement|null} */
 let _openShell = null;
-/** @type {null | { pointerId: number, shell: HTMLElement, row: HTMLElement, action: HTMLElement, startX: number, startY: number, lastX: number, lastT: number, startOffset: number, offset: number, axis: 'x'|'y'|null, moved: boolean, revealWidth: number, velocity: number, captureTarget: Element|null }} */
+/** @type {null | { pointerId: number, shell: HTMLElement, row: HTMLElement, action: HTMLElement, startX: number, startY: number, lastX: number, lastT: number, startOffset: number, offset: number, axis: 'x'|'y'|null, moved: boolean, shift: number, velocity: number, captureTarget: Element|null }} */
 let _drag = null;
 /** @type {HTMLElement|null} */
 let _clickAfterDrag = null;
@@ -52,10 +52,9 @@ function setActionExposed(shell, exposed) {
 function clearDragging(shell) {
   const row = rowFor(shell);
   shell.classList.remove('is-dragging');
-  if (row) {
-    row.style.removeProperty('--swipe-x');
-    row.style.removeProperty(REVEAL_CSS_VAR);
-  }
+  shell.style.removeProperty('--swipe-progress');
+  shell.style.removeProperty('--swipe-x');
+  if (row) row.style.removeProperty('--swipe-x');
 }
 
 function closeSwipeRow(shell) {
@@ -83,24 +82,36 @@ export function closeSwipeRows() {
   return wasOpen;
 }
 
+function keepActionInView(shell) {
+  window.requestAnimationFrame?.(() => {
+    if (_openShell !== shell) return;
+    const action = actionFor(shell);
+    if (!action) return;
+    const viewport = window.visualViewport;
+    const viewportBottom = viewport ? viewport.height + viewport.offsetTop : window.innerHeight;
+    const dock = document.querySelector('#cockpitTimerBar.active');
+    const navigation = document.querySelector('.bottom-nav');
+    const edges = [dock, navigation].map((element) => element?.getBoundingClientRect())
+      .filter((rect) => rect?.height > 0 && rect.top > 0 && rect.top < viewportBottom)
+      .map((rect) => rect.top);
+    const availableBottom = Math.min(viewportBottom, ...edges);
+    const clearance = action.getBoundingClientRect().bottom + 8 - availableBottom;
+    if (clearance > 0) window.scrollBy({ top: clearance, behavior: 'instant' });
+  });
+}
+
 function openSwipeRow(shell) {
   if (!shell) return;
   if (_openShell && _openShell !== shell) closeSwipeRow(_openShell);
   _openShell = shell;
   shell.classList.add('is-revealed');
   setActionExposed(shell, true);
+  keepActionInView(shell);
   try { _onReveal?.(); } catch (_) {}
 }
 
 function closeOtherOpen(shell) {
   if (_openShell && _openShell !== shell) closeSwipeRow(_openShell);
-}
-
-function revealWidthFor(shell) {
-  const action = actionFor(shell);
-  if (!action) return 86;
-  const width = action.getBoundingClientRect().width;
-  return Number.isFinite(width) && width > 0 ? width : 86;
 }
 
 /** @param {PointerEvent} event */
@@ -120,6 +131,7 @@ function onPointerDown(event) {
   const row = rowFor(shell);
   const deleteAction = actionFor(shell);
   if (!row || !deleteAction) return;
+  const shift = SWIPE_SHIFT_PX;
   const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
   _drag = {
     pointerId: event.pointerId,
@@ -130,11 +142,11 @@ function onPointerDown(event) {
     startY: event.clientY,
     lastX: event.clientX,
     lastT: now,
-    startOffset: shell.classList.contains('is-revealed') ? -revealWidthFor(shell) : 0,
-    offset: shell.classList.contains('is-revealed') ? -revealWidthFor(shell) : 0,
+    startOffset: shell.classList.contains('is-revealed') ? -shift : 0,
+    offset: shell.classList.contains('is-revealed') ? -shift : 0,
     axis: null,
     moved: false,
-    revealWidth: revealWidthFor(shell),
+    shift,
     velocity: 0,
     captureTarget: null,
   };
@@ -160,9 +172,7 @@ function onPointerMove(event) {
     if (active && drag.shell.contains(active) && typeof active.blur === 'function') {
       try { active.blur(); } catch (_) {}
     }
-    drag.revealWidth = revealWidthFor(drag.shell);
-    drag.startOffset = drag.shell.classList.contains('is-revealed') ? -drag.revealWidth : 0;
-    drag.row.style.setProperty(REVEAL_CSS_VAR, `${drag.revealWidth}px`);
+    drag.startOffset = drag.shell.classList.contains('is-revealed') ? -drag.shift : 0;
     drag.shell.classList.add('is-dragging');
     try {
       drag.shell.setPointerCapture?.(event.pointerId);
@@ -172,9 +182,10 @@ function onPointerMove(event) {
   if (drag.axis !== 'x') return;
   if (event.cancelable) event.preventDefault();
   const raw = drag.startOffset + dx;
-  drag.offset = Math.max(-drag.revealWidth, Math.min(0, raw));
+  drag.offset = Math.max(-drag.shift, Math.min(0, raw));
   if (Math.abs(dx) > 4) drag.moved = true;
-  drag.row.style.setProperty('--swipe-x', `${drag.offset}px`);
+  drag.shell.style.setProperty('--swipe-x', `${drag.offset}px`);
+  drag.shell.style.setProperty('--swipe-progress', String(-drag.offset / drag.shift));
   const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
   const dt = now - drag.lastT;
   if (dt > 0) drag.velocity = (event.clientX - drag.lastX) / dt;
@@ -203,11 +214,12 @@ function finishDrag(event, cancelled = false) {
     try { drag.shell.releasePointerCapture?.(event.pointerId); } catch (_) {}
   }
   drag.shell.classList.remove('is-dragging');
+  drag.shell.style.removeProperty('--swipe-progress');
+  drag.shell.style.removeProperty('--swipe-x');
   drag.row.style.removeProperty('--swipe-x');
-  drag.row.style.removeProperty(REVEAL_CSS_VAR);
   if (drag.axis !== 'x') return;
   const shouldOpen = !cancelled && (
-    drag.offset <= -drag.revealWidth * 0.5
+    drag.offset <= -drag.shift * 0.5
     || (drag.velocity < -VELOCITY_OPEN && drag.offset < -4)
   );
   if (shouldOpen) openSwipeRow(drag.shell);

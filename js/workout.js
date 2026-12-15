@@ -240,7 +240,9 @@ export function initWorkout(getStateFn, getSelectedDayFn, getDaysFn, saveStateFn
   // the accordion's own single-open rule, so it is registered here instead of
   // letting the picker add/remove `collapsed` classes itself.
   setExerciseFocuser(jumpToExercise);
-  initSwipeRows({ onReveal: markSetRowsHintSeen });
+  // Keep the hint in place while the row is under the athlete's finger; the
+  // next render removes it. Persisting the dismissal is enough here.
+  initSwipeRows({ onReveal: () => markSetRowsHintSeen({ dismissVisible: false }) });
   // Typing a new target must refresh the rest dock as it changes, not only on
   // blur. Presentation only; the row remains the owner of the value.
   const container = document.getElementById('cockpitExercisesContainer');
@@ -257,10 +259,9 @@ export function initWorkout(getStateFn, getSelectedDayFn, getDaysFn, saveStateFn
  * Mark the first-use set-row gesture hint as learned/dismissed. Presentation
  * only: no training data is changed, and the tip never repeats after this.
  */
-function markSetRowsHintSeen({ persist = true } = {}) {
+function markSetRowsHintSeen({ persist = true, dismissVisible = true } = {}) {
   const appState = _getState?.();
   const already = appState?.settings?.ui?.workout?.setRowHintDismissed === true;
-  const hints = Array.from(document.querySelectorAll?.('[data-set-rows-hint]') || []);
   if (!already) {
     if (appState) {
       if (!appState.settings) appState.settings = {};
@@ -274,7 +275,8 @@ function markSetRowsHintSeen({ persist = true } = {}) {
       }
     }
   }
-  for (const hint of hints) {
+  if (!dismissVisible) return;
+  for (const hint of Array.from(document.querySelectorAll?.('[data-set-rows-hint]') || [])) {
     const active = document.activeElement;
     const card = hint.closest?.('.cockpit-exercise');
     const hadFocus = !!active && hint.contains(active);

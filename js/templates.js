@@ -273,9 +273,12 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
     ${!historyPanelHTML && historyLine ? `<span class="cockpit-history-line">${historyLine}</span>` : ''}
     ${setsMarkup ? `<div class="set-rows">
       ${showSetRowsHint ? `<div class="set-rows-hint" data-set-rows-hint role="note">
-        <span class="set-rows-hint__touch">Tap a set number for settings. Swipe left on a set to reveal Delete.</span>
-        <span class="set-rows-hint__pointer">Select a set number for settings. Drag left on a set to reveal Delete.</span>
-        <button type="button" class="set-rows-hint__dismiss" data-action="dismiss-set-rows-hint" aria-label="Dismiss set row gesture tip">Got it</button>
+        <span class="set-rows-hint__icon" aria-hidden="true">${icon('sliders', { size: 17 })}</span>
+        <span class="set-rows-hint__copy">
+          <span class="set-rows-hint__touch">Tap set number · Swipe left to delete</span>
+          <span class="set-rows-hint__pointer">Select set number · Drag left to delete</span>
+        </span>
+        <button type="button" class="set-rows-hint__dismiss" data-action="dismiss-set-rows-hint" aria-label="Got it. Dismiss set controls tip">${icon('close', { size: 16 })}</button>
       </div>` : ''}
       <div class="set-rows-head" aria-hidden="true">
         <span class="srh-lbl">Set</span>

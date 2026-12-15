@@ -57,6 +57,7 @@ const PATHS = Object.freeze({
   'chevron-up': '<path d="m6 15 6-6 6 6"/>',
   'arrow-right': '<path d="M4 12h15"/><path d="m13 6 6 6-6 6"/>',
   'check': '<path d="m5 12 4 4L19 6"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
 });
 
 /**

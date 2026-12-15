@@ -79,40 +79,45 @@ A single flat inline hint strip appears above the first set table in the first
 active workout where rows exist:
 
 ```text
-│ Tap a set number for settings. Swipe left on a set to reveal Delete.   Got it
+│ ☰  Tap set number · Swipe left to delete                          ×
 ```
 
-- Quiet left accent line/accent-subtle background; 44px **Got it** action (and
-  accessible dismiss label). Not a card stack, not a modal, not permanently
-  repeating.
-- Desktop pointer copy via CSS content: `Select a set number for settings. Drag
-  left on a set to reveal Delete.`
+- Quiet left accent line/accent-subtle fill and one compact line; 44px dismiss
+  icon with accessible label `Got it. Dismiss set controls tip`. At narrow
+  widths or 200% text the decorative icon yields its column and the copy wraps
+  cleanly. Not a card stack, not a modal, not permanently repeating.
+- Desktop pointer copy: `Select set number · Drag left to delete`.
 - Persisted dismissal in `settings.ui.workout.setRowHintDismissed = true` once
-  the athlete taps **Got it** or successfully uses either set options or swipe
-  reveal (implicit learning counts as seen; no perpetual nagging). Dismissing
-  does not alter training data. The hint may be shown again only via an
-  explicit UI reset (optional footnote/action in Workout settings, not a
-  required new preference).
+  the athlete dismisses it or successfully uses either set options or swipe
+  reveal (implicit learning counts as seen; no perpetual nagging). Swipe reveal
+  persists the flag without removing the strip mid-gesture; the next render
+  removes it. Dismissing does not alter training data. The hint may be shown
+  again only via an explicit UI reset (optional footnote/action in Workout
+  settings, not a required new preference).
 - Hint is `role="note"` (not a live region), does not steal focus, and never
   covers the table or rest dock at 320/200%.
 
 ### 2.3 Swipe-left Delete action
 
 Closed row remains visually identical to the current logger. When swiped left,
-the row translates up to the width of the trailing action and reveals the
-existing Studio danger treatment:
+the row shifts 28px with its left edge compensated so the set number stays
+identifiable, while a 76px red Delete action overlays the trailing DONE column
+and its right edge stays flush with the row shell:
 
 ```text
-[ row content translated left ]  [ 🗑 Delete ]   ← right edge
+[ S2 ›  80×5  82.5   5  ][ 🗑 Delete ]   ← right edge
 ```
 
-- Delete action width 86px (minimum 44px target, full row height); red fill
-  using semantic danger tokens with white ink (`--danger-fill` value adopted
-  from existing Light `#b91c1c`; dark uses the same accessible red fill rather
-  than pale base `--danger` as a background; contrast verified in all modes).
-  Trash icon from `js/ui/icons.js` (add one restrained stroke `trash` glyph)
-  plus visible **Delete** text and accessible name `Delete set 2 of Bulgarian
-  Split Squat`.
+- Delete action width 76px (minimum 44px target) inset 6px vertically with the
+  Studio radius, overlapping the row's trailing edge rather than pushing the
+  whole row off-card. The entered value stays visible with 4px clearance at
+  390 (and at the trailing column boundary at 320/200%). During the drag the
+  action fades and slides in; reduced motion disables the transitions.
+- Red fill using semantic danger tokens with white ink (`--danger-fill` value
+  adopted from existing Light `#b91c1c`; dark uses the same accessible red fill
+  rather than pale base `--danger` as a background; contrast verified in all
+  modes). Trash icon from `js/ui/icons.js` plus visible **Delete** text and
+  accessible name `Delete set 2 of Bulgarian Split Squat`.
 - **No full-swipe delete.** Any drag distance clamps at the reveal width;
   deletion happens only on an explicit tap/click of the Delete action.
 - Swipe right, tap anywhere outside the Delete action, open any sheet/modal,
@@ -564,7 +569,7 @@ To preserve layout alignment across mixed capability exercises:
 | --- | --- | --- | --- |
 | AC-WLC-04 | Production BSS/open unilateral/backoff row at 320/390/412/desktop/200% Light + dark | Rendered | Weight/reps/effort/tick control tops align within 1px of shared row line; no hint overflows/clips cell; row height consistent with comparable rows; zero horizontal overflow; screenshots inspected. |
 | AC-WLC-06 | Prescribed/manual/completed/incomplete/warm-up/unilateral set | Swipe left then tap red Delete | Row translates smoothly, explicit Delete only removes, one row open max; Undo restores exact original fields/order/plan/PR metadata after reload; save failure keeps original row with failure feedback; program prescription unchanged; volume/PR/progress/next/rest updated. |
-| AC-WLC-07 | First active workout with hint unseen | View table, tap Got it or use options/swipe | Hint explains set number + swipe left, dismisses and stays dismissed across reload; set number shows compact button/chevron affordance, still opens options; tick remains strongest; no layout overflow. |
+| AC-WLC-07 | First active workout with hint unseen | View table, dismiss hint or use options/swipe | Hint explains set number + swipe left, dismisses and stays dismissed across reload; set number shows compact bordered/chevron affordance (unfilled), still opens options; tick remains strongest; no layout overflow. |
 | AC-WLC-05 | Effort tracking RIR/RPE/Off; unrated/0/half/4+; completed and incomplete sets; auto-complete On/Off | Tap effort cell, choose/change/clear; rate during rest or options | Picker title/scale accessible; unrated ≠ 0; stored state shared across table/options/rest dock; clear works after completion; Off preserves stored; warm-up off hidden; auto-complete only valid once and starts one rest, editing does not restart rest, unperformed side never completed/rated. |
 | AC-WLC-08 | BSS/dumbbell/bodyweight/barbell/assist/band sets, completed vs draft | Open set options | Only relevant scoped controls shown; no plate calculator for dumbbells; failure separate; rest row says exercise remembered and effective rest matches timer/Off works; duplicate/insert uncompleted with cleared RIR/PR/failure/side completion; Remove set accessible; focus/Back/Escape return and 44px targets pass. |
 | AC-WLC-10 | Reverse Crunch/bodyweight reps, Plank/timed, Pull-Up/assisted, optional added resistance, external lift | Open workout/complete/reload | No weight field/0 kg requirement for unweighted/timed bodyweight; reps/time validation only; table fields relevant & aligned; added resistance optional via settings; body mass never external tonnage; muscle set credit/PR/previous/progression accurate; legacy data unchanged. |

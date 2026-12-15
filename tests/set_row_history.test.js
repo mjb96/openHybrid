@@ -147,7 +147,7 @@ test('set rows expose the swipe Delete shell, chevron affordance and first-use h
   });
   assert.match(card, /data-set-rows-hint/);
   assert.match(card, /data-action="dismiss-set-rows-hint"/);
-  assert.match(card, /Tap a set number for settings\. Swipe left on a set to reveal Delete\./);
+  assert.match(card, /Tap set number · Swipe left to delete/);
 
   const withoutHint = buildExerciseCard({
     displaySafeName: 'Back Squat', safeLiftName: 'Back Squat',

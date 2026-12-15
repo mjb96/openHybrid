@@ -1276,14 +1276,16 @@ html[data-theme="light"] .cockpit-focus__use {
 
 
 /* --- 6e. Set rows --- */
-/* Each existing row lives in a clipping shell so a left swipe can reveal the
-   trailing Delete action without changing the closed-row look. The closed row
-   remains visually identical to the pre-swipe logger. */
+/* The row translates a short distance while the action overlays its trailing
+   edge. Keeping the set number and entered work in view is more useful than
+   uncovering a full-width red block. The closed row is unchanged. */
 .set-row-shell {
+  --swipe-shift: 28px;
   position: relative;
   overflow: hidden;
   width: 100%;
   touch-action: pan-y pinch-zoom;
+  transition: padding-left var(--duration-base, .22s) var(--ease-out, ease);
 }
 .set-row-shell .cockpit-set-row {
   position: relative;
@@ -1293,18 +1295,26 @@ html[data-theme="light"] .cockpit-focus__use {
 .set-row-shell:is(.is-revealed, .is-dragging) .cockpit-set-row {
   background-color: var(--surface-1);
 }
+/* Compensate the row's left edge so the set number stays visible while the
+   trailing edge slides under the action. */
+.set-row-shell.is-revealed { padding-left: var(--swipe-shift); }
+.set-row-shell.is-dragging {
+  padding-left: calc(-1 * var(--swipe-x, 0px));
+  transition: none;
+}
 .set-row-shell.is-revealed .cockpit-set-row {
-  transform: translateX(calc(-1 * var(--swipe-action-width, 86px)));
+  transform: translate3d(calc(-1 * var(--swipe-shift)), 0, 0);
 }
 .set-row-shell.is-dragging .cockpit-set-row {
   transition: none;
-  transform: translateX(var(--swipe-x, 0px));
+  transform: translate3d(var(--swipe-x, 0px), 0, 0);
 }
 .set-row-delete-action {
   position: absolute;
-  inset: 0 0 0 auto;
-  z-index: 0;
-  width: var(--swipe-action-width, 86px);
+  inset-block: 6px;
+  inset-inline-end: 0;
+  z-index: 2;
+  width: var(--swipe-action-width, 76px);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--danger-fill);
@@ -1313,30 +1323,39 @@ html[data-theme="light"] .cockpit-focus__use {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   padding: 4px;
   font: inherit;
   font-size: 0.68rem;
-  font-weight: 850;
+  font-weight: 800;
+  letter-spacing: 0.01em;
   line-height: 1.1;
   cursor: pointer;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
+  transform: translateX(6px);
+  transition: opacity var(--duration-fast, .12s) ease, transform var(--duration-base, .22s) var(--ease-out, ease), visibility var(--duration-base);
   -webkit-tap-highlight-color: transparent;
 }
-.set-row-shell.is-revealed .set-row-delete-action,
 .set-row-shell.is-dragging .set-row-delete-action {
-  pointer-events: auto;
-  opacity: 1;
   visibility: visible;
+  opacity: clamp(0, calc((var(--swipe-progress, 0) - 0.15) * 1.4), 1);
+  transform: translateX(calc(6px * (1 - var(--swipe-progress, 0))));
 }
-.set-row-shell.is-dragging .set-row-delete-action { pointer-events: none; }
+.set-row-shell.is-revealed .set-row-delete-action {
+  pointer-events: auto;
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
 .set-row-delete-action svg { width: 18px; height: 18px; }
 .set-row-delete-action:active { filter: brightness(.94); }
 .set-row-delete-action:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
 @media (prefers-reduced-motion: reduce) {
-  .set-row-shell .cockpit-set-row { transition: none; }
+  .set-row-shell,
+  .set-row-shell .cockpit-set-row,
+  .set-row-delete-action { transition: none; }
 }
 
 .cockpit-set-row {
@@ -1354,40 +1373,52 @@ html[data-theme="light"] .cockpit-focus__use {
 }
 
 /* First-use discoverability hint: one quiet, dismissible inline strip above the
-   table; no card stack and no permanently repeating instructions. */
+   table. The icon names the affordance; the copy stays short enough to scan. */
 .set-rows-hint {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  margin: 0 0 8px;
-  padding: 2px 0 2px 10px;
+  margin: 0 0 10px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--divider);
   border-left: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  background: color-mix(in srgb, var(--accent) 6%, transparent);
-  color: var(--text-secondary);
-  font-size: 0.72rem;
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface-2));
+  color: var(--text-2);
+  font-size: 0.75rem;
   line-height: 1.35;
 }
-.set-rows-hint__touch, .set-rows-hint__pointer { flex: 1; min-width: 0; }
+.set-rows-hint__icon { display: flex; color: var(--accent-text); }
+.set-rows-hint__copy { min-width: 0; }
+.set-rows-hint__touch, .set-rows-hint__pointer { display: block; }
 .set-rows-hint__pointer { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .set-rows-hint__touch { display: none; }
   .set-rows-hint__pointer { display: block; }
 }
 .set-rows-hint__dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
   min-height: var(--touch-target);
   min-width: var(--touch-target);
+  padding: 0;
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--accent-text);
   font: inherit;
-  font-size: 0.72rem;
-  font-weight: 850;
   cursor: pointer;
 }
 .set-rows-hint__dismiss:hover { background: var(--accent-subtle); }
+/* At narrow widths, or when text is enlarged, the icon yields its column so
+   the one-time instruction stays a compact strip instead of a tall card. */
+@media (max-width: 24em) {
+  .set-rows-hint { grid-template-columns: minmax(0, 1fr) auto; }
+  .set-rows-hint__icon { display: none; }
+}
 
 /* Column header so the two bare number fields are never ambiguous. Mirrors the
    set-row grid so the labels sit over the weight / reps / done columns. */
@@ -1460,23 +1491,28 @@ html[data-theme="light"] .cockpit-focus__use {
   background: linear-gradient(90deg, var(--green-alpha), var(--surface-1));
 }
 
-/* The set label is the sheet opener: `S1`, `W1`, `D1`, `F1`. It is a plain
-   label, not a Log button — the tick is the single completion action, and it
-   already fills a blank row from its visible target before validating. */
+/* The set label is the sheet opener: `S1`, `W1`, `D1`, `F1`. The bordered
+   chip and chevron make that visible without competing with the tick, which
+   remains the single completion action. */
 .set-num-lbl {
-  display: flex; align-items: center; justify-content: center; gap: 1px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
   width: 44px; min-height: var(--touch-target);
-  padding: 0 1px 0 2px;
-  border: 1px solid var(--border-medium); border-radius: var(--radius-md);
+  padding: 0 2px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--divider));
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-secondary);
   font: inherit; font-size: var(--text-sm); font-weight: 800;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.set-num-lbl .set-num-chevron { display: inline-flex; align-items: center; opacity: .68; }
-.set-num-lbl .set-num-chevron svg { width: 11px; height: 11px; }
-.set-num-lbl:hover { border-color: var(--border-strong); color: var(--text-primary, var(--text)); }
+.set-num-lbl .set-num-chevron { display: inline-flex; align-items: center; opacity: .7; }
+.set-num-lbl .set-num-chevron svg { width: 12px; height: 12px; }
+.set-num-lbl:hover, .set-num-lbl:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--divider));
+  color: var(--text);
+  background: var(--accent-subtle);
+}
 .set-num-lbl:active { background: var(--overlay-sm); }
 .cockpit-set-row.type-warmup .set-num-lbl { color: #cbd5e1; }
 .cockpit-set-row.type-dropset .set-num-lbl { color: var(--color-orange); }
@@ -10761,7 +10797,7 @@ input[type="checkbox"].gym-check {
 @container setRows (max-width: 18em) {
   .set-rows .set-rows-head,
   .set-rows .cockpit-set-row {
-    grid-template-columns: 44px minmax(0, 1fr) 72px 44px;
+    grid-template-columns: max(var(--touch-target), 1.875rem) minmax(0, 1fr) 72px 44px;
     grid-template-areas:
       "set previous previous done"
       "weight weight value done";
@@ -10791,7 +10827,7 @@ input[type="checkbox"].gym-check {
   .set-rows .set-rows-head .srh-lbl:nth-child(4) { grid-area: value; }
   .set-rows .set-rows-head .srh-lbl:nth-child(5) { grid-area: done; }
 
-  .set-rows .cockpit-set-row .set-num-lbl { grid-area: set; }
+  .set-rows .cockpit-set-row .set-num-lbl { grid-area: set; width: 100%; }
   .set-rows .cockpit-set-row .set-prev-col { grid-area: previous; }
   .set-rows .cockpit-set-row .set-entry--weight { grid-area: weight; }
   .set-rows .cockpit-set-row .set-entry--value { grid-area: value; }

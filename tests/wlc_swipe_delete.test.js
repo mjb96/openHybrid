@@ -101,10 +101,10 @@ test('only one row is open; swiping right, tap elsewhere and action tap behave',
   assert.equal(two.classList.contains('is-revealed'), true);
   assert.equal(openSwipeShell(), two);
 
-  // The revealed row follows the rightward drag from its open offset.
+  // The revealed row follows the rightward drag from its short open offset.
   pointer(win, 'pointerdown', two, { clientX: 190, clientY: 100 });
   pointer(win, 'pointermove', two, { clientX: 210, clientY: 101 });
-  assert.equal(two.querySelector('.cockpit-set-row').style.getPropertyValue('--swipe-x'), '-66px');
+  assert.equal(two.style.getPropertyValue('--swipe-x'), '-8px');
   pointer(win, 'pointermove', two, { clientX: 290, clientY: 101 });
   pointer(win, 'pointerup', two, { clientX: 290, clientY: 101 });
   assert.equal(two.classList.contains('is-revealed'), false);

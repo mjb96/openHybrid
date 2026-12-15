@@ -1192,6 +1192,35 @@ try {
     if (revealed?.actionHidden != null || revealed?.tabIndex !== 0) fail(`${tag}: revealed Delete is not accessible`);
     if (await rowCount() !== before) fail(`${tag}: full swipe deleted a row without a tap`);
 
+    // The action overlays the trailing edge; the set number and entered work
+    // stay visible instead of being clipped off the left of the card.
+    const revealLayout = await rowAt(1).evaluate((shell) => {
+      const box = (node) => {
+        const r = node?.getBoundingClientRect();
+        return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } : null;
+      };
+      return {
+        shell: box(shell),
+        row: box(shell.querySelector('.cockpit-set-row')),
+        action: box(shell.querySelector('.set-row-delete-action')),
+        number: box(shell.querySelector('.set-num-lbl')),
+        value: box(shell.querySelector('.input-set-value-node')),
+      };
+    });
+    if (!revealLayout.shell || !revealLayout.row || !revealLayout.action || !revealLayout.number) {
+      fail(`${tag}: reveal layout is incomplete`);
+    } else {
+      if (revealLayout.action.top < revealLayout.row.top - 1 || revealLayout.action.bottom > revealLayout.row.bottom + 1) {
+        fail(`${tag}: Delete escapes the row's vertical bounds`);
+      }
+      if (Math.abs(revealLayout.action.right - revealLayout.shell.right) > 1) fail(`${tag}: Delete is not flush with the row edge`);
+      if (revealLayout.action.width < 44) fail(`${tag}: Delete action is narrower than 44px`);
+      if (revealLayout.number.left < revealLayout.shell.left - 1) fail(`${tag}: reveal clips the set number off the card`);
+      if (revealLayout.value && revealLayout.value.right > revealLayout.action.left + 1) {
+        fail(`${tag}: reveal covers the entered value`);
+      }
+    }
+
     // Swiping another row keeps only one open.
     await swipe(0);
     if (await page.locator('.set-row-shell.is-revealed').count() !== 1) fail(`${tag}: second row did not leave exactly one open`);
