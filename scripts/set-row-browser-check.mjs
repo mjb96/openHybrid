@@ -21,8 +21,11 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createBrowserContext, resolveChromium } from './browser-runtime.mjs';
+import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
 import { enterCockpit } from './cockpit-entry.mjs';
+import {
+  buildSyntheticAthleteState, SYNTHETIC_CLOCK_MS, SYNTHETIC_STORAGE_KEY, SYNTHETIC_TIMEZONE,
+} from './lib/synthetic-athlete.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = process.argv.includes('--required');
@@ -1187,6 +1190,118 @@ try {
     }
     if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
     await context.close();
+  }
+
+  // ---- WLC-04: unilateral / backoff hints must not break row alignment ----
+  const unilateralFixture = (theme) => {
+    const state = buildSyntheticAthleteState({ theme });
+    const program = state.customPrograms[0];
+    const lift = 'Bulgarian Split Squat';
+    program.days.mon.lifts = [lift, ...program.days.mon.lifts.filter((name) => name !== lift)];
+    program.prescriptions.mon[lift] = { sets: 3, reps: 10, restSec: 90 };
+    state.weeks['5'].lifts.mon = {
+      [lift]: [
+        { w: '20', r: '10', c: false, basis: 'per-side' },
+        { w: '20', r: '', c: false, basis: 'per-side' },
+        { w: '', r: '', c: false, basis: 'per-side' },
+      ],
+      ...state.weeks['5'].lifts.mon,
+    };
+    state.weeks['5'].liftOrder.mon = [lift, ...(state.weeks['5'].liftOrder.mon || [])];
+    return state;
+  };
+  for (const config of [
+    { width: 320, theme: 'dark' },
+    { width: 390, theme: 'dark' },
+    { width: 390, theme: 'light' },
+    { width: 412, theme: 'dark' },
+    { width: 768, theme: 'dark' },
+    { width: 390, theme: 'dark', zoom: true },
+    { width: 320, theme: 'dark', zoom: true },
+  ]) {
+    const { width, theme, zoom = false } = config;
+    const tag = `wlc-alignment/${width}px/${theme}${zoom ? '/200%' : ''}`;
+    const context = await createBrowserContext(browser, {
+      viewport: { width, height: 1000 }, timezoneId: SYNTHETIC_TIMEZONE, colorScheme: theme,
+    });
+    const state = unilateralFixture(theme);
+    await context.addInitScript(([key, value]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+    }, [SYNTHETIC_STORAGE_KEY, JSON.stringify(state)]);
+    await context.addInitScript(pinClock, SYNTHETIC_CLOCK_MS);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    try {
+      await page.goto(BASE, { waitUntil: 'networkidle' });
+      await enterCockpit(page, { day: 'mon' });
+      const start = page.locator('#startWorkoutBtn');
+      if (await start.isVisible()) await start.click();
+      await page.waitForSelector('#cockpitActiveHead:not([hidden])');
+      if (zoom) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      const card = page.locator('.cockpit-exercise[data-liftname="Bulgarian Split Squat"]');
+      if (!(await card.evaluate((node) => !node.classList.contains('collapsed')))) {
+        await card.locator('.cockpit-header-clickzone').click();
+        await page.waitForTimeout(200);
+      }
+      await page.waitForTimeout(150);
+      const geometry = await card.locator('.cockpit-set-row').first().evaluate((row) => {
+        const rect = (node) => {
+          const r = node?.getBoundingClientRect();
+          return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height } : null;
+        };
+        const weight = row.querySelector('.input-weight-node');
+        const reps = row.querySelector('.input-reps-node');
+        const check = row.querySelector('.gym-check');
+        const number = row.querySelector('.set-num-lbl');
+        const prev = row.querySelector('.set-prev-col');
+        const detail = row.querySelector('.set-row-detail');
+        const hint = row.querySelector('[data-per-side]');
+        const header = row.closest('.cockpit-exercise')?.querySelector('.set-rows-head');
+        const areas = header ? getComputedStyle(header).gridTemplateAreas : '';
+        const style = { weight: rect(weight), reps: rect(reps), check: rect(check), number: rect(number), prev: rect(prev), detail: rect(detail), hint: rect(hint) };
+        const center = (box) => (box ? box.top + box.height / 2 : null);
+        return {
+          stacked: !!areas && areas !== 'none',
+          ...style,
+          weightHeight: weight?.getBoundingClientRect().height || 0,
+          repsHeight: reps?.getBoundingClientRect().height || 0,
+          numberHeight: number?.getBoundingClientRect().height || 0,
+          prevHeight: prev?.getBoundingClientRect().height || 0,
+          checkHeight: check?.getBoundingClientRect().height || 0,
+          weightCenter: center(style.weight),
+          repsCenter: center(style.reps),
+          checkCenter: center(style.check),
+          numberCenter: center(style.number),
+          prevCenter: center(style.prev),
+          hintInsideEntry: !!hint?.closest('.set-entry'),
+          hintAboveInputs: !!hint && hint.getBoundingClientRect().top < Math.max(style.weight.bottom, style.reps.bottom) - 0.5,
+          rowOverflow: row.scrollWidth - row.clientWidth,
+          pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      console.log(`${tag}:`, JSON.stringify(geometry));
+      if (!geometry.weight || !geometry.reps || !geometry.check) fail(`${tag}: missing unilateral controls`);
+      if (Math.abs(geometry.weight.top - geometry.reps.top) > 0.75) {
+        fail(`${tag}: weight and reps inputs are misaligned (${geometry.weight.top.toFixed(1)} vs ${geometry.reps.top.toFixed(1)})`);
+      }
+      if (Math.abs(geometry.weight.height - geometry.reps.height) > 0.75) fail(`${tag}: input heights differ`);
+      if (Math.abs(geometry.numberCenter - geometry.prevCenter) > 1) fail(`${tag}: set number and previous cell centers differ`);
+      if (!geometry.stacked && Math.abs(geometry.weightCenter - geometry.checkCenter) > 1.5) {
+        fail(`${tag}: checkbox is not centred with the input line (${geometry.weightCenter.toFixed(1)} vs ${geometry.checkCenter.toFixed(1)})`);
+      }
+      if (Math.min(geometry.weightHeight, geometry.repsHeight, geometry.numberHeight, geometry.prevHeight, geometry.checkHeight) < 44) {
+        fail(`${tag}: a row control is below the 44px target`);
+      }
+      if (geometry.hintInsideEntry) fail(`${tag}: the unilateral hint is still inside an input cell`);
+      if (geometry.hintAboveInputs) fail(`${tag}: the unilateral hint overlaps the input line`);
+      if (!geometry.detail) fail(`${tag}: missing row detail line`);
+      if (geometry.rowOverflow > 0) fail(`${tag}: unilateral row overflows by ${geometry.rowOverflow}px`);
+      if (geometry.pageOverflow > 1) fail(`${tag}: page overflow ${geometry.pageOverflow}px`);
+      if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
+    } finally {
+      await context.close();
+    }
   }
 } finally {
   await browser.close();
