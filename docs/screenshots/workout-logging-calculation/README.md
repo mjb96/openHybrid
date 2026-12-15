@@ -10,11 +10,11 @@ shipped captures.***
 
 ```sh
 # Production before-state captures + measured geometry (fictional synthetic athlete)
-node scripts/workout-logging-audit-capture.mjs
-# AUDIT_URL=http://127.0.0.1:4173 node scripts/workout-logging-audit-capture.mjs
+node docs/tools/workout-logging-audit-capture.mjs
+# AUDIT_URL=http://127.0.0.1:4173 node docs/tools/workout-logging-audit-capture.mjs
 
 # Render proposed static mockup HTML to PNGs
-node scripts/workout-logging-mockup-capture.mjs
+node docs/tools/workout-logging-mockup-capture.mjs
 ```
 
 The production script injects a synthetic athlete and adds a `Bulgarian Split
@@ -82,7 +82,7 @@ defects D9/D10 in the milestone README.
 ## Proposed mockups
 
 Static Studio proposal HTML: [`docs/mockups/workout-logging-calculation/index.html`](../../mockups/workout-logging-calculation/index.html)
-(rendered by `scripts/workout-logging-mockup-capture.mjs`). The mockups preserve
+(rendered by `docs/tools/workout-logging-mockup-capture.mjs`). The mockups preserve
 the current logger's header/rail/card/table layout and Studio tokens and add the
 proposed refinements only.
 

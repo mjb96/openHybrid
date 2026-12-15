@@ -4,14 +4,14 @@
 // Renders the static design mockup HTML into PNGs for review. These images are
 // proposals, not shipped app captures. No real athlete data is used.
 //
-//   node scripts/workout-logging-mockup-capture.mjs
+//   node docs/tools/workout-logging-mockup-capture.mjs
 // =============================================================================
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { resolveChromium } from './browser-runtime.mjs';
+import { resolveChromium } from '../../scripts/browser-runtime.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SOURCE = path.join(ROOT, 'docs/mockups/workout-logging-calculation/index.html');
 const OUT = path.join(ROOT, 'docs/screenshots/workout-logging-calculation/mockups');
 await mkdir(OUT, { recursive: true });

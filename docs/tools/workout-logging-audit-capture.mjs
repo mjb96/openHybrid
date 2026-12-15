@@ -6,21 +6,21 @@
 // Split Squat alignment defect and the current set-options sheet for the
 // design audit. This is evidence tooling, not a required product gate.
 //
-//   node scripts/workout-logging-audit-capture.mjs
-//   AUDIT_URL=http://127.0.0.1:4173 node scripts/workout-logging-audit-capture.mjs
+//   node docs/tools/workout-logging-audit-capture.mjs
+//   AUDIT_URL=http://127.0.0.1:4173 node docs/tools/workout-logging-audit-capture.mjs
 // =============================================================================
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveChromium } from './browser-runtime.mjs';
+import { resolveChromium } from '../../scripts/browser-runtime.mjs';
 import {
   buildSyntheticAthleteState,
   SYNTHETIC_CLOCK_MS,
   SYNTHETIC_STORAGE_KEY,
   SYNTHETIC_TIMEZONE,
-} from './lib/synthetic-athlete.mjs';
+} from '../../scripts/lib/synthetic-athlete.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'docs/screenshots/workout-logging-calculation');
 const URL = process.env.AUDIT_URL || 'https://openhybrid.app';
 await mkdir(OUT, { recursive: true });
