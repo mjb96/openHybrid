@@ -1,7 +1,24 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-15, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-17, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
+
+## C4 Rate a set during rest — implementation candidate · 17 December 2026
+
+`opencode/c4-rate-set-during-rest` is based on `3795fd83` (PR #527) and
+targets `0.11.0`. The [C4 specification](docs/design/cycle-3/capabilities.md#c4--rate-a-set-during-rest)
+and [rendered evidence](docs/screenshots/c4-rest-rating/README.md) cover the
+optional rest-dock shortcut. Choosing reps left saves effort to the completed
+source set and returns focus to the dock. The clock and rest controls stay
+available. Set options remains the alternate entry point.
+
+The timer snapshot carries the source coordinates and performed-row signature.
+The mutation revalidates the source and requires a successful local save before
+showing the rating as saved. Schema v19 and existing effort fields are used.
+See the [canonical delivery entry](docs/IMPROVEMENT_ROADMAP.md#c4-rate-a-set-during-rest--review-candidate)
+for verification status and remaining gates. Physical Android rest alerts,
+IME and system Back are **NOT RUN**. PR #528 also targets `0.11.0`. The
+second change to land will need a newer version and exact-head verification.
 
 ## Workout Logging and Calculation Accuracy — design PROPOSED (mandatory v1.0.0) · 15 December 2026
 
@@ -36,18 +53,15 @@ input 17.5px above weight; at 320/200% 32.5px), current set-options captures,
 and 13 inspected proposed Studio mockups preserving the current logger's
 identity/layout. Reproduce with `scripts/workout-logging-audit-capture.mjs` and
 `scripts/workout-logging-mockup-capture.mjs`. No PR was opened or pushed; no
-merge/tag/release/signed build. The paused C4 WIP remains untouched in the
-original worktree (`opencode/c4-rate-set-during-rest`). Physical Android and
-existing G5/APK1 gates remain **NOT RUN**.
+merge/tag/release/signed build as part of the design work. Physical Android
+and existing G5/APK1 gates remain **NOT RUN**.
 
-## V8 Active workout cockpit — implementation ready for owner review · 15 December 2026
+## V8 Active workout cockpit — delivered · 15 December 2026
 
-Implemented on `opencode/v8-active-workout-cockpit` from `main` at `7a89cc7d`,
-targeting public semantic version **`0.10.0`** (MINOR V8 feature/refinement
-update from the initial `0.9.0` baseline). **Not merged**; owner approval of the
-exact PR head is required. No tag, GitHub Release, signed build or deployment
-of the V8 branch was created. Production remains on the merged `0.9.0` baseline
-verified below.
+[PR #525](https://github.com/mjb96/openHybrid/pull/525) squash-merged as
+`ec33bbcf066b3e078b0e55330f0aff0654188f72` from head
+`6a862662530d4fb6f6b1c45fc809620fb8ce2a39`, carrying public version **`0.10.0`**.
+The C4 review candidate is based on the later #527 merge (`0.10.1`).
 
 **Delivered.** The open exercise card now leads with `Exercise N of M` (and
 superset member position) above the exercise name; the single next incomplete
@@ -85,9 +99,7 @@ which passed). Gradle `testDebugUnitTest assembleDebug` passed with merged debug
 manifest `versionName="0.10.0"` and staged Android assets carrying build id
 `b4bf322e521f9`. Exact-head Required verification is authoritative.
 
-**Next.** Owner approval of the exact V8 PR head before merge; then the
-production PWA update will carry `0.10.0` (no tag/release/signed build unless
-separately authorised). Physical Android device testing remains an outstanding
+**Device evidence.** Physical Android device testing remains an outstanding
 owner/device gate.
 
 ## Semantic versioning, pre-1.0 baseline and production verification — delivered · 15 December 2026

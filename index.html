@@ -766,6 +766,23 @@
           <button class="rest-skip-btn" data-action="dismiss-rest" aria-label="Skip">Skip</button>
         </div>
         <span class="rest-pill__next" id="restTimerNext" hidden></span>
+        <div class="rest-pill__rating" id="restRatingRow" hidden>
+          <span class="rest-pill__rating-value" id="restRatingValue" hidden></span>
+          <button type="button" class="rest-pill__rating-btn" id="restRateBtn"
+                  data-action="open-rest-rating" aria-controls="restRatingPanel"
+                  aria-expanded="false" aria-describedby="restRatingValue">Rate set</button>
+        </div>
+        <div class="rest-rating-panel" id="restRatingPanel" role="dialog"
+             aria-labelledby="restRatingTitle" aria-describedby="restRatingSub"
+             tabindex="-1" hidden>
+          <p class="rest-rating-title" id="restRatingTitle" role="heading" aria-level="2">Reps left in set</p>
+          <p class="rest-rating-sub" id="restRatingSub"></p>
+          <div class="set-sheet-seg set-sheet-seg--effort rest-rating-scale" id="restRatingScale"
+               role="group" aria-label="Reps in reserve"></div>
+          <p class="rest-rating-error" id="restRatingError" role="alert" hidden></p>
+          <button type="button" class="set-sheet-btn rest-rating-cancel" id="restRatingCancel"
+                  data-action="close-rest-rating">Cancel</button>
+        </div>
         <div class="rest-progress-track">
           <div class="rest-progress-fill" id="restProgressFill" style="width:100%"></div>
         </div>

@@ -25,6 +25,10 @@ import { effectiveSetMode } from './workout/set-shape.js';
 import { perSideRepsLabel } from './workout/load-basis.js';
 import { handleSetSheetAction, openSetSheet } from './workout/set-sheet.js';
 import { handlePlateSheetAction } from './workout/plate-sheet.js';
+import {
+  initRestRatingUI, syncRestRatingControl, openRestRating, closeRestRating, pickRestRating,
+} from './workout/rest-rating-ui.js';
+import { buildRestRatingSource } from './workout/rest-rating.js';
 import { triggerRestTimerEngine, adjustRestDuration, moveRestTimerToActiveExercise, dismissRestTimer, stopAndResetWorkoutTimer, getWorkoutElapsedSeconds, getWorkoutTimerSessionKey, startWorkoutTimer, bindWorkoutTimerSession, getRestTiers, setRestNextSetContext, isRestTimerActive, restHasKnownSession, restBelongsToSession } from './timers.js';
 import { mountExerciseDragAndDropSystems } from './dragdrop.js';
 import { showToast, saveNewCustomExerciseToLibrary, hasPendingLocalSave } from './state.js';
@@ -239,6 +243,7 @@ export function initWorkout(getStateFn, getSelectedDayFn, getDaysFn, saveStateFn
   // the accordion's own single-open rule, so it is registered here instead of
   // letting the picker add/remove `collapsed` classes itself.
   setExerciseFocuser(jumpToExercise);
+  initRestRatingUI();
   // Typing a new target must refresh the rest dock as it changes, not only on
   // blur. Presentation only; the row remains the owner of the value.
   const container = document.getElementById('cockpitExercisesContainer');
@@ -1460,12 +1465,15 @@ function _startRestAfterTickedSet(appState, weekKey, day, liftName, setIndex, se
   });
 
   const sessionKey = workoutSessionKey(appState, weekKey, day);
+  // Exact completed set identity for the optional C4 rating control. The row
+  // fingerprint prevents a later shift/edit from redirecting the rating.
+  const ratingSource = buildRestRatingSource(appState, { weekKey, day, liftName, setIndex });
   if (groupDuration == null) {
-    triggerRestTimerEngine(liftName, setRpe, setType, planRest, set?.restSec, null, sessionKey);
+    triggerRestTimerEngine(liftName, setRpe, setType, planRest, set?.restSec, null, sessionKey, ratingSource);
     return;
   }
   if (groupDuration > 0) {
-    triggerRestTimerEngine(liftName, setRpe, setType, planRest, null, groupDuration, sessionKey);
+    triggerRestTimerEngine(liftName, setRpe, setType, planRest, null, groupDuration, sessionKey, ratingSource);
   } else {
     dismissRestTimer();
   }
@@ -2238,6 +2246,8 @@ export function toggleGymCheckLoggingState(checkboxNode) {
   const lifecycleWeek = activeWorkoutWeekKey(lifecycleState);
   const lifecycleDay = activeWorkoutDayForWeek(lifecycleState, lifecycleWeek, _getSelectedDay());
   markSessionInProgress(lifecycleState.weeks?.[lifecycleWeek], lifecycleDay);
+  /** @type {{ weekKey: string, day: string, liftName: string|null, setIndex: number, planRest: any, setRpe: number|null } | null} */
+  let pendingRest = null;
   
   if (checkboxNode.checked) {
     if (parentRow) parentRow.classList.add('is-complete');
@@ -2331,10 +2341,10 @@ export function toggleGymCheckLoggingState(checkboxNode) {
       const _selDay = activeWorkoutDayForWeek(_appState, _wk, _getSelectedDay());
       const _sIdx = exCard ? Array.from(exCard.querySelectorAll('.cockpit-set-row')).indexOf(parentRow) : -1;
       const storedForRest = _appState.weeks[_wk].lifts?.[_selDay]?.[liftName]?.[_sIdx] || {};
-      const setType = storedForRest.type || '';
       const planRest = getProgramById(_appState.activeProgramId)?.prescriptions?.[_selDay]?.[liftName]?.restSec;
-      const restSet = { ...storedForRest, type: setType };
-      _startRestAfterTickedSet(_appState, _wk, _selDay, liftName, _sIdx, restSet, setType, planRest, setRpe);
+      // The rest starts after the ticked row is committed below, so its slice
+      // snapshot describes the committed row rather than the pre-commit draft.
+      pendingRest = { weekKey: _wk, day: _selDay, liftName, setIndex: _sIdx, planRest, setRpe };
       // Stamp workout date on first set completion for this day
       if (!_appState.weeks[_wk].dates) _appState.weeks[_wk].dates = {};
       if (!_appState.weeks[_wk].dates[_selDay]) {
@@ -2382,6 +2392,17 @@ export function toggleGymCheckLoggingState(checkboxNode) {
     setRowMessage(parentRow, null);
   }
   commitWorkoutUIState();
+  if (pendingRest && checkboxNode.checked) {
+    try {
+      const freshState = _getState();
+      const committed = freshState.weeks?.[pendingRest.weekKey]?.lifts?.[pendingRest.day]?.[pendingRest.liftName]?.[pendingRest.setIndex] || {};
+      const setType = committed.type || '';
+      _startRestAfterTickedSet(
+        freshState, pendingRest.weekKey, pendingRest.day, pendingRest.liftName, pendingRest.setIndex,
+        { ...committed, type: setType }, setType, pendingRest.planRest, pendingRest.setRpe,
+      );
+    } catch (e) { console.warn(e); }
+  }
   evaluateAccordionAutoFlowTransitions();
   // Ticking a set puts the caret on the next unticked weight field. Keyboard
   // users get the same sequence through Enter on the numeric keyboard.
@@ -2550,6 +2571,7 @@ export function refreshNextSetState() {
  * prescription is computed here; a blank row simply has no target to show.
  */
 function syncRestNextSetContext() {
+  try { syncRestRatingControl(); } catch (e) { console.warn(e); }
   if (!workoutContextReady()) { setRestNextSetContext(''); return; }
   // A running/restored rest may not describe the DOM we are looking at until
   // the app has reconciled its workoutSessionKey. Suppress ambiguous context,
@@ -3247,11 +3269,20 @@ document.addEventListener('click', (e) => {
   const liftName = exCard ? exCard.getAttribute('data-liftname') : target.getAttribute('data-liftname');
   const sIdx = parseInt(target.getAttribute('data-sidx'), 10);
 
+  // The in-dock rating panel is non-modal: the rest clock and controls stay
+  // live while it is open. Its own actions save or dismiss without leaving the
+  // workout.
+  if (action === 'open-rest-rating') { openRestRating(); return; }
+  if (action === 'close-rest-rating') { closeRestRating(); return; }
+  if (action === 'pick-rest-rating') { pickRestRating(target); return; }
   // The per-set sheet owns its own controls, including the failure toggle that
   // already exists on the row — route those first so the sheet's copy is read
   // against the set it is actually showing.
   if (action.startsWith('set-sheet-') || action === 'close-set-sheet') {
     handleSetSheetAction(target, action, liftName, sIdx);
+    // Effort/type/removal from set options can change the dock's rating action
+    // (for example clearing a rating or making the source row ineligible).
+    syncRestRatingControl();
     return;
   }
   if (action === 'open-set-sheet') { openSetSheet(liftName, sIdx); return; }

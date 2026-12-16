@@ -1,6 +1,6 @@
 # openHybrid Product Improvement Roadmap
 
-> Product and engineering source of truth. **Last reconciled: 2026-12-15.**
+> Product and engineering source of truth. **Last reconciled: 2026-12-17.**
 >
 > **Roadmap v2 adopted 24 November 2026.** The current delivery view below is
 > the active queue. The experience programme (§13 onward) remains the gated
@@ -14,7 +14,7 @@
 >
 > History lives in `docs/ROADMAP_ARCHIVE.md`. It is evidence, not a tracker.
 
-## Current delivery view — 15 December 2026
+## Current delivery view — 17 December 2026
 
 **V2 Studio shell and exact return is delivered.** [PR #515](https://github.com/mjb96/openHybrid/pull/515)
 merged as `ca44ffb6` from approved head `8e96dd4b`. The desktop Studio rail,
@@ -3056,7 +3056,36 @@ captured at 320/390/412/desktop/200% Light + Studio dark in
 rendered and inspected; regression matrix and physical Android checklist
 recorded. **No shipped source, schema, version or production asset was changed.**
 
+### C4 Rate a set during rest — review candidate
+
+C4 targets `0.11.0` from `main` at `3795fd83`. The optional **Rate set N**
+shortcut in the rest dock opens the existing reps-in-reserve scale. Selecting
+a value saves to the exact completed source set and shows the result with
+**Edit**. Cancel and Back are non-mutating, the return target is the dock
+button, and the rest clock, Pause, adjustments and Skip remain available.
+
+Source revalidation checks workout identity, row shape and set order. A failed
+local write restores prior effort and leaves the panel open for retry. The
+existing rest snapshot restores a valid source after reload. Legacy snapshots
+continue to restore their timer. The existing effort owner and schema v19
+are retained. [Spec](design/cycle-3/capabilities.md#c4--rate-a-set-during-rest) ·
+[Rendered evidence](screenshots/c4-rest-rating/README.md).
+
+Local `npm run preflight` passed `verify` and all 71 browser checks in
+654.3 s without retries. The rest-timer check measured two taps via the dock
+and three via Set options. An isolated Chromium quota-failure check passed in
+Light and Studio dark. Gradle 8.13 `testDebugUnitTest assembleDebug` passed
+with `versionName` `0.11.0` and internal build `b364456243d45` in the APK.
+
+The change awaits exact-head CI and owner merge approval. Physical Android
+rest alerts, IME and system Back are **NOT RUN**. PR #528 also targets `0.11.0`;
+the second change to land needs a newer version and fresh verification.
+
 ## 23. Session log
+
+- **2026-12-17 — C4 Rate a set during rest prepared for review (targets 0.11.0).**
+  - Rebased onto #527 (`3795fd83`) and reconciled V8’s merged status against #526.
+  - The rest-dock rating uses the existing effort fields and validates the completed source set before saving. See the [C4 review candidate](#c4-rate-a-set-during-rest--review-candidate) and [gallery](screenshots/c4-rest-rating/README.md).
 
 - **2026-12-15 — Workout Logging and Calculation Accuracy milestone design package recorded (mandatory v1.0.0; PROPOSED, design only).**
   - Consolidated every recent owner logger requirement into
@@ -3131,23 +3160,3 @@ recorded. **No shipped source, schema, version or production asset was changed.*
   - Focused Chromium evidence covers TI5 and Strength links, History list return, Escape and native Back, restored collisions and delete/Undo. It checks Light and Studio dark, 320 px and 200% text, and read-only return from History. Delivery remains subject to required verification and approval of the exact PR head.
   - Takeover preflight passed 3,564 Node tests and 67/67 browser checks in 538.4 seconds after restoring Running evidence's two-step History return. The settings navigation check passed on its one timeout retry. Progress and History tap maps reported zero defects, and an offline Chromium probe reopened the TI5 comparison and source workout without changing storage.
   - Merged as `49b8947` from approved head `97e9b94`; post-merge security run `47956027563` passed. Production serves `sw.js` cache `openhybrid-v122-h4791450a9705`. No signed Android build, tag or GitHub Release; highest distributed versionCode remains **1547**. G5 physical Android remains **NOT RUN**.
-
-- **2026-12-08 — APK1 delivered: Android navigation inset correction merged.**
-  - PR [#496](https://github.com/mjb96/openHybrid/pull/496) squash-merged as `952c398` from approved head `782c4f3`; merged tree matches. The native shell publishes the real bottom inset from navigation bars + mandatory gestures, and the Studio nav/rest timer/body clearance consume it.
-  - Exact-head CI run `47963273285` green; post-merge security run `47965280137` passed; production serves `sw.js` cache `openhybrid-v122-hc19d33030512`. No signed build/tag/release; highest distributed versionCode remains **1547**. Physical navigation remains **NOT RUN**.
-
-- **2026-12-08 — REL1 delivered and build-only APK 1554 distributed.**
-  - PR [#497](https://github.com/mjb96/openHybrid/pull/497) squash-merged as `c6e6756` from approved head `d1c8b27`; merged tree matches. The earlier build-only failure in run `47965626689` was a build-tools 37 output-format change, not a signing failure: `V2 Signer: certificate SHA-256 digest:` and `V3.0 Signer:` instead of the older `Signer #1 certificate ...`. The parser accepts both; a successful no-fingerprint parse prints only a safe shape diagnostic and remains fail-closed.
-  - Exact-head CI run `47969394976` and post-merge security run `47970501215` passed. Regression tests cover the old format, actual v37 V2/V3 output, multi-signer output and empty/unreadable output. No Gradle signing change, re-sign, key rotation or identity relaxation. Failed build-only 1553 was never distributed and is not in the ledger.
-  - Fresh build-only run [47970576855](https://github.com/mjb96/openHybrid/actions/runs/47970576855) built from `c6e6756` with `publish=false` and succeeded: `com.mjb96.openhybrid 0.0.0-main.1554 (1554)`, certificate `170ad09e…8a7af0`, matching APK/AAB SHA-256 sums and a valid `jarsigner` AAB signature. The signed APK/AAB are in artifact `openhybrid-0.0.0-main.1554-47970576855` ([artifact page](https://github.com/mjb96/openHybrid/actions/runs/47970576855/artifacts/16127583351)); no GitHub Release or tag was created. Recorded in `docs/RELEASES.md` as the highest distributed versionCode **1554**; `v0.2.0` must use a later commit and a higher versionCode. Physical navigation and G5 remain **NOT RUN**.
-
-- **2026-12-08 — APK1 implemented: Android navigation inset correction awaiting exact-head approval.**
-  - The native shell now publishes `--app-safe-bottom` from the real `navigationBars()`/`mandatorySystemGestures()` union, alongside the existing status/cutout top inset. The Studio bottom bar, rest timer, sheets and body clearance consume the shared safe-area token; a full-width fill extends the navigation background through the inset. Ordinary browsers see 0px and installed PWAs use `max()` to avoid double padding.
-  - Focused safe-area coverage exercises 24px gesture and 48px three-button insets, zero-inset parity, content clearance and the inset background. Native insets re-fire on rotation; IME is deliberately excluded from the bottom token because `adjustResize` already handles the keyboard. `npm run verify` 3,565 Node tests; `npm run preflight` 67/67 in 779.1 s (three bounded retries); UX1 active-workout and focused safe-area checks pass. No schema, signed build, tag or release; physical Android navigation verification remains **NOT RUN**.
-
-- **2026-12-08 — TI4 delivered: review a lighter week merged and production-verified.**
-  - PR [#494](https://github.com/mjb96/openHybrid/pull/494) squash-merged as `a8c0933` from approved head `11ffdc7`; the merged tree matches the approved tree (`587df0c8…`). The independent review corrections are included: real nested target-week protection, attributable planned/full-set occurrences, shared effort validation, independent TI4 cohort selection with TI3 display selection untouched, and explicit finishes for TI4 evidence while TI3 keeps its inferred-completion reporting.
-  - Exact-head CI run [47923972471](https://github.com/mjb96/openHybrid/actions/runs/47923972471) passed all browser shards, Android, web static, Required verification and CodeQL. Local `npm run verify` 3,535 tests; `npm run preflight` 67/67 in 597.4 s (two bounded retries).
-  - Post-merge security run [47927033186](https://github.com/mjb96/openHybrid/actions/runs/47927033186) passed. Production serves the merged `sw.js` (`openhybrid-v122-hf6dc282988d7`) and key module/CSS/index bytes. No signed Android build, tag or GitHub Release; highest distributed versionCode remains **1547**. G5 physical Android remains **NOT RUN**. TI3's 7px whole-page 320/200% residual remains assigned to Cycle 3.
-
-- Older entries are in `docs/ROADMAP_ARCHIVE.md` (last moved 15 December 2026).

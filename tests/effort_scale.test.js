@@ -87,5 +87,6 @@ test('formatEffort labels the chosen scale and hides inferred effort', () => {
   assert.equal(formatEffort({}), '');
   assert.equal(formatEffort({ failure: true }), '', 'the failure tag is a separate signal');
   assert.equal(formatEffort({ rir: 1.5 }, { style: 'reps-left' }), '1.5 reps left');
+  assert.equal(formatEffort({ rir: 1 }, { style: 'reps-left' }), '1 rep left');
   assert.equal(formatEffort({ rpe: 8 }, { style: 'reps-left' }), '2 reps left');
 });
