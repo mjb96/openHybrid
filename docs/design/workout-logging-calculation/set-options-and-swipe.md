@@ -108,10 +108,10 @@ and its right edge stays flush with the row shell:
 [ S2 ›  80×5  82.5   5  ][ 🗑 Delete ]   ← right edge
 ```
 
-- Delete action width 76px (minimum 44px target) inset 6px vertically with the
-  Studio radius, overlapping the row's trailing edge rather than pushing the
-  whole row off-card. The entered value stays visible with 4px clearance at
-  390 (and at the trailing column boundary at 320/200%). During the drag the
+- Delete action width 76px (minimum 44px height) with the Studio radius,
+  centred on the actual Done control rather than stretching over the entire
+  row. The row detail, plate hint, role label and note remain readable. The
+  entered value stays visible with 4px clearance at 390 (and at the trailing column boundary at 320/200%). During the drag the
   action fades and slides in; reduced motion disables the transitions.
 - Red fill using semantic danger tokens with white ink (`--danger-fill` value
   adopted from existing Light `#b91c1c`; dark uses the same accessible red fill

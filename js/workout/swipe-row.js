@@ -30,7 +30,7 @@ function shellFromTarget(target) {
 }
 
 function actionFor(shell) {
-  return /** @type {HTMLElement|null} */ (shell?.querySelector(':scope > .set-row-delete-action') || null);
+  return /** @type {HTMLElement|null} */ (shell?.querySelector(':scope > .cockpit-set-row > .gym-check-container > .set-row-delete-action') || null);
 }
 
 function rowFor(shell) {
