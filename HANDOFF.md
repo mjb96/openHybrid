@@ -1,44 +1,35 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-15, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-16, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
-## Workout Logging and Calculation Accuracy — design PROPOSED (mandatory v1.0.0) · 15 December 2026
+## Workout Logging and Calculation Accuracy · 16 December 2026
 
-A consolidated design/tracker package is recorded for owner approval; **no
-implementation code, schema, version, precache or production asset changed**.
-Source: [docs/design/workout-logging-calculation/README.md](docs/design/workout-logging-calculation/README.md)
-plus companions:
-[set-options-and-swipe.md](docs/design/workout-logging-calculation/set-options-and-swipe.md),
-[catalogue-audit.md](docs/design/workout-logging-calculation/catalogue-audit.md),
-[migration-and-regression.md](docs/design/workout-logging-calculation/migration-and-regression.md),
-and [screenshots/evidence gallery](docs/screenshots/workout-logging-calculation/README.md).
+The [WLC ledger](docs/design/workout-logging-calculation/README.md) and
+[canonical roadmap §27](docs/IMPROVEMENT_ROADMAP.md#27-workout-logging-and-calculation-accuracy--mandatory-v100-milestone)
+track delivery. The design merged in [#526](https://github.com/mjb96/openHybrid/pull/526)
+(`3fd52a87`). WLC-04 merged in [#527](https://github.com/mjb96/openHybrid/pull/527)
+(`3795fd83`). Live production reported `0.10.1` / `b5d67a39a48dc`, and the
+served workout template matched that merge byte for byte. The alignment browser
+check passed across the covered widths, both themes and large text.
 
-The ledger WLC-01–WLC-14 records every recent owner requirement (calculation
-accuracy, independent conventions, compact paired/optional independent sides,
-BSS alignment, inline RIR/RPE and logging settings, swipe Delete + Undo,
-set-number discoverability, set options/rest review, exercise prefs, catalogue
-and bodyweight exercises without mandatory 0 kg weight, historical integrity,
-portability compatibility and tracked status). It includes 14 reproduced
-defects, competitor review (Hevy/openGym), current data-flow map, canonical
-exercise/set calculator and bodyweight load-class model, catalogue audit (157
-core + 5,555 metadata-only; 2,371 metadata-only bodyweight entries), schema v20
-compatibility strategy, comprehensive regression matrix, physical Android
-acceptance checklist and a bounded 10-PR sequence (PR0 docs; PR1 BSS alignment
-`0.10.1`; PR2 swipe/discoverability `0.11.0`; PR3–PR9 calculation/bodyweight/
-conventions/effort/sides/options/portability `0.12.0`–`0.18.0`). All statuses
-are **PROPOSED** pending owner approval of the specification/layout/sequence
-before the first code PR.
+**WLC-06/07 · Review.** [#528](https://github.com/mjb96/openHybrid/pull/528)
+targets `0.11.0`. The overnight head `8a58aed0` passed Required verification
+and security scanning. The takeover corrects Undo overwriting later set edits,
+failed Undo retry, swipe-right tracking, immediate deliberate taps and Android
+Back/focus handling. Exact-head owner approval is required for the revised PR.
+Chromium touch captures were inspected at 390 Studio dark and 320 Light at
+200% text. The physical-device gate is outstanding. Schema remains v19.
 
-Evidence produced: production `0.10.0` BSS captures at 320/390/412/desktop/200%
-Light + Studio dark with measured geometry (`measurements.json`: at 390 reps
-input 17.5px above weight; at 320/200% 32.5px), current set-options captures,
-and 13 inspected proposed Studio mockups preserving the current logger's
-identity/layout. Reproduce with `scripts/workout-logging-audit-capture.mjs` and
-`scripts/workout-logging-mockup-capture.mjs`. No PR was opened or pushed; no
-merge/tag/release/signed build. The paused C4 WIP remains untouched in the
-original worktree (`opencode/c4-rate-set-during-rest`). Physical Android and
-existing G5/APK1 gates remain **NOT RUN**.
+**Next · Calculation and historical compatibility.** The overnight checkout
+holds four modified files and four untracked files for the calculator. Its first
+focused run reported 9 passing and 3 failing tests. The draft stamped new semantics
+before the logger expressed them and lacked migration and restore validation.
+Continue in the isolated calculation branch using the approved model. Preserve
+legacy arithmetic, completed-set meaning and record flags. The separate C4 rest
+rating draft remains available for the WLC-05 integration slice.
+
+No WLC release tag, GitHub Release or signed Android build was created.
 
 ## V8 Active workout cockpit — implementation ready for owner review · 15 December 2026
 

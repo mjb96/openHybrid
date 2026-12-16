@@ -125,6 +125,40 @@ test('unilateral and backoff hints sit on a row detail line, outside input cells
   assert.doesNotMatch(weightCell, /set-backoff-hint/, 'the backoff hint must not make the weight cell taller');
 });
 
+test('set rows expose the swipe Delete shell, chevron affordance and first-use hint', () => {
+  const html = buildSetRow(
+    { w: '', r: '', c: false }, 0, 'Back Squat', null,
+    'kg', 'Back Squat', 80, 8,
+  );
+  assert.match(html, /data-set-row-shell/);
+  assert.match(html, /data-action="remove-set"/);
+  assert.match(html, /aria-label="Delete set 1 of Back Squat"/);
+  assert.match(html, /aria-hidden="true" tabindex="-1"/, 'closed Delete action is out of the tab/AT tree');
+  assert.match(html, /class="set-num-chevron"/);
+  assert.match(html, /class="set-num-lbl"/);
+  assert.doesNotMatch(html, /data-set-rows-hint/, 'hint markup is controlled by the card, not every row');
+
+  const card = buildExerciseCard({
+    displaySafeName: 'Back Squat', safeLiftName: 'Back Squat',
+    isCompleted: false,
+    diagnostic: { isStalled: false, progression: null },
+    blueprintLabel: '3 × 8', historicalLineText: '',
+    setsMarkup: html, weightColumnLabel: 'Reps', showSetRowsHint: true,
+  });
+  assert.match(card, /data-set-rows-hint/);
+  assert.match(card, /data-action="dismiss-set-rows-hint"/);
+  assert.match(card, /Tap set number · Swipe left to delete/);
+
+  const withoutHint = buildExerciseCard({
+    displaySafeName: 'Back Squat', safeLiftName: 'Back Squat',
+    isCompleted: false,
+    diagnostic: { isStalled: false, progression: null },
+    blueprintLabel: '3 × 8', historicalLineText: '',
+    setsMarkup: html, weightColumnLabel: 'Reps',
+  });
+  assert.doesNotMatch(withoutHint, /data-set-rows-hint/);
+});
+
 test('the set table exposes one responsive wrapper and short captions', () => {
   const card = buildExerciseCard({
     displaySafeName: 'Barbell Bench Press', safeLiftName: 'Barbell Bench Press',

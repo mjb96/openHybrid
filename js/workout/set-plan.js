@@ -103,75 +103,73 @@ export function clearDaySetPlans(weekData, day) {
  * and its liftOrder entry go, and the stamped count of 0 is what keeps them
  * gone across the next scaffolding pass.
  *
- * Returns the snapshot Undo needs — the exact prior sets, order and stamped
- * count — so a fat-fingered ✕ next to the ✓ is recoverable rather than silent
- * data loss.
+ * Return the removed set, its position, and the structural changes Undo needs.
+ * The remaining rows stay live so Undo preserves subsequent workout edits.
  *
  * @returns {{ok:boolean, reason?:'missing'|'out-of-range', removed?:any,
- *   priorSets?:any[], priorOrder?:string[]|null, priorPlan?:number|null,
- *   priorLiftMeta?:any, liftRemoved?:boolean, plannedSets?:number}}
+ *   index?:number, remainingCount?:number, priorOrder?:string[]|null,
+ *   priorPlan?:number|null, prunedGroups?:[string, string][], plannedSets?:number}}
  */
 export function applySetRemoval(weekData, day, liftName, setIndex) {
   const dayLifts = weekData?.lifts?.[day];
   const sets = dayLifts?.[liftName];
   if (!Array.isArray(sets)) return { ok: false, reason: 'missing' };
-  const index = Math.floor(Number(setIndex));
-  if (!Number.isFinite(index) || index < 0 || index >= sets.length) {
+  const index = Number(setIndex);
+  if (setIndex == null || setIndex === '' || !Number.isInteger(index) || index < 0 || index >= sets.length) {
     return { ok: false, reason: 'out-of-range' };
   }
 
-  // Snapshot BEFORE mutating, including the stamped count and the day's
-  // liftMeta, so Undo can restore a circuit partner's tag that pruning removes.
-  const priorSets = sets.map((set) => ({ ...set }));
-  const priorOrder = Array.isArray(weekData.liftOrder?.[day]) ? [...weekData.liftOrder[day]] : null;
+  const order = weekData.liftOrder?.[day];
+  const priorOrder = sets.length === 1 && Array.isArray(order) ? [...order] : null;
   const priorPlan = sessionSetPlan(weekData, day, liftName);
-  const priorLiftMeta = weekData.liftMeta?.[day]
-    ? JSON.parse(JSON.stringify(weekData.liftMeta[day]))
-    : null;
+  /** @type {[string, string][]} */
+  let prunedGroups = [];
 
   const [removed] = sets.splice(index, 1);
   const liftRemoved = sets.length === 0;
   if (liftRemoved) {
     delete dayLifts[liftName];
-    const order = weekData.liftOrder?.[day];
-    if (Array.isArray(order)) weekData.liftOrder[day] = order.filter((n) => n !== liftName);
-    // A deleted exercise cannot be a circuit member. Drop its tag, then drop a
-    // partner's tag if it is now alone — a one-member circuit is a stale badge.
+    if (priorOrder) weekData.liftOrder[day] = order.filter((name) => name !== liftName);
     const dayMeta = weekData.liftMeta?.[day];
+    const groups = Object.entries(dayMeta || {})
+      .map(([name, meta]) => /** @type {[string, string]} */ ([name, meta?.groupId]))
+      .filter(([, groupId]) => !!groupId);
     if (dayMeta?.[liftName]) delete dayMeta[liftName].groupId;
     pruneSingleMemberGroups(dayMeta);
+    prunedGroups = groups.filter(([name]) => !dayMeta[name]?.groupId);
   }
 
   const plannedSets = liftRemoved ? 0 : workingSetCount(sets);
   recordSessionSetPlan(weekData, day, liftName, plannedSets);
 
-  return {
-    ok: true, removed, priorSets, priorOrder, priorPlan,
-    priorLiftMeta: liftRemoved ? priorLiftMeta : undefined,
-    liftRemoved, plannedSets,
-  };
+  return { ok: true, removed, index, remainingCount: sets.length,
+    priorOrder, priorPlan, prunedGroups, plannedSets };
 }
 
-/**
- * Put back exactly what `applySetRemoval` took, including the prior stamped
- * count (usually none, which hands the set count back to the program).
- */
+/** Restore the removed set without replacing later edits to the workout. */
 export function restoreSetRemoval(weekData, day, liftName, snapshot) {
-  if (!weekData || !snapshot || !Array.isArray(snapshot.priorSets)) return false;
-  if (!weekData.lifts) weekData.lifts = {};
-  if (!weekData.lifts[day]) weekData.lifts[day] = {};
-  weekData.lifts[day][liftName] = snapshot.priorSets.map((set) => ({ ...set }));
-  if (snapshot.priorOrder) {
-    if (!weekData.liftOrder) weekData.liftOrder = {};
-    weekData.liftOrder[day] = [...snapshot.priorOrder];
+  if (!weekData?.lifts?.[day] || !snapshot?.ok || !snapshot.removed) return false;
+  const dayLifts = weekData.lifts[day];
+  const sets = dayLifts[liftName] ?? (dayLifts[liftName] = []);
+  const countUnchanged = sets.length === snapshot.remainingCount
+    && sessionSetPlan(weekData, day, liftName) === snapshot.plannedSets;
+  sets.splice(snapshot.index, 0, snapshot.removed);
+
+  const order = weekData.liftOrder?.[day];
+  if (snapshot.priorOrder?.includes(liftName) && Array.isArray(order) && !order.includes(liftName)) {
+    const oldIndex = snapshot.priorOrder.indexOf(liftName);
+    const next = snapshot.priorOrder.slice(oldIndex + 1).find((name) => order.includes(name));
+    order.splice(next === undefined ? order.length : order.indexOf(next), 0, liftName);
   }
-  // Restore circuit membership exactly, including a partner's tag that pruning
-  // removed when this lift's last set was deleted.
-  if (snapshot.priorLiftMeta) {
-    if (!weekData.liftMeta) weekData.liftMeta = {};
-    weekData.liftMeta[day] = JSON.parse(JSON.stringify(snapshot.priorLiftMeta));
+
+  const dayMeta = weekData.liftMeta?.[day];
+  for (const [name, groupId] of snapshot.prunedGroups || []) {
+    if (dayLifts[name]?.length && dayMeta?.[name] && !dayMeta[name].groupId) {
+      dayMeta[name].groupId = groupId;
+    }
   }
-  if (snapshot.priorPlan == null) clearSessionSetPlan(weekData, day, liftName);
+  if (!countUnchanged) recordSessionSetPlan(weekData, day, liftName, workingSetCount(sets));
+  else if (snapshot.priorPlan == null) clearSessionSetPlan(weekData, day, liftName);
   else recordSessionSetPlan(weekData, day, liftName, snapshot.priorPlan);
   return true;
 }

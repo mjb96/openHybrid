@@ -137,6 +137,7 @@ const headerLayout = (page) => page.evaluate(() => {
   const value = row.querySelector('.input-set-value-node');
   const gear = card.querySelector('.btn-ex-config');
   const ss = card.querySelector('.btn-ss-link');
+  const deleteAction = row.querySelector('.set-row-delete-action');
   const cardBox = card.getBoundingClientRect();
   const box = (node) => {
     const r = node?.getBoundingClientRect();
@@ -147,6 +148,10 @@ const headerLayout = (page) => page.evaluate(() => {
     rowLeft: rowBox.left, rowRight: rowBox.right, rowHeight: rowBox.height,
     areas: getComputedStyle(row).gridTemplateAreas,
     rowOverflow: row.scrollWidth - row.clientWidth,
+    // The Delete action is hidden, not removed: at 200% text its label still
+    // contributes to the row's scrollable overflow, so assert the action fits
+    // its own box even on font metrics that round the row overflow to zero.
+    deleteOverflow: deleteAction ? deleteAction.scrollWidth - deleteAction.clientWidth : 0,
     cardLeft: cardBox.left, cardRight: cardBox.right,
     gear: box(gear), ss: box(ss),
     prevClipped: !!prev && prev.scrollWidth > prev.clientWidth + 1,
@@ -162,6 +167,7 @@ const headerLayout = (page) => page.evaluate(() => {
 function checkHeaderLayout(tag, layout, { expectCaptionPx = null, minimumWeight = 0 } = {}) {
   if (!layout) { fail(`${tag}: the set header/row is missing`); return false; }
   if (layout.rowOverflow > 0) fail(`${tag}: the set row overflows by ${layout.rowOverflow}px`);
+  if (layout.deleteOverflow > 0) fail(`${tag}: the hidden Delete action clips its label by ${layout.deleteOverflow}px`);
   if (layout.prevClipped) fail(`${tag}: the PREVIOUS value clips ("${layout.prevText}")`);
   if (layout.weightClipped) fail(`${tag}: the weight input clips its value`);
   if (layout.valueClipped) fail(`${tag}: the value input clips its value`);
@@ -1277,6 +1283,10 @@ try {
           hintInsideEntry: !!hint?.closest('.set-entry'),
           hintAboveInputs: !!hint && hint.getBoundingClientRect().top < Math.max(style.weight.bottom, style.reps.bottom) - 0.5,
           rowOverflow: row.scrollWidth - row.clientWidth,
+          deleteOverflow: (() => {
+            const action = row.querySelector('.set-row-delete-action');
+            return action ? action.scrollWidth - action.clientWidth : 0;
+          })(),
           pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
       });
@@ -1297,6 +1307,7 @@ try {
       if (geometry.hintAboveInputs) fail(`${tag}: the unilateral hint overlaps the input line`);
       if (!geometry.detail) fail(`${tag}: missing row detail line`);
       if (geometry.rowOverflow > 0) fail(`${tag}: unilateral row overflows by ${geometry.rowOverflow}px`);
+      if (geometry.deleteOverflow > 0) fail(`${tag}: unilateral Delete action clips its label by ${geometry.deleteOverflow}px`);
       if (geometry.pageOverflow > 1) fail(`${tag}: page overflow ${geometry.pageOverflow}px`);
       if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
     } finally {

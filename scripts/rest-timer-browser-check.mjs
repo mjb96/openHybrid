@@ -1105,6 +1105,225 @@ try {
     if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
     await context.close();
   }
+
+  // ---- WLC-06/07: swipe reveal Delete, hint, exact Undo, persistence fail ----
+  {
+    const tag = 'wlc-swipe/390px/dark';
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, timezoneId: SYNTHETIC_TIMEZONE, colorScheme: 'dark' });
+    const state = buildSyntheticAthleteState({ theme: 'dark' });
+    await context.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SYNTHETIC_STORAGE_KEY, JSON.stringify(state)]);
+    await context.addInitScript(pinClock, SYNTHETIC_CLOCK_MS);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error'
+        && !/frame-ancestors|net::ERR_|Blocked call to navigator\.vibrate|Failed to save state locally: QuotaExceededError/.test(m.text())) {
+        errors.push(m.text());
+      }
+    });
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#homeWeekDays [data-home-date]', { state: 'attached', timeout: 30000 });
+    await page.evaluate(() => document.querySelector('.celebration-overlay')?.click());
+    await page.waitForTimeout(300);
+    await enterCockpit(page, { day: 'mon' });
+    const start = page.locator('#startWorkoutBtn');
+    if (await start.isVisible()) await start.click();
+    await page.waitForSelector('#cockpitActiveHead:not([hidden])');
+    const card = page.locator('.cockpit-exercise:not(.collapsed)');
+    const rowCount = () => card.locator('.cockpit-set-row').count();
+    const rowAt = (i) => card.locator('.set-row-shell').nth(i);
+
+    // Hint is visible, explains both interactions and dismisses permanently.
+    const hintCount = await page.locator('[data-set-rows-hint]').count();
+    if (hintCount !== 1) fail(`${tag}: first-use hint count ${hintCount}`);
+    const hintText = await page.locator('[data-set-rows-hint]').textContent();
+    if (!/Swipe left/.test(hintText || '') || !/set number/.test(hintText || '')) fail(`${tag}: hint copy missing (${hintText})`);
+    const gotIt = page.locator('[data-action="dismiss-set-rows-hint"]');
+    const gotItBox = await gotIt.boundingBox();
+    if (!gotItBox || gotItBox.height < 44 || gotItBox.width < 44) fail(`${tag}: Got it target below 44px`);
+    await gotIt.click();
+    await page.waitForTimeout(350);
+    if (await page.locator('[data-set-rows-hint]').count()) fail(`${tag}: hint did not dismiss`);
+    const dismissed = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}').settings?.ui?.workout?.setRowHintDismissed, SYNTHETIC_STORAGE_KEY);
+    if (dismissed !== true) fail(`${tag}: hint dismissal did not persist`);
+
+    // Set number is a real 44px option control with a chevron affordance; the
+    // tick remains visually distinct/stronger.
+    const numberInfo = await card.locator('.set-num-lbl').first().evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const tick = el.closest('.cockpit-set-row')?.querySelector('.gym-check')?.getBoundingClientRect();
+      return {
+        width: r.width, height: r.height,
+        chevron: !!el.querySelector('.set-num-chevron'),
+        border: parseFloat(getComputedStyle(el).borderTopWidth) || 0,
+        tickHeight: tick?.height || 0,
+      };
+    });
+    console.log(`${tag} set-number:`, JSON.stringify(numberInfo));
+    if (numberInfo.width < 44 || numberInfo.height < 44) fail(`${tag}: set number target below 44px`);
+    if (!numberInfo.chevron) fail(`${tag}: set number has no chevron affordance`);
+    if (numberInfo.border <= 0 || numberInfo.tickHeight < 44) fail(`${tag}: set-number/tick visual contract broken`);
+
+    const swipe = async (index) => {
+      const shell = rowAt(index);
+      const box = await shell.boundingBox();
+      if (!box) { fail(`${tag}: swipe row missing`); return; }
+      await page.mouse.move(box.x + box.width - 16, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width - 150, box.y + box.height / 2, { steps: 10 });
+      await page.mouse.up();
+      await page.waitForTimeout(350);
+    };
+
+    // Left swipe reveals Delete; full-distance drag never deletes.
+    const before = await rowCount();
+    await swipe(1);
+    let revealed = await rowAt(1).evaluate((shell) => ({
+      open: shell.classList.contains('is-revealed'),
+      actionHidden: shell.querySelector('.set-row-delete-action')?.getAttribute('aria-hidden'),
+      tabIndex: shell.querySelector('.set-row-delete-action')?.tabIndex,
+      actionHeight: shell.querySelector('.set-row-delete-action')?.getBoundingClientRect().height || 0,
+      allOpen: document.querySelectorAll('.set-row-shell.is-revealed').length,
+    }));
+    console.log(`${tag} revealed:`, JSON.stringify(revealed));
+    if (!revealed?.open) fail(`${tag}: swipe left did not reveal Delete`);
+    if (revealed?.allOpen !== 1) fail(`${tag}: more than one row is revealed`);
+    if (revealed?.actionHidden != null || revealed?.tabIndex !== 0) fail(`${tag}: revealed Delete is not accessible`);
+    if (await rowCount() !== before) fail(`${tag}: full swipe deleted a row without a tap`);
+
+    // The action overlays the trailing edge; the set number and entered work
+    // stay visible instead of being clipped off the left of the card.
+    const revealLayout = await rowAt(1).evaluate((shell) => {
+      const box = (node) => {
+        const r = node?.getBoundingClientRect();
+        return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } : null;
+      };
+      return {
+        shell: box(shell),
+        row: box(shell.querySelector('.cockpit-set-row')),
+        action: box(shell.querySelector('.set-row-delete-action')),
+        number: box(shell.querySelector('.set-num-lbl')),
+        value: box(shell.querySelector('.input-set-value-node')),
+      };
+    });
+    if (!revealLayout.shell || !revealLayout.row || !revealLayout.action || !revealLayout.number) {
+      fail(`${tag}: reveal layout is incomplete`);
+    } else {
+      if (revealLayout.action.top < revealLayout.row.top - 1 || revealLayout.action.bottom > revealLayout.row.bottom + 1) {
+        fail(`${tag}: Delete escapes the row's vertical bounds`);
+      }
+      if (Math.abs(revealLayout.action.right - revealLayout.shell.right) > 1) fail(`${tag}: Delete is not flush with the row edge`);
+      if (revealLayout.action.width < 44) fail(`${tag}: Delete action is narrower than 44px`);
+      if (revealLayout.number.left < revealLayout.shell.left - 1) fail(`${tag}: reveal clips the set number off the card`);
+      if (revealLayout.value && revealLayout.value.right > revealLayout.action.left + 1) {
+        fail(`${tag}: reveal covers the entered value`);
+      }
+    }
+
+    // The revealed control replaces Done, not the content below it. Check
+    // both normal and 200% stacked geometry without creating another context.
+    const assertDetailsClear = async (label) => {
+      const layout = await rowAt(1).evaluate((shell) => {
+        const action = shell.querySelector('.set-row-delete-action');
+        const plate = shell.querySelector('.set-plate-line:not([hidden])');
+        const box = action?.getBoundingClientRect();
+        const details = [...shell.querySelectorAll('.set-plate-line:not([hidden]), .set-row-detail, .set-note, .set-row-msg:not([hidden])')];
+        return {
+          plateVisible: !!plate?.textContent?.trim(),
+          width: box?.width || 0, height: box?.height || 0,
+          overlap: !!box && details.some((detail) => {
+            const r = detail.getBoundingClientRect();
+            return box.left < r.right && box.right > r.left && box.top < r.bottom && box.bottom > r.top;
+          }),
+        };
+      });
+      if (!layout.plateVisible) fail(`${tag}/${label}: fixture must show the plate hint`);
+      if (layout.width < 44 || layout.height < 44 || layout.overlap) {
+        fail(`${tag}/${label}: Delete covers supporting row content or is undersized (${JSON.stringify(layout)})`);
+      }
+    };
+    await assertDetailsClear('390');
+    const swipeZoom = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.setViewportSize({ width: 320, height: 900 });
+    await assertDetailsClear('320/200%');
+    await swipeZoom.evaluate((el) => el.remove());
+    await page.setViewportSize({ width: 390, height: 900 });
+
+    // Swiping another row keeps only one open.
+    await swipe(0);
+    if (await page.locator('.set-row-shell.is-revealed').count() !== 1) fail(`${tag}: second row did not leave exactly one open`);
+    if (await rowAt(1).evaluate((s) => s.classList.contains('is-revealed'))) fail(`${tag}: first row stayed open after second swipe`);
+
+    // Tap elsewhere closes.
+    await page.click('.cockpit-exercise:not(.collapsed) .set-rows-head');
+    await page.waitForTimeout(250);
+    if (await page.locator('.set-row-shell.is-revealed').count()) fail(`${tag}: tapping elsewhere did not dismiss`);
+
+    await swipe(1);
+    await rowAt(1).locator('.set-row-delete-action').focus();
+    const back = await page.evaluate(() => window.__onAndroidBack());
+    if (back !== 'handled'
+      || await page.locator('.set-row-shell.is-revealed').count()
+      || !await rowAt(1).locator('.set-num-lbl').evaluate((button) => button === document.activeElement)) {
+      fail(`${tag}: Android Back did not dismiss the revealed action and return focus`);
+    }
+
+    // Explicit Delete removes, Undo restores the exact original set.
+    await swipe(1);
+    await rowAt(1).locator('.set-row-delete-action').click();
+    await page.waitForTimeout(550);
+    const afterDelete = await rowCount();
+    if (afterDelete !== before - 1) fail(`${tag}: Delete tap did not remove one row (${before} -> ${afterDelete})`);
+    const undoState = await page.evaluate(() => {
+      const bar = document.getElementById('activityUndoBar');
+      const btn = bar?.querySelector('[data-action="undo-activity-delete"]');
+      return { visible: !!bar && !bar.hidden && bar.classList.contains('show'), message: document.getElementById('activityUndoMessage')?.textContent?.trim() || '', button: btn?.textContent?.trim() || '', h: btn?.getBoundingClientRect().height || 0 };
+    });
+    if (!undoState.visible || undoState.message !== 'Set removed' || undoState.button.toLowerCase() !== 'undo' || undoState.h < 44) {
+      fail(`${tag}: Undo bar incomplete (${JSON.stringify(undoState)})`);
+    }
+    const editedWeight = card.locator('.input-weight-node').first();
+    await editedWeight.fill('87');
+    await page.click('#activityUndoBar [data-action="undo-activity-delete"]');
+    await page.waitForTimeout(550);
+    if (await card.locator('.input-weight-node').first().inputValue() !== '87') {
+      fail(`${tag}: Undo overwrote a later edit to a different set`);
+    }
+    if (await rowCount() !== before) fail(`${tag}: Undo did not restore the exact row count`);
+    if (!/Set restored/.test(await page.locator('#sysToast').textContent().catch(() => ''))) fail(`${tag}: Undo did not confirm restore`);
+
+    // Local persistence failure keeps the original row and reports failure.
+    await page.evaluate((key) => {
+      window.__wlcOrigSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function setItem(name, value) {
+        if (name === key) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        return window.__wlcOrigSetItem.call(this, name, value);
+      };
+    }, SYNTHETIC_STORAGE_KEY);
+    await swipe(1);
+    await rowAt(1).locator('.set-row-delete-action').click();
+    await page.waitForTimeout(650);
+    const afterFail = await rowCount();
+    const failToast = await page.locator('#sysToast').textContent().catch(() => '');
+    if (afterFail !== before) fail(`${tag}: failed save lost the original set (${before} -> ${afterFail})`);
+    if (!/Couldn.t remove this set/.test(failToast || '')) fail(`${tag}: failed save did not report failure ("${failToast}")`);
+    if (await page.locator('#activityUndoBar.show').count()) fail(`${tag}: failed save offered false Undo`);
+    await page.evaluate(() => { if (window.__wlcOrigSetItem) Storage.prototype.setItem = window.__wlcOrigSetItem; delete window.__wlcOrigSetItem; });
+
+    // Successful delete persists across reload.
+    await swipe(1);
+    await rowAt(1).locator('.set-row-delete-action').click();
+    await page.waitForTimeout(550);
+    if (await rowCount() !== before - 1) fail(`${tag}: delete before reload failed`);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('#homeWeekDays [data-home-date]', { state: 'attached', timeout: 30000 });
+    await enterCockpit(page, { day: 'mon' });
+    const reloadedRows = await page.locator('.cockpit-exercise:not(.collapsed) .cockpit-set-row').count();
+    if (reloadedRows !== before - 1) fail(`${tag}: deletion did not persist across reload (${before - 1} -> ${reloadedRows})`);
+    if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

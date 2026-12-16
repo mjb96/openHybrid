@@ -107,13 +107,15 @@ authorisation. See [`docs/versioning.md`](docs/versioning.md) and
    release. Before/after evidence:
    [V3 Settings gallery](docs/screenshots/v3-settings/README.md).
 
-8. **Workout Logging and Calculation Accuracy — mandatory v1.0.0 milestone, design PROPOSED (15 December 2026).** A consolidated requirement ledger (WLC-01–WLC-14), defect audit, canonical load/bodyweight calculation model, catalogue audit, migration/regression matrix, production before evidence and proposed Studio mockups are recorded in [`docs/design/workout-logging-calculation/README.md`](docs/design/workout-logging-calculation/README.md) and canonical [§27](docs/IMPROVEMENT_ROADMAP.md#27-workout-logging-and-calculation-accuracy--mandatory-v100-milestone). It covers the owner's full recent logger feedback: unilateral/dumbbell calculations, independent conventions, compact paired/optional independent sides, Bulgarian Split Squat alignment, inline RIR/RPE and settings, swipe Delete with Undo, set-number discoverability, set options/rest review, exercise preferences, bodyweight exercises without mandatory 0 kg weight, historical/PR/volume accuracy and future portability compatibility. Design only; no implementation PR, merge, version bump or production asset change yet. Awaiting owner approval of the specification/layout and bounded 10-PR sequence before implementation.
+8. **Workout Logging and Calculation Accuracy — mandatory v1.0.0 milestone in progress.**
+   [WLC-04](https://github.com/mjb96/openHybrid/pull/527) shipped in PWA `0.10.1`.
+   [WLC-06/07](https://github.com/mjb96/openHybrid/pull/528) are in review for
+   `0.11.0`. The [requirements and sequence](docs/design/workout-logging-calculation/README.md)
+   and [delivery evidence](docs/IMPROVEMENT_ROADMAP.md#27-workout-logging-and-calculation-accuracy--mandatory-v100-milestone)
+   cover calculation, history and the remaining logger slices.
 
 ## Blocked / decision required
 
-- Workout Logging and Calculation Accuracy: specification/layout/sequence
-  recorded as PROPOSED (mandatory v1.0.0); owner approval is required before the
-  first implementation PR. No requirement is waived or deferred.
 - Movement demos: old two-frame photos are intentionally removed. Written
   technique/safety remains. A replacement needs a rights-cleared source and
   owner-approved motion/design, coverage and offline size; do not implement on
