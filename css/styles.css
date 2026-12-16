@@ -1318,7 +1318,13 @@ html[data-theme="light"] .cockpit-focus__use {
   inset-inline-end: 0;
   min-height: var(--touch-target);
   z-index: 2;
-  width: var(--swipe-action-width, 76px);
+  /* The action is hidden, not removed, so its label still contributes to the
+     row's scrollable overflow. At 200% text a 76px box cannot hold "Delete";
+     growing to the label keeps every glyph inside and, because it is anchored
+     to the right edge, any growth extends left over the row instead of
+     overflowing it on Linux font metrics (CI found 3px). */
+  width: max-content;
+  min-width: var(--swipe-action-width, 76px);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--danger-fill);
