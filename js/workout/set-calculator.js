@@ -12,6 +12,19 @@ export function hasSetCalculation(set) {
   return set?.calcVersion === SET_CALC_VERSION && validCalculationSnapshot(set.calc);
 }
 
+/**
+ * A completed side must survive archival and merge even if import had to
+ * remove its calculation snapshot. The presence of a recorded value protects
+ * the row; only calculateSet can decide which work counts toward totals.
+ * @param {any} set
+ */
+export function hasPerformedIndependentSide(set) {
+  return [set?.sides?.left, set?.sides?.right].some(side =>
+    isCompletedSet(side) && (
+      positiveValue(side.r, true) > 0 || positiveValue(side.sec) > 0 || positiveValue(side.dist) > 0
+    ));
+}
+
 function validWeight(value) {
   if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
   const weight = Number(value);

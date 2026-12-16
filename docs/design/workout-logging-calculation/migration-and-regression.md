@@ -104,6 +104,11 @@ conventions. The staged bodyweight and loading convention UI will capture
 these choices when logging a new set. The current logger continues to store
 legacy rows while its field labels express legacy meaning.
 
+Independent-side histories require protection before the side editor ships:
+merge, activation archiving and prescription reconciliation preserve a valid
+performed side even if the parent set is incomplete, without counting it as
+a full working set. Foreign performed weeks stay archived.
+
 The calculation core and record cohort are covered in
 `tests/set_calculator.test.js`, including arithmetic, legacy compatibility,
 repeatable migration, malformed fields and JSON replace/merge. This slice

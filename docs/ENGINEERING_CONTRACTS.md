@@ -1725,7 +1725,10 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   retain their legacy volume and record semantics. Migration keeps existing sets
   and their PR flags byte-for-byte through JSON serialization. Imported fields
   are repaired with a report when malformed. Estimate comparisons use the
-  exercise identity and calculation cohort. Activate a new convention when
+  exercise identity and calculation cohort. A performed independent side is
+  real history before the paired set is complete; merge, activation archiving
+  and prescription reconciliation preserve it without counting it as a full
+  working set. Activate a new convention when
   the logger exposes its meaning through the associated fields and controls.
 - Workout modules: `js/workout.js` (~2,690 lines) is imported ONLY by `js/app.js`,
   which imports its public surface. Exercise selection lives in

@@ -33,6 +33,7 @@
 import { isValidRoutine, isValidRoutineFolder } from './import-validate.js';
 import { isHomePreviewDensity, normalizeHomePreviewPreference, setHomePreviewDensity } from '../ui/customize.js';
 import { isValidWorkingSet } from '../set-utils.js';
+import { hasPerformedIndependentSide } from '../workout/set-calculator.js';
 import { resolveExercise, sanitizeExerciseName } from '../exercises/catalog.js';
 import { isCanonicalSex, normalizeSex } from '../profile/sex.js';
 
@@ -83,8 +84,7 @@ function isDefaultish(value) {
 }
 
 /**
- * Count completed WORKING sets in a lift's set array — the thing worth
- * protecting. Warm-ups and invalid rows (0 reps, a blank hold) are excluded by
+ * Count completed WORKING sets in a lift's set array for import summaries. Warm-ups and invalid rows (0 reps, a blank hold) are excluded by
  * the one shared predicate, so this agrees with volume, history and the recap.
  */
 function completedSets(sets) {
@@ -94,6 +94,15 @@ function completedSets(sets) {
     if (isValidWorkingSet(set)) count += 1;
   }
   return count;
+}
+
+/** A partially completed independent set is performed work, not a replaceable draft.
+ * Do not turn it into a full working set in import summaries.
+ * @param {any} sets
+ */
+function hasPerformedWork(sets) {
+  return Array.isArray(sets) && sets.some((set) => isValidWorkingSet(set)
+    || hasPerformedIndependentSide(set));
 }
 
 /**
@@ -106,7 +115,7 @@ export function weekHasContent(week) {
   for (const day of Object.keys(week.lifts || {})) {
     const lifts = week.lifts[day];
     if (!isRecord(lifts)) continue;
-    for (const sets of Object.values(lifts)) if (completedSets(sets) > 0) return true;
+    for (const sets of Object.values(lifts)) if (hasPerformedWork(sets)) return true;
   }
   if (Object.keys(week.runSessions || {}).some((day) => Array.isArray(week.runSessions[day]) && week.runSessions[day].length)) return true;
   if (Object.keys(week.runs || {}).length) return true;
@@ -194,7 +203,7 @@ function mergeWeeks(currentWeeks, importedWeeks, targetActivation, counts, dropp
       continue;
     }
 
-    if (foreign && weekHasContent(importedWeek) && weekHasContent(existing)) {
+    if (foreign && weekHasContent(importedWeek)) {
       // File it under a key derived from the IMPORTED KEY, so the same file
       // always lands in the same place and a repeated merge is idempotent.
       const archived = archiveKeyFor(out, key, importedWeek, fileTag);
@@ -301,10 +310,10 @@ function mergeWeek(current, imported, tallies, dropped) {
           if (sets.length) { dayTarget[lift] = clone(sets); dayChanged = true; }
           continue;
         }
-        const have = completedSets(existing);
-        const incoming = completedSets(sets);
-        // Only a lift with NO completed work may be replaced by one that has it.
-        if (have === 0 && incoming > 0) {
+        const have = hasPerformedWork(existing);
+        const incoming = hasPerformedWork(sets);
+        // Only a lift with NO performed work may be replaced by one that has it.
+        if (!have && incoming) {
           dayTarget[lift] = clone(sets);
           dayChanged = true;
           counts.updated += 1;
@@ -765,7 +774,7 @@ export function describeImport(state, meta = {}) {
         for (const [lift, list] of Object.entries(dayLifts)) {
           if (!Array.isArray(list)) continue;
           const done = completedSets(list);
-          if (!done) continue;
+          if (!done && !hasPerformedWork(list)) continue;
           dayHasWork = true;
           sets += done;
           if (!liftNames.has(lift)) { liftNames.add(lift); exercises += 1; }

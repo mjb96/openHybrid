@@ -5,6 +5,7 @@
 import { CONFIG } from './constants.js';
 import { devWarn } from './debug.js';
 import { isCompletedSet, isWarmupSet, setModeOf } from './set-utils.js';
+import { hasPerformedIndependentSide } from './workout/set-calculator.js';
 import { canonicalExerciseId, exerciseStatForName, resolveExercise } from './exercises/catalog.js';
 import { getActiveDumbbells, getActiveMachineStack, getActivePlateSetup, getActiveEquipmentProfile } from './equipment-profiles.js';
 import {
@@ -1378,7 +1379,7 @@ export function reconcilePrescribedSets(existing, desiredCount, roleStamps = nul
   if (!Array.isArray(existing)) return Array.from({ length: count }, (_, i) => blankAt(i));
 
   const hasUserData = existing.some((set) => set && (
-    isCompletedSet(set) || String(set.w ?? '').trim() || String(set.r ?? '').trim() ||
+    isCompletedSet(set) || hasPerformedIndependentSide(set) || String(set.w ?? '').trim() || String(set.r ?? '').trim() ||
     set.type || set.rpe != null || set.rir != null || set.bw || set.band || set.loadMode ||
     set.failure === true || set.basis === 'each' || set.basis === 'total' ||
     set.restSec != null || String(set.note || '').trim() !== ''

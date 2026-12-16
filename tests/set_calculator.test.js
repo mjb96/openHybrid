@@ -16,11 +16,13 @@ import { bestRecordFromHistory, bestRecordForSession, isRecord,
   previousComparableRecord, recordKindForSet } from '../js/strength/records.js';
 import { EXERCISES } from '../js/exercises/catalog.js';
 import { validateImport } from '../js/state/import-validate.js';
-import { mergeStates } from '../js/state/import-merge.js';
+import { describeImport, mergeStates, weekHasContent } from '../js/state/import-merge.js';
 import { migrateState, CURRENT_SCHEMA_VERSION } from '../js/state/migrations.js';
 import { buildSetRow } from '../js/templates.js';
 import { collectE1rmPrEvents } from '../js/strength/pr-index.js';
 import { defaultSetModeForExercise, effectiveSetMode, preferredSetMode } from '../js/workout/set-shape.js';
+import { archiveForeignWeeks, weekHasLoggedData } from '../js/state/activation-identity.js';
+import { reconcilePrescribedSets } from '../js/engine.js';
 
 const complete = (set, name, state) => stampSetCalculation({
   ...set, c: true, loadModel: set.loadModel || {},
@@ -349,4 +351,64 @@ test('a restored per-leg snapshot is labelled by what it records in the active r
   assert.doesNotMatch(html, /5 per side/);
   assert.equal(setSummary(set), '20kg each × 10/leg');
   assert.match(buildSetRow({ w: '20', r: '10', c: true }, 0, name), /5 per side/);
+});
+
+
+test('a completed independent side survives merge conflicts without being counted as a full set', () => {
+  const name = 'Bulgarian Split Squat';
+  const stamped = complete({ w: '20', r: '10', loadModel: { sideLogging: 'independent' } }, name);
+  const partial = { ...stamped, c: false, sides: {
+    left: { w: '20', r: '10', c: true, rir: 2 },
+    right: { w: '20', r: '10', c: false },
+  } };
+  const draft = { w: '20', r: '10', c: false };
+  const fullyCompleted = { ...partial, c: true, sides: { ...partial.sides, right: { ...partial.sides.right, c: true } } };
+  const stateFor = (row, activation = 'current') => ({
+    schemaVersion: 20, currentWeek: '1', activeActivationId: activation,
+    settings: { sex: 'female' },
+    weeks: { '1': { activationId: activation, dates: { mon: '2026-12-14' }, lifts: { mon: { [name]: [row] } } } },
+  });
+  const local = stateFor(partial);
+  assert.equal(weekHasContent(local.weeks['1']), true, 'performed side is real history');
+  assert.equal(describeImport(local).sets, 0, 'not a complete paired set');
+  assert.equal(describeImport(local).loggedDays, 1);
+  const imported = validateImport(JSON.parse(JSON.stringify(local)), { currentSchemaVersion: CURRENT_SCHEMA_VERSION });
+  assert.equal(imported.ok, true);
+  assert.deepEqual(imported.state.weeks['1'].lifts.mon[name], [partial], 'validated backup round-trips the performed side');
+
+  const damaged = stateFor({ ...partial, calc: { ...partial.calc, implementsMovedPerRep: 'invalid' } });
+  const repaired = validateImport(damaged, { currentSchemaVersion: CURRENT_SCHEMA_VERSION });
+  assert.equal(repaired.ok, true);
+  const repairedRows = repaired.state.weeks['1'].lifts.mon[name];
+  assert.equal(repairedRows[0].calc, undefined);
+  assert.deepEqual(repairedRows[0].sides, partial.sides);
+  const preserved = mergeStates(repaired.state, stateFor(fullyCompleted)).state;
+  assert.deepEqual(preserved.weeks['1'].lifts.mon[name], repairedRows, 'repair must not make performed side data replaceable');
+
+  let merged = mergeStates(local, stateFor(fullyCompleted)).state;
+  assert.deepEqual(merged.weeks['1'].lifts.mon[name], [partial], 'cannot replace performed local side');
+  merged = mergeStates(stateFor(draft), local).state;
+  assert.deepEqual(merged.weeks['1'].lifts.mon[name], [partial], 'imported performed side fills a draft');
+  merged = mergeStates(stateFor(fullyCompleted), stateFor(partial, 'other-run')).state;
+  assert.deepEqual(merged.weeks['1'].lifts.mon[name], [fullyCompleted]);
+  assert.deepEqual(merged.weeks['arch:merge:other-run:1'].lifts.mon[name], [partial], 'foreign performed side remains in its own activation');
+  assert.equal(calculateSet(merged.weeks['arch:merge:other-run:1'].lifts.mon[name][0]).externalVolumeKg, 400);
+  merged = mergeStates(stateFor(draft), stateFor(partial, 'other-run')).state;
+  assert.deepEqual(merged.weeks['1'].lifts.mon[name], [draft], 'foreign work never becomes the active draft');
+  assert.deepEqual(merged.weeks['arch:merge:other-run:1'].lifts.mon[name], [partial]);
+});
+
+
+test('archiving and prescription reconciliation retain an independent side without parent weight or reps', () => {
+  const name = 'Bulgarian Split Squat';
+  const stamped = complete({ w: '', r: '', loadModel: { sideLogging: 'independent' } }, name);
+  const row = { ...stamped, c: false, sides: { left: { w: '20', r: '10', c: true } } };
+  const rows = [row];
+  const week = { activationId: 'old', lifts: { mon: { [name]: rows } } };
+  assert.equal(weekHasLoggedData(week), true);
+  assert.deepEqual(reconcilePrescribedSets(rows, 0), rows);
+  const state = { activeActivationId: 'new', activeProgramId: 'plan', weeks: { 1: week } };
+  const result = archiveForeignWeeks(state);
+  assert.equal(result.archived.length, 1);
+  assert.deepEqual(state.weeks[result.archived[0]].lifts.mon[name], rows);
 });
