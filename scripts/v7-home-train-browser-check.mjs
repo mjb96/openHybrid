@@ -1880,6 +1880,12 @@ try {
     await page.waitForTimeout(200);
     await page.locator('.home-customize-btn').click();
     await page.waitForSelector('#customizeSheet.active');
+    // The sheet slides up over 300 ms. Measuring at a fixed 120 ms can catch it
+    // mid-transition under CI load, when the select still sits below the
+    // viewport; wait for the real transition before reading geometry.
+    await page.evaluate(() => Promise.all(
+      document.getElementById('customizeSheet').getAnimations().map((animation) => animation.finished.catch(() => {})),
+    ));
     await page.waitForTimeout(120);
     const layout = await page.evaluate(() => {
       const sheet = document.getElementById('customizeSheet');
