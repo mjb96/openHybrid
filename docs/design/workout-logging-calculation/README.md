@@ -502,3 +502,28 @@ effort picker rather than ship two scales. Schema v20 semantics and migration
 must be approved with PR3. Physical Android hardware testing (swipe conflicts,
 keyboard, Back, rest alerts, safe areas) is a human/device gate tracked in
 [set-options-and-swipe.md](set-options-and-swipe.md#physical-android-acceptance).
+
+### Principal-engineer baseline review (2026-12-16)
+
+WLC-06/07 remains **in review**, not delivered: #528 original exact head
+`5672a19e` passed Required verification on owner rerun after shard timeouts;
+reviewed screen evidence found a plate-hint occlusion at enlarged text. A
+local candidate correction and browser regression are retained, but its
+render is unverified in the restricted environment. WLC-01/02/11/12 remains
+**partial/in review**: #529 original head `d8ce6959` passed CI, but a reproduced
+independent-side retention regression requires correction before approval.
+WLC-05 remains **outstanding**; existing C4 WIP and its eight passing unit tests
+are preserved, not integrated. See the continuation entry in
+[`CODEX-HANDOVER.md`](../../handover/CODEX-HANDOVER.md) for exact heads, patch
+recovery locations, local verification limitations and next dependency order.
+No WLC completion status or production release is asserted by this review.
+
+### Follow-up verification (16 December 2026)
+
+The #528 candidate was touch-rendered at 320/390/412 in both Studio palettes,
+including 200% text. The focused set-row check caught and then verified the
+correction for a hidden Delete control widening closed rows. The #529 candidate
+now preserves completed side data even when import strips corrupt calculation
+metadata, with an explicit validated round-trip and merge regression. Both
+remain in review. See the [handover](../../handover/CODEX-HANDOVER.md) for the
+local gates and exact-head status.
