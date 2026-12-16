@@ -99,7 +99,11 @@ Rendered from the synthetic workout and inspected at Studio dark 390/412 and
 Light 320 with 200% text. After owner review the first implementation was
 refined: the row shifts 28px with its left edge compensated so the set number
 stays identifiable, while a 76px red Delete action overlays the trailing DONE
-column and leaves the entered value visible (4px clearance at 390).
+column. The touch target follows the Done cell so it leaves the value and
+plate detail readable in the stacked 200% layout. Closing the action leaves
+the row's measured width unchanged. The updated reveal screenshots were
+captured using a Chromium touch gesture and inspected at 390/412 dark and
+320 Light at 200% text.
 
 | State | Capture |
 | --- | --- |

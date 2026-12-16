@@ -1276,8 +1276,8 @@ html[data-theme="light"] .cockpit-focus__use {
 
 
 /* --- 6e. Set rows --- */
-/* The row translates a short distance while the action overlays its trailing
-   edge. Keeping the set number and entered work in view is more useful than
+/* The row translates a short distance while the action replaces the
+   trailing completion control. Keeping the set number and entered work in view is more useful than
    uncovering a full-width red block. The closed row is unchanged. */
 .set-row-shell {
   --swipe-shift: 28px;
@@ -1309,10 +1309,14 @@ html[data-theme="light"] .cockpit-focus__use {
   transition: none;
   transform: translate3d(var(--swipe-x, 0px), 0, 0);
 }
+/* Anchor the action to the actual Done cell, not the entire row shell.
+   Role labels, plate hints, notes and wrapped details remain readable. */
+.set-row-shell .gym-check-container { position: relative; }
 .set-row-delete-action {
   position: absolute;
-  inset-block: 6px;
+  inset-block-start: 50%;
   inset-inline-end: 0;
+  min-height: var(--touch-target);
   z-index: 2;
   width: var(--swipe-action-width, 76px);
   border: 0;
@@ -1334,20 +1338,22 @@ html[data-theme="light"] .cockpit-focus__use {
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transform: translateX(6px);
+  transform: translateY(-50%);
   transition: opacity var(--duration-fast, .12s) ease, transform var(--duration-base, .22s) var(--ease-out, ease), visibility var(--duration-base);
   -webkit-tap-highlight-color: transparent;
 }
 .set-row-shell.is-dragging .set-row-delete-action {
   visibility: visible;
   opacity: clamp(0, calc((var(--swipe-progress, 0) - 0.15) * 1.4), 1);
-  transform: translateX(calc(6px * (1 - var(--swipe-progress, 0))));
+  inset-inline-end: var(--swipe-x, 0px);
+  transform: translate(calc(6px * (1 - var(--swipe-progress, 0))), -50%);
 }
 .set-row-shell.is-revealed .set-row-delete-action {
   pointer-events: auto;
+  inset-inline-end: calc(-1 * var(--swipe-shift));
   visibility: visible;
   opacity: 1;
-  transform: none;
+  transform: translateY(-50%);
 }
 .set-row-delete-action svg { width: 18px; height: 18px; }
 .set-row-delete-action:active { filter: brightness(.94); }

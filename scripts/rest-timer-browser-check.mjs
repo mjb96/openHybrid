@@ -1221,6 +1221,35 @@ try {
       }
     }
 
+    // The revealed control replaces Done, not the content below it. Check
+    // both normal and 200% stacked geometry without creating another context.
+    const assertDetailsClear = async (label) => {
+      const layout = await rowAt(1).evaluate((shell) => {
+        const action = shell.querySelector('.set-row-delete-action');
+        const plate = shell.querySelector('.set-plate-line:not([hidden])');
+        const box = action?.getBoundingClientRect();
+        const details = [...shell.querySelectorAll('.set-plate-line:not([hidden]), .set-row-detail, .set-note, .set-row-msg:not([hidden])')];
+        return {
+          plateVisible: !!plate?.textContent?.trim(),
+          width: box?.width || 0, height: box?.height || 0,
+          overlap: !!box && details.some((detail) => {
+            const r = detail.getBoundingClientRect();
+            return box.left < r.right && box.right > r.left && box.top < r.bottom && box.bottom > r.top;
+          }),
+        };
+      });
+      if (!layout.plateVisible) fail(`${tag}/${label}: fixture must show the plate hint`);
+      if (layout.width < 44 || layout.height < 44 || layout.overlap) {
+        fail(`${tag}/${label}: Delete covers supporting row content or is undersized (${JSON.stringify(layout)})`);
+      }
+    };
+    await assertDetailsClear('390');
+    const swipeZoom = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.setViewportSize({ width: 320, height: 900 });
+    await assertDetailsClear('320/200%');
+    await swipeZoom.evaluate((el) => el.remove());
+    await page.setViewportSize({ width: 390, height: 900 });
+
     // Swiping another row keeps only one open.
     await swipe(0);
     if (await page.locator('.set-row-shell.is-revealed').count() !== 1) fail(`${tag}: second row did not leave exactly one open`);

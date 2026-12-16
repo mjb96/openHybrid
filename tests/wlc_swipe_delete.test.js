@@ -31,12 +31,10 @@ function harness() {
   const dom = new JSDOM(`<!doctype html><body>
     <div class="set-rows-list">
       <div class="set-row-shell" data-set-row-shell id="one">
-        <button class="set-row-delete-action" data-action="remove-set" aria-hidden="true" tabindex="-1">Delete</button>
-        <div class="cockpit-set-row"><input class="input-weight-node"></div>
+        <div class="cockpit-set-row"><input class="input-weight-node"><div class="gym-check-container"><button class="set-row-delete-action" data-action="remove-set" aria-hidden="true" tabindex="-1">Delete</button></div></div>
       </div>
       <div class="set-row-shell" data-set-row-shell id="two">
-        <button class="set-row-delete-action" data-action="remove-set" aria-hidden="true" tabindex="-1">Delete</button>
-        <div class="cockpit-set-row"><input class="input-weight-node"></div>
+        <div class="cockpit-set-row"><input class="input-weight-node"><div class="gym-check-container"><button class="set-row-delete-action" data-action="remove-set" aria-hidden="true" tabindex="-1">Delete</button></div></div>
       </div>
       <button id="outside">Elsewhere</button>
     </div>
