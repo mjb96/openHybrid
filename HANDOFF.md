@@ -1,9 +1,48 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-16, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-17, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
-## Workout Logging and Calculation Accuracy · 16 December 2026
+## OpenCode / DeepSeek Flash · 17 December 2026
+
+### First task — keep the keyboard closed on Done
+
+Verified the fix in `/Users/mattsmac/openHybrid` on `codex/workout-done-keyboard`,
+based on `main` at `08d90c874d53323e01a11779b1b004a81109a1c3`. This candidate uses
+`0.12.1` and build ID `be849301a0e2c`. Recheck the version against `main` if merge
+order changes.
+
+`js/workout.js` keeps focus on the Done checkbox for both valid and refused taps.
+The next incomplete set still gets its visual cue and scroll reveal. Enter/Next
+in a numeric field still moves through the inputs. Refused taps still show the
+inline validation error. The patch changes no storage or schema.
+
+- **Verified.** Reused the recorded pre-fix-fail/post-fix-pass result for the
+  touch assertions in `scripts/lg2-keyboard-browser-check.mjs` and the 33 passing
+  workout-logging tests. On this head, `npm run verify` passed typecheck,
+  `0.12.1` version mirror, build ID/precache checks, workflow/theme guards, all
+  **3,756 Node tests** and smoke. The active-workout, tap-audit and rest-timer
+  browser checks all passed with `--required`. The active-workout rest-layout
+  pass asserted the next row clears the dock top and the completed Done control
+  keeps focus at 320/390/412 including safe-area and 200% text; scoped 320
+  screenshots at 200% in Light and Studio dark (and 320 dark normal) were
+  inspected. `git diff --check` passed.
+- **Pending.** Confirm actual Android keyboard behaviour on a physical device.
+  The fix commit and handoff update are local and unpublished.
+
+### Pull requests and remaining work
+
+- **Merged.** Swipe-to-delete [#528](https://github.com/mjb96/openHybrid/pull/528) landed at `93943bcb`. The workout calculation core [#529](https://github.com/mjb96/openHybrid/pull/529) landed at `08d90c87` after green required checks and owner approval of `91382f7e8b1f9f85e38c28f04e6edc6e6eaa108b`. The approved and merged trees match. Main is `0.12.0`, schema v20.
+- **Rest rating, draft.** [#530](https://github.com/mjb96/openHybrid/pull/530) is `0.13.0`, based on `main`; remote PR head remains `2994308864a77b8793d7fefad92f6bb60d8d10d5`. In `/Users/mattsmac/.codex/worktrees/c4-wlc-reconcile/openHybrid`, local commit `9b7c2e54` removes the manual quote-escaping fallback at the reported line and resolves the exercise card by exact `data-liftname` match, keeping the existing effort controls. Build ID `b27813c1c5ca8` and precache were regenerated. `npm run verify` passed **3,769 Node tests**, and the combined rest-rating, swipe Delete and Undo browser check passed. The combined interaction check and verify were rerun on the corrected head. Local head is unpublished; pushing it will update the draft and trigger a fresh CodeQL scan and required verification. [Previous required verification](https://github.com/mjb96/openHybrid/actions/runs/49965145066) passed; [CodeQL](https://github.com/mjb96/openHybrid/runs/154010367025) still records the alert against the old remote head until the corrected head is pushed and scanned.
+- **Share Studio, draft.** [#531](https://github.com/mjb96/openHybrid/pull/531) is `0.14.0`, stacked on #530; remote PR head remains `3fcb53c720c89af16a201ddf12775c95e8cc7775`. In `/Users/mattsmac/.codex/worktrees/share-wlc-reconcile/openHybrid`, local merge commit `198066dc` reconciles Share Studio with #530 local commit `9b7c2e54`; build ID `bff3c519ac569` and precache were regenerated. `npm run verify` passed **3,794 Node tests**. The previously failing `scripts/running-analytics-check.mjs` passed locally at 360/390/412, including 23-month history and offline reload, so the [CI shard-1 stats-tab timeout](https://github.com/mjb96/openHybrid/actions/runs/49965324679) did not reproduce; treat it as an unexplained timeout unless it recurs on the next required run. The Share Studio browser check and the rest-rating/swipe/Undo check also passed on the merged head. Local head is unpublished; [latest remote required verification](https://github.com/mjb96/openHybrid/actions/runs/49965324679) remains the failed shard-1 run against `3fcb53c7`.
+- **Next WLC slice.** WLC-10 bodyweight rows still present a Weight field and reject otherwise valid Reverse Crunch reps and Plank times. The [WLC ledger](docs/design/workout-logging-calculation/README.md) owns the remaining scope. Its separate `/private/var/folders/6f/xfbl97yn6550ff51rv25yq5h0000gn/T/opencode/openHybrid-wlc10` checkout (`opencode/wlc-10-bodyweight` at `1bf586e5`) has pre-existing uncommitted changes and was left untouched. Physical Android keyboard, rest notification and Sharesheet checks are outstanding.
+
+Keep #530 and #531 as drafts. Preserve each checkout. Every merge needs the
+owner’s approval of the exact head and green required checks. A head change
+requires fresh approval. Ask the owner before pushing or publishing any local
+commit.
+
+## Workout Logging and Calculation Accuracy · 16 December 2026 (historical)
 
 The [WLC ledger](docs/design/workout-logging-calculation/README.md) and
 [canonical roadmap §27](docs/IMPROVEMENT_ROADMAP.md#27-workout-logging-and-calculation-accuracy--mandatory-v100-milestone)
