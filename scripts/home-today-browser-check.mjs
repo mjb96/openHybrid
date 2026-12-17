@@ -1141,16 +1141,28 @@ try {
     const readOptions = () => page.evaluate(() => {
       const card = document.querySelector('#homeTodayCard .today-card');
       const toggle = card?.querySelector('[data-action="workout-options"]');
+      const showToggle = card?.querySelector('[data-action="toggle-today-card"]');
       const panel = document.getElementById('homeWorkoutOptions');
       const chevron = toggle?.querySelector('.today-card__options-chevron');
+      const showChevron = showToggle?.querySelector('.today-card__chevron');
       const rect = (el) => {
         const r = el?.getBoundingClientRect();
         return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } : null;
+      };
+      const disclosureStyle = (el) => {
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        return {
+          padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].join('|'),
+          fontSize: cs.fontSize, fontWeight: cs.fontWeight, lineHeight: cs.lineHeight,
+          minHeight: cs.minHeight, display: cs.display, width: cs.width,
+        };
       };
       const actions = [...(panel?.querySelectorAll('[data-action]') || [])];
       return {
         activeTab: document.querySelector('.view-container.active')?.id || '',
         expanded: toggle?.getAttribute('aria-expanded') || '',
+        exerciseExpanded: showToggle?.getAttribute('aria-expanded') || '',
         controls: toggle?.getAttribute('aria-controls') || '',
         popup: toggle?.getAttribute('aria-haspopup') || '',
         panelHidden: !!panel?.hidden,
@@ -1158,6 +1170,12 @@ try {
         panelRect: rect(panel),
         toggleRect: rect(toggle),
         cardRect: rect(card),
+        showToggleRect: rect(showToggle),
+        optionsChevronRect: rect(chevron),
+        showChevronRect: rect(showChevron),
+        showStyle: disclosureStyle(showToggle),
+        optionsStyle: disclosureStyle(toggle),
+        showChevronTransform: showChevron ? getComputedStyle(showChevron).transform : '',
         chevronTransform: chevron ? getComputedStyle(chevron).transform : '',
         scrollY: window.scrollY,
         viewport: { width: innerWidth, height: innerHeight },
@@ -1192,6 +1210,33 @@ try {
       && closed0.toggleRect.left >= 0 && closed0.toggleRect.right <= width + 0.5
       && closed0.options.every((option) => !option.visible),
     `${label}: the trigger is a 44px in-viewport target and actions are hidden`);
+    if (closed0.showToggleRect) {
+      const rowStyleMatch = closed0.showStyle && closed0.optionsStyle
+        && closed0.showStyle.padding === closed0.optionsStyle.padding
+        && closed0.showStyle.fontSize === closed0.optionsStyle.fontSize
+        && closed0.showStyle.fontWeight === closed0.optionsStyle.fontWeight
+        && closed0.showStyle.lineHeight === closed0.optionsStyle.lineHeight
+        && closed0.showStyle.minHeight === closed0.optionsStyle.minHeight
+        && closed0.showStyle.display === closed0.optionsStyle.display;
+      const rowsAligned = Math.abs(closed0.showToggleRect.left - closed0.toggleRect.left) <= 0.75
+        && Math.abs(closed0.showToggleRect.right - closed0.toggleRect.right) <= 0.75
+        && Math.abs(closed0.showToggleRect.width - closed0.toggleRect.width) <= 0.75;
+      const iconsAligned = closed0.showChevronRect && closed0.optionsChevronRect
+        && Math.abs(closed0.showChevronRect.right - closed0.optionsChevronRect.right) <= 0.75
+        && Math.abs(closed0.showChevronRect.left - closed0.optionsChevronRect.left) <= 0.75
+        && Math.abs(closed0.showChevronRect.width - 16) <= 0.25
+        && Math.abs(closed0.showChevronRect.height - 16) <= 0.25
+        && Math.abs(closed0.optionsChevronRect.width - 16) <= 0.25
+        && Math.abs(closed0.optionsChevronRect.height - 16) <= 0.25;
+      const rowsSameHeight = scale === 2
+        ? closed0.showToggleRect.height >= 47.5 && closed0.toggleRect.height >= 47.5
+        : Math.abs(closed0.showToggleRect.height - closed0.toggleRect.height) <= 0.75
+          && Math.abs(closed0.toggleRect.height - 48) <= 0.75;
+      ok(rowStyleMatch && rowsAligned && iconsAligned && rowsSameHeight,
+        `${label}: exercise list and Workout options share full-row geometry, padding, row height and right-aligned 16px chevrons (${JSON.stringify({ rowStyleMatch, rowsAligned, iconsAligned, rowsSameHeight, show: closed0.showToggleRect, options: closed0.toggleRect, showChevron: closed0.showChevronRect, optionsChevron: closed0.optionsChevronRect, showStyle: closed0.showStyle, optionsStyle: closed0.optionsStyle })})`);
+      ok(closed0.showChevronTransform === closed0.chevronTransform,
+        `${label}: both disclosure chevrons start in the same collapsed state`);
+    }
     ok(!closed0.actionMenu && closed0.activeTab === 'view-home', `${label}: no floating action menu appears`);
     const scroll0 = closed0.scrollY;
 
@@ -1204,8 +1249,9 @@ try {
     }));
     ok(open1.expanded === 'true' && !open1.panelHidden && open1.panelDisplay !== 'none',
       `${label}: tapping Workout options expands the inline group`);
-    ok(open1.chevronTransform !== closed0.chevronTransform,
-      `${label}: the chevron reflects the expanded state`);
+    ok(open1.chevronTransform !== closed0.chevronTransform
+      && open1.showChevronTransform === closed0.showChevronTransform,
+    `${label}: the options chevron reflects the expanded state without changing the exercise row`);
     ok(open1.options.length === 2
       && open1.options.map((option) => option.text).join('|') === 'Choose another workout|Move this workout…',
     `${label}: both actions are present in order (${open1.options.map((option) => option.text).join('|')})`);
@@ -1228,6 +1274,30 @@ try {
       && closed1.chevronTransform === closed0.chevronTransform
       && closed1.options.every((option) => !option.visible),
     `${label}: tapping again collapses it and restores the chevron/action visibility`);
+    if (closed1.showToggleRect) {
+      const showRect = closed1.showToggleRect;
+      const optionsRect = closed1.toggleRect;
+      await page.mouse.click(Math.min(width - 2, optionsRect.left + 6), optionsRect.top + optionsRect.height / 2);
+      await page.waitForTimeout(220);
+      const edgeOpen = await readOptions();
+      const edgeOptRect = edgeOpen.toggleRect || optionsRect;
+      await page.mouse.click(Math.max(0, edgeOptRect.right - 6), edgeOptRect.top + edgeOptRect.height / 2);
+      await page.waitForTimeout(220);
+      const edgeClosed = await readOptions();
+      await page.mouse.click(Math.min(width - 2, showRect.left + 6), showRect.top + showRect.height / 2);
+      await page.waitForTimeout(220);
+      const showOpen = await readOptions();
+      const expandedShowRect = showOpen.showToggleRect || showRect;
+      await page.mouse.click(Math.max(0, expandedShowRect.right - 6), expandedShowRect.top + expandedShowRect.height / 2);
+      await page.waitForTimeout(220);
+      const showClosed = await readOptions();
+      ok(edgeOpen.expanded === 'true' && edgeClosed.expanded === 'false'
+        && showOpen.exerciseExpanded === 'true' && showClosed.exerciseExpanded === 'false',
+      `${label}: each disclosure row is tappable across its full width, including both edges`);
+      ok(showOpen.showChevronTransform !== closed0.showChevronTransform
+        && showClosed.showChevronTransform === closed0.showChevronTransform,
+      `${label}: the exercise-list chevron uses the same expanded/collapsed rotation`);
+    }
     ok(Math.abs(closed1.scrollY - scroll0) <= 1, `${label}: collapsing does not change scroll position (${scroll0} → ${closed1.scrollY})`);
 
     // Expanded prescription: all six lifts visible, inline options still fit

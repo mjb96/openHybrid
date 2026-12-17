@@ -12834,32 +12834,37 @@ html.settings-route body { overflow: hidden; }
 }
 .today-card.is-collapsed .today-card__preview-detail--last { display: none; }
 .today-card.is-collapsed .today-card__preview-row--more { display: none; }
-.today-card__show-all {
-  inline-size: 100%; min-block-size: 44px; padding: 8px 4px 8px 0; display: flex;
-  align-items: center; justify-content: space-between; gap: 8px;
-  background: transparent; border: 0; color: var(--accent-text);
-  font: inherit; font-size: 0.875rem; font-weight: 650; text-align: start; cursor: pointer;
+.today-card__disclosure {
+  inline-size: 100%; min-block-size: 48px; margin: 0; padding: 10px 4px 10px 0; display: flex;
+  align-items: center; justify-content: space-between; gap: 12px;
+  background: transparent; border: 0; border-radius: 0; color: var(--accent-text);
+  font: inherit; font-size: 0.875rem; font-weight: 650; line-height: 1.3; text-align: start;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
-.today-card__show-all .today-card__chevron { flex: none; transition: transform var(--duration-fast) var(--ease-out); }
-.today-card__show-all[aria-expanded="true"] .today-card__chevron { transform: rotate(180deg); }
+.today-card__disclosure:hover { color: var(--accent-pressed); }
+.today-card__disclosure:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 6px; }
+.today-card__disclosure:active { background: var(--accent-subtle); }
+.today-card__disclosure[aria-expanded="true"] { color: var(--accent-pressed); }
+.today-card__disclosure-label { min-inline-size: 0; overflow-wrap: anywhere; }
+.today-card__disclosure-chevron {
+  flex: none; inline-size: 16px; block-size: 16px; display: block;
+  color: currentColor; transition: transform var(--duration-fast) var(--ease-out);
+}
+.today-card__disclosure[aria-expanded="true"] .today-card__disclosure-chevron { transform: rotate(180deg); }
 .today-card__show-all[aria-expanded="false"] .today-card__show-less-label,
 .today-card__show-all[aria-expanded="true"] .today-card__show-all-label { display: none; }
 .today-card__record-line { margin: 12px 0 0; padding-block-start: 12px; border-block-start: 1px solid var(--divider); }
 .today-card__more { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 0; }
+.today-card__more--disclosure { display: block; margin: 0; }
 .today-card__options-group { min-inline-size: 0; }
 .today-card--session .today-card__secondary,
-.today-card--session .today-card__options,
 .v7-alt-links .tl-today__secondary {
   display: inline-flex; align-items: center; gap: 7px; min-block-size: 44px; min-inline-size: 44px; padding: 0;
   background: transparent; border: 0; color: var(--accent-text); font: inherit;
   font-size: 0.875rem; font-weight: 650; text-align: start; cursor: pointer;
 }
-.today-card__options .today-card__options-chevron {
-  flex: none; transition: transform var(--duration-fast) var(--ease-out);
-}
-.today-card__options[aria-expanded="true"] .today-card__options-chevron { transform: rotate(180deg); }
 .today-card__options-panel {
-  display: grid; gap: 8px; margin: 2px 0 0; padding: 0; min-inline-size: 0;
+  display: grid; gap: 8px; margin: 0 0 4px; padding: 0; min-inline-size: 0;
 }
 .today-card__options-panel[hidden] { display: none; }
 .today-card__option {
@@ -12875,7 +12880,6 @@ html.settings-route body { overflow: hidden; }
 .today-card__option:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .today-card__option svg { flex: none; inline-size: 16px; block-size: 16px; color: var(--text-2); }
 .today-card--session .today-card__secondary svg,
-.today-card--session .today-card__options svg,
 .v7-alt-links .tl-today__secondary svg,
 .v7-quiet svg { inline-size: 16px; block-size: 16px; }
 .v7-quiet {
@@ -13165,9 +13169,9 @@ html[data-theme="light"] .home-quick-actions .home-quick-btn.btn-history-link {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .today-card__show-all .today-card__chevron { transition: none !important; }
+  .today-card__disclosure-chevron { transition: none !important; }
 }
-html[data-reduced-motion="reduce"] .today-card__show-all .today-card__chevron { transition: none !important; }
+html[data-reduced-motion="reduce"] .today-card__disclosure-chevron { transition: none !important; }
 
 /* V7 Customize Home preview choice. The label and control wrap onto separate
    rows whenever the enlarged text leaves too little inline space for both. */
@@ -13191,4 +13195,4 @@ html[data-reduced-motion="reduce"] .today-card__show-all .today-card__chevron { 
 /* Train shows dated prior evidence on its visible prescription rows even while
    the list is at its three-exercise preview size. */
 .today-card.is-collapsed.today-card--train .today-card__preview-detail--last { display: block; }
-.today-card__show-all .today-card__chevron { display: block; }
+.today-card__disclosure-chevron { display: block; }
