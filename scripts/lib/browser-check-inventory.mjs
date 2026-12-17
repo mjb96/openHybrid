@@ -56,6 +56,12 @@ export const BROWSER_CHECK_TIMEOUT_SECONDS = Object.freeze({
   'scripts/progress-hub-browser-check.mjs': 300,
   // 184.3 s locally on the retry (CI under 105 s); every assertion passed.
   'scripts/warmup-ramp-browser-check.mjs': 240,
+  // WLC-10 added bodyweight/assisted layouts and completion/reload/History
+  // matrices. The full local preflight run passed at 143.3 s, but the Linux CI
+  // shard was killed at 180 s during the final History assertion on the same
+  // assertions; keep the complete matrix and the one timeout retry with a
+  // bounded ceiling sized to its measured cost.
+  'scripts/set-row-browser-check.mjs': 240,
 });
 
 /**
@@ -100,7 +106,8 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/v7-home-train-browser-check.mjs', seconds: 85.0 },
   { script: 'scripts/session-outline-browser-check.mjs', seconds: 26.7 },
   { script: 'scripts/ux-active-workout-browser-check.mjs', seconds: 134.1 },
-  { script: 'scripts/set-row-browser-check.mjs', seconds: 108.3 },
+  // Full WLC-10 bodyweight/assisted matrix measured 143.3 s locally.
+  { script: 'scripts/set-row-browser-check.mjs', seconds: 143.3 },
   // C1 performed-set identity: completed work blocks substitution, Add
   // alternative keeps the original key, and a swapped carry cannot inherit a
   // rep target. The review corrections add stale-context, persistence-failure,

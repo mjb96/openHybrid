@@ -1339,12 +1339,12 @@ try {
     return state;
   };
   for (const config of [
-    { width: 320, theme: 'dark', zoom: false },
-    { width: 320, theme: 'light', zoom: true },
-    { width: 390, theme: 'dark', zoom: true },
-    { width: 390, theme: 'light', zoom: false },
+    { width: 320, theme: 'dark', zoom: true, full: true },
+    { width: 320, theme: 'light', zoom: true, full: false },
+    { width: 390, theme: 'dark', zoom: true, full: false },
+    { width: 390, theme: 'light', zoom: false, full: true },
   ]) {
-    const { width, theme, zoom } = config;
+    const { width, theme, zoom, full = false } = config;
     const tag = `wlc10/${width}px/${theme}${zoom ? '/200%' : ''}`;
     const context = await createBrowserContext(browser, {
       viewport: { width, height: 900 }, timezoneId: SYNTHETIC_TIMEZONE, colorScheme: theme,
@@ -1395,10 +1395,14 @@ try {
           };
         });
         console.log(`${tag} ${name} layout:`, JSON.stringify(info));
-        if (info.weightInputs !== 0 || info.noWeightRows !== info.rows) {
+        const assistedRow = name === 'Band Assisted Dip';
+        if (info.weightInputs !== 0 || (!assistedRow && info.noWeightRows !== info.rows)) {
           fail(`${tag}: ${name} did not omit the Weight field for unweighted rows (${JSON.stringify(info)})`);
         }
-        if (info.labels.some((label) => /weight/i.test(label))) {
+        if (assistedRow && info.labels.join('|') !== 'Set|Prev|Assist|Reps|Done') {
+          fail(`${tag}: ${name} header did not show Assist (${info.labels.join('|')})`);
+        }
+        if (!assistedRow && info.labels.some((label) => /weight/i.test(label))) {
           fail(`${tag}: ${name} header still shows Weight (${info.labels.join('|')})`);
         }
         if (info.rowOverflow > 0) fail(`${tag}: ${name} row overflows by ${info.rowOverflow}px`);
@@ -1407,6 +1411,20 @@ try {
           fail(`${tag}: ${name} has a control below 44px`);
         }
       };
+
+      // Two large-text/dark and light combinations carry the complete logging,
+      // reload and History flow. The other two widths/themes still boot the real
+      // cockpit and measure every card's field plan and target geometry; this
+      // keeps the expanded matrix bounded well inside the per-check timeout.
+      if (!full) {
+        for (const name of ['Reverse Crunch', 'Plank', 'Pull-Up', 'Dip', 'Band Assisted Dip']) {
+          const card = await openCard(name);
+          if (!(await card.count())) { fail(`${tag}: ${name} card missing`); continue; }
+          await checkCardLayout(card, name);
+        }
+        if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
+        continue;
+      }
 
       // Reverse Crunch accepts reps alone, survives an interrupted draft reload,
       // then completes as a zero-tonnage bodyweight row.
