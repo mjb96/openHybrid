@@ -3479,27 +3479,31 @@ export async function closeFinishSessionModal() {
 
 /**
  * WLC-05 complete-set-on-effort. Called only after a rating value was saved
- * (never on clear or failure toggle). It validates the row's CURRENT entered
- * values without inventing a load/reps, refuses warm-ups and already completed
- * sets, then delegates to the one existing validated completion owner — so the
- * tick, PR detection, rest timer and persistence run exactly once.
- * @param {string} liftName
- * @param {number} setIndex
+ * (never on clear or failure toggle). It revalidates the captured workout and
+ * exact set row again immediately before ticking, validates the row's CURRENT
+ * entered values without inventing a load/reps, refuses warm-ups and already
+ * completed sets, then delegates to the one existing validated completion
+ * owner — so the tick, PR detection, rest timer and persistence run exactly
+ * once for the intended set.
+ * @param {any} detail Saved-effort callback detail with captured row/session identity.
  */
-function maybeCompleteSetFromEffort(liftName, setIndex) {
+function maybeCompleteSetFromEffort(detail) {
+  const { liftName, setIndex, row: capturedRow, sessionKey: capturedSessionKey } = detail || {};
   const appState = _getState?.();
   if (!appState || appState.settings?.completeSetOnEffort !== true) return false;
-  if (!liftName || !Number.isInteger(setIndex) || setIndex < 0) return false;
+  if (!liftName || !Number.isInteger(setIndex) || setIndex < 0 || !capturedRow) return false;
+  const wk = activeWorkoutWeekKey(appState);
+  const selectedDay = activeWorkoutDayForWeek(appState, wk, _getSelectedDay());
+  if ((workoutSessionKey(appState, wk, selectedDay) || '') !== (capturedSessionKey || '')) return false;
+  const stored = appState.weeks?.[wk]?.lifts?.[selectedDay]?.[liftName]?.[setIndex];
+  if (!stored || stored !== capturedRow || stored.c === true) return false;
   const escaped = (window.CSS && CSS.escape) ? CSS.escape(liftName) : liftName;
   const card = document.querySelector(`.cockpit-exercise[data-liftname="${escaped}"]`);
   const row = card?.querySelector(`.cockpit-set-row[data-set-index="${setIndex}"]`);
   const checkbox = /** @type {HTMLInputElement|null} */ (row?.querySelector('.gym-check'));
   if (!row || !checkbox) return false;
   if (checkbox.checked || row.classList.contains('is-complete')) return false;
-  const wk = activeWorkoutWeekKey(appState);
-  const selectedDay = activeWorkoutDayForWeek(appState, wk, _getSelectedDay());
-  const stored = appState.weeks?.[wk]?.lifts?.[selectedDay]?.[liftName]?.[setIndex];
-  if (!stored || stored.c === true || isWarmupSet(stored) || row.classList.contains('type-warmup')) return false;
+  if (isWarmupSet(stored) || row.classList.contains('type-warmup')) return false;
   const weightInput = row.querySelector('.input-weight-node');
   const valueInput = _setValueInput(row);
   const rowMode = row.getAttribute('data-set-mode') || SET_MODE.REPS;
@@ -3521,9 +3525,9 @@ function maybeCompleteSetFromEffort(liftName, setIndex) {
 }
 
 function handleEffortSelectionSaved(detail) {
-  const { liftName, setIndex, cleared } = detail || {};
+  const { cleared } = detail || {};
   if (!cleared) {
-    try { maybeCompleteSetFromEffort(liftName, setIndex); } catch (error) { console.warn('Effort auto-completion failed:', error); }
+    try { maybeCompleteSetFromEffort(detail); } catch (error) { console.warn('Effort auto-completion failed:', error); }
   }
   try { refreshSetSheet(); } catch (_) { /* sheet may not be open */ }
   try { syncRestRatingControl(); } catch (_) { /* rest dock may be unavailable */ }

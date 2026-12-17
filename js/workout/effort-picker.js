@@ -54,7 +54,7 @@ function resolveOpenTarget(open) {
   const row = sets[open.setIndex];
   if (!row) return { ok: false, reason: 'missing' };
   const sessionKey = workoutSessionKey(appState, weekKey, day) || '';
-  if (open.sessionKey && sessionKey !== open.sessionKey) return { ok: false, reason: 'session' };
+  if (sessionKey !== open.sessionKey) return { ok: false, reason: 'session' };
   if (sets.length !== open.setCount || row !== open.row) return { ok: false, reason: 'changed' };
   return { ok: true, set: row };
 }
@@ -252,20 +252,30 @@ export async function pickEffortValue(rawRir) {
     open.saving = false;
   }
   if (_open !== open) return result;
-  render();
   if (!result.ok) {
+    render();
     setPickerError(failureMessage(result.reason));
     return result;
   }
+  // Persistence awaited: revalidate the captured workout/session and exact
+  // row before syncing or firing the saved callback (which owns automatic set
+  // completion). A session switch, row replacement or reorder during the
+  // pending write must never complete or display against another set.
+  const current = resolveOpenTarget(open);
+  if (!current.ok) {
+    closeEffortPicker();
+    return { ...result, stale: current.reason };
+  }
+  render();
   const state = getState();
   const mode = normalizeEffortMode(state?.settings?.effortTrackingMode);
-  const updated = storedSet(open.liftName, open.setIndex);
-  if (updated === open.row) syncEffortCellInDom(open.liftName, open.setIndex, updated, mode);
+  syncEffortCellInDom(open.liftName, open.setIndex, current.set, mode);
   closeEffortPicker({ restoreFocus: false });
   try {
     open.onSaved?.({
       liftName: open.liftName, setIndex: open.setIndex, cleared: false,
       changed: result.changed === true, rir: result.rir, rpe: result.rpe,
+      row: open.row, sessionKey: open.sessionKey,
     });
   } catch (error) { console.warn('Effort saved callback failed:', error); }
   focusRestoreTarget(open);
@@ -292,22 +302,28 @@ export async function clearEffortRating() {
     open.saving = false;
   }
   if (_open !== open) return result;
-  render();
   if (!result.ok) {
+    render();
     setPickerError(result.reason === 'storage'
       ? 'Couldn’t clear effort on this device. Try again.'
       : failureMessage(result.reason));
     return result;
   }
+  const current = resolveOpenTarget(open);
+  if (!current.ok) {
+    closeEffortPicker();
+    return { ...result, stale: current.reason };
+  }
+  render();
   const state = getState();
   const mode = normalizeEffortMode(state?.settings?.effortTrackingMode);
-  const updated = storedSet(open.liftName, open.setIndex);
-  if (updated === open.row) syncEffortCellInDom(open.liftName, open.setIndex, updated, mode);
+  syncEffortCellInDom(open.liftName, open.setIndex, current.set, mode);
   closeEffortPicker({ restoreFocus: false });
   try {
     open.onSaved?.({
       liftName: open.liftName, setIndex: open.setIndex, cleared: true,
       changed: result.changed === true, rir: null, rpe: null,
+      row: open.row, sessionKey: open.sessionKey,
     });
   } catch (error) { console.warn('Effort cleared callback failed:', error); }
   focusRestoreTarget(open);

@@ -1,13 +1,13 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-17, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-18, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
 ## WLC-05 inline effort and Workout logging settings — review candidate · 17 December 2026
 
 Draft [#536](https://github.com/mjb96/openHybrid/pull/536) on branch
 `opencode/wlc-05-inline-effort-clean` targets `0.17.0` (internal build
-`bafa2c583b596`) and stacks on the revised WLC-10 bodyweight candidate
+`bc4dea94568b0`) and stacks on the revised WLC-10 bodyweight candidate
 (`a212ca32`, `0.15.0`), so the two reviewer corrections are integrated and
 verified together. The exact PR head SHA is recorded on the draft PR;
 exact-head CI is authoritative and merge/deployment require explicit owner
@@ -31,7 +31,16 @@ Persistence hardening: picker and rest-dock actions revalidate the exact
 workout/source set identity, lock while saving, await confirmed local
 persistence, roll back and show inline errors on failed writes, and never
 auto-complete or complete another set after a failed save. Edit/clear/failure
-after completion is idempotent and never restarts rest. Settings → Training →
+after completion is idempotent and never restarts rest. **Final review
+correction (18 December 2026):** after the awaited local write, the picker
+revalidates the captured workout/session and exact row before syncing or firing
+the saved callback, and automatic completion rechecks that captured
+session/row immediately before ticking; a session change, row replacement or
+reorder during a pending save suppresses completion and leaves the new/other
+row untouched. `setSetEffort`/`_setAt` and the picker share the same
+active-workout day resolution (active one-off `sessionDay` wins over selected
+programme day); `tests/wlc05_effort_target_identity.test.js` covers these
+regressions. Settings → Training →
 Workout gains a Workout logging group: `effortTrackingMode` Off/RIR/RPE
 (default RIR), `rateWarmupEffort` (default Off), `completeSetOnEffort` (default
 Off). Off preserves stored ratings and hides the table column and rest-dock
@@ -45,7 +54,7 @@ L/R side effort remains WLC-03; full set-options/WLC-08 and WLC-09 remain
 separate slices.
 
 **Evidence.** `npm run verify` passed typecheck, `0.17.0` version mirrors,
-build-id/precache checks, workflow/theme guards, **3,833 Node tests** and smoke.
+build-id/precache checks, workflow/theme guards, **3,837 Node tests** and smoke.
 Combined `wlc05-effort-browser-check` (including RIR/RPE on bodyweight, timed,
 assisted, band-resisted and mixed-mode rows in kg/lbs) and
 `set-row-browser-check` passed; focused `rest-rating`, `rest-timer`,
@@ -55,7 +64,7 @@ assisted, band-resisted and mixed-mode rows in kg/lbs) and
 before/after captures plus combined RIR/RPE/Off/picker and
 bodyweight/assisted/band/mixed states were inspected at 390 Light and 320
 Studio dark 200%: [WLC-05 gallery](docs/screenshots/wlc-05-inline-effort/README.md).
-Full local `npm run preflight` passed **74/74 required browser checks in 736.2 s** (concurrency 3; one unrelated `theme-visibility` timeout passed on retry; `set-row` 167.2 s, `wlc05-effort` 65.8 s) (concurrency 3).
+Full local `npm run preflight` passed **74/74 required browser checks in 686.9 s (concurrency 3, no retries; `set-row` 166.7 s, `wlc05-effort` 66.0 s)**.
 Exact-head CI is authoritative. [WLC ledger](docs/design/workout-logging-calculation/README.md#wlc-05-inline-effort-and-workout-logging-settings--review-candidate-17-december-2026)
 and [roadmap §27](docs/IMPROVEMENT_ROADMAP.md#27-workout-logging-and-calculation-accuracy--mandatory-v100-milestone)
 record the delivery state.

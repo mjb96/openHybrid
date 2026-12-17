@@ -1,7 +1,7 @@
 # WLC-05 inline RIR/RPE logging — rendered evidence
 
 Synthetic-athlete Chromium captures from the combined WLC-10 + WLC-05 review
-candidate (`0.17.0`, build `bafa2c583b596`), captured with
+candidate (`0.17.0`, build `bc4dea94568b0`), captured with
 `scripts/wlc05-effort-capture.mjs`. Base comparison images are from `main`
 `53f6d2c2`. No real athlete data or credentials were used. Every image below
 was opened and visually inspected during implementation, including Light and
@@ -84,8 +84,11 @@ combined set-options sheets.
   200% text.
 - Save/clear/failure writes revalidate the exact source row, lock while saving,
   roll back with an inline error if local persistence fails, and never trigger
-  auto-completion after a failed save. Editing/clearing a completed rating is
-  idempotent and never restarts rest or changes another set.
+  auto-completion after a failed save. After the awaited local write the picker
+  revalidates the captured workout/session and row again before syncing or
+  auto-completing; a session change, row replacement or reorder during a pending
+  save suppresses completion. Editing/clearing a completed rating is idempotent
+  and never restarts rest or changes another set.
 - Switching Off preserves stored ratings and hides the table effort column and
   rest-dock rating action; Set options still shows the stored rating and can
   open the picker to edit/clear it. Switching RIR ↔ RPE only changes
@@ -101,5 +104,6 @@ combined set-options sheets.
 - New `js/workout/effort-picker.js` and `effort-cell.js` are in the offline
   precache; `sw.js` and `js/build-info.js` were regenerated. Browser coverage is
   in `scripts/wlc05-effort-browser-check.mjs` (including combined kg/lbs
-  RIR/RPE bodyweight, timed, assisted, band-resisted and mixed-mode flows) and
-  the updated `scripts/set-row-browser-check.mjs`.
+  RIR/RPE bodyweight, timed, assisted, band-resisted and mixed-mode flows), the
+  updated `scripts/set-row-browser-check.mjs`, and pending-save/one-off-day
+  identity tests in `tests/wlc05_effort_target_identity.test.js`.
