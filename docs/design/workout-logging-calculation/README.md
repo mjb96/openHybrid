@@ -527,72 +527,87 @@ were in review at that point. See the [canonical delivery view](../../IMPROVEMEN
 
 ### WLC-05 inline effort and Workout logging settings — review candidate (17 December 2026)
 
-Branch `opencode/wlc-05-inline-effort-clean` from `main` `53f6d2c2` targets
-`0.17.0` (internal build `ba03d7f45f29b`). Draft
-[PR #536](https://github.com/mjb96/openHybrid/pull/536) is published from the
-verified head; exact-head CI is authoritative and merge/deployment require
-explicit owner authorization.
+Branch `opencode/wlc-05-inline-effort-clean` targets `0.17.0` (internal build
+`bafa2c583b596`) and stacks on the revised WLC-10 bodyweight candidate
+(`a212ca32`, `0.15.0`) so both review corrections are integrated and verified
+together. Draft [PR #536](https://github.com/mjb96/openHybrid/pull/536) is
+updated from the verified head; exact-head CI is authoritative and
+merge/deployment require explicit owner authorization.
 
-- The workout table renders an inline 44×44 RIR/RPE cell between Value and Done
-  while effort tracking is On: unrated `—`, half-step labels (`0 … 4+`), RPE
-  labels (`10 … 6`, with `6` = RIR 4+), restrained semantic tones, and concrete
-  accessible labels. `390/412` stay single-line with six cells; `320` and 200%
-  text use the existing container query to stack into `SET · PREV · RIR · DONE`
-  / `WEIGHT · VALUE`. Effort Off removes the column and restores five cells.
+- The workout table renders an inline 44×44 RIR/RPE cell between the value
+  column and Done while effort tracking is On: unrated `—`, half-step labels
+  (`0 … 4+`), RPE labels (`10 … 6`, with `6` = RIR 4+), restrained semantic
+  tones and concrete accessible labels. Combined with WLC-10, the cell appears
+  consistently on weighted, bodyweight, timed, added-resistance, assisted and
+  band-resisted rows and stays aligned in mixed-mode cards (including by
+  `Assist 20kg`/`44.1lbs` read-only load cells). `390/412` stay single-line;
+  `320` and 200% text use the existing container query to stack without overlap
+  or horizontal scroll. Effort Off removes the column.
 - Tapping the cell opens one compact managed picker generated from
-  `EFFORT_OPTIONS` (`js/workout/effort.js`). Choosing a value saves
-  immediately through the canonical idempotent `setSetEffort()` writer
-  (`js/workout/set-mutations.js`; `setPerSetRir` remains the legacy toggle
-  adapter), updates the row in place, closes the picker and returns focus to the
-  originating cell without focusing an input. Clear writes null/unrated
-  distinct from RIR 0; Failure stays a separate set flag and never invents a
-  rating. Stored imported precision is preserved and displayed honestly.
-- Set options keeps a secondary `Effort` summary (`Not rated`, `RIR 2`,
-  `RPE 8`) and `Edit effort` button over the same picker; it shows stored
-  ratings and can clear them even when the global column is Off. Failure remains
-  a separate button in the sheet. Rest-dock rating reuses the same stored
-  `rir`/`rpe` fields, shows `Reps left in set N`/RIR in RIR mode and
-  `Effort for set N`/RPE in RPE mode, reports `RPE 8` rather than a reps-left
-  label in RPE mode, and hides its action when effort tracking is Off.
+  `EFFORT_OPTIONS` (`js/workout/effort.js`). Choosing a value saves through the
+  canonical idempotent `setSetEffort()` writer (`js/workout/set-mutations.js`;
+  `setPerSetRir` remains the legacy toggle adapter), updates the row in place,
+  closes and returns focus to the originating cell without focusing an input.
+  Clear leaves unrated distinct from RIR 0; Failure stays a separate set flag
+  and never invents a rating. Stored imported precision is preserved and
+  displayed honestly. The picker removed the redundant instructional note and
+  uses compact side-by-side `Failure` / `Clear rating` actions that reflow to a
+  3-column scale at large text.
+- Persistence hardening: the picker and rest-dock paths revalidate the exact
+  workout and source-set identity, lock while saving, and treat save/clear/
+  failure as transactional writes through `setSetEffort`, `setPerSetRir` and
+  `toggleSetFailure` (awaiting confirmed local persistence, rolling back and
+  showing an inline error on failure). A failed save never triggers
+  auto-completion or detection of another set; edit/clear/toggle after
+  completion is idempotent and never restarts rest.
+- Set options combines the WLC-10 metadata-filtered load modes, assisted/band
+  fields and plate hiding with a secondary `Effort` summary (`Not rated`,
+  `RIR 2`, `RPE 8`) and `Edit effort` button over the same picker, plus a
+  separate `Failure` flag. It shows stored ratings and can clear them even when
+  the global column is Off. Rest-dock rating reuses the same stored `rir`/`rpe`
+  fields, shows `Reps left in set N`/RIR in RIR mode and `Effort for set N`/RPE
+  in RPE mode, reports `RPE 8` in RPE mode, and hides its action when effort
+  tracking is Off.
 - Settings → Training → Workout gains a `Workout logging` group at the top of
   the page with `effortTrackingMode` (Off/RIR/RPE, default RIR),
   `rateWarmupEffort` (default Off) and `completeSetOnEffort` (default Off).
   Settings persist through the existing registry/store, reset/Undo and backup
-  import/sanitize/merge; legacy backups with missing keys use registry defaults;
-  invalid imported values are repaired with a report. Schema v20 is unchanged
-  and no migration, new dependency or server was added.
+  import/sanitize/merge; legacy backups with missing keys use registry defaults
+  and invalid imported values are repaired with a report. Schema v20 is
+  unchanged and no migration, new dependency or server was added.
 - Warm-up rows hide the effort cell (keeping the grid slot) while
   `Rate warm-up sets` is Off; stored historical warm-up ratings remain in state
   and History. `Complete set when rating effort` is Off by default; when On,
   choosing a rating on a valid incomplete working set (excluding warm-ups and
   already completed sets) runs the existing validated tick/rest owner once.
   Invalid/blank rows save the rating, show the inline entry error and do not
-  complete. Editing a completed rating, clearing, or toggling Failure never
+  complete. Editing a completed rating, clearing or toggling Failure never
   re-completes or restarts rest.
 - Scope boundaries: independent L/R side effort (WLC-03) has no side UI on this
-  branch; paired rows use one shared effort cell and the existing `sides` data
-  is untouched. Full set-options reorganisation (WLC-08), catalogue/exercise
-  preference UI (WLC-09) and the bodyweight field model (WLC-10 draft #535) are
-  separate slices; WLC-05 touches the shared set-row/set-sheet CSS and will
-  need integration when those slices are sequenced.
+  branch; paired rows use one shared effort cell and existing `sides` data is
+  untouched. Full set-options reorganisation (WLC-08) and catalogue/exercise
+  preference UI (WLC-09) remain separate slices. The shared set-row/set-sheet
+  CSS is now integrated with WLC-10's metadata/load-cell model.
 - Focused coverage lives in
   [`tests/wlc05_inline_effort.test.js`](../../../tests/wlc05_inline_effort.test.js),
   [`scripts/wlc05-effort-browser-check.mjs`](../../../scripts/wlc05-effort-browser-check.mjs)
   and updated sections of `scripts/set-row-browser-check.mjs` /
-  `scripts/rest-rating-browser-check.mjs`; inspected before/after captures are
-  in the [WLC-05 gallery](../../screenshots/wlc-05-inline-effort/README.md).
+  `scripts/rest-rating-browser-check.mjs`. The browser check covers combined
+  RIR and RPE on bodyweight, timed, assisted, band-resisted and mixed-mode rows
+  in kg/lbs plus the combined set-options sheet; inspected captures are in the
+  [WLC-05 gallery](../../screenshots/wlc-05-inline-effort/README.md).
 - Evidence: `npm run verify` passed typecheck, `0.17.0` version mirrors,
-  build-id/precache checks, workflow/theme guards, **3,804 Node tests** and
-  smoke. The new WLC-05 browser check passed (34.7 s local); focused
-  `set-row` (129.4 s), `rest-rating`, `rest-timer`, `core-ergonomics`,
-  `lg2-keyboard`, `touch-target`, `ux-active-workout`,
-  `settings-interaction`, `settings-components`, `tap-audit`,
-  `c1-performed-identity` and `contrast-audit` (1178 text runs, 0 skips, 0
-  P0/P1/P2) checks passed. Full local `npm run preflight` passed **74/74
-  required browser checks in 708.2 s** (concurrency 3; one unrelated
-  `all-lifts` timeout passed on retry). Exact-head CI is authoritative.
+  build-id/precache checks, workflow/theme guards, **3,833 Node tests** and
+  smoke. The combined `wlc05-effort-browser-check` and `set-row-browser-check`
+  passed, covering the WLC-10/WLC-05 matrices together; focused `rest-rating`,
+  `rest-timer`, `core-ergonomics`, `lg2-keyboard`, `touch-target`,
+  `ux-active-workout`, `settings-interaction`, `settings-components`,
+  `tap-audit`, `c1-performed-identity` and `contrast-audit` checks passed.
+  Full local `npm run preflight` passed **74/74 required browser checks in 736.2 s** (concurrency 3; one unrelated `theme-visibility` timeout passed on retry; `set-row` 167.2 s, `wlc05-effort` 65.8 s).
+  Exact-head CI is authoritative.
 - Not run: physical Android keyboard, system Back, rating/rest notification and
   device acceptance remain **NOT RUN** (human/device gate).
+
 ### WLC-10 bodyweight entry — review candidate (17 December 2026)
 
 Branch `opencode/wlc-10-bodyweight-clean` from `main` `53f6d2c2` targets

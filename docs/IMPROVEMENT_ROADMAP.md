@@ -3011,12 +3011,12 @@ merged in #528 (`0.11.0`). The calculation and historical safety slice
 [#529](https://github.com/mjb96/openHybrid/pull/529) merged as `08d90c87`
 (`0.12.0`, schema v20) from approved head `91382f7e`. The merged tree matched
 the approved tree. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49939758345)
-passed on the approved head. WLC-05 inline RIR/RPE logging is a `0.17.0` review
-candidate in draft [#536](https://github.com/mjb96/openHybrid/pull/536) on
-`opencode/wlc-05-inline-effort-clean`; see below.
 passed on the approved head. WLC-10 bodyweight logging is a `0.15.0` review
 candidate in draft [#535](https://github.com/mjb96/openHybrid/pull/535) above
-merged Share Studio `0.14.0`; see below.
+merged Share Studio `0.14.0`; its revised exact head `a212ca32` has green
+Required verification. WLC-05 inline RIR/RPE logging is a `0.17.0` review
+candidate in draft [#536](https://github.com/mjb96/openHybrid/pull/536) stacked
+on that revised #535 candidate; see below.
 
 - [Set options, discoverability, swipe-delete, inline effort, logging settings and bodyweight table](design/workout-logging-calculation/set-options-and-swipe.md)
 - [Catalogue audit and proposed metadata](design/workout-logging-calculation/catalogue-audit.md)
@@ -3064,30 +3064,43 @@ recorded. **No shipped source, schema, version or production asset was changed.*
 
 ### WLC-05 inline effort and Workout logging settings — review candidate
 
-Branch `opencode/wlc-05-inline-effort-clean` from `main` `53f6d2c2` targets
-`0.17.0` (internal build `ba03d7f45f29b`), published as draft
+Branch `opencode/wlc-05-inline-effort-clean` targets `0.17.0` (internal build
+`bafa2c583b596`) and stacks the reviewer corrections on the revised WLC-10
+candidate (`a212ca32`, `0.15.0`), published as draft
 [#536](https://github.com/mjb96/openHybrid/pull/536). The table adds an inline
-RIR/RPE effort cell with a compact picker generated from
+44×44 RIR/RPE effort cell with a compact picker generated from
 `EFFORT_OPTIONS`, shared canonical `setSetEffort` storage, a secondary Set
 options summary/Edit effort, and three Workout logging settings (Off/RIR/RPE
 default RIR; Rate warm-up sets default Off; Complete set when rating effort
-default Off). Off preserves stored ratings and hides the column/rest-dock
-action; RPE shares the stored state; auto-completion delegates once to the
-existing validated tick/rest owner and never completes warm-ups, blank/invalid
-sets, or re-completes on edit/clear/failure. Schema v20 is unchanged; backup
+default Off). The inline cell and combined set-options sheet work across
+weighted, bodyweight, timed, assisted, band-resisted and mixed-mode rows while
+preserving WLC-10's metadata-filtered load modes, assistance/band fields and
+plate hiding; assistance and effort displays are verified in kg and lbs.
+
+Persistence is transactional: picker and rest-dock actions revalidate exact
+source identity, lock while saving, await confirmed local persistence, roll
+back and show inline errors on failed writes, prevent auto-completion after a
+failed save, and remain idempotent on edit/clear/failure without restarting
+rest or altering another set. Off preserves stored ratings and hides the
+column/rest-dock action; RPE shares stored `rir`/`rpe`; auto-completion
+delegates once to the existing validated tick/rest owner and never completes
+warm-ups, blank/invalid sets, or re-completes on edit/clear/failure. The picker
+drops the redundant note and uses compact side-by-side Failure/Clear rating
+actions with 3-column large-text reflow. Schema v20 is unchanged; backup
 import/sanitize/merge covers the new keys; no new dependency or server.
 
-`npm run verify` passed static gates and **3,804 Node tests**; the new
-`wlc05-effort-browser-check` passed (34.7 s local) alongside focused `set-row`,
-`rest-rating`, `rest-timer`, `core-ergonomics`, `lg2-keyboard`, `touch-target`,
-`ux-active-workout`, `settings-interaction`, `settings-components`, `tap-audit`,
-`c1-performed-identity` and `contrast-audit` (0 skips, 0 P0/P1/P2). Full local
-`npm run preflight` passed **74/74 required browser checks in 708.2 s**
-(concurrency 3; one unrelated `all-lifts` timeout passed on retry). Before/after
-renders at 390 Light and 320 200% plus RIR/RPE/Off/picker states were inspected:
-[WLC-05 gallery](screenshots/wlc-05-inline-effort/README.md). Physical Android
-keyboard, system Back, rest alerts and device checks are **NOT RUN**. Draft PR
-published; exact-head CI is authoritative and merge requires owner approval.
+`npm run verify` passed static gates and **3,833 Node tests**; the combined
+`wlc05-effort-browser-check` and `set-row-browser-check` passed alongside
+focused `rest-rating`, `rest-timer`, `core-ergonomics`, `lg2-keyboard`,
+`touch-target`, `ux-active-workout`, `settings-interaction`,
+`settings-components`, `tap-audit`, `c1-performed-identity` and
+`contrast-audit` (0 skips, 0 P0/P1/P2). Full local `npm run preflight` passed
+**74/74 required browser checks in 736.2 s** (concurrency 3; one unrelated `theme-visibility` timeout passed on retry; `set-row` 167.2 s, `wlc05-effort` 65.8 s) (concurrency 3). Before/after renders plus combined
+bodyweight/timed/assisted/band/mixed and RIR/RPE/Off/picker states were
+inspected: [WLC-05 gallery](screenshots/wlc-05-inline-effort/README.md).
+Physical Android keyboard, system Back, rest alerts and device checks are
+**NOT RUN**. Draft PR published; exact-head CI is authoritative and merge
+requires owner approval of the exact head.
 [WLC ledger](design/workout-logging-calculation/README.md#wlc-05-inline-effort-and-workout-logging-settings--review-candidate-17-december-2026).
 ### WLC-10 bodyweight entry — review candidate
 
@@ -3178,8 +3191,8 @@ retry passed. [Design](design/share-studio.md) ·
 ## 23. Session log
 
 - **2026-12-17 — WLC-05 inline RIR/RPE and Workout logging settings review candidate (`0.17.0`, draft [#536](https://github.com/mjb96/openHybrid/pull/536)).**
-  - On `opencode/wlc-05-inline-effort-clean` from `main` `53f6d2c2`, the table adds an inline RIR/RPE effort cell and compact picker over shared canonical `setSetEffort`, Set options keeps a secondary summary/Edit effort, and Settings → Training → Workout gains the Workout logging group (Off/RIR/RPE, warm-up rating, complete-on-rating). Off preserves history and hides primary entry points; RPE shares stored `rir`/`rpe`; auto-completion uses the existing tick/rest owner once for valid incomplete working sets. Schema v20 and dependencies are unchanged.
-  - `npm run verify` passed 3,804 Node tests and static gates; the new `wlc05-effort-browser-check` passed (34.7 s), with focused `set-row`, `rest-rating`, `rest-timer`, `core-ergonomics`, `lg2-keyboard`, `touch-target`, `ux-active-workout`, `settings-interaction`, `settings-components`, `tap-audit`, `c1-performed-identity` and `contrast-audit` green. Full local `npm run preflight` passed 74/74 required browser checks in 708.2 s (one unrelated `all-lifts` timeout retry passed). Before/after renders at 390 Light and 320 200% plus RIR/RPE/Off/picker states were inspected. Physical Android remains **NOT RUN**. Draft [#536](https://github.com/mjb96/openHybrid/pull/536) published; exact-head CI is authoritative and merge requires owner approval. [Candidate](#wlc-05-inline-effort-and-workout-logging-settings--review-candidate) · [WLC ledger](design/workout-logging-calculation/README.md#wlc-05-inline-effort-and-workout-logging-settings--review-candidate-17-december-2026) · [Gallery](screenshots/wlc-05-inline-effort/README.md).
+  - `opencode/wlc-05-inline-effort-clean` now stacks the revised WLC-10 bodyweight candidate (`a212ca32`) on `0.17.0` (build `bafa2c583b596`). The table adds an inline RIR/RPE effort cell and compact picker over shared canonical `setSetEffort`, Set options keeps a metadata-filtered load section plus secondary summary/Edit effort, and Settings → Training → Workout gains the Workout logging group (Off/RIR/RPE, warm-up rating, complete-on-rating). Off preserves history and hides primary entry points; RPE shares stored `rir`/`rpe`; auto-completion uses the existing tick/rest owner once for valid incomplete working sets. Persistence hardening makes picker/rest-dock/row effort and failure writes transactional with identity revalidation, saving locks, rollback plus inline errors, idempotent edit/clear after completion, and no auto-completion after a failed save; no rest restart or cross-set mutation. Combined coverage verifies RIR/RPE on bodyweight, timed, assisted, band-resisted and mixed-mode rows in kg/lbs.
+  - `npm run verify` passed 3,833 Node tests and static gates; combined `wlc05-effort-browser-check` and `set-row-browser-check` passed with focused `rest-rating`, `rest-timer`, `core-ergonomics`, `lg2-keyboard`, `touch-target`, `ux-active-workout`, `settings-interaction`, `settings-components`, `tap-audit`, `c1-performed-identity` and `contrast-audit` green. Full local `npm run preflight` passed **74/74 required browser checks in 736.2 s** (concurrency 3; one unrelated `theme-visibility` timeout passed on retry; `set-row` 167.2 s, `wlc05-effort` 65.8 s) (concurrency 3). Combined renders at 390 Light and 320 200% plus RIR/RPE/Off/picker and bodyweight/assisted/band/mixed states were inspected. Physical Android remains **NOT RUN**. Draft [#536](https://github.com/mjb96/openHybrid/pull/536) updated; exact-head CI is authoritative and merge requires owner approval. [Candidate](#wlc-05-inline-effort-and-workout-logging-settings--review-candidate) · [WLC ledger](design/workout-logging-calculation/README.md#wlc-05-inline-effort-and-workout-logging-settings--review-candidate-17-december-2026) · [Gallery](screenshots/wlc-05-inline-effort/README.md).
 - **2026-12-17 — WLC-10 bodyweight entry review candidate (`0.15.0`, draft [#535](https://github.com/mjb96/openHybrid/pull/535)).**
   - On `opencode/wlc-10-bodyweight-clean` from `main` `53f6d2c2`, Reverse Crunch and Plank accept reps/time without Weight or a weight error; metadata drives bodyweight/assisted/added-resistance/external rows, band role and supported modes, curated machine/band-assisted entries expose measurable `assistKg` plus Light/Medium/Heavy band tiers, mixed cards keep aligned read-only Bodyweight/Assist cells, and new bodyweight/assisted/banded completions clear body-mass `w`, freeze v2 snapshots and count only actual external load in volume. History/recap/Share/previous formatting omits body mass, `0 kg` and `0 total reps`; legacy records and routines are unchanged.
   - Review correction: band role and supported load modes are metadata-driven; Push-Up/Reverse Crunch/Plank bands resist rather than assist; set options hide impossible modes and plate math; routines/previous values/snapshots use the same rules; kg/lbs assistance displays verified. `npm run verify` passed 3,820 Node tests and static gates; `npm run preflight` passed all 73 required browser checks in 762.9 s (one unrelated timeout retry passed), including the expanded `set-row` check in 167.3 s. Physical Android remains **NOT RUN**. Draft [#535](https://github.com/mjb96/openHybrid/pull/535) updated; exact-head CI is authoritative and merge requires owner approval. [Candidate](#wlc-10-bodyweight-entry--review-candidate) · [WLC ledger](design/workout-logging-calculation/README.md#wlc-10-bodyweight-entry--review-candidate-17-december-2026) · [Gallery](screenshots/wlc-10-bodyweight/README.md).

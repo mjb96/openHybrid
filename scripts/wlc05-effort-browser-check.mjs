@@ -299,7 +299,7 @@ try {
       const summary = await page.evaluate(() => ({
         text: document.getElementById('setSheetEffortSummary')?.textContent?.trim(),
         edit: document.getElementById('setSheetEditEffort')?.textContent?.trim(),
-        editVisible: (document.getElementById('setSheetEditEffort')?.getBoundingClientRect().height || 0) >= 44,
+        editVisible: (document.getElementById('setSheetEditEffort')?.getBoundingClientRect().height || 0) >= 43.5,
         oldGrid: !!document.getElementById('setSheetRir'),
       }));
       check(summary.text === 'Not rated' && summary.edit === 'Edit effort' && summary.editVisible && !summary.oldGrid, `${tag}: set-options summary wrong (${JSON.stringify(summary)})`);
@@ -702,6 +702,298 @@ try {
   }
 
   // =========================================================================
+  // 1c) Combined WLC-10 + WLC-05: inline effort on bodyweight, timed,
+  //     assisted, band-resisted and mixed-mode cards in RIR (kg) and RPE
+  //     (lbs), with the combined set-options sheet.
+  // =========================================================================
+  for (const cfg of [
+    { mode: 'rir', unit: 'kg', tag: 'wlc05/combined/390px/light/rir-kg' },
+    { mode: 'rpe', unit: 'lbs', tag: 'wlc05/combined/390px/light/rpe-lbs' },
+  ]) {
+    const { context, page, errors } = await makeContext(browser, {
+      width: 390, theme: 'light',
+      settings: {
+        effortTrackingMode: cfg.mode, rateWarmupEffort: false, completeSetOnEffort: false,
+        weightUnit: cfg.unit,
+      },
+      mutate: (state) => {
+        state.settings.ui = {
+          ...(state.settings.ui || {}),
+          workout: { ...(state.settings.ui?.workout || {}), setRowHintDismissed: true },
+        };
+        const program = state.customPrograms[0];
+        const names = ['Reverse Crunch', 'Plank', 'Pull-Up', 'Push-Up', 'Band Assisted Dip'];
+        program.days.mon.lifts = [...names, ...program.days.mon.lifts.filter((name) => !names.includes(name))];
+        for (const name of names) {
+          program.prescriptions.mon[name] = { sets: name === 'Pull-Up' ? 3 : 1, reps: name === 'Plank' ? '' : '10', restSec: 0 };
+        }
+        state.weeks['5'].lifts.mon = {
+          'Reverse Crunch': [{ w: '', r: '12', c: false, loadMode: 'bodyweight', bw: true }],
+          Plank: [{ w: '', r: '', c: false, mode: 'time', sec: 45, loadMode: 'bodyweight', bw: true }],
+          'Pull-Up': [
+            { w: '', r: '8', c: false, loadMode: 'bodyweight', bw: true },
+            { w: '', r: '6', c: false, loadMode: 'assisted', band: 'M', assistKg: '20' },
+            { w: '10', r: '5', c: false, loadMode: 'weighted' },
+          ],
+          'Push-Up': [{ w: '20', r: '10', c: false, loadMode: 'banded', band: 'M' }],
+          'Band Assisted Dip': [{ w: '', r: '8', c: false, loadMode: 'assisted', band: 'M', assistKg: '20' }],
+          ...state.weeks['5'].lifts.mon,
+        };
+        state.weeks['5'].liftOrder.mon = [...names, ...(state.weeks['5'].liftOrder.mon || [])];
+      },
+    });
+    const tag = cfg.tag;
+    const rirLabel = cfg.mode === 'rpe' ? 'RPE' : 'RIR';
+    const assist20 = cfg.unit === 'lbs' ? 'Assist 44.1lbs' : 'Assist 20kg';
+    const band20 = cfg.unit === 'lbs' ? '44.1' : '20';
+    try {
+      const openLift = async (name) => {
+        const card = page.locator(`.cockpit-exercise[data-liftname="${name}"]`);
+        if (await card.evaluate((node) => node.classList.contains('collapsed'))) {
+          await card.locator('.cockpit-header-clickzone').click();
+          await page.waitForTimeout(170);
+        }
+        return card;
+      };
+      const readSet = (name, idx = 0) => page.evaluate(([lift, index]) => {
+        const state = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+        return state.weeks?.['5']?.lifts?.mon?.[lift]?.[index] || null;
+      }, [name, idx]);
+      const openCell = async (name, index = 0) => {
+        await page.click(`.cockpit-exercise[data-liftname="${name}"] .cockpit-set-row[data-set-index="${index}"] .set-effort-btn`);
+        await page.waitForSelector('#effortPicker.active');
+        await page.waitForTimeout(230);
+      };
+
+      // Bodyweight reps, timed hold, mixed Pull-Up, band-resisted Push-Up and
+      // assisted Dip headers/geometry all keep the inline effort cell.
+      const expected = {
+        'Reverse Crunch': `Set|Prev|Reps|${rirLabel}|Done`,
+        Plank: `Set|Prev|Time|${rirLabel}|Done`,
+        'Pull-Up': `Set|Prev|Load|Reps|${rirLabel}|Done`,
+        'Push-Up': `Set|Prev|Band|Reps|${rirLabel}|Done`,
+        'Band Assisted Dip': `Set|Prev|Assist|Reps|${rirLabel}|Done`,
+      };
+      for (const [name, expectedHead] of Object.entries(expected)) {
+        const card = await openLift(name);
+        if (!(await card.count())) { fail(`${tag}: ${name} card missing`); continue; }
+        const layout = await card.evaluate((node) => {
+          const headLabels = [...(node.querySelectorAll('.set-rows-head .srh-lbl') || [])].map((n) => n.textContent.trim());
+          const rows = [...node.querySelectorAll('.cockpit-set-row')].map((row) => {
+            const effort = row.querySelector('.set-effort-btn')?.getBoundingClientRect();
+            const load = row.querySelector('.set-entry--weight')?.getBoundingClientRect();
+            return {
+              effort: effort ? { left: effort.left, width: effort.width, height: effort.height } : null,
+              load: load ? { left: load.left, width: load.width } : null,
+              height: row.getBoundingClientRect().height,
+              weightInput: !!row.querySelector('.input-weight-node'),
+              readonly: row.querySelector('.set-load-readonly')?.textContent?.trim() || '',
+              overflow: row.scrollWidth - row.clientWidth,
+            };
+          });
+          const header = [...(node.querySelectorAll('.set-rows-head .srh-lbl') || [])].map((label) => ({
+            text: label.textContent.trim(),
+            clipped: label.scrollWidth > label.clientWidth + 1,
+          }));
+          return {
+            head: headLabels.join('|'),
+            rows,
+            header,
+            rowOverflow: rows.reduce((max, row) => Math.max(max, row.overflow), 0),
+            pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          };
+        });
+        console.log(`${tag} ${name}`, JSON.stringify({ ...layout, header: undefined }));
+        check(layout.head === expectedHead, `${tag}: ${name} header is ${layout.head} (expected ${expectedHead})`);
+        check(layout.header.every((label) => !label.clipped), `${tag}: ${name} header caption clips`);
+        check(layout.rowOverflow <= 0 && layout.pageOverflow <= 1, `${tag}: ${name} overflows (${layout.rowOverflow}/${layout.pageOverflow})`);
+        // 43.5px tolerance matches the other 44px target checks: Chromium can
+        // report a nominal 44px cell fractionally lower (for example
+        // 43.99997px) after layout/transform rounding.
+        check(layout.rows.length > 0 && layout.rows.every((row) => row.effort && row.effort.width >= 43.5 && row.effort.height >= 43.5),
+          `${tag}: ${name} effort cell is missing or below 44px (${JSON.stringify(layout.rows)})`);
+        if (name === 'Pull-Up') {
+          check(layout.rows.length === 3 && !layout.rows[0].weightInput && layout.rows[0].readonly === 'Bodyweight'
+            && layout.rows[1].readonly === assist20 && !layout.rows[1].weightInput
+            && layout.rows[2].weightInput && layout.rows[2].readonly === '',
+            `${tag}: mixed Pull-Up rows are misclassified (${JSON.stringify(layout.rows)})`);
+          const heights = layout.rows.map((row) => row.height);
+          check(Math.max(...heights) - Math.min(...heights) <= 2,
+            `${tag}: mixed Pull-Up rows have mismatched heights (${heights.join(', ')})`);
+          const effortLeft = layout.rows.map((row) => row.effort.left);
+          check(Math.max(...effortLeft) - Math.min(...effortLeft) <= 1,
+            `${tag}: mixed Pull-Up effort cells are not aligned (${effortLeft.join(', ')})`);
+          const loadLeft = layout.rows.map((row) => row.load.left);
+          const loadWidth = layout.rows.map((row) => row.load.width);
+          check(Math.max(...loadLeft) - Math.min(...loadLeft) <= 1 && Math.max(...loadWidth) - Math.min(...loadWidth) <= 1,
+            `${tag}: mixed Pull-Up load cells are not aligned (${loadLeft.join(', ')} / ${loadWidth.join(', ')})`);
+        }
+        if (name === 'Push-Up') {
+          check(layout.rows[0].weightInput && layout.rows[0].readonly === '', `${tag}: band-resisted Push-Up lost its band load field`);
+        }
+        if (name === 'Band Assisted Dip') {
+          check(!layout.rows[0].weightInput && layout.rows[0].readonly === assist20,
+            `${tag}: band-assisted Dip lost its Assist cell`);
+        }
+        if (name === 'Reverse Crunch' || name === 'Plank') {
+          check(!layout.rows[0].weightInput && layout.rows[0].readonly === '',
+            `${tag}: ${name} should have no Weight/readonly load cell`);
+        }
+      }
+
+      // Reverse Crunch: rating bodyweight reps only touches effort.
+      await openLift('Reverse Crunch');
+      await openCell('Reverse Crunch', 0);
+      const pickTitle = await page.evaluate(() => document.getElementById('effortPickerTitle')?.textContent?.trim());
+      check(pickTitle === (cfg.mode === 'rpe' ? 'Effort for set 1' : 'Reps left in set 1'),
+        `${tag}: bodyweight picker title is ${pickTitle}`);
+      const pickerPolish = await page.evaluate(() => {
+        const failure = document.getElementById('effortPickerFailure')?.getBoundingClientRect();
+        const clear = document.getElementById('effortPickerClear')?.getBoundingClientRect();
+        return {
+          note: !!document.querySelector('#effortPicker .effort-picker-note'),
+          clearText: document.getElementById('effortPickerClear')?.textContent?.trim() || '',
+          clearAria: document.getElementById('effortPickerClear')?.getAttribute('aria-label') || '',
+          sameRow: !!failure && !!clear && Math.abs(failure.top - clear.top) <= 1,
+          failureWidth: Math.round(failure?.width || 0),
+          clearWidth: Math.round(clear?.width || 0),
+        };
+      });
+      check(!pickerPolish.note, `${tag}: picker still carries the redundant instructional note`);
+      check(pickerPolish.clearText === 'Clear rating' && /leave unrated/.test(pickerPolish.clearAria)
+        && pickerPolish.sameRow && pickerPolish.failureWidth >= 80 && pickerPolish.clearWidth >= 80,
+      `${tag}: picker actions are not the compact side-by-side row (${JSON.stringify(pickerPolish)})`);
+      await page.click('#effortPickerScale [data-rir="2"]');
+      await page.waitForTimeout(320);
+      let rc = await readSet('Reverse Crunch');
+      let rcCell = await page.locator('.cockpit-exercise[data-liftname="Reverse Crunch"] .set-effort-btn').innerText();
+      check(rc.rir === 2 && rc.rpe === 8 && rc.c === false && rcCell.trim() === (cfg.mode === 'rpe' ? '8' : '2'),
+        `${tag}: Reverse Crunch effort save is wrong (${JSON.stringify({ rir: rc.rir, rpe: rc.rpe, c: rc.c, cell: rcCell })})`);
+
+      // Combined set-options summary on a bodyweight row.
+      await page.click('.cockpit-exercise[data-liftname="Reverse Crunch"] .set-num-lbl');
+      await page.waitForSelector('#setSheet.active');
+      await page.waitForTimeout(260);
+      const rcSheet = await page.evaluate(() => ({
+        loadLabels: [...document.querySelectorAll('#setSheetLoad button[data-mode]')].filter((b) => !b.hidden).map((b) => b.textContent.trim()).join('|'),
+        summary: document.getElementById('setSheetEffortSummary')?.textContent?.trim() || '',
+        editVisible: (document.getElementById('setSheetEditEffort')?.getBoundingClientRect().height || 0) >= 43.5,
+        failureVisible: (document.querySelector('#setSheet [data-failure-toggle]')?.getBoundingClientRect().height || 0) >= 43.5,
+        plates: !!document.querySelector('#setSheet [data-action="set-sheet-plates"]:not([hidden])'),
+        overflow: document.getElementById('setSheet').scrollWidth - document.getElementById('setSheet').clientWidth,
+      }));
+      check(rcSheet.loadLabels === 'Weighted|Bodyweight|Band' && /^RIR 2$|^RPE 8$/.test(rcSheet.summary)
+        && rcSheet.editVisible && rcSheet.failureVisible && !rcSheet.plates && rcSheet.overflow <= 1,
+      `${tag}: combined bodyweight set sheet is wrong (${JSON.stringify(rcSheet)})`);
+      await page.click('#setSheet .sheet-close-btn');
+      await page.waitForTimeout(220);
+
+      // Plank: timed row effort preserves mode/time.
+      await openLift('Plank');
+      await openCell('Plank', 0);
+      await page.click('#effortPickerScale [data-rir="4"]');
+      await page.waitForTimeout(320);
+      const plank = await readSet('Plank');
+      const plankCell = await page.locator('.cockpit-exercise[data-liftname="Plank"] .set-effort-btn').innerText();
+      check(plank.rir === 4 && plank.rpe === 6 && plank.mode === 'time' && Number(plank.sec) === 45 && plank.c === false
+        && plankCell.trim() === (cfg.mode === 'rpe' ? '6' : '4+'),
+      `${tag}: timed Plank effort is wrong (${JSON.stringify({ rir: plank.rir, rpe: plank.rpe, mode: plank.mode, sec: plank.sec, cell: plankCell })})`);
+
+      // Mixed Pull-Up: editing the middle assisted row changes only that set
+      // and preserves bodyweight/weighted neighbours and the Assist display.
+      const beforeMixed = await page.evaluate(() => {
+        const sets = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').weeks?.['5']?.lifts?.mon?.['Pull-Up'] || [];
+        return [JSON.stringify(sets[0] || null), JSON.stringify(sets[2] || null)];
+      });
+      await openLift('Pull-Up');
+      await openCell('Pull-Up', 1);
+      await page.click('#effortPickerScale [data-rir="1.5"]');
+      await page.waitForTimeout(320);
+      const mixed = await page.evaluate(() => {
+        const sets = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').weeks?.['5']?.lifts?.mon?.['Pull-Up'] || [];
+        const card = document.querySelector('.cockpit-exercise[data-liftname="Pull-Up"]');
+        const row = card?.querySelector('.cockpit-set-row[data-set-index="1"]');
+        return {
+          rows: [JSON.stringify(sets[0] || null), JSON.stringify(sets[2] || null)],
+          middle: { rir: sets[1]?.rir, rpe: sets[1]?.rpe, c: sets[1]?.c },
+          assist: row?.querySelector('.set-load-readonly')?.textContent?.trim() || '',
+          cell: row?.querySelector('.set-effort-btn')?.textContent?.trim() || '',
+          weightInputs: card?.querySelectorAll('.input-weight-node').length || 0,
+        };
+      });
+      check(JSON.stringify(mixed.rows) === JSON.stringify(beforeMixed),
+        `${tag}: rating the assisted Pull-Up altered another set`);
+      check(mixed.middle.rir === 1.5 && mixed.middle.rpe === 8.5 && mixed.middle.c === false,
+        `${tag}: assisted Pull-Up effort save is wrong (${JSON.stringify(mixed.middle)})`);
+      check(mixed.assist === assist20 && mixed.weightInputs === 1
+        && mixed.cell === (cfg.mode === 'rpe' ? '8½' : '1½'),
+      `${tag}: mixed Pull-Up display changed after rating (${JSON.stringify(mixed)})`);
+      // Combined set-sheet on the assisted row shows both systems together.
+      await page.click('.cockpit-exercise[data-liftname="Pull-Up"] .cockpit-set-row[data-set-index="1"] .set-num-lbl');
+      await page.waitForSelector('#setSheet.active');
+      await page.waitForTimeout(260);
+      const assistSheet = await page.evaluate((unit) => ({
+        assistVisible: (() => { const w = document.getElementById('setSheetAssistWrap'); return !!w && !w.hidden; })(),
+        assistUnit: document.getElementById('setSheetAssistUnit')?.textContent?.trim() || '',
+        assistValue: document.getElementById('setSheetAssistValue')?.value || '',
+        bandLabel: document.getElementById('setSheetBandLabel')?.textContent?.trim() || '',
+        summary: document.getElementById('setSheetEffortSummary')?.textContent?.trim() || '',
+        editVisible: (document.getElementById('setSheetEditEffort')?.getBoundingClientRect().height || 0) >= 43.5,
+        plates: !!document.querySelector('#setSheet [data-action="set-sheet-plates"]:not([hidden])'),
+        overflow: document.getElementById('setSheet').scrollWidth - document.getElementById('setSheet').clientWidth,
+      }), cfg.unit);
+      check(assistSheet.assistVisible && assistSheet.assistUnit === cfg.unit
+        && assistSheet.assistValue === (cfg.unit === 'lbs' ? '44.1' : '20')
+        && assistSheet.bandLabel === 'Band assistance'
+        && assistSheet.summary === (cfg.mode === 'rpe' ? 'RPE 8.5' : 'RIR 1.5')
+        && assistSheet.editVisible && !assistSheet.plates && assistSheet.overflow <= 1,
+      `${tag}: combined assisted set sheet is wrong (${JSON.stringify(assistSheet)})`);
+      await page.click('#setSheet .sheet-close-btn');
+      await page.waitForTimeout(220);
+
+      // Band-resisted Push-Up and band-assisted Dip keep their own load
+      // identity while accepting the same inline effort mutation.
+      await openLift('Push-Up');
+      await openCell('Push-Up', 0);
+      await page.click('#effortPickerScale [data-rir="2.5"]');
+      await page.waitForTimeout(300);
+      const push = await readSet('Push-Up');
+      const pushRow = await page.evaluate(() => {
+        const row = document.querySelector('.cockpit-exercise[data-liftname="Push-Up"] .cockpit-set-row');
+        return {
+          cell: row?.querySelector('.set-effort-btn')?.textContent?.trim() || '',
+          weight: row?.querySelector('.input-weight-node')?.value || '',
+          readonly: row?.querySelector('.set-load-readonly')?.textContent?.trim() || '',
+          band: row?.getAttribute('data-band') || '',
+        };
+      });
+      check(push.rir === 2.5 && push.rpe === 7.5 && push.loadMode === 'banded' && push.band === 'M' && push.assistKg === undefined
+        && !pushRow.readonly && pushRow.weight === band20 && pushRow.band === 'M'
+        && pushRow.cell === (cfg.mode === 'rpe' ? '7½' : '2½'),
+      `${tag}: band-resisted Push-Up effort is wrong (${JSON.stringify({ stored: push, row: pushRow })})`);
+
+      await openLift('Band Assisted Dip');
+      await openCell('Band Assisted Dip', 0);
+      await page.click('#effortPickerScale [data-rir="0"]');
+      await page.waitForTimeout(300);
+      const bandDip = await readSet('Band Assisted Dip');
+      const bandDipRow = await page.evaluate(() => {
+        const row = document.querySelector('.cockpit-exercise[data-liftname="Band Assisted Dip"] .cockpit-set-row');
+        return {
+          cell: row?.querySelector('.set-effort-btn')?.textContent?.trim() || '',
+          readonly: row?.querySelector('.set-load-readonly')?.textContent?.trim() || '',
+        };
+      });
+      check(bandDip.rir === 0 && bandDip.rpe === 10 && bandDip.assistKg === '20' && bandDip.c === false
+        && bandDipRow.readonly === assist20 && bandDipRow.cell === (cfg.mode === 'rpe' ? '10' : '0'),
+      `${tag}: band-assisted Dip effort is wrong (${JSON.stringify({ stored: bandDip, row: bandDipRow })})`);
+      check(errors.length === 0, `${tag}: browser errors: ${errors.join(' | ')}`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // =========================================================================
   // 2) 320 Studio dark at 200% text — RPE + warm-up column geometry & picker.
   // =========================================================================
   {
@@ -827,7 +1119,7 @@ try {
       const summary = await page.evaluate(() => ({
         text: document.getElementById('setSheetEffortSummary')?.textContent?.trim(),
         editHidden: document.getElementById('setSheetEditEffort')?.hasAttribute('hidden'),
-        editVisible: (document.getElementById('setSheetEditEffort')?.getBoundingClientRect().height || 0) >= 44,
+        editVisible: (document.getElementById('setSheetEditEffort')?.getBoundingClientRect().height || 0) >= 43.5,
       }));
       console.log(`${tag} set-sheet-off`, JSON.stringify(summary));
       check(summary.text === 'RIR 2' && !summary.editHidden && summary.editVisible, `${tag}: Off set-options stored rating/Edit state is wrong (${JSON.stringify(summary)})`);
