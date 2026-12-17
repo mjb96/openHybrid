@@ -11929,9 +11929,14 @@ html[data-theme="light"] .set-sheet-seg button.is-active {
    Clear is distinct from RIR 0.
    ========================================================================== */
 .sheet-backdrop--effort { z-index: 1001; }
-.effort-picker-sheet { z-index: 1002; max-height: 90vh; max-height: min(90vh, calc(var(--visible-viewport-height, 100dvh) - 24px)); overflow-y: auto; }
+.effort-picker-sheet {
+  z-index: 1002; max-height: 90vh;
+  max-height: min(90vh, calc(var(--visible-viewport-height, 100dvh) - 24px));
+  overflow-y: auto;
+  container-type: inline-size;
+}
 .effort-picker-scale {
-  display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 6px; margin-top: 8px;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 8px;
 }
 .effort-picker-option {
   min-height: 48px; border-radius: 11px; border: 1px solid var(--border-medium);
@@ -11955,17 +11960,25 @@ html[data-theme="light"] .set-sheet-seg button.is-active {
 }
 .effort-picker-option:focus-visible,
 .effort-picker-sheet .set-sheet-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.effort-picker-failure-row { margin-top: 10px; }
-.effort-picker-failure { width: 100%; }
+.effort-picker-actions {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px;
+}
+.effort-picker-failure,
+.effort-picker-clear { width: 100%; min-height: var(--touch-target); padding: 0 8px; }
 .effort-picker-failure.is-active {
   background: color-mix(in srgb, var(--danger) 16%, transparent);
   border-color: color-mix(in srgb, var(--danger) 45%, transparent);
   color: var(--danger-text);
 }
-.effort-picker-clear { width: 100%; margin-top: 8px; border-style: dashed; }
-.effort-picker-clear:disabled { opacity: 0.5; cursor: default; }
+.effort-picker-clear { border-style: dashed; }
+.effort-picker-clear:disabled,
+.effort-picker-failure:disabled,
+.effort-picker-option:disabled { opacity: 0.5; cursor: default; }
 .effort-picker-error { margin: 8px 0 0; color: var(--danger-text); font-size: 0.76rem; font-weight: 700; }
-.effort-picker-note { margin: 8px 0 0; color: var(--text-muted); font-size: 0.68rem; line-height: 1.4; }
+@container (max-width: 16em) {
+  .effort-picker-scale { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .effort-picker-actions { grid-template-columns: 1fr; }
+}
 
 /* ============================================================================
    PLATE CALCULATOR SHEET

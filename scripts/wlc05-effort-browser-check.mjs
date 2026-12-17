@@ -526,6 +526,55 @@ try {
         `${tag}: rest dock RPE save is wrong (${JSON.stringify(dockSaved)})`);
       check(rest3?.endsAt === rest1?.endsAt && rest3?.id === rest1?.id, `${tag}: rest dock rating restarted the timer`);
 
+      // Clearing a completed set's rating leaves completion, rest and every
+      // other set untouched; re-rating it again also never restarts rest.
+      {
+        const beforeClear = await page.evaluate(() => {
+          const sets = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').weeks?.['5']?.lifts?.mon?.['Barbell Bench Press'] || [];
+          return [JSON.stringify(sets[0] || null), JSON.stringify(sets[2] || null), JSON.stringify(sets[3] || null)];
+        });
+        await openEffortFromCell(page, 1);
+        await page.click('#effortPickerClear');
+        await page.waitForTimeout(350);
+        const cleared = await page.evaluate((selector) => {
+          const stored = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').weeks?.['5']?.lifts?.mon?.['Barbell Bench Press']?.[1];
+          const row = document.querySelector(selector);
+          const sets = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').weeks?.['5']?.lifts?.mon?.['Barbell Bench Press'] || [];
+          return {
+            rir: stored?.rir, rpe: stored?.rpe, c: stored?.c,
+            checked: !!row?.querySelector('.gym-check')?.checked,
+            complete: !!row?.classList.contains('is-complete'),
+            cell: row?.querySelector('.set-effort-btn')?.textContent?.trim() || '',
+            pickerOpen: !!document.getElementById('effortPicker')?.classList.contains('active'),
+            restActive: !!document.getElementById('cockpitTimerBar')?.classList.contains('active'),
+            others: [JSON.stringify(sets[0] || null), JSON.stringify(sets[2] || null), JSON.stringify(sets[3] || null)],
+          };
+        }, rowSelector(1));
+        const restCleared = await restSnapshot(page);
+        console.log(`${tag} cleared-completed`, JSON.stringify({ ...cleared, others: undefined, sameRest: restCleared?.endsAt === rest1?.endsAt && restCleared?.id === rest1?.id }));
+        check(cleared.c === true && cleared.checked && cleared.complete, `${tag}: clearing effort changed completion`);
+        check(cleared.rir == null && cleared.rpe == null && cleared.cell === '—' && !cleared.pickerOpen,
+          `${tag}: clear did not leave the completed row unrated (${JSON.stringify(cleared)})`);
+        check(restCleared?.endsAt === rest1?.endsAt && restCleared?.id === rest1?.id, `${tag}: clearing effort restarted the rest timer`);
+        check(JSON.stringify(cleared.others) === JSON.stringify(beforeClear), `${tag}: clearing effort altered another set`);
+        await openEffortFromCell(page, 1);
+        await page.click('#effortPickerScale [data-rir="2"]');
+        await page.waitForTimeout(350);
+        const rerated = await page.evaluate((selector) => {
+          const stored = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').weeks?.['5']?.lifts?.mon?.['Barbell Bench Press']?.[1];
+          const row = document.querySelector(selector);
+          return {
+            rir: stored?.rir, rpe: stored?.rpe, c: stored?.c,
+            checked: !!row?.querySelector('.gym-check')?.checked,
+            cell: row?.querySelector('.set-effort-btn')?.textContent?.trim() || '',
+          };
+        }, rowSelector(1));
+        const restRerated = await restSnapshot(page);
+        check(rerated.rir === 2 && rerated.rpe === 8 && rerated.c === true && rerated.checked && rerated.cell === '8',
+          `${tag}: re-rating a completed set corrupted state (${JSON.stringify(rerated)})`);
+        check(restRerated?.endsAt === rest1?.endsAt && restRerated?.id === rest1?.id, `${tag}: re-rating a completed set restarted rest`);
+      }
+
       // Invalid/blank row: rating saves, inline error appears, no completion, no rest change.
       await openEffortFromCell(page, 3);
       await page.click('#effortPickerScale [data-rir="1"]');
@@ -571,6 +620,82 @@ try {
       check(reloaded.cell === '8' && reloaded.aria === 'Set 2 effort: RPE 8 — 2 reps in reserve. Edit effort', `${tag}: RPE cell did not survive reload (${reloaded.cell}/${reloaded.aria})`);
       check(reloaded.stored.rir === 2 && reloaded.stored.rpe === 8 && reloaded.stored.c === true, `${tag}: stored rating/completion did not survive reload (${JSON.stringify(reloaded.stored)})`);
       check(errors.length === 0, `${tag}: browser errors: ${errors.join(' | ')}`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // =========================================================================
+  // 1b) 390 Light — a failed local save keeps the picker open with an inline
+  //     error, rolls back state and never completes/starts rest. Retry saves
+  //     and completes exactly once.
+  // =========================================================================
+  {
+    const tag = 'wlc05/390px/light/storage-failure';
+    const { context, page, errors } = await makeContext(browser, {
+      width: 390, theme: 'light',
+      settings: { effortTrackingMode: 'rir', rateWarmupEffort: false, completeSetOnEffort: true },
+    });
+    try {
+      await fillRow(page, 1, 80, 5);
+      await page.evaluate((key) => {
+        const write = Storage.prototype.setItem;
+        window.__restoreWlc05Write = () => { Storage.prototype.setItem = write; };
+        Storage.prototype.setItem = function (item, value) {
+          if (item === key) throw new DOMException('WLC05 failure', 'QuotaExceededError');
+          return write.call(this, item, value);
+        };
+      }, STORAGE_KEY);
+      await openEffortFromCell(page, 1);
+      await page.click('#effortPickerScale [data-rir="2"]');
+      await page.waitForTimeout(420);
+      const failed = await page.evaluate((selector) => {
+        const root = document.getElementById('effortPicker');
+        const error = document.getElementById('effortPickerError');
+        const row = document.querySelector(selector);
+        const stored = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').weeks?.['5']?.lifts?.mon?.['Barbell Bench Press']?.[1];
+        return {
+          pickerOpen: !!root?.classList.contains('active'),
+          error: error && !error.hidden ? error.textContent.trim() : '',
+          stored: { rir: stored?.rir, rpe: stored?.rpe, c: stored?.c },
+          cell: row?.querySelector('.set-effort-btn')?.textContent?.trim() || '',
+          checked: !!row?.querySelector('.gym-check')?.checked,
+          restActive: !!document.getElementById('cockpitTimerBar')?.classList.contains('active'),
+          restRaw: localStorage.getItem('hybrid_restTimer_v1'),
+        };
+      }, rowSelector(1));
+      console.log(`${tag} failed-save`, JSON.stringify(failed));
+      check(failed.pickerOpen, `${tag}: failed save dismissed the picker`);
+      check(/Couldn.t save effort/.test(failed.error), `${tag}: failed save did not show an inline error (${failed.error})`);
+      check(failed.stored.rir == null && failed.stored.rpe == null && failed.stored.c !== true,
+        `${tag}: failed save mutated stored state (${JSON.stringify(failed.stored)})`);
+      check(failed.cell === '—' && !failed.checked, `${tag}: failed save changed the inline cell or completed the set`);
+      check(!failed.restActive && !failed.restRaw, `${tag}: failed save started rest`);
+
+      await page.evaluate(() => window.__restoreWlc05Write());
+      if (!(await page.evaluate(() => document.getElementById('effortPicker')?.classList.contains('active')))) {
+        await openEffortFromCell(page, 1);
+      }
+      await page.click('#effortPickerScale [data-rir="2"]');
+      await page.waitForTimeout(520);
+      const retried = await page.evaluate((selector) => {
+        const stored = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').weeks?.['5']?.lifts?.mon?.['Barbell Bench Press']?.[1];
+        const row = document.querySelector(selector);
+        return {
+          rir: stored?.rir, rpe: stored?.rpe, c: stored?.c,
+          checked: !!row?.querySelector('.gym-check')?.checked,
+          restActive: !!document.getElementById('cockpitTimerBar')?.classList.contains('active'),
+          pickerOpen: !!document.getElementById('effortPicker')?.classList.contains('active'),
+          cell: row?.querySelector('.set-effort-btn')?.textContent?.trim() || '',
+        };
+      }, rowSelector(1));
+      console.log(`${tag} retried`, JSON.stringify(retried));
+      check(retried.rir === 2 && retried.rpe === 8 && retried.c === true && retried.checked,
+        `${tag}: retry did not save + complete once (${JSON.stringify(retried)})`);
+      check(!retried.pickerOpen && retried.cell === '2', `${tag}: retry did not close/update the cell`);
+      check(retried.restActive, `${tag}: retry completion did not start rest`);
+      const unexpected = errors.filter((error) => !/Failed to save state locally|QuotaExceeded/i.test(error));
+      check(unexpected.length === 0, `${tag}: browser errors: ${unexpected.join(' | ')}`);
     } finally {
       await context.close();
     }

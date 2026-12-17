@@ -12,26 +12,60 @@
 import { escapeHtml } from '../util.js';
 import { setSummary } from '../set-utils.js';
 import { activeWorkoutDay, activeWorkoutWeekKey } from './one-off-session.js';
+import { workoutSessionKey } from './session-identity.js';
 import { getSelectedDay, getState } from './context.js';
 import { EFFORT_OPTIONS, effortForSet, normalizeEffortMode, normalizeEffortRir } from './effort.js';
 import { setSetEffort, toggleSetFailure } from './set-mutations.js';
 import { syncEffortCellInDom } from './effort-cell.js';
 import { closeManagedModal, openManagedModal } from '../ui/modal-stack.js';
 
-/** @type {{ liftName: string, setIndex: number, returnFocus: any, onSaved: any } | null} */
+/** @type {{ liftName: string, setIndex: number, returnFocus: any, onSaved: any, row: any, setCount: number, sessionKey: string, saving: boolean } | null} */
 let _open = null;
 
 function pickerRoot() {
   return document.getElementById('effortPicker');
 }
 
-/** @param {string} liftName @param {number} setIndex */
-function storedSet(liftName, setIndex) {
+function setsFor(liftName) {
   const appState = getState();
   if (!appState) return null;
   const day = activeWorkoutDay(appState, getSelectedDay());
   const weekKey = activeWorkoutWeekKey(appState);
-  return appState.weeks?.[weekKey]?.lifts?.[day]?.[liftName]?.[setIndex] || null;
+  const sets = appState.weeks?.[weekKey]?.lifts?.[day]?.[liftName];
+  return Array.isArray(sets) ? { sets, appState, day, weekKey } : null;
+}
+
+/** @param {string} liftName @param {number} setIndex */
+function storedSet(liftName, setIndex) {
+  const found = setsFor(liftName);
+  return found?.sets?.[setIndex] || null;
+}
+
+/**
+ * Revalidate the exact row captured when the picker opened. A removed,
+ * replaced, re-indexed or cross-session row must never receive the rating
+ * meant for this set.
+ * @param {NonNullable<typeof _open>} open
+ */
+function resolveOpenTarget(open) {
+  const found = setsFor(open.liftName);
+  if (!found) return { ok: false, reason: 'missing' };
+  const { sets, appState, day, weekKey } = found;
+  const row = sets[open.setIndex];
+  if (!row) return { ok: false, reason: 'missing' };
+  const sessionKey = workoutSessionKey(appState, weekKey, day) || '';
+  if (open.sessionKey && sessionKey !== open.sessionKey) return { ok: false, reason: 'session' };
+  if (sets.length !== open.setCount || row !== open.row) return { ok: false, reason: 'changed' };
+  return { ok: true, set: row };
+}
+
+function failureMessage(reason) {
+  if (reason === 'storage') return 'Couldn’t save effort on this device. Try again.';
+  if (reason === 'session') return 'This workout changed. Close and reopen the set.';
+  if (reason === 'changed') return 'That set changed. Close and reopen it to rate.';
+  if (reason === 'missing') return 'That set is no longer available.';
+  if (reason === 'busy') return 'Saving effort…';
+  return 'Choose an effort value from the scale to save.';
 }
 
 function cardFor(liftName) {
@@ -96,7 +130,17 @@ function render() {
     failure.setAttribute('aria-pressed', set.failure ? 'true' : 'false');
   }
   const clear = /** @type {HTMLButtonElement|null} */ (document.getElementById('effortPickerClear'));
-  if (clear) clear.disabled = !effortForSet(set).rated;
+  if (clear) {
+    clear.disabled = !effortForSet(set).rated || !!_open.saving;
+    clear.setAttribute('aria-label', 'Clear rating and leave unrated');
+  }
+  if (root) root.setAttribute('aria-busy', _open.saving ? 'true' : 'false');
+  if (scale) {
+    scale.querySelectorAll('button').forEach((button) => {
+      /** @type {HTMLButtonElement} */ (button).disabled = !!_open.saving;
+    });
+  }
+  if (failure) /** @type {HTMLButtonElement} */ (failure).disabled = !!_open.saving;
 }
 
 function focusRestoreTarget(open) {
@@ -126,13 +170,20 @@ export function openEffortPicker(liftName, setIndex, options = {}) {
   const root = pickerRoot();
   if (!root || !liftName || !Number.isInteger(Number(setIndex)) || Number(setIndex) < 0) return false;
   const index = Number(setIndex);
-  if (!storedSet(liftName, index)) return false;
+  const found = setsFor(liftName);
+  const row = found?.sets?.[index];
+  if (!found || !row) return false;
+  if (_open?.saving) return false;
   if (_open) closeEffortPicker({ restoreFocus: false });
   _open = {
     liftName,
     setIndex: index,
     returnFocus: options.returnFocus || null,
     onSaved: typeof options.onSaved === 'function' ? options.onSaved : null,
+    row,
+    setCount: found.sets.length,
+    sessionKey: workoutSessionKey(found.appState, found.weekKey, found.day) || '',
+    saving: false,
   };
   render();
   root.classList.add('active');
@@ -147,6 +198,9 @@ export function openEffortPicker(liftName, setIndex, options = {}) {
 /** Close the picker without changing any rating. */
 export function closeEffortPicker({ restoreFocus = true } = {}) {
   if (!_open) return false;
+  // A pending confirmed save is brief; dismissing during it would hide the
+  // error result and could let the rating land after an apparent cancel.
+  if (_open.saving) return false;
   const open = _open;
   _open = null;
   const root = pickerRoot();
@@ -173,54 +227,119 @@ function setPickerError(message) {
 }
 
 /**
- * Choose one scale value. Saves immediately and closes; an explicit clear is a
- * separate action so tapping the active value is idempotent, never a surprise
- * toggle. Returns the canonical mutation result.
+ * Choose one scale value. Persists through the transactional canonical writer,
+ * closes only after a confirmed save, and returns focus to the opener. A
+ * failed write keeps the picker open with an inline error and saves nothing;
+ * the auto-completion callback therefore never runs.
  * @param {number|string|null|undefined} rawRir
  */
-export function pickEffortValue(rawRir) {
+export async function pickEffortValue(rawRir) {
   if (!_open) return { ok: false, reason: 'missing' };
   const open = _open;
-  const result = setSetEffort(open.liftName, open.setIndex, rawRir);
+  if (open.saving) return { ok: false, reason: 'busy' };
+  const target = resolveOpenTarget(open);
+  if (!target.ok) {
+    setPickerError(failureMessage(target.reason));
+    return target;
+  }
+  open.saving = true;
+  setPickerError('');
+  render();
+  let result;
+  try {
+    result = await setSetEffort(open.liftName, open.setIndex, rawRir);
+  } finally {
+    open.saving = false;
+  }
+  if (_open !== open) return result;
+  render();
   if (!result.ok) {
-    setPickerError('Choose an effort value from the scale to save.');
+    setPickerError(failureMessage(result.reason));
     return result;
   }
   const state = getState();
   const mode = normalizeEffortMode(state?.settings?.effortTrackingMode);
   const updated = storedSet(open.liftName, open.setIndex);
-  if (updated) syncEffortCellInDom(open.liftName, open.setIndex, updated, mode);
+  if (updated === open.row) syncEffortCellInDom(open.liftName, open.setIndex, updated, mode);
   closeEffortPicker({ restoreFocus: false });
   try {
-    open.onSaved?.({ liftName: open.liftName, setIndex: open.setIndex, cleared: false, rir: result.rir, rpe: result.rpe });
+    open.onSaved?.({
+      liftName: open.liftName, setIndex: open.setIndex, cleared: false,
+      changed: result.changed === true, rir: result.rir, rpe: result.rpe,
+    });
   } catch (error) { console.warn('Effort saved callback failed:', error); }
   focusRestoreTarget(open);
   return result;
 }
 
 /** Clear the rating (leave unrated) distinct from RIR 0. */
-export function clearEffortRating() {
+export async function clearEffortRating() {
   if (!_open) return { ok: false, reason: 'missing' };
   const open = _open;
-  const result = setSetEffort(open.liftName, open.setIndex, null);
-  if (!result.ok) return result;
+  if (open.saving) return { ok: false, reason: 'busy' };
+  const target = resolveOpenTarget(open);
+  if (!target.ok) {
+    setPickerError(failureMessage(target.reason));
+    return target;
+  }
+  open.saving = true;
+  setPickerError('');
+  render();
+  let result;
+  try {
+    result = await setSetEffort(open.liftName, open.setIndex, null);
+  } finally {
+    open.saving = false;
+  }
+  if (_open !== open) return result;
+  render();
+  if (!result.ok) {
+    setPickerError(result.reason === 'storage'
+      ? 'Couldn’t clear effort on this device. Try again.'
+      : failureMessage(result.reason));
+    return result;
+  }
   const state = getState();
   const mode = normalizeEffortMode(state?.settings?.effortTrackingMode);
   const updated = storedSet(open.liftName, open.setIndex);
-  if (updated) syncEffortCellInDom(open.liftName, open.setIndex, updated, mode);
+  if (updated === open.row) syncEffortCellInDom(open.liftName, open.setIndex, updated, mode);
   closeEffortPicker({ restoreFocus: false });
   try {
-    open.onSaved?.({ liftName: open.liftName, setIndex: open.setIndex, cleared: true, rir: null, rpe: null });
+    open.onSaved?.({
+      liftName: open.liftName, setIndex: open.setIndex, cleared: true,
+      changed: result.changed === true, rir: null, rpe: null,
+    });
   } catch (error) { console.warn('Effort cleared callback failed:', error); }
   focusRestoreTarget(open);
   return result;
 }
 
 /** Failure is a separate set flag; it never invents a numeric RIR or closes the picker. */
-export function toggleEffortPickerFailure() {
+export async function toggleEffortPickerFailure() {
   if (!_open) return false;
-  toggleSetFailure(_open.liftName, _open.setIndex);
-  const set = storedSet(_open.liftName, _open.setIndex);
+  const open = _open;
+  if (open.saving) return false;
+  const target = resolveOpenTarget(open);
+  if (!target.ok) {
+    setPickerError(failureMessage(target.reason));
+    return false;
+  }
+  open.saving = true;
+  setPickerError('');
+  render();
+  let saved = false;
+  try {
+    saved = await toggleSetFailure(open.liftName, open.setIndex);
+  } finally {
+    open.saving = false;
+  }
+  if (_open !== open) return saved;
+  render();
+  if (!saved) {
+    setPickerError('Couldn’t update failure on this device. Try again.');
+    return false;
+  }
+  const set = storedSet(open.liftName, open.setIndex);
   const failure = document.getElementById('effortPickerFailure');
   if (failure) {
     failure.classList.toggle('is-active', !!set?.failure);

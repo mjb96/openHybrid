@@ -3395,12 +3395,20 @@ document.addEventListener('click', (e) => {
   // set at action time; the callback updates the sheet/dock and delegates
   // completion to the one tick owner above.
   if (action === 'close-effort-picker') { closeEffortPicker(); return; }
-  if (action === 'pick-effort') { pickEffortValue(target.getAttribute('data-rir')); return; }
-  if (action === 'clear-effort') { clearEffortRating(); return; }
+  if (action === 'pick-effort') {
+    void pickEffortValue(target.getAttribute('data-rir')).catch((error) => console.warn('Effort save failed:', error));
+    return;
+  }
+  if (action === 'clear-effort') {
+    void clearEffortRating().catch((error) => console.warn('Effort clear failed:', error));
+    return;
+  }
   if (action === 'toggle-effort-failure') {
-    toggleEffortPickerFailure();
-    try { refreshSetSheet(); } catch (_) { /* sheet may not be open */ }
-    try { syncRestRatingControl(); } catch (_) { /* best effort */ }
+    void toggleEffortPickerFailure().then((saved) => {
+      if (!saved) return;
+      try { refreshSetSheet(); } catch (_) { /* sheet may not be open */ }
+      try { syncRestRatingControl(); } catch (_) { /* best effort */ }
+    }).catch((error) => console.warn('Failure toggle failed:', error));
     return;
   }
   if (action === 'open-effort-picker') {

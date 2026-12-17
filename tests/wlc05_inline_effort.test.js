@@ -216,19 +216,19 @@ test('warm-up rows hide the effort cell unless Rate warm-up sets is On, keeping 
   assert.equal(effortForSet(warm).rated, true);
 });
 
-test('setSetEffort is the canonical idempotent writer and clear is distinct from RIR 0', () => {
+test('setSetEffort is the canonical idempotent writer and clear is distinct from RIR 0', async () => {
   const sets = state.weeks['1'].lifts.mon['Bench Press'];
-  const first = setSetEffort('Bench Press', 1, '1.5');
+  const first = await setSetEffort('Bench Press', 1, '1.5');
   assert.deepEqual(first, { ok: true, rir: 1.5, rpe: 8.5, cleared: false, changed: true });
   assert.equal(sets[1].rir, 1.5);
   assert.equal(sets[1].rpe, 8.5);
   assert.equal(saveCount, 1);
   assert.equal(sets[1].c, false, 'writing effort never completes a set');
-  assert.equal(setSetEffort('Bench Press', 1, 1.5).changed, false, 'choosing the same value is idempotent');
+  assert.equal((await setSetEffort('Bench Press', 1, 1.5)).changed, false, 'choosing the same value is idempotent');
   assert.equal(saveCount, 1);
-  assert.equal(setSetEffort('Bench Press', 1, 0).rir, 0, 'RIR 0 is a real hard rating');
+  assert.equal((await setSetEffort('Bench Press', 1, 0)).rir, 0, 'RIR 0 is a real hard rating');
   assert.equal(effortForSet(sets[1]).rated, true);
-  const cleared = setSetEffort('Bench Press', 1, null);
+  const cleared = await setSetEffort('Bench Press', 1, null);
   assert.deepEqual(cleared, { ok: true, rir: null, rpe: null, cleared: true, changed: true });
   assert.equal(sets[1].rir, null);
   assert.equal(sets[1].rpe, null);
@@ -236,29 +236,94 @@ test('setSetEffort is the canonical idempotent writer and clear is distinct from
   const before = JSON.stringify(sets[1]);
   const saves = saveCount;
   for (const bad of [8, 4.5, -0.5, 'abc', [2], NaN]) {
-    assert.deepEqual(setSetEffort('Bench Press', 1, bad), { ok: false, reason: 'invalid' });
+    assert.deepEqual(await setSetEffort('Bench Press', 1, bad), { ok: false, reason: 'invalid' });
   }
   assert.equal(JSON.stringify(sets[1]), before, 'an invalid effort never corrupts state');
   assert.equal(saveCount, saves);
-  assert.deepEqual(setSetEffort('Missing Lift', 0, 2), { ok: false, reason: 'missing' });
+  assert.deepEqual(await setSetEffort('Missing Lift', 0, 2), { ok: false, reason: 'missing' });
 });
 
-test('legacy setPerSetRir adapter toggles the active value and maps RPE-only rows', () => {
+test('clearing an already-unrated set is a true no-op (no fields or saves added)', async () => {
   const sets = state.weeks['1'].lifts.mon['Bench Press'];
-  setPerSetRir('Bench Press', 1, 1.5);
+  const before = JSON.stringify(sets[1]);
+  const saves = saveCount;
+  assert.deepEqual(await setSetEffort('Bench Press', 1, null), {
+    ok: true, rir: null, rpe: null, cleared: true, changed: false,
+  });
+  assert.equal(JSON.stringify(sets[1]), before);
+  assert.equal(saveCount, saves);
+});
+
+test('a failed effort write rolls back exact fields and permits a retry without touching another set', async () => {
+  const sets = state.weeks['1'].lifts.mon['Bench Press'];
+  const firstBefore = JSON.stringify(sets[0]);
+  // Absent effort fields are restored as absent (not null) on failure.
+  assert.equal('rir' in sets[1], false);
+  let failMode = 'false';
+  let capturedOptions = null;
+  setWorkoutContext(() => state, () => 'mon', () => ['mon'], async (suppress, options) => {
+    assert.equal(suppress, true);
+    capturedOptions = options;
+    if (failMode === 'throw') throw new Error('quota');
+    return failMode !== 'false';
+  }, noop, noop);
+  assert.deepEqual(await setSetEffort('Bench Press', 1, 2), { ok: false, reason: 'storage' });
+  assert.deepEqual(capturedOptions, { requireLocal: true, notifyFailure: false });
+  assert.equal('rir' in sets[1], false);
+  assert.equal('rpe' in sets[1], false);
+  assert.equal(JSON.stringify(sets[0]), firstBefore, 'another set was altered');
+
+  // Existing rating is restored exactly on a thrown write failure.
+  sets[1].rir = 1;
+  sets[1].rpe = 9;
+  failMode = 'throw';
+  assert.deepEqual(await setSetEffort('Bench Press', 1, 2), { ok: false, reason: 'storage' });
+  assert.deepEqual({ rir: sets[1].rir, rpe: sets[1].rpe }, { rir: 1, rpe: 9 });
+  assert.equal(sets[1].c, false, 'a failed write never completes the set');
+  assert.equal(JSON.stringify(sets[0]), firstBefore);
+
+  // A failed clear preserves the rating too.
+  failMode = 'false';
+  assert.deepEqual(await setSetEffort('Bench Press', 1, null), { ok: false, reason: 'storage' });
+  assert.deepEqual({ rir: sets[1].rir, rpe: sets[1].rpe }, { rir: 1, rpe: 9 });
+
+  failMode = 'ok';
+  assert.deepEqual(await setSetEffort('Bench Press', 1, 2), {
+    ok: true, rir: 2, rpe: 8, cleared: false, changed: true,
+  });
+  assert.deepEqual({ rir: sets[1].rir, rpe: sets[1].rpe }, { rir: 2, rpe: 8 });
+  assert.equal(JSON.stringify(sets[0]), firstBefore);
+});
+
+test('a failed failure-flag write rolls back and reports false', async () => {
+  const sets = state.weeks['1'].lifts.mon['Bench Press'];
+  const { toggleSetFailure } = await import('../js/workout/set-mutations.js');
+  setWorkoutContext(() => state, () => 'mon', () => ['mon'], async () => false, noop, noop);
+  assert.equal(await toggleSetFailure('Bench Press', 1), false);
+  assert.equal('failure' in sets[1], false);
+  setWorkoutContext(() => state, () => 'mon', () => ['mon'], async () => true, noop, noop);
+  assert.equal(await toggleSetFailure('Bench Press', 1), true);
+  assert.equal(sets[1].failure, true);
+  assert.equal(await toggleSetFailure('Bench Press', 1), true);
+  assert.equal('failure' in sets[1], false);
+});
+
+test('legacy setPerSetRir adapter toggles the active value and maps RPE-only rows', async () => {
+  const sets = state.weeks['1'].lifts.mon['Bench Press'];
+  await setPerSetRir('Bench Press', 1, 1.5);
   assert.equal(sets[1].rir, 1.5);
   assert.equal(sets[1].rpe, 8.5);
-  setPerSetRir('Bench Press', 1, 1.5);
+  await setPerSetRir('Bench Press', 1, 1.5);
   assert.equal(sets[1].rir, null);
   assert.equal(sets[1].rpe, null);
   // Legacy row stores only rpe: 8; tapping the already-effective RIR 2 clears.
   sets[1] = { w: '85', r: '5', c: true, rpe: 8 };
-  setPerSetRir('Bench Press', 1, 2);
+  await setPerSetRir('Bench Press', 1, 2);
   assert.equal(sets[1].rir, null);
   assert.equal(sets[1].rpe, null);
   // Unrepresentable tap is a no-op and preserves a real rating.
-  setSetEffort('Bench Press', 1, 2);
-  setPerSetRir('Bench Press', 1, 9);
+  await setSetEffort('Bench Press', 1, 2);
+  await setPerSetRir('Bench Press', 1, 9);
   assert.equal(sets[1].rir, 2);
   assert.equal(normalizeEffortRir('2'), 2);
   assert.equal(formatEffort(sets[1], { scale: 'rpe' }), 'RPE 8');

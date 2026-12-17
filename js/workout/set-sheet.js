@@ -240,7 +240,7 @@ export async function handleSetSheetAction(target, action, liftName, sIdx) {
     return;
   }
   if (action === 'toggle-set-failure') {
-    toggleSetFailure(name, index);
+    await toggleSetFailure(name, index);
     refreshSetSheet();
     return;
   }

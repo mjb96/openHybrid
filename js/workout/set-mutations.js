@@ -492,20 +492,37 @@ export async function cycleSetLoad(liftName, setIndex) {
  * Failure is a per-set fact independent of set type. `type: 'F'` is AMRAP and
  * must stay that way; a set taken to failure can be a normal working set.
  */
-export function toggleSetFailure(liftName, setIndex) {
+export async function toggleSetFailure(liftName, setIndex) {
   const appState = _getState();
   const day = _getSelectedDay();
   const weekKey = activeWorkoutWeekKey(appState);
   const sets = appState.weeks?.[weekKey]?.lifts?.[day]?.[liftName];
-  if (!sets || !sets[setIndex]) return;
+  if (!sets || !sets[setIndex]) return false;
   const set = sets[setIndex];
-  set.failure = !set.failure;
-  if (!set.failure) delete set.failure;
-  _saveState(true);
+  const hadFailure = Object.prototype.hasOwnProperty.call(set, 'failure');
+  const previousFailure = set.failure;
+  const nextFailure = !set.failure;
+  if (nextFailure) set.failure = true;
+  else delete set.failure;
+  let saved = false;
+  try {
+    saved = await _saveState(true, { requireLocal: true, notifyFailure: false }) !== false;
+  } catch (error) {
+    console.warn('Set failure save failed:', error);
+  }
+  if (!saved) {
+    if (Boolean(set.failure) === nextFailure) {
+      if (hadFailure) set.failure = previousFailure;
+      else delete set.failure;
+    }
+    return false;
+  }
+  const escaped = (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(liftName) : liftName;
   const row = document.querySelector(
-    `.cockpit-exercise[data-liftname="${CSS.escape(liftName)}"] .cockpit-set-row[data-set-index="${setIndex}"]`,
+    `.cockpit-exercise[data-liftname="${escaped}"] .cockpit-set-row[data-set-index="${setIndex}"]`,
   );
   row?.setAttribute('data-failure', set.failure ? '1' : '');
+  return true;
 }
 
 /**
@@ -699,13 +716,18 @@ export async function rateRestSet(source, rir) {
  * both fields (unrated distinct from RIR 0). `toggle: true` keeps the legacy
  * set-options behaviour where tapping the active value clears it. Values the
  * 0–4 half-step logger cannot represent are refused without touching state.
+ *
+ * Persistence is transactional like the rest-dock rating: the caller awaits
+ * confirmed local storage, a failed write restores the exact prior fields and
+ * reports `{ ok: false, reason: 'storage' }`, and an unchanged value skips the
+ * write entirely.
  * @param {string} liftName
  * @param {number} setIndex
  * @param {number|string|null|undefined} rir
  * @param {{ toggle?: boolean, save?: boolean }} [options]
- * @returns {{ ok: boolean, reason?: string, rir?: number|null, rpe?: number|null, cleared?: boolean, changed?: boolean }}
+ * @returns {Promise<{ ok: boolean, reason?: string, rir?: number|null, rpe?: number|null, cleared?: boolean, changed?: boolean }>}
  */
-export function setSetEffort(liftName, setIndex, rir, options = {}) {
+export async function setSetEffort(liftName, setIndex, rir, options = {}) {
   const { sets } = _setAt(liftName, setIndex);
   if (!sets || !sets[setIndex]) return { ok: false, reason: 'missing' };
   const set = sets[setIndex];
@@ -718,8 +740,26 @@ export function setSetEffort(liftName, setIndex, rir, options = {}) {
     const current = effortForSet(set);
     if (current.rated && current.rir === next) next = null;
   }
+  const hadRir = Object.prototype.hasOwnProperty.call(set, 'rir');
+  const hadRpe = Object.prototype.hasOwnProperty.call(set, 'rpe');
   const previousRir = set.rir;
   const previousRpe = set.rpe;
+  const desiredRir = next;
+  const desiredRpe = next == null ? null : 10 - next;
+  const changed = next == null
+    ? (previousRir != null || previousRpe != null)
+    : (previousRir !== desiredRir || previousRpe !== desiredRpe);
+
+  if (!changed) {
+    return {
+      ok: true,
+      rir: next,
+      rpe: desiredRpe,
+      cleared: next == null,
+      changed: false,
+    };
+  }
+
   if (next == null) {
     set.rir = null;
     set.rpe = null;
@@ -727,8 +767,27 @@ export function setSetEffort(liftName, setIndex, rir, options = {}) {
     set.rir = next;
     set.rpe = 10 - next;
   }
-  const changed = previousRir !== set.rir || previousRpe !== set.rpe;
-  if (changed && options.save !== false) _saveState(true);
+
+  if (options.save !== false) {
+    let saved = false;
+    try {
+      saved = await _saveState(true, { requireLocal: true, notifyFailure: false }) !== false;
+    } catch (error) {
+      console.warn('Effort save failed:', error);
+    }
+    if (!saved) {
+      // Restore the exact prior shape (including absent fields) unless a newer
+      // edit replaced the target while the save was pending.
+      if (set.rir === desiredRir && set.rpe === desiredRpe) {
+        if (hadRir) set.rir = previousRir;
+        else delete set.rir;
+        if (hadRpe) set.rpe = previousRpe;
+        else delete set.rpe;
+      }
+      return { ok: false, reason: 'storage' };
+    }
+  }
+
   return {
     ok: true,
     rir: next,
