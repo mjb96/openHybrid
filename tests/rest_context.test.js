@@ -57,6 +57,12 @@ test('assisted work omits the effective bodyweight-minus-band number', () => {
   assert.equal(formatRestNextSetTarget({
     mode: 'reps', loadMode: 'assisted', weight: '60', reps: '5',
   }), 'assisted × 5');
+  assert.equal(formatRestNextSetTarget({
+    mode: 'reps', loadMode: 'assisted', assist: '15', reps: '6', unit: 'kg',
+  }), 'Assist 15 kg × 6');
+  assert.equal(formatRestNextSetTarget({
+    mode: 'reps', loadMode: 'assisted', assist: '33.1', reps: '6', unit: 'lbs',
+  }), 'Assist 33.1 lbs × 6');
 });
 
 test('banded resistance is named as a band load', () => {

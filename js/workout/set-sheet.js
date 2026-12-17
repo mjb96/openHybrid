@@ -18,7 +18,11 @@ import { hasSetCalculation } from './set-calculator.js';
 import {
   defaultBasisForExercise, normalizeBasis, supportsLoadBasis,
 } from './load-basis.js';
-import { isBodyweightExercise, resolvedLoadMode } from './load-mode.js';
+import {
+  bandRole, loadModelForExercise, resolvedLoadMode,
+} from './load-mode.js';
+import { supportedLoadModesForModel } from '../exercises/load-model.js';
+import { resolveExercise } from '../exercises/catalog.js';
 import {
   editSetNote, editSetRest, removeCustomSetRow, setLoadBasis, setPerSetRir,
   setSetAssistance, setSetBand, setSetLoadMode, setSetMode, setSetRest, setSetType, toggleSetFailure,
@@ -82,10 +86,17 @@ function render(liftName, setIndex) {
   const root = sheetRoot();
   if (!set || !root) return;
 
+  const state = getState();
   const type = String(set.type || '');
-  const mode = effectiveSetMode(set, liftName, null);
+  const mode = effectiveSetMode(set, liftName, state);
   const versioned = hasSetCalculation(set);
-  const bodyweightCapable = !versioned && isBodyweightExercise(liftName);
+  const model = loadModelForExercise(liftName, state);
+  const supported = supportedLoadModesForModel(model);
+  const assistRole = bandRole(liftName, state) === 'assist';
+  const resolvedMode = versioned && set.calc?.loadMode
+    ? set.calc.loadMode
+    : resolvedLoadMode(set, liftName, state);
+  const activeLoadControl = set.band ? 'banded' : resolvedMode;
   const basisCapable = !versioned && supportsLoadBasis(liftName);
   const basis = basisCapable
     ? normalizeBasis(set.basis || (set.c ? 'total' : defaultBasisForExercise(liftName)))
@@ -103,13 +114,9 @@ function render(liftName, setIndex) {
 
   markActive(document.getElementById('setSheetType'), 'data-type', type);
   markActive(document.getElementById('setSheetMode'), 'data-mode', mode);
-  // A set carrying a band is "Band" for the purposes of this control, whether the
-  // band assists a bodyweight lift (loadMode 'assisted') or loads an accessory
-  // (loadMode 'banded').
-  markActive(document.getElementById('setSheetLoad'), 'data-mode', set?.band ? 'banded' : resolvedLoadMode(set, liftName));
   markActive(document.getElementById('setSheetBasis'), 'data-basis', basis || '');
   markActive(document.getElementById('setSheetRest'), 'data-rest', (() => {
-    const rest = set.restSec != null ? Number(set.restSec) : getExerciseRestOverride(getState(), liftName);
+    const rest = set.restSec != null ? Number(set.restSec) : getExerciseRestOverride(state, liftName);
     return rest == null ? '-1' : String(rest);
   })());
   const effort = effortForSet(set);
@@ -118,15 +125,31 @@ function render(liftName, setIndex) {
   const shownRir = effort.rated ? normalizeEffortRir(effort.rir) : null;
   markActive(document.getElementById('setSheetRir'), 'data-rir', shownRir == null ? '' : String(shownRir));
 
+  // Only the loading modes this exercise metadata supports are offered; a
+  // legacy/current unsupported mode stays visible so the athlete can see and
+  // correct it. `banded` is the Band control and resolves to assisted or
+  // resisted storage according to metadata (never by "bodyweight = assist").
+  const visibleLoadModes = versioned ? [] : supported.slice();
+  if (!versioned && activeLoadControl && !visibleLoadModes.includes(activeLoadControl)) {
+    visibleLoadModes.push(activeLoadControl);
+  }
+  const loadSeg = document.getElementById('setSheetLoad');
+  loadSeg?.querySelectorAll('button[data-mode]').forEach((button) => {
+    const show = visibleLoadModes.includes(button.getAttribute('data-mode') || '');
+    /** @type {HTMLButtonElement} */ (button).hidden = !show;
+    /** @type {HTMLButtonElement} */ (button).disabled = !show;
+  });
+  markActive(loadSeg, 'data-mode', activeLoadControl);
   const loadWrap = document.getElementById('setSheetLoadWrap');
-  if (loadWrap) loadWrap.toggleAttribute('hidden', !bodyweightCapable);
-  const resolvedMode = resolvedLoadMode(set, liftName);
+  if (loadWrap) {
+    const showLoad = !versioned && visibleLoadModes.length > 1;
+    loadWrap.toggleAttribute('hidden', !showLoad);
+  }
   const assistWrap = document.getElementById('setSheetAssistWrap');
   if (assistWrap) {
     const showAssist = !versioned && resolvedMode === 'assisted';
     assistWrap.toggleAttribute('hidden', !showAssist);
     if (showAssist) {
-      const state = getState();
       const unit = normalizeWeightUnit(state?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg');
       const input = /** @type {HTMLInputElement|null} */ (document.getElementById('setSheetAssistValue'));
       if (input) {
@@ -142,14 +165,28 @@ function render(liftName, setIndex) {
   }
   const bandWrap = document.getElementById('setSheetBandWrap');
   if (bandWrap) {
-    const showBand = !versioned && (resolvedMode === 'banded' || resolvedMode === 'assisted');
+    const showBand = !versioned && supported.includes('banded')
+      && (resolvedMode === 'banded' || (resolvedMode === 'assisted' && assistRole));
     bandWrap.toggleAttribute('hidden', !showBand);
+    const bandLabel = document.getElementById('setSheetBandLabel');
+    if (bandLabel && !versioned && supported.includes('banded')) {
+      bandLabel.textContent = assistRole ? 'Band assistance' : 'Band resistance';
+    }
     if (showBand) {
-      markActive(document.getElementById('setSheetBand'), 'data-band', set.band || (resolvedMode === 'banded' ? 'M' : ''));
+      markActive(document.getElementById('setSheetBand'), 'data-band', set.band || '');
     }
   }
   const basisWrap = document.getElementById('setSheetBasisWrap');
   if (basisWrap) basisWrap.toggleAttribute('hidden', !basisCapable);
+  // Plate math belongs to a weighted barbell set; hiding it elsewhere keeps
+  // bodyweight, assisted and band-only options free of irrelevant controls.
+  const platesButton = root.querySelector('[data-action="set-sheet-plates"]');
+  if (platesButton) {
+    const barbell = resolveExercise(liftName)?.equipment?.includes('barbell') === true;
+    const showPlates = barbell && resolvedMode === 'weighted';
+    /** @type {HTMLButtonElement} */ (platesButton).hidden = !showPlates;
+    /** @type {HTMLButtonElement} */ (platesButton).disabled = !showPlates;
+  }
 
   const failure = root.querySelector('[data-failure-toggle]');
   if (failure) {
@@ -242,15 +279,15 @@ export async function handleSetSheetAction(target, action, liftName, sIdx) {
     return;
   }
   if (action === 'set-sheet-load') {
-    await setSetLoadMode(name, index, target.getAttribute('data-mode') || 'weighted');
+    const changed = await setSetLoadMode(name, index, target.getAttribute('data-mode') || 'weighted');
     refreshSetSheet();
-    rerenderWorkout();
+    if (changed !== false) rerenderWorkout();
     return;
   }
   if (action === 'set-sheet-band') {
-    setSetBand(name, index, target.getAttribute('data-band') || 'M');
+    const changed = setSetBand(name, index, target.getAttribute('data-band') || 'M');
     refreshSetSheet();
-    rerenderWorkout();
+    if (changed !== false) rerenderWorkout();
     return;
   }
   if (action === 'set-sheet-basis') {

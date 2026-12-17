@@ -148,16 +148,20 @@ export function setSummary(s, unit = 'kg') {
   const recordedMode = convention ? s.calc.loadMode : s?.loadMode;
   const bodyweightMode = recordedMode === 'bodyweight' || s?.bw === true;
   const assistedMode = recordedMode === 'assisted';
+  const bandedMode = recordedMode === 'banded';
   // Body mass is never an external load. Versioned bodyweight/assisted rows and
   // newer mode-stamped rows show only the performed value in history; an
-  // assisted row may state its measured assistance, clearly marked as Assist.
+  // assisted row may state its measured assistance, clearly marked as Assist,
+  // and band resistance is named as a band load rather than plain weight.
   const weight = bodyweightMode || assistedMode ? 0 : parseFloat(s?.w) || 0;
   const assist = parseFloat(s?.assistKg) || 0;
   const formatNumber = (value) => Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
   const load = assistedMode
     ? (assist > 0 ? `Assist ${formatNumber(assist)}${unit}` : 'Assisted')
-    : weight > 0 ? `${formatNumber(weight)}${unit}${convention?.weightSuffix || ''}`
-      : '';
+    : bandedMode
+      ? (weight > 0 ? `${formatNumber(weight)}${unit} band` : 'Band')
+      : weight > 0 ? `${formatNumber(weight)}${unit}${convention?.weightSuffix || ''}`
+        : '';
   if (mode === SET_MODE.TIME) {
     const hold = formatDuration(s?.sec);
     return load ? `${load} × ${hold}` : hold;

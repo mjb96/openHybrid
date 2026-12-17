@@ -528,7 +528,7 @@ were in review at that point. See the [canonical delivery view](../../IMPROVEMEN
 ### WLC-10 bodyweight entry — review candidate (17 December 2026)
 
 Branch `opencode/wlc-10-bodyweight-clean` from `main` `53f6d2c2` targets
-`0.15.0` (internal build `b5c7b0989deda`). Draft
+`0.15.0` (internal build `bfbde9b2d0861`). Draft
 [PR #535](https://github.com/mjb96/openHybrid/pull/535) is published from the
 verified head; exact-head CI is authoritative for the PR head, and merge and
 deployment require explicit owner authorization.
@@ -539,6 +539,16 @@ deployment require explicit owner authorization.
   metadata. Added-resistance (Weighted) and external-load rows keep an editable
   Weight / Added load field; mixed cards keep the load column aligned with a
   read-only Bodyweight/Assist cell.
+- **Review correction:** band role is metadata-driven (`bandRoleForModel`:
+  `supportsAssistance` is required to assist), never assumed because a movement
+  is bodyweight. Push-Up, Reverse Crunch, Plank and similar non-assist
+  movements treat a band as **resistance** (`loadMode:'banded'`, editable band
+  load, `Band` column/sheet label, zero external tonnage, band volume separate);
+  only Pull-Up/Chin-Up/Dip/curated assisted entries treat a band as assistance.
+  Supported load modes come from `supportedLoadModesForModel` plus the effective
+  athlete load model and filter set options, exercise defaults, row creation,
+  routines, previous values and calculation snapshots consistently. The plate
+  calculator is hidden unless the set is a weighted barbell set.
 - Machine- and band-assisted catalogue entries use curated
   `assisted-bodyweight` metadata. An assisted row shows a read-only `Assist`
   cell (measured assistance or band tier); assistance is recorded separately as
@@ -546,32 +556,37 @@ deployment require explicit owner authorization.
   import, preserved in routines, and never counted as added resistance,
   external tonnage or e1RM. Generic Assisted mode never invents a band, Band
   mode exposes Light/Medium/Heavy (or configured weight) tiers, and weighted
-  pull-ups/dips/reverse crunches retain optional added load.
-- Newly completed bodyweight/assisted sets clear hidden body-mass `w` values,
-  stamp canonical v2 calculation snapshots, and contribute only actual external
-  load to volume (added resistance counts only its entered added load).
-  Previous values, History list/detail/breakdown, recap summary and Share use
-  load-aware formatting without body mass, `0 kg` or `0 total reps`; the
-  previous-workout summary shows duration/distance/assist where applicable.
-  Legacy completed rows and routine prescriptions are not rewritten; legacy
-  calculation compatibility remains intact. Schema v20 is unchanged.
+  pull-ups/dips/reverse crunches retain optional added load. Assistance,
+  band-resistance and effort displays are verified in both kg and lbs.
+- Newly completed bodyweight/assisted/banded sets clear hidden body-mass `w`
+  values, stamp canonical v2 calculation snapshots, and contribute only actual
+  external load to volume (added resistance counts only its entered added load;
+  bands contribute separate band volume only). Previous values copy compatible
+  band tiers/loads and assistance without inventing body mass; routines and
+  snapshots use the same metadata rules. History list/detail/breakdown, recap
+  summary and Share use load-aware formatting without body mass, `0 kg` or
+  `0 total reps`; the previous-workout summary shows duration/distance/assist
+  where applicable. Legacy completed rows and routine prescriptions are not
+  rewritten; legacy calculation compatibility remains intact. Schema v20 is
+  unchanged.
 - Focused regression coverage lives in
   [`tests/wlc10_bodyweight_entry.test.js`](../../../tests/wlc10_bodyweight_entry.test.js)
   and the WLC-10 section of
   [`scripts/set-row-browser-check.mjs`](../../../scripts/set-row-browser-check.mjs).
   The browser check exercises Reverse Crunch, Plank, added-resistance Pull-Up,
-  generic-assisted Dip and Band Assisted Dip in real Chromium, verifies draft
-  reload/recovery, History list/detail/breakdown and mixed-mode card geometry
-  at 320/390 with 200% text in Light and Studio dark. The set sheet reflows at
-  200% without overlap.
+  generic-assisted Dip, band-resisted Push-Up and Band Assisted Dip in real
+  Chromium, verifies metadata-filtered set options, plate hiding, draft
+  reload/recovery, kg/lbs assistance conversion, History
+  list/detail/breakdown, mixed-mode card geometry and 200% text reflow in Light
+  and Studio dark.
 - Evidence: `npm run verify` passed typecheck, `0.15.0` version mirrors,
-  build-id/precache checks, workflow/theme guards, **3,807 Node tests** and
+  build-id/precache checks, workflow/theme guards, **3,820 Node tests** and
   smoke. Full local `npm run preflight` passed **73/73 required browser checks
-  in 672.4 s** (concurrency 3, no retries). Focused `set-row`,
-  `ux-active-workout`, `lg2-keyboard`, `rest-rating`, `rest-timer` and
-  `core-ergonomics` checks passed. Before/after rendered captures at
-  320/390/412, 200% text, Light and Studio dark were inspected and recorded in
-  the [WLC-10 screenshot gallery](../../screenshots/wlc-10-bodyweight/README.md).
+  in 762.9 s** (concurrency 3, one unrelated `recovery-performance` timeout
+  retry passed); the expanded `set-row` check passed in 167.3 s. Refreshed
+  captures at 320/390, 200% text, Light and Studio dark were inspected and
+  recorded in the
+  [WLC-10 screenshot gallery](../../screenshots/wlc-10-bodyweight/README.md).
   `git diff --check` passed. No schema migration, new dependency or server was
   added.
 - Not run: physical Android keyboard/device checks remain **NOT RUN**

@@ -163,7 +163,12 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
       // A hold/carry has no reps. Leaving `topSet` at {w:0,r:0} made the summary
       // read "0 kg × 0" beside a perfectly good 60-second plank.
       if (setReps > 0 && (!topSet || setWeight > topSet.w || (setWeight === topSet.w && setReps > topSet.r))) {
-        topSet = { w: setWeight, r: setReps, assistKg: parseFloat(s.assistKg) || 0 };
+        topSet = {
+          w: setWeight,
+          r: setReps,
+          assistKg: parseFloat(s.assistKg) || 0,
+          loadMode: s?.calc?.loadMode || resolvedLoadMode(s, name),
+        };
       }
       const est = estimatedE1rmForSet(name, s);
       if (est > bestE1) bestE1 = est;
@@ -295,7 +300,7 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
         mode: setModeOf(set),
         sec: Number(set?.sec) || 0,
         dist: Number(set?.dist) || 0,
-        loadMode: set?.loadMode,
+        loadMode: set?.calc?.loadMode || resolvedLoadMode(set, name),
         bw: set?.bw,
         band: set?.band,
         assistKg: set?.assistKg,
@@ -498,11 +503,13 @@ function _liftSummaryRows(r) {
       <div class="recap-lift__name">${esc(l.name)}${_prBadges(l)}</div>
       <div class="recap-lift__detail">
         ${l.topSet
-          ? (Number(l.topSet.w) > 0
-            ? `${displayLoad(l.topSet.w, unit)} ${unit} × ${l.topSet.r}`
-            : Number(l.topSet.assistKg) > 0
-              ? `Assist ${displayLoad(l.topSet.assistKg, unit)} ${unit} × ${l.topSet.r}`
-              : `${l.topSet.r} ${plural(l.topSet.r, 'rep')}`)
+          ? (Number(l.topSet.assistKg) > 0 && l.topSet.loadMode === 'assisted'
+            ? `Assist ${displayLoad(l.topSet.assistKg, unit)} ${unit} × ${l.topSet.r}`
+            : l.topSet.loadMode === 'banded' && Number(l.topSet.w) > 0
+              ? `${displayLoad(l.topSet.w, unit)} ${unit} band × ${l.topSet.r}`
+              : l.topSet.loadMode === 'weighted' && Number(l.topSet.w) > 0
+                ? `${displayLoad(l.topSet.w, unit)} ${unit} × ${l.topSet.r}`
+                : `${l.topSet.r} ${plural(l.topSet.r, 'rep')}`)
           : l.topShape
             ? `${l.topShape.weight > 0 ? `${displayLoad(l.topShape.weight, unit)} ${unit} · ` : ''}best ${l.topShape.mode === SET_MODE.TIME ? formatDuration(l.topShape.value) : `${formatDistance(l.topShape.value)}m`}`
             : `${l.sets} ${plural(l.sets, 'set')}`}

@@ -140,7 +140,7 @@ function eligibility(model, liftName, setIndex) {
   if (!Array.isArray(equipment) || !equipment.includes('barbell')) {
     return { ok: false, reason: 'Available on barbell lifts.' };
   }
-  const mode = resolvedLoadMode(set, liftName);
+  const mode = resolvedLoadMode(set, liftName, getState());
   if (mode !== 'weighted') {
     const label = mode === 'bodyweight' ? 'bodyweight'
       : mode === 'assisted' ? 'band-assisted' : 'band-loaded';

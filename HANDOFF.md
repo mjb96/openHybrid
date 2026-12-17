@@ -7,7 +7,7 @@ session. A handoff records observed facts; it does not authorize scope by itself
 
 Draft [#535](https://github.com/mjb96/openHybrid/pull/535) on branch
 `opencode/wlc-10-bodyweight-clean` from merged `main` `53f6d2c2` targets
-`0.15.0` (internal build `b5c7b0989deda`). Merge and deployment require explicit
+`0.15.0` (internal build `bfbde9b2d0861`). Merge and deployment require explicit
 owner authorization of the exact PR head SHA recorded on the draft PR.
 
 Reverse Crunch accepts reps alone and Plank accepts duration alone, with no
@@ -15,28 +15,33 @@ Weight field, weight validation or `0 kg` requirement. Metadata load
 classification chooses the field plan; added-resistance (Weighted) and
 external-load rows keep Weight, mixed cards keep the load column aligned with a
 read-only Bodyweight/Assist cell, and curated machine/band-assisted catalogue
-entries classify as `assisted-bodyweight`. Assistance is measurable via
-canonical `assistKg` plus an optional band tier (Light/Medium/Heavy), shown as
-a read-only Assist cell and set-sheet input, preserved through routines and
-backup import, and never counted as added resistance, external volume or e1RM.
-New bodyweight/assisted completions clear hidden body-mass `w` values and
-freeze canonical v2 calculation snapshots; History list/detail/breakdown,
-recaps, Share, previous values and progression omit body mass and show
-assist/duration/distance honestly. Legacy completed rows and routine
-prescriptions are not rewritten. No schema migration, new dependency or server
-was added.
+entries classify as `assisted-bodyweight`. **Review correction:** band role is
+metadata-driven (`supportsAssistance` required), so Push-Up/Reverse Crunch/
+Plank bands resist and never expose Assisted; supported load modes filter set
+options and exercise defaults, plate math is hidden outside weighted barbell
+sets, and routines, previous values and calculation snapshots use the same
+model/preferences. Assistance is measurable via canonical `assistKg` plus an
+optional band tier (Light/Medium/Heavy), shown as a read-only Assist cell and
+set-sheet input, preserved through routines and backup import, and never
+counted as added resistance, external volume or e1RM; kg/lbs displays were
+verified. New bodyweight/assisted/banded completions clear hidden body-mass
+`w` values and freeze canonical v2 calculation snapshots; History
+list/detail/breakdown, recaps, Share, previous values and progression omit body
+mass and show assist/band/duration/distance honestly. Legacy completed rows
+and routine prescriptions are not rewritten. No schema migration, new
+dependency or server was added.
 
 **Evidence.** `npm run verify` passed typecheck, `0.15.0` version mirrors,
-build-id/precache checks, workflow/theme guards, **3,807 Node tests** and smoke.
-Focused `set-row` (Reverse Crunch, Plank, added-resistance Pull-Up,
-generic-assisted Dip, Band Assisted Dip, reload/recovery, History
-list/detail/breakdown), `ux-active-workout`, `lg2-keyboard`, `rest-rating`,
-`rest-timer` and `core-ergonomics` checks passed. Full local `npm run preflight`
-passed **73/73 required browser checks in 672.4 s** (concurrency 3, no
-retries). Before/after renders at 320/390/412, 200% text and Light/Studio dark
-were inspected, including the 200% assisted set-sheet reflow fix; see the
-[WLC-10 gallery](docs/screenshots/wlc-10-bodyweight/README.md). `git
-diff --check` passed. The
+build-id/precache checks, workflow/theme guards, **3,820 Node tests** and smoke.
+The expanded `set-row-browser-check` passed (Reverse Crunch, Plank,
+added-resistance Pull-Up, generic-assisted Dip, band-resisted Push-Up, Band
+Assisted Dip, metadata-filtered set options, kg/lbs assistance conversion,
+reload/recovery, History list/detail/breakdown). Full local `npm run preflight`
+passed **73/73 required browser checks in 762.9 s** (concurrency 3, one
+unrelated `recovery-performance` timeout retry passed); `set-row` took 167.3 s.
+Refreshed renders at 320/390, 200% text and Light/Studio dark were inspected,
+including the 200% set-sheet reflow fix; see the
+[WLC-10 gallery](docs/screenshots/wlc-10-bodyweight/README.md). The
 [WLC ledger](docs/design/workout-logging-calculation/README.md#wlc-10-bodyweight-entry--review-candidate-17-december-2026)
 and [roadmap §27](docs/IMPROVEMENT_ROADMAP.md#27-workout-logging-and-calculation-accuracy--mandatory-v100-milestone)
 record the requirement and delivery state. Exact-head CI is authoritative.

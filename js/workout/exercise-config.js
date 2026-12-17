@@ -9,7 +9,10 @@
 // name otherwise. Nothing is rewritten; absence means the old behaviour.
 // =============================================================================
 import { safeExternalHttpUrl } from '../util.js';
-import { isBodyweightExercise, resolvedLoadMode } from './load-mode.js';
+import { loadModelForExercise } from './load-mode.js';
+import {
+  defaultLoadModeForModel, supportedLoadModesForModel,
+} from '../exercises/load-model.js';
 import { defaultBasisForExercise, normalizeBasis } from './load-basis.js';
 import { exerciseConfigKey, getExercisePrefs, setExercisePref } from './exercise-prefs.js';
 
@@ -75,12 +78,10 @@ export function setExerciseRestOverride(state, name, seconds) {
 
 /** The load mode a NEW row of this exercise starts in. */
 export function preferredLoadMode(state, name) {
+  const model = loadModelForExercise(name, state);
   const pref = getExercisePrefs(state, name).loadMode;
-  if (pref === 'assisted' && !isBodyweightExercise(name)) return resolvedLoadMode({}, name);
-  if (pref === 'weighted' || pref === 'bodyweight' || pref === 'assisted' || pref === 'banded') {
-    return pref;
-  }
-  return resolvedLoadMode({}, name);
+  if (supportedLoadModesForModel(model).includes(pref)) return pref;
+  return defaultLoadModeForModel(model);
 }
 
 /** The weight meaning a NEW set of this exercise starts in. */

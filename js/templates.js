@@ -5,8 +5,7 @@
 import { icon } from './ui/icons.js';
 import { DAY_NAMES_FULL } from './constants.js';
 import { escapeHtml } from './util.js';
-import { isBodyweightExercise, loadModeShowsWeight, resolvedLoadMode } from './workout/load-mode.js';
-import { catalogueLoadModel } from './exercises/load-model.js';
+import { loadModelForExercise, isBodyweightExercise, loadModeShowsWeight, resolvedLoadMode } from './workout/load-mode.js';
 import {
   basisLabel, defaultBasisForExercise, isUnilateralExercise, normalizeBasis, perSideRepsLabel, supportsLoadBasis,
 } from './workout/load-basis.js';
@@ -41,8 +40,10 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   const typeClass  = type === 'W' ? 'type-warmup' : type === 'D' ? 'type-dropset' : type === 'F' ? 'type-amrap' : '';
 
   const convention = setConventionLabels(sData, weightUnit);
-  const bodyweightCapable = !convention && isBodyweightExercise(exerciseName);
-  const loadClass = convention ? sData.calc.loadClass : catalogueLoadModel(exerciseName).loadClass;
+  const rowState = options.state || null;
+  const model = loadModelForExercise(exerciseName, rowState);
+  const bodyweightCapable = !convention && isBodyweightExercise(exerciseName, rowState);
+  const loadClass = convention ? sData.calc.loadClass : model.loadClass;
   const basisCapable = !convention && supportsLoadBasis(exerciseName);
   // A legacy COMPLETED set has no basis and was counted once -> show Both.
   // A new/blank dumbbell row defaults to Each and is stamped on completion.
@@ -53,7 +54,7 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   const restLabel = sData.restSec == null
     ? 'Rest default'
     : restSeconds <= 0 ? 'Rest off' : `Rest ${Math.floor(restSeconds / 60)}:${String(restSeconds % 60).padStart(2, '0')}`;
-  const directMode = convention ? sData.calc.loadMode : resolvedLoadMode(sData, exerciseName);
+  const directMode = convention ? sData.calc.loadMode : resolvedLoadMode(sData, exerciseName, rowState);
   const loadState = sData.bw ? 'BW' : (sData.band || (directMode === 'assisted' ? 'assisted' : ''));
   const loadCls = loadState === '' ? 'weighted' : loadState === 'BW' ? 'bw' : loadState;
   const showsWeightField = loadModeShowsWeight(directMode, loadClass);
@@ -113,13 +114,14 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   // The PREVIOUS column and the comparison are display values too: comparing a
   // stored kilogram against a just-typed pound number would report a 2.2× win.
   const priorLoadMode = previousSetData
-    ? (previousSetData.calc?.loadMode || resolvedLoadMode(previousSetData, exerciseName))
+    ? (previousSetData.calc?.loadMode || resolvedLoadMode(previousSetData, exerciseName, rowState))
     : null;
   const priorLoadClass = previousSetData?.calc?.loadClass || loadClass;
   const priorShowsWeight = previousSetData ? loadModeShowsWeight(priorLoadMode, priorLoadClass) : false;
   const previousDisplay = previousSetData
     ? {
       ...previousSetData,
+      loadMode: priorLoadMode,
       w: priorShowsWeight ? displayWeightString(previousSetData.w, unit) : '',
       ...(previousSetData.assistKg != null && previousSetData.assistKg !== ''
         ? { assistKg: displayWeightString(previousSetData.assistKg, unit) } : {}),
@@ -184,7 +186,7 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
     ${prevCol}
     ${showsWeightField
       ? `<div class="set-entry set-entry--weight">
-      <input type="number" inputmode="decimal" class="input-weight-node" enterkeyhint="next" aria-label="${convention ? escapeHtml(`Weight in ${convention.weight}`) : (loadClass !== 'external-load' && directMode === 'weighted' ? 'Added load' : 'Effective load')} for set ${sIdx + 1}" placeholder="${escapeHtml(weightPlaceholder)}" data-ghost-default="${escapeHtml(ghostDefault)}" data-prescribed="${escapeHtml(prescribedPlaceholder)}" data-display-value="${escapeHtml(effectiveValue)}" value="${escapeHtml(effectiveValue)}">
+      <input type="number" inputmode="decimal" class="input-weight-node" enterkeyhint="next" aria-label="${convention ? escapeHtml(`Weight in ${convention.weight}`) : (directMode === 'banded' ? 'Band load' : (loadClass !== 'external-load' && directMode === 'weighted' ? 'Added load' : 'Weight'))} for set ${sIdx + 1}" placeholder="${escapeHtml(weightPlaceholder)}" data-ghost-default="${escapeHtml(ghostDefault)}" data-prescribed="${escapeHtml(prescribedPlaceholder)}" data-display-value="${escapeHtml(effectiveValue)}" value="${escapeHtml(effectiveValue)}">
     </div>`
       : keepWeightCell || showsAssistSummary
         ? `<div class="set-entry set-entry--weight set-entry--readonly"><span class="set-load-readonly"${showsAssistSummary ? ` aria-label="Assistance for set ${sIdx + 1}: ${escapeHtml(weightReadonlyLabel)}"` : ''}>${escapeHtml(weightReadonlyLabel)}</span></div>`

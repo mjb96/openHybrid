@@ -10802,11 +10802,18 @@ input[type="checkbox"].gym-check {
 }
 .set-per-side { display: block; color: var(--text-3); font-size: 0.68rem; font-weight: 700; line-height: 1.3; text-align: left; }
 .set-entry { min-width: 0; display: grid; gap: 3px; align-content: center; }
-.set-entry--readonly { justify-items: center; }
+/* Read-only load cells (Bodyweight / Assist) share the exact control line
+   height of editable inputs so mixed cards align row-for-row. */
+.set-entry--readonly {
+  justify-items: center;
+  align-content: center;
+  min-height: var(--touch-target);
+}
 .set-load-readonly {
-  color: var(--text-3);
-  font-size: 0.68rem;
-  font-weight: 700;
+  max-width: 100%;
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 750;
   line-height: 1.2;
   text-align: center;
   overflow-wrap: anywhere;
@@ -11809,7 +11816,7 @@ html[data-theme="light"] .bw-ms-trend .bw-site-dot { fill: #155e75; }
    than expanding inside the row. Every control is a 44px target and every
    segment states the CURRENT stored value.
    ========================================================================== */
-.set-sheet { max-height: 88vh; max-height: min(88vh, calc(var(--visible-viewport-height, 100dvh) - 24px)); overflow-y: auto; overflow-x: auto; overscroll-behavior: contain; }
+.set-sheet { max-height: 88vh; max-height: min(88vh, calc(var(--visible-viewport-height, 100dvh) - 24px)); overflow-y: auto; overflow-x: auto; overscroll-behavior: contain; container-type: inline-size; }
 .set-sheet-sub {
   margin: -4px 0 12px; color: var(--text-secondary);
   font-size: 0.72rem; font-weight: 650; line-height: 1.4;
@@ -11823,6 +11830,12 @@ html[data-theme="light"] .bw-ms-trend .bw-site-dot { fill: #155e75; }
 .set-sheet-seg--rest { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #setSheetBand button { font-size: 0.66rem; letter-spacing: -0.01em; }
 .set-sheet-seg--effort { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* When text is enlarged (or the sheet is very narrow), the 5-column effort
+   grid would force "Failure" to break mid-word. Reflow to 3 columns so every
+   label stays whole and every target keeps its 44px size. */
+@container (max-width: 16em) {
+  .set-sheet-seg--effort { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .set-sheet-assist-row { display: flex; align-items: center; gap: 8px; }
 .set-sheet-assist-input {
   flex: 1 1 auto; min-width: 0; min-height: var(--touch-target);
@@ -11862,6 +11875,8 @@ html[data-theme="light"] .bw-ms-trend .bw-site-dot { fill: #155e75; }
   color: var(--text-primary); font: inherit; font-size: 0.76rem; font-weight: 750;
   display: flex; align-items: center; justify-content: center; gap: 6px;
 }
+.set-sheet-btn[hidden],
+.set-sheet-seg button[hidden] { display: none; }
 .set-sheet-btn span { color: var(--color-green); font-weight: 900; }
 .set-sheet-remove {
   width: 100%; min-height: 48px; margin-top: 8px;

@@ -335,12 +335,67 @@ export function exerciseLoadModelForState(name, state) {
   return mergeLoadModel(catalogueLoadModel(name), getExercisePrefs(state, name).loadModel);
 }
 
+/**
+ * Which job a band does for a movement. Metadata decides: only exercises that
+ * explicitly support assistance treat a band as help. Bodyweight alone is not
+ * enough (a push-up or plank is not band-assisted just because it is bodyweight).
+ * @param {any} model
+ * @returns {'assist'|'resist'}
+ */
+export function bandRoleForModel(model) {
+  return model?.supportsAssistance === true ? 'assist' : 'resist';
+}
+
+/** Default load mode for a NEW row with no explicit athlete choice. */
+export function defaultLoadModeForModel(model) {
+  if (model?.loadClass === 'external-load') return 'weighted';
+  if (model?.loadClass === 'assisted-bodyweight' && model?.supportsAssistance === true) return 'assisted';
+  return 'bodyweight';
+}
+
+/**
+ * Load controls that are meaningful for this exercise metadata (+ athlete
+ * preferences). `'banded'` is the Band control; its stored mode resolves to
+ * `'assisted'` when the band assists or `'banded'` when the band resists.
+ * @param {any} model
+ * @returns {string[]}
+ */
+export function supportedLoadModesForModel(model) {
+  const external = model?.loadClass === 'external-load';
+  const bodyweight = !external;
+  const added = bodyweight && model?.optionalAddedResistance === true;
+  const assist = bodyweight && model?.supportsAssistance === true;
+  const modes = [];
+  if (external || added) modes.push('weighted');
+  if (bodyweight) modes.push('bodyweight');
+  if (assist) modes.push('assisted');
+  if (external || added || assist) modes.push('banded');
+  return modes;
+}
+
+/**
+ * Resolve the effective stored load mode for a set under one load model.
+ * Explicit stored modes are historical facts and win; otherwise metadata,
+ * legacy flags and the declared class decide. Mirrors load-mode.js without
+ * importing it (which would create a cycle).
+ * @param {any} set
+ * @param {any} model
+ */
+export function resolveLoadModeForModel(set, model) {
+  if (WORK_LOAD_MODES.includes(set?.loadMode)) return set.loadMode;
+  if (set?.band) return bandRoleForModel(model) === 'assist' ? 'assisted' : 'banded';
+  if (set?.bw) return 'bodyweight';
+  if (model?.loadClass !== 'external-load' && !Number.isFinite(Number.parseFloat(set?.w))) {
+    return defaultLoadModeForModel(model);
+  }
+  return 'weighted';
+}
+
 /** Resolve a new row from its declared model and effective load mode. */
 export function calculationSnapshotFor(set, exerciseName, state) {
   const model = mergeLoadModel(exerciseLoadModelForState(exerciseName, state), set?.loadModel);
   const { weightEntryDefault, repEntryDefault } = model;
-  const loadMode = WORK_LOAD_MODES.includes(set?.loadMode) ? set.loadMode
-    : model.loadClass === 'external-load' ? 'weighted' : 'bodyweight';
+  const loadMode = resolveLoadModeForModel(set, model);
   return {
     ...validLoadModelFields(model),
     version: SET_CALC_VERSION,

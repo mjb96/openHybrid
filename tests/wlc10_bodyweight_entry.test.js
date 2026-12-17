@@ -14,8 +14,10 @@ import {
   catalogueLoadModel, stampCompletedSet,
 } from '../js/exercises/load-model.js';
 import {
-  isBodyweightExercise, loadModeShowsWeight, resolvedLoadMode,
+  applyBandLoad, bandRole, isBodyweightExercise, loadModelForExercise, loadModeShowsWeight,
+  resolvedLoadMode, supportedLoadModes,
 } from '../js/workout/load-mode.js';
+import { preferredLoadMode } from '../js/workout/exercise-config.js';
 import {
   defaultSetModeForExercise, effectiveSetMode,
 } from '../js/workout/set-shape.js';
@@ -435,4 +437,217 @@ test('assisted routines keep measured assistance and identify the load mode with
   assert.equal(seeded.loadMode, 'assisted');
   assert.equal(seeded.assistKg, '20');
   assert.equal(setVolume(completed(seeded, 'Pull-Up')), 0);
+});
+
+test('band role and supported load modes are metadata-driven across bodyweight classes', () => {
+  assert.equal(bandRole('Pull-Up'), 'assist');
+  assert.equal(bandRole('Dip'), 'assist');
+  assert.equal(bandRole('Band Assisted Dip'), 'assist');
+  assert.equal(bandRole('Push-Up'), 'resist');
+  assert.equal(bandRole('Reverse Crunch'), 'resist');
+  assert.equal(bandRole('Plank'), 'resist');
+  assert.equal(bandRole('Bodyweight Squat'), 'resist');
+
+  assert.deepEqual(supportedLoadModes('Pull-Up'), ['weighted', 'bodyweight', 'assisted', 'banded']);
+  assert.deepEqual(supportedLoadModes('Push-Up'), ['weighted', 'bodyweight', 'banded']);
+  assert.deepEqual(supportedLoadModes('Reverse Crunch'), ['weighted', 'bodyweight', 'banded']);
+  assert.deepEqual(supportedLoadModes('Plank'), ['bodyweight']);
+  assert.deepEqual(supportedLoadModes('Band Assisted Dip'), ['bodyweight', 'assisted', 'banded']);
+  assert.deepEqual(supportedLoadModes('Bench Press'), ['weighted', 'banded']);
+
+  const bands = { L: 10, M: 20, H: 30 };
+  const push = applyBandLoad({ r: '10' }, 'M', {
+    exercise: 'Push-Up', bodyweight: 82, bandWeights: bands,
+  });
+  assert.deepEqual(push, { r: '10', loadMode: 'banded', band: 'M', w: '20' });
+  const pull = applyBandLoad({ r: '6' }, 'M', {
+    exercise: 'Pull-Up', bodyweight: 82, bandWeights: bands,
+  });
+  assert.equal(pull.loadMode, 'assisted');
+  assert.equal(pull.w, '62', 'body mass minus the band remains the assisted effective load');
+
+  // Stored athlete preferences cannot force an unsupported default.
+  const state = { settings: { exercisePrefs: {
+    'id:og_0872': { loadMode: 'assisted' },
+    'id:plank': { loadMode: 'weighted' },
+    'id:barbell_bench_press': { loadMode: 'bodyweight' },
+    'id:push_up': { loadModel: { supportsAssistance: true } },
+  } } };
+  assert.equal(preferredLoadMode(state, 'Reverse Crunch'), 'bodyweight');
+  assert.equal(preferredLoadMode(state, 'Plank'), 'bodyweight');
+  assert.equal(preferredLoadMode(state, 'Bench Press'), 'weighted');
+  assert.equal(loadModelForExercise('Push-Up', state).supportsAssistance, true);
+  assert.equal(bandRole('Push-Up', state), 'assist');
+});
+
+test('band-resisted bodyweight rows own a band-load field and no external tonnage', () => {
+  const name = 'Push-Up';
+  const html = buildSetRow({ loadMode: 'banded', band: 'M', w: '20' }, 0, name, null, 'kg', name, 82);
+  assert.match(html, /class="input-weight-node"/);
+  assert.match(html, /aria-label="Band load for set 1"/);
+  assert.doesNotMatch(html, /set-row--no-weight/);
+  assert.doesNotMatch(html, /set-entry--readonly/);
+  assert.doesNotMatch(html, /Assist/);
+  const lbs = buildSetRow({ loadMode: 'banded', band: 'M', w: '20' }, 0, name, null, 'lbs', name, 82);
+  assert.match(lbs, /value="44\.1"/);
+
+  const stored = completed({ w: '20', r: '10', mode: 'reps', loadMode: 'banded', band: 'M' }, name);
+  const calc = calculateSet(stored);
+  assert.equal(calc.model.loadClass, 'bodyweight-only');
+  assert.equal(calc.model.loadMode, 'banded');
+  assert.equal(calc.model.supportsAssistance, false);
+  assert.equal(calc.volumeKg, 0);
+  assert.equal(calc.externalVolumeKg, 0);
+  assert.equal(calc.bandVolumeKg, 200);
+  assert.equal(calc.e1rm.value, 0);
+  assert.equal(calc.workingSets, 1);
+  assert.equal(setVolume(stored), 0);
+  assert.equal(setSummary(stored), '20kg band × 10');
+  assert.equal(previousSetLabel(stored, 'kg').text, 'Last 20kg band × 10');
+});
+
+test('calculation snapshots resolve metadata band role, legacy flags and class defaults', () => {
+  const pushBand = completed({ w: '20', r: '10', loadMode: 'banded', band: 'M' }, 'Push-Up');
+  assert.equal(calculateSet(pushBand).model.loadMode, 'banded');
+  assert.equal(calculateSet(pushBand).model.loadClass, 'bodyweight-only');
+  assert.equal(calculateSet(pushBand).volumeKg, 0);
+  assert.equal(calculateSet(pushBand).bandVolumeKg, 200);
+
+  const legacyPushBand = completed({ w: '20', r: '10', band: 'M' }, 'Push-Up');
+  assert.equal(calculateSet(legacyPushBand).model.loadMode, 'banded');
+  assert.equal(calculateSet(legacyPushBand).volumeKg, 0);
+  assert.equal(calculateSet(legacyPushBand).bandVolumeKg, 200);
+
+  const legacyPullBand = completed({ w: '62', r: '6', band: 'M' }, 'Pull-Up');
+  assert.equal(calculateSet(legacyPullBand).model.loadMode, 'assisted');
+  assert.equal(calculateSet(legacyPullBand).model.loadClass, 'weighted-bodyweight');
+  assert.equal(calculateSet(legacyPullBand).volumeKg, 0);
+
+  const assistedDefault = completed({ w: '', r: '8' }, 'Assisted Pull-up');
+  assert.equal(calculateSet(assistedDefault).model.loadMode, 'assisted');
+  assert.equal(calculateSet(assistedDefault).model.loadClass, 'assisted-bodyweight');
+  assert.equal(calculateSet(assistedDefault).volumeKg, 0);
+
+  const legacyBwFlag = completed({ w: '', r: '8', bw: true }, 'Assisted Pull-up');
+  assert.equal(calculateSet(legacyBwFlag).model.loadMode, 'bodyweight');
+
+  const legacyBandDip = completed({ w: '', r: '8', band: 'M' }, 'Band Assisted Dip');
+  assert.equal(calculateSet(legacyBandDip).model.loadMode, 'assisted');
+  assert.equal(calculateSet(legacyBandDip).volumeKg, 0);
+
+  const added = completed({ w: '10', r: '5', loadMode: 'weighted' }, 'Push-Up');
+  const addedCalc = calculateSet(added);
+  assert.equal(addedCalc.model.loadMode, 'weighted');
+  assert.equal(addedCalc.model.optionalAddedResistance, true);
+  assert.equal(addedCalc.externalLoadKgPerRep, 10);
+  assert.equal(addedCalc.volumeKg, 50);
+  assert.equal(addedCalc.e1rm.value, 0);
+});
+
+test('routines preserve band-resisted and band-assisted load identity distinctly', () => {
+  const state = { ...settings(), activeProgramId: 'x', activeActivationId: 'a' };
+  const push = completed({ w: '20', r: '10', loadMode: 'banded', band: 'M' }, 'Push-Up');
+  const pPush = prescriptionForSets(state, 'Push-Up', [push]);
+  assert.equal(pPush.loadMode, 'banded');
+  assert.equal(pPush.band, 'M');
+  assert.equal(pPush.weight, 20);
+  assert.equal(pPush.assistKg, undefined);
+  const seededPush = routineSourceWeek({
+    days: { mon: { lifts: ['Push-Up'] } },
+    prescriptions: { mon: { 'Push-Up': pPush } },
+  }).sourceWeek.lifts.mon['Push-Up'][0];
+  assert.equal(seededPush.loadMode, 'banded');
+  assert.equal(seededPush.band, 'M');
+  assert.equal(seededPush.w, '20');
+  assert.equal(seededPush.assistKg, undefined);
+  assert.match(buildSetRow(seededPush, 0, 'Push-Up', null, 'kg', 'Push-Up', 82), /aria-label="Band load for set 1"/);
+
+  // Legacy band flag on a non-assist movement resolves to resistance, never help.
+  const legacyPush = completed({ w: '20', r: '10', band: 'M' }, 'Push-Up');
+  const pLegacy = prescriptionForSets(state, 'Push-Up', [legacyPush]);
+  assert.equal(pLegacy.loadMode, undefined);
+  assert.equal(pLegacy.band, 'M');
+  assert.equal(pLegacy.weight, 20);
+  assert.equal(pLegacy.assistKg, undefined);
+
+  const assisted = completed({ w: '', r: '6', loadMode: 'assisted', band: 'M', assistKg: '20' }, 'Pull-Up');
+  const pAssist = prescriptionForSets(state, 'Pull-Up', [assisted]);
+  assert.equal(pAssist.loadMode, 'assisted');
+  assert.equal(pAssist.band, 'M');
+  assert.equal(pAssist.weight, null);
+  assert.equal(pAssist.assistKg, 20);
+  const seededAssist = routineSourceWeek({
+    days: { mon: { lifts: ['Pull-Up'] } },
+    prescriptions: { mon: { 'Pull-Up': pAssist } },
+  }).sourceWeek.lifts.mon['Pull-Up'][0];
+  assert.equal(seededAssist.loadMode, 'assisted');
+  assert.equal(seededAssist.band, 'M');
+  assert.equal(seededAssist.assistKg, '20');
+  assert.match(buildSetRow(seededAssist, 0, 'Pull-Up', null, 'kg', 'Pull-Up', 82), /Assist 20kg/);
+});
+
+test('previous values copy banded loads and tiers only when metadata modes match', () => {
+  const state = settings();
+  const bandedPrior = completed({ w: '20', r: '10', loadMode: 'banded', band: 'M' }, 'Push-Up');
+  const fill = previousValueFill(
+    { w: '', r: '', c: false, loadMode: 'banded' },
+    bandedPrior,
+    { mode: 'reps', loadMode: 'banded', exerciseName: 'Push-Up', state },
+  );
+  assert.equal(fill.changed, true);
+  assert.deepEqual(fill.changes, { w: '20', band: 'M', r: '10' });
+
+  const wrongTier = previousValueFill(
+    { w: '', r: '', c: false, loadMode: 'banded', band: 'L' },
+    bandedPrior,
+    { mode: 'reps', loadMode: 'banded', exerciseName: 'Push-Up', state },
+  );
+  assert.equal(wrongTier.changes.w, undefined);
+  assert.equal(wrongTier.changes.band, undefined);
+  assert.equal(wrongTier.changes.r, '10');
+
+  const assistedPrior = completed(
+    { w: '', r: '6', loadMode: 'assisted', band: 'M', assistKg: '20' }, 'Pull-Up',
+  );
+  const assistFill = previousValueFill(
+    { w: '', r: '', c: false, loadMode: 'assisted' },
+    assistedPrior,
+    { mode: 'reps', loadMode: 'assisted', exerciseName: 'Pull-Up', state },
+  );
+  assert.equal(assistFill.changed, true);
+  assert.deepEqual(assistFill.changes, { assistKg: '20', band: 'M', r: '6' });
+
+  // An explicit Assisted load on a Push-Up is unsupported by metadata: the
+  // value can copy, but its assistance/load is treated as ambiguous.
+  const badPrior = { w: '', r: '9', c: true, loadMode: 'assisted', assistKg: '10' };
+  const badFill = previousValueFill(
+    { w: '', r: '', c: false, loadMode: 'bodyweight' },
+    badPrior,
+    { mode: 'reps', loadMode: 'bodyweight', exerciseName: 'Push-Up', state },
+  );
+  assert.equal(badFill.changed, true);
+  assert.equal(badFill.changes.r, '9');
+  assert.equal(badFill.changes.assistKg, undefined);
+});
+
+test('assistance and band displays convert between kg and lbs', () => {
+  const assisted = completed({ w: '', r: '6', loadMode: 'assisted', assistKg: '20' }, 'Pull-Up');
+  assert.match(buildSetRow(assisted, 0, 'Pull-Up', null, 'lbs', 'Pull-Up', 82), /Assist 44\.1lbs/);
+
+  const preview = buildSetRow(
+    { loadMode: 'assisted' }, 0, 'Pull-Up', null, 'lbs', 'Pull-Up', 82,
+    null, null, assisted,
+  );
+  assert.match(preview, /title="Last time: Assist 44\.1lbs × 6"/);
+
+  const pushBand = completed({ w: '20', r: '10', loadMode: 'banded', band: 'M' }, 'Push-Up');
+  const lbsState = { ...settings(), settings: { weightUnit: 'lbs', distanceUnit: 'mi' } };
+  const share = buildShareStudioModel(buildSessionRecap({
+    ...lbsState,
+    activeProgramId: 'x',
+    weeks: { '1': { dates: { mon: '2026-12-17' }, lifts: { mon: { 'Pull-Up': [assisted], 'Push-Up': [pushBand] } }, runs: {} } },
+  }, '1', 'mon'), {}, { title: 'Units' });
+  assert.equal(formatShareSet(assisted, 'lbs', 'mi', 'Pull-Up'), 'Assist 44.1 lb × 6');
+  assert.equal(formatShareSet(pushBand, 'lbs', 'mi', 'Push-Up'), '44.1 lb band × 10');
+  assert.ok(share.lifts.some((lift) => lift.name === 'Push-Up' && lift.sets.some((set) => /44\.1 lb band × 10/.test(set.detail))));
 });

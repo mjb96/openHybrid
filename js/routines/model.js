@@ -110,13 +110,14 @@ function shapeValue(working, anchor, field) {
  * @param {any} prescription
  * @param {any} anchor
  * @param {string} name
+ * @param {any} [state]
  * @returns {any}
  */
-function applyLoadIdentity(prescription, anchor, name) {
+function applyLoadIdentity(prescription, anchor, name, state = null) {
   // Legacy sets with no explicit mode/flag keep their exact legacy prescription;
   // metadata classification must not stamp new fields onto an old record.
   if (!anchor?.loadMode && !anchor?.bw && !anchor?.band && !anchor?.calcVersion) return prescription;
-  const loadMode = resolvedLoadMode(anchor, name);
+  const loadMode = resolvedLoadMode(anchor, name, state);
   const band = anchor?.band ? String(anchor.band) : null;
   if (loadMode === 'bodyweight') {
     prescription.bw = true;
@@ -176,7 +177,7 @@ export function prescriptionForSets(state, name, sets) {
     prescription.mode = SET_MODE.DISTANCE;
     prescription.dist = shapeValue(working, anchor, 'dist');
   }
-  applyLoadIdentity(prescription, anchor, name);
+  applyLoadIdentity(prescription, anchor, name, state);
 
   // A dumbbell legacy set carries no `basis`, which means the entered number was
   // the PAIR (Both). Stamping `total` keeps it Both when the routine seeds a new

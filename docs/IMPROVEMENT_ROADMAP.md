@@ -3062,29 +3062,37 @@ recorded. **No shipped source, schema, version or production asset was changed.*
 ### WLC-10 bodyweight entry — review candidate
 
 Branch `opencode/wlc-10-bodyweight-clean` from merged `main` `53f6d2c2`
-targets `0.15.0` above Share Studio `0.14.0` (internal build `b5c7b0989deda`),
+targets `0.15.0` above Share Studio `0.14.0` (internal build `bfbde9b2d0861`),
 published as draft [#535](https://github.com/mjb96/openHybrid/pull/535).
 Reverse Crunch accepts reps alone and Plank duration
 alone with no Weight field, weight validation or `0 kg` requirement. Metadata
 load classification chooses bodyweight/assisted/added-resistance/external field
 plans; added resistance keeps Weight, mixed cards keep aligned read-only
 Bodyweight/Assist cells, and curated machine/band-assisted catalogue entries
-classify as `assisted-bodyweight`. Assistance is measurable (`assistKg` plus
-optional band tier Light/Medium/Heavy), preserved in routines/backup import,
-and never counts as added resistance, external volume or e1RM. New
-bodyweight/assisted completions clear hidden body-mass `w` and freeze canonical
-v2 snapshots; History list/detail/breakdown, recaps, Share, previous values and
-progression omit body mass and show assist/duration/distance honestly. Legacy
-completed rows and routine prescriptions are not rewritten. No schema
-migration, new dependency or server was added.
+classify as `assisted-bodyweight`. **Review correction:** band role and
+supported load modes are metadata-driven across set options, exercise
+defaults, routines, previous values and snapshots; a band on a non-assist
+bodyweight movement (Push-Up, Reverse Crunch, Plank) is resistance, never
+assistance, while assisted-capable movements keep measurable `assistKg` plus
+Light/Medium/Heavy band tiers. Set options hide unsupported modes and the
+plate calculator is limited to weighted barbell sets. Assistance and band
+displays are verified in kg and lbs. Assistance never counts as added
+resistance, external volume or e1RM. New bodyweight/assisted/banded completions
+clear hidden body-mass `w` and freeze canonical v2 snapshots; History
+list/detail/breakdown, recaps, Share, previous values and progression omit body
+mass and show assist/band/duration/distance honestly. Legacy completed rows
+and routine prescriptions are not rewritten. No schema migration, new
+dependency or server was added.
 
-`npm run verify` passed static gates and **3,807 Node tests**; full local
-`npm run preflight` passed all **73 required browser checks in 672.4 s**
-(concurrency 3, no retries). Before/after renders at 320/390/412, 200% text and
-Light/Studio dark were inspected, including the 200% assisted set-sheet reflow
-fix; see the [WLC-10 gallery](screenshots/wlc-10-bodyweight/README.md).
-Physical Android keyboard and device checks are **NOT RUN**. Merge requires
-explicit owner approval of the exact head. [WLC ledger](design/workout-logging-calculation/README.md#wlc-10-bodyweight-entry--review-candidate-17-december-2026).
+`npm run verify` passed static gates and **3,820 Node tests**; full local
+`npm run preflight` passed all **73 required browser checks in 762.9 s**
+(concurrency 3, one unrelated `recovery-performance` timeout retry passed),
+including the expanded `set-row` check with metadata filtering and kg/lbs
+assistance flows. Refreshed captures at 320/390, 200% text and Light/Studio
+dark were inspected, including the 200% set-sheet reflow fix; see the
+[WLC-10 gallery](screenshots/wlc-10-bodyweight/README.md). Physical Android
+keyboard and device checks are **NOT RUN**. Merge requires explicit owner
+approval of the exact head. [WLC ledger](design/workout-logging-calculation/README.md#wlc-10-bodyweight-entry--review-candidate-17-december-2026).
 
 ### C4 Rate a set during rest — review candidate
 
@@ -3140,8 +3148,8 @@ retry passed. [Design](design/share-studio.md) ·
 ## 23. Session log
 
 - **2026-12-17 — WLC-10 bodyweight entry review candidate (`0.15.0`, draft [#535](https://github.com/mjb96/openHybrid/pull/535)).**
-  - On `opencode/wlc-10-bodyweight-clean` from `main` `53f6d2c2`, Reverse Crunch and Plank accept reps/time without Weight or a weight error; metadata drives bodyweight/assisted/added-resistance/external rows, curated machine/band-assisted entries expose measurable `assistKg` plus Light/Medium/Heavy band tiers, mixed cards keep aligned read-only Bodyweight/Assist cells, and new bodyweight/assisted completions clear body-mass `w`, freeze v2 snapshots and count only actual external load in volume. History/recap/Share/previous formatting omits body mass, `0 kg` and `0 total reps`; legacy records and routines are unchanged.
-  - `npm run verify` passed 3,807 Node tests and static gates; `npm run preflight` passed all 73 required browser checks in 672.4 s (concurrency 3, no retries). Inspected before/after 320/390/412, 200% text, Light/Studio dark rows, assisted sheets and mixed-card geometry; the 200% set-sheet reflow fix was verified. Physical Android remains **NOT RUN**. Draft [#535](https://github.com/mjb96/openHybrid/pull/535) published; exact-head CI is authoritative and merge requires owner approval. [Candidate](#wlc-10-bodyweight-entry--review-candidate) · [WLC ledger](design/workout-logging-calculation/README.md#wlc-10-bodyweight-entry--review-candidate-17-december-2026) · [Gallery](screenshots/wlc-10-bodyweight/README.md).
+  - On `opencode/wlc-10-bodyweight-clean` from `main` `53f6d2c2`, Reverse Crunch and Plank accept reps/time without Weight or a weight error; metadata drives bodyweight/assisted/added-resistance/external rows, band role and supported modes, curated machine/band-assisted entries expose measurable `assistKg` plus Light/Medium/Heavy band tiers, mixed cards keep aligned read-only Bodyweight/Assist cells, and new bodyweight/assisted/banded completions clear body-mass `w`, freeze v2 snapshots and count only actual external load in volume. History/recap/Share/previous formatting omits body mass, `0 kg` and `0 total reps`; legacy records and routines are unchanged.
+  - Review correction: band role and supported load modes are metadata-driven; Push-Up/Reverse Crunch/Plank bands resist rather than assist; set options hide impossible modes and plate math; routines/previous values/snapshots use the same rules; kg/lbs assistance displays verified. `npm run verify` passed 3,820 Node tests and static gates; `npm run preflight` passed all 73 required browser checks in 762.9 s (one unrelated timeout retry passed), including the expanded `set-row` check in 167.3 s. Physical Android remains **NOT RUN**. Draft [#535](https://github.com/mjb96/openHybrid/pull/535) updated; exact-head CI is authoritative and merge requires owner approval. [Candidate](#wlc-10-bodyweight-entry--review-candidate) · [WLC ledger](design/workout-logging-calculation/README.md#wlc-10-bodyweight-entry--review-candidate-17-december-2026) · [Gallery](screenshots/wlc-10-bodyweight/README.md).
 
 - **2026-12-17 — Share Studio prepared as a review candidate (`0.14.0`).**
   - Built on the verified C4 head `c5707d99` with schema v20. The same stored image is used before and after reopening. Verified persisted crop controls and inspected updated synthetic PNG and UI captures. Gradle `testDebugUnitTest lintDebug assembleDebug` passed. Physical Android acceptance remains outstanding.

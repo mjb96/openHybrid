@@ -216,7 +216,7 @@ export function previousSetLabel(previousSet, unit = 'kg') {
   if (!value && !hasWeight && !hasAssist) return null;
 
   const weightPart = hasAssist ? `Assist ${trimNumber(assist)}${unit}`
-    : hasWeight ? `${trimNumber(weight)}${unit}` : '';
+    : hasWeight ? `${trimNumber(weight)}${unit}${loadMode === 'banded' ? ' band' : ''}` : '';
   const base = weightPart && value ? `${weightPart} × ${value}`
     : weightPart ? weightPart : value;
   const text = weightPart || mode !== SET_MODE.REPS
@@ -285,6 +285,7 @@ export function previousSetCompact(previousSet, unit = 'kg') {
   const mode = setModeOf(previousSet);
   const loadMode = previousSet.calc?.loadMode || previousSet.loadMode;
   const bodyweightLoad = previousSet.bw === true || loadMode === 'bodyweight' || loadMode === 'assisted';
+
   const weight = Number(String(previousSet.w ?? '').trim());
   const hasWeight = !bodyweightLoad && Number.isFinite(weight) && weight > 0;
 

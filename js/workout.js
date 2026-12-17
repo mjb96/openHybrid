@@ -62,8 +62,11 @@ import { projectScore, projectionLine } from './brain/hybrid-score/project.js';
 import { hasRunData, newRunSessionId, upsertRunSession } from './state/run-sessions.js';
 import { completionPresentation, evaluateSessionCompletion } from './workout/completion-policy.js';
 import { rescheduledWorkoutContext } from './workout/program-session-picker.js';
-import { applyBandLoad, applyLoadMode, bandRole, loadModeShowsWeight, resolvedLoadMode } from './workout/load-mode.js';
-import { exerciseLoadModelForState, stampCompletedSet } from './exercises/load-model.js';
+import {
+  applyBandLoad, applyLoadMode, bandRole, effectiveBandWeights, loadModeShowsWeight,
+  loadModelForExercise, resolvedLoadMode,
+} from './workout/load-mode.js';
+import { stampCompletedSet } from './exercises/load-model.js';
 import { compareWithPrevious, ghostForRow, validateSetEntry, primarySetEntryMessage } from './workout/set-entry.js';
 import { previousValueFill } from './workout/previous-values.js';
 import { deleteDayWorkoutData, hasDayWorkoutDraft, snapshotDayWorkoutData, restoreDayWorkoutData } from './workout/delete-day.js';
@@ -212,24 +215,20 @@ function _announceSetPR(liftName, kind, appState, weekKey, day) {
 document.addEventListener('session:finished', _resetPRAnnouncements);
 
 function _historySetText(set, exerciseName, weightUnit) {
-  const display = { ...set, w: displayWeight({ settings: { weightUnit } }, set?.w) };
+  const display = {
+    ...set,
+    loadMode: set?.calc?.loadMode || set?.loadMode || resolvedLoadMode(set, exerciseName),
+    w: displayWeight({ settings: { weightUnit } }, set?.w),
+  };
   if (set?.assistKg != null && set.assistKg !== '') {
     display.assistKg = displayWeight({ settings: { weightUnit } }, set.assistKg);
   }
   return setSummary(display, weightUnit);
 }
 
-const DEFAULT_BANDS = Object.freeze({ L: 10, M: 20, H: 30 });
-function _bandWeightKg(state, band) {
-  const configured = Number(state?.settings?.bandWeights?.[band]);
-  if (Number.isFinite(configured) && configured > 0) return configured;
-  const fallback = Number(DEFAULT_BANDS[band]);
-  return Number.isFinite(fallback) && fallback > 0 ? fallback : 0;
-}
-
 function _setShowsWeightField(set, exerciseName, state) {
-  const mode = set?.calc?.loadMode || resolvedLoadMode(set, exerciseName);
-  const loadClass = set?.calc?.loadClass || exerciseLoadModelForState(exerciseName, state).loadClass;
+  const mode = set?.calc?.loadMode || resolvedLoadMode(set, exerciseName, state);
+  const loadClass = set?.calc?.loadClass || loadModelForExercise(exerciseName, state).loadClass;
   return loadModeShowsWeight(mode, loadClass);
 }
 
@@ -467,7 +466,7 @@ function _previousSessionPanel(appState, performance, exerciseName, weightUnit, 
   const sets = performance.workingSets || [];
   const volume = Math.round(fromCanonicalWeight(sets.reduce((sum, set) => sum + setVolume(set), 0), weightUnit) || 0);
   const shapes = new Set(sets.map((set) => setModeOf(set)));
-  const setModes = sets.map((set) => set?.calc?.loadMode || resolvedLoadMode(set, exerciseName));
+  const setModes = sets.map((set) => set?.calc?.loadMode || resolvedLoadMode(set, exerciseName, appState));
   const allWeighted = setModes.length > 0 && setModes.every((mode) => mode === 'weighted');
   const allAssisted = setModes.length > 0 && setModes.every((mode) => mode === 'assisted');
   const comparableLoad = (isE1rmExercise(exerciseName, sets[0]) || allWeighted) && performance.weight > 0;
@@ -628,7 +627,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
   const targetLabel = blueprintLabel;
   if (isCompleted) {
     const wu = appState.settings?.weightUnit || 'kg';
-    blueprintLabel = _achievedSummaryFromSets(setsArr, wu, displayLiftName) || blueprintLabel;
+    blueprintLabel = _achievedSummaryFromSets(setsArr, wu, displayLiftName, appState) || blueprintLabel;
   }
 
   // Weights are stored in the user's configured unit — label them with it, not a
@@ -706,20 +705,23 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
 
   const prefLoadForCard = preferredLoadMode(appState, displayLiftName);
   const blankPrefLoad = prefLoadForCard === 'banded'
-    ? (bandRole(displayLiftName) === 'assist' ? 'assisted' : 'banded')
+    ? (bandRole(displayLiftName, appState) === 'assist' ? 'assisted' : 'banded')
     : prefLoadForCard;
-  const cardLoadClass = exerciseLoadModelForState(displayLiftName, appState).loadClass;
+  const cardLoadClass = loadModelForExercise(displayLiftName, appState).loadClass;
   const rowModesForColumn = setsArr.map((sData) => {
     const blank = !sData.c && !String(sData.w ?? '').trim() && !sData.bw && !sData.band
       && !sData.loadMode && !sData.basis && !sData.sec && !sData.dist;
-    const mode = sData?.calc?.loadMode || (blank ? blankPrefLoad : resolvedLoadMode(sData, displayLiftName));
+    const mode = sData?.calc?.loadMode || (blank ? blankPrefLoad : resolvedLoadMode(sData, displayLiftName, appState));
     return { mode, loadClass: sData?.calc?.loadClass || cardLoadClass };
   });
+  const hasWeightedColumn = rowModesForColumn.some(({ mode }) => mode === 'weighted');
+  const hasBandedColumn = rowModesForColumn.some(({ mode }) => mode === 'banded');
   const hasWeightColumn = rowModesForColumn.some(({ mode, loadClass }) => loadModeShowsWeight(mode, loadClass));
   const hasAssistColumn = rowModesForColumn.some(({ mode }) => mode === 'assisted');
   const showWeightColumn = hasWeightColumn || hasAssistColumn;
-  const loadColumnLabel = hasWeightColumn && hasAssistColumn ? 'Load'
-    : hasAssistColumn ? 'Assist' : 'Weight';
+  const loadColumnLabel = hasAssistColumn
+    ? (hasWeightedColumn || hasBandedColumn ? 'Load' : 'Assist')
+    : hasBandedColumn && !hasWeightedColumn ? 'Band' : 'Weight';
   let priorWorkingIndex = 0;
   let jtWorkingIndex = 0;
   let mrsOrdinal = 0;
@@ -758,7 +760,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       type: sData.type || '',
       role: roleTag?.role || sData.role || '',
       mode: setModeOf(sData),
-      loadMode: resolvedLoadMode(sData, displayLiftName),
+      loadMode: resolvedLoadMode(sData, displayLiftName, appState),
       failure: sData.failure === true,
       completed: sData.c === true,
     }).weight ? suggestedGhost : null;
@@ -773,14 +775,16 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       displaySet = { ...sData };
       const prefLoad = prefLoadForCard;
       if (prefLoad === 'banded') {
+        const bands = effectiveBandWeights(appState);
         displaySet = applyBandLoad(displaySet, 'M', {
           exercise: displayLiftName,
           bodyweight: _currentBodyweight(appState),
-          bandWeights: appState.settings?.bandWeights,
+          bandWeights: bands,
+          state: appState,
         });
-        if (resolvedLoadMode(displaySet, displayLiftName) === 'assisted') {
+        if (resolvedLoadMode(displaySet, displayLiftName, appState) === 'assisted') {
           const band = displaySet.band || 'M';
-          const weight = _bandWeightKg(appState, band);
+          const weight = bands[band];
           displaySet.loadMode = 'assisted';
           displaySet.w = '';
           if (weight > 0) displaySet.assistKg = String(weight);
@@ -793,9 +797,9 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       } else {
         displaySet = applyLoadMode(displaySet, prefLoad, {
           bodyweight: _currentBodyweight(appState),
-          bandWeights: appState.settings?.bandWeights,
+          bandWeights: effectiveBandWeights(appState),
         });
-        if (resolvedLoadMode(displaySet, displayLiftName) === 'bodyweight') displaySet.w = '';
+        if (resolvedLoadMode(displaySet, displayLiftName, appState) === 'bodyweight') displaySet.w = '';
       }
       displaySet.basis = preferredLoadBasis(appState, displayLiftName);
     }
@@ -804,7 +808,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       _currentBodyweight(appState), target.reps, repGoalFromTarget(target.reps), previousSet, roleTag,
       effectiveSetMode(displaySet, displayLiftName, appState),
       suggestedGhost,
-      { keepWeightCell: showWeightColumn },
+      { keepWeightCell: showWeightColumn, state: appState },
     );
   }).join('');
 
@@ -1692,29 +1696,45 @@ export function executeOneTapQuickLog(labelNode, liftName, sIdx, options = {}) {
   // pretending a generic assisted row uses a band.
   const rowBand = parentRow.dataset?.band || '';
   const rowAssistDefault = parentRow.dataset?.assistDefault || '';
-  const exModel = exerciseLoadModelForState(liftName, appState);
+  const exModel = loadModelForExercise(liftName, appState);
+  const bands = effectiveBandWeights(appState);
+  const displayedWeight = String(parentRow.querySelector('.input-weight-node')?.getAttribute('data-display-value') ?? '').trim();
+  const untouchedBandPrefill = loadMode === 'banded' && !!rowBand && !!targetW
+    && String(targetW).trim() === displayedWeight;
+  let appliedBandDefault = false;
   if (loadMode === 'bodyweight' && !_prev.loadMode && !_prev.bw && !_prev.band) {
     _prev = { ..._prev, loadMode: 'bodyweight', bw: true, w: '' };
   } else if (loadMode === 'assisted' && !_prev.loadMode) {
     _prev = { ..._prev, loadMode: 'assisted', w: '' };
     if (rowBand) _prev.band = rowBand;
     if (!_prev.assistKg && rowAssistDefault) _prev.assistKg = rowAssistDefault;
-  } else if (loadMode === 'banded' && !_prev.loadMode && !_prev.bw && !_prev.band) {
+  } else if (loadMode === 'banded' && !_prev.loadMode && !_prev.bw && !_prev.band
+    && String(_prev.w ?? '').trim() === '') {
     _prev = applyBandLoad(_prev, rowBand || 'M', {
       exercise: liftName,
       bodyweight: _currentBodyweight(appState),
-      bandWeights: appState.settings?.bandWeights,
+      bandWeights: bands,
+      state: appState,
     });
+    appliedBandDefault = true;
   }
   if (loadMode === 'weighted' && exModel.loadClass !== 'external-load') {
     _prev.loadMode = 'weighted';
   }
-  const quickSet = { ..._prev, w: wInput ? storedWeightFromInput(appState, targetW) : '', c: true, mode: setShape };
+  const quickSet = {
+    ..._prev,
+    w: wInput
+      ? (appliedBandDefault && untouchedBandPrefill ? String(_prev.w ?? '') : storedWeightFromInput(appState, targetW))
+      : '',
+    c: true,
+    mode: setShape,
+  };
   if (loadMode === 'bodyweight' || loadMode === 'assisted') quickSet.w = '';
   if (setShape === SET_MODE.TIME) quickSet.sec = parseDuration(targetV) || 0;
   else if (setShape === SET_MODE.DISTANCE) quickSet.dist = parseFloat(targetV) || 0;
   else quickSet.r = targetV;
-  const nonExternalMode = quickSet.loadMode === 'bodyweight' || quickSet.loadMode === 'assisted';
+  const nonExternalMode = quickSet.loadMode === 'bodyweight'
+    || quickSet.loadMode === 'assisted' || quickSet.loadMode === 'banded';
   if (exModel.loadClass !== 'external-load' || quickSet.loadModel || nonExternalMode) {
     Object.assign(quickSet, stampCompletedSet(quickSet, liftName, appState));
   }
@@ -1928,9 +1948,10 @@ export async function usePreviousValues(liftName) {
     const valueInput = _setValueInput(row);
     const fillOptions = {
       mode: row.getAttribute('data-set-mode') || SET_MODE.REPS,
-      loadMode: row.getAttribute('data-load-mode') || resolvedLoadMode(set, liftName),
+      loadMode: row.getAttribute('data-load-mode') || resolvedLoadMode(set, liftName, appState),
       basis: row.getAttribute('data-load-basis') || undefined,
       exerciseName: liftName,
+      state: appState,
     };
     const fill = previousValueFill(set, prior, fillOptions);
     if (!fill.changed) {
@@ -1943,12 +1964,20 @@ export async function usePreviousValues(liftName) {
       set.w = fill.changes.w;
       if (weightInput) weightInput.value = displayWeight(appState, fill.changes.w);
     }
+    if (fill.changes.band != null) {
+      set.band = fill.changes.band;
+      row.dataset.band = fill.changes.band;
+    }
     if (fill.changes.assistKg != null) {
       set.assistKg = fill.changes.assistKg;
+      row.dataset.assistDefault = fill.changes.assistKg;
       const assistLabel = row.querySelector('.set-entry--readonly .set-load-readonly');
       if (assistLabel) {
         assistLabel.textContent = `Assist ${displayWeight(appState, fill.changes.assistKg)}${weightUnitLabel(appState)}`;
       }
+    } else if (fill.changes.band != null && fillOptions.loadMode === 'assisted') {
+      const assistLabel = row.querySelector('.set-entry--readonly .set-load-readonly');
+      if (assistLabel && !set.assistKg) assistLabel.textContent = `Assist · ${fill.changes.band}`;
     }
     if (fill.changes.r != null) {
       set.r = fill.changes.r;
@@ -2154,7 +2183,7 @@ export function commitWorkoutUIState() {
   if (targetCardContainer) {
     targetCardContainer.querySelectorAll('.cockpit-exercise').forEach(exCard => {
       const liftName = exCard.getAttribute('data-liftname');
-      const exModel = exerciseLoadModelForState(liftName, appState);
+      const exModel = loadModelForExercise(liftName, appState);
       exCard.querySelectorAll('.cockpit-set-row').forEach((row, idx) => {
         if (appState.weeks[wk].lifts[selectedDay]?.[liftName]?.[idx]) {
           const wIn = row.querySelector('.input-weight-node');
@@ -2164,6 +2193,9 @@ export function commitWorkoutUIState() {
           
           const storedSet = appState.weeks[wk].lifts[selectedDay][liftName][idx];
           const wasCompleted = isCompletedSet(storedSet);
+          const rowLoadMode = row.getAttribute('data-load-mode');
+          const rowBand = row.dataset?.band || '';
+          const rowAssistDefault = row.dataset?.assistDefault || '';
           // Do not persist the bodyweight/assisted DISPLAY prefill on a blank,
           // unticked row. It is the athlete's mass shown as a convenience, not
           // an entered load, and writing it made opening a workout look like a
@@ -2184,6 +2216,13 @@ export function commitWorkoutUIState() {
             if (shouldCommitEnteredWeight({ entered: wIn.value, displayed, hasStoredWeight })) {
               storedSet.w = storedWeightFromInput(appState, wIn.value);
             }
+          }
+          // A blank Band-default row shows the configured band weight in the
+          // display unit. Keep its canonical stored value instead of round-tripping
+          // the rounded display number back through pounds.
+          if (hasDraft && rowLoadMode === 'banded' && rowBand && !hasStoredWeight
+            && enteredWeight !== '' && enteredWeight === String(displayed ?? '').trim()) {
+            storedSet.w = String(effectiveBandWeights(appState)[rowBand] ?? '');
           }
           const hadStoredValue = storedSet.sec != null || storedSet.dist != null || String(storedSet.r ?? '').trim() !== '';
           if (valueIn && (isTicked || hasValue || hadStoredValue)) {
@@ -2209,9 +2248,6 @@ export function commitWorkoutUIState() {
           // Stamp a non-weighted default only once real work exists. The row's
           // effective load already reflects it; this keeps the set's stored
           // meaning explicit instead of re-inferring it on every reader.
-          const rowLoadMode = row.getAttribute('data-load-mode');
-          const rowBand = row.dataset?.band || '';
-          const rowAssistDefault = row.dataset?.assistDefault || '';
           if (rowLoadMode && rowLoadMode !== 'weighted' && !storedSet.loadMode
             && !storedSet.bw && !storedSet.band && hasDraft) {
             storedSet.loadMode = rowLoadMode;
@@ -2234,9 +2270,10 @@ export function commitWorkoutUIState() {
             storedSet.w = '';
           }
           // Freeze the canonical snapshot for a newly completed bodyweight-class
-          // set (including added resistance and assisted modes), never rewriting
-          // historical completed records that merely happen to be on screen.
-          const nonExternalMode = storedSet.loadMode === 'bodyweight' || storedSet.loadMode === 'assisted';
+          // set (including added resistance, band-resisted and assisted modes),
+          // never rewriting historical completed records that happen to be on screen.
+          const nonExternalMode = storedSet.loadMode === 'bodyweight'
+            || storedSet.loadMode === 'assisted' || storedSet.loadMode === 'banded';
           if (!wasCompleted && isCompletedSet(storedSet)
             && (exModel.loadClass !== 'external-load' || storedSet.loadModel || nonExternalMode)) {
             Object.assign(storedSet, stampCompletedSet(storedSet, liftName, appState));
@@ -2618,7 +2655,7 @@ function _shapeSummary(shape, values) {
     ? `✓ ${values.length} holds · best ${formatDuration(best)}`
     : `✓ ${values.length} carries · best ${formatDistance(best)}m`;
 }
-function _achievedSummaryFromSets(setsArr, unit, liftName = '') {
+function _achievedSummaryFromSets(setsArr, unit, liftName = '', state = null) {
   const working = (setsArr || []).filter(s => isCompletedSet(s) && !isWarmupSet(s));
   if (!working.length) return '✓ Complete';
   const shapes = new Set(working.map((s) => setModeOf(s)));
@@ -2627,13 +2664,13 @@ function _achievedSummaryFromSets(setsArr, unit, liftName = '') {
     const shape = setModeOf(working[0]);
     return _shapeSummary(shape, working.map(s => shape === SET_MODE.TIME ? Number(s.sec) || 0 : Number(s.dist) || 0));
   }
-  // Body mass/assistance is not an achieved external load; only weighted rows
-  // contribute a load to the compact "✓ n × r @ load" summary.
+  // Body mass, assistance and a band are not an achieved external load; only
+  // weighted rows contribute a load to the compact "✓ n × r @ load" summary.
   return _achievedLabel(
     working.length,
     working.map((s) => {
-      const mode = s?.calc?.loadMode || resolvedLoadMode(s, liftName);
-      if (mode === 'bodyweight' || mode === 'assisted') return 0;
+      const mode = s?.calc?.loadMode || resolvedLoadMode(s, liftName, state);
+      if (mode === 'bodyweight' || mode === 'assisted' || mode === 'banded') return 0;
       return parseFloat(displayWeight({ settings: { weightUnit: unit } }, s.w)) || 0;
     }),
     working.map(s => parseInt(s.r, 10) || 0),
@@ -2776,6 +2813,11 @@ function syncRestNextSetContext() {
   const reps = mode === SET_MODE.REPS
     ? (value || String(valueInput?.getAttribute('data-target-reps') || '').trim())
     : '';
+  const unit = _getState?.()?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg';
+  const assistStored = String(row.dataset?.assistDefault || '').trim();
+  const assist = assistStored && Number.isFinite(Number(assistStored))
+    ? displayWeight({ settings: { weightUnit: unit } }, assistStored)
+    : '';
   setRestNextSetContext(formatRestNextSetContext({
     exercise: card.querySelector('.cockpit-ex-name')?.textContent?.trim() || '',
     setLabel: row.querySelector('.set-num-lbl')?.textContent?.trim() || '',
@@ -2784,9 +2826,10 @@ function syncRestNextSetContext() {
     loadBasis: row.getAttribute('data-load-basis') || '',
     weight,
     reps,
+    assist,
     time: mode === SET_MODE.TIME ? value : '',
     distance: mode === SET_MODE.DISTANCE ? value : '',
-    unit: _getState?.()?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg',
+    unit,
   }));
 }
 
