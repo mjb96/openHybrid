@@ -125,6 +125,15 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   A partial cross-tab payload never resets an absent key (absence means
   unchanged), and `applySyncedSettings` repaints theme/palette/text-size/motion
   when another tab changed them.
+  Share Studio design preferences use one registered `settings.shareStudio`
+  object: `js/share/studio-prefs.js` owns canonical normalization, strict
+  allowed values, bounded transforms and named preset snapshots. Boot and
+  imports normalize the same contract; the settings store accepts canonical
+  values only. Backup merge retains local design unless untouched, deduplicates
+  identical named designs, reassigns colliding device-local IDs and reports
+  omitted presets when the bounded library is full. Photo image bytes, URLs
+  and paths are never persisted inside this object. Tests:
+  `tests/share_studio_prefs.test.js`.
 - Doc ratchets: `tests/doc_facts.test.js` derives the browser-check count,
   tap-intent count, reviewed-core count and catalogue total from their owners and
   fails when the authoritative `AGENTS.md`/`README.md`/the roadmap disagree;

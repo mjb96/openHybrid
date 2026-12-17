@@ -7,14 +7,15 @@
 // so the image cannot claim a volume, set count or PR the app does not show.
 //
 // `buildWorkoutShareSummary` and `workoutShareCaption` are pure; the canvas and
-// share/download path are best-effort and reuse `shareImageCanvas`.
+// Studio uses the same recap and the same share/download service.
 // =============================================================================
 import { plural } from '../util.js';
-import { shareImageCanvas } from '../brain/pr-share.js';
 import { formatRunDistance, formatRunPace } from '../workout/run-units.js';
 import { fromCanonicalWeight } from '../metrics/weight-unit.js';
-import { BODY_MAP_VIEWS, bodyMapLayers } from '../home/body-heatmap.js';
-import { BODY_HEAT_FALLBACK, BODY_MAP_STROKE } from '../theme/tokens.js';
+import { drawShareBodyMap } from './body-map.js';
+import { workoutShareCaption } from './share-caption.js';
+
+export { workoutShareCaption };
 
 const ACCENT = '#22d3ee';
 
@@ -88,16 +89,6 @@ export function buildWorkoutShareSummary(recap, { title } = {}) {
   return summary;
 }
 
-/** Pure: the caption that travels with the image. */
-export function workoutShareCaption(summary) {
-  if (!summary) return '';
-  const parts = summary.stats.slice(0, 3).map((stat) => `${stat.value} ${stat.label.toLowerCase()}`);
-  const prs = summary.prNames.length
-    ? ` ${summary.prNames.length} PR${summary.prNames.length === 1 ? '' : 's'} (${summary.prNames.slice(0, 2).join(', ')}).`
-    : '';
-  return `${summary.title} — ${parts.join(' · ')}.${prs} #openHybrid`;
-}
-
 /** @param {CanvasRenderingContext2D} ctx @param {string} text @param {number} maxWidth */
 function wrapLines(ctx, text, maxWidth) {
   const words = String(text || '').split(/\s+/).filter(Boolean);
@@ -123,57 +114,6 @@ function dateLabel(iso) {
   const date = new Date(`${iso}T12:00:00`);
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
-}
-
-/**
- * Canvas cannot inherit CSS, so the heat ramp is read from the same tokens the
- * SVG uses. `--heat-0` is a var() reference for the untrained base, so it falls
- * back to the dark card's own surface tint.
- */
-/** @param {number} level */
-function heatFill(level) {
-  const safe = Math.max(0, Math.min(4, Math.round(Number(level) || 0)));
-  try {
-    const style = typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement) : null;
-    const value = style?.getPropertyValue(`--heat-${safe}`)?.trim();
-    if (value && !value.startsWith('var(')) return value;
-  } catch (_) { /* headless test or no document */ }
-  return BODY_HEAT_FALLBACK[safe];
-}
-
-/**
- * Draw the same front/back map the recap and Home use. Best-effort: if Path2D
- * is unavailable the card simply omits the silhouettes rather than failing.
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} x @param {number} y @param {number} w @param {number} h
- * @param {any} muscles
- */
-function drawShareBodyMap(ctx, x, y, w, h, muscles) {
-  if (typeof Path2D !== 'function') return;
-  const layers = bodyMapLayers(muscles);
-  if (!layers) return;
-  const half = w / 2;
-  const views = [
-    { layer: layers.front, box: BODY_MAP_VIEWS.front, offset: 0 },
-    { layer: layers.back, box: BODY_MAP_VIEWS.back, offset: half },
-  ];
-  for (const view of views) {
-    const [vx, vy, vw, vh] = view.box.viewBox.split(' ').map(Number);
-    if (![vw, vh].every((value) => value > 0)) continue;
-    const scale = Math.min(half / vw, h / vh);
-    ctx.save();
-    ctx.translate(x + view.offset + (half - vw * scale) / 2, y + (h - vh * scale) / 2);
-    ctx.scale(scale, scale);
-    ctx.strokeStyle = BODY_MAP_STROKE;
-    ctx.lineWidth = 0.6;
-    for (const part of view.layer) {
-      const path = new Path2D(part.d);
-      ctx.fillStyle = heatFill(part.level);
-      ctx.fill(path);
-      ctx.stroke(path);
-    }
-    ctx.restore();
-  }
 }
 
 export function drawWorkoutCard(ctx, W, H, summary) {
@@ -254,32 +194,17 @@ export function drawWorkoutCard(ctx, W, H, summary) {
 }
 
 /**
- * Draw and share a finished session. `recap` is the same model the recap screen
+ * Open Share Studio for a finished session. `recap` is the same model the recap screen
  * renders, so the card cannot disagree with the app.
  * @param {any} recap
  * @param {{ title?: string, showToast?: Function }} [options]
  */
-export function shareWorkoutCard(recap, { title, showToast } = {}) {
-  const toast = showToast || (() => {});
-  const summary = buildWorkoutShareSummary(recap, { title });
-  if (!summary) { toast('Nothing to share from this session'); return; }
+export async function shareWorkoutCard(recap, { title, showToast } = {}) {
   if (typeof document === 'undefined') return;
-
-  const canvas = document.createElement('canvas');
-  const W = 1080, H = 1350;
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) { toast('Sharing not supported on this device'); return; }
-
-  try { drawWorkoutCard(ctx, W, H, summary); }
-  catch (_) { toast('Could not create the card'); return; }
-
-  shareImageCanvas(canvas, {
-    filename: 'openhybrid-workout.png',
-    caption: summary.caption,
-    title: summary.title,
-    toast,
-    savedMessage: 'Workout card saved',
-  });
+  try {
+    const { openShareStudio } = await import('./studio.js');
+    openShareStudio(recap, { title, showToast });
+  } catch (_) {
+    showToast?.('Could not open Share Studio', true);
+  }
 }

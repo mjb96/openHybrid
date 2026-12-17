@@ -189,7 +189,10 @@ try {
 
   // Share the session itself, not only a PR. The card is drawn from the same
   // recap the detail shows, so its caption must name this activity.
-  await page.click('.recap-actions [data-action="share-activity"]');
+  const shareActivity = page.locator('.recap-actions [data-action="share-activity"]');
+  await shareActivity.click();
+  const shareStudio = page.locator('#shareStudio.active');
+  await shareStudio.getByRole('button', { name: 'Share PNG', exact: true }).click();
   await page.waitForFunction(() => window.__sharedFiles && window.__sharedFiles.length > 0);
   const shared = await page.evaluate(() => ({
     name: window.__sharedFiles[0].name,
@@ -204,6 +207,9 @@ try {
   check(/Treadmill/.test(shared.caption), 'the shared caption lost the session title');
   check(/#openHybrid/.test(shared.caption), 'the shared caption lost the wordmark');
   check(/Treadmill/.test(shared.title), 'the shared card lost its title');
+  await page.keyboard.press('Escape');
+  await shareStudio.waitFor({ state: 'hidden' });
+  check(await shareActivity.evaluate(el => el === document.activeElement), 'Share Studio did not return focus to Share');
 
   // Repeat a stored strength workout: History closes, a blank one-off copy opens
   // in the cockpit, and the logged sets are not re-completed in the copy.

@@ -26,6 +26,14 @@ export const BODY_HEAT_FALLBACK = Object.freeze([
 /** The silhouette outline on the dark workout card. */
 export const BODY_MAP_STROKE = 'rgba(11, 18, 32, 0.9)';
 
+/**
+ * Light-mode body-map ramp for canvas. Mirrors the `html[data-theme="light"]`
+ * heat tokens in css/tokens.css; the dark ramp above is too pale on paper.
+ */
+export const BODY_HEAT_FALLBACK_LIGHT = Object.freeze([
+  '#B4C2D0', '#FDBA74', '#FB923C', '#F97316', '#C2410C',
+]);
+
 /** @type {TokenMap} */
 export const MIDNIGHT_TOKENS = Object.freeze({
   bg: '#151614', 'surface-1': '#20231F', 'surface-2': '#282C26', 'surface-3': '#323730',
@@ -163,6 +171,57 @@ export function applyThemeTokens(root, tokens) {
     window.dispatchEvent(new CustomEvent('theme:changed', { detail: { mode: activeMode(root), palette: activePalette(root), tokens: map } }));
   }
 }
+
+/**
+ * Share Studio colour presets. Canvas cannot consume CSS custom properties, so
+ * the approved card palettes live here in the token layer with the rest of the
+ * resolved values. `custom` starts from Studio dark; the athlete's three saved
+ * colours replace it.
+ */
+export const SHARE_THEME_PRESETS = Object.freeze({
+  dark: Object.freeze({
+    label: 'Dark',
+    bg: MIDNIGHT_TOKENS.bg,
+    text: MIDNIGHT_TOKENS.text,
+    accent: MIDNIGHT_TOKENS.accent,
+  }),
+  light: Object.freeze({
+    label: 'Light',
+    bg: LIGHT_TOKENS.bg,
+    text: LIGHT_TOKENS.text,
+    accent: LIGHT_TOKENS.accent,
+  }),
+  accent: Object.freeze({
+    label: 'Accent',
+    bg: MIDNIGHT_TOKENS['action-fill'],
+    text: MIDNIGHT_TOKENS['action-ink'],
+    accent: MIDNIGHT_TOKENS.accent,
+  }),
+  custom: Object.freeze({
+    label: 'Custom',
+    bg: MIDNIGHT_TOKENS.bg,
+    text: MIDNIGHT_TOKENS.text,
+    accent: MIDNIGHT_TOKENS.accent,
+  }),
+});
+
+export const SHARE_THEME_ORDER = Object.freeze(['dark', 'light', 'accent', 'custom']);
+
+/** Swatches are suggestions; every control also accepts the native picker. */
+export const SHARE_COLOR_SWATCHES = Object.freeze({
+  bg: Object.freeze([
+    '#151614', '#20231F', '#0A0F1A', '#120B08', '#0C7E6D',
+    '#F8F7F3', '#FFFFFF', '#EEEFE8',
+  ]),
+  text: Object.freeze([
+    '#F3F2ED', '#FFFFFF', '#ACB0A8', '#9FE4CF', '#222523',
+    '#10291F', '#FBBF24', '#F87171',
+  ]),
+  accent: Object.freeze([
+    '#9FE4CF', '#087465', '#34D399', '#2BB8B0', '#FBBF24',
+    '#FF9F5A', '#60A5FA', '#E873B9',
+  ]),
+});
 
 /**
  * Resolve tokens now and again whenever the theme changes.

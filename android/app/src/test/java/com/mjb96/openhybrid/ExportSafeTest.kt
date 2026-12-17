@@ -39,6 +39,23 @@ class ExportSafeTest {
     }
 
     @Test
+    fun acceptsWorkoutPngDimensionsAndRejectsUnrelatedFiles() {
+        val png = java.nio.ByteBuffer.allocate(33).apply {
+            put(byteArrayOf(137.toByte(), 80, 78, 71, 13, 10, 26, 10))
+            putInt(13)
+            put("IHDR".toByteArray(Charsets.US_ASCII))
+            putInt(1080)
+            putInt(1350)
+        }.array()
+        assertTrue(ExportSafe.isWorkoutPng("openhybrid-workout.png", png))
+        assertTrue(ExportSafe.isWorkoutPng("openhybrid-workout-2.png", png))
+        assertNotNull(ExportSafe.requestBytes("openhybrid-workout.png", png, "image/png", "file_4"))
+        assertTrue(!ExportSafe.isWorkoutPng("../openhybrid-workout.png", png))
+        assertTrue(!ExportSafe.isWorkoutPng("other.png", png))
+        assertNull(ExportSafe.requestBytes("openhybrid-workout.png", ByteArray(33), "image/png", "file_4"))
+    }
+
+    @Test
     fun acceptsABinaryZipArchiveAndRejectsBadInput() {
         val bytes = byteArrayOf(0x50, 0x4b, 0x03, 0x04)
         val request = ExportSafe.requestBytes("openhybrid-photos.zip", bytes, "application/zip", "file_9")

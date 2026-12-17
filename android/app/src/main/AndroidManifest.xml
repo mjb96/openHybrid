@@ -65,6 +65,16 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.workout-share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/workout_share_paths" />
+        </provider>
+
         <!-- Daily reminder alarm target (triggered by our own PendingIntent). -->
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <!-- Single rest-timer alarm target. Never exported. -->

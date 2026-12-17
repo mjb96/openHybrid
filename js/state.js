@@ -28,6 +28,7 @@ import { isFailedSet } from './workout/effort.js';
 import { sessionSetPlan, clearSessionSetPlan, clearDaySetPlans } from './workout/set-plan.js';
 import { ensureEquipmentProfiles, projectActiveEquipmentProfile } from './equipment-profiles.js';
 import { ensureRoutines } from './routines/store.js';
+import { defaultShareStudioPrefs, normalizeShareStudioPrefs } from './share/studio-prefs.js';
 import { planCustomExercise } from './exercises/custom.js';
 import {
   beginRecoveryGate,
@@ -945,7 +946,7 @@ export async function pullEngineDataFromStorage() {
     wellnessLog: [],
     fastingSession: { active: false, startTime: null, goal: 16, history: [] },
     programLibrary: { bookmarks: [], completions: [], recentlyViewed: [], personalRatings: {}, activeFilters: {} },
-settings: { name: '', sex: null, weightUnit: 'kg', distanceUnit: 'km', progressionIncrement: 2.5, defaultBodyWeight: null, autoAdvanceWeek: true, theme: 'dark', reducedMotion: 'system', textSize: 'default', haptics: true, onboardingComplete: false, fitnessGoal: 'hybrid', weightGoal: 'maintain', fitnessLevel: 'intermediate', equipmentTier: 'gym', weekStartDay: 'mon', weeklyFrequency: 'some', sessionMinutes: 45, fastingDefault: 16, reminderTime: { hour: 7, minute: 30 }, notificationsEnabled: false, notifWeeklySummary: false, notifStreak: false, streakAlertTime: { hour: 20, minute: 0 }, notifMissedWorkout: false, notifFastingStage: true, musclePriorities: {}, equipment: { barbell: true, rack: true, dumbbells: true, cables: true, pullupBar: true, bands: false, kettlebells: false, ezBar: false, treadmill: false }, bandWeights: { L: 10, M: 20, H: 30 }, equipmentProfiles: [], activeEquipmentProfileId: null, restPeriods: { ...DEFAULT_REST_TIERS }, restTimerEnabled: true, restAlertSound: true, restAlertVolume: 0.4, restOverrides: {}, exercisePrefs: {}, favouriteExercises: {}, previousValuesScope: 'all', showPlateHints: false, autoWarmupRamp: false, keepAwake: true, livePR: true, hybridTraining: true, targetWeight: null, rateGoal: null, palette: 'midnight', avatarDataUrl: null },
+settings: { name: '', sex: null, weightUnit: 'kg', distanceUnit: 'km', progressionIncrement: 2.5, defaultBodyWeight: null, autoAdvanceWeek: true, theme: 'dark', reducedMotion: 'system', textSize: 'default', haptics: true, onboardingComplete: false, fitnessGoal: 'hybrid', weightGoal: 'maintain', fitnessLevel: 'intermediate', equipmentTier: 'gym', weekStartDay: 'mon', weeklyFrequency: 'some', sessionMinutes: 45, fastingDefault: 16, reminderTime: { hour: 7, minute: 30 }, notificationsEnabled: false, notifWeeklySummary: false, notifStreak: false, streakAlertTime: { hour: 20, minute: 0 }, notifMissedWorkout: false, notifFastingStage: true, musclePriorities: {}, equipment: { barbell: true, rack: true, dumbbells: true, cables: true, pullupBar: true, bands: false, kettlebells: false, ezBar: false, treadmill: false }, bandWeights: { L: 10, M: 20, H: 30 }, equipmentProfiles: [], activeEquipmentProfileId: null, restPeriods: { ...DEFAULT_REST_TIERS }, restTimerEnabled: true, restAlertSound: true, restAlertVolume: 0.4, restOverrides: {}, exercisePrefs: {}, favouriteExercises: {}, previousValuesScope: 'all', showPlateHints: false, autoWarmupRamp: false, keepAwake: true, livePR: true, hybridTraining: true, targetWeight: null, rateGoal: null, palette: 'midnight', avatarDataUrl: null, shareStudio: defaultShareStudioPrefs() },
     profileSections: { order: null, hidden: [] },
     dashboardTiles: { order: null, hidden: null },   // hidden:null = focused default set (R4)
     hybridScore: { history: [], xp: 0, lastRecordedDate: null },
@@ -1016,6 +1017,7 @@ settings: { name: '', sex: null, weightUnit: 'kg', distanceUnit: 'km', progressi
     localStorage.removeItem('dashboardTilesHidden');
   } catch {}
   if (!['default', 'large', 'xlarge'].includes(appState.settings.textSize)) appState.settings.textSize = 'default';
+  appState.settings.shareStudio = normalizeShareStudioPrefs(appState.settings.shareStudio);
   if (typeof appState.settings.haptics !== 'boolean') appState.settings.haptics = true;
   if (typeof appState.lastBackupAt !== 'string' || Number.isNaN(Date.parse(appState.lastBackupAt))) appState.lastBackupAt = null;
   if (typeof appState.backupNudgeDismissedAt !== 'string' || Number.isNaN(Date.parse(appState.backupNudgeDismissedAt))) appState.backupNudgeDismissedAt = null;

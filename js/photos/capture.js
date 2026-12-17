@@ -28,7 +28,7 @@ export function fitWithin(width, height, maxEdge = 1200) {
  * @param {{ maxEdge?: number }} [options]
  * @returns {Promise<{ canvas: HTMLCanvasElement, width: number, height: number }>}
  */
-async function renderToCanvas(file, options = {}) {
+export async function renderToCanvas(file, options = {}) {
   const maxEdge = options.maxEdge || 1200;
   if (!file || !String(file.type || '').startsWith('image/')) {
     throw new Error('That file is not an image.');

@@ -1,0 +1,338 @@
+[
+  {
+    "file": "summary-story.png",
+    "width": 1080,
+    "height": 1920,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 244286
+  },
+  {
+    "file": "summary-portrait.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 169460
+  },
+  {
+    "file": "summary-square.png",
+    "width": 1080,
+    "height": 1080,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 136566
+  },
+  {
+    "file": "photo-story.png",
+    "width": 1080,
+    "height": 1920,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 242403
+  },
+  {
+    "file": "photo-portrait.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 167593
+  },
+  {
+    "file": "photo-square.png",
+    "width": 1080,
+    "height": 1080,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 134714
+  },
+  {
+    "file": "strength-story.png",
+    "width": 1080,
+    "height": 1920,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 229809
+  },
+  {
+    "file": "strength-portrait.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 147835
+  },
+  {
+    "file": "strength-square.png",
+    "width": 1080,
+    "height": 1080,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 91348
+  },
+  {
+    "file": "minimal-story.png",
+    "width": 1080,
+    "height": 1920,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 234407
+  },
+  {
+    "file": "minimal-portrait.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 134395
+  },
+  {
+    "file": "minimal-square.png",
+    "width": 1080,
+    "height": 1080,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 88624
+  },
+  {
+    "file": "sticker-story.png",
+    "width": 1080,
+    "height": 1920,
+    "corner": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "bytes": 244782
+  },
+  {
+    "file": "sticker-portrait.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "bytes": 170848
+  },
+  {
+    "file": "sticker-square.png",
+    "width": 1080,
+    "height": 1080,
+    "corner": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "bytes": 138102
+  },
+  {
+    "file": "detailed-story.png",
+    "width": 1080,
+    "height": 1920,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 235337
+  },
+  {
+    "file": "detailed-portrait.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 163347
+  },
+  {
+    "file": "detailed-square.png",
+    "width": 1080,
+    "height": 1080,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 131784
+  },
+  {
+    "file": "sticker-transparency.png",
+    "width": 1080,
+    "height": 1080,
+    "corner": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "bytes": 138102
+  },
+  {
+    "file": "edge-long-mixed-lbs.png",
+    "width": 1080,
+    "height": 1920,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 284710
+  },
+  {
+    "file": "pagination-1-of-5.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 168176
+  },
+  {
+    "file": "pagination-2-of-5.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 168308
+  },
+  {
+    "file": "pagination-3-of-5.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 186188
+  },
+  {
+    "file": "pagination-4-of-5.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 185035
+  },
+  {
+    "file": "pagination-5-of-5.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      21,
+      22,
+      20,
+      255
+    ],
+    "bytes": 185619
+  },
+  {
+    "file": "photo-default.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      64,
+      114,
+      105,
+      255
+    ],
+    "bytes": 207101
+  },
+  {
+    "file": "photo-crop.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      34,
+      56,
+      52,
+      255
+    ],
+    "bytes": 151176
+  },
+  {
+    "file": "photo-dim-blur.png",
+    "width": 1080,
+    "height": 1350,
+    "corner": [
+      30,
+      43,
+      40,
+      255
+    ],
+    "bytes": 152415
+  }
+]

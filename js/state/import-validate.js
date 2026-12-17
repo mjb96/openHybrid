@@ -28,6 +28,8 @@ import { sanitizeExerciseName } from '../exercises/catalog.js';
 import { normalizeSex } from '../profile/sex.js';
 import { SET_CALC_VERSION, validCalculationSnapshot, validLoadModelFields } from '../workout/set-conventions.js';
 
+import { isCanonicalShareStudioPrefs, normalizeShareStudioPrefs } from '../share/studio-prefs.js';
+
 // A whole-file guard: a backup is read into memory as one string, so the limit
 // is a memory contract, not a product tier. 60 MB covers a heavy athlete's
 // years of logged sets plus GPS route points (routes are the bulk) while still
@@ -77,6 +79,10 @@ export function sanitizeImportedStateDetailed(state) {
   const out = { ...state };
   if (out.settings && typeof out.settings === 'object' && !Array.isArray(out.settings)) {
     const s = { ...out.settings };
+    if (Object.hasOwn(s, 'shareStudio')) {
+      if (!isCanonicalShareStudioPrefs(s.shareStudio)) dropped.push({ kind: 'preference', id: 'shareStudio', reason: 'invalid or unsupported share design fields repaired' });
+      s.shareStudio = normalizeShareStudioPrefs(s.shareStudio);
+    }
     if (s.avatarDataUrl != null && !isSafeImageDataUrl(s.avatarDataUrl)) {
       delete s.avatarDataUrl; // drop hostile/oversized avatar rather than import it
     }
