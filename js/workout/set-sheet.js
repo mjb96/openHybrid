@@ -18,10 +18,14 @@ import { hasSetCalculation } from './set-calculator.js';
 import {
   defaultBasisForExercise, normalizeBasis, supportsLoadBasis,
 } from './load-basis.js';
-import { isBodyweightExercise, resolvedLoadMode } from './load-mode.js';
+import {
+  bandRole, loadModelForExercise, resolvedLoadMode,
+} from './load-mode.js';
+import { supportedLoadModesForModel } from '../exercises/load-model.js';
+import { resolveExercise } from '../exercises/catalog.js';
 import {
   editSetNote, editSetRest, removeCustomSetRow, setLoadBasis,
-  setSetLoadMode, setSetMode, setSetRest, setSetType, toggleSetFailure,
+  setSetAssistance, setSetBand, setSetLoadMode, setSetMode, setSetRest, setSetType, toggleSetFailure,
 } from './set-mutations.js';
 import { effectiveSetMode } from './set-shape.js';
 import { effortForSet, formatEffort, normalizeEffortMode } from './effort.js';
@@ -30,6 +34,7 @@ import { activeWorkoutDay, activeWorkoutWeekKey } from './one-off-session.js';
 import { closeManagedModal, openManagedModal } from '../ui/modal-stack.js';
 import { getSelectedDay, getState, rerenderWorkout } from './context.js';
 import { openPlateSheet } from './plate-sheet.js';
+import { displayWeightString, normalizeWeightUnit } from '../metrics/weight-unit.js';
 
 /** The set the sheet is currently editing, so a redraw can refresh in place. */
 let _open = /** @type {{ liftName: string, setIndex: number } | null} */ (null);
@@ -81,10 +86,17 @@ function render(liftName, setIndex) {
   const root = sheetRoot();
   if (!set || !root) return;
 
+  const state = getState();
   const type = String(set.type || '');
-  const mode = effectiveSetMode(set, liftName, null);
+  const mode = effectiveSetMode(set, liftName, state);
   const versioned = hasSetCalculation(set);
-  const bodyweightCapable = !versioned && isBodyweightExercise(liftName);
+  const model = loadModelForExercise(liftName, state);
+  const supported = supportedLoadModesForModel(model);
+  const assistRole = bandRole(liftName, state) === 'assist';
+  const resolvedMode = versioned && set.calc?.loadMode
+    ? set.calc.loadMode
+    : resolvedLoadMode(set, liftName, state);
+  const activeLoadControl = set.band ? 'banded' : resolvedMode;
   const basisCapable = !versioned && supportsLoadBasis(liftName);
   const basis = basisCapable
     ? normalizeBasis(set.basis || (set.c ? 'total' : defaultBasisForExercise(liftName)))
@@ -102,17 +114,12 @@ function render(liftName, setIndex) {
 
   markActive(document.getElementById('setSheetType'), 'data-type', type);
   markActive(document.getElementById('setSheetMode'), 'data-mode', mode);
-  // A set carrying a band is "Band" for the purposes of this control, whether the
-  // band assists a bodyweight lift (loadMode 'assisted') or loads an accessory
-  // (loadMode 'banded').
-  markActive(document.getElementById('setSheetLoad'), 'data-mode', set?.band ? 'banded' : resolvedLoadMode(set, liftName));
   markActive(document.getElementById('setSheetBasis'), 'data-basis', basis || '');
   markActive(document.getElementById('setSheetRest'), 'data-rest', (() => {
-    const rest = set.restSec != null ? Number(set.restSec) : getExerciseRestOverride(getState(), liftName);
+    const rest = set.restSec != null ? Number(set.restSec) : getExerciseRestOverride(state, liftName);
     return rest == null ? '-1' : String(rest);
   })());
   const effort = effortForSet(set);
-  const state = getState();
   const effortMode = normalizeEffortMode(state?.settings?.effortTrackingMode);
   // Secondary Effort row: the primary edit surface is the table cell, but Set
   // options keeps one honest summary + Edit effort for keyboard/assistive use
@@ -131,10 +138,68 @@ function render(liftName, setIndex) {
     effortEdit.toggleAttribute('hidden', effortMode === 'off' && !effort.rated);
   }
 
+  // Only the loading modes this exercise metadata supports are offered; a
+  // legacy/current unsupported mode stays visible so the athlete can see and
+  // correct it. `banded` is the Band control and resolves to assisted or
+  // resisted storage according to metadata (never by "bodyweight = assist").
+  const visibleLoadModes = versioned ? [] : supported.slice();
+  if (!versioned && activeLoadControl && !visibleLoadModes.includes(activeLoadControl)) {
+    visibleLoadModes.push(activeLoadControl);
+  }
+  const loadSeg = document.getElementById('setSheetLoad');
+  loadSeg?.querySelectorAll('button[data-mode]').forEach((button) => {
+    const show = visibleLoadModes.includes(button.getAttribute('data-mode') || '');
+    /** @type {HTMLButtonElement} */ (button).hidden = !show;
+    /** @type {HTMLButtonElement} */ (button).disabled = !show;
+  });
+  markActive(loadSeg, 'data-mode', activeLoadControl);
   const loadWrap = document.getElementById('setSheetLoadWrap');
-  if (loadWrap) loadWrap.toggleAttribute('hidden', !bodyweightCapable);
+  if (loadWrap) {
+    const showLoad = !versioned && visibleLoadModes.length > 1;
+    loadWrap.toggleAttribute('hidden', !showLoad);
+  }
+  const assistWrap = document.getElementById('setSheetAssistWrap');
+  if (assistWrap) {
+    const showAssist = !versioned && resolvedMode === 'assisted';
+    assistWrap.toggleAttribute('hidden', !showAssist);
+    if (showAssist) {
+      const unit = normalizeWeightUnit(state?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg');
+      const input = /** @type {HTMLInputElement|null} */ (document.getElementById('setSheetAssistValue'));
+      if (input) {
+        input.value = set.assistKg != null && set.assistKg !== ''
+          ? displayWeightString(set.assistKg, unit) : '';
+        input.dataset.displayed = input.value;
+        input.placeholder = set.band ? 'Band weight' : '0';
+        input.setAttribute('aria-label', `Assistance in ${unit} for set ${setIndex + 1}`);
+      }
+      const unitEl = document.getElementById('setSheetAssistUnit');
+      if (unitEl) unitEl.textContent = unit;
+    }
+  }
+  const bandWrap = document.getElementById('setSheetBandWrap');
+  if (bandWrap) {
+    const showBand = !versioned && supported.includes('banded')
+      && (resolvedMode === 'banded' || (resolvedMode === 'assisted' && assistRole));
+    bandWrap.toggleAttribute('hidden', !showBand);
+    const bandLabel = document.getElementById('setSheetBandLabel');
+    if (bandLabel && !versioned && supported.includes('banded')) {
+      bandLabel.textContent = assistRole ? 'Band assistance' : 'Band resistance';
+    }
+    if (showBand) {
+      markActive(document.getElementById('setSheetBand'), 'data-band', set.band || '');
+    }
+  }
   const basisWrap = document.getElementById('setSheetBasisWrap');
   if (basisWrap) basisWrap.toggleAttribute('hidden', !basisCapable);
+  // Plate math belongs to a weighted barbell set; hiding it elsewhere keeps
+  // bodyweight, assisted and band-only options free of irrelevant controls.
+  const platesButton = root.querySelector('[data-action="set-sheet-plates"]');
+  if (platesButton) {
+    const barbell = resolveExercise(liftName)?.equipment?.includes('barbell') === true;
+    const showPlates = barbell && resolvedMode === 'weighted';
+    /** @type {HTMLButtonElement} */ (platesButton).hidden = !showPlates;
+    /** @type {HTMLButtonElement} */ (platesButton).disabled = !showPlates;
+  }
 
   const failure = root.querySelector('[data-failure-toggle]');
   if (failure) {
@@ -164,7 +229,17 @@ export function openSetSheet(liftName, setIndex) {
   openManagedModal(root);
 }
 
-export function closeSetSheet() {
+export function closeSetSheet({ flushAssist = true } = {}) {
+  if (flushAssist && _open) {
+    const wrap = document.getElementById('setSheetAssistWrap');
+    const input = /** @type {HTMLInputElement|null} */ (document.getElementById('setSheetAssistValue'));
+    if (wrap && !wrap.hasAttribute('hidden') && input && input.value !== (input.dataset.displayed || '')) {
+      const before = storedSet(_open.liftName, _open.setIndex)?.assistKg ?? '';
+      const saved = setSetAssistance(_open.liftName, _open.setIndex, input.value);
+      const after = storedSet(_open.liftName, _open.setIndex)?.assistKg ?? '';
+      if (saved && after !== before) rerenderWorkout();
+    }
+  }
   _open = null;
   // The open class is the sheet's own state, not the modal stack's: leaving it
   // on makes the stack's observer see a still-open dialog and re-open it on the
@@ -217,9 +292,15 @@ export async function handleSetSheetAction(target, action, liftName, sIdx) {
     return;
   }
   if (action === 'set-sheet-load') {
-    await setSetLoadMode(name, index, target.getAttribute('data-mode') || 'weighted');
+    const changed = await setSetLoadMode(name, index, target.getAttribute('data-mode') || 'weighted');
     refreshSetSheet();
-    rerenderWorkout();
+    if (changed !== false) rerenderWorkout();
+    return;
+  }
+  if (action === 'set-sheet-band') {
+    const changed = setSetBand(name, index, target.getAttribute('data-band') || 'M');
+    refreshSetSheet();
+    if (changed !== false) rerenderWorkout();
     return;
   }
   if (action === 'set-sheet-basis') {
@@ -251,12 +332,29 @@ export async function handleSetSheetAction(target, action, liftName, sIdx) {
   }
   if (action === 'set-sheet-remove') {
     const removed = await removeCustomSetRow(name, index);
-    if (removed) {
-      closeSetSheet();
-    } else {
+    if (!removed) {
       // Persistence failed and the original row was restored; keep the sheet
       // open on the still-existing set so the athlete can retry safely.
       refreshSetSheet();
+    } else {
+      closeSetSheet({ flushAssist: false });
     }
   }
+}
+
+let _assistInputBound = false;
+if (typeof document !== 'undefined' && !_assistInputBound) {
+  _assistInputBound = true;
+  document.addEventListener('change', (event) => {
+    const input = /** @type {HTMLElement|null} */ (event.target);
+    if (!input || input.id !== 'setSheetAssistValue' || !_open) return;
+    const field = /** @type {HTMLInputElement} */ (input);
+    if (field.value === (field.dataset.displayed || '')) return;
+    if (setSetAssistance(_open.liftName, _open.setIndex, field.value)) {
+      refreshSetSheet();
+      rerenderWorkout();
+    } else {
+      refreshSetSheet();
+    }
+  });
 }

@@ -697,6 +697,7 @@ export const MUTATE_ACTIONS = Object.freeze([
   'set-profile-answer',
   'set-progression',
   'set-reduced-motion',
+  'set-sheet-band',
   'set-sheet-basis',
   'set-sheet-custom-rest',
   'set-sheet-load',

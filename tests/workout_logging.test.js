@@ -156,45 +156,119 @@ test('cycleSetType walks ""→W→D→F→"" ', () => {
 test('cycleSetLoad stamps bodyweight, subtracts band assistance, then clears', async () => {
   initWith(freshState());
   workout.appendCustomSetRow(null, 'Pull-up');
-  // '' -> BW (stamps latest logged bodyweight 80)
+  // '' -> BW (no body mass stored in the entered load)
   await workout.cycleSetLoad('Pull-up', 0);
   assert.equal(sets('Pull-up')[0].bw, true);
-  assert.equal(sets('Pull-up')[0].w, '80');
+  assert.equal(sets('Pull-up')[0].w, '');
   // BW -> L (band light = 10) — a pull-up, so the band ASSISTS
   await workout.cycleSetLoad('Pull-up', 0);
+  assert.equal(sets('Pull-up')[0].loadMode, 'assisted');
   assert.equal(sets('Pull-up')[0].band, 'L');
-  assert.equal(sets('Pull-up')[0].w, '70');
+  assert.equal(sets('Pull-up')[0].w, '');
+  assert.equal(sets('Pull-up')[0].assistKg, '10');
   // L -> M -> H -> '' (weighted, cleared)
   await workout.cycleSetLoad('Pull-up', 0); // M
+  assert.equal(sets('Pull-up')[0].assistKg, '20');
   await workout.cycleSetLoad('Pull-up', 0); // H
+  assert.equal(sets('Pull-up')[0].assistKg, '30');
   await workout.cycleSetLoad('Pull-up', 0); // ''
   assert.equal(sets('Pull-up')[0].w, '');
   assert.equal(sets('Pull-up')[0].bw, undefined);
   assert.equal(sets('Pull-up')[0].band, undefined);
+  assert.equal(sets('Pull-up')[0].assistKg, undefined);
+  assert.equal(sets('Pull-up')[0].loadMode, 'weighted');
 });
 
-test('cycleSetLoad on an accessory logs the band itself, never bodyweight', async () => {
+test('cycleSetLoad on an accessory skips unsupported bodyweight and logs the band itself', async () => {
   // The reported bug: a banded pushdown was logged at bodyweight-minus-band.
   initWith(freshState());
   workout.appendCustomSetRow(null, 'Band Triceps Pushdown');
-  await workout.cycleSetLoad('Band Triceps Pushdown', 0); // '' -> BW
-  await workout.cycleSetLoad('Band Triceps Pushdown', 0); // BW -> L
+  await workout.cycleSetLoad('Band Triceps Pushdown', 0); // '' -> L (no Bodyweight)
   assert.equal(sets('Band Triceps Pushdown')[0].band, 'L');
   assert.equal(sets('Band Triceps Pushdown')[0].w, '10', 'the Light band is the load');
   assert.equal(sets('Band Triceps Pushdown')[0].loadMode, 'banded');
+  assert.equal(sets('Band Triceps Pushdown')[0].bw, undefined);
+  assert.equal(sets('Band Triceps Pushdown')[0].assistKg, undefined);
+  await workout.cycleSetLoad('Band Triceps Pushdown', 0); // L -> M
+  assert.equal(sets('Band Triceps Pushdown')[0].band, 'M');
+  assert.equal(sets('Band Triceps Pushdown')[0].w, '20');
 });
 
-test('setSetLoadMode exposes direct Bodyweight, Weighted, and Assisted choices', async () => {
+test('setSetLoadMode respects supported modes and band role metadata', async () => {
+  initWith(freshState());
+  for (const name of ['Plank', 'Reverse Crunch', 'Push-Up', 'Band Assisted Dip', 'Bench Press']) {
+    workout.appendCustomSetRow(null, name);
+  }
+  // Plank: bodyweight only.
+  assert.equal(await workout.setSetLoadMode('Plank', 0, 'weighted'), false);
+  assert.equal(await workout.setSetLoadMode('Plank', 0, 'assisted'), false);
+  assert.equal(await workout.setSetLoadMode('Plank', 0, 'banded'), false);
+  assert.equal(sets('Plank')[0].loadMode, undefined);
+  // Reverse Crunch: added resistance and band resistance, never Assisted.
+  assert.equal(await workout.setSetLoadMode('Reverse Crunch', 0, 'assisted'), false);
+  assert.equal(await workout.setSetLoadMode('Reverse Crunch', 0, 'banded'), true);
+  assert.equal(sets('Reverse Crunch')[0].loadMode, 'banded');
+  assert.equal(sets('Reverse Crunch')[0].band, 'M');
+  assert.equal(sets('Reverse Crunch')[0].w, '20');
+  assert.equal(sets('Reverse Crunch')[0].assistKg, undefined);
+  // Push-Up: band resists, not assists, and never stores assistance.
+  assert.equal(await workout.setSetLoadMode('Push-Up', 0, 'assisted'), false);
+  assert.equal(await workout.setSetLoadMode('Push-Up', 0, 'banded'), true);
+  assert.equal(sets('Push-Up')[0].loadMode, 'banded');
+  assert.equal(sets('Push-Up')[0].band, 'M');
+  assert.equal(sets('Push-Up')[0].w, '20');
+  assert.equal(sets('Push-Up')[0].assistKg, undefined);
+  assert.equal(await workout.setSetAssistance('Push-Up', 0, '10'), false);
+  // Machine/band-assisted entry: no added resistance mode, assistance allowed.
+  assert.equal(await workout.setSetLoadMode('Band Assisted Dip', 0, 'weighted'), false);
+  assert.equal(await workout.setSetLoadMode('Band Assisted Dip', 0, 'banded'), true);
+  assert.equal(sets('Band Assisted Dip')[0].loadMode, 'assisted');
+  assert.equal(sets('Band Assisted Dip')[0].assistKg, '20');
+  // External lift: Weighted and Band; never Bodyweight/Assisted.
+  assert.equal(await workout.setSetLoadMode('Bench Press', 0, 'bodyweight'), false);
+  assert.equal(await workout.setSetLoadMode('Bench Press', 0, 'assisted'), false);
+  assert.equal(await workout.setSetLoadMode('Bench Press', 0, 'banded'), true);
+  assert.equal(sets('Bench Press')[0].loadMode, 'banded');
+  assert.equal(sets('Bench Press')[0].w, '20');
+  assert.equal(sets('Bench Press')[0].assistKg, undefined);
+});
+
+test('assistance input is stored canonically from the athlete display unit', async () => {
+  const lbs = freshState();
+  lbs.settings.weightUnit = 'lbs';
+  initWith(lbs);
+  workout.appendCustomSetRow(null, 'Dip');
+  await workout.setSetLoadMode('Dip', 0, 'assisted');
+  assert.equal(workout.setSetAssistance('Dip', 0, '33'), true);
+  assert.equal(sets('Dip')[0].assistKg, String(toCanonicalWeight(33, 'lbs')));
+  assert.equal(workout.setSetAssistance('Dip', 0, 'not-a-number'), false);
+  assert.equal(sets('Dip')[0].assistKg, String(toCanonicalWeight(33, 'lbs')));
+});
+
+test('setSetLoadMode exposes direct Bodyweight, Weighted, Assisted and Band choices without storing body mass', async () => {
   initWith(freshState());
   workout.appendCustomSetRow(null, 'Dips');
   await workout.setSetLoadMode('Dips', 0, 'bodyweight');
   assert.equal(sets('Dips')[0].bw, true);
-  assert.equal(sets('Dips')[0].w, '80');
+  assert.equal(sets('Dips')[0].w, '');
   await workout.setSetLoadMode('Dips', 0, 'assisted');
+  assert.equal(sets('Dips')[0].loadMode, 'assisted');
+  assert.equal(sets('Dips')[0].band, undefined, 'generic assistance does not invent a band tier');
+  assert.equal(sets('Dips')[0].w, '');
+  assert.equal(sets('Dips')[0].assistKg, undefined);
+  await workout.setSetAssistance('Dips', 0, '25');
+  assert.equal(sets('Dips')[0].assistKg, '25');
+  await workout.setSetLoadMode('Dips', 0, 'banded');
+  assert.equal(sets('Dips')[0].loadMode, 'assisted');
   assert.equal(sets('Dips')[0].band, 'M');
-  assert.equal(sets('Dips')[0].w, '60');
+  assert.equal(sets('Dips')[0].assistKg, '20');
+  await workout.setSetBand('Dips', 0, 'L');
+  assert.equal(sets('Dips')[0].band, 'L');
+  assert.equal(sets('Dips')[0].assistKg, '10');
   await workout.setSetLoadMode('Dips', 0, 'weighted');
   assert.equal(sets('Dips')[0].loadMode, 'weighted');
+  assert.equal(sets('Dips')[0].band, undefined);
+  assert.equal(sets('Dips')[0].assistKg, undefined);
   assert.equal(sets('Dips')[0].w, '');
 });
 

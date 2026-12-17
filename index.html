@@ -2156,6 +2156,24 @@
       </div>
     </div>
 
+    <div id="setSheetAssistWrap" hidden>
+      <label class="set-sheet-lbl" for="setSheetAssistValue">Assistance</label>
+      <div class="set-sheet-assist-row">
+        <input id="setSheetAssistValue" class="set-sheet-assist-input" type="number" inputmode="decimal" min="0" step="0.5" autocomplete="off" aria-describedby="setSheetAssistHint" placeholder="0">
+        <span id="setSheetAssistUnit" class="set-sheet-assist-unit">kg</span>
+      </div>
+      <p id="setSheetAssistHint" class="set-sheet-hint">Not counted as volume.</p>
+    </div>
+
+    <div id="setSheetBandWrap" hidden>
+      <p class="set-sheet-lbl" id="setSheetBandLabel">Band</p>
+      <div class="set-sheet-seg set-sheet-seg--rest" id="setSheetBand" role="group" aria-label="Band strength">
+        <button type="button" data-action="set-sheet-band" data-band="L">Light</button>
+        <button type="button" data-action="set-sheet-band" data-band="M">Medium</button>
+        <button type="button" data-action="set-sheet-band" data-band="H">Heavy</button>
+      </div>
+    </div>
+
     <div id="setSheetBasisWrap">
       <p class="set-sheet-lbl">Weight means</p>
       <div class="set-sheet-seg" id="setSheetBasis" role="group" aria-label="Weight meaning">

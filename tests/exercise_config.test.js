@@ -65,6 +65,22 @@ test('load defaults follow the exercise unless overridden', () => {
   assert.equal(preferredLoadMode(s, 'Pull-Up'), 'weighted');
 });
 
+test('unsupported stored load defaults fall back to the exercise metadata', () => {
+  const s = state();
+  setExercisePref(s, 'Pull-Up', { loadMode: 'assisted' });
+  assert.equal(preferredLoadMode(s, 'Pull-Up'), 'assisted');
+  setExercisePref(s, 'Pull-Up', { loadMode: 'bodyweight' });
+  assert.equal(preferredLoadMode(s, 'Pull-Up'), 'bodyweight');
+  setExercisePref(s, 'Reverse Crunch', { loadMode: 'assisted' });
+  assert.equal(preferredLoadMode(s, 'Reverse Crunch'), 'bodyweight');
+  setExercisePref(s, 'Plank', { loadMode: 'weighted' });
+  assert.equal(preferredLoadMode(s, 'Plank'), 'bodyweight');
+  setExercisePref(s, 'Bench Press', { loadMode: 'bodyweight' });
+  assert.equal(preferredLoadMode(s, 'Bench Press'), 'weighted');
+  setExercisePref(s, 'Bench Press', { loadMode: 'assisted' });
+  assert.equal(preferredLoadMode(s, 'Bench Press'), 'weighted');
+});
+
 test('weight meaning defaults to Each / Per side by equipment and is overrideable', () => {
   const s = state();
   assert.equal(preferredLoadBasis(s, 'Incline Dumbbell Press'), 'each');

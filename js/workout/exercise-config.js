@@ -8,46 +8,17 @@
 // keyed by canonical ID when the catalogue knows the lift and by a normalised
 // name otherwise. Nothing is rewritten; absence means the old behaviour.
 // =============================================================================
-import { resolveExercise } from '../exercises/catalog.js';
 import { safeExternalHttpUrl } from '../util.js';
-import { isBodyweightExercise, resolvedLoadMode } from './load-mode.js';
+import { loadModelForExercise } from './load-mode.js';
+import {
+  defaultLoadModeForModel, supportedLoadModesForModel,
+} from '../exercises/load-model.js';
 import { defaultBasisForExercise, normalizeBasis } from './load-basis.js';
+import { exerciseConfigKey, getExercisePrefs, setExercisePref } from './exercise-prefs.js';
+
+export { exerciseConfigKey, getExercisePrefs, setExercisePref };
 
 export const WARMUP_MODE = Object.freeze({ INHERIT: 'inherit', AUTO: 'auto', OFF: 'off' });
-
-/** Stable key that follows catalogue alias resolution. */
-export function exerciseConfigKey(name) {
-  const canonical = resolveExercise(name);
-  if (canonical?.id) return `id:${canonical.id}`;
-  return `name:${String(name || '').trim().toLowerCase()}`;
-}
-
-/** Durable preferences for one exercise; never returns a shared object. */
-export function getExercisePrefs(state, name) {
-  const prefs = state?.settings?.exercisePrefs;
-  const value = prefs?.[exerciseConfigKey(name)];
-  return value && typeof value === 'object' ? { ...value } : {};
-}
-
-/** Mutate one preference. `undefined`/'' removes the key. */
-export function setExercisePref(state, name, patch = {}) {
-  if (!state) return false;
-  if (!state.settings) state.settings = {};
-  if (!state.settings.exercisePrefs || typeof state.settings.exercisePrefs !== 'object') {
-    state.settings.exercisePrefs = {};
-  }
-  const key = exerciseConfigKey(name);
-  const current = state.settings.exercisePrefs[key] && typeof state.settings.exercisePrefs[key] === 'object'
-    ? { ...state.settings.exercisePrefs[key] }
-    : {};
-  for (const [field, value] of Object.entries(patch)) {
-    if (value == null || value === '') delete current[field];
-    else current[field] = value;
-  }
-  if (Object.keys(current).length) state.settings.exercisePrefs[key] = current;
-  else delete state.settings.exercisePrefs[key];
-  return true;
-}
 
 export function getExerciseNote(state, name) {
   return String(getExercisePrefs(state, name).note || '').trim();
@@ -107,12 +78,10 @@ export function setExerciseRestOverride(state, name, seconds) {
 
 /** The load mode a NEW row of this exercise starts in. */
 export function preferredLoadMode(state, name) {
+  const model = loadModelForExercise(name, state);
   const pref = getExercisePrefs(state, name).loadMode;
-  if (pref === 'assisted' && !isBodyweightExercise(name)) return resolvedLoadMode({}, name);
-  if (pref === 'weighted' || pref === 'bodyweight' || pref === 'assisted' || pref === 'banded') {
-    return pref;
-  }
-  return resolvedLoadMode({}, name);
+  if (supportedLoadModesForModel(model).includes(pref)) return pref;
+  return defaultLoadModeForModel(model);
 }
 
 /** The weight meaning a NEW set of this exercise starts in. */

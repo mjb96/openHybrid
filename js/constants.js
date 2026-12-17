@@ -1,9 +1,7 @@
 // @ts-check
 import { exerciseLibraryByCategory } from './exercises/catalog.js';
-// ====================================================================
-// SYSTEM METADATA & TRAINING ARCHITECTURE (GLOBAL DATA LAYER)
-// ====================================================================
-
+// =============================================================// SYSTEM METADATA & TRAINING ARCHITECTURE (GLOBAL DATA LAYER)
+// =============================================================
 // Public semantic version baked into THIS running build. package.json "version"
 // is the authoritative source; scripts/version.mjs --check keeps this constant,
 // package-lock.json and Android's default versionName in lockstep, and the

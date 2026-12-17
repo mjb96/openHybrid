@@ -189,7 +189,7 @@ try {
         };
       }, cardSelector);
       console.log(`${tag} initial`, JSON.stringify(initial));
-      check(initial.head.join('|') === 'Set|Prev|Weight|Value|RIR|Done', `${tag}: default header is ${initial.head.join('|')}`);
+      check(initial.head.join('|') === 'Set|Prev|Weight|Reps|RIR|Done', `${tag}: default header is ${initial.head.join('|')}`);
       check(initial.cells.length === 4 && initial.cells.every((cell) => cell.text === '—' && /not rated\. Rate effort$/.test(cell.aria)), `${tag}: default effort cells are not unrated`);
       check(initial.cells.every((cell) => cell.w >= 44 && cell.h >= 44), `${tag}: inline effort target below 44px`);
 
@@ -405,7 +405,7 @@ try {
         };
       }, rowSelector(0));
       console.log(`${tag} rpe-mode`, JSON.stringify(rpeMode));
-      check(rpeMode.head.join('|') === 'Set|Prev|Weight|Value|RPE|Done', `${tag}: RPE header is wrong (${rpeMode.head.join('|')})`);
+      check(rpeMode.head.join('|') === 'Set|Prev|Weight|Reps|RPE|Done', `${tag}: RPE header is wrong (${rpeMode.head.join('|')})`);
       check(/Set 1 effort: not rated\. Rate effort/.test(rpeMode.warmCell) && !rpeMode.warmPlaceholder, `${tag}: warm-up cell did not appear with Rate warm-up On`);
 
       // RPE picker: labels 10…6, 4+ maps to 6 / RPE 6 or less, warm-up rating never auto-completes.
@@ -616,7 +616,7 @@ try {
         };
       }, rowSelector(1));
       console.log(`${tag} reloaded`, JSON.stringify(reloaded));
-      check(reloaded.head === 'Set|Prev|Weight|Value|RPE|Done', `${tag}: RPE header did not survive reload (${reloaded.head})`);
+      check(reloaded.head === 'Set|Prev|Weight|Reps|RPE|Done', `${tag}: RPE header did not survive reload (${reloaded.head})`);
       check(reloaded.cell === '8' && reloaded.aria === 'Set 2 effort: RPE 8 — 2 reps in reserve. Edit effort', `${tag}: RPE cell did not survive reload (${reloaded.cell}/${reloaded.aria})`);
       check(reloaded.stored.rir === 2 && reloaded.stored.rpe === 8 && reloaded.stored.c === true, `${tag}: stored rating/completion did not survive reload (${JSON.stringify(reloaded.stored)})`);
       check(errors.length === 0, `${tag}: browser errors: ${errors.join(' | ')}`);
@@ -734,7 +734,7 @@ try {
         };
       }, rowSelector(0));
       console.log(`${tag} layout`, JSON.stringify(layout));
-      check(layout.head === 'Set|Prev|Weight|Value|RPE|Done', `${tag}: header is ${layout.head}`);
+      check(layout.head === 'Set|Prev|Weight|Reps|RPE|Done', `${tag}: header is ${layout.head}`);
       check(/effort/.test(layout.areas || ''), `${tag}: row did not stack effort into the 200% grid (${layout.areas})`);
       check(layout.labels.every((label) => label.scrollWidth <= label.clientWidth + 1), `${tag}: a header caption clips`);
       check(!layout.headerOverlap, `${tag}: header captions overlap`);
@@ -817,7 +817,7 @@ try {
         };
       }, rowSelector(0));
       console.log(`${tag} view`, JSON.stringify({ head: offView.head, cells: offView.cells, hasEffortClass: offView.hasEffortClass, stored: { rir: offView.stored.rir, rpe: offView.stored.rpe } }));
-      check(offView.head === 'Set|Prev|Weight|Value|Done', `${tag}: Off header is wrong (${offView.head})`);
+      check(offView.head === 'Set|Prev|Weight|Reps|Done', `${tag}: Off header is wrong (${offView.head})`);
       check(offView.cells === 0 && offView.hasEffortClass === 0, `${tag}: Off still rendered effort cells`);
       check(offView.rowOverflow <= 0 && offView.pageOverflow <= 1, `${tag}: Off row/page overflows`);
       check(offView.stored.rir === 2 && offView.stored.rpe === 8, `${tag}: switching Off deleted stored history`);

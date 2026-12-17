@@ -110,17 +110,24 @@ function shapeValue(working, anchor, field) {
  * @param {any} prescription
  * @param {any} anchor
  * @param {string} name
+ * @param {any} [state]
  * @returns {any}
  */
-function applyLoadIdentity(prescription, anchor, name) {
-  const loadMode = resolvedLoadMode(anchor, name);
+function applyLoadIdentity(prescription, anchor, name, state = null) {
+  // Legacy sets with no explicit mode/flag keep their exact legacy prescription;
+  // metadata classification must not stamp new fields onto an old record.
+  if (!anchor?.loadMode && !anchor?.bw && !anchor?.band && !anchor?.calcVersion) return prescription;
+  const loadMode = resolvedLoadMode(anchor, name, state);
   const band = anchor?.band ? String(anchor.band) : null;
   if (loadMode === 'bodyweight') {
     prescription.bw = true;
     prescription.weight = null;
   } else if (loadMode === 'assisted') {
-    prescription.band = band || 'M';
+    if (band) prescription.band = band;
+    else if (!anchor?.loadMode && !anchor?.assistKg) prescription.band = band || 'M';
     prescription.weight = null;
+    const assistKg = Number(anchor?.assistKg);
+    if (Number.isFinite(assistKg) && assistKg > 0) prescription.assistKg = assistKg;
   } else if (loadMode === 'banded') {
     prescription.band = band || 'M';
   }
@@ -170,7 +177,7 @@ export function prescriptionForSets(state, name, sets) {
     prescription.mode = SET_MODE.DISTANCE;
     prescription.dist = shapeValue(working, anchor, 'dist');
   }
-  applyLoadIdentity(prescription, anchor, name);
+  applyLoadIdentity(prescription, anchor, name, state);
 
   // A dumbbell legacy set carries no `basis`, which means the entered number was
   // the PAIR (Both). Stamping `total` keeps it Both when the routine seeds a new
@@ -354,6 +361,7 @@ function routineSet(prescription) {
   // row as "weighted" and a bodyweight/band movement comes back as a barbell.
   if (prescription?.bw) set.bw = true;
   if (prescription?.band) set.band = String(prescription.band);
+  if (prescription?.assistKg != null) set.assistKg = String(prescription.assistKg);
   if (prescription?.loadMode && prescription.loadMode !== 'weighted') set.loadMode = prescription.loadMode;
   if (prescription?.basis) set.basis = prescription.basis;
   return set;

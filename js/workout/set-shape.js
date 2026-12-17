@@ -8,7 +8,7 @@
 // (`movement: 'carry'`) and the exercise name, never from a guessed entry.
 // =============================================================================
 import { resolveExercise } from '../exercises/catalog.js';
-import { exerciseLoadModelForState } from '../exercises/load-model.js';
+import { catalogueLoadModel, exerciseLoadModelForState } from '../exercises/load-model.js';
 import { SET_MODE, isCompletedSet, setModeOf } from '../set-utils.js';
 import { getExercisePrefs } from './exercise-config.js';
 
@@ -23,6 +23,8 @@ export function defaultSetModeForExercise(name) {
   if (!name) return SET_MODE.REPS;
   const canonical = resolveExercise(name);
   if (canonical?.movement === 'carry') return SET_MODE.DISTANCE;
+  const model = catalogueLoadModel(name);
+  if (model.defaultShape === SET_MODE.TIME || model.defaultShape === SET_MODE.DISTANCE) return model.defaultShape;
   if (HOLD_NAME.test(`${canonical?.name || ''} ${name}`)) return SET_MODE.TIME;
   return SET_MODE.REPS;
 }

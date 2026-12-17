@@ -56,6 +56,13 @@ export const BROWSER_CHECK_TIMEOUT_SECONDS = Object.freeze({
   'scripts/progress-hub-browser-check.mjs': 300,
   // 184.3 s locally on the retry (CI under 105 s); every assertion passed.
   'scripts/warmup-ramp-browser-check.mjs': 240,
+  // WLC-10 added bodyweight/assisted layouts and completion/reload/History
+  // matrices; the review correction adds band-resisted Push-Up, metadata-
+  // filtered set options and kg/lbs assistance conversion (167.3 s in the full
+  // local preflight). The Linux CI shard was previously killed at 180 s during
+  // the final History assertion; keep the complete matrix and the one timeout
+  // retry with a bounded ceiling sized to its measured cost.
+  'scripts/set-row-browser-check.mjs': 300,
 });
 
 /**
@@ -100,9 +107,9 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/v7-home-train-browser-check.mjs', seconds: 85.0 },
   { script: 'scripts/session-outline-browser-check.mjs', seconds: 26.7 },
   { script: 'scripts/ux-active-workout-browser-check.mjs', seconds: 134.1 },
-  // WLC-05 expanded this matrix with the six-cell row and effort picker flow.
-  // Measured 129.4 s locally after the addition.
-  { script: 'scripts/set-row-browser-check.mjs', seconds: 129.4 },
+  // Combined WLC-10 bodyweight/assisted/band-classification matrix + WLC-05
+  // six-cell effort row/picker flow; measured locally after both slices.
+  { script: 'scripts/set-row-browser-check.mjs', seconds: 180.0 },
   // WLC-05 inline RIR/RPE cell, picker, settings UI, auto-complete and Off/RPE
   // row geometry at 390/412/320 (200% text). Measured 34.7 s locally.
   { script: 'scripts/wlc05-effort-browser-check.mjs', seconds: 35.0 },

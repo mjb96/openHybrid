@@ -39,7 +39,13 @@ function bestSet(exerciseName, sets) {
   let e1rm = 0, weight = 0, reps = 0;
   let fallbackWeight = 0, fallbackReps = 0;
   for (const set of sets) {
-    const w = parseFloat(set?.w) || 0;
+    // Newly frozen bodyweight/assisted snapshots never expose effective body
+    // mass as an external load in the previous-performance context. Legacy rows
+    // without a snapshot keep their historical context exactly as before.
+    const frozenMode = set?.calc?.loadMode;
+    const suppressLoad = frozenMode === 'bodyweight' || frozenMode === 'assisted'
+      || (frozenMode === 'banded' && set?.calc?.loadClass !== 'external-load');
+    const w = suppressLoad ? 0 : parseFloat(set?.w) || 0;
     const r = parseInt(set?.r, 10) || 0;
     if (w > fallbackWeight || (w === fallbackWeight && r > fallbackReps)) {
       fallbackWeight = w;

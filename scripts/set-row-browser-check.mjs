@@ -205,6 +205,28 @@ function checkHeaderLayout(tag, layout, { expectCaptionPx = null, minimumWeight 
   return true;
 }
 
+/** The set sheet's load controls and irrelevant-section visibility. */
+const readSetSheet = (page) => page.evaluate(() => {
+  const sheet = document.getElementById('setSheet');
+  const visible = (node) => {
+    if (!node || node.hidden) return false;
+    const style = getComputedStyle(node);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  const loadButtons = [...document.querySelectorAll('#setSheetLoad button[data-mode]')];
+  return {
+    open: !!sheet?.classList.contains('active'),
+    labels: loadButtons.filter(visible).map((button) => (button.textContent || '').trim()),
+    activeLoad: loadButtons.find((button) => button.classList.contains('is-active'))?.getAttribute('data-mode') || '',
+    loadWrapVisible: visible(document.getElementById('setSheetLoadWrap')),
+    assistVisible: visible(document.getElementById('setSheetAssistWrap')),
+    bandVisible: visible(document.getElementById('setSheetBandWrap')),
+    bandLabel: (document.getElementById('setSheetBandLabel')?.textContent || '').trim(),
+    platesVisible: visible(document.querySelector('#setSheet [data-action="set-sheet-plates"]')),
+    overflow: sheet ? Math.max(0, sheet.scrollWidth - sheet.clientWidth) : 0,
+  };
+});
+
 /** The plate calculator sheet as rendered — text and chips, not state. */
 const readPlateSheet = (page) => page.evaluate(() => {
   const q = (id) => document.getElementById(id);
@@ -632,7 +654,7 @@ try {
       }, effortRow);
       console.log(`${tag} inline-effort:`, JSON.stringify(rowEffort));
       if (!rowEffort.exists) fail(`${tag}: the inline effort cell is missing when effort tracking defaults to RIR`);
-      if (rowEffort.header.join('|') !== 'Set|Prev|Weight|Value|RIR|Done') {
+      if (rowEffort.header.join('|') !== 'Set|Prev|Weight|Reps|RIR|Done') {
         fail(`${tag}: RIR header is wrong (${rowEffort.header.join('|')})`);
       }
       if (rowEffort.aria !== 'Set 1 effort: not rated. Rate effort' || rowEffort.text !== '—') {
@@ -1389,6 +1411,513 @@ try {
       if (geometry.rowOverflow > 0) fail(`${tag}: unilateral row overflows by ${geometry.rowOverflow}px`);
       if (geometry.deleteOverflow > 0) fail(`${tag}: unilateral Delete action clips its label by ${geometry.deleteOverflow}px`);
       if (geometry.pageOverflow > 1) fail(`${tag}: page overflow ${geometry.pageOverflow}px`);
+      if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // ---- WLC-10: unweighted bodyweight rows omit Weight, validate reps/time,
+  // survive reload and keep added-resistance/assisted controls ---------------
+  const wlcBodyweightFixture = (theme) => {
+    const state = buildSyntheticAthleteState({ theme });
+    const program = state.customPrograms[0];
+    const names = ['Reverse Crunch', 'Plank', 'Pull-Up', 'Dip', 'Push-Up', 'Band Assisted Dip'];
+    program.days.mon.lifts = [...names, ...program.days.mon.lifts.filter((name) => !names.includes(name))];
+    program.prescriptions.mon['Reverse Crunch'] = { sets: 1, reps: 12, restSec: 0 };
+    program.prescriptions.mon.Plank = { sets: 1, reps: '', restSec: 0 };
+    program.prescriptions.mon['Pull-Up'] = { sets: 1, reps: 5, restSec: 0 };
+    program.prescriptions.mon.Dip = { sets: 2, reps: 6, restSec: 0 };
+    program.prescriptions.mon['Push-Up'] = { sets: 1, reps: 10, restSec: 0 };
+    program.prescriptions.mon['Band Assisted Dip'] = { sets: 1, reps: 8, restSec: 0 };
+    state.weeks['5'].lifts.mon = {
+      'Reverse Crunch': [{ w: '', r: '', c: false }],
+      Plank: [{ w: '', r: '', c: false, mode: 'time', sec: '' }],
+      'Pull-Up': [{ w: '', r: '', c: false }],
+      Dip: [{ w: '', r: '', c: false }, { w: '', r: '', c: false }],
+      'Push-Up': [{ w: '', r: '', c: false }],
+      'Band Assisted Dip': [{ w: '', r: '', c: false }],
+      ...state.weeks['5'].lifts.mon,
+    };
+    state.weeks['5'].liftOrder.mon = [...names, ...(state.weeks['5'].liftOrder.mon || [])];
+    return state;
+  };
+  for (const config of [
+    { width: 320, theme: 'dark', zoom: true, full: true },
+    { width: 320, theme: 'light', zoom: true, full: false },
+    { width: 390, theme: 'dark', zoom: true, full: false },
+    { width: 390, theme: 'light', zoom: false, full: true },
+  ]) {
+    const { width, theme, zoom, full = false } = config;
+    const tag = `wlc10/${width}px/${theme}${zoom ? '/200%' : ''}`;
+    const context = await createBrowserContext(browser, {
+      viewport: { width, height: 900 }, timezoneId: SYNTHETIC_TIMEZONE, colorScheme: theme,
+    });
+    const state = wlcBodyweightFixture(theme);
+    await context.addInitScript(([key, value]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+    }, [SYNTHETIC_STORAGE_KEY, JSON.stringify(state)]);
+    await context.addInitScript(pinClock, SYNTHETIC_CLOCK_MS);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    try {
+      await page.goto(BASE, { waitUntil: 'networkidle' });
+      await enterCockpit(page, { day: 'mon' });
+      const start = page.locator('#startWorkoutBtn');
+      if (await start.isVisible()) await start.click();
+      await page.waitForSelector('#cockpitActiveHead:not([hidden])');
+      if (zoom) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      await page.waitForTimeout(150);
+      const openCard = async (name) => {
+        const card = page.locator(`.cockpit-exercise[data-liftname="${name}"]`);
+        if (!(await card.count())) return card;
+        if (await card.evaluate((node) => node.classList.contains('collapsed'))) {
+          await card.locator('.cockpit-header-clickzone').click();
+          await page.waitForTimeout(180);
+        }
+        return card;
+      };
+      const pageOverflowAtStart = await page.evaluate(() =>
+        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (pageOverflowAtStart > 1) fail(`${tag}: page overflow ${pageOverflowAtStart}px`);
+      const checkCardLayout = async (card, name) => {
+        const info = await card.evaluate((node) => {
+          const head = node.querySelector('.set-rows-head');
+          const labels = [...(head?.querySelectorAll('.srh-lbl') || [])].map((label) => label.textContent.trim());
+          const rows = [...node.querySelectorAll('.cockpit-set-row')];
+          const controls = [...node.querySelectorAll('.input-set-value-node, .set-effort-btn, .gym-check, .set-num-lbl')]
+            .map((control) => ({ w: control.getBoundingClientRect().width, h: control.getBoundingClientRect().height }));
+          return {
+            labels,
+            weightInputs: node.querySelectorAll('.input-weight-node').length,
+            noWeightRows: node.querySelectorAll('.set-row--no-weight').length,
+            rows: rows.length,
+            rowOverflow: rows.reduce((max, row) => Math.max(max, row.scrollWidth - row.clientWidth), 0),
+            labelOverflow: [...(head?.querySelectorAll('.srh-lbl') || [])].some((label) => label.scrollWidth > label.clientWidth + 1),
+            controls,
+          };
+        });
+        console.log(`${tag} ${name} layout:`, JSON.stringify(info));
+        const assistedRow = name === 'Band Assisted Dip';
+        if (info.weightInputs !== 0 || (!assistedRow && info.noWeightRows !== info.rows)) {
+          fail(`${tag}: ${name} did not omit the Weight field for unweighted rows (${JSON.stringify(info)})`);
+        }
+        if (assistedRow && info.labels.join('|') !== 'Set|Prev|Assist|Reps|RIR|Done') {
+          fail(`${tag}: ${name} header did not show Assist (${info.labels.join('|')})`);
+        }
+        if (!assistedRow && info.labels.some((label) => /weight/i.test(label))) {
+          fail(`${tag}: ${name} header still shows Weight (${info.labels.join('|')})`);
+        }
+        if (info.rowOverflow > 0) fail(`${tag}: ${name} row overflows by ${info.rowOverflow}px`);
+        if (info.labelOverflow) fail(`${tag}: ${name} header caption clips`);
+        if (info.controls.some((control) => control.w < 43.5 || control.h < 43.5)) {
+          fail(`${tag}: ${name} has a control below 44px`);
+        }
+      };
+
+      // Two large-text/dark and light combinations carry the complete logging,
+      // reload and History flow. The other two widths/themes still boot the real
+      // cockpit and measure every card's field plan and target geometry; this
+      // keeps the expanded matrix bounded well inside the per-check timeout.
+      if (!full) {
+        for (const name of ['Reverse Crunch', 'Plank', 'Pull-Up', 'Dip', 'Push-Up', 'Band Assisted Dip']) {
+          const card = await openCard(name);
+          if (!(await card.count())) { fail(`${tag}: ${name} card missing`); continue; }
+          await checkCardLayout(card, name);
+        }
+        if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
+        continue;
+      }
+
+      // Reverse Crunch accepts reps alone, survives an interrupted draft reload,
+      // then completes as a zero-tonnage bodyweight row.
+      const crunch = await openCard('Reverse Crunch');
+      if (!(await crunch.count())) fail(`${tag}: Reverse Crunch card missing`);
+      await checkCardLayout(crunch, 'Reverse Crunch');
+      await crunch.locator('.set-num-lbl').first().click();
+      await page.waitForSelector('#setSheet.active');
+      const crunchSheet = await readSetSheet(page);
+      console.log(`${tag} crunch sheet:`, JSON.stringify(crunchSheet));
+      if (crunchSheet.labels.join('|') !== 'Weighted|Bodyweight|Band' || crunchSheet.activeLoad !== 'bodyweight'
+        || crunchSheet.assistVisible || crunchSheet.bandVisible || crunchSheet.platesVisible) {
+        fail(`${tag}: Reverse Crunch load controls are not metadata-filtered (${JSON.stringify(crunchSheet)})`);
+      }
+      await page.click('#setSheet .sheet-close-btn');
+      await page.waitForTimeout(250);
+      await crunch.locator('.cockpit-set-row').first().locator('.input-reps-node').fill('12');
+      await crunch.locator('.cockpit-set-row').first().locator('.input-reps-node').blur();
+      await page.waitForTimeout(300);
+      await page.reload({ waitUntil: 'networkidle' });
+      await enterCockpit(page, { day: 'mon' });
+      await page.waitForSelector('#cockpitExercisesContainer .cockpit-exercise');
+      if (zoom) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      await page.waitForTimeout(200);
+      const crunchDraft = await openCard('Reverse Crunch');
+      const draftInfo = await crunchDraft.evaluate((node) => {
+        const row = node.querySelector('.cockpit-set-row');
+        return {
+          value: row?.querySelector('.input-reps-node')?.value || '',
+          checked: !!row?.querySelector('.gym-check')?.checked,
+          weightInputs: node.querySelectorAll('.input-weight-node').length,
+          noWeight: row?.classList.contains('set-row--no-weight') || false,
+        };
+      });
+      if (draftInfo.value !== '12' || draftInfo.checked || draftInfo.weightInputs !== 0 || !draftInfo.noWeight) {
+        fail(`${tag}: bodyweight draft did not survive reload cleanly (${JSON.stringify(draftInfo)})`);
+      }
+      await crunchDraft.locator('.cockpit-set-row').first().locator('.gym-check').click();
+      await page.waitForTimeout(350);
+
+      // Plank accepts duration alone and persists as timed bodyweight work.
+      const plank = await openCard('Plank');
+      if (!(await plank.count())) fail(`${tag}: Plank card missing`);
+      await checkCardLayout(plank, 'Plank');
+      await plank.locator('.set-num-lbl').first().click();
+      await page.waitForSelector('#setSheet.active');
+      const plankSheet = await readSetSheet(page);
+      console.log(`${tag} plank sheet:`, JSON.stringify(plankSheet));
+      if (plankSheet.loadWrapVisible || plankSheet.assistVisible || plankSheet.bandVisible
+        || plankSheet.platesVisible) {
+        fail(`${tag}: Plank set options exposed irrelevant load/plate controls (${JSON.stringify(plankSheet)})`);
+      }
+      await page.click('#setSheet .sheet-close-btn');
+      await page.waitForTimeout(250);
+      await plank.locator('.cockpit-set-row').first().locator('.input-time-node').fill('0:45');
+      await plank.locator('.cockpit-set-row').first().locator('.gym-check').click();
+      await page.waitForTimeout(350);
+
+      // Added resistance remains reachable through Set options and owns Weight.
+      const pullUp = await openCard('Pull-Up');
+      if (!(await pullUp.count())) fail(`${tag}: Pull-Up card missing`);
+      await checkCardLayout(pullUp, 'Pull-Up');
+      await pullUp.locator('.set-num-lbl').first().click();
+      await page.waitForSelector('#setSheet.active');
+      const pullSheet = await readSetSheet(page);
+      console.log(`${tag} pull-up sheet:`, JSON.stringify(pullSheet));
+      if (pullSheet.labels.join('|') !== 'Weighted|Bodyweight|Assisted|Band'
+        || pullSheet.activeLoad !== 'bodyweight' || pullSheet.bandLabel !== 'Band assistance'
+        || pullSheet.platesVisible) {
+        fail(`${tag}: Pull-Up load controls changed (${JSON.stringify(pullSheet)})`);
+      }
+      await page.click('#setSheetLoad [data-mode="weighted"]');
+      await page.waitForTimeout(250);
+      await page.click('#setSheet .sheet-close-btn');
+      await page.waitForTimeout(250);
+      const addedRow = pullUp.locator('.cockpit-set-row').first();
+      if (!(await addedRow.locator('.input-weight-node').count())) {
+        fail(`${tag}: added-resistance mode did not show the Weight field`);
+      }
+      await addedRow.locator('.input-weight-node').fill('10');
+      await addedRow.locator('.input-reps-node').fill('5');
+      await addedRow.locator('.gym-check').click();
+      await page.waitForTimeout(350);
+
+      // Machine/generic Assisted: no Weight input; measurable assistance lives
+      // in the set options sheet and the row shows a read-only Assist cell.
+      const dip = await openCard('Dip');
+      if (!(await dip.count())) fail(`${tag}: Dip card missing`);
+      await checkCardLayout(dip, 'Dip');
+      await dip.locator('.set-num-lbl').first().click();
+      await page.waitForSelector('#setSheet.active');
+      const dipBefore = await readSetSheet(page);
+      if (dipBefore.labels.join('|') !== 'Weighted|Bodyweight|Assisted|Band'
+        || dipBefore.activeLoad !== 'bodyweight' || dipBefore.platesVisible) {
+        fail(`${tag}: Dip load controls are wrong before assistance (${JSON.stringify(dipBefore)})`);
+      }
+      await page.click('#setSheetLoad [data-mode="assisted"]');
+      await page.waitForTimeout(250);
+      const dipSheet = await readSetSheet(page);
+      console.log(`${tag} dip assisted sheet:`, JSON.stringify(dipSheet));
+      if (!dipSheet.assistVisible || !dipSheet.bandVisible || dipSheet.bandLabel !== 'Band assistance'
+        || dipSheet.platesVisible) {
+        fail(`${tag}: Assisted load mode did not expose measurable assistance cleanly (${JSON.stringify(dipSheet)})`);
+      }
+      const sheetOverflow = await page.evaluate(() => ({
+        sheet: document.getElementById('setSheet')?.scrollWidth - document.getElementById('setSheet')?.clientWidth || 0,
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }));
+      if (sheetOverflow.sheet > 1 || sheetOverflow.page > 1) {
+        fail(`${tag}: assisted set sheet overflows at this width/text (${JSON.stringify(sheetOverflow)})`);
+      }
+      await page.fill('#setSheetAssistValue', '15');
+      await page.click('#setSheet .sheet-close-btn');
+      await page.waitForTimeout(350);
+      const assistedRow = dip.locator('.cockpit-set-row').first();
+      const assistedInfo = await dip.evaluate((node) => ({
+        head: [...node.querySelectorAll('.set-rows-head .srh-lbl')].map((label) => label.textContent.trim()).join('|'),
+        weightInputs: node.querySelectorAll('.input-weight-node').length,
+        readonlyText: node.querySelector('.set-load-readonly')?.textContent?.trim() || '',
+        loadMode: node.querySelector('.cockpit-set-row')?.getAttribute('data-load-mode') || '',
+      }));
+      console.log(`${tag} assisted row:`, JSON.stringify(assistedInfo));
+      if (assistedInfo.head !== 'Set|Prev|Assist|Reps|RIR|Done' || assistedInfo.weightInputs !== 0
+        || assistedInfo.readonlyText !== 'Assist 15kg' || assistedInfo.loadMode !== 'assisted') {
+        fail(`${tag}: assisted Dip row is wrong (${JSON.stringify(assistedInfo)})`);
+      }
+      await assistedRow.locator('.input-reps-node').fill('6');
+      await assistedRow.locator('.gym-check').click();
+      await page.waitForTimeout(350);
+
+      // Push-Up: a band RESISTS (no Assisted control, no assist amount); the
+      // Weight field becomes the editable band load and volume stays zero.
+      const pushUp = await openCard('Push-Up');
+      if (!(await pushUp.count())) fail(`${tag}: Push-Up card missing`);
+      await checkCardLayout(pushUp, 'Push-Up');
+      await pushUp.locator('.set-num-lbl').first().click();
+      await page.waitForSelector('#setSheet.active');
+      const pushSheet = await readSetSheet(page);
+      console.log(`${tag} push-up sheet:`, JSON.stringify(pushSheet));
+      if (pushSheet.labels.join('|') !== 'Weighted|Bodyweight|Band'
+        || pushSheet.activeLoad !== 'bodyweight' || pushSheet.assistVisible || pushSheet.bandVisible
+        || pushSheet.platesVisible) {
+        fail(`${tag}: Push-Up load controls are not metadata-filtered (${JSON.stringify(pushSheet)})`);
+      }
+      await page.click('#setSheetLoad [data-mode="banded"]');
+      await page.waitForTimeout(250);
+      const pushBandSheet = await readSetSheet(page);
+      console.log(`${tag} push-up band sheet:`, JSON.stringify(pushBandSheet));
+      if (!pushBandSheet.bandVisible || pushBandSheet.bandLabel !== 'Band resistance'
+        || pushBandSheet.assistVisible || pushBandSheet.activeLoad !== 'banded'
+        || pushBandSheet.platesVisible || pushBandSheet.overflow > 1) {
+        fail(`${tag}: band on Push-Up was misclassified as assistance (${JSON.stringify(pushBandSheet)})`);
+      }
+      await page.click('#setSheet .sheet-close-btn');
+      await page.waitForTimeout(300);
+      const pushRow = pushUp.locator('.cockpit-set-row').first();
+      const pushRowInfo = await pushUp.evaluate((node) => {
+        const row = node.querySelector('.cockpit-set-row');
+        return {
+          head: [...node.querySelectorAll('.set-rows-head .srh-lbl')].map((label) => label.textContent.trim()).join('|'),
+          weightInputs: node.querySelectorAll('.input-weight-node').length,
+          weightValue: row?.querySelector('.input-weight-node')?.value || '',
+          weightLabel: row?.querySelector('.input-weight-node')?.getAttribute('aria-label') || '',
+          readonlyText: row?.querySelector('.set-load-readonly')?.textContent?.trim() || '',
+          loadMode: row?.getAttribute('data-load-mode') || '',
+          band: row?.getAttribute('data-band') || '',
+        };
+      });
+      console.log(`${tag} push-up band row:`, JSON.stringify(pushRowInfo));
+      if (pushRowInfo.head !== 'Set|Prev|Band|Reps|RIR|Done' || pushRowInfo.weightInputs !== 1
+        || pushRowInfo.weightValue !== '20' || pushRowInfo.weightLabel !== 'Band load for set 1'
+        || pushRowInfo.readonlyText !== '' || pushRowInfo.loadMode !== 'banded' || pushRowInfo.band !== 'M') {
+        fail(`${tag}: band-resisted Push-Up row is wrong (${JSON.stringify(pushRowInfo)})`);
+      }
+      await pushRow.locator('.input-reps-node').fill('10');
+      await pushRow.locator('.gym-check').click();
+      await page.waitForTimeout(350);
+
+      // Band-assisted catalogue entry: choose a band tier in set options; the
+      // assistance amount is measured from the configured band, never volume.
+      const bandDip = await openCard('Band Assisted Dip');
+      if (!(await bandDip.count())) fail(`${tag}: Band Assisted Dip card missing`);
+      await bandDip.locator('.set-num-lbl').first().click();
+      await page.waitForSelector('#setSheet.active');
+      const bandDipSheet = await readSetSheet(page);
+      console.log(`${tag} band-assisted sheet:`, JSON.stringify(bandDipSheet));
+      if (!bandDipSheet.bandVisible || !bandDipSheet.assistVisible
+        || bandDipSheet.bandLabel !== 'Band assistance'
+        || bandDipSheet.labels.join('|') !== 'Bodyweight|Assisted|Band'
+        || bandDipSheet.activeLoad !== 'assisted' || bandDipSheet.platesVisible) {
+        fail(`${tag}: band-assisted load controls are wrong (${JSON.stringify(bandDipSheet)})`);
+      }
+      await page.click('#setSheetBand [data-band="M"]');
+      await page.waitForTimeout(250);
+      if ((await page.inputValue('#setSheetAssistValue')).trim() !== '20') {
+        fail(`${tag}: selecting Medium band did not record the configured 20kg assistance`);
+      }
+      await page.click('#setSheet .sheet-close-btn');
+      await page.waitForTimeout(350);
+      const bandRow = bandDip.locator('.cockpit-set-row').first();
+      const bandRowInfo = await bandDip.evaluate((node) => ({
+        head: [...node.querySelectorAll('.set-rows-head .srh-lbl')].map((label) => label.textContent.trim()).join('|'),
+        weightInputs: node.querySelectorAll('.input-weight-node').length,
+        readonlyText: node.querySelector('.set-load-readonly')?.textContent?.trim() || '',
+        band: node.querySelector('.cockpit-set-row')?.getAttribute('data-band') || '',
+      }));
+      console.log(`${tag} band-assisted row:`, JSON.stringify(bandRowInfo));
+      if (bandRowInfo.head !== 'Set|Prev|Assist|Reps|RIR|Done' || bandRowInfo.weightInputs !== 0
+        || bandRowInfo.readonlyText !== 'Assist 20kg' || bandRowInfo.band !== 'M') {
+        fail(`${tag}: band-assisted Dip row is wrong (${JSON.stringify(bandRowInfo)})`);
+      }
+      await bandRow.locator('.input-reps-node').fill('8');
+      await bandRow.locator('.gym-check').click();
+      await page.waitForTimeout(350);
+
+      const stored = await page.evaluate(async () => {
+        const state = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+        const { setVolume, setSummary, isValidWorkingSet } = await import('./js/set-utils.js');
+        const day = state.weeks?.['5']?.lifts?.mon || {};
+        const out = {};
+        for (const name of ['Reverse Crunch', 'Plank', 'Pull-Up', 'Dip', 'Push-Up', 'Band Assisted Dip']) {
+          const set = day[name]?.[0] || null;
+          out[name] = set ? {
+            set, volume: setVolume(set), summary: setSummary(set), valid: isValidWorkingSet(set),
+          } : null;
+        }
+        return out;
+      });
+      console.log(`${tag} stored:`, JSON.stringify(stored));
+      const rc = stored['Reverse Crunch'];
+      if (!rc?.set?.c || !rc.valid || rc.volume !== 0 || rc.set.calcVersion !== 2
+        || rc.set.calc?.loadMode !== 'bodyweight' || rc.set.calc?.loadClass !== 'bodyweight-only'
+        || rc.set.w !== '' || rc.set.r !== '12' || rc.summary !== '12 reps') {
+        fail(`${tag}: Reverse Crunch completion is wrong (${JSON.stringify(rc)})`);
+      }
+      const pl = stored.Plank;
+      if (!pl?.set?.c || !pl.valid || pl.volume !== 0 || pl.set.calcVersion !== 2
+        || pl.set.calc?.loadMode !== 'bodyweight' || pl.set.calc?.loadClass !== 'bodyweight-only'
+        || Number(pl.set.sec) !== 45 || pl.set.mode !== 'time') {
+        fail(`${tag}: Plank completion is wrong (${JSON.stringify(pl)})`);
+      }
+      const pu = stored['Pull-Up'];
+      if (!pu?.set?.c || !pu.valid || pu.volume !== 50 || pu.set.calcVersion !== 2
+        || pu.set.calc?.loadMode !== 'weighted' || pu.set.calc?.loadClass !== 'weighted-bodyweight'
+        || String(pu.set.w) !== '10' || pu.summary !== '10kg × 5') {
+        fail(`${tag}: added-resistance Pull-Up completion is wrong (${JSON.stringify(pu)})`);
+      }
+      const dipStored = stored.Dip;
+      if (!dipStored?.set?.c || !dipStored.valid || dipStored.volume !== 0 || dipStored.set.calcVersion !== 2
+        || dipStored.set.calc?.loadMode !== 'assisted' || dipStored.set.calc?.loadClass !== 'weighted-bodyweight'
+        || String(dipStored.set.w) !== '' || String(dipStored.set.assistKg) !== '15'
+        || dipStored.set.band !== undefined || dipStored.set.r !== '6' || dipStored.summary !== 'Assist 15kg × 6') {
+        fail(`${tag}: assisted Dip completion is wrong (${JSON.stringify(dipStored)})`);
+      }
+      const pushStored = stored['Push-Up'];
+      if (!pushStored?.set?.c || !pushStored.valid || pushStored.volume !== 0
+        || pushStored.set.calcVersion !== 2 || pushStored.set.calc?.loadMode !== 'banded'
+        || pushStored.set.calc?.loadClass !== 'bodyweight-only' || pushStored.set.loadMode !== 'banded'
+        || pushStored.set.band !== 'M' || String(pushStored.set.w) !== '20'
+        || pushStored.set.assistKg !== undefined || pushStored.set.r !== '10'
+        || pushStored.summary !== '20kg band × 10') {
+        fail(`${tag}: band-resisted Push-Up completion is wrong (${JSON.stringify(pushStored)})`);
+      }
+      const bandDipStored = stored['Band Assisted Dip'];
+      if (!bandDipStored?.set?.c || !bandDipStored.valid || bandDipStored.volume !== 0
+        || bandDipStored.set.calcVersion !== 2 || bandDipStored.set.calc?.loadMode !== 'assisted'
+        || bandDipStored.set.calc?.loadClass !== 'assisted-bodyweight' || bandDipStored.set.band !== 'M'
+        || String(bandDipStored.set.w) !== '' || String(bandDipStored.set.assistKg) !== '20'
+        || bandDipStored.set.r !== '8' || bandDipStored.summary !== 'Assist 20kg × 8') {
+        fail(`${tag}: band-assisted Dip completion is wrong (${JSON.stringify(bandDipStored)})`);
+      }
+
+      // Completed bodyweight/assisted rows survive reload without reviving Weight.
+      await page.reload({ waitUntil: 'networkidle' });
+      await enterCockpit(page, { day: 'mon' });
+      await page.waitForSelector('#cockpitExercisesContainer .cockpit-exercise');
+      if (zoom) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      await page.waitForTimeout(200);
+      const reloaded = await page.evaluate(async () => {
+        const state = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+        const day = state.weeks?.['5']?.lifts?.mon || {};
+        const { setVolume } = await import('./js/set-utils.js');
+        const card = (name) => document.querySelector(`.cockpit-exercise[data-liftname="${name}"]`);
+        return {
+          crunch: { checked: !!card('Reverse Crunch')?.querySelector('.gym-check')?.checked, weightInput: !!card('Reverse Crunch')?.querySelector('.input-weight-node'), volume: setVolume(day['Reverse Crunch']?.[0]) },
+          plank: { checked: !!card('Plank')?.querySelector('.gym-check')?.checked, weightInput: !!card('Plank')?.querySelector('.input-weight-node'), volume: setVolume(day.Plank?.[0]) },
+          pullUp: { checked: !!card('Pull-Up')?.querySelector('.gym-check')?.checked, weightValue: card('Pull-Up')?.querySelector('.input-weight-node')?.value || '' },
+          dip: { checked: !!card('Dip')?.querySelector('.gym-check')?.checked, weightInput: !!card('Dip')?.querySelector('.input-weight-node'), assist: card('Dip')?.querySelector('.set-load-readonly')?.textContent?.trim() || '', volume: setVolume(day.Dip?.[0]) },
+          pushUp: { checked: !!card('Push-Up')?.querySelector('.gym-check')?.checked, weightInput: !!card('Push-Up')?.querySelector('.input-weight-node'), weightValue: card('Push-Up')?.querySelector('.input-weight-node')?.value || '', readonly: card('Push-Up')?.querySelector('.set-load-readonly')?.textContent?.trim() || '', loadMode: card('Push-Up')?.querySelector('.cockpit-set-row')?.getAttribute('data-load-mode') || '', band: card('Push-Up')?.querySelector('.cockpit-set-row')?.getAttribute('data-band') || '' },
+          bandDip: { checked: !!card('Band Assisted Dip')?.querySelector('.gym-check')?.checked, weightInput: !!card('Band Assisted Dip')?.querySelector('.input-weight-node'), assist: card('Band Assisted Dip')?.querySelector('.set-load-readonly')?.textContent?.trim() || '', volume: setVolume(day['Band Assisted Dip']?.[0]) },
+        };
+      });
+      console.log(`${tag} reloaded:`, JSON.stringify(reloaded));
+      if (!reloaded.crunch.checked || reloaded.crunch.weightInput || reloaded.crunch.volume !== 0) {
+        fail(`${tag}: Reverse Crunch did not survive reload cleanly (${JSON.stringify(reloaded.crunch)})`);
+      }
+      if (!reloaded.plank.checked || reloaded.plank.weightInput || reloaded.plank.volume !== 0) {
+        fail(`${tag}: Plank did not survive reload cleanly (${JSON.stringify(reloaded.plank)})`);
+      }
+      if (!reloaded.pullUp.checked || String(reloaded.pullUp.weightValue) !== '10') {
+        fail(`${tag}: added-resistance Pull-Up did not survive reload cleanly (${JSON.stringify(reloaded.pullUp)})`);
+      }
+      if (!reloaded.dip.checked || reloaded.dip.weightInput || reloaded.dip.assist !== 'Assist 15kg' || reloaded.dip.volume !== 0) {
+        fail(`${tag}: assisted Dip did not survive reload cleanly (${JSON.stringify(reloaded.dip)})`);
+      }
+      if (!reloaded.pushUp.checked || !reloaded.pushUp.weightInput || reloaded.pushUp.weightValue !== '20'
+        || reloaded.pushUp.readonly !== '' || reloaded.pushUp.loadMode !== 'banded' || reloaded.pushUp.band !== 'M') {
+        fail(`${tag}: band-resisted Push-Up did not survive reload cleanly (${JSON.stringify(reloaded.pushUp)})`);
+      }
+      if (!reloaded.bandDip.checked || reloaded.bandDip.weightInput || reloaded.bandDip.assist !== 'Assist 20kg' || reloaded.bandDip.volume !== 0) {
+        fail(`${tag}: band-assisted Dip did not survive reload cleanly (${JSON.stringify(reloaded.bandDip)})`);
+      }
+
+      // History list + detail show the completed bodyweight work with no 0 kg.
+      await page.click('.nav-item[data-target="home"]');
+      await page.waitForFunction(() => typeof window._hybridGetProgram === 'function'
+        && !!document.querySelector('#homeTodayCard #homePrimaryCta'));
+      await page.locator('#homeQuickActions [data-action="open-activities"]').click();
+      await page.waitForSelector('#activitiesScreen', { state: 'visible', timeout: 5000 });
+      const historyRow = page.locator('#activitiesScreen .activity-history-row--strength[data-week="5"][data-day="mon"]');
+      await historyRow.waitFor({ timeout: 5000 });
+      const historyListText = await historyRow.innerText();
+      if (/(^|[^\d.])0\s*kg/i.test(historyListText)) fail(`${tag}: History list shows 0 kg (${historyListText})`);
+      await historyRow.click();
+      await page.waitForFunction(() => /Reverse Crunch/.test(document.getElementById('activitiesContent')?.textContent || ''));
+      const historySummary = await page.locator('#activitiesContent').innerText();
+      if (!/Reverse Crunch/.test(historySummary) || !/12 reps/.test(historySummary)
+        || !/Plank/.test(historySummary) || !/10 kg × 5/.test(historySummary)
+        || !/Push-Up/.test(historySummary) || !/20 kg band × 10/.test(historySummary)) {
+        fail(`${tag}: History summary is missing completed work (${historySummary})`);
+      }
+      if (/(^|[^\d.])0\s*kg|80 kg × 12/.test(historySummary)) fail(`${tag}: History summary shows fake load (${historySummary})`);
+      await page.click('#activitiesContent [data-recap-tab="breakdown"]');
+      await page.waitForFunction(() => /timed holds/.test(document.getElementById('activitiesContent')?.textContent || ''));
+      const historyBreakdown = await page.locator('#activitiesContent').innerText();
+      if (!/Reverse Crunch/.test(historyBreakdown) || !/12 reps/.test(historyBreakdown)
+        || !/Plank/.test(historyBreakdown) || !/45/.test(historyBreakdown)
+        || !/Assist 15kg × 6/.test(historyBreakdown) || !/Assist 20kg × 8/.test(historyBreakdown)
+        || !/Push-Up/.test(historyBreakdown) || !/20kg band × 10/.test(historyBreakdown)) {
+        fail(`${tag}: History breakdown is missing completed work (${historyBreakdown})`);
+      }
+      if (/(^|[^\d.])0\s*kg|80 kg × 12/.test(historyBreakdown)) fail(`${tag}: History breakdown shows fake load (${historyBreakdown})`);
+
+      // Unit conversion: completed assistance, band resistance and the
+      // measurable assistance input all display in lbs without drifting storage.
+      if (width === 390 && theme === 'light') {
+        await page.evaluate(() => {
+          const key = 'hybrid_engine_v2_state';
+          const state = JSON.parse(localStorage.getItem(key) || '{}');
+          state.settings = { ...(state.settings || {}), weightUnit: 'lbs' };
+          localStorage.setItem(key, JSON.stringify(state));
+        });
+        await page.reload({ waitUntil: 'networkidle' });
+        await enterCockpit(page, { day: 'mon' });
+        await page.waitForSelector('#cockpitExercisesContainer .cockpit-exercise');
+        const dipLbs = await openCard('Dip');
+        const assistLbs = (await dipLbs.locator('.cockpit-set-row').first().locator('.set-load-readonly').innerText()).trim();
+        if (assistLbs !== 'Assist 33.1lbs') {
+          fail(`${tag}: assisted row did not display lbs assistance (got "${assistLbs}")`);
+        }
+        const pushLbs = await openCard('Push-Up');
+        const bandWeightLbs = await pushLbs.locator('.cockpit-set-row').first().locator('.input-weight-node').inputValue();
+        if (bandWeightLbs !== '44.1') {
+          fail(`${tag}: band-resisted row did not convert its load to lbs (got "${bandWeightLbs}")`);
+        }
+        const dipLbsAgain = await openCard('Dip');
+        await dipLbsAgain.locator('.set-num-lbl').nth(1).click();
+        await page.waitForSelector('#setSheet.active');
+        await page.click('#setSheetLoad [data-mode="assisted"]');
+        await page.waitForTimeout(250);
+        const assistUnit = (await page.locator('#setSheetAssistUnit').innerText()).trim();
+        const assistAria = await page.getAttribute('#setSheetAssistValue', 'aria-label');
+        if (assistUnit !== 'lbs' || !/Assistance in lbs for set 2/.test(assistAria || '')) {
+          fail(`${tag}: assistance input did not label lbs (${assistUnit} / ${assistAria})`);
+        }
+        await page.fill('#setSheetAssistValue', '33');
+        await page.click('#setSheet .sheet-close-btn');
+        await page.waitForTimeout(350);
+        const secondDip = await dipLbsAgain.evaluate((node) => {
+          const row = node.querySelectorAll('.cockpit-set-row')[1];
+          return {
+            readonly: row?.querySelector('.set-load-readonly')?.textContent?.trim() || '',
+            loadMode: row?.getAttribute('data-load-mode') || '',
+          };
+        });
+        if (secondDip.loadMode !== 'assisted' || secondDip.readonly !== 'Assist 33lbs') {
+          fail(`${tag}: lbs assistance input did not round-trip (${JSON.stringify(secondDip)})`);
+        }
+      }
       if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
     } finally {
       await context.close();

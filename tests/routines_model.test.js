@@ -238,7 +238,8 @@ test('load identity survives the routine round trip (modern + legacy)', () => {
   const bodyweightRow = buildSetRow(sourceWeek.lifts.mon['Pull-Ups'][0], 0, 'Pull-Ups', null, 'kg', 'Pull-Ups', 80);
   assert.match(bodyweightRow, /data-load-label="bw"/);
   assert.match(bodyweightRow, /data-load-mode="bodyweight"/);
-  assert.match(bodyweightRow, /class="input-weight-node"[^>]*value="80"/, 'the cockpit supplies today’s bodyweight');
+  assert.match(bodyweightRow, /set-row--no-weight/, 'unweighted bodyweight rows omit the Weight field');
+  assert.doesNotMatch(bodyweightRow, /input-weight-node/);
   assert.match(buildSetRow(sourceWeek.lifts.mon['Chin-Ups'][0], 0, 'Chin-Ups', null, 'kg', 'Chin-Ups', 80), /data-load-label="M"/);
   assert.match(buildSetRow(sourceWeek.lifts.mon.Dips[0], 0, 'Dips', null, 'kg', 'Dips', 80), /data-load-label="bw"/);
 });
