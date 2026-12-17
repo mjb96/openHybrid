@@ -28,14 +28,14 @@ reviewed product.
 
 | Area | Observed approach in reviewed products | What OpenHybrid adopted | What we deliberately did not copy |
 |---|---|---|---|
-| Watch-first logging | Native Garmin Strength and watch-first gym apps let the athlete log sets with physical buttons and show the current/next set without reaching for the phone. | Current exercise/next set dominate the active screen; one-press SELECT logs; UP/DOWN adjust load; BACK opens options. | Layouts, icons, wording, animations, colour systems and any proprietary screenshots. |
+| Watch-first logging | Native Garmin Strength and watch-first gym apps let the athlete log sets with physical buttons and show the current/next set without reaching for the phone. | Studio typography-led active/rest screens: selection bars, divider-separated hierarchy, large target/log hero values, a rest ring with last set + next set + HR, one-press SELECT logging, UP/DOWN weight/rest adjust, BACK options, undo/restore. | Layouts, icons, wording, animations, colour systems and any proprietary screenshots. |
 | Phone optionality | Apple Watch/Wear OS apps and several CIQ gym apps can run a workout on the watch while the phone is away, syncing later. Some depend on the phone for plan browsing or setup. | Cached tomorrow/upcoming/routines + recent/favourite exercises live on the watch; logging offline is first-class. | Account/cloud login, social feeds, subscription paywalls, remote media. |
-| Plan fidelity and set identity | Strong/Hevy-style trackers map sets to exercises and keep completed work when sets are edited or added. | Stable planned IDs `e{ex}s{set}`, added IDs `a{n}`, idempotent import, existing OpenHybrid template/routine/one-off owners. | Closed-source database schema, exercise catalogue data, videos/GIFs, branded plan content. |
+| Plan fidelity and set identity | Strong/Hevy-style trackers map sets to exercises and keep completed work when sets are edited or added. | Global stable planned IDs `e{ex}s{set}`, added IDs `a{n}`, plan content hashes `ph`/snapshot version `pv` + bounded plan history so an older cached plan is never attributed to a newer plan revision, idempotent import through existing template/routine/one-off owners. | Closed-source database schema, exercise catalogue data, videos/GIFs, branded plan content. |
 | RIR/effort | Hevy/Strong and gym loggers distinguish effort ratings; an unrated set is not the same as failure/RIR 0. | Explicit `null` unrated vs `0` RIR 0, 0.5-step RIR 0–4, optional set-failure flag; imported to existing RIR/RPE fields. | Any proprietary scoring/readiness algorithm or renamed scales. |
 | Rest timing | Watch apps generally keep rest counting while the screen is off/reopened; some allow phone-side timer controls. | Absolute persisted `restEndsAt` on watch, vibrate/ending-warning preferences, BACK to rate while resting; phone can send ±15 s/skip but never runs a duplicate countdown. | Fake countdowns that drift with app lifecycle, or watch UI templates. |
 | Corrections and navigation | Mature trackers let users fix a logged set, skip/add sets, and jump between exercises without losing history. | Edit weight/reps/duration/distance, logged-set correction, cycle set type, add/skip set/exercise, add/substitute exercise, overview jump; BACK keeps the workout. | Any copy of competitor menu hierarchy, wording or art. |
 | Garmin activity delivery | Native Strength records a Garmin activity and sends it through Garmin Connect; third-party CIQ apps often use Fit/ActivityRecording similarly. | Optional `ActivityRecording` Strength Training session (lap per logged set), saved only on completion and reported honestly if off/failed. | Claiming Garmin Connect display/calorie/load metrics before physical validation. |
-| Sync durability | openGym's Garmin notes and production watch/phone systems need queueing/retries and idempotent acknowledgement; a watch workout cannot vanish on disconnect. | Durable phone outbox/receipt ledger, watch pending `done` until `ack`, monotonic revisions, duplicate/stale rejection, conflict preservation + explicit separate resolution. | openGym source, protocol implementation, assets, or its Garmin documentation text. |
+| Sync durability | openGym's Garmin notes and production watch/phone systems need queueing/retries and idempotent acknowledgement; a watch workout cannot vanish on disconnect or storage failure. | Durable phone outbox/receipt ledger, persistence-gated `ack` with rollback, durable partial-completion staging, bounded `doneChunk` transfer for every legitimate workout, watch transactional persistence, cache/config identity keys for reinstall/backup/replacement recovery, monotonic revisions, duplicate/stale rejection, conflict preservation + explicit separate resolution. | openGym source, protocol implementation, assets, or its Garmin documentation text. |
 | Setup and privacy | Garmin Connect Mobile + CIQ app install is common friction; many products require accounts/cloud sync. | Official Garmin Connect Android SDK behind a narrow trusted bridge; no new account/backend/Bluetooth permission; Settings setup/troubleshooting; browser clearly unsupported. | Garmin Connect UI imitation, Garmin logos beyond nominative references, store upload automation. |
 
 ## Adoption record (openGym review)
@@ -53,6 +53,34 @@ informed three engineering patterns:
 These are architectural lessons only. No openGym source code, wire format,
 screenshots, exercise media or copy was reused; OpenHybrid's protocol, UI,
 sync engine and watch app were authored for this repository's existing owners.
+
+## Hardening and UX review follow-up (17 December 2026)
+
+Before hardware testing, the implementation was reviewed against its own
+protocol, storage and visual goals rather than competitor screens:
+
+- **Durability review:** the watch→phone completion path previously assumed a
+  single `done` payload fit the native message limit and the phone outbox ack
+  did not depend on a confirmed synchronous local save. The hardening pass
+  reconciled limits on both runtimes, added bounded `doneChunk` transfer with
+  durable all-or-nothing reassembly, guarded ack/flush/rollback on confirmed
+  phone persistence, made watch critical writes transactional with visible
+  retry notes, and added simulator-only storage failure injection plus 11
+  regression tests.
+- **Identity review:** cache/config revisions could collide after a phone
+  reinstall, older backup restore, watch replacement or diverged counters, and
+  a completion from an older cached plan could be matched to a newer plan.
+  Content keys (`ck`, cache `key`), echo fields in `hello`, revision bumping
+  and bounded plan snapshot history now make those cases explicit and safe.
+- **Watch UX review:** 260 × 260 round MIP screenshots were inspected for
+  truncation and hierarchy. The pass moved to a consistent Studio layout
+  (selection bars, dividers, hero values, rest ring, RIR dots, pluralised
+  counts, two-line long-name wrapping), added dedicated set-type/settings
+  views and undo/restore recovery, and stress-tested long names, 325 kg × 25,
+  time/distance targets and edit fields. Before/after captures are preserved in
+  `docs/garmin/evidence/ux-before/` and `docs/garmin/evidence/simulator/`.
+- **No competitor copying:** these changes derive from OpenHybrid's own Studio
+  design system and usability defects found in rendered captures.
 
 ## Garmin platform constraints confirmed from official documentation
 
@@ -81,3 +109,6 @@ sync engine and watch app were authored for this repository's existing owners.
   plans.
 - Mid-workout app kill behavior and FIT segment caveat (see
   [`HARDWARE_TESTING.md`](HARDWARE_TESTING.md)).
+- Real device storage exhaustion/OS suspension timing and recovery, since the
+  automated proof uses injected save failures and simulator storage.
+- Daylight legibility and button feel of the redesigned Studio watch screens.

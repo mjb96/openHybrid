@@ -3108,74 +3108,113 @@ in 698.8 seconds. The first theme-visibility attempt timed out and its unchanged
 retry passed. [Design](design/share-studio.md) ·
 [Inspected gallery](screenshots/share-studio/README.md).
 
-## 28. Garmin Forerunner 255 Music wearable milestone — implemented, hardware gate pending (17 December 2026)
+## 28. Garmin Forerunner 255 Music wearable milestone — hardened candidate, hardware gate pending (17 December 2026)
 
 Production protocol-v2 phone-optional Garmin strength integration for the
 existing OpenHybrid Android app and Forerunner 255 Music. Base `53f6d2c2`
 (Share Studio `0.14.0`, schema v20; C4 #530 and Done keyboard #532 already
 merged). The preserved v1 prototype remains on draft PR #533; production work
-is on `opencode/garmin-wearable-milestone` targeting `0.15.0` (MINOR) and has
-not been merged, deployed, tagged, signed for release, or uploaded to the
-Connect IQ Store.
+is on `opencode/garmin-wearable-milestone` targeting `0.15.0` (MINOR), with the
+hardening and Studio UX pass on top of `220e74f7`, and has not been merged,
+deployed, tagged, signed for release, or uploaded to the Connect IQ Store.
 
-**Delivered scope (G1–G10 ledger in [`docs/garmin/REQUIREMENTS.md`](garmin/REQUIREMENTS.md)):**
+**Delivered scope (G1–G12 ledger in [`docs/garmin/REQUIREMENTS.md`](garmin/REQUIREMENTS.md)):**
 
 - Watch app `garmin/connectiq/` for `fr255m`, permissions `Communications` + `Fit`
-  only: welcome/guide, cached plan list/Ready, one-press active logging, weight/
-  reps/duration/distance edit, RIR 0 vs Unrated, set types, add/correct/skip
-  sets/exercises, substitute/add picker, overview jump, persisted rest
-  countdown, pause/resume, review, pending sync until ack, explicit discard
-  confirmation, optional ActivityRecording with per-set laps and honest HR.
+  only: redesigned Studio UI on the 260 × 260 round MIP display with selection
+  bars, dividers, hero values, rest progress ring with last/next set + HR,
+  10-stop RIR dots, dedicated set-type/settings views, scrolling/fast-hold
+  options, long-name wrapping and minimal-press controls; welcome/guide, cached
+  plan list/Ready, one-press active logging, weight/reps/duration/distance edit,
+  RIR 0 vs Unrated, set types, add/correct/skip/undo/restore sets/exercises,
+  substitute/add picker rejecting duplicate identities, overview jump, persisted
+  rest countdown, pause/resume, review, pending sync until persisted ack,
+  explicit discard confirmation, optional ActivityRecording with per-set laps
+  and honest HR.
 - Protocol v2 (both ends): hello/config/ping/cacheStart/plan/planChunk/exercises/
-  cacheEnd/start/timer/progress/done/ack; strict validators, stable set IDs,
-  chunks, bounded plan cache (6 plans / 10 exercises / 100 sets / 24 exercises +
-  10,000-char JSON budget for the device's 32 KB value cap).
+  cacheEnd/start/timer/progress/doneChunk/done/ack; strict validators; shared
+  reconciled limits (plan cache 6/10/20/100/24 + 10,000-char JSON budget;
+  completed result 12 exercises/120 sets/≤120 skipped, globally unique set IDs);
+  bounded `doneChunk` transfer (≤12 chunks, ≤2 exercise slices/12 sets each)
+  with durable all-or-nothing phone reassembly and legacy single `done` support;
+  plan content hashes `ph` + snapshot version `pv`; cache/config identity keys
+  (`key`, `ck`) echoed in hello.
 - Phone sync `js/garmin/`: durable bounded `appState.garmin` (normalised v1,
-  sanitized on replace import, kept device-local on merge), content-addressed
-  cache/config with monotonic revisions, hello negotiation, outbox with bounded
-  exponential backoff, idempotent receipts/ack, exactly-once History import via
-  existing set/finish/History owners, one-off date from watch start, conflict
+  sanitised on replace import, kept device-local on merge) including bounded
+  `planHistory` and `doneTransfers`; persistence-gated ack/rollback on
+  confirmed local save (never ack after failed/suspended/unconfirmed
+  persistence); cache/config reconciliation across phone reinstall, older
+  backup restore, watch replacement and diverged counters; exact old-plan
+  snapshot attribution (unknown/mismatched plan imports honestly as a
+  `fallbackPlan` one-off, never a newer plan); outbox with bounded exponential
+  backoff; idempotent receipts/ack; exactly-once History import via existing
+  set/finish/History owners; one-off date from watch start; conflict
   preservation with explicit separate resolution.
+- Watch persistence is transactional: critical mutations restore a deep-cloned
+  before-state and show `Storage full - retry` / `Not synced - retry` on save
+  failure; synced is shown only after the ack itself persists. Simulator-only
+  failure injection proves rejected/recovered log, finish, ack and cache-refresh
+  flows; cache refresh during active rest preserves the workout/timer.
 - Android `GarminBridge`/`GarminSafe` around official Garmin Connect IQ
   Companion App SDK 2.4.0 (`WIRELESS`): fixed seven-method JS interface,
   trusted-origin checks before callbacks/events, BridgeSafe escaping, bounded
-  plain-data outbound/inbound validation, selected-device/app-id checks, no
-  workout data in native layer, no new Bluetooth permission/backend/account/
-  foreground service. MainActivity lifecycle release added.
+  plain-data outbound/inbound validation (incl. new wire keys and bounded
+  `doneChunk`), selected-device/app-id checks, no workout data in native layer,
+  no new Bluetooth permission/backend/account/foreground service. MainActivity
+  lifecycle release added. `GarminSafeTest`/`BridgeSafeTest` + existing tests:
+  65 JVM tests / 11 suites.
 - Studio Settings Watches page (`connections.watches`) with status card, device
-  selection, cached plans/Start on watch, live rest controls, conflicts,
-  preferences, troubleshooting and retained FIT import; browser PWA shows
-  Android requirement and disables Garmin sync controls. 12 new tap intents
-  declared (402 total); 74 Chromium checks in inventory.
-- Version `0.15.0` (MINOR), checked mirrors, internal build `b95c06558ad70`,
-  regenerated `sw.js` precache, NOTICE updated (Garmin SDK + test-only
-  Apache-2.0 wire codec).
+  selection, cached plans/Start on watch, live rest controls with current
+  exercise, conflicts, preferences, troubleshooting and retained FIT import;
+  friendlier `Watch app ready`/`Watch app not installed` labels and latest sync
+  receipt title. Browser PWA shows Android requirement and disables Garmin sync
+  controls. 12 new tap intents declared (402 total); 74 Chromium checks in
+  inventory.
+- Tethered helper `make-tethered-bundle.mjs` defaults to a private `mkdtemp`
+  directory (mode 0700), resolving the CodeQL insecure temporary-file finding;
+  regression test included.
+- Version `0.15.0` (MINOR), checked mirrors, internal build `b8943f005f350`,
+  regenerated `sw.js` precache, NOTICE updated (Garmin SDK, Roboto-derived watch
+  fonts Apache-2.0 and test-only Apache-2.0 wire codec). Hardware-test Android
+  build uses `OPENHYBRID_HARDWARE_TEST=1` → application id
+  `com.mjb96.openhybrid.hardwaretest` so it installs beside production without
+  touching existing OpenHybrid data.
 
-**Evidence:** Node Garmin protocol/sync tests, affected existing settings/import
-tests, targeted Chromium `garmin-watches-browser-check` (browser-unsupported
-390/320 Light+dark+200% and Android-bridge contract through Settings), affected
-Settings/import/backup browser checks, `npm run contrast:audit` (0 P0/P1/P2),
-Android `:app:testDebugUnitTest :app:assembleDebug`, 30 simulator states
-captured and visually inspected, tethered phone round-trip with exactly-once
-import/duplicate ack/stale rejection. Artifacts and procedure:
+**Evidence:** `npm run verify` passed (3,826 Node tests); full local
+`npm run preflight` passed all 74 required Chromium checks on the final local
+run (see handoff for duration/retry details); `tests/garmin_hardening.test.js`
+(11 regression/failure-injection tests) plus prior Garmin protocol/sync suites
+(32 Garmin tests total); targeted `garmin-watches-browser-check` refreshed
+screenshots at browser-unsupported 390/320 Light+dark+200% and Android-bridge
+contract through Settings incl. current exercise in live rest card; 41
+simulator states + 9 long-content stress captures inspected, with before/after
+gallery (`ux-before/` = commit `220e74f7`, `simulator/` = hardened build) and
+`OH|demo-chunk-builder|n=12|sets=120`; tethered phone chunked `doneChunk`
+round-trip with exactly-once import/duplicate ack/stale rejection; Android
+`:app:testDebugUnitTest :app:assembleDebug` (hardware-test variant) passed.
+Artifacts and procedure:
 [`docs/garmin/README.md`](garmin/README.md),
 [`docs/garmin/evidence`](garmin/evidence/README.md),
 [`docs/garmin/HARDWARE_TESTING.md`](garmin/HARDWARE_TESTING.md).
 
-**Status:** G1–G9 verified by automated/simulator/browser/Android-JVM evidence
-as applicable; G10 local hardware package prepared (`/tmp/ciq/hardware-package/`
-debug APK + `.prg`, checksums in handoff) but **Scenarios A–F NOT RUN** — no
-physical devices available. Physical Pixel 8 Pro + Forerunner 255 validation,
-Connect IQ Store signing/submission and production release remain owner gates.
+**Status:** G1–G9 and G11–G12 verified by automated/simulator/browser/Android-JVM
+evidence as applicable; G10 local hardware package prepared
+(`/tmp/ciq/hardware-package/`, `.hardwaretest` debug APK + `.prg`, checksums in
+handoff) but **Scenarios A–F NOT RUN** — no physical devices available. Physical
+Pixel 8 Pro + Forerunner 255 validation (including real storage-pressure and
+daylight/button feel), Connect IQ Store signing/submission and production
+release remain owner gates. Exact-head Required verification/CodeQL are
+authoritative before any merge approval.
 
 ## 23. Session log
 
-- **2026-12-17 — Garmin Forerunner 255 Music wearable milestone implemented on `opencode/garmin-wearable-milestone` (`0.15.0`; draft PR [#534](https://github.com/mjb96/openHybrid/pull/534)).**
-  - Built on merged `main` `53f6d2c2` (schema v20 unchanged) with the v1 prototype preserved on draft PR #533. Protocol v2 adds config/cache/start/timer/progress/done/ack, chunked plan cache negotiation by committed revision, stable planned/added set IDs, explicit unrated vs RIR 0, bodyweight/assisted/banded and time/distance sets, display-unit conversion once, bounded durable `appState.garmin` outbox/receipts/conflicts, exactly-once History import into existing OpenHybrid owners, stale-revision rejection and explicit separate conflict resolution.
-  - The Connect IQ watch app (`garmin/connectiq/`, `fr255m`, Communications + Fit only) works phone-optional with persisted active/rest/pending state, one-press logging, edit/RIR/rest/overview/add/substitute/discard confirmation, optional ActivityRecording per-set laps and honest HR/activity availability. Studio Settings → Notifications & integrations → Watches adds status, device selection, cached plans/Start on watch, live rest controls, conflicts, preferences and keeps FIT import; browser shows Android-only clarity and FIT import.
-  - Android uses official `com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar` behind the fixed-method trusted-origin `HybridGarminBridge`; native payload validation/escaping lives in `GarminSafe`/`BridgeSafe`, with no new Bluetooth permission, backend, account or foreground service. Gradle `:app:testDebugUnitTest :app:assembleDebug` passed; merged manifest inspected (Garmin query/service + existing permissions only).
-  - Evidence: `npm run verify` passed; targeted `garmin-watches-browser-check` plus affected Settings checks, import/backup checks and `contrast:audit` passed; Full local `npm run preflight` passed all 74 required browser checks in 889.0 s (concurrency 3; `library-browser-check` timed out at 180 s and passed unchanged on its one retry); Android JVM tests passed; 30 simulator states captured/inspected; tethered phone round-trip verified done→History once, duplicate retry and stale progress accepted as rejected; Simulator screenshots/browser captures/tethered logs in [`docs/garmin/evidence`](garmin/evidence/README.md); requirements/architecture/research/scorecard/hardware procedure in [`docs/garmin`](garmin/README.md). Public version `0.15.0` (MINOR), internal build `b95c06558ad70`, precache regenerated; local hardware package in `/tmp/ciq/hardware-package/` (debug APK `0.0.0-main.1555` + `fr255m` PRG; not distributed, not committed).
-  - **Hardware gate NOT RUN:** physical Pixel 8 Pro + Forerunner 255 Music Scenarios A–F (real Garmin Connect binding/permissions, sensor HR, ActivityRecording/FIT delivery, button feel, battery/memory, mid-workout restarts, conflict/duplicate delivery) remain owner/device gates. No merge, production release, store upload, tag or signed production APK.
+- **2026-12-17 — Garmin Forerunner 255 Music wearable milestone hardened and polished on `opencode/garmin-wearable-milestone` (`0.15.0`; draft PR [#534](https://github.com/mjb96/openHybrid/pull/534)).**
+  - Built on merged `main` `53f6d2c2` (schema v20 unchanged) with the v1 prototype preserved on draft PR #533. Protocol v2 adds config/cache/start/timer/progress/doneChunk/done/ack, chunked plan cache negotiation by committed revision + content keys, stable global set IDs, plan content hashes/snapshot history, explicit unrated vs RIR 0, bodyweight/assisted/banded and time/distance sets, display-unit conversion once, bounded durable `appState.garmin` outbox/receipts/doneTransfers/planHistory/conflicts, exactly-once History import into existing OpenHybrid owners, stale-revision rejection and explicit separate conflict resolution.
+  - Hardening pass: completion is always sent as bounded `doneChunk` (max 12 chunks; 120 sets max) with durable reorder/duplicate/interruption-safe reassembly; phone service never acks when persistence fails/suspends/is unconfirmed and rolls back for retry; watch critical writes are transactional and never claim durable success after save failure (simulator-only failure injection proves rejected/recovered log, finish, ack, cache refresh); cache/config reconciliation survives phone reinstall, older backup restore, watch replacement and diverged counters while preserving active/pending workouts; old cached-plan completions match that snapshot and never attribute to a newer revision; tethered helper uses private `mkdtemp` (CodeQL temp-file fix). 11 new regression tests in `tests/garmin_hardening.test.js`.
+  - The Connect IQ watch app (`garmin/connectiq/`, `fr255m`, Communications + Fit only) has a redesigned Studio 260×260 UI: selection bars, dividers, large hero values, rest ring with last/next set + HR, 10-stop RIR dots, dedicated set-type/settings views, scrolling/fast-hold menus, undo last set, restore skipped set, two-line long-name wrapping; it remains phone-optional with persisted active/rest/pending state, one-press logging, edit/RIR/rest/overview/add/substitute/discard confirmation, optional ActivityRecording per-set laps and honest HR/activity availability. Studio Settings → Notifications & integrations → Watches adds status, device selection, cached plans/Start on watch, live rest controls with current exercise, conflicts, preferences, friendly watch status labels and retains FIT import; browser shows Android-only clarity and FIT import.
+  - Android uses official `com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar` behind the fixed-method trusted-origin `HybridGarminBridge`; native payload validation/escaping lives in `GarminSafe`/`BridgeSafe` (tests cover new `ck`/`key`/`ph` fields and bounded incoming `doneChunk`), with no new Bluetooth permission, backend, account or foreground service. Gradle `:app:testDebugUnitTest :app:assembleDebug` passed (65 JVM tests / 11 suites); hardware-test variant installs beside production under `com.mjb96.openhybrid.hardwaretest`.
+  - Evidence: `npm run verify` passed (3,826 Node tests); targeted `garmin-watches-browser-check` and full local `npm run preflight` passed all 74 required browser checks on the final local run (details in handoff); 41 simulator states + 9 stress captures inspected with `OH|demo-chunk-builder|n=12|sets=120`; before/after gallery, refreshed browser screenshots and chunked tethered done→History once/duplicate ack/stale rejection logs/import proof in [`docs/garmin/evidence`](garmin/evidence/README.md); docs/ledger/architecture/research/scorecard/hardware procedure refreshed in [`docs/garmin`](garmin/README.md). Public version `0.15.0` (MINOR), internal build `b8943f005f350`, precache regenerated; local hardware package in `/tmp/ciq/hardware-package/` (hardware-test APK `0.0.0-main.1555-hardwaretest` + `fr255m` PRG; not distributed, not committed).
+  - **Hardware gate NOT RUN:** physical Pixel 8 Pro + Forerunner 255 Music Scenarios A–F (real Garmin Connect binding/permissions, sensor HR, ActivityRecording/FIT delivery, button feel, battery/memory, real storage pressure, mid-workout restarts, conflict/duplicate delivery) remain owner/device gates. No merge, production release, store upload, tag or signed production APK.
 
 - **2026-12-17 — Share Studio prepared as a review candidate (`0.14.0`).**
   - Built on the verified C4 head `c5707d99` with schema v20. The same stored image is used before and after reopening. Verified persisted crop controls and inspected updated synthetic PNG and UI captures. Gradle `testDebugUnitTest lintDebug assembleDebug` passed. Physical Android acceptance remains outstanding.

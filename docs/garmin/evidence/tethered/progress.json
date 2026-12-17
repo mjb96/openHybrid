@@ -1,5 +1,5 @@
 {
-  "startedAt": 1797492165,
+  "startedAt": 1797498781,
   "phase": "review",
   "t": "progress",
   "v": 2,
@@ -13,13 +13,14 @@
   "wid": "gw_tether_01",
   "cur": {
     "total": 0,
+    "n": "Dumbbell Lateral Raise",
     "rest": 0,
     "rrev": 4,
     "ex": 2,
     "set": 2
   },
   "pid": "program:act_synthetic_hybrid:5:thu",
-  "ts": 1797492173,
+  "ts": 1797498788,
   "title": "Push + Easy Run",
   "ex": [
     {

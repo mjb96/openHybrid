@@ -42,7 +42,7 @@ def main() -> int:
     outdir.mkdir(parents=True, exist_ok=True)
     received: list[dict] = []
     logs: list[str] = []
-    state = {"conn": None, "buf": b"", "acked": False, "started": False}
+    state = {"conn": None, "buf": b"", "acked": {}, "started": False, "chunks": {}}
     lock = threading.Lock()
 
     def record(msg: str) -> None:
@@ -78,11 +78,48 @@ def main() -> int:
             "v": 2, "t": "ack", "wid": done.get("wid"), "rev": done.get("rev"),
             "ts": int(time.time()), "ok": True,
         }
+        key = (ack["wid"], ack["rev"])
+        if key in state["acked"]:
+            return
+        state["acked"][key] = True
         send_object(conn, ack)
         record(f"ACK_SENT wid={ack['wid']} rev={ack['rev']}")
         if args.duplicate_ack:
             send_object(conn, ack)
             record("ACK_DUPLICATE_SENT")
+
+    def reassemble_done(chunk: dict) -> dict | None:
+        cid = chunk.get("cid")
+        buffer = state["chunks"].setdefault(cid, {})
+        index = chunk.get("i")
+        total = chunk.get("n")
+        if not isinstance(index, int) or not isinstance(total, int):
+            return None
+        buffer[index] = chunk
+        if len(buffer) < total:
+            return None
+        ordered = [buffer[i] for i in range(total) if i in buffer]
+        if len(ordered) != total:
+            return None
+        first = ordered[0]
+        meta = dict(first.get("meta") or {})
+        merged = []
+        by_key = {}
+        for part in ordered:
+            for ex in part.get("ex") or []:
+                key = ex.get("k")
+                if key in by_key:
+                    by_key[key]["s"].extend(ex.get("s") or [])
+                else:
+                    copy = {"k": ex.get("k"), "n": ex.get("n"), "s": list(ex.get("s") or [])}
+                    by_key[key] = copy
+                    merged.append(copy)
+        done = {
+            "v": 2, "t": "done", "wid": first.get("wid"), "pid": first.get("pid"),
+            "rev": first.get("rev"), "ts": first.get("ts"), **meta, "ex": merged,
+        }
+        state["chunks"].pop(cid, None)
+        return done
 
     def on_message(data: bytes) -> None:
         with lock:
@@ -104,9 +141,16 @@ def main() -> int:
                     (outdir / "progress.json").write_text(json.dumps(obj, indent=2), encoding="utf-8")
                 elif msg_type == "done":
                     (outdir / "done.json").write_text(json.dumps(obj, indent=2), encoding="utf-8")
-                    if not state["acked"]:
-                        state["acked"] = True
-                        send_ack(state["conn"], obj)
+                    send_ack(state["conn"], obj)
+                elif msg_type == "doneChunk":
+                    done = reassemble_done(obj)
+                    if done is not None:
+                        record(
+                            f"DONE_REASSEMBLED wid={done.get('wid')} rev={done.get('rev')} "
+                            f"chunks={obj.get('n')} sets={sum(len(ex.get('s', [])) for ex in done.get('ex', []))}"
+                        )
+                        (outdir / "done.json").write_text(json.dumps(done, indent=2), encoding="utf-8")
+                        send_ack(state["conn"], done)
                 write_received()
 
     srv = socket.socket()
@@ -120,7 +164,6 @@ def main() -> int:
             record(f"ACCEPT {addr}")
             state["conn"] = conn
             state["buf"] = b""
-            state["acked"] = False
             state["started"] = False
             try:
                 while True:

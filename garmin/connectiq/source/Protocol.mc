@@ -12,6 +12,13 @@ module OHProtocol {
     const MAX_SETS_PER_EXERCISE = 20;
     const MAX_TOTAL_SETS = 100;
     const MAX_CACHED_EXERCISES = 24;
+    // Completed-result ceilings shared with js/garmin/constants.js. Logging
+    // enforces these on-watch so every completion is importable by the phone.
+    const MAX_RESULT_EXERCISES = 12;
+    const MAX_RESULT_SETS = 120;
+    const MAX_DONE_CHUNKS = 12;
+    const MAX_DONE_CHUNK_EXERCISES = 2;
+    const MAX_DONE_CHUNK_SETS = 12;
 
     function same(a, b) {
         if (a == null && b == null) { return true; }
@@ -319,6 +326,11 @@ module OHProtocol {
             if (!isInteger(cacheRev) || asInt(cacheRev) < 0) { return null; }
             plan["cacheRev"] = asInt(cacheRev);
         }
+        var ph = field(raw, "ph");
+        if (ph != null) {
+            if (!(ph instanceof String) || ph.length() == 0 || ph.length() > 32 || !isCleanId(ph)) { return null; }
+            plan["ph"] = ph;
+        }
         return plan;
     }
 
@@ -423,6 +435,11 @@ module OHProtocol {
             if (!(val instanceof Boolean)) { return null; }
             out[key] = val;
         }
+        var ck = field(raw, "ck");
+        if (ck != null) {
+            if (!(ck instanceof String) || ck.length() > 32 || !isCleanId(ck)) { return null; }
+            out["ck"] = ck;
+        }
         return out;
     }
 
@@ -474,7 +491,13 @@ module OHProtocol {
         if (!isInteger(count) || asInt(count) < 0 || asInt(count) > 6) { return null; }
         var ts = field(raw, "ts");
         if (ts != null && !isNumeric(ts)) { return null; }
-        return { "v" => VERSION, "t" => "cacheStart", "rev" => asInt(rev), "count" => asInt(count), "ts" => ts == null ? 0 : asInt(ts) };
+        var out = { "v" => VERSION, "t" => "cacheStart", "rev" => asInt(rev), "count" => asInt(count), "ts" => ts == null ? 0 : asInt(ts) };
+        var ckey = field(raw, "key");
+        if (ckey != null) {
+            if (!(ckey instanceof String) || ckey.length() == 0 || ckey.length() > 32 || !isCleanId(ckey)) { return null; }
+            out["key"] = ckey;
+        }
+        return out;
     }
 
     function validateCacheEnd(raw) {
@@ -490,6 +513,11 @@ module OHProtocol {
         if (today != null) {
             if (!isCleanId(today)) { return null; }
             out["today"] = today;
+        }
+        var ckey2 = field(raw, "key");
+        if (ckey2 != null) {
+            if (!(ckey2 instanceof String) || ckey2.length() == 0 || ckey2.length() > 32 || !isCleanId(ckey2)) { return null; }
+            out["key"] = ckey2;
         }
         return out;
     }
@@ -543,6 +571,75 @@ module OHProtocol {
 
     function validateHelloCompat(raw) {
         return raw != null && raw instanceof Dictionary && same(field(raw, "t"), "hello");
+    }
+
+    function copyMetaField(meta, out, key) {
+        if (meta.hasKey(key)) { out[key] = meta[key]; }
+    }
+
+    // Split a finished payload into bounded, deterministic chunks. Every chunk
+    // repeats the full metadata and carries at most 2 exercise slices / 12 sets
+    // so a completed workout can never exceed the phone message ceiling.
+    function buildDoneChunks(payload) {
+        if (!(payload instanceof Dictionary)) { return null; }
+        var meta = {
+            "unit" => payload["unit"], "title" => payload["title"], "kind" => payload["kind"],
+            "startedAt" => payload["startedAt"], "endedAt" => payload["endedAt"]
+        };
+        if (payload.hasKey("skipped")) { meta["skipped"] = payload["skipped"]; }
+        copyMetaField(payload, meta, "hr");
+        copyMetaField(payload, meta, "act");
+        copyMetaField(payload, meta, "ph");
+        copyMetaField(payload, meta, "pv");
+        var exList = payload["ex"];
+        if (!(exList instanceof Array) || exList.size() == 0) { return null; }
+        var groupsEx = [];
+        var curEx = [];
+        var curSets = 0;
+        for (var e = 0; e < exList.size(); e++) {
+            var exercise = exList[e];
+            var sets = exercise["s"];
+            if (!(sets instanceof Array) || sets.size() == 0) { return null; }
+            var offset = 0;
+            while (offset < sets.size()) {
+                var slice = [];
+                var take = 0;
+                while (take < MAX_DONE_CHUNK_SETS && offset + take < sets.size()) {
+                    slice.add(sets[offset + take]);
+                    take++;
+                }
+                if (curEx.size() >= MAX_DONE_CHUNK_EXERCISES
+                    || (curEx.size() > 0 && curSets + slice.size() > MAX_DONE_CHUNK_SETS)) {
+                    groupsEx.add(curEx);
+                    curEx = [];
+                    curSets = 0;
+                }
+                curEx.add({ "k" => exercise["k"], "n" => exercise["n"], "s" => slice });
+                curSets = curSets + slice.size();
+                offset = offset + slice.size();
+            }
+        }
+        if (curEx.size() > 0) { groupsEx.add(curEx); }
+        var n = groupsEx.size();
+        if (n < 1 || n > MAX_DONE_CHUNKS) { return null; }
+        var cid = payload["wid"] + ":" + payload["rev"].toString();
+        var chunks = [];
+        for (var i = 0; i < groupsEx.size(); i++) {
+            var chunkMeta = {
+                "unit" => meta["unit"], "title" => meta["title"], "kind" => meta["kind"],
+                "startedAt" => meta["startedAt"], "endedAt" => meta["endedAt"]
+            };
+            for (var k = 0; k < meta.size(); k++) {
+                var key = meta.keys()[k];
+                chunkMeta[key] = meta[key];
+            }
+            chunks.add({
+                "v" => VERSION, "t" => "doneChunk", "wid" => payload["wid"], "pid" => payload["pid"],
+                "rev" => payload["rev"], "ts" => payload["ts"], "cid" => cid,
+                "i" => i, "n" => n, "meta" => chunkMeta, "ex" => groupsEx[i]
+            });
+        }
+        return chunks;
     }
 
     function isStale(plan, nowSeconds) {

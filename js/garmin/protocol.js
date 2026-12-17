@@ -22,7 +22,9 @@ import { resolvedLoadMode } from '../workout/load-mode.js';
 import { resolveProgramForState } from '../programs/resolve.js';
 import {
   GARMIN_APP_ID, GARMIN_LOAD_BASES, GARMIN_LOAD_MODES, GARMIN_MAX_CACHED_EXERCISES,
-  GARMIN_MAX_PLAN_EXERCISES, GARMIN_MAX_SETS_PER_EXERCISE, GARMIN_MAX_WIRE_BYTES,
+  GARMIN_MAX_PLAN_EXERCISES, GARMIN_MAX_RESULT_EXERCISES, GARMIN_MAX_RESULT_SETS,
+  GARMIN_MAX_SETS_PER_EXERCISE, GARMIN_MAX_WIRE_BYTES, GARMIN_MAX_DONE_CHUNKS,
+  GARMIN_MAX_DONE_CHUNK_EXERCISES, GARMIN_MAX_DONE_CHUNK_SETS,
   GARMIN_MAX_WORKOUT_SETS, GARMIN_PLAN_CHUNK_BYTES, GARMIN_PROTOCOL_VERSION, GARMIN_BANDS,
   GARMIN_SET_MODES, GARMIN_SET_TYPES,
 } from './constants.js';
@@ -63,6 +65,14 @@ function cleanText(value, maxLength) {
 /** @param {unknown} value */
 function cleanId(value) {
   return typeof value === 'string' && ID_RE.test(value) ? value : null;
+}
+
+/** Optional short opaque key (empty allowed for a watch with no key yet). */
+function cleanWireKey(value) {
+  if (value == null) return undefined;
+  if (typeof value !== 'string' || value.length > 32) return null;
+  if (value === '') return '';
+  return /^[A-Za-z0-9_.:-]{1,32}$/.test(value) ? value : null;
 }
 
 /** @param {unknown} value */
@@ -253,6 +263,11 @@ export function validatePlanMessage(raw) {
   const plan = {
     v: GARMIN_PROTOCOL_VERSION, t: 'plan', pid, rev: raw.rev, ts: raw.ts, unit, title, kind, ex,
   };
+  if (raw.ph != null) {
+    const ph = cleanId(raw.ph);
+    if (!ph || ph.length > 32) return { ok: false, reason: 'invalid-plan-hash' };
+    plan.ph = ph;
+  }
   if (raw.day != null) {
     if (typeof raw.day !== 'string' || !DAY_RE.test(raw.day)) return { ok: false, reason: 'invalid-day' };
     plan.day = raw.day;
@@ -424,14 +439,15 @@ export function validateConfigMessage(raw) {
   for (const key of ['restVib', 'restWarn', 'hr', 'activity', 'cacheUpcoming']) {
     if (typeof raw[key] !== 'boolean') return { ok: false, reason: `invalid-${key}` };
   }
-  return {
-    ok: true,
-    config: {
-      v: GARMIN_PROTOCOL_VERSION, t: 'config', rev: raw.rev, ts: raw.ts, unit,
-      restVib: raw.restVib, restWarn: raw.restWarn, hr: raw.hr, activity: raw.activity,
-      cacheUpcoming: raw.cacheUpcoming,
-    },
+  const config = {
+    v: GARMIN_PROTOCOL_VERSION, t: 'config', rev: raw.rev, ts: raw.ts, unit,
+    restVib: raw.restVib, restWarn: raw.restWarn, hr: raw.hr, activity: raw.activity,
+    cacheUpcoming: raw.cacheUpcoming,
   };
+  const ck = cleanWireKey(raw.ck);
+  if (ck === null) return { ok: false, reason: 'invalid-config-key' };
+  if (ck !== undefined) config.ck = ck;
+  return { ok: true, config };
 }
 
 /** @param {any} raw */
@@ -471,7 +487,11 @@ export function validateCacheStartMessage(raw) {
   }
   if (!isInteger(raw.rev) || raw.rev < 1) return { ok: false, reason: 'invalid-revision' };
   if (!isInteger(raw.count) || raw.count < 0 || raw.count > 6) return { ok: false, reason: 'invalid-count' };
-  return { ok: true, message: { v: GARMIN_PROTOCOL_VERSION, t: 'cacheStart', rev: raw.rev, ts: raw.ts ?? 0, count: raw.count } };
+  const message = { v: GARMIN_PROTOCOL_VERSION, t: 'cacheStart', rev: raw.rev, ts: raw.ts ?? 0, count: raw.count };
+  const key = cleanWireKey(raw.key);
+  if (key === null) return { ok: false, reason: 'invalid-cache-key' };
+  if (key !== undefined) message.key = key;
+  return { ok: true, message };
 }
 
 /** @param {any} raw */
@@ -487,6 +507,9 @@ export function validateCacheEndMessage(raw) {
     if (!today) return { ok: false, reason: 'invalid-today-plan' };
     message.today = today;
   }
+  const key = cleanWireKey(raw.key);
+  if (key === null) return { ok: false, reason: 'invalid-cache-key' };
+  if (key !== undefined) message.key = key;
   return { ok: true, message };
 }
 
@@ -520,6 +543,14 @@ export function validateHelloMessage(raw) {
   const pid = cleanId(raw.pid);
   if (pid) hello.pid = pid;
   if (isInteger(raw.rev) && raw.rev >= 1) hello.rev = raw.rev;
+  const cacheKey = cleanWireKey(raw.cacheKey);
+  if (cacheKey === null) return { ok: false, reason: 'invalid-cache-key' };
+  if (cacheKey !== undefined) hello.cacheKey = cacheKey;
+  if (isInteger(raw.configRev) && raw.configRev >= 0) hello.configRev = raw.configRev;
+  const configKey = cleanWireKey(raw.configKey);
+  if (configKey === null) return { ok: false, reason: 'invalid-config-key' };
+  if (configKey !== undefined) hello.configKey = configKey;
+  if (isInteger(raw.timerRev) && raw.timerRev >= 0) hello.timerRev = raw.timerRev;
   return { ok: true, hello };
 }
 
@@ -553,10 +584,19 @@ export function validateTimerMessage(raw) {
   return { ok: true, message };
 }
 
-function validateResultExercises(rawEx, { requireAny = true } = {}) {
-  if (!Array.isArray(rawEx) || rawEx.length > GARMIN_MAX_PLAN_EXERCISES) return null;
+function validateResultExercises(rawEx, {
+  requireAny = true,
+  maxExercises = GARMIN_MAX_RESULT_EXERCISES,
+  maxTotalSets = GARMIN_MAX_RESULT_SETS,
+  maxSetsPerExercise = GARMIN_MAX_SETS_PER_EXERCISE,
+  maxChunkExercises = null,
+  maxChunkSets = null,
+} = {}) {
+  if (!Array.isArray(rawEx) || rawEx.length > maxExercises) return null;
+  if (maxChunkExercises != null && rawEx.length > maxChunkExercises) return null;
   const ex = [];
   const keys = new Set();
+  const allSetIds = new Set();
   let totalSets = 0;
   for (const raw of rawEx) {
     if (!isObject(raw)) return null;
@@ -564,22 +604,26 @@ function validateResultExercises(rawEx, { requireAny = true } = {}) {
     const display = cleanText(raw.n ?? raw.k, 60);
     if (!name || !display || keys.has(name)) return null;
     keys.add(name);
-    if (!Array.isArray(raw.s) || raw.s.length > GARMIN_MAX_SETS_PER_EXERCISE) return null;
+    if (!Array.isArray(raw.s) || raw.s.length > maxSetsPerExercise) return null;
+    if (requireAny && raw.s.length === 0) return null;
+    if (maxChunkSets != null && raw.s.length > maxChunkSets) return null;
     if (raw.s.length === 0) {
       ex.push({ k: name, n: display, s: [] });
       continue;
     }
     const sets = [];
-    const ids = new Set();
     for (const rawSet of raw.s) {
       const checked = validateSetRecord(rawSet);
       if (!checked.ok) return null;
-      if (ids.has(checked.set.i)) return null;
-      ids.add(checked.set.i);
+      // Stable set IDs are unique across the whole result, not just per
+      // exercise: added sets and substitutions share the a-* / e*-* namespace.
+      if (allSetIds.has(checked.set.i)) return null;
+      allSetIds.add(checked.set.i);
       sets.push(checked.set);
     }
     totalSets += sets.length;
-    if (totalSets > GARMIN_MAX_WORKOUT_SETS) return null;
+    if (totalSets > maxTotalSets) return null;
+    if (maxChunkSets != null && totalSets > maxChunkSets) return null;
     ex.push({ k: name, n: display, s: sets });
   }
   if (requireAny && totalSets < 1) return null;
@@ -610,11 +654,15 @@ export function validateProgressMessage(raw) {
   };
   if (isObject(raw.cur)) {
     const cur = {};
-    if (isInteger(raw.cur.ex) && raw.cur.ex >= 1 && raw.cur.ex <= 20) cur.ex = raw.cur.ex;
-    if (isInteger(raw.cur.set) && raw.cur.set >= 1 && raw.cur.set <= 30) cur.set = raw.cur.set;
+    if (isInteger(raw.cur.ex) && raw.cur.ex >= 1 && raw.cur.ex <= GARMIN_MAX_RESULT_EXERCISES) cur.ex = raw.cur.ex;
+    if (isInteger(raw.cur.set) && raw.cur.set >= 1 && raw.cur.set <= GARMIN_MAX_SETS_PER_EXERCISE) cur.set = raw.cur.set;
     if (isFiniteNumber(raw.cur.rest) && raw.cur.rest >= 0 && raw.cur.rest <= 600) cur.rest = Math.round(raw.cur.rest);
     if (isFiniteNumber(raw.cur.total) && raw.cur.total >= 0 && raw.cur.total <= 600) cur.total = Math.round(raw.cur.total);
     if (isInteger(raw.cur.rrev) && raw.cur.rrev >= 0) cur.rrev = raw.cur.rrev;
+    if (typeof raw.cur.n === 'string') {
+      const exerciseName = cleanText(raw.cur.n, 60);
+      if (exerciseName) cur.n = exerciseName;
+    }
     if (Object.keys(cur).length) progress.cur = cur;
   }
   if (isInteger(raw.hr) && raw.hr >= 20 && raw.hr <= 250) progress.hr = raw.hr;
@@ -626,6 +674,53 @@ export function validateProgressMessage(raw) {
     if (Object.keys(act).length) progress.act = act;
   }
   return { ok: true, progress };
+}
+
+/** Shared metadata validation for done and doneChunk. */
+function validateDoneMetaFields(raw) {
+  const unit = cleanUnit(raw.unit);
+  if (!unit) return { ok: false, reason: 'invalid-unit' };
+  const title = cleanText(raw.title, 60);
+  if (!title) return { ok: false, reason: 'invalid-title' };
+  if (!isFiniteNumber(raw.startedAt) || raw.startedAt <= 0) return { ok: false, reason: 'invalid-start' };
+  if (!isFiniteNumber(raw.endedAt) || raw.endedAt <= 0 || raw.endedAt < raw.startedAt) {
+    return { ok: false, reason: 'invalid-end' };
+  }
+  const kind = raw.kind == null ? 'unplanned' : raw.kind;
+  if (!PLAN_KINDS.includes(kind)) return { ok: false, reason: 'invalid-kind' };
+  const meta = { unit, title, kind, startedAt: raw.startedAt, endedAt: raw.endedAt };
+  if (raw.skipped != null) {
+    if (!isInteger(raw.skipped) || raw.skipped < 0 || raw.skipped > GARMIN_MAX_RESULT_SETS) {
+      return { ok: false, reason: 'invalid-skipped-count' };
+    }
+    if (raw.skipped) meta.skipped = raw.skipped;
+  }
+  if (raw.hr != null) {
+    if (!isObject(raw.hr)) return { ok: false, reason: 'invalid-hr' };
+    const avg = raw.hr.avg;
+    const max = raw.hr.max;
+    if (!isFiniteNumber(avg) || avg < 20 || avg > 250 || !isFiniteNumber(max) || max < 20 || max > 250 || avg > max) {
+      return { ok: false, reason: 'invalid-hr' };
+    }
+    meta.hr = { avg: Math.round(avg), max: Math.round(max) };
+  }
+  if (raw.act != null) {
+    if (!isObject(raw.act)) return { ok: false, reason: 'invalid-activity' };
+    const act = {};
+    if (typeof raw.act.rec === 'boolean') act.rec = raw.act.rec;
+    if (typeof raw.act.saved === 'boolean') act.saved = raw.act.saved;
+    meta.act = act;
+  }
+  if (raw.ph != null) {
+    const ph = cleanId(raw.ph);
+    if (!ph || ph.length > 32) return { ok: false, reason: 'invalid-plan-hash' };
+    meta.ph = ph;
+  }
+  if (raw.pv != null) {
+    if (!isInteger(raw.pv) || raw.pv < 1) return { ok: false, reason: 'invalid-plan-revision' };
+    meta.pv = raw.pv;
+  }
+  return { ok: true, meta };
 }
 
 /**
@@ -641,44 +736,161 @@ export function validateDoneMessage(raw) {
   if (!wid || !pid) return { ok: false, reason: 'invalid-ids' };
   if (!isInteger(raw.rev) || raw.rev < 1) return { ok: false, reason: 'invalid-revision' };
   if (!isFiniteNumber(raw.ts) || raw.ts <= 0) return { ok: false, reason: 'invalid-timestamp' };
-  const unit = cleanUnit(raw.unit);
-  if (!unit) return { ok: false, reason: 'invalid-unit' };
-  const title = cleanText(raw.title, 60);
-  if (!title) return { ok: false, reason: 'invalid-title' };
-  if (!isFiniteNumber(raw.startedAt) || raw.startedAt <= 0) return { ok: false, reason: 'invalid-start' };
-  if (!isFiniteNumber(raw.endedAt) || raw.endedAt <= 0 || raw.endedAt < raw.startedAt) {
-    return { ok: false, reason: 'invalid-end' };
-  }
+  const meta = validateDoneMetaFields(raw);
+  if (!meta.ok) return meta;
   const ex = validateResultExercises(raw.ex, { requireAny: true });
   if (!ex) return { ok: false, reason: 'invalid-results' };
   const done = {
-    v: GARMIN_PROTOCOL_VERSION, t: 'done', wid, pid, rev: raw.rev, ts: raw.ts, unit, title,
-    startedAt: raw.startedAt, endedAt: raw.endedAt, ex,
+    v: GARMIN_PROTOCOL_VERSION, t: 'done', wid, pid, rev: raw.rev, ts: raw.ts,
+    ...meta.meta, ex,
   };
-  const kind = raw.kind == null ? 'unplanned' : raw.kind;
-  if (!PLAN_KINDS.includes(kind)) return { ok: false, reason: 'invalid-kind' };
-  done.kind = kind;
-  if (raw.skipped != null) {
-    if (!isInteger(raw.skipped) || raw.skipped < 0 || raw.skipped > 100) return { ok: false, reason: 'invalid-skipped-count' };
-    if (raw.skipped) done.skipped = raw.skipped;
-  }
-  if (raw.hr != null) {
-    if (!isObject(raw.hr)) return { ok: false, reason: 'invalid-hr' };
-    const avg = raw.hr.avg;
-    const max = raw.hr.max;
-    if (!isFiniteNumber(avg) || avg < 20 || avg > 250 || !isFiniteNumber(max) || max < 20 || max > 250 || avg > max) {
-      return { ok: false, reason: 'invalid-hr' };
-    }
-    done.hr = { avg: Math.round(avg), max: Math.round(max) };
-  }
-  if (raw.act != null) {
-    if (!isObject(raw.act)) return { ok: false, reason: 'invalid-activity' };
-    const act = {};
-    if (typeof raw.act.rec === 'boolean') act.rec = raw.act.rec;
-    if (typeof raw.act.saved === 'boolean') act.saved = raw.act.saved;
-    done.act = act;
-  }
   return { ok: true, done };
+}
+
+/** Canonical chunk transfer id for a completed workout. */
+export function doneChunkId(wid, rev) {
+  return `${wid}:${rev}`;
+}
+
+const DONE_CID_RE = /^[A-Za-z0-9_:.@-]{1,120}$/;
+
+/**
+ * Validate one bounded completed-workout chunk. The watch always sends done
+ * payloads as chunks (n>=1) so no legitimately recorded workout exceeds the
+ * phone message limit. Each chunk repeats the full metadata; reassembly is
+ * all-or-nothing and order independent.
+ * @param {any} raw
+ */
+export function validateDoneChunkMessage(raw) {
+  if (!isObject(raw)) return { ok: false, reason: 'not-object' };
+  if (raw.v !== GARMIN_PROTOCOL_VERSION) return { ok: false, reason: 'unsupported-version' };
+  if (raw.t !== 'doneChunk') return { ok: false, reason: 'not-done-chunk' };
+  const wid = cleanId(raw.wid);
+  const pid = cleanId(raw.pid);
+  if (!wid || !pid) return { ok: false, reason: 'invalid-ids' };
+  if (!isInteger(raw.rev) || raw.rev < 1) return { ok: false, reason: 'invalid-revision' };
+  if (!isFiniteNumber(raw.ts) || raw.ts <= 0) return { ok: false, reason: 'invalid-timestamp' };
+  if (typeof raw.cid !== 'string' || !DONE_CID_RE.test(raw.cid) || raw.cid !== doneChunkId(wid, raw.rev)) {
+    return { ok: false, reason: 'invalid-chunk-id' };
+  }
+  if (!isInteger(raw.i) || raw.i < 0 || raw.i >= GARMIN_MAX_DONE_CHUNKS) return { ok: false, reason: 'invalid-chunk-index' };
+  if (!isInteger(raw.n) || raw.n < 1 || raw.n > GARMIN_MAX_DONE_CHUNKS) return { ok: false, reason: 'invalid-chunk-count' };
+  if (raw.i >= raw.n) return { ok: false, reason: 'invalid-chunk-index' };
+  if (!isObject(raw.meta)) return { ok: false, reason: 'invalid-chunk-meta' };
+  const meta = validateDoneMetaFields(raw.meta);
+  if (!meta.ok) return meta;
+  if (!Array.isArray(raw.ex) || raw.ex.length < 1 || raw.ex.length > GARMIN_MAX_DONE_CHUNK_EXERCISES) {
+    return { ok: false, reason: 'invalid-chunk-exercises' };
+  }
+  const ex = validateResultExercises(raw.ex, {
+    requireAny: true,
+    maxExercises: GARMIN_MAX_DONE_CHUNK_EXERCISES,
+    maxTotalSets: GARMIN_MAX_DONE_CHUNK_SETS,
+    maxChunkExercises: GARMIN_MAX_DONE_CHUNK_EXERCISES,
+    maxChunkSets: GARMIN_MAX_DONE_CHUNK_SETS,
+  });
+  if (!ex) return { ok: false, reason: 'invalid-chunk-results' };
+  const chunk = {
+    v: GARMIN_PROTOCOL_VERSION, t: 'doneChunk', wid, pid, rev: raw.rev, ts: raw.ts,
+    cid: raw.cid, i: raw.i, n: raw.n, meta: meta.meta, ex,
+  };
+  return { ok: true, chunk };
+}
+
+/**
+ * Reassemble a complete set of bounded done chunks into one validated done
+ * payload. Missing, duplicate-index or mismatched chunks fail closed.
+ * @param {any[]} rawChunks
+ */
+export function assembleDoneChunks(rawChunks) {
+  if (!Array.isArray(rawChunks) || !rawChunks.length) return { ok: false, reason: 'no-chunks' };
+  const checked = rawChunks.map(validateDoneChunkMessage);
+  const invalid = checked.find((result) => !result.ok);
+  if (invalid) return invalid;
+  const chunks = checked.map((result) => result.chunk);
+  const first = chunks[0];
+  if (chunks.some((chunk) => chunk.wid !== first.wid || chunk.pid !== first.pid
+    || chunk.rev !== first.rev || chunk.ts !== first.ts || chunk.cid !== first.cid
+    || chunk.n !== first.n)) {
+    return { ok: false, reason: 'chunk-mismatch' };
+  }
+  if (chunks.length !== first.n) return { ok: false, reason: 'incomplete-chunks' };
+  if (new Set(chunks.map((chunk) => chunk.i)).size !== first.n) return { ok: false, reason: 'incomplete-chunks' };
+  const ordered = [...chunks].sort((a, b) => a.i - b.i);
+  const metaJson = JSON.stringify(first.meta);
+  if (ordered.some((chunk) => JSON.stringify(chunk.meta) !== metaJson)) {
+    return { ok: false, reason: 'chunk-mismatch' };
+  }
+  const merged = [];
+  const byKey = new Map();
+  for (const chunk of ordered) {
+    for (const exercise of chunk.ex) {
+      const existing = byKey.get(exercise.k);
+      if (existing) {
+        existing.s = [...existing.s, ...exercise.s];
+      } else {
+        const copy = { ...exercise, s: [...exercise.s] };
+        byKey.set(exercise.k, copy);
+        merged.push(copy);
+      }
+    }
+  }
+  const doneResult = validateDoneMessage({
+    v: GARMIN_PROTOCOL_VERSION, t: 'done', wid: first.wid, pid: first.pid, rev: first.rev, ts: first.ts,
+    ...first.meta, ex: merged,
+  });
+  if (!doneResult.ok) return doneResult;
+  return { ok: true, done: doneResult.done };
+}
+
+/**
+ * Split a validated done payload into the same bounded chunk shape the watch
+ * emits (max 2 exercise entries and 12 sets per chunk). Used by tests and
+ * failure-injection fixtures; the watch has an equivalent splitter.
+ * @param {any} rawDone
+ */
+export function splitDoneForWire(rawDone) {
+  const checked = validateDoneMessage(rawDone);
+  if (!checked.ok) return checked;
+  const done = checked.done;
+  const meta = {
+    unit: done.unit, title: done.title, kind: done.kind,
+    startedAt: done.startedAt, endedAt: done.endedAt,
+  };
+  for (const key of ['skipped', 'hr', 'act', 'ph', 'pv']) {
+    if (done[key] !== undefined) meta[key] = clone(done[key]);
+  }
+  /** @type {Array<{ex:any[], sets:number}>} */
+  const groups = [];
+  let current = { ex: [], sets: 0 };
+  const flush = () => {
+    if (current.ex.length) { groups.push(current); current = { ex: [], sets: 0 }; }
+  };
+  for (const exercise of done.ex) {
+    for (let offset = 0; offset < exercise.s.length; offset += GARMIN_MAX_DONE_CHUNK_SETS) {
+      const slice = {
+        k: exercise.k,
+        n: exercise.n,
+        s: exercise.s.slice(offset, offset + GARMIN_MAX_DONE_CHUNK_SETS),
+      };
+      if (current.ex.length >= GARMIN_MAX_DONE_CHUNK_EXERCISES
+        || (current.ex.length > 0 && current.sets + slice.s.length > GARMIN_MAX_DONE_CHUNK_SETS)) {
+        flush();
+      }
+      current.ex.push(slice);
+      current.sets += slice.s.length;
+    }
+  }
+  flush();
+  if (groups.length < 1 || groups.length > GARMIN_MAX_DONE_CHUNKS) {
+    return { ok: false, reason: 'workout-too-large-to-chunk' };
+  }
+  const cid = doneChunkId(done.wid, done.rev);
+  const messages = groups.map((group, index) => ({
+    v: GARMIN_PROTOCOL_VERSION, t: 'doneChunk', wid: done.wid, pid: done.pid, rev: done.rev, ts: done.ts,
+    cid, i: index, n: groups.length, meta: clone(meta), ex: group.ex,
+  }));
+  return { ok: true, messages, chunks: messages.length };
 }
 
 /** @param {any} raw */
@@ -705,6 +917,7 @@ export function validateIncomingMessage(raw) {
     case 'hello': return validateHelloMessage(raw);
     case 'progress': return validateProgressMessage(raw);
     case 'done': return validateDoneMessage(raw);
+    case 'doneChunk': return validateDoneChunkMessage(raw);
     case 'ack': return validateAckMessage(raw);
     case 'plan': return validatePlanMessage(raw);
     case 'planChunk': return validatePlanChunkMessage(raw);
@@ -732,6 +945,7 @@ export function doneFingerprint(done) {
     v: done.v, t: done.t, wid: done.wid, pid: done.pid, rev: done.rev, unit: done.unit,
     title: done.title, kind: done.kind, startedAt: done.startedAt, endedAt: done.endedAt,
     skipped: done.skipped ?? 0, hr: done.hr ?? null, act: done.act ?? null,
+    ph: done.ph ?? null, pv: done.pv ?? null,
     ex: done.ex.map((exercise) => ({ k: exercise.k, n: exercise.n, s: sets(exercise) })),
   });
 }
@@ -967,18 +1181,23 @@ function applyToExistingWeek(state, weekKey, day, done, planEntry, program, now)
       const wireSet = item.wire;
       let target = -1;
       const parsed = /^e(\d+)s(\d+)$/.exec(wireSet.i || '');
-      if (parsed && planIndex >= 0 && Number(parsed[1]) === planIndex) {
+      if (parsed) {
+        const exMatches = planIndex < 0 ? true : Number(parsed[1]) === planIndex;
         const idx = Number(parsed[2]);
-        if (Number.isInteger(idx) && idx >= 0) target = idx;
-      } else if (wireSet.src && planSetIndex.has(wireSet.src)) {
+        if (exMatches && Number.isInteger(idx) && idx >= 0 && idx < rows.length) target = idx;
+      }
+      if (target < 0 && wireSet.src && planSetIndex.has(wireSet.src)) {
         target = planSetIndex.get(wireSet.src);
       }
-      if (target < 0 || target >= rows.length) {
-        const blank = rows.findIndex((row) => row && row.c !== true && !row.r && !row.w
-          && !row.sec && !row.dist);
-        target = blank;
+      if (target < 0) {
+        // Added sets keep their own stable ID and must never overwrite a
+        // skipped/blank planned slot. Reuse an uncompleted row already holding
+        // this gid (e.g. watch materialised one-off), otherwise append.
+        const gid = wireSet.src || wireSet.i;
+        const sameGid = rows.findIndex((row) => row && row.c !== true && row.gid === gid);
+        target = sameGid >= 0 ? sameGid : rows.length;
       }
-      if (target >= 0) {
+      if (target < rows.length) {
         const prior = rows[target] && typeof rows[target] === 'object' ? rows[target] : {};
         rows[target] = { ...prior, ...item.stored };
       } else {

@@ -3,98 +3,154 @@
 *Snapshot: 2026-12-17, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
-## Garmin Forerunner 255 Music milestone — implementation candidate · 17 December 2026
+## Garmin Forerunner 255 Music milestone — hardened implementation candidate · 17 December 2026
 
 **Branch/worktree:** `opencode/garmin-wearable-milestone` in
 `/private/var/folders/6f/xfbl97yn6550ff51rv25yq5h0000gn/T/opencode/openHybrid-garmin-prod`,
-based on merged `main` `53f6d2c2` (`0.14.0`, schema v20). The preserved v1
-prototype is on build `be02e8d0` / draft PR #533; it is not merged. Production
-changes are committed on the branch and pushed for review as **draft PR [#534](https://github.com/mjb96/openHybrid/pull/534)** (commit `d25f7f4b`).
+based on merged `main` `53f6d2c2` (`0.14.0` schema v20). The preserved v1
+prototype remains on build `be02e8d0` / draft PR #533; it is not merged.
+Production work is on draft PR [#534](https://github.com/mjb96/openHybrid/pull/534)
+prior commits `d25f7f4b` + `220e74f7`, with the hardening/Studio UX commit on
+top of `220e74f7` (exact head reported on the PR). Do not merge, release,
+tag, sign a production build, deploy or upload to the Connect IQ Store without
+explicit owner approval of that exact head.
 
-**What changed.** Full production Garmin integration (G1–G10 ledger in
-[`docs/garmin/REQUIREMENTS.md`](docs/garmin/REQUIREMENTS.md)):
+**What changed (G1–G12 ledger in [`docs/garmin/REQUIREMENTS.md`](docs/garmin/REQUIREMENTS.md)):**
 
-- `garmin/connectiq/` — `fr255m` Connect IQ app (Communications + Fit only):
-  welcome, cached plans/Ready, one-press logging, weight/reps/duration/distance
-  edit, RIR 0 vs Unrated, set types, add/correct/skip sets/exercises,
-  substitute/add picker, overview jump, persisted rest, pause/resume, review,
-  pending-sync retention until ack, explicit discard confirm, optional
-  ActivityRecording laps and honest HR. Demo-only entry points live in
-  `Demo.mc`; production manifest entry is `OpenHybridApp`.
-- `js/garmin/` — protocol v2 validators/chunking/import/conflict mapping, cache
-  builder (6 plans/10 ex/100 sets/24 exercises + 10,000-char JSON budget),
-  bounded durable `appState.garmin`, outbox/backoff/receipts, hello cache
-  negotiation, `GarminSyncService`, bridge client, status presentation, Studio
-  Watches UI. Existing `weeks`/set/finish/History owners are reused; schema
-  stays v20. Optional slice starts in `defaultGarminState`; replace import
-  sanitises it, merge keeps the current device copy.
+- `garmin/connectiq/` — `fr255m` Connect IQ app (Communications + Fit only),
+  now with a redesigned Studio 260 × 260 round-MIP UI: selection bars, dividers,
+  hero values, rest progress ring with last/next set + HR, 10-stop RIR dots,
+  dedicated set-type and read-only settings screens, scroll/fast-hold menus,
+  undo last set, restore skipped set, two-line long-name wrapping and
+  pluralised summaries. Behaviour: welcome, cached plans/Ready, one-press
+  logging, weight/reps/duration/distance edit, RIR 0 vs Unrated, set types,
+  add/correct/skip/undo/restore sets/exercises, substitute/add picker rejecting
+  duplicate identities, overview jump, persisted rest, pause/resume, review,
+  pending-sync retention until persisted ack, explicit discard confirm, optional
+  ActivityRecording laps and honest HR.
+- Watch persistence hardening (`Controller.mc`/`Protocol.mc`): shared limits
+  (plan 6/10/20/100/24; result 12 exercises/120 sets/≤120 skipped, global set
+  IDs); critical mutations transactional via clone/rollback and show
+  `Storage full - retry` / `Not synced - retry`; completion always sent as
+  bounded `doneChunk` (≤12 chunks, ≤2 exercise slices/12 sets each, repeated
+  meta) until persisted ack; cache/config keys echoed on hello; active plan
+  snapshot immutable across cache refresh; undo/restore; simulator-only
+  `failNextStorageWritesForTest` hook; demo logs `OH|demo-chunk-builder|n=12|sets=120`.
+- `js/garmin/` — protocol v2 validators/chunking/doneChunk reassembly, shared
+  constants, cache builder with plan content hash `ph` + cache/config identity
+  keys + 10,000-char JSON budget, bounded durable `appState.garmin` including
+  `planHistory` and `doneTransfers`, outbox/backoff/receipts, hello cache/config
+  reconciliation across phone reinstall/older backup restore/watch replacement/
+  diverged counters, old-plan snapshot attribution (unknown/mismatched imports
+  as honest `fallbackPlan` one-off, never newer plan), persistence-gated ack and
+  rollback in `GarminSyncService`, parser/conflict failure rollback, exactly-once
+  History import via existing owners, separate conflict resolution.
+  `js/state.js` adds synchronous confirmed `saveStateToLocalStorageNow` with
+  `requireLocal: true`; replace import sanitises the new bounded fields; merge
+  keeps the device-local slice. Schema remains v20.
+- `garmin/harness/make-tethered-bundle.mjs` defaults to a private `mkdtemp`
+  directory (0700), resolving the CodeQL insecure temporary-file finding;
+  `tethered_phone.py` reassembles `doneChunk` and verifies chunked round-trip.
 - `android/app/.../GarminBridge.kt` + `GarminSafe.kt` — official Garmin Connect
   IQ Companion App SDK 2.4.0 (`WIRELESS`) behind fixed 7-method
-  `HybridGarminBridge`; trusted-origin checks before callbacks/events,
-  BridgeSafe escaping, bounded outbound/inbound plain-data validation, fixed app
-  id, selected-device checks, no workout data native-side, no new Bluetooth
-  permission/backend/account/foreground service. `MainActivity` adds interface
-  injection and `release()` on destroy.
-- Settings integration in existing Watches page (`connections.watches`), six
-  `garmin*` registry preferences, 12 new declared tap intents (402 total),
-  browser-unsupported clarity + FIT import retained; 74 browser checks in
-  inventory (AGENTS updated); NOTICE updated for Garmin SDK and test-only
-  Apache-2.0 wire codec.
-- Version `0.15.0` (MINOR) synced in `package.json`, `package-lock.json`,
-  `js/constants.js`; internal build `b95c06558ad70`; `sw.js` regenerated.
-  Android default `versionName` reads package.json; local hardware package uses
-  build-only `VERSION_CODE=1555`, `VERSION_NAME=0.0.0-main.1555` and is **not**
-  a production release or recorded distributed APK.
+  `HybridGarminBridge`; trusted-origin checks, BridgeSafe escaping, bounded
+  outbound/inbound validation incl. new wire keys, fixed app id, selected-device
+  checks, no native workout data, no new Bluetooth permission/backend/account/
+  foreground service. `GarminSafeTest` covers `ck`/`key`/`ph` outbound fields
+  and bounded incoming `doneChunk`. `build.gradle.kts` adds an opt-in
+  `OPENHYBRID_HARDWARE_TEST=1` / `-PopenhybridHardwareTest=true` debug variant
+  with `.hardwaretest` applicationId suffix so the test APK installs beside
+  production without sharing/clearing production data.
+- Settings → Notifications & integrations → **Watches** (`connections.watches`):
+  friendlier watch status labels (`Watch app ready` / `Watch app not installed`),
+  latest sync receipt title, current exercise name in live rest card, existing
+  status/device/config/cache/Start/live rest/conflict/preferences/troubleshooting
+  and retained FIT import; 12 new tap intents (402 total), 74 browser checks in
+  inventory (AGENTS unchanged). Browser shows clear Android requirement.
+- Version stays `0.15.0` (MINOR; base `main` is `0.14.0`) synced in
+  `package.json`, `package-lock.json`, `js/constants.js`, Android default
+  `versionName`; internal build `b8943f005f350`; `sw.js` regenerated. NOTICE
+  updated for Garmin SDK, Roboto-derived watch bitmap fonts (Apache-2.0; licence
+  at `garmin/connectiq/resources/fonts/ROBOTO-LICENSE.txt`) and test-only
+  Apache-2.0 `ciq_rig` wire codec. No competitor assets/code/UI copied.
 
 **Verification/evidence (17 Dec 2026).**
 
-- `npm run verify` passed: typecheck, version/build-id/precache/workflow/theme
-  guards, full Node suite and smoke.
-- Targeted browser checks passed: `garmin-watches-browser-check` (browser
-  unsupported at 390/320 Light+dark and 320/200%; mocked Android bridge contract
-  for choose-device, connect/config+ping, hello/cache, Start on watch, live
-  rest ±15/skip, done/ack, conflict separate import), `settings-nav`,
-  `settings-navigation`, `settings-components`, `settings-scroll`,
-  `settings-interaction`, `settings-contextual`, `module-toggles`, `import`,
-  `backup-import`; `npm run contrast:audit` measured 1,178 runs with 0 P0/P1/P2.
-- Full local `npm run preflight` passed all 74 required browser checks in 889.0 s (concurrency 3; `library-browser-check` timed out at 180 s and passed unchanged on its one retry).
-- Android: Gradle `:app:testDebugUnitTest :app:assembleDebug` passed with
-  JDK 17/Gradle 8.13; JVM tests included `GarminSafeTest`, `BridgeSafeTest` and
-  existing bridge/security tests (0 failures). Merged manifest inspected: no
-  Garmin-added permissions; AAR adds Garmin Connect package query, binding
-  service and internal dialog activity.
+- `npm run verify` **PASS**: typecheck, version/build-id/precache/workflow/theme
+  guards, **3,826 Node tests**, smoke. Internal build `b8943f005f350`.
+- Garmin suites: `node --test tests/garmin_protocol.test.js
+  tests/garmin_sync.test.js tests/garmin_hardening.test.js` = **32 pass**; the
+  new `tests/garmin_hardening.test.js` has 11 regression/failure-injection tests
+  covering reconciled limits, max chunked result, reorder/duplicate/interruption
+  across reload, transfer bounds/sanitisation, reinstall/backup/replacement/
+  divergence reconciliation, old-plan attribution, stable added-set IDs,
+  persistence-gated ack/rollback (done, final chunk, conflict, actions) and the
+  mkdtemp temp-dir regression. Existing import/settings/doc-facts/licence
+  subset passed in the full verify run.
+- Browser: `node scripts/garmin-watches-browser-check.mjs --required --shots=docs/garmin/evidence/browser`
+  **PASS** (browser-unsupported 390/320 Light+dark+200%, mocked Android bridge
+  choose-device/connect/config+ping/hello+cache/Start/live rest with current
+  exercise/done+ack/conflict/separate import). Refreshed screenshots inspected
+  (live-rest 390 dark + 320 Light, connected 390 dark/320 Light, browser
+  unsupported 200%/Light); no clipping/overflow.
+- Full local `npm run preflight`: **PASS — 74/74 required browser checks in
+  763.0 s** on the final local run (concurrency 3; `navigation-origins` and
+  `muscle-load` each timed out once and passed unchanged on their single
+  retry).
+- Android: `OPENHYBRID_HARDWARE_TEST=1 VERSION_CODE=1555 VERSION_NAME=0.0.0-main.1555
+  gradle :app:testDebugUnitTest :app:assembleDebug` **BUILD SUCCESSFUL** with
+  JDK 17/Gradle 8.13; **65 JVM tests / 11 suites, 0 failures**; APK package
+  `com.mjb96.openhybrid.hardwaretest`, versionCode 1555, versionName
+  `0.0.0-main.1555-hardwaretest`. Merged manifest has no Garmin-added
+  permissions (AAR adds Garmin Connect query/binding service/internal dialog).
 - Connect IQ: `monkey.jungle`, `monkey.demo.jungle`, `monkey.phone-demo.jungle`
-  all `BUILD SUCCESSFUL` for `fr255m` with Connect IQ SDK 9.3.1. Simulator
-  capture generated 30 states; inspected `docs/garmin/evidence/simulator/` and
-  fixed text truncation found during review (welcome/readiness/overview/paused/
-  pending/discard labels, long exercise names, duplicate Today label).
-- Tethered simulator round-trip: real v2 config/cache/start sent from
-  `garmin/harness/tethered_phone.py`, watch hello/progress/done received, ack +
-  duplicate ack sent; `verify-tethered-import.mjs` proved one History row
-  (12→13), duplicate retry idempotent, stale done/progress rejected. Raw
-  evidence in `docs/garmin/evidence/tethered/`.
-- Browser screenshots in `docs/garmin/evidence/browser/` were opened and
-  inspected (browser unsupported 390/320/200%, Android-bridge mock choose/
-  connected/plans/live rest/conflict/synced at 390 dark and 320 Light).
+  and simulator-only `monkey.stress-demo.jungle` all **BUILD SUCCESSFUL** for
+  `fr255m` with Connect IQ SDK 9.3.1.
+- Simulator: **41 states** captured and visually inspected in
+  `docs/garmin/evidence/simulator/` plus **9 stress captures** in
+  `simulator-stress/`; before/after gallery in `ux-before/` (old 30 states from
+  `220e74f7`) vs `simulator/`. Storage failure injection states `31`, `32`,
+  `38`–`41`; cache refresh during active rest `33`; undo/restore `34`–`36`.
+- Tethered simulator round-trip: real v2 config/cache/start sent, watch
+  hello/progress/chunked `doneChunk` received, harness reassembled 1 chunk/2
+  sets with `ph`/`pv`, ack + duplicate ack sent; `verify-tethered-import.mjs`
+  proved one History row (12→13), duplicate retry idempotent, stale done/progress
+  rejected. Refreshed evidence in `docs/garmin/evidence/tethered/`.
 
-**Data/migration impact.** No schema version bump. Optional `garmin` slice is
-normalised/bounded (v1) and sanitised on replace import; merge keeps device-local
-slice. Existing import/merge/round-trip tests pass. No history deletion. Garmin
-plan snapshots/receipts/outbox/conflicts are stored in `appState.garmin`; watch
-state is one bounded `Application.Storage` value.
+**Data/migration impact.** No schema version bump (v20). Optional `garmin` slice
+is normalised/bounded (v1), now including bounded `planHistory` and
+`doneTransfers`; replace import sanitises all new fields; merge keeps the
+device-local slice. Existing import/merge/round-trip tests pass. No history
+deletion. Watch state remains one bounded `Application.Storage` value; cache
+refresh/undo/restore/ack never delete unrelated history.
 
-**Hardware package and blocker.** Local package in `/tmp/ciq/hardware-package/`:
-`OpenHybrid-0.0.0-main.1555-debug.apk` (sha256 `086e6147a9f847e65841f87b6aa4534b40ad64e86f3b64abb8fb18d0d3cb645d`),
-`OpenHybrid-0.15.0-fr255m.prg` (sha256 `fd07542a08cf5cdc02f438b84dcfdf5607b5bbd44b25039c92c4cbb05836ede8`), `SHA256SUMS.txt`,
-`HARDWARE_TESTING.md`, `NOTICE.md`. **Physical Scenarios A–F are NOT RUN**:
-no physical Pixel 8 Pro or Forerunner 255 Music is available in this
-environment. Real Garmin Connect Mobile binding/permissions, sensor HR,
-ActivityRecording→Garmin Connect display, button feel, battery/memory,
-mid-workout app kill/FIT segment caveat and all six hardware scenarios remain
-owner/device gates ([`docs/garmin/HARDWARE_TESTING.md`](docs/garmin/HARDWARE_TESTING.md)).
+**Hardware package and blocker.** Local package in `/tmp/ciq/hardware-package/`
+(rebuilt from final code/docs; outside git):
+`OpenHybrid-0.0.0-main.1555-hardwaretest-debug.apk` (sha256
+`348d98384c93448a0e4b76c9e5813f0e80498c1689cfdd633e175ccbb2b3a30e`),
+`OpenHybrid-0.15.0-fr255m.prg` (sha256
+`e77095396210b21f7fd393fdb20a2739d4aab96a0e814e9237f28c34bb98d4a1`),
+`SHA256SUMS.txt`, `HARDWARE_TESTING.md`, `NOTICE.md`.
+
+**Safe install (protects existing OpenHybrid data).** Back up/export production
+OpenHybrid data first if desired; `adb install -r
+OpenHybrid-0.0.0-main.1555-hardwaretest-debug.apk` installs/updates only
+`com.mjb96.openhybrid.hardwaretest` beside production (`com.mjb96.openhybrid`).
+Never uninstall or `pm clear` the production package, never factory-reset the
+watch or wipe GARMIN storage. Before replacing the watch `.prg`, sync/ack any
+pending watch workout (the watch app has no export). Full steps are in
+`docs/garmin/HARDWARE_TESTING.md`.
+
+**Physical blocker (NOT RUN).** No physical Pixel 8 Pro or Forerunner 255 Music
+is available in this environment. Real Garmin Connect Mobile
+binding/permissions, sensor HR, ActivityRecording→Garmin Connect display,
+button feel/daylight legibility, battery/memory, real storage exhaustion/OS
+suspension timing, mid-workout kill/FIT segment caveat and all Scenarios A–F
+(including cache reinstall and undo/restore checks) remain owner/device gates.
 No Connect IQ Store upload, signed production build, tag, deployment or merge
-has been made. Next action: owner executes Scenarios A–F and reviews exact-head
-PR/CI; fix any hardware findings before approval.
+has been made. Next action: owner executes Scenarios A–F, reviews exact-head
+PR/CI (Required verification + CodeQL), and fixes any hardware findings before
+approval.
 
 ## Share Studio — review candidate · 17 December 2026
 

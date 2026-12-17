@@ -3,7 +3,8 @@
     "v": 2,
     "t": "config",
     "rev": 1,
-    "ts": 1797492153,
+    "ts": 1797498770,
+    "ck": "b499468b",
     "unit": "kg",
     "restVib": true,
     "restWarn": true,
@@ -15,7 +16,8 @@
     "v": 2,
     "t": "cacheStart",
     "rev": 1,
-    "ts": 1797492153,
+    "key": "f899d3dd",
+    "ts": 1797498770,
     "count": 1
   },
   "plans": [
@@ -24,7 +26,7 @@
       "t": "plan",
       "pid": "program:act_synthetic_hybrid:5:thu",
       "rev": 1,
-      "ts": 1797492153,
+      "ts": 1797498770,
       "unit": "kg",
       "title": "Push + Easy Run",
       "kind": "today",
@@ -127,6 +129,7 @@
         }
       ],
       "est": 15,
+      "ph": "9bd4bc18",
       "cacheRev": 1
     }
   ],
@@ -134,7 +137,7 @@
     "v": 2,
     "t": "exercises",
     "rev": 1,
-    "ts": 1797492153,
+    "ts": 1797498770,
     "items": [
       {
         "n": "Barbell Bench Press"
@@ -171,7 +174,8 @@
     "v": 2,
     "t": "cacheEnd",
     "rev": 1,
-    "ts": 1797492153,
+    "key": "f899d3dd",
+    "ts": 1797498770,
     "count": 1,
     "today": "program:act_synthetic_hybrid:5:thu"
   },
@@ -181,6 +185,6 @@
     "pid": "program:act_synthetic_hybrid:5:thu",
     "wid": "gw_tether_01",
     "rev": 1,
-    "ts": 1797492153
+    "ts": 1797498770
   }
 }

@@ -22,6 +22,15 @@ export const GARMIN_CACHE_MAX_JSON_CHARS = 10000;
 export const GARMIN_MAX_PLAN_EXERCISES = 10;
 export const GARMIN_MAX_SETS_PER_EXERCISE = 20;
 export const GARMIN_MAX_WORKOUT_SETS = 100;
+/** Completed-result limits. Watch-side logging enforces these same ceilings, so
+ * every completion the watch permits is valid for phone import. */
+export const GARMIN_MAX_RESULT_EXERCISES = 12;
+export const GARMIN_MAX_RESULT_SETS = 120;
+/** Bounded completed-workout chunking (watch -> phone). */
+export const GARMIN_MAX_DONE_CHUNKS = 12;
+export const GARMIN_MAX_DONE_CHUNK_EXERCISES = 2;
+export const GARMIN_MAX_DONE_CHUNK_SETS = 12;
+export const GARMIN_MAX_DONE_TRANSFERS = 2;
 export const GARMIN_MAX_CACHED_EXERCISES = 24;
 export const GARMIN_MAX_WIRE_BYTES = 6000;
 export const GARMIN_PLAN_CHUNK_BYTES = 3000;

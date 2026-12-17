@@ -46,6 +46,11 @@ function displayWeightNumber(kg, unit) {
   return unit === 'lb' ? Math.round(display * 10) / 10 : Math.round(display * 100) / 100;
 }
 
+function hashKey(text) {
+  const value = hash32(text);
+  return value.toString(16).padStart(8, '0');
+}
+
 function hash32(text) {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i += 1) {
@@ -362,6 +367,12 @@ export function buildGarminCache(state, options = {}) {
     if (!pid) return null;
     plan.pid = pid;
     plan.rev = 0; // filled after cache revision is known
+    // Stable identity of the plan template content (independent of revisions
+    // and send timestamps). Done payloads carry this so a workout started from
+    // an older cached plan is never attributed to a newer plan revision.
+    const planForHash = { ...plan, ts: 0, rev: 0, cacheRev: 0 };
+    delete planForHash.ph;
+    plan.ph = hashKey(JSON.stringify(planForHash));
     const estimate = JSON.stringify(plan).length;
     // Always keep the first (highest-priority/today) plan, then stop adding
     // lower-priority plans once the conservative watch-state budget is full.
@@ -497,6 +508,7 @@ export function buildGarminCache(state, options = {}) {
     exercises,
   };
   const cacheRev = hash32(JSON.stringify(contentForHash));
+  const cacheKey = hashKey(JSON.stringify(contentForHash));
   for (const entry of plans) {
     entry.rev = cacheRev;
     entry.plan.rev = cacheRev;
@@ -513,18 +525,21 @@ export function buildGarminCache(state, options = {}) {
     cacheUpcoming,
   };
   const configRev = hash32(JSON.stringify(configBase));
+  const configKey = hashKey(JSON.stringify(configBase));
   const config = {
-    v: GARMIN_PROTOCOL_VERSION, t: 'config', rev: configRev, ts, ...configBase,
+    v: GARMIN_PROTOCOL_VERSION, t: 'config', rev: configRev, ts, ck: configKey, ...configBase,
   };
 
   return {
     cacheRev,
+    cacheKey,
     ts,
     unit,
     todayPid,
     plans,
     exercises,
     configRev,
+    configKey,
     config,
     rawPlans,
   };

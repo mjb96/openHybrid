@@ -33,6 +33,7 @@ import {
   reseedActiveProgramIntoWeek,
   startProgramActivation,
   saveStateToLocalStorage,
+  saveStateToLocalStorageNow,
   scheduleLocalSave,
   pullEngineDataFromStorage,
   triggerCSVExport,
@@ -3127,7 +3128,10 @@ async function bootstrapApp() {
     await pullEngineDataFromStorage();
     initGarminSyncService({
       getState: () => appState,
-      save: (suppress) => saveStateToLocalStorage(suppress),
+      // Confirmed synchronous localStorage write (no async mirror fallback):
+      // the sync service never acknowledges a completed workout until this
+      // returns true. If device storage is full/suspended, the watch retries.
+      save: (suppress) => saveStateToLocalStorageNow(suppress, { requireLocal: true }),
       notify: () => { /* garmin:changed drives the Settings repaint */ },
     });
     document.addEventListener('visibilitychange', () => {

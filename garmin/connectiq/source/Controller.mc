@@ -20,6 +20,7 @@ class OHController {
     var _hr;
     var _lastSendAt;
     var _lastHr;
+    var _testStorageFailures;
 
     function initialize() {
         _state = loadState();
@@ -28,11 +29,13 @@ class OHController {
         _hr = null;
         _lastSendAt = 0;
         _lastHr = null;
+        _testStorageFailures = 0;
         _recorder.configure(_state["config"]["activity"] == true);
         System.println("OH|init|phase=" + _state["phase"] + "|schema=" + _state["schema"]);
     }
 
     function recorder() { return _recorder; }
+    function isRecording() { return _recorder.isRecording(); }
     function same(a, b) { return OHProtocol.same(a, b); }
     function nowSeconds() { return Time.now().value(); }
 
@@ -63,6 +66,8 @@ class OHController {
             "rirIndex" => 0,
             "rirScroll" => 0,
             "rirReturn" => "none",
+            "setTypeIndex" => 0,
+            "settingsIndex" => 0,
             "note" => ""
         };
     }
@@ -70,7 +75,7 @@ class OHController {
     function defaultConfig() {
         return {
             "rev" => 0, "ts" => 0, "unit" => "kg", "restVib" => true, "restWarn" => true,
-            "hr" => true, "activity" => true, "cacheUpcoming" => true
+            "hr" => true, "activity" => true, "cacheUpcoming" => true, "ck" => ""
         };
     }
 
@@ -79,7 +84,7 @@ class OHController {
             "schema" => SCHEMA,
             "seenGuide" => false,
             "phase" => "welcome",
-            "cache" => { "rev" => 0, "plans" => {}, "order" => [], "today" => "", "exercises" => [] },
+            "cache" => { "rev" => 0, "key" => "", "plans" => {}, "order" => [], "today" => "", "exercises" => [] },
             "cacheStage" => null,
             "config" => defaultConfig(),
             "selectedPid" => "",
@@ -129,12 +134,13 @@ class OHController {
         if (!cache.hasKey("exercises") || !(cache["exercises"] instanceof Array)) { cache["exercises"] = []; }
         if (!cache.hasKey("today")) { cache["today"] = ""; }
         if (!cache.hasKey("rev")) { cache["rev"] = 0; }
+        if (!cache.hasKey("key")) { cache["key"] = ""; }
         if (!stored.hasKey("cacheStage")) { stored["cacheStage"] = null; }
         if (!stored.hasKey("lastPhoneAt")) { stored["lastPhoneAt"] = 0; }
         if (!stored.hasKey("nextWidCounter")) { stored["nextWidCounter"] = 0; }
         var cfg = stored["config"];
         var def = defaultConfig();
-        var keys = ["rev", "ts", "unit", "restVib", "restWarn", "hr", "activity", "cacheUpcoming"];
+        var keys = ["rev", "ts", "unit", "restVib", "restWarn", "hr", "activity", "cacheUpcoming", "ck"];
         for (var i = 0; i < keys.size(); i++) {
             if (!cfg.hasKey(keys[i])) { cfg[keys[i]] = def[keys[i]]; }
         }
@@ -150,6 +156,11 @@ class OHController {
     }
 
     function saveState() {
+        if (_testStorageFailures > 0) {
+            _testStorageFailures = _testStorageFailures - 1;
+            System.println("OH|storage|simulated-save-error");
+            return false;
+        }
         try {
             Application.Storage.setValue(STORE_KEY, _state);
             return true;
@@ -157,6 +168,44 @@ class OHController {
             System.println("OH|storage|save-error");
             return false;
         }
+    }
+
+    // Simulator/demo-only failure injection for persistence regression flows.
+    // Never called by the production UI; logs make the injected failure
+    // explicit in evidence runs.
+    function failNextStorageWritesForTest(count) {
+        _testStorageFailures = count == null ? 1 : count;
+        System.println("OH|storage|test-fail-next=" + _testStorageFailures.toString());
+    }
+
+    function cloneValue(value) {
+        if (value instanceof Dictionary) {
+            var copy = {};
+            var keys = value.keys();
+            for (var i = 0; i < keys.size(); i++) {
+                copy[keys[i]] = cloneValue(value[keys[i]]);
+            }
+            return copy;
+        }
+        if (value instanceof Array) {
+            var list = [];
+            for (var j = 0; j < value.size(); j++) {
+                list.add(cloneValue(value[j]));
+            }
+            return list;
+        }
+        return value;
+    }
+
+    // Save-or-rollback transaction for durable workout mutations. The caller
+    // must treat false as "nothing changed" and must not log success, transmit
+    // progress/done or claim sync.
+    function commitState(before, failureNote, tag) {
+        if (saveState()) { return true; }
+        _state = before;
+        putUiNote(failureNote);
+        System.println("OH|storage|fail|" + tag);
+        return false;
     }
 
     function state() { return _state; }
@@ -481,6 +530,7 @@ class OHController {
             System.println("OH|config|stale|rev=" + cfg["rev"].toString());
             return false;
         }
+        if (!cfg.hasKey("ck")) { cfg["ck"] = ""; }
         _state["config"] = cfg;
         _recorder.configure(cfg["activity"] == true);
         return true;
@@ -496,12 +546,25 @@ class OHController {
         var t = raw["t"];
         if (!(t instanceof String)) { return false; }
         if (same(t, "config")) {
+            var oldCfg = _state["config"];
             var okCfg = applyConfig(raw);
-            if (okCfg) { saveState(); logState("config-applied"); }
+            if (okCfg) {
+                if (!saveState()) {
+                    _state["config"] = oldCfg;
+                    _recorder.configure(oldCfg["activity"] == true);
+                    putUiNote("Storage full - retry");
+                    System.println("OH|storage|fail|config");
+                    return false;
+                }
+                logState("config-applied");
+            }
             return okCfg;
         }
         if (same(t, "ping")) {
             sendHello();
+            if (same(_state["phase"], "finished") && _state["active"] != null && _state["active"]["acked"] != true) {
+                sendDone();
+            }
             logState("ping-received");
             return true;
         }
@@ -509,19 +572,54 @@ class OHController {
             var start = OHProtocol.validateCacheStart(raw);
             if (start == null) { logState("cache-start-invalid"); return false; }
             if (start["rev"] <= _state["cache"]["rev"]) { logState("cache-start-stale"); return false; }
+            var oldStageStart = _state["cacheStage"];
             _state["cacheStage"] = {
-                "rev" => start["rev"], "count" => start["count"], "plans" => {},
-                "order" => [], "exercises" => [], "chunks" => {}
+                "rev" => start["rev"], "count" => start["count"],
+                "key" => start.hasKey("key") ? start["key"] : "",
+                "plans" => {}, "order" => [], "exercises" => [], "chunks" => {}
             };
-            saveState();
+            if (!saveState()) {
+                _state["cacheStage"] = oldStageStart;
+                putUiNote("Storage full - retry");
+                System.println("OH|storage|fail|cache-start");
+                return false;
+            }
             logState("cache-started");
             return true;
         }
         if (same(t, "plan")) {
             var plan = OHProtocol.validatePlan(raw);
             if (plan == null) { putUiNote("Plan update rejected"); _state["lastAction"] = "plan-invalid"; logState("plan-invalid"); return false; }
+            var planRev = plan.hasKey("cacheRev") ? plan["cacheRev"] : 0;
+            var oldStagePlan = _state["cacheStage"];
+            var sameStage = oldStagePlan != null && oldStagePlan["rev"] == planRev;
+            var stagePlan = ensureStage(planRev);
+            var planPid = plan["pid"];
+            var hadPlan = stagePlan["plans"].hasKey(planPid);
+            var oldPlanValue = hadPlan ? stagePlan["plans"][planPid] : null;
             var accepted = applyPlanToStage(plan);
-            if (accepted) { saveState(); logState("plan-staged"); }
+            if (accepted) {
+                if (!saveState()) {
+                    if (sameStage) {
+                        if (hadPlan) { stagePlan["plans"][planPid] = oldPlanValue; }
+                        else {
+                            stagePlan["plans"].remove(planPid);
+                            var cleaned = [];
+                            var ord = stagePlan["order"];
+                            for (var oi = 0; oi < ord.size(); oi++) {
+                                if (!same(ord[oi], planPid)) { cleaned.add(ord[oi]); }
+                            }
+                            stagePlan["order"] = cleaned;
+                        }
+                    } else {
+                        _state["cacheStage"] = oldStagePlan;
+                    }
+                    putUiNote("Storage full - retry");
+                    System.println("OH|storage|fail|plan");
+                    return false;
+                }
+                logState("plan-staged");
+            }
             return accepted;
         }
         if (same(t, "planChunk")) {
@@ -530,6 +628,7 @@ class OHController {
             var meta = chunk["plan"];
             var rev = meta.hasKey("cacheRev") ? meta["cacheRev"] : 0;
             if (rev <= _state["cache"]["rev"]) { logState("chunk-stale"); return false; }
+            var beforeChunk = _state["cacheStage"] == null ? null : cloneValue(_state["cacheStage"]);
             var stage = ensureStage(rev);
             var cid = chunk["cid"];
             if (!stage["chunks"].hasKey(cid)) { stage["chunks"][cid] = {}; }
@@ -538,6 +637,7 @@ class OHController {
                 byIndex[chunk["i"]] = chunk;
             }
             var total = chunk["n"];
+            var chunkSaved = true;
             if (byIndex.size() >= total) {
                 var ordered = [];
                 var complete = true;
@@ -550,24 +650,45 @@ class OHController {
                     if (merged != null) {
                         stage["chunks"].remove(cid);
                         applyPlanToStage(merged);
-                        saveState();
+                        if (!saveState()) {
+                            _state["cacheStage"] = beforeChunk;
+                            putUiNote("Storage full - retry");
+                            System.println("OH|storage|fail|plan-chunk");
+                            return false;
+                        }
                         logState("plan-chunk-merged");
                         return true;
                     }
+                    _state["cacheStage"] = beforeChunk;
+                    putUiNote("Plan chunk rejected");
                     logState("plan-chunk-merge-failed");
                     return false;
                 }
             }
-            saveState();
+            if (!saveState()) {
+                _state["cacheStage"] = beforeChunk;
+                putUiNote("Storage full - retry");
+                System.println("OH|storage|fail|plan-chunk");
+                return false;
+            }
             return true;
         }
         if (same(t, "exercises")) {
             var exMsg = OHProtocol.validateExercises(raw);
             if (exMsg == null) { logState("exercises-invalid"); return false; }
             if (exMsg["rev"] <= _state["cache"]["rev"]) { logState("exercises-stale"); return false; }
+            var oldStageEx = _state["cacheStage"];
+            var sameExStage = oldStageEx != null && oldStageEx["rev"] == exMsg["rev"];
+            var oldExercises = sameExStage ? oldStageEx["exercises"] : null;
             var exStage = ensureStage(exMsg["rev"]);
             exStage["exercises"] = exMsg["items"];
-            saveState();
+            if (!saveState()) {
+                if (sameExStage) { exStage["exercises"] = oldExercises; }
+                else { _state["cacheStage"] = oldStageEx; }
+                putUiNote("Storage full - retry");
+                System.println("OH|storage|fail|exercises");
+                return false;
+            }
             logState("exercises-staged");
             return true;
         }
@@ -590,8 +711,15 @@ class OHController {
                     today = "";
                 }
             }
+            var oldCacheEnd = _state["cache"];
+            var oldStageEnd = _state["cacheStage"];
+            var oldSelectedEnd = _state["selectedPid"];
+            var committedKey = "";
+            if (end.hasKey("key")) { committedKey = end["key"]; }
+            else if (stage2.hasKey("key")) { committedKey = stage2["key"]; }
             _state["cache"] = {
                 "rev" => end["rev"],
+                "key" => committedKey,
                 "plans" => stage2["plans"],
                 "order" => stage2["order"],
                 "today" => today,
@@ -601,7 +729,16 @@ class OHController {
             if (_state["selectedPid"].length() > 0 && !_state["cache"]["plans"].hasKey(_state["selectedPid"])) {
                 _state["selectedPid"] = choosePid();
             }
-            saveState();
+            // Cache reconciliation never touches an active/pending workout: the
+            // active plan/log remains its own snapshot until acked.
+            if (!saveState()) {
+                _state["cache"] = oldCacheEnd;
+                _state["cacheStage"] = oldStageEnd;
+                _state["selectedPid"] = oldSelectedEnd;
+                putUiNote("Storage full - retry");
+                System.println("OH|storage|fail|cache-commit");
+                return false;
+            }
             logState("cache-committed");
             return true;
         }
@@ -628,10 +765,12 @@ class OHController {
             var active = _state["active"];
             if (active == null || !same(active["wid"], timerMsg["wid"])) { logState("timer-wrong-workout"); return false; }
             if (timerMsg["rev"] <= active["timerRev"]) { logState("timer-stale"); return false; }
+            var beforeTimer = cloneValue(_state);
             active["timerRev"] = timerMsg["rev"];
             if (same(_state["phase"], "resting")) {
-                applyTimerAction(timerMsg["action"], timerMsg.hasKey("sec") ? timerMsg["sec"] : -1);
-                saveState();
+                var timerApplied = applyTimerAction(timerMsg["action"], timerMsg.hasKey("sec") ? timerMsg["sec"] : -1);
+                if (!timerApplied) { _state = beforeTimer; return false; }
+                if (!commitState(beforeTimer, "Storage full - retry", "timer")) { return false; }
                 sendProgress();
                 logState("phone-timer-" + timerMsg["action"]);
                 return true;
@@ -639,7 +778,7 @@ class OHController {
             if (same(_state["phase"], "paused") && same(active["pausedFrom"], "resting")) {
                 if (same(timerMsg["action"], "skip")) { active["pausedFrom"] = "active"; active["pausedRest"] = 0; }
                 else { adjustPausedRest(timerMsg["action"], timerMsg.hasKey("sec") ? timerMsg["sec"] : -1); }
-                saveState();
+                if (!commitState(beforeTimer, "Storage full - retry", "timer-paused")) { return false; }
                 logState("phone-timer-paused-" + timerMsg["action"]);
                 return true;
             }
@@ -654,9 +793,13 @@ class OHController {
             if (!same(active2["wid"], ack["wid"])) { logState("ack-mismatch"); return false; }
             if (active2["acked"] == true) { logState("ack-duplicate"); return true; }
             if (ack["rev"] < active2["finalRev"]) { logState("ack-stale-rev"); return false; }
+            var beforeAck = cloneValue(_state);
             active2["acked"] = true;
             active2["ackedAt"] = nowSeconds();
-            saveState();
+            if (!commitState(beforeAck, "Not synced - retry", "ack")) {
+                return false;
+            }
+            putUiNote("");
             OHFeedback.vibrateShort();
             logState("acked");
             return true;
@@ -671,8 +814,11 @@ class OHController {
         var hello = {
             "v" => OHProtocol.VERSION, "t" => "hello", "ts" => nowSeconds(),
             "app" => OHProtocol.APP_VERSION, "proto" => OHProtocol.VERSION, "unit" => unit,
-            "caps" => ["v2", "rir", "hr", "activity", "chunk"],
-            "state" => stateName, "cacheRev" => _state["cache"]["rev"]
+            "caps" => ["v2", "rir", "hr", "activity", "chunk", "doneChunk"],
+            "state" => stateName, "cacheRev" => _state["cache"]["rev"],
+            "cacheKey" => _state["cache"]["key"],
+            "configRev" => _state["config"]["rev"],
+            "configKey" => _state["config"]["ck"]
         };
         var active = _state["active"];
         if (active != null && (same(_state["phase"], "active") || same(_state["phase"], "resting")
@@ -681,6 +827,7 @@ class OHController {
             hello["wid"] = active["wid"];
             hello["pid"] = active["pid"];
             hello["rev"] = active["rev"];
+            hello["timerRev"] = active["timerRev"];
         } else if (active != null && same(_state["phase"], "finished")) {
             hello["state"] = "finished";
             hello["wid"] = active["wid"];
@@ -781,6 +928,7 @@ class OHController {
             putUiNote("Finish current workout first");
             return false;
         }
+        var beforeStart = cloneValue(_state);
         var myWid = (wid != null && wid.length() > 0) ? wid : nextWid();
         var log = copyPlanToLog(plan);
         var cursorEx = 0;
@@ -799,18 +947,26 @@ class OHController {
             "lastLoggedEx" => -1, "lastLoggedId" => "",
             "hrSum" => 0, "hrCount" => 0, "hrMin" => 0, "hrMax" => 0,
             "activity" => activity, "timerRev" => 0,
-            "doneSentAt" => 0, "nextSetId" => 1
+            "doneSentAt" => 0, "nextSetId" => 1, "lastSkip" => [],
+            "planHash" => plan.hasKey("ph") ? plan["ph"] : "",
+            "planRev" => plan.hasKey("rev") ? plan["rev"] : 1
         };
         _state["phase"] = "active";
         if (!chooseFirstPendingIn(0) && !chooseAnyPending()) {
             _state["active"]["cursorEx"] = 0;
             _state["active"]["cursorId"] = "";
         }
+        if (!commitState(beforeStart, "Storage full - retry", "start")) {
+            return false;
+        }
         _ui = emptyUi();
         if (activity["requested"]) {
             activity["started"] = _recorder.start(plan["title"]);
+            if (!saveState()) {
+                putUiNote("Workout started (activity status unsaved)");
+                System.println("OH|storage|fail|start-activity");
+            }
         }
-        saveState();
         logState("workout-started");
         sendProgress();
         return true;
@@ -849,15 +1005,13 @@ class OHController {
         }
         var active = _state["active"];
         var exIdx = active["cursorEx"];
+        var beforeLog = cloneValue(_state);
         set["done"] = true;
         set["skipped"] = false;
         active["lastLoggedEx"] = exIdx;
         active["lastLoggedId"] = set["i"];
         active["rev"] = active["rev"] + 1;
         putUiNote("");
-        if (active["activity"]["requested"] == true && active["activity"]["started"] == true) {
-            _recorder.addLap();
-        }
         var hasNext = chooseNextPendingAfter(exIdx, set["i"]);
         if (!hasNext) { active["cursorId"] = ""; }
         var restSec = active["log"][exIdx]["rest"];
@@ -870,16 +1024,22 @@ class OHController {
         } else {
             _state["phase"] = hasPendingAnywhere() ? "active" : "review";
         }
-        saveState();
+        if (!commitState(beforeLog, "Storage full - retry", "log-set")) {
+            return false;
+        }
+        if (_state["active"]["activity"]["requested"] == true && _state["active"]["activity"]["started"] == true) {
+            _recorder.addLap();
+        }
+        OHFeedback.vibrateShort();
         logState("set-logged");
-        System.println("OH|logged-set|id=" + set["i"] + "|ex=" + active["log"][exIdx]["n"]
+        System.println("OH|logged-set|id=" + set["i"] + "|ex=" + _state["active"]["log"][exIdx]["n"]
             + "|r=" + set["r"].toString() + "|w=" + (set["w"] == null ? "bw" : set["w"].toString())
             + "|unit=" + active["unit"]);
         sendProgress();
         return true;
     }
 
-    function skipRest() {
+    function restSkipState() {
         if (!same(_state["phase"], "resting")) { return false; }
         var active = _state["active"];
         active["restEndsAt"] = 0;
@@ -892,13 +1052,10 @@ class OHController {
             if (currentSet() == null) { chooseAnyPending(); }
             _state["phase"] = "active";
         }
-        saveState();
-        logState("rest-skipped");
-        sendProgress();
         return true;
     }
 
-    function adjustRest(direction, mult) {
+    function restAdjustState(direction, mult) {
         if (!same(_state["phase"], "resting")) { return false; }
         var active = _state["active"];
         var now = nowSeconds();
@@ -907,15 +1064,44 @@ class OHController {
         var delta = 15 * direction * mult;
         var next = remaining + delta;
         if (next > LONG_REST_CAP) { next = LONG_REST_CAP; }
-        if (next <= 0) {
-            return skipRest();
-        }
+        if (next <= 0) { return restSkipState(); }
         active["restEndsAt"] = now + next;
         active["restTotal"] = next > active["restTotal"] ? next : active["restTotal"];
         active["restWarned"] = next <= 10;
         active["restRev"] = active["restRev"] + 1;
+        return true;
+    }
+
+    function restSetState(sec) {
+        if (!same(_state["phase"], "resting") || sec < 0) { return false; }
+        var active = _state["active"];
+        var now = nowSeconds();
+        var next = sec.toNumber();
+        if (next > LONG_REST_CAP) { next = LONG_REST_CAP; }
+        if (next <= 0) { return restSkipState(); }
+        active["restEndsAt"] = now + next;
+        active["restTotal"] = next;
+        active["restWarned"] = next <= 10;
+        active["restRev"] = active["restRev"] + 1;
+        return true;
+    }
+
+    function skipRest() {
+        if (!same(_state["phase"], "resting")) { return false; }
+        var before = cloneValue(_state);
+        restSkipState();
+        if (!commitState(before, "Storage full - retry", "skip-rest")) { return false; }
+        logState("rest-skipped");
+        sendProgress();
+        return true;
+    }
+
+    function adjustRest(direction, mult) {
+        if (!same(_state["phase"], "resting")) { return false; }
+        var before = cloneValue(_state);
+        restAdjustState(direction, mult);
         putUiNote("");
-        saveState();
+        if (!commitState(before, "Storage full - retry", "adjust-rest")) { return false; }
         logState(direction > 0 ? "rest-extended" : "rest-shortened");
         sendProgress();
         return true;
@@ -923,24 +1109,10 @@ class OHController {
 
     function applyTimerAction(action, sec) {
         if (!same(_state["phase"], "resting")) { return false; }
-        if (same(action, "skip")) { return skipRest(); }
-        if (same(action, "extend")) { return adjustRest(1, 1); }
-        if (same(action, "shorten")) { return adjustRest(-1, 1); }
-        if (same(action, "set") && sec >= 0) {
-            var active = _state["active"];
-            var now = nowSeconds();
-            var next = sec.toNumber();
-            if (next > LONG_REST_CAP) { next = LONG_REST_CAP; }
-            if (next <= 0) { return skipRest(); }
-            active["restEndsAt"] = now + next;
-            active["restTotal"] = next;
-            active["restWarned"] = next <= 10;
-            active["restRev"] = active["restRev"] + 1;
-            saveState();
-            logState("rest-set");
-            sendProgress();
-            return true;
-        }
+        if (same(action, "skip")) { return restSkipState(); }
+        if (same(action, "extend")) { return restAdjustState(1, 1); }
+        if (same(action, "shorten")) { return restAdjustState(-1, 1); }
+        if (same(action, "set")) { return restSetState(sec); }
         return false;
     }
 
@@ -957,6 +1129,7 @@ class OHController {
 
     function pauseWorkout() {
         if (!same(_state["phase"], "active") && !same(_state["phase"], "resting")) { return false; }
+        var before = cloneValue(_state);
         var active = _state["active"];
         var now = nowSeconds();
         if (same(_state["phase"], "resting")) {
@@ -972,9 +1145,9 @@ class OHController {
         active["pausedAt"] = now;
         _state["phase"] = "paused";
         active["rev"] = active["rev"] + 1;
-        if (_recorder.isRecording()) { _recorder.pause(); }
+        if (!commitState(before, "Storage full - retry", "pause")) { return false; }
         _ui = emptyUi();
-        saveState();
+        if (_recorder.isRecording()) { _recorder.pause(); }
         logState("workout-paused");
         sendProgress();
         return true;
@@ -982,6 +1155,7 @@ class OHController {
 
     function resumeWorkout() {
         if (!same(_state["phase"], "paused")) { return false; }
+        var before = cloneValue(_state);
         var active = _state["active"];
         var now = nowSeconds();
         if (same(active["pausedFrom"], "resting") && active["pausedRest"] > 0) {
@@ -997,14 +1171,14 @@ class OHController {
         active["pausedFrom"] = "active";
         active["pausedRest"] = 0;
         active["rev"] = active["rev"] + 1;
+        if (!commitState(before, "Storage full - retry", "resume")) { return false; }
+        _ui = emptyUi();
         ensureRecorderForResume();
         if (_recorder.isRecording() == false && _state["config"]["activity"] == true && active["activity"]["started"] == true) {
             // On a restarted app the previous FIT session is gone; start a new
             // segment rather than leaving the remainder unrecorded.
             if (_recorder.start(active["title"])) { active["activity"]["started"] = true; }
         }
-        _ui = emptyUi();
-        saveState();
         logState("workout-resumed");
         sendProgress();
         return true;
@@ -1018,14 +1192,15 @@ class OHController {
             logState("review-blocked-empty");
             return false;
         }
+        var before = cloneValue(_state);
         var active = _state["active"];
         active["restEndsAt"] = 0;
         active["restTotal"] = 0;
         active["pausedRest"] = 0;
         active["rev"] = active["rev"] + 1;
         _state["phase"] = "review";
+        if (!commitState(before, "Storage full - retry", "review")) { return false; }
         _ui = emptyUi();
-        saveState();
         logState("review");
         sendProgress();
         return true;
@@ -1037,6 +1212,7 @@ class OHController {
             putUiNote("No pending sets");
             return false;
         }
+        var before = cloneValue(_state);
         var active = _state["active"];
         var prev = active["cursorEx"];
         var l = active["log"];
@@ -1048,9 +1224,9 @@ class OHController {
         active["restTotal"] = 0;
         active["rev"] = active["rev"] + 1;
         _state["phase"] = "active";
+        if (!commitState(before, "Storage full - retry", "resume-logging")) { return false; }
         _ui = emptyUi();
         ensureRecorderForResume();
-        saveState();
         logState("resume-logging");
         sendProgress();
         return true;
@@ -1063,6 +1239,7 @@ class OHController {
             logState("finish-blocked-empty");
             return false;
         }
+        var before = cloneValue(_state);
         var active = _state["active"];
         var t = nowSeconds();
         active["endedAt"] = t;
@@ -1074,15 +1251,19 @@ class OHController {
         active["acked"] = false;
         active["ackedAt"] = 0;
         _state["phase"] = "finished";
+        // Durable completion first: never save a FIT activity or send done if
+        // the watch cannot persist its own finished state.
+        if (!commitState(before, "Storage full - retry", "finish")) { return false; }
         _ui = emptyUi();
-        saveState();
         logState("workout-finished");
         var saved = false;
-        if (active["activity"]["requested"] == true) {
+        if (_state["active"]["activity"]["requested"] == true) {
             saved = _recorder.finish();
-            active["activity"]["saved"] = saved;
+            _state["active"]["activity"]["saved"] = saved;
+            if (!saveState()) {
+                System.println("OH|storage|fail|activity-status");
+            }
         }
-        saveState();
         sendDone();
         return true;
     }
@@ -1090,23 +1271,25 @@ class OHController {
     function discardWorkout() {
         var active = _state["active"];
         if (active == null) { return false; }
-        _recorder.discard();
+        var before = cloneValue(_state);
         _state["active"] = null;
         _state["phase"] = "home";
         _state["selectedPid"] = choosePid();
+        if (!commitState(before, "Storage full - retry", "discard")) { return false; }
         _ui = emptyUi();
-        saveState();
+        _recorder.discard();
         logState("workout-discarded");
         return true;
     }
 
     function newSessionWait() {
         if (!same(_state["phase"], "finished") || _state["active"] == null || _state["active"]["acked"] != true) { return false; }
+        var before = cloneValue(_state);
         _state["active"] = null;
         _state["phase"] = "home";
         _state["selectedPid"] = choosePid();
+        if (!commitState(before, "Storage full - retry", "new-session")) { return false; }
         _ui = emptyUi();
-        saveState();
         logState("new-session-home");
         return true;
     }
@@ -1169,6 +1352,8 @@ class OHController {
             phaseName = "review";
         }
         var cur = { "ex" => active["cursorEx"] + 1, "set" => currentSetIndex() + 1, "rest" => rest.toNumber(), "total" => total.toNumber(), "rrev" => rrev };
+        var curEx = currentExercise();
+        if (curEx != null) { cur["n"] = curEx["n"]; }
         var payload = {
             "v" => OHProtocol.VERSION, "t" => "progress", "wid" => active["wid"], "pid" => active["pid"],
             "rev" => active["rev"], "ts" => nowSeconds(), "unit" => active["unit"],
@@ -1200,6 +1385,12 @@ class OHController {
         };
         var hr = hrSummary();
         if (hr != null) { payload["hr"] = hr; }
+        if (active["planHash"] != null && active["planHash"].length() > 0) {
+            payload["ph"] = active["planHash"];
+        }
+        if (active["planRev"] != null && active["planRev"] >= 1) {
+            payload["pv"] = active["planRev"];
+        }
         return payload;
     }
 
@@ -1217,12 +1408,22 @@ class OHController {
         if (active == null || !same(_state["phase"], "finished") || active["acked"] == true) { return false; }
         var now = nowSeconds();
         if (active["doneSentAt"] > 0 && now - active["doneSentAt"] < 2) { return false; }
-        active["doneSentAt"] = now;
         var payload = finishedPayload();
+        var chunks = OHProtocol.buildDoneChunks(payload);
+        if (chunks == null || chunks.size() == 0) {
+            putUiNote("Completion too large - export backup");
+            System.println("OH|done-chunk-error|sets=" + completedCount().toString());
+            logState("done-chunk-error");
+            return false;
+        }
+        active["doneSentAt"] = now;
         System.println("OH|done-payload|wid=" + payload["wid"] + "|rev=" + payload["rev"].toString()
             + "|unit=" + payload["unit"] + "|sets=" + completedCount().toString()
-            + "|skipped=" + skippedCount().toString() + "|endedAt=" + payload["endedAt"].toString());
-        transmit(payload, "done");
+            + "|skipped=" + skippedCount().toString() + "|endedAt=" + payload["endedAt"].toString()
+            + "|chunks=" + chunks.size().toString());
+        for (var i = 0; i < chunks.size(); i++) {
+            transmit(chunks[i], "done-" + (i + 1).toString() + "/" + chunks.size().toString());
+        }
         logState("done-tx");
         return true;
     }
@@ -1314,6 +1515,7 @@ class OHController {
         var id = _ui["editId"];
         var set = findSet(exIdx, id);
         if (set == null) { cancelEdit(); return false; }
+        var before = cloneValue(_state);
         var fields = _ui["editFields"];
         var changed = false;
         for (var i = 0; i < fields.size(); i++) {
@@ -1333,12 +1535,18 @@ class OHController {
             }
         }
         var wasDone = set["done"] == true;
+        if (!changed) {
+            _ui["mode"] = "none";
+            _ui["editFields"] = [];
+            putUiNote("");
+            logState("edit-unchanged");
+            return false;
+        }
+        active["rev"] = active["rev"] + 1;
+        if (!commitState(before, "Storage full - retry", "edit")) { return false; }
         _ui["mode"] = "none";
         _ui["editFields"] = [];
         putUiNote("");
-        if (!changed) { logState("edit-unchanged"); return false; }
-        active["rev"] = active["rev"] + 1;
-        saveState();
         logState(wasDone ? "set-corrected" : "edit-saved");
         sendProgress();
         return true;
@@ -1423,13 +1631,14 @@ class OHController {
         var idx = _ui["rirIndex"];
         if (idx < 0 || idx >= RIR_VALUES.size()) { _ui["mode"] = "none"; return false; }
         var value = RIR_VALUES[idx];
+        var before = cloneValue(_state);
         set["rir"] = value;
         active["rev"] = active["rev"] + 1;
         var exIdx = _ui["rirTargetEx"];
         var id = _ui["rirTargetId"];
+        if (!commitState(before, "Storage full - retry", "rir")) { return false; }
         _ui["mode"] = "none";
         putUiNote("");
-        saveState();
         logState("set-rated");
         System.println("OH|rated-set|id=" + id + "|ex=" + active["log"][exIdx]["n"] + "|rir=" + (value == null ? "unrated" : value.toString()));
         sendProgress();
@@ -1457,10 +1666,18 @@ class OHController {
             if (next != base) { base = next; changed = true; } else { break; }
         }
         if (!changed) { return false; }
+        var oldW = set["w"];
+        var oldRev = _state["active"]["rev"];
         set["w"] = base;
-        _state["active"]["rev"] = _state["active"]["rev"] + 1;
+        _state["active"]["rev"] = oldRev + 1;
+        if (!saveState()) {
+            set["w"] = oldW;
+            _state["active"]["rev"] = oldRev;
+            putUiNote("Storage full - weight not saved");
+            System.println("OH|storage|fail|weight");
+            return false;
+        }
         putUiNote("");
-        saveState();
         logState(delta >= 0 ? "weight-up" : "weight-down");
         sendProgress();
         return true;
@@ -1475,6 +1692,15 @@ class OHController {
         if (exIdx < 0 || exIdx >= l.size()) { exIdx = 0; }
         var ex = l[exIdx];
         var sets = ex["sets"];
+        if (totalSetCount() >= OHProtocol.MAX_RESULT_SETS) {
+            putUiNote("Workout set limit reached");
+            return false;
+        }
+        if (sets.size() >= OHProtocol.MAX_SETS_PER_EXERCISE) {
+            putUiNote("Exercise set limit reached");
+            return false;
+        }
+        var before = cloneValue(_state);
         var base = currentSet();
         if (base == null && sets.size() > 0) { base = sets[sets.size() - 1]; }
         var idNum = active["nextSetId"] + 1;
@@ -1504,8 +1730,8 @@ class OHController {
         active["cursorEx"] = exIdx;
         active["cursorId"] = newSet["i"];
         active["rev"] = active["rev"] + 1;
+        if (!commitState(before, "Storage full - retry", "add-set")) { return false; }
         putUiNote("");
-        saveState();
         logState("set-added");
         sendProgress();
         return true;
@@ -1515,16 +1741,18 @@ class OHController {
         if (!same(_state["phase"], "active")) { return false; }
         var set = currentSet();
         if (set == null || set["done"] == true || set["skipped"] == true) { return false; }
+        var before = cloneValue(_state);
         var active = _state["active"];
         var exIdx = active["cursorEx"];
         set["skipped"] = true;
+        active["lastSkip"] = [{ "ex" => exIdx, "id" => set["i"] }];
         active["rev"] = active["rev"] + 1;
         putUiNote("");
         if (!chooseNextPendingAfter(exIdx, set["i"])) {
             active["cursorId"] = "";
             _state["phase"] = completedCount() > 0 ? "review" : "active";
         }
-        saveState();
+        if (!commitState(before, "Storage full - retry", "skip-set")) { return false; }
         logState("set-skipped");
         sendProgress();
         return true;
@@ -1539,16 +1767,25 @@ class OHController {
         var sets = l[exIdx]["sets"];
         var changed = false;
         for (var i = 0; i < sets.size(); i++) {
-            if (isPendingSet(sets[i])) { sets[i]["skipped"] = true; changed = true; }
+            if (isPendingSet(sets[i])) { changed = true; break; }
         }
         if (!changed) { putUiNote("Nothing pending"); return false; }
+        var before = cloneValue(_state);
+        var skippedIds = [];
+        for (var k = 0; k < sets.size(); k++) {
+            if (isPendingSet(sets[k])) {
+                sets[k]["skipped"] = true;
+                skippedIds.add({ "ex" => exIdx, "id" => sets[k]["i"] });
+            }
+        }
+        active["lastSkip"] = skippedIds;
         active["rev"] = active["rev"] + 1;
         putUiNote("");
         if (!chooseNextPendingAfter(exIdx, "")) {
             active["cursorId"] = "";
             _state["phase"] = completedCount() > 0 ? "review" : "active";
         }
-        saveState();
+        if (!commitState(before, "Storage full - retry", "skip-exercise")) { return false; }
         logState("exercise-skipped");
         sendProgress();
         return true;
@@ -1560,13 +1797,14 @@ class OHController {
         var l = active["log"];
         var count = l.size();
         if (count <= 1) { return false; }
+        var before = cloneValue(_state);
         var start = active["cursorEx"];
         for (var step = 1; step <= count; step++) {
             var candidate = (start + step * direction + count * 10) % count;
             if (chooseFirstPendingIn(candidate)) {
                 active["rev"] = active["rev"] + 1;
+                if (!commitState(before, "Storage full - retry", "move-exercise")) { return false; }
                 putUiNote("");
-                saveState();
                 logState("exercise-moved");
                 sendProgress();
                 return true;
@@ -1576,19 +1814,134 @@ class OHController {
         return false;
     }
 
-    function cycleSetType() {
+    function setTypeOptions() {
+        return [
+            { "label" => "Normal", "wire" => "", "hint" => "Standard working set" },
+            { "label" => "Warm-up", "wire" => "W", "hint" => "Excluded from history volume" },
+            { "label" => "Drop set", "wire" => "D", "hint" => "Reduced-load follow-on set" },
+            { "label" => "Failure", "wire" => "F", "hint" => "Taken to technical failure" }
+        ];
+    }
+
+    function openSetTypePicker() {
         if (!same(_state["phase"], "active")) { return false; }
         var set = currentSet();
-        if (set == null || set["done"] == true || set["skipped"] == true) { putUiNote("No pending set"); return false; }
-        var type = set["type"] == null ? "" : set["type"];
-        if (same(type, "")) { set["type"] = "W"; }
-        else if (same(type, "W")) { set["type"] = "D"; }
-        else if (same(type, "D")) { set["type"] = "F"; }
-        else { set["type"] = ""; }
-        _state["active"]["rev"] = _state["active"]["rev"] + 1;
+        if (set == null || set["done"] == true || set["skipped"] == true) {
+            putUiNote("No pending set");
+            return false;
+        }
+        var options = setTypeOptions();
+        var current = set["type"] == null ? "" : set["type"];
+        var index = 0;
+        for (var i = 0; i < options.size(); i++) {
+            if (same(options[i]["wire"], current)) { index = i; }
+        }
+        _ui["setTypeIndex"] = index;
+        _ui["mode"] = "settype";
         putUiNote("");
-        saveState();
+        logState("set-type-open");
+        return true;
+    }
+
+    function commitSetType() {
+        if (!same(_state["phase"], "active")) { return false; }
+        var set = currentSet();
+        if (set == null || set["done"] == true || set["skipped"] == true) { _ui["mode"] = "none"; return false; }
+        var options = setTypeOptions();
+        var idx = _ui["setTypeIndex"];
+        if (idx < 0 || idx >= options.size()) { _ui["mode"] = "none"; return false; }
+        var before = cloneValue(_state);
+        set["type"] = options[idx]["wire"];
+        _state["active"]["rev"] = _state["active"]["rev"] + 1;
+        if (!commitState(before, "Storage full - retry", "set-type")) { return false; }
+        _ui["mode"] = "none";
+        putUiNote("");
         logState("set-type-changed");
+        sendProgress();
+        return true;
+    }
+
+    function undoLastLoggedSet() {
+        if (!same(_state["phase"], "active") && !same(_state["phase"], "resting")
+            && !same(_state["phase"], "review")) { return false; }
+        var active = _state["active"];
+        var set = findLastLoggedSet();
+        if (set == null) { putUiNote("No logged set to undo"); return false; }
+        var exIdx = active["lastLoggedEx"];
+        var id = active["lastLoggedId"];
+        var before = cloneValue(_state);
+        set["done"] = false;
+        set["skipped"] = false;
+        set["rir"] = null;
+        set["fail"] = false;
+        active["lastLoggedEx"] = -1;
+        active["lastLoggedId"] = "";
+        active["cursorEx"] = exIdx;
+        active["cursorId"] = id;
+        active["restEndsAt"] = 0;
+        active["restTotal"] = 0;
+        active["restWarned"] = false;
+        if (same(_state["phase"], "resting")) {
+            active["restRev"] = active["restRev"] + 1;
+        }
+        _state["phase"] = "active";
+        active["rev"] = active["rev"] + 1;
+        if (!commitState(before, "Storage full - retry", "undo-set")) { return false; }
+        putUiNote("Last set undone");
+        logState("set-undone");
+        sendProgress();
+        return true;
+    }
+
+    function restoreSkippedSets() {
+        var active = _state["active"];
+        if (active == null) { return false; }
+        var l = active["log"];
+        if (!(l instanceof Array)) { return false; }
+        var targets = [];
+        var lastSkip = active["lastSkip"];
+        if (lastSkip instanceof Array) {
+            for (var i = 0; i < lastSkip.size(); i++) {
+                var entry = lastSkip[i];
+                var s = findSet(entry["ex"], entry["id"]);
+                if (s != null && s["skipped"] == true) { targets.add(entry); }
+            }
+        }
+        if (targets.size() == 0) {
+            for (var e = l.size() - 1; e >= 0 && targets.size() == 0; e--) {
+                var sets = l[e]["sets"];
+                for (var j = sets.size() - 1; j >= 0; j--) {
+                    if (sets[j]["skipped"] == true) {
+                        targets.add({ "ex" => e, "id" => sets[j]["i"] });
+                        break;
+                    }
+                }
+            }
+        }
+        if (targets.size() == 0) { putUiNote("No skipped set to restore"); return false; }
+        var before = cloneValue(_state);
+        for (var t = 0; t < targets.size(); t++) {
+            var target = findSet(targets[t]["ex"], targets[t]["id"]);
+            if (target != null && target["skipped"] == true) {
+                target["skipped"] = false;
+                target["done"] = false;
+            }
+        }
+        var first = targets[0];
+        active["cursorEx"] = first["ex"];
+        active["cursorId"] = first["id"];
+        active["lastSkip"] = [];
+        active["restEndsAt"] = 0;
+        active["restTotal"] = 0;
+        active["restWarned"] = false;
+        if (!same(_state["phase"], "active")) {
+            if (same(_state["phase"], "resting")) { active["restRev"] = active["restRev"] + 1; }
+            _state["phase"] = "active";
+        }
+        active["rev"] = active["rev"] + 1;
+        if (!commitState(before, "Storage full - retry", "restore-skip")) { return false; }
+        putUiNote("Skipped set restored");
+        logState("skip-restored");
         sendProgress();
         return true;
     }
@@ -1602,10 +1955,11 @@ class OHController {
             set = currentSet();
         }
         if (set == null || set["done"] != true) { putUiNote("Log a set first"); return false; }
+        var before = cloneValue(_state);
         set["fail"] = set["fail"] != true;
         _state["active"]["rev"] = _state["active"]["rev"] + 1;
+        if (!commitState(before, "Storage full - retry", "failure")) { return false; }
         putUiNote("");
-        saveState();
         logState("failure-toggled");
         sendProgress();
         return true;
@@ -1683,15 +2037,25 @@ class OHController {
         var name = item["n"];
         for (var i = 0; i < l.size(); i++) {
             if (same(l[i]["k"], name)) {
+                var beforeExisting = cloneValue(_state);
                 if (chooseFirstPendingIn(i)) {
                     active["rev"] = active["rev"] + 1;
-                    saveState();
+                    if (!commitState(beforeExisting, "Storage full - retry", "exercise-existing")) { return; }
                     logState("exercise-existing");
                     sendProgress();
                 } else { putUiNote("Exercise already done"); }
                 return;
+            }
         }
+        if (l.size() >= OHProtocol.MAX_RESULT_EXERCISES) {
+            putUiNote("Exercise limit reached");
+            return;
         }
+        if (totalSetCount() + 3 > OHProtocol.MAX_RESULT_SETS) {
+            putUiNote("Workout set limit reached");
+            return;
+        }
+        var beforeAddEx = cloneValue(_state);
         var mode = item.hasKey("m") ? item["m"] : "reps";
         var ld = item.hasKey("ld") ? item["ld"] : "weighted";
         var basis = item.hasKey("b") ? item["b"] : "";
@@ -1719,8 +2083,8 @@ class OHController {
         active["cursorEx"] = l.size() - 1;
         active["cursorId"] = firstSetId;
         active["rev"] = active["rev"] + 1;
+        if (!commitState(beforeAddEx, "Storage full - retry", "add-exercise")) { return; }
         putUiNote("");
-        saveState();
         logState("exercise-added");
         sendProgress();
     }
@@ -1739,6 +2103,13 @@ class OHController {
             }
         }
         var name = item["n"];
+        for (var d = 0; d < l.size(); d++) {
+            if (d != exIdx && same(l[d]["k"], name)) {
+                putUiNote("Exercise already in workout");
+                return;
+            }
+        }
+        var beforeSub = cloneValue(_state);
         var firstSubId = "";
         if (sets.size() > 0) { firstSubId = sets[0]["i"]; }
         ex["k"] = name;
@@ -1759,8 +2130,8 @@ class OHController {
         }
         active["cursorId"] = firstSubId;
         active["rev"] = active["rev"] + 1;
+        if (!commitState(beforeSub, "Storage full - retry", "substitute")) { return; }
         putUiNote("");
-        saveState();
         logState("exercise-substituted");
         sendProgress();
     }
@@ -1786,27 +2157,26 @@ class OHController {
             putUiNote("No pending sets in " + l[idx]["n"]);
             return;
         }
+        var before = cloneValue(_state);
         _ui["mode"] = "none";
         if (same(_state["phase"], "resting")) {
-            // Leave the rest running; jump to the chosen exercise for inspection
-            // or correction without losing the countdown.
-            _state["phase"] = "active";
-            active["restEndsAt"] = 0;
-            active["restTotal"] = 0;
-            active["restWarned"] = false;
-            saveState();
-            logState("rest-left-for-exercise");
+            // Keep the rest deadline running; the chosen exercise becomes the
+            // next active target when rest ends (or when SELECT skips rest).
+            if (!commitState(before, "Storage full - retry", "overview-jump")) { return; }
+            logState("overview-target-while-resting");
             sendProgress();
         } else if (same(_state["phase"], "paused") || same(_state["phase"], "review")) {
             _state["phase"] = "active";
             active["pausedRest"] = 0;
+            if (!commitState(before, "Storage full - retry", "overview-resume")) { return; }
             ensureRecorderForResume();
-            saveState();
-            logState("resumed-from-" + "overview");
+            logState("resumed-from-overview");
             sendProgress();
         } else {
-            saveState();
+            active["rev"] = active["rev"] + 1;
+            if (!commitState(before, "Storage full - retry", "overview-jump")) { return; }
             logState("exercise-jumped");
+            sendProgress();
         }
     }
 
@@ -1826,27 +2196,31 @@ class OHController {
                 if (same(ld, "weighted") || set["w"] != null) { items.add({ "id" => "edit_weight", "label" => "Edit weight" }); }
             }
             if (findLastLoggedSet() != null) { items.add({ "id" => "rate_last", "label" => "Rate last set (RIR)" }); }
-            items.add({ "id" => "overview", "label" => "Exercise overview" });
-            items.add({ "id" => "set_type", "label" => "Cycle set type" });
-            items.add({ "id" => "failure", "label" => "Last set failure" });
-            items.add({ "id" => "prev_ex", "label" => "Previous exercise" });
+            if (findLastLoggedSet() != null) { items.add({ "id" => "undo_set", "label" => "Undo last set" }); }
             items.add({ "id" => "next_ex", "label" => "Next exercise" });
+            items.add({ "id" => "overview", "label" => "Exercise overview" });
             items.add({ "id" => "add_set", "label" => "Add set" });
+            items.add({ "id" => "pause", "label" => "Pause workout" });
+            items.add({ "id" => "review", "label" => "Finish & review" });
+            items.add({ "id" => "set_type", "label" => "Set type" });
+            if (skippedCount() > 0) { items.add({ "id" => "restore_skip", "label" => "Restore skipped set" }); }
             items.add({ "id" => "skip_set", "label" => "Skip set" });
             items.add({ "id" => "add_exercise", "label" => "Add exercise" });
             items.add({ "id" => "replace_exercise", "label" => "Substitute exercise" });
             items.add({ "id" => "skip_exercise", "label" => "Skip exercise" });
-            items.add({ "id" => "pause", "label" => "Pause workout" });
-            items.add({ "id" => "review", "label" => "Finish & review" });
+            items.add({ "id" => "prev_ex", "label" => "Previous exercise" });
+            items.add({ "id" => "failure", "label" => "Last set failure" });
             items.add({ "id" => "discard", "label" => "Discard workout" });
             items.add({ "id" => "exit", "label" => "Exit to watch" });
         } else if (same(phaseNow, "resting")) {
             if (findLastLoggedSet() != null) { items.add({ "id" => "rate_last", "label" => "Rate set (RIR)" }); }
             items.add({ "id" => "rest_extend", "label" => "Rest +15s" });
             items.add({ "id" => "rest_shorten", "label" => "Rest -15s" });
-            items.add({ "id" => "overview", "label" => "Exercise overview" });
+            if (findLastLoggedSet() != null) { items.add({ "id" => "undo_set", "label" => "Undo last set" }); }
             items.add({ "id" => "correct", "label" => "Correct logged set" });
             items.add({ "id" => "add_set", "label" => "Add set (next)" });
+            items.add({ "id" => "overview", "label" => "Exercise overview" });
+            if (skippedCount() > 0) { items.add({ "id" => "restore_skip", "label" => "Restore skipped set" }); }
             items.add({ "id" => "pause", "label" => "Pause workout" });
             items.add({ "id" => "review", "label" => "Finish & review" });
             items.add({ "id" => "discard", "label" => "Discard workout" });
@@ -1859,10 +2233,12 @@ class OHController {
             items.add({ "id" => "exit", "label" => "Exit to watch" });
         } else if (same(phaseNow, "review")) {
             if (hasPendingAnywhere()) { items.add({ "id" => "resume", "label" => "Back to workout" }); }
+            items.add({ "id" => "finish", "label" => "Finish & save" });
             items.add({ "id" => "overview", "label" => "Exercise overview" });
             items.add({ "id" => "correct", "label" => "Correct logged set" });
+            if (findLastLoggedSet() != null) { items.add({ "id" => "undo_set", "label" => "Undo last set" }); }
+            if (skippedCount() > 0) { items.add({ "id" => "restore_skip", "label" => "Restore skipped set" }); }
             items.add({ "id" => "resume_log", "label" => "Resume logging" });
-            items.add({ "id" => "finish", "label" => "Finish & save" });
             items.add({ "id" => "discard", "label" => "Discard workout" });
             items.add({ "id" => "exit", "label" => "Exit to watch" });
         } else if (same(phaseNow, "finished")) {
@@ -1872,19 +2248,55 @@ class OHController {
         } else if (same(phaseNow, "ready")) {
             items.add({ "id" => "start", "label" => "Start workout" });
             items.add({ "id" => "home", "label" => "Back to plans" });
+            items.add({ "id" => "settings", "label" => "Watch settings" });
             items.add({ "id" => "exit", "label" => "Exit to watch" });
         } else if (same(phaseNow, "home")) {
             items.add({ "id" => "unplanned", "label" => "Start unplanned" });
             items.add({ "id" => "hello", "label" => "Sync with phone" });
+            items.add({ "id" => "settings", "label" => "Watch settings" });
             items.add({ "id" => "exit", "label" => "Exit to watch" });
         } else if (same(phaseNow, "welcome")) {
             items.add({ "id" => "welcome_ok", "label" => "Get started" });
+            items.add({ "id" => "settings", "label" => "Watch settings" });
             items.add({ "id" => "exit", "label" => "Exit to watch" });
         }
         return items;
     }
 
     function menuItems() { return activeMenuItems(); }
+
+    function settingsItems() {
+        var cfg = _state["config"];
+        return [
+            { "id" => "sync", "label" => "Phone sync", "value" => _state["lastPhoneAt"] > 0 ? "Linked" : "Offline" },
+            { "id" => "unit", "label" => "Weight unit", "value" => same(cfg["unit"], "lb") ? "lb" : "kg" },
+            { "id" => "restVib", "label" => "Rest vibration", "value" => cfg["restVib"] == true ? "On" : "Off" },
+            { "id" => "restWarn", "label" => "Rest warning", "value" => cfg["restWarn"] == true ? "On" : "Off" },
+            { "id" => "hr", "label" => "Show heart rate", "value" => cfg["hr"] == true ? "On" : "Off" },
+            { "id" => "activity", "label" => "Record activity", "value" => cfg["activity"] == true ? "On" : "Off" }
+        ];
+    }
+
+    function openSettings() {
+        _ui["mode"] = "settings";
+        _ui["settingsIndex"] = 0;
+        putUiNote("");
+        logState("settings-open");
+    }
+
+    function selectSettingsItem() {
+        var items = settingsItems();
+        var idx = _ui["settingsIndex"];
+        if (idx < 0 || idx >= items.size()) { return; }
+        var item = items[idx];
+        if (same(item["id"], "sync")) {
+            sendHello();
+            if (same(_state["phase"], "finished") && _state["active"] != null && _state["active"]["acked"] != true) { sendDone(); }
+            putUiNote("Sync requested");
+        } else {
+            putUiNote("Change in OpenHybrid app");
+        }
+    }
 
     function openMenu() {
         _ui["mode"] = "menu";
@@ -1919,13 +2331,15 @@ class OHController {
         if (same(id, "rate_last")) { openRirPicker(); return; }
         if (same(id, "overview")) { openOverview(); return; }
         if (same(id, "correct")) { openLoggedList(); return; }
-        if (same(id, "set_type")) { cycleSetType(); return; }
+        if (same(id, "set_type")) { openSetTypePicker(); return; }
+        if (same(id, "undo_set")) { undoLastLoggedSet(); return; }
+        if (same(id, "restore_skip")) { restoreSkippedSets(); return; }
         if (same(id, "failure")) { toggleFailure(); return; }
         if (same(id, "prev_ex")) { moveExercise(-1); return; }
         if (same(id, "next_ex")) { moveExercise(1); return; }
         if (same(id, "add_set")) {
             if (same(_state["phase"], "resting")) {
-                skipRest();
+                if (!skipRest()) { return; }
             }
             addSet();
             return;
@@ -1942,19 +2356,40 @@ class OHController {
         if (same(id, "retry")) { sendDone(); return; }
         if (same(id, "new_session")) { newSessionWait(); return; }
         if (same(id, "start")) { startWorkoutFromPlan(cachePlan(choosePid()), null); return; }
-        if (same(id, "home")) { _state["phase"] = "home"; _state["selectedPid"] = choosePid(); saveState(); return; }
+        if (same(id, "home")) {
+            var beforeHome = cloneValue(_state);
+            _state["phase"] = "home"; _state["selectedPid"] = choosePid();
+            if (!commitState(beforeHome, "Storage full - retry", "menu-home")) { return; }
+            return;
+        }
         if (same(id, "unplanned")) { openPicker("unplanned"); return; }
         if (same(id, "hello")) { sendHello(); putUiNote("Sync requested"); return; }
+        if (same(id, "settings")) { openSettings(); return; }
         if (same(id, "rest_extend")) { adjustRest(1, 1); return; }
         if (same(id, "rest_shorten")) { adjustRest(-1, 1); return; }
-        if (same(id, "welcome_ok")) { _state["seenGuide"] = true; _state["phase"] = "home"; saveState(); return; }
+        if (same(id, "welcome_ok")) {
+            var beforeWelcome = cloneValue(_state);
+            _state["seenGuide"] = true; _state["phase"] = "home";
+            if (!commitState(beforeWelcome, "Storage full - retry", "welcome-ok")) { return; }
+            return;
+        }
     }
 
     function handleUp(mult) {
         var mode = _ui["mode"];
         if (same(mode, "menu")) {
-            if (_ui["menuIndex"] > 0) { _ui["menuIndex"] = _ui["menuIndex"] - 1; }
+            var stepUp = mult == null || mult < 1 ? 1 : mult;
+            _ui["menuIndex"] = _ui["menuIndex"] - stepUp;
+            if (_ui["menuIndex"] < 0) { _ui["menuIndex"] = 0; }
             if (_ui["menuIndex"] < _ui["menuScroll"]) { _ui["menuScroll"] = _ui["menuIndex"]; }
+            return;
+        }
+        if (same(mode, "settype")) {
+            if (_ui["setTypeIndex"] > 0) { _ui["setTypeIndex"] = _ui["setTypeIndex"] - 1; }
+            return;
+        }
+        if (same(mode, "settings")) {
+            if (_ui["settingsIndex"] > 0) { _ui["settingsIndex"] = _ui["settingsIndex"] - 1; }
             return;
         }
         if (same(mode, "edit")) { adjustEditValue(1, mult); return; }
@@ -1993,8 +2428,18 @@ class OHController {
         var mode = _ui["mode"];
         if (same(mode, "menu")) {
             var items = activeMenuItems();
-            if (_ui["menuIndex"] < items.size() - 1) { _ui["menuIndex"] = _ui["menuIndex"] + 1; }
+            var stepDown = mult == null || mult < 1 ? 1 : mult;
+            _ui["menuIndex"] = _ui["menuIndex"] + stepDown;
+            if (_ui["menuIndex"] > items.size() - 1) { _ui["menuIndex"] = items.size() - 1; }
             if (_ui["menuIndex"] >= _ui["menuScroll"] + 5) { _ui["menuScroll"] = _ui["menuIndex"] - 4; }
+            return;
+        }
+        if (same(mode, "settype")) {
+            if (_ui["setTypeIndex"] < setTypeOptions().size() - 1) { _ui["setTypeIndex"] = _ui["setTypeIndex"] + 1; }
+            return;
+        }
+        if (same(mode, "settings")) {
+            if (_ui["settingsIndex"] < settingsItems().size() - 1) { _ui["settingsIndex"] = _ui["settingsIndex"] + 1; }
             return;
         }
         if (same(mode, "edit")) { adjustEditValue(-1, mult); return; }
@@ -2053,11 +2498,12 @@ class OHController {
         var order = _state["cache"]["order"];
         var idx = _ui["menuIndex"];
         if (idx >= 0 && idx < order.size()) {
+            var beforeOpen = cloneValue(_state);
             _state["selectedPid"] = order[idx];
             _state["phase"] = "ready";
             _ui["menuIndex"] = 0;
+            if (!commitState(beforeOpen, "Storage full - retry", "plan-select")) { return; }
             putUiNote("");
-            saveState();
             logState("plan-selected");
             return;
         }
@@ -2091,16 +2537,19 @@ class OHController {
             return;
         }
         if (same(mode, "rir")) { commitRir(); return; }
+        if (same(mode, "settype")) { commitSetType(); return; }
+        if (same(mode, "settings")) { selectSettingsItem(); return; }
         if (same(mode, "picker")) { pickerChoose(); return; }
         if (same(mode, "overview")) { overviewJump(); return; }
         if (same(mode, "confirm_discard")) { discardWorkout(); return; }
         var phaseNow = _state["phase"];
         if (same(phaseNow, "welcome")) {
+            var beforeWelcome = cloneValue(_state);
             _state["seenGuide"] = true;
             _state["phase"] = "home";
             _state["selectedPid"] = choosePid();
             _ui["menuIndex"] = 0;
-            saveState();
+            if (!commitState(beforeWelcome, "Storage full - retry", "welcome")) { return; }
             logState("welcome-dismissed");
             return;
         }
@@ -2137,6 +2586,8 @@ class OHController {
             if (same(mode, "logged")) { closeOverlay(); return true; }
             if (same(mode, "menu")) { closeOverlay(); return true; }
             if (same(mode, "rir")) { _ui["mode"] = "none"; putUiNote(""); return true; }
+            if (same(mode, "settype")) { _ui["mode"] = "none"; putUiNote(""); return true; }
+            if (same(mode, "settings")) { _ui["mode"] = "none"; putUiNote(""); return true; }
             if (same(mode, "picker")) { _ui["mode"] = "none"; putUiNote(""); return true; }
             if (same(mode, "overview")) { _ui["mode"] = "none"; putUiNote(""); return true; }
             if (same(mode, "confirm_discard")) { _ui["mode"] = "none"; putUiNote("Workout kept"); return true; }
@@ -2144,11 +2595,11 @@ class OHController {
         }
         var phaseNow = _state["phase"];
         if (same(phaseNow, "ready")) {
+            var beforeReady = cloneValue(_state);
             _state["phase"] = "home";
             _state["selectedPid"] = choosePid();
             _ui["menuIndex"] = 0;
-            putUiNote("");
-            saveState();
+            if (commitState(beforeReady, "Storage full - retry", "ready-back")) { putUiNote(""); }
             return true;
         }
         if (same(phaseNow, "review")) {
@@ -2205,13 +2656,15 @@ class OHController {
             var active = _state["active"];
             var now = nowSeconds();
             if (active["restEndsAt"] <= now) {
+                var beforeExpire = cloneValue(_state);
                 active["restEndsAt"] = 0;
                 active["restTotal"] = 0;
                 active["restRev"] = active["restRev"] + 1;
                 _state["phase"] = hasPendingAnywhere() ? "active" : "review";
                 if (same(_state["phase"], "active") && currentSet() == null) { chooseAnyPending(); }
-                saveState();
-                logState("resume-rest-expired");
+                if (commitState(beforeExpire, "Storage full - retry", "resume-rest")) {
+                    logState("resume-rest-expired");
+                }
             } else {
                 ensureRecorderForResume();
                 logState("resume-resting");
@@ -2243,6 +2696,7 @@ class OHController {
                 OHFeedback.vibrateWarning();
             }
             if (remaining <= 0) {
+                var beforeEnd = cloneValue(_state);
                 active["restEndsAt"] = 0;
                 active["restTotal"] = 0;
                 active["restWarned"] = false;
@@ -2253,10 +2707,11 @@ class OHController {
                 } else {
                     _state["phase"] = "review";
                 }
-                if (_state["config"]["restVib"] == true) { OHFeedback.vibrateRestDone(); }
-                saveState();
-                logState("rest-ended");
-                sendProgress();
+                if (commitState(beforeEnd, "Storage full - retry", "rest-end")) {
+                    if (_state["config"]["restVib"] == true) { OHFeedback.vibrateRestDone(); }
+                    logState("rest-ended");
+                    sendProgress();
+                }
             }
         }
         if (same(_state["phase"], "finished") && active["acked"] != true

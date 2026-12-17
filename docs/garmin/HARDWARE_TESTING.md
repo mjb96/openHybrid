@@ -14,10 +14,14 @@ agent or commit them to the repository.
 
 The hardware test package is produced locally from the reviewed commit:
 
-- `OpenHybrid-0.0.0-main.1555-debug.apk` — Android debug build (`assembleDebug`,
-  `VERSION_CODE=1555`, build-only `VERSION_NAME=0.0.0-main.1555`) with the
+- `OpenHybrid-0.0.0-main.1555-hardwaretest-debug.apk` — Android hardware-test
+  debug build (`assembleDebug` with `OPENHYBRID_HARDWARE_TEST=1`,
+  `VERSION_CODE=1555`, `VERSION_NAME=0.0.0-main.1555-hardwaretest`) with the
   bundled production web assets (public version 0.15.0), `HybridGarminBridge`,
-  and official Garmin Connect IQ Companion App SDK 2.4.0. Debug-signed for
+  and official Garmin Connect IQ Companion App SDK 2.4.0. It uses the separate
+  application id **`com.mjb96.openhybrid.hardwaretest`** (`.hardwaretest`
+  suffix), so it installs **beside** a production OpenHybrid app and never
+  shares or clears the production app's local data. Debug-signed for
   sideloading only; not a production release and not recorded as a distributed
   APK in `docs/RELEASES.md`.
 - `OpenHybrid-0.15.0-fr255m.prg` — Connect IQ watch app built for `fr255m`
@@ -40,18 +44,31 @@ signing key).
    Connect; Bluetooth paired with the phone; battery above 50% or charging.
 3. **Install the watch app:**
    - Connect the watch by USB. It mounts as `GARMIN`.
+   - **Protect existing watch data first:** if an earlier OpenHybrid/OH
+     Strength build is already installed, open it and make sure any pending
+     workout has synced/acked to the phone and any active workout is finished or
+     discarded deliberately. The watch app has no export feature; replacing
+     the `.prg` can replace the app build, so do not overwrite it while it
+     holds the only copy of a workout. Do **not** factory-reset the watch or
+     wipe GARMIN storage.
    - Copy `OpenHybrid-0.15.0-fr255m.prg` to `GARMIN/APPS/OpenHybridV2.prg`.
    - Eject/unmount safely. On the watch open the app list and launch **OH
      Strength** once. It should show the welcome/guide screen with no crash.
    - (Alternative for developers: `monkeydo OpenHybridV2.prg fr255m` over the
      tethered connection, or an approved Connect IQ developer build.)
-4. **Install the Android app:**
+4. **Install the Android hardware-test app safely (protects existing data):**
    ```sh
-   adb install -r OpenHybrid-0.0.0-main.1555-debug.apk
+   # Optional extra safety: export a backup from your production OpenHybrid app first.
+   adb install -r OpenHybrid-0.0.0-main.1555-hardwaretest-debug.apk
    ```
-   Complete onboarding (including explicit **Sex** selection) or import a test
-   OpenHybrid export. Do **not** replace personal data unexpectedly — use a
-   test profile/device or confirm your own backup first.
+   This installs/updates `com.mjb96.openhybrid.hardwaretest` beside production
+   `com.mjb96.openhybrid`. **Never** run `adb uninstall com.mjb96.openhybrid`,
+   `adb shell pm clear com.mjb96.openhybrid`, or clear production OpenHybrid
+   storage during testing. The hardware-test app has its own local data; open
+   **openHybrid** (the new test install) and complete onboarding (including
+   explicit **Sex** selection) or import a test OpenHybrid export. Do not import
+   real personal health data into the test app unless you have a current backup
+   and accept that it is a debug-signed test build.
 5. **Enable Garmin sync in OpenHybrid:**
    - Open **Settings → Notifications & integrations → Watches**.
    - Turn on **Garmin watch sync**. Grant/acknowledge Garmin Connect prompts if
@@ -73,8 +90,8 @@ signing key).
 |---|---|---|---|
 | **UP / DOWN** | Adjust current weight (UP increases, DOWN decreases; hold repeats) | ±15 s rest adjustment | Move selection / adjust edit value (hold repeats) |
 | **SELECT (green/right-middle)** | Log current set (one press) | Skip rest | Confirm / choose / next edit field / save |
-| **BACK (bottom-right)** | Open set options (edit, RIR, overview, set type, add/skip, substitute, pause, review, discard) | Open options / rate last set via menu | Cancel/back/close; in discard confirmation BACK keeps the workout |
-| **Hold UP** | Open options menu | Open options menu | — |
+| **BACK (bottom-right)** | Open set options (edit, RIR, overview, set type, add/skip/undo/restore, substitute, pause, review, discard) | Open options / rate last set / undo last set | Cancel/back/close; in discard confirmation BACK keeps the workout |
+| **Hold UP** | Open options menu (fast-hold scrolling) | Open options menu | Fast-hold scrolling in long option lists |
 | **START** | App button; open app from watch app list | — | — |
 
 Exact button labels are printed on the FR255M. If a hold-repeat or BACK action
@@ -299,7 +316,20 @@ resolution; History after resolution showing both; watch SYNCED.
    discarded workout does not reappear.
 6. From the phone Watches page, test **Start on watch** for a cached plan, and
    during a watch rest test **−15s / +15s / Skip rest**; confirm the watch timer
-   changes accordingly and the phone never runs an independent countdown.
+   changes accordingly, the live card shows the current exercise name, and the
+   phone never runs an independent countdown.
+7. **Cache/reinstall reconciliation (recommended, protects real data):** start a
+   cached watch workout and log one set. On the phone, force-stop or clear
+   **only** the hardware-test package (`adb shell pm clear
+   com.mjb96.openhybrid.hardwaretest` — never `com.mjb96.openhybrid`), reopen
+   the test app and reconnect/sync. The phone must bump cache/config revisions
+   and resend plans without altering the active watch workout or its timer.
+8. **Undo/restore and completion recovery:** after logging a set, open options
+   and confirm **Undo last set** removes that set and returns to the active
+   screen; skip a set and confirm **Restore skipped set** restores it. Confirm
+   the watch never shows `SYNCED` before the phone's persisted ack; if the
+   phone is killed while a completion is pending, reopen it and verify exactly
+   one History entry is created.
 
 **Pass criteria**
 - Routine/unplanned imports once as a dated one-off History session.
@@ -309,7 +339,11 @@ resolution; History after resolution showing both; watch SYNCED.
 - Discard confirmation protects against accidental loss; cancelled discard keeps
   sets; confirmed discard leaves no history.
 - Phone start/timer controls reach the watch and watch-owned countdown remains
-  authoritative.
+  authoritative; live rest card shows the current exercise.
+- Clearing/reinstalling only the hardware-test Android app resends cache/config
+  safely without disturbing an active watch workout; production OpenHybrid data
+  is untouched.
+- Undo/restore works; sync status is truthful through phone kill/retry.
 
 **Evidence to capture:** unplanned picker/active/completion screens; History
 entry; Watches preferences; watch HR on/off; discard confirm/cancel/discard;
@@ -336,3 +370,8 @@ Garmin Connect activity list; phone live rest controls and watch timer.
 - Do not reset Android `versionCode` or create release tags from this local
   package. Report any failure with exact timestamp, scenario step, watch
   screen/log, phone Settings screenshot and whether Garmin Connect was running.
+- Existing OpenHybrid data protection: keep production `com.mjb96.openhybrid`
+  installed; only install/clear/update `com.mjb96.openhybrid.hardwaretest`.
+  Before replacing the watch `.prg`, sync/ack any pending watch workout. Never
+  factory-reset the watch, wipe GARMIN storage or clear production app data to
+  make a test pass.

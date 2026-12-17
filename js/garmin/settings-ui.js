@@ -23,6 +23,12 @@ function formatWhen(iso) {
   }
 }
 
+function latestReceipt(gs) {
+  const receipts = Object.values(gs?.receipts || {});
+  if (!receipts.length) return null;
+  return receipts.sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))[0];
+}
+
 function planCounts(entry) {
   const ex = Array.isArray(entry?.plan?.ex) ? entry.plan.ex : [];
   let sets = 0;
@@ -107,7 +113,10 @@ function liveWorkoutCard(state, runtime) {
   }[active.phase] || String(active.phase || 'Active');
   const ex = active.cur && Number.isInteger(active.cur.ex) ? active.cur.ex : null;
   const set = active.cur && Number.isInteger(active.cur.set) ? active.cur.set : null;
-  const position = ex != null && set != null ? ` · exercise ${ex}, set ${set}` : '';
+  const exName = typeof active.cur?.n === 'string' && active.cur.n ? active.cur.n : '';
+  const position = exName
+    ? ` · ${exName}${set != null ? ` · set ${set}` : ''}`
+    : (ex != null && set != null ? ` · exercise ${ex}, set ${set}` : '');
   const restLabel = rest != null ? ` · rest ${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}` : '';
   const controls = rest != null
     ? `<div class="garmin-live-actions">
@@ -144,7 +153,7 @@ function cachedPlansGroup(state, runtime) {
     const isToday = entry.pid === gs.todayPid;
     const kindLabel = entry.kind === 'program' ? 'Program' : entry.kind === 'routine' ? 'Routine' : 'Workout';
     const lead = isToday ? 'Today' : kindLabel;
-    const when = entry.plan?.date ? ` · ${entry.plan.date}` : '';
+    const when = entry.plan?.date ? ` · ${entry.plan.date}` : (!isToday && entry.cachedAt ? ` · cached ${formatWhen(entry.cachedAt)}` : '');
     const canStart = runtime.bridgeAvailable && state?.settings?.garminEnabled === true && runtime.connection === 'connected';
     const control = canStart
       ? `<button type="button" class="s-action" data-action="garmin-start-plan" data-pid="${escapeHTML(entry.pid)}">Start on watch</button>`
@@ -191,8 +200,8 @@ export function garminWatchPage(state, store) {
         : device.status === 'NOT_CONNECTED' ? 'Paired · offline'
           : device.status === 'NOT_PAIRED' ? 'Not paired in Garmin Connect'
             : 'Status unknown';
-      const appLabel = device.appInstalled === true ? 'OH Strength installed'
-        : device.appInstalled === false ? 'OH Strength not installed'
+      const appLabel = device.appInstalled === true ? 'Watch app ready'
+        : device.appInstalled === false ? 'Watch app not installed'
           : 'Watch app status unknown';
       return settingsRow({
         id: `garminDevice-${device.id}`,
@@ -217,7 +226,7 @@ export function garminWatchPage(state, store) {
   const appStatus = (() => {
     if (!bridgeAvailable) return 'Not available in this browser';
     if (!enabled) return 'Turn sync on first';
-    if (runtime.appInstalled === true) return 'OH Strength installed';
+    if (runtime.appInstalled === true) return 'Watch app ready';
     if (runtime.appInstalled === false) return 'Not installed';
     return runtime.connection === 'connected' ? 'Installed' : 'Check after connecting';
   })();
@@ -225,6 +234,8 @@ export function garminWatchPage(state, store) {
   const pendingCount = (Array.isArray(gs.outbox) ? gs.outbox.length : 0)
     + (Array.isArray(gs.conflicts) ? gs.conflicts.length : 0);
   const lastSync = formatWhen(gs.lastSyncAt);
+  const latest = latestReceipt(gs);
+  const latestTitle = latest?.pid ? (gs.plans?.[latest.pid]?.title || 'Watch workout') : null;
   const cachedCount = Object.keys(gs.plans || {}).length;
 
   const statusRows = [
@@ -254,7 +265,9 @@ export function garminWatchPage(state, store) {
       icon: 'clock',
       tone: gs.lastSyncAt ? 'green' : 'slate',
       summary: lastSync,
-      footnote: gs.lastSyncAt ? 'A watch workout reached OpenHybrid History.' : 'No watch workout has synced yet.',
+      footnote: gs.lastSyncAt
+        ? `A watch workout reached OpenHybrid History${latestTitle ? ` · ${latestTitle}` : ''}.`
+        : 'No watch workout has synced yet.',
     }),
     settingsRow({
       label: 'Pending transfers',

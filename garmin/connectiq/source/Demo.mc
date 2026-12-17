@@ -16,7 +16,7 @@ module OHDemoData {
         return {
             "v" => 2, "t" => "config", "rev" => 1, "ts" => Time.now().value(),
             "unit" => "kg", "restVib" => true, "restWarn" => true, "hr" => true,
-            "activity" => true, "cacheUpcoming" => true
+            "activity" => true, "cacheUpcoming" => true, "ck" => "demo001"
         };
     }
 
@@ -24,7 +24,7 @@ module OHDemoData {
         return {
             "v" => 2, "t" => "plan", "pid" => "demo:upper_a", "rev" => CACHE_REV,
             "ts" => Time.now().value(), "unit" => "kg", "title" => "Upper A", "kind" => "today",
-            "day" => "thu", "date" => "2026-12-17", "est" => 45, "cacheRev" => CACHE_REV,
+            "day" => "thu", "date" => "2026-12-17", "est" => 45, "cacheRev" => CACHE_REV, "ph" => "demoa001",
             "ex" => [
                 { "k" => "Bench Press", "n" => "Bench Press", "rest" => 90, "note" => "Control the eccentric",
                   "prev" => { "w" => 60.0, "r" => 8, "rir" => 2.0 },
@@ -51,7 +51,7 @@ module OHDemoData {
         return {
             "v" => 2, "t" => "plan", "pid" => "demo:lower_b", "rev" => CACHE_REV,
             "ts" => Time.now().value(), "unit" => "kg", "title" => "Lower B", "kind" => "program",
-            "day" => "fri", "date" => "2026-12-18", "est" => 50, "cacheRev" => CACHE_REV,
+            "day" => "fri", "date" => "2026-12-18", "est" => 50, "cacheRev" => CACHE_REV, "ph" => "demob002",
             "ex" => [
                 { "k" => "Back Squat", "n" => "Back Squat", "rest" => 180,
                   "s" => [
@@ -71,7 +71,7 @@ module OHDemoData {
         return {
             "v" => 2, "t" => "plan", "pid" => "routine:push_day", "rev" => CACHE_REV,
             "ts" => Time.now().value(), "unit" => "kg", "title" => "Push Day", "kind" => "routine",
-            "est" => 40, "cacheRev" => CACHE_REV,
+            "est" => 40, "cacheRev" => CACHE_REV, "ph" => "democ003",
             "ex" => [
                 { "k" => "Overhead Press", "n" => "Overhead Press", "rest" => 120,
                   "s" => [
@@ -100,15 +100,68 @@ module OHDemoData {
         };
     }
 
+    function injectCacheRev(controller, rev, key) {
+        var now = Time.now().value();
+        controller.handleIncoming({ "v" => 2, "t" => "cacheStart", "rev" => rev, "key" => key, "ts" => now, "count" => 3 });
+        var p1 = upperPlan(); p1["rev"] = rev; p1["cacheRev"] = rev; controller.handleIncoming(p1);
+        var p2 = lowerPlan(); p2["rev"] = rev; p2["cacheRev"] = rev; controller.handleIncoming(p2);
+        var p3 = routinePlan(); p3["rev"] = rev; p3["cacheRev"] = rev; controller.handleIncoming(p3);
+        var ex = exercises(); ex["rev"] = rev; controller.handleIncoming(ex);
+        controller.handleIncoming({ "v" => 2, "t" => "cacheEnd", "rev" => rev, "key" => key, "ts" => now, "count" => 3, "today" => "demo:upper_a" });
+    }
+
+    function stressPlan() {
+        return {
+            "v" => 2, "t" => "plan", "pid" => "demo:stress", "rev" => 1,
+            "ts" => Time.now().value(), "unit" => "kg", "title" => "Long Name Strength", "kind" => "routine",
+            "est" => 80, "cacheRev" => 1, "ph" => "stress01",
+            "ex" => [
+                { "k" => "Single-Arm Dumbbell Overhead Press", "n" => "Single-Arm Dumbbell Overhead Press", "rest" => 90,
+                  "prev" => { "w" => 40.0, "r" => 10, "rir" => 2.0 },
+                  "s" => [
+                      { "i" => "e0s0", "r" => 12, "w" => 42.5, "tl" => "12" },
+                      { "i" => "e0s1", "r" => 12, "w" => 42.5, "tl" => "12" }
+                  ] },
+                { "k" => "Trap Bar Deadlift", "n" => "Trap Bar Deadlift", "rest" => 180,
+                  "prev" => { "w" => 300.0, "r" => 20 },
+                  "s" => [
+                      { "i" => "e1s0", "r" => 25, "w" => 325.0, "tl" => "25" },
+                      { "i" => "e1s1", "r" => 25, "w" => 325.0, "tl" => "25" }
+                  ] },
+                { "k" => "Plank", "n" => "Plank", "rest" => 45,
+                  "s" => [
+                      { "i" => "e2s0", "r" => 1, "ld" => "bodyweight", "m" => "time", "sec" => 120.0, "tl" => "120" }
+                  ] },
+                { "k" => "Farmer Carry", "n" => "Farmer Carry", "rest" => 60,
+                  "s" => [
+                      { "i" => "e3s0", "r" => 1, "w" => 40.0, "m" => "distance", "dist" => 40.0, "b" => "total", "tl" => "40m" }
+                  ] }
+            ]
+        };
+    }
+
+    function injectStress(controller) {
+        controller.handleIncoming({
+            "v" => 2, "t" => "config", "rev" => 1, "ts" => Time.now().value(),
+            "unit" => "kg", "restVib" => true, "restWarn" => true, "hr" => true,
+            "activity" => true, "cacheUpcoming" => true, "ck" => "stressck"
+        });
+        var now = Time.now().value();
+        controller.handleIncoming({ "v" => 2, "t" => "cacheStart", "rev" => 1, "key" => "stresskey", "ts" => now, "count" => 1 });
+        controller.handleIncoming(stressPlan());
+        controller.handleIncoming({ "v" => 2, "t" => "exercises", "rev" => 1, "ts" => now, "items" => [{ "n" => "Plank", "m" => "time", "ld" => "bodyweight" }] });
+        controller.handleIncoming({ "v" => 2, "t" => "cacheEnd", "rev" => 1, "key" => "stresskey", "ts" => now, "count" => 1, "today" => "demo:stress" });
+    }
+
     function injectCache(controller) {
         controller.handleIncoming(config());
         var now = Time.now().value();
-        controller.handleIncoming({ "v" => 2, "t" => "cacheStart", "rev" => CACHE_REV, "ts" => now, "count" => 3 });
+        controller.handleIncoming({ "v" => 2, "t" => "cacheStart", "rev" => CACHE_REV, "key" => "demokey5", "ts" => now, "count" => 3 });
         controller.handleIncoming(upperPlan());
         controller.handleIncoming(lowerPlan());
         controller.handleIncoming(routinePlan());
         controller.handleIncoming(exercises());
-        controller.handleIncoming({ "v" => 2, "t" => "cacheEnd", "rev" => CACHE_REV, "ts" => now, "count" => 3, "today" => "demo:upper_a" });
+        controller.handleIncoming({ "v" => 2, "t" => "cacheEnd", "rev" => CACHE_REV, "key" => "demokey5", "ts" => now, "count" => 3, "today" => "demo:upper_a" });
     }
 }
 
@@ -229,11 +282,7 @@ class DemoApp extends OHBaseApp {
             _delegate.onSelect();
             mark("demo-rated");
         } else if (_action == 17) {
-            _delegate.onMenu();
-            _delegate.onNextPage();
-            _delegate.onNextPage();
-            _delegate.onNextPage();
-            _delegate.onSelect();
+            menuSelect("overview");
             mark("demo-overview");
         } else if (_action == 18) {
             _delegate.onNextPage();
@@ -242,11 +291,7 @@ class DemoApp extends OHBaseApp {
             _delegate.onSelect();
             mark("demo-active-unilateral");
         } else if (_action == 20) {
-            _delegate.onMenu();
-            _delegate.onNextPage();
-            _delegate.onNextPage();
-            _delegate.onNextPage();
-            _delegate.onSelect();
+            menuSelect("overview");
             mark("demo-overview-2");
         } else if (_action == 21) {
             _delegate.onNextPage();
@@ -259,9 +304,7 @@ class DemoApp extends OHBaseApp {
             _delegate.onSelect();
             mark("demo-bodyweight-rest-skipped");
         } else if (_action == 24) {
-            _delegate.onMenu();
-            for (var j = 0; j < 12; j++) { _delegate.onNextPage(); }
-            _delegate.onSelect();
+            menuSelect("pause");
             mark("demo-paused");
             nextStep(1);
             return;
@@ -279,9 +322,7 @@ class DemoApp extends OHBaseApp {
             _delegate.onSelect();
             mark("demo-resumed");
         } else if (_action == 2) {
-            _delegate.onMenu();
-            for (var i = 0; i < 13; i++) { _delegate.onNextPage(); }
-            _delegate.onSelect();
+            menuSelect("review");
             mark("demo-review");
         } else if (_action == 3) {
             _delegate.onSelect();
@@ -334,27 +375,110 @@ class DemoApp extends OHBaseApp {
             controller.handleIncoming({ "v" => 2, "t" => "plan", "pid" => "bad", "rev" => 1 });
             mark("demo-error-recovery");
         } else if (_action == 2) {
+            menuSelect("settings");
+            mark("demo-settings");
+        } else if (_action == 3) {
+            _delegate.onBack();
+            mark("demo-settings-closed");
+        } else if (_action == 4) {
             _delegate.onSelect();
             mark("demo-ready-again");
-        } else if (_action == 3) {
+        } else if (_action == 5) {
             _delegate.onSelect();
             mark("demo-active-again");
-        } else if (_action == 4) {
+        } else if (_action == 6) {
+            menuSelect("set_type");
+            mark("demo-settype-picker");
+        } else if (_action == 7) {
+            _delegate.onBack();
+            mark("demo-settype-closed");
+        } else if (_action == 8) {
             menuSelect("replace_exercise");
             mark("demo-substitute-picker");
-        } else if (_action == 5) {
+        } else if (_action == 9) {
             _delegate.onBack();
             mark("demo-picker-closed");
-        } else if (_action == 6) {
             menuSelect("add_exercise");
             mark("demo-add-picker");
-        } else if (_action == 7) {
+        } else if (_action == 10) {
             _delegate.onBack();
             menuSelect("discard");
             mark("demo-discard-confirm");
-        } else if (_action == 8) {
+        } else if (_action == 11) {
             _delegate.onBack();
             mark("demo-discard-cancelled");
+        } else if (_action == 12) {
+            controller.failNextStorageWritesForTest(1);
+            _delegate.onSelect();
+            mark("demo-storage-log-rejected");
+        } else if (_action == 13) {
+            _delegate.onSelect();
+            mark("demo-storage-log-recovered");
+        } else if (_action == 14) {
+            OHDemoData.injectCacheRev(controller, 6, "demokey6");
+            mark("demo-cache-refreshed-active");
+        } else if (_action == 15) {
+            _delegate.onSelect();
+            mark("demo-storage-rest-skipped");
+        } else if (_action == 16) {
+            menuSelect("undo_set");
+            mark("demo-undo-set");
+        } else if (_action == 17) {
+            _delegate.onSelect();
+            mark("demo-relogged");
+        } else if (_action == 18) {
+            _delegate.onSelect();
+            mark("demo-rest-skipped-2");
+        } else if (_action == 19) {
+            menuSelect("skip_set");
+            mark("demo-skip-set");
+        } else if (_action == 20) {
+            menuSelect("restore_skip");
+            mark("demo-skip-restored");
+        } else if (_action == 21) {
+            menuSelect("review");
+            mark("demo-storage-review");
+        } else if (_action == 22) {
+            controller.failNextStorageWritesForTest(1);
+            _delegate.onSelect();
+            mark("demo-storage-finish-rejected");
+        } else if (_action == 23) {
+            _delegate.onSelect();
+            mark("demo-storage-finish-recovered");
+        } else if (_action == 24) {
+            controller.failNextStorageWritesForTest(1);
+            var active = controller.active();
+            controller.handleIncoming({
+                "v" => 2, "t" => "ack", "wid" => active["wid"], "rev" => active["finalRev"],
+                "ts" => Time.now().value(), "ok" => true
+            });
+            mark("demo-storage-ack-rejected");
+        } else if (_action == 25) {
+            var activeAck = controller.active();
+            controller.handleIncoming({
+                "v" => 2, "t" => "ack", "wid" => activeAck["wid"], "rev" => activeAck["finalRev"],
+                "ts" => Time.now().value(), "ok" => true
+            });
+            mark("demo-storage-ack-recovered");
+        } else if (_action == 26) {
+            var exList = [];
+            for (var e = 0; e < 12; e++) {
+                var sets = [];
+                for (var j = 0; j < 10; j++) {
+                    sets.add({ "i" => "e" + e.toString() + "s" + j.toString(), "w" => 60.0, "r" => 8 });
+                }
+                exList.add({ "k" => "Ex " + e.toString(), "n" => "Exercise " + e.toString(), "s" => sets });
+            }
+            var testPayload = {
+                "v" => 2, "t" => "done", "wid" => "gw_demo_max", "pid" => "demo:max", "rev" => 9,
+                "ts" => Time.now().value(), "unit" => "kg", "title" => "Max Workout", "kind" => "routine",
+                "startedAt" => Time.now().value() - 600, "endedAt" => Time.now().value(),
+                "skipped" => 0, "ex" => exList
+            };
+            var testChunks = OHProtocol.buildDoneChunks(testPayload);
+            var count = testChunks == null ? 0 : testChunks.size();
+            System.println("OH|demo-chunk-builder|n=" + count.toString() + "|sets=120");
+            mark("demo-chunk-builder-check");
             _done = true;
         } else {
             _done = true;
@@ -388,6 +512,17 @@ class PhoneDemoApp extends OHBaseApp {
         return [view, _delegate];
     }
 
+    function menuSelectPhone(id) {
+        var items = controller.menuItems();
+        var idx = 0;
+        for (var i = 0; i < items.size(); i++) {
+            if (OHProtocol.same(items[i]["id"], id)) { idx = i; break; }
+        }
+        _delegate.onMenu();
+        for (var j = 0; j < idx; j++) { _delegate.onNextPage(); }
+        _delegate.onSelect();
+    }
+
     function onTimer() as Void {
         controller.tick();
         WatchUi.requestUpdate();
@@ -415,9 +550,7 @@ class PhoneDemoApp extends OHBaseApp {
             controller.logState("phone-demo-logged");
             _delegate.onSelect(); // skip rest
         } else if (_step == 3) {
-            _delegate.onMenu();
-            for (var i = 0; i < 7; i++) { _delegate.onNextPage(); }
-            _delegate.onSelect(); // next exercise -> Dumbbell Row
+            menuSelectPhone("next_ex");
         } else if (_step == 4) {
             controller.logState("phone-demo-row");
             _delegate.onPreviousPage();
@@ -427,9 +560,7 @@ class PhoneDemoApp extends OHBaseApp {
             controller.logState("phone-demo-row-logged");
             _delegate.onSelect(); // skip rest
         } else if (_step == 7) {
-            _delegate.onMenu();
-            for (var j = 0; j < 14; j++) { _delegate.onNextPage(); }
-            _delegate.onSelect(); // Finish & review
+            menuSelectPhone("review");
         } else if (_step == 8) {
             controller.logState("phone-demo-review");
             _delegate.onSelect(); // Finish & save -> done
@@ -438,5 +569,67 @@ class PhoneDemoApp extends OHBaseApp {
             return;
         }
         _step = _step + 1;
+    }
+}
+
+
+// Simulator-only stress fixture: long exercise names, large weights, high rep
+// counts, time/distance/bodyweight sets and an edit state. Used to verify
+// legibility/clipping at 260 x 260 with unusual values.
+class StressDemoApp extends OHBaseApp {
+    var _delegate;
+    var _action;
+    var _ticks;
+    var _done;
+
+    function initialize() {
+        OHBaseApp.initialize();
+        _delegate = null;
+        _action = 0;
+        _ticks = 0;
+        _done = false;
+    }
+
+    function getInitialView() {
+        var view = new OHView(controller);
+        _delegate = new OHDelegate(controller);
+        return [view, _delegate];
+    }
+
+    function mark(tag) {
+        controller.logState(tag);
+        WatchUi.requestUpdate();
+    }
+
+    function menuSelect(id) {
+        var items = controller.menuItems();
+        var idx = 0;
+        for (var i = 0; i < items.size(); i++) {
+            if (OHProtocol.same(items[i]["id"], id)) { idx = i; break; }
+        }
+        _delegate.onMenu();
+        for (var j = 0; j < idx; j++) { _delegate.onNextPage(); }
+        _delegate.onSelect();
+    }
+
+    function onTimer() as Void {
+        controller.tick();
+        WatchUi.requestUpdate();
+        if (_delegate == null || _done) { return; }
+        _ticks = _ticks + 1;
+        if (_ticks % 2 != 0) { return; }
+        if (_action == 0) { OHDemoData.injectStress(controller); mark("stress-welcome"); }
+        else if (_action == 1) { _delegate.onSelect(); mark("stress-home"); }
+        else if (_action == 2) { _delegate.onSelect(); mark("stress-ready"); }
+        else if (_action == 3) { _delegate.onSelect(); mark("stress-long-name-active"); }
+        else if (_action == 4) { menuSelect("next_ex"); mark("stress-heavy-active"); }
+        else if (_action == 5) { menuSelect("next_ex"); mark("stress-time-active"); }
+        else if (_action == 6) { menuSelect("next_ex"); mark("stress-distance-active"); }
+        else if (_action == 7) { menuSelect("prev_ex"); menuSelect("prev_ex"); menuSelect("prev_ex"); }
+        else if (_action == 8) { _delegate.onSelect(); mark("stress-rest-long-next"); }
+        else if (_action == 9) { _delegate.onSelect(); mark("stress-active-again"); }
+        else if (_action == 10) { menuSelect("edit_weight"); mark("stress-edit-weight"); }
+        else if (_action == 11) { _delegate.onBack(); mark("stress-edit-cancelled"); _done = true; }
+        _action = _action + 1;
     }
 }

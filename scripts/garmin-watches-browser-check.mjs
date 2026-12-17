@@ -281,12 +281,14 @@ try {
     await page.evaluate((progress) => window.__openhybridGarminEvent(JSON.stringify({ type: 'message', payload: progress })), {
       v: 2, t: 'progress', wid: liveWid, pid: planPid, rev: 2, ts: nowSec + 2, unit: 'kg',
       title: plan.title, startedAt: nowSec, phase: 'resting',
-      cur: { ex: 0, set: 1, rest: 75, total: 90, rrev: 1 }, ex: [], hr: 132,
+      cur: { ex: 0, set: 1, rest: 75, total: 90, rrev: 1, n: 'Incline Dumbbell Press' }, ex: [], hr: 132,
       act: { on: true, rec: true, saved: false },
     });
     await page.waitForSelector('#garminLiveWorkout', { timeout: 5000 });
     ok(await page.evaluate(() => /rest 1:15/.test(document.getElementById('garminLiveWorkout')?.textContent || '')),
       `${label} · live watch card shows observed rest countdown`);
+    ok(await page.evaluate(() => /Incline Dumbbell Press/.test(document.getElementById('garminLiveWorkout')?.textContent || '')),
+      `${label} · live watch card shows the current exercise name`);
     await shot(page, `garmin-android-live-rest-${scenario.width}-${scenario.theme}`, '#garminLiveWorkout');
     await page.locator('[data-action="garmin-rest-extend"]').click();
     await page.waitForFunction(() => (window.__gh?.sent || []).some((m) => m?.t === 'timer' && m?.action === 'extend'), null, { timeout: 5000 });

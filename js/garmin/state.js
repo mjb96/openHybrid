@@ -11,6 +11,7 @@
 import {
   GARMIN_MAX_CACHE_PLANS, GARMIN_MAX_CACHED_EXERCISES, GARMIN_MAX_CONFLICTS,
   GARMIN_MAX_OUTBOX, GARMIN_MAX_RECEIPTS, GARMIN_PROTOCOL_VERSION,
+  GARMIN_MAX_DONE_CHUNKS, GARMIN_MAX_DONE_TRANSFERS,
 } from './constants.js';
 
 const ID_RE = /^[A-Za-z0-9_:.@-]{1,80}$/;
@@ -34,6 +35,8 @@ export function defaultGarminState() {
     configHash: null,
     timerRev: 0,
     plans: {},
+    planHistory: [],
+    doneTransfers: {},
     exercises: [],
     todayPid: null,
     active: null,
@@ -72,12 +75,15 @@ function normalizePlanEntry(pid, raw) {
     routineId: typeof raw.target.routineId === 'string' ? raw.target.routineId.slice(0, 100) : null,
     sessionId: typeof raw.target.sessionId === 'string' ? raw.target.sessionId.slice(0, 100) : null,
   } : { kind: 'unplanned', weekKey: null, day: null, activationId: null, routineId: null, sessionId: null };
+  const ph = cleanId(raw.ph) || cleanId(plan.ph) || null;
+  if (ph && !plan.ph) plan.ph = ph;
   return {
     pid: id,
     rev: cleanNumber(raw.rev, 1) ?? 1,
     ts: cleanNumber(raw.ts, 1) ?? Date.now() / 1000,
     title: typeof raw.title === 'string' ? raw.title.slice(0, 60) : String(plan.title || 'Workout'),
     kind: typeof raw.kind === 'string' ? raw.kind.slice(0, 24) : 'unplanned',
+    ph,
     target,
     plan,
     cachedAt: cleanDate(raw.cachedAt) || new Date().toISOString(),
@@ -130,6 +136,53 @@ function normalizeOutboxMessage(raw) {
   };
 }
 
+function normalizePlanHistory(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const list = [];
+  for (const entry of raw) {
+    const normalized = normalizePlanEntry(entry?.pid, entry);
+    if (!normalized) continue;
+    const key = `${normalized.pid}:${normalized.rev}:${normalized.ph || ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push(normalized);
+  }
+  return list.slice(-12);
+}
+
+function normalizeDoneTransfer(raw) {
+  if (!isRecord(raw)) return null;
+  const wid = cleanId(raw.wid);
+  const pid = cleanId(raw.pid);
+  const cid = typeof raw.cid === 'string' && /^[A-Za-z0-9_:.@-]{1,120}$/.test(raw.cid) ? raw.cid : null;
+  if (!wid || !pid || !cid) return null;
+  const rev = cleanNumber(raw.rev, 1);
+  const n = cleanNumber(raw.n, 1, GARMIN_MAX_DONE_CHUNKS);
+  if (rev == null || n == null || !Number.isInteger(n)) return null;
+  if (!isRecord(raw.meta) || !isRecord(raw.chunks)) return null;
+  const chunks = {};
+  for (const [key, chunk] of Object.entries(raw.chunks)) {
+    const index = Number(key);
+    if (!Number.isInteger(index) || index < 0 || index >= n || !isRecord(chunk)) continue;
+    if (typeof JSON.stringify(chunk) !== 'string' || JSON.stringify(chunk).length > 8000) continue;
+    if (chunk.t !== 'doneChunk' || chunk.v !== GARMIN_PROTOCOL_VERSION) continue;
+    const cloneChunk = clone(chunk);
+    chunks[String(index)] = cloneChunk;
+  }
+  return {
+    wid,
+    pid,
+    rev,
+    ts: cleanNumber(raw.ts, 1) ?? 1,
+    cid,
+    n,
+    meta: clone(raw.meta),
+    chunks,
+    updatedAt: cleanNumber(raw.updatedAt, 0) ?? 0,
+  };
+}
+
 /** Normalise/untrusted-copy the Garmin slice, bounding every collection. */
 export function normalizeGarminState(raw) {
   const base = defaultGarminState();
@@ -140,6 +193,16 @@ export function normalizeGarminState(raw) {
       const normalized = normalizePlanEntry(pid, entry);
       if (normalized) plans[normalized.pid] = normalized;
     }
+  }
+  const planHistory = normalizePlanHistory(raw.planHistory);
+  const doneTransfers = {};
+  if (isRecord(raw.doneTransfers)) {
+    const transfers = Object.values(raw.doneTransfers)
+      .map(normalizeDoneTransfer)
+      .filter(Boolean)
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, GARMIN_MAX_DONE_TRANSFERS);
+    for (const transfer of transfers) doneTransfers[transfer.wid] = transfer;
   }
   const exercises = [];
   if (Array.isArray(raw.exercises)) {
@@ -189,6 +252,8 @@ export function normalizeGarminState(raw) {
     configHash: typeof raw.configHash === 'string' ? raw.configHash.slice(0, 80) : null,
     timerRev: cleanNumber(raw.timerRev, 0) ?? 0,
     plans,
+    planHistory,
+    doneTransfers,
     exercises,
     todayPid: cleanId(raw.todayPid),
     active,

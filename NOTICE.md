@@ -189,6 +189,16 @@ compiled with the Garmin Connect IQ SDK toolchain under the same Garmin
 developer terms; no Garmin sample code, images or proprietary assets are copied
 into it. The official watch target is Forerunner 255 Music (`fr255m`).
 
+### Watch bitmap fonts derived from Roboto — Apache-2.0
+
+The Connect IQ watch app's bitmap fonts (`garmin/connectiq/resources/fonts/`)
+are generated from **Roboto** and **Roboto Bold**, Copyright 2011 Google Inc.,
+licensed under the Apache License, Version 2.0. The generated font resources
+ship inside the watch `.prg`; the source fonts and their preserved licence text
+are kept beside them at `garmin/connectiq/resources/fonts/ROBOTO-LICENSE.txt`.
+The full Apache-2.0 text is also in [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt).
+No competitor fonts or icon sets are used.
+
 ### connectiq-tethered-rig wire codec (`garmin/harness/third_party/ciq_rig/`) — Apache-2.0
 
 Test-only Connect IQ simulator wire codec used by the local tethered-phone

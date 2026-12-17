@@ -43,9 +43,9 @@
     "metrics": [
       "2 sets",
       "998 kg",
-      "9 s"
+      "8 s"
     ],
-    "durationSeconds": 9,
+    "durationSeconds": 8,
     "exercises": [
       "Incline Dumbbell Press",
       "Lateral Raise"
@@ -74,7 +74,7 @@
     "wid": "gw_tether_01",
     "pid": "program:act_synthetic_hybrid:5:thu",
     "rev": 8,
-    "fingerprint": "{\"v\":2,\"t\":\"done\",\"wid\":\"gw_tether_01\",\"pid\":\"program:act_synthetic_hybrid:5:thu\",\"rev\":8,\"unit\":\"kg\",\"title\":\"Push + Easy Run\",\"kind\":\"today\",\"startedAt\":1797492165,\"endedAt\":1797492174,\"skipped\":0,\"hr\":{\"avg\":80,\"max\":80},\"act\":{\"rec\":true,\"saved\":true},\"ex\":[{\"k\":\"Incline Dumbbell Press\",\"n\":\"Incline Dumbbell Press\",\"s\":[{\"i\":\"e0s0\",\"ld\":\"weighted\",\"w\":32.5,\"r\":10,\"b\":\"each\"}]},{\"k\":\"Lateral Raise\",\"n\":\"Dumbbell Lateral Raise\",\"s\":[{\"i\":\"e1s0\",\"ld\":\"weighted\",\"w\":14.5,\"r\":12,\"b\":\"each\"}]}]}",
+    "fingerprint": "{\"v\":2,\"t\":\"done\",\"wid\":\"gw_tether_01\",\"pid\":\"program:act_synthetic_hybrid:5:thu\",\"rev\":8,\"unit\":\"kg\",\"title\":\"Push + Easy Run\",\"kind\":\"today\",\"startedAt\":1797498781,\"endedAt\":1797498789,\"skipped\":0,\"hr\":{\"avg\":80,\"max\":80},\"act\":{\"rec\":true,\"saved\":true},\"ph\":\"9bd4bc18\",\"pv\":1,\"ex\":[{\"k\":\"Incline Dumbbell Press\",\"n\":\"Incline Dumbbell Press\",\"s\":[{\"i\":\"e0s0\",\"ld\":\"weighted\",\"w\":32.5,\"r\":10,\"b\":\"each\"}]},{\"k\":\"Lateral Raise\",\"n\":\"Dumbbell Lateral Raise\",\"s\":[{\"i\":\"e1s0\",\"ld\":\"weighted\",\"w\":14.5,\"r\":12,\"b\":\"each\"}]}]}",
     "historyId": "strength:5:thu",
     "weekKey": "5",
     "day": "thu",

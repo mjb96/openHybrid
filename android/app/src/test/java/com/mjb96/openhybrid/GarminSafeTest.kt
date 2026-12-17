@@ -34,6 +34,10 @@ class GarminSafeTest {
 
         // Null JSON values are valid protocol shape (semantic validation is JS/watch).
         assertTrue(GarminSafe.prepareOutbound("""{"v":2,"t":"config","unit":null}""").ok)
+        // Cache/config identity keys and plan hashes are accepted wire fields.
+        assertTrue(GarminSafe.prepareOutbound("""{"v":2,"t":"config","rev":2,"ts":1,"unit":"kg","ck":"b499468b","restVib":true,"restWarn":true,"hr":true,"activity":true,"cacheUpcoming":true}""").ok)
+        assertTrue(GarminSafe.prepareOutbound("""{"v":2,"t":"cacheStart","rev":3,"ts":1,"count":1,"key":"f899d3dd"}""").ok)
+        assertTrue(GarminSafe.prepareOutbound("""{"v":2,"t":"plan","pid":"routine:r1","rev":3,"ts":1,"ph":"9bd4bc18","unit":"kg","title":"A","kind":"routine","ex":[]}""").ok)
     }
 
     @Test
@@ -89,6 +93,27 @@ class GarminSafeTest {
         assertNotNull(encoded)
         assertTrue(encoded!!.startsWith("{\"v\":2,\"t\":\"hello\""))
         assertTrue(encoded.contains("\"caps\":[\"v2\",\"rir\",\"hr\",\"activity\",\"chunk\"]"))
+    }
+
+    @Test
+    fun encodesIncomingDoneChunkWithinBounds() {
+        val chunk = linkedMapOf<String, Any?>(
+            "v" to 2, "t" to "doneChunk", "wid" to "gw_1", "pid" to "routine:r1",
+            "rev" to 8, "ts" to 1797497000L, "cid" to "gw_1:8", "i" to 0, "n" to 1,
+            "meta" to linkedMapOf<String, Any?>(
+                "unit" to "kg", "title" to "Upper A", "kind" to "routine",
+                "startedAt" to 1797496000L, "endedAt" to 1797497000L,
+                "act" to linkedMapOf("rec" to true, "saved" to true),
+            ),
+            "ex" to listOf(linkedMapOf<String, Any?>(
+                "k" to "Bench Press", "n" to "Bench Press",
+                "s" to listOf(linkedMapOf<String, Any?>("i" to "e0s0", "w" to 60.0, "r" to 8)),
+            )),
+        )
+        val encoded = GarminSafe.encodeIncoming(listOf(chunk))
+        assertNotNull(encoded)
+        assertTrue(encoded!!.contains("\"t\":\"doneChunk\""))
+        assertTrue(GarminSafe.encodeIncoming(listOf(chunk))!!.length <= GarminSafe.MAX_PAYLOAD_CHARS)
     }
 
     @Test

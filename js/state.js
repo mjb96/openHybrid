@@ -860,12 +860,18 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushLocalSave(); });
 }
 
-export async function saveStateToLocalStorage(suppressToast = false, options = {}) {
-  // Critical/explicit save: write local immediately (also cancels any pending
-  // debounced local write, since we just persisted the latest state).
+export function saveStateToLocalStorageNow(suppressToast = false, options = {}) {
+  // Synchronous confirmed local write for callers (Garmin completion ledger)
+  // that must know durability before acknowledging a watch workout. Passing
+  // `requireLocal: true` refuses to treat the async Android mirror as
+  // confirmation.
   const savedLocally = writeLocalNow(options);
   if (!suppressToast && savedLocally) showToast('Saved on this device ✓');
   return savedLocally;
+}
+
+export async function saveStateToLocalStorage(suppressToast = false, options = {}) {
+  return saveStateToLocalStorageNow(suppressToast, options);
 }
 
 export async function pullEngineDataFromStorage() {
