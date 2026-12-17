@@ -1077,3 +1077,38 @@ select.s-input--select { width: auto; min-width: 120px; max-width: 190px; text-a
   line-height: 1.5;
 }
 .imp__note strong { color: var(--text); display: block; margin-bottom: 2px; }
+
+/* Garmin watch integration — Studio status, devices, live workout & plans. */
+.garmin-status-card { align-items: flex-start; gap: 12px; padding-block: 14px; }
+.garmin-status-dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-tertiary) 18%, transparent);
+}
+.garmin-tone--green .garmin-status-dot { background: var(--color-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-green) 20%, transparent); }
+.garmin-tone--blue .garmin-status-dot { background: var(--color-cyan); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-cyan) 20%, transparent); }
+.garmin-tone--orange .garmin-status-dot { background: var(--color-orange); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-orange) 20%, transparent); }
+.garmin-tone--red .garmin-status-dot { background: var(--color-red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-red) 20%, transparent); }
+.garmin-status-copy { flex: 1 1 auto; min-width: 0; }
+.garmin-status-copy strong,
+.garmin-status-copy small { display: block; overflow-wrap: anywhere; }
+.garmin-status-copy strong { color: var(--text-primary); font-size: 0.875rem; font-weight: 700; line-height: 1.3; }
+.garmin-status-copy small { margin-top: 3px; color: var(--text-secondary); font-size: 0.75rem; line-height: 1.45; }
+.garmin-status-card .s-action { flex: 0 0 auto; align-self: center; }
+.garmin-selected { color: var(--accent-text); font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.garmin-live-card { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.garmin-live-card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.garmin-live-card__head strong { color: var(--text-primary); font-size: 0.85rem; overflow-wrap: anywhere; }
+.garmin-live-phase { flex: 0 0 auto; color: var(--accent-text); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.garmin-live-card small { color: var(--text-secondary); font-size: 0.75rem; line-height: 1.45; overflow-wrap: anywhere; }
+.garmin-live-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.garmin-live-actions .s-action { flex: 1 1 auto; }
+.s-row__control .s-inline-actions { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 350px) {
+  .garmin-status-card { flex-wrap: wrap; }
+  .garmin-status-card .s-action { margin-left: 22px; }
+}

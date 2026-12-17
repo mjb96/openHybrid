@@ -22,6 +22,7 @@ import { formatPace } from '../analytics/utils.js';
 import { PALETTES, normalizePalette } from '../theme.js';
 import { SEX_VALUES, sexLabel } from '../profile/sex.js';
 import { defaultShareStudioPrefs, isCanonicalShareStudioPrefs } from '../share/studio-prefs.js';
+import { isGarminBridgeAvailable } from '../garmin/bridge.js';
 
 /**
  * @typedef {'text'|'number'|'select'|'toggle'|'time'|'object'|'system'} SettingType
@@ -57,6 +58,17 @@ import { defaultShareStudioPrefs, isCanonicalShareStudioPrefs } from '../share/s
  */
 
 const on = (state, key) => state?.settings?.[key] !== false;
+const garminAvailable = () => isGarminBridgeAvailable();
+const garminEnabledReason = () => (garminAvailable()
+  ? { ok: true }
+  : { ok: false, reason: 'Garmin watch sync needs the OpenHybrid Android app.' });
+const garminOnWhen = (state) => {
+  const available = garminEnabledReason();
+  if (!available.ok) return available;
+  if (state?.settings?.garminEnabled !== true) return { ok: false, reason: 'Turn Garmin watch sync on first.' };
+  return { ok: true };
+};
+const garminToggleText = (state, key) => (state?.settings?.[key] === false ? 'Off' : 'On');
 const moduleOn = (state, id) => moduleEnabled(state, id);
 const timeText = (value) => {
   const hour = Number(value?.hour);
@@ -156,6 +168,14 @@ export const SETTINGS_REGISTRY = freeze([
   { key: 'healthConnect.lastSync', path: 'healthConnect.lastSync', storage: 'root', label: 'Health Connect last sync', type: 'system', group: 'health', section: 'connections', page: 'connections.integrations', default: null, keywords: ['health connect', 'sync'], summary: (s) => s?.healthConnect?.lastSync ? 'Synced' : 'Never' },
   { key: 'healthConnect.stepGoal', path: 'healthConnect.stepGoal', storage: 'root', label: 'Daily step goal', type: 'number', group: 'health', section: 'connections', page: 'connections.integrations', default: 10000, min: 1000, max: 50000, step: 500, keywords: ['steps', 'goal', 'health'], visibleWhen: (s) => moduleOn(s, 'health'), summary: (s) => `${Number(s?.healthConnect?.stepGoal || 10000).toLocaleString('en-AU')} steps` },
   { key: 'healthConnect.syncFields', path: 'healthConnect.syncFields', storage: 'root', label: 'Health Connect data types', type: 'object', group: 'health', section: 'connections', page: 'connections.integrations', default: { steps: true, restingHR: true, hrv: true, sleep: true }, keywords: ['health connect', 'steps', 'hrv', 'sleep'], visibleWhen: (s) => moduleOn(s, 'health'), summary: (s) => `${Object.values(s?.healthConnect?.syncFields || {}).filter(Boolean).length} types` },
+
+  // ── Garmin watch integration (Notifications & integrations → Watches) ────
+  { key: 'garminEnabled', label: 'Garmin watch sync', type: 'toggle', group: 'notifications', section: 'connections', page: 'connections.watches', default: false, keywords: ['garmin', 'watch', 'connect iq', 'forerunner', 'sync', 'hybridgarmin'], footer: 'Uses Garmin Connect Mobile through the OpenHybrid Android app. No account, cloud service or browser pairing.', enabledWhen: garminEnabledReason, summary: (s) => (s?.settings?.garminEnabled === true ? 'On' : 'Off') },
+  { key: 'garminActivityRecording', label: 'Record Garmin activity', type: 'toggle', group: 'notifications', section: 'connections', page: 'connections.watches', default: true, keywords: ['garmin', 'activity', 'fit', 'garmin connect', 'recording'], footer: 'Writes one Strength Training activity on the watch when a workout finishes. Turn off if you record separately in Garmin Connect.', enabledWhen: garminOnWhen, summary: (s) => garminToggleText(s, 'garminActivityRecording') },
+  { key: 'garminRestVibrate', label: 'Watch rest vibration', type: 'toggle', group: 'notifications', section: 'connections', page: 'connections.watches', default: true, keywords: ['garmin', 'rest', 'vibrate', 'timer'], footer: 'Vibrates at the end of each watch rest period. A rest adjustment still works with vibration off.', enabledWhen: garminOnWhen, summary: (s) => garminToggleText(s, 'garminRestVibrate') },
+  { key: 'garminRestWarning', label: 'Rest ending warning', type: 'toggle', group: 'notifications', section: 'connections', page: 'connections.watches', default: true, keywords: ['garmin', 'rest', 'warning', 'timer'], footer: 'Short vibrate 10 seconds before rest ends.', enabledWhen: (s) => { const base = garminOnWhen(s); if (!base.ok) return base; if (s?.settings?.garminRestVibrate === false) return { ok: false, reason: 'Turn watch rest vibration on first.' }; return { ok: true }; }, summary: (s) => garminToggleText(s, 'garminRestWarning') },
+  { key: 'garminHrDisplay', label: 'Show heart rate', type: 'toggle', group: 'notifications', section: 'connections', page: 'connections.watches', default: true, keywords: ['garmin', 'heart rate', 'hr', 'sensor', 'bpm'], footer: 'Shows live heart rate when the watch sensor has a fresh sample; HR unavailable never blocks logging.', enabledWhen: garminOnWhen, summary: (s) => garminToggleText(s, 'garminHrDisplay') },
+  { key: 'garminCacheUpcoming', label: 'Cache upcoming sessions', type: 'toggle', group: 'notifications', section: 'connections', page: 'connections.watches', default: true, keywords: ['garmin', 'cache', 'plans', 'routines', 'offline', 'watch'], footer: 'Caches up to six plans: today, the next scheduled strength days and recent routines, plus recent/favourite exercises. Never the full exercise library.', enabledWhen: garminOnWhen, summary: (s) => garminToggleText(s, 'garminCacheUpcoming') },
 
   // ── Retired / legacy stores (registered so nothing hides) ────────────────
   { key: 'recoveryFeel', label: 'Recovery feel (retired)', type: 'select', group: 'system', section: 'system', page: 'system', default: null, keywords: ['recovery', 'retired'], deprecated: true, summary: () => 'Retired' },

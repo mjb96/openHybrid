@@ -48,6 +48,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var fileExportBridge: FileExportBridge
     private lateinit var autoBackupBridge: AutoBackupBridge
     private lateinit var stateMirrorBridge: StateMirrorBridge
+    private lateinit var garminBridge: GarminBridge
 
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var lastBackPressTime = 0L
@@ -193,6 +194,7 @@ class MainActivity : AppCompatActivity() {
             context = this,
             webView = webView,
         )
+        garminBridge = GarminBridge(this, webView)
 
         configureWebView()
         installSafeAreaBridge()
@@ -217,6 +219,11 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         webView.onPause()
         webView.pauseTimers()
+    }
+
+    override fun onDestroy() {
+        if (::garminBridge.isInitialized) garminBridge.release()
+        super.onDestroy()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -258,6 +265,7 @@ class MainActivity : AppCompatActivity() {
             addJavascriptInterface(fileExportBridge, "HybridFileExportBridge")
             addJavascriptInterface(autoBackupBridge, "HybridAutoBackupBridge")
             addJavascriptInterface(stateMirrorBridge, "HybridStateMirrorBridge")
+            addJavascriptInterface(garminBridge, "HybridGarminBridge")
             loadUrl(BuildConfig.APP_URL)
         }
     }

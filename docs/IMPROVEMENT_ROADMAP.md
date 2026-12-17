@@ -3108,16 +3108,137 @@ in 698.8 seconds. The first theme-visibility attempt timed out and its unchanged
 retry passed. [Design](design/share-studio.md) ·
 [Inspected gallery](screenshots/share-studio/README.md).
 
+## 28. Garmin Forerunner 255 Music wearable milestone — hardened, button-model refined candidate, hardware gate pending (17 December 2026)
+
+Production protocol-v2 phone-optional Garmin strength integration for the
+existing OpenHybrid Android app and Forerunner 255 Music. Base `53f6d2c2`
+(Share Studio `0.14.0`, schema v20; C4 #530 and Done keyboard #532 already
+merged). The preserved v1 prototype remains on draft PR #533; production work
+is on `opencode/garmin-wearable-milestone` targeting `0.15.0` (MINOR), with the
+hardening pass at `b914e9d0` and the button-model/visual refinement pass on top,
+and has not been merged, deployed, tagged, signed for release, or uploaded to
+the Connect IQ Store.
+
+**Delivered scope (G1–G12 ledger in [`docs/garmin/REQUIREMENTS.md`](garmin/REQUIREMENTS.md)):**
+
+- Watch app `garmin/connectiq/` for `fr255m`, permissions `Communications` + `Fit`
+  only: refined Studio UI on the 260 × 260 round MIP display with chord-safe
+  rounded selection bars, aligned pair rows, dividers, hero values, bright rest
+  progress ring with LAST/NEXT rows + HR and amber ≤10 s warning, 10-stop RIR
+  scale, dedicated set-type/settings views, semantic warning/ok/info notice
+  pills, long-name wrapping, READY 3-exercise paging (`READY n/pages`), logged
+  set correction focused on the last set (`LOGGED n/total`, weight × reps), and
+  minimal-press controls; welcome/guide, cached plan list, one-press active
+  logging, weight/reps/duration/distance edit with step hints, RIR 0 vs
+  Unrated, set types, add/correct/skip/undo/restore sets/exercises,
+  substitute/add picker rejecting duplicate identities, overview jump, persisted
+  rest countdown, pause/resume, review, pending sync until persisted ack,
+  explicit discard confirmation, optional ActivityRecording with per-set laps
+  and honest HR. Buttons documented and verified in
+  [`docs/garmin/BUTTON_MODEL.md`](garmin/BUTTON_MODEL.md): LIGHT system-owned
+  (`onKeyPressed`/`onKeyReleased` false), SELECT primary confirm/log, BACK safe
+  back/Menu and Review-resume, hold-UP Menu on primary screens without changing
+  value/selection first (520 ms threshold, 450 ms debounce), edit/list overlays
+  hold-repeat with ×2/×4 acceleration only in edit fields, DOWN repeat scroll on
+  Home/Ready, reordered contextual menus, last-logged failure toggle and
+  `resumeLogging` fix for Review “Back to workout”.
+- Protocol v2 (both ends): hello/config/ping/cacheStart/plan/planChunk/exercises/
+  cacheEnd/start/timer/progress/doneChunk/done/ack; strict validators; shared
+  reconciled limits (plan cache 6/10/20/100/24 + 10,000-char JSON budget;
+  completed result 12 exercises/120 sets/≤120 skipped, globally unique set IDs);
+  bounded `doneChunk` transfer (≤12 chunks, ≤2 exercise slices/12 sets each)
+  with durable all-or-nothing phone reassembly and legacy single `done` support;
+  plan content hashes `ph` + snapshot version `pv`; cache/config identity keys
+  (`key`, `ck`) echoed in hello.
+- Phone sync `js/garmin/`: durable bounded `appState.garmin` (normalised v1,
+  sanitised on replace import, kept device-local on merge) including bounded
+  `planHistory` and `doneTransfers`; persistence-gated ack/rollback on
+  confirmed local save (never ack after failed/suspended/unconfirmed
+  persistence); cache/config reconciliation across phone reinstall, older
+  backup restore, watch replacement and diverged counters; exact old-plan
+  snapshot attribution (unknown/mismatched plan imports honestly as a
+  `fallbackPlan` one-off, never a newer plan); outbox with bounded exponential
+  backoff; idempotent receipts/ack; exactly-once History import via existing
+  set/finish/History owners; one-off date from watch start; conflict
+  preservation with explicit separate resolution.
+- Watch persistence is transactional: critical mutations restore a deep-cloned
+  before-state and show `Storage full - retry` / `Not synced - retry` on save
+  failure; synced is shown only after the ack itself persists. Simulator-only
+  failure injection proves rejected/recovered log, finish, ack and cache-refresh
+  flows; cache refresh during active rest preserves the workout/timer.
+- Android `GarminBridge`/`GarminSafe` around official Garmin Connect IQ
+  Companion App SDK 2.4.0 (`WIRELESS`): fixed seven-method JS interface,
+  trusted-origin checks before callbacks/events, BridgeSafe escaping, bounded
+  plain-data outbound/inbound validation (incl. new wire keys and bounded
+  `doneChunk`), selected-device/app-id checks, no workout data in native layer,
+  no new Bluetooth permission/backend/account/foreground service. MainActivity
+  lifecycle release added. `GarminSafeTest`/`BridgeSafeTest` + existing tests:
+  65 JVM tests / 11 suites.
+- Studio Settings Watches page (`connections.watches`) with status card, device
+  selection, cached plans/Start on watch, live rest controls with current
+  exercise, conflicts, preferences, troubleshooting and retained FIT import;
+  friendlier `Watch app ready`/`Watch app not installed` labels and latest sync
+  receipt title. Browser PWA shows Android requirement and disables Garmin sync
+  controls. 12 new tap intents declared (402 total); 74 Chromium checks in
+  inventory.
+- Tethered helper `make-tethered-bundle.mjs` defaults to a private `mkdtemp`
+  directory (mode 0700), resolving the CodeQL insecure temporary-file finding;
+  regression test included.
+- Version `0.15.0` (MINOR), checked mirrors, internal build `b8943f005f350`,
+  regenerated `sw.js` precache, NOTICE updated (Garmin SDK, Roboto-derived watch
+  fonts Apache-2.0 and test-only Apache-2.0 wire codec). Hardware-test Android
+  build uses `OPENHYBRID_HARDWARE_TEST=1` → application id
+  `com.mjb96.openhybrid.hardwaretest` so it installs beside production without
+  touching existing OpenHybrid data.
+
+**Evidence:** `npm run verify` passed (3,831 Node tests) including
+`tests/garmin_hardening.test.js` (11 failure-injection/regression tests) and new
+`tests/garmin_button_model.test.js` (5 button-matrix/doc/implementation
+contract tests), plus the 32 protocol/sync tests; full local
+`npm run preflight` passed all 74 required Chromium checks on the final local
+run (see handoff for duration/retry details); targeted
+`garmin-watches-browser-check` passed again; 44 simulator states + 11
+long-content/superset/paging stress captures inspected, plus 16 button-journey
+captures and delegate assertions in `docs/garmin/evidence/buttons/` (hold-UP
+preserves selection/weight/rest, edit hold acceleration, logged focus/nav,
+cancel-preserves-weight, skip/restore counts, Review BACK active, Discard BACK
+active, `light-handled=false/false`); before/after galleries
+`ux-before/` (pre-hardening `220e74f7`) and `ux-before-refinement/`
+(`b914e9d0`) vs `simulator/`; `OH|demo-chunk-builder|n=12|sets=120`; tethered
+phone chunked `doneChunk` round-trip with exactly-once import/duplicate
+ack/stale rejection using the refined build; Android
+`:app:testDebugUnitTest :app:assembleDebug` (hardware-test variant) passed.
+Artifacts and procedure:
+[`docs/garmin/README.md`](garmin/README.md),
+[`docs/garmin/BUTTON_MODEL.md`](garmin/BUTTON_MODEL.md),
+[`docs/garmin/evidence`](garmin/evidence/README.md),
+[`docs/garmin/HARDWARE_TESTING.md`](garmin/HARDWARE_TESTING.md).
+
+**Status:** G1–G9 and G11–G12 verified by automated/simulator/browser/Android-JVM
+evidence as applicable; G10 local hardware package prepared
+(`/tmp/ciq/hardware-package/`, `.hardwaretest` debug APK + `.prg`, checksums in
+handoff) but **Scenarios A–F NOT RUN** — no physical devices available. Physical
+Pixel 8 Pro + Forerunner 255 validation (including real storage-pressure and
+daylight/button feel), Connect IQ Store signing/submission and production
+release remain owner gates. Exact-head Required verification/CodeQL are
+authoritative before any merge approval.
+
 ## 23. Session log
+
+- **2026-12-17 — Garmin Forerunner 255 Music wearable milestone hardened and polished on `opencode/garmin-wearable-milestone` (`0.15.0`; draft PR [#534](https://github.com/mjb96/openHybrid/pull/534)).**
+  - Built on merged `main` `53f6d2c2` (schema v20 unchanged) with the v1 prototype preserved on draft PR #533. Protocol v2 adds config/cache/start/timer/progress/doneChunk/done/ack, chunked plan cache negotiation by committed revision + content keys, stable global set IDs, plan content hashes/snapshot history, explicit unrated vs RIR 0, bodyweight/assisted/banded and time/distance sets, display-unit conversion once, bounded durable `appState.garmin` outbox/receipts/doneTransfers/planHistory/conflicts, exactly-once History import into existing OpenHybrid owners, stale-revision rejection and explicit separate conflict resolution.
+  - Hardening pass: completion is always sent as bounded `doneChunk` (max 12 chunks; 120 sets max) with durable reorder/duplicate/interruption-safe reassembly; phone service never acks when persistence fails/suspends/is unconfirmed and rolls back for retry; watch critical writes are transactional and never claim durable success after save failure (simulator-only failure injection proves rejected/recovered log, finish, ack, cache refresh); cache/config reconciliation survives phone reinstall, older backup restore, watch replacement and diverged counters while preserving active/pending workouts; old cached-plan completions match that snapshot and never attribute to a newer revision; tethered helper uses private `mkdtemp` (CodeQL temp-file fix). 11 new regression tests in `tests/garmin_hardening.test.js`.
+  - The Connect IQ watch app (`garmin/connectiq/`, `fr255m`, Communications + Fit only) has a refined Studio 260×260 UI: chord-safe rounded selection bars, aligned pair rows, large hero values, bright rest ring with LAST/NEXT + HR and amber warning, 10-stop RIR scale, dedicated set-type/settings views, semantic warning/ok/info notice pills, READY paging, logged-set correction focused on the last set, two-line long-name wrapping; it remains phone-optional with persisted active/rest/pending state, one-press logging, edit/RIR/rest/overview/add/substitute/discard confirmation, optional ActivityRecording per-set laps and honest HR/activity availability. Native/manual research and a full five-button matrix live in `docs/garmin/BUTTON_MODEL.md`: LIGHT system-owned, hold-UP Menu without side effects on primary screens, hold-repeat edit/list overlays, selective edit acceleration, safe BACK semantics, reordered menus, last-logged failure toggle and fixed Review resume. Studio Settings → Notifications & integrations → Watches adds status, device selection, cached plans/Start on watch, live rest controls with current exercise, conflicts, preferences, friendly watch status labels and retains FIT import; browser shows Android-only clarity and FIT import.
+  - Android uses official `com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar` behind the fixed-method trusted-origin `HybridGarminBridge`; native payload validation/escaping lives in `GarminSafe`/`BridgeSafe` (tests cover new `ck`/`key`/`ph` fields and bounded incoming `doneChunk`), with no new Bluetooth permission, backend, account or foreground service. Gradle `:app:testDebugUnitTest :app:assembleDebug` passed (65 JVM tests / 11 suites); hardware-test variant installs beside production under `com.mjb96.openhybrid.hardwaretest`.
+  - Evidence: `npm run verify` passed (3,831 Node tests, including `garmin_button_model.test.js`); targeted `garmin-watches-browser-check` and full local `npm run preflight` passed all 74 required browser checks on the final local run (details in handoff); 44 simulator states + 11 stress/superset/paging captures + 16 button-journey captures/log inspected with `OH|demo-chunk-builder|n=12|sets=120`; before/after galleries, browser screenshots and chunked tethered done→History once/duplicate ack/stale rejection logs/import proof in [`docs/garmin/evidence`](garmin/evidence/README.md); button matrix in [`docs/garmin/BUTTON_MODEL.md`](garmin/BUTTON_MODEL.md); docs/ledger/architecture/research/scorecard/hardware procedure refreshed in [`docs/garmin`](garmin/README.md). Public version `0.15.0` (MINOR), internal build `b8943f005f350` (no shipped web/Android asset changed in the watch-only refinement), precache unchanged; local hardware package in `/tmp/ciq/hardware-package/` (hardware-test APK `0.0.0-main.1556-hardwaretest` + refined `fr255m` PRG; not distributed, not committed).
+  - **Hardware gate NOT RUN:** physical Pixel 8 Pro + Forerunner 255 Music Scenarios A–F (real Garmin Connect binding/permissions, sensor HR, ActivityRecording/FIT delivery, button feel, battery/memory, real storage pressure, mid-workout restarts, conflict/duplicate delivery) remain owner/device gates. No merge, production release, store upload, tag or signed production APK.
 
 - **2026-12-17 — Share Studio prepared as a review candidate (`0.14.0`).**
   - Built on the verified C4 head `c5707d99` with schema v20. The same stored image is used before and after reopening. Verified persisted crop controls and inspected updated synthetic PNG and UI captures. Gradle `testDebugUnitTest lintDebug assembleDebug` passed. Physical Android acceptance remains outstanding.
   - [Share Studio candidate](#share-studio--review-candidate) and [gallery](screenshots/share-studio/README.md).
-
 - **2026-12-17 — C4 Rate a set during rest prepared for review (targets 0.11.0).**
   - Rebased onto #527 (`3795fd83`) and reconciled V8’s merged status against #526.
   - The rest-dock rating uses the existing effort fields and validates the completed source set before saving. See the [C4 review candidate](#c4-rate-a-set-during-rest--review-candidate) and [gallery](screenshots/c4-rest-rating/README.md).
-
 - **2026-12-16 — WLC takeover reconciled against GitHub and production.**
   - The alignment fix [#527](https://github.com/mjb96/openHybrid/pull/527)
     shipped in PWA `0.10.1` (`3795fd83`, build `b5d67a39a48dc`). The live
@@ -3129,7 +3250,6 @@ retry passed. [Design](design/share-studio.md) ·
   - The unfinished calculator and C4 drafts were preserved. Continue the
     calculation slice with the history and backup contract. Physical Android
     acceptance remains outstanding.
-
 - **2026-12-15 — Workout Logging and Calculation Accuracy milestone design package recorded (mandatory v1.0.0; PROPOSED, design only).**
   - Consolidated every recent owner logger requirement into
     [docs/design/workout-logging-calculation/README.md](design/workout-logging-calculation/README.md)
@@ -3157,35 +3277,25 @@ retry passed. [Design](design/share-studio.md) ·
     merged; no PR opened/pushed, no version bump, no tag/release/signed build.
     Owner approval of this specification/layout/sequence is required before PR1;
     physical Android and existing G5/APK1 gates remain NOT RUN.
-
 - **2026-12-15 — V8 Active workout cockpit implemented for owner review (targets 0.10.0).**
   - On `opencode/v8-active-workout-cockpit` from `main` `7a89cc7d`, the open exercise card leads with `Exercise N of M` (and superset position), the next incomplete set carries `aria-current="true"`, and the active header stats reflow at 320/200% without overlap or dropped labels. Existing set shape/warm-up/hold/carry/superset/effort/rest/keyboard/receipt owners are unchanged; no schema or new store.
   - `closeFinishSessionModal` is transactional: it snapshots day draft/dates/session key/PR stats, awaits the local save, and on failure restores the draft and keeps the finish review open with inline recovery, **Export backup** and re-enabled **Finish Workout** / **Keep Training**; no false receipt or navigation, and retry saves once. `js/workout/lifecycle.js` exposes a pure unsafe-to-restart guard with `window._hybridGetWorkoutLifecycle()` / `window._hybridFlushWorkoutForRestart()` for V15b.
   - Policy/version: public `0.10.0` (MINOR), checked mirrors and regenerated internal build id/precache; no tag, GitHub Release or signed build. Evidence: `npm run verify` 3,725 Node tests plus static gates; targeted `ux-active-workout`, `finish-review`, `set-row`, `lg2-keyboard` and `rest-timer` browser checks passed; full local `npm run preflight` passed **71/71 browser checks in 640.8 s** (one timeout retry passed); Gradle debug build passed with merged manifest `versionName="0.10.0"`; V8 captures regenerated and inspected (`docs/screenshots/v8-cockpit/README.md`). Exact-head CI recorded on PR. Physical Android device gates remain outstanding.
-
 - **2026-12-15 — Semantic versioning, pre-1.0 baseline and release management delivered.**
   - PR [#523](https://github.com/mjb96/openHybrid/pull/523) squash-merged at approved head `362aae10af6ca3ed50dae08aaa5d10d6e66f1e6c` as `7a89cc7d3e0b7ee49a9d55e2fe003f51822c0023`; merged tree matches. The owner's revised directive sets the initial public semantic baseline to **`0.9.0`**; OpenHybrid remains pre-1.0 until the approved roadmap and release-readiness gates complete, and **`v1.0.0` is reserved for the first complete, stable public GitHub release** (never created prematurely). PATCH is bug fixes/minor refinements; MINOR is new features/significant redesigns/substantial improvements; MAJOR is generation/breaking compatibility.
   - `package.json` `version` is the single public source (strict `MAJOR.MINOR.PATCH` or `MAJOR.MINOR.PATCH-rc.N`); `npm run version:check` keeps `APP_VERSION`, `package-lock.json` and Android's default `versionName` synced. `js/build-info.js` (`npm run build-id:gen`/`build-id:check`) carries the content-derived internal build identifier; Settings → App & support displays both the running public version and internal build identifier, with About repeating them.
   - Every production PWA/Android change requires a newer public semantic version through the PR version-bump gate; docs-only, tests/tooling and internal development builds do not bump it. Release guards support pre-1.0 and `-rc.N` versions with strict semantic ordering; pre-1.0/RC milestones are GitHub pre-releases. Android `versionCode` remains the monotonic commit count, never reset; floor 1554 is pinned to `docs/RELEASES.md`. Signing, offline behavior, data and update mechanisms are unchanged.
   - Evidence: integrated PR #522 at `f9314c34` preserving mandatory Sex selection/schema v19 and all 71 browser checks; `sw.js` and `js/build-info.js` (`b528982913cea`) regenerated. Exact-head CI was fully green. `npm run verify` passed 3,721 Node tests; local preflight passed **71/71 browser checks in 659.3 s**; Gradle debug build passed with `versionName="0.9.0"`. Post-merge `main` synced, production served cache `openhybrid-v122-h8ae83ba73fe3`, 21 runtime files matched bytes, and live production Chromium confirmed Settings `openHybrid v0.9.0` / `Internal build b528982913cea` plus mandatory Male/Female enforcement. No tag, GitHub Release or signed build was created.
-
 - **2026-12-15 — Mandatory Sex selection delivered.**
   - [PR #522](https://github.com/mjb96/openHybrid/pull/522) squash-merged at approved head `e949e2320f03624ca85c36aa1fb88d225b2c20d5` as `4c810f4ce3487f8cb1a2b10cf4f4cf063cb3bbec`; merged tree `7de2ee58` matches the approved head. Exact-head Required verification was fully green (static, all browser shards, Android, CodeQL, Workers preview).
   - On `opencode/mandatory-sex-selection` from `main` `a51e5be7`, **Sex** is required with canonical stored values `male`/`female`. New profiles choose explicitly in onboarding; existing/legacy/missing/null/invalid profiles get the non-dismissible prompt on launch; valid profiles are never prompted; Profile can change but not clear/reset; validation, store, cross-tab sync, imports and merge enforce the rules. Schema v18→v19 maps legacy values to temporary unresolved `null`; history/notes/weight/photos/preferences are preserved and no sex-dependent calculation existed to change.
   - Backups remain compatible: legacy values normalize to temporary unresolved `null`, Merge keeps a valid local choice or fills unresolved from a valid import, Replace prompts before continuing, exports are canonical. Browser/Android Back, Escape, direct navigation, reload, restart and offline launch cannot bypass the prompt. UI follows Studio in Light/dark at 320/390/412 and 200% text.
   - Evidence: `npm run verify` passed; full `npm run preflight` passed 71/71 browser checks in 791.0 s; new `mandatory-sex-browser-check` and updated modal accessibility pass; Gradle `testDebugUnitTest assembleDebug` succeeded and API 36 ARM64 emulator WebView verification passed onboarding, legacy prompt, hardware Back, direct hash, restart and data preservation. Captures: [mandatory Sex gallery](screenshots/mandatory-sex/README.md). Physical-device acceptance remains outstanding (owner/device gate).
-
 - **2026-12-15 — V3 Settings directory delivered.**
   - PR [#521](https://github.com/mjb96/openHybrid/pull/521) squash-merged as `a51e5be7` from approved head `a9a87b17`; merged tree `aae8f1b1` matches the approved tree. The six-category Studio directory, search and single Profile entry are delivered; V8 remains the next visual slice after the semantic-versioning PR.
-
 - **2026-12-15 — V3 Settings directory implementation evidence (pre-merge record; delivered in PR #521).**
   - On `opencode/v3-settings-redesign` from main `3061273c`, Settings now opens the approved six-category Studio directory with one local search, one Athlete → Profile entry and one quiet Your data panel. Existing leaf routes, page IDs, aliases, store paths/defaults and contextual owners are unchanged; six presentation category routes are declared in `js/navigation/destinations.js`.
   - Search finds leaves and visible settings, omits module-hidden entries, scores within one field/word (`thm` → Theme; `backup` → Data & backup) and restores query/focus on Back. Shared leaf/Profile visual polish keeps 64 px rows, 36 px icon tiles, 48 px controls and Light/Studio dark parity.
   - Deferred separately: V6 Profile/Goals, Running leaf, week-start/rest-alert moves, V5b Data centre, V15a updates, V14 offline/help/privacy, Android permission diagnostics, new preferences and storage-quota UI rollback. Specification: [V3 visual spec](design/cycle-3/settings-v3-visual-spec.md); captures: [V3 gallery](screenshots/v3-settings/README.md).
   - Evidence: `npm run verify` passed; full `npm run preflight` passed 70/70 browser checks in 852.6 s (three timeout retries, all passed on retry); `contrast-audit` 0 P0/P1/P2 across five modes; Settings surface checks and `tap-map --surface=settings` (21/21 origins, 0 defects) passed; full tap-map 54/54 origins with only the pre-existing Progress exercise Back expected-destination row.
   - Exact-head Required verification was recorded on the PR. Delivered in PR #521; no signed build, tag or release.
-
-- **2026-12-15 — V7 design merged, implementation held for owner approval.**
-  - [PR #517](https://github.com/mjb96/openHybrid/pull/517) squash-merged at `415d7822` from approved head `f7fbb136`. The trees match. The production runtime allowlist is unchanged, and the index, manifest, worker and five other deployed files match both commits. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49416563104) · [Main security scan](https://github.com/mjb96/openHybrid/actions/runs/49417640557).
-  - [PR #518](https://github.com/mjb96/openHybrid/pull/518) preserves Flash's shared session sheet, week panel and one-tap workout entry. The review pass restores the Studio surface and reflow, corrects dated recaps and guarded Train previews, and preserves sibling preferences through density saves, Reset and backup transfer. Codex's rebased candidate `d249f5ba` passed exact-head Required verification, CodeQL and the Workers preview. The takeover review corrected Customize Home preview reflow at 320/390 with 200% text, hid the empty Recovery group on rest days without readiness, and suppressed the duplicate week-end next-session line; local `npm run verify` and the full 70-check preflight passed. [Production-bundle screenshots](screenshots/v7-home-train/implementation/README.md) and [handoff](../HANDOFF.md). Exact-head CI is recorded on the PR.
-  - Physical Android and owner-installed PWA remain outstanding. The implementation still requires exact-head owner approval.

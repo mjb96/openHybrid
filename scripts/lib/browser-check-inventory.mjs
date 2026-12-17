@@ -85,6 +85,9 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/settings-scroll-browser-check.mjs', seconds: 20.5 },
   { script: 'scripts/settings-interaction-browser-check.mjs', seconds: 26.6 },
   { script: 'scripts/settings-contextual-browser-check.mjs', seconds: 12.1 },
+  // Garmin Watches page: browser-unsupported clarity + Android bridge contract
+  // (mock transport) through Settings, connectivity, cache, rest, done/ack and conflict.
+  { script: 'scripts/garmin-watches-browser-check.mjs', seconds: 30.0 },
   { script: 'scripts/progress-hub-browser-check.mjs', seconds: 124.0 },
   { script: 'scripts/all-lifts-browser-check.mjs', seconds: 18.7 },
   { script: 'scripts/records-browser-check.mjs', seconds: 10.7 },

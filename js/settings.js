@@ -381,6 +381,11 @@ export function initSettings(getStateFn) {
       }
     });
 
+    document.addEventListener('garmin:changed', () => {
+      const overlay = document.getElementById('settingsOverlay');
+      if (overlay?.classList.contains('active')) _refreshSettingsSurface();
+    });
+
     document.addEventListener('change', (event) => {
       const el = event.target;
       if (!(el instanceof HTMLInputElement)) return;

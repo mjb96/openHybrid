@@ -13,6 +13,14 @@ val packageVersion = Regex("\"version\"\\s*:\\s*\"([0-9]+\\.[0-9]+\\.[0-9]+(?:-r
     ?.groupValues?.get(1)
     ?: error("package.json must declare a MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-rc.N public version")
 
+// Local hardware-test packaging only. A debug APK shares the production
+// applicationId but is debug-signed, so it cannot replace a release-signed
+// install. With -PopenhybridHardwareTest=true (or OPENHYBRID_HARDWARE_TEST=1)
+// the test build installs beside production under a separate applicationId,
+// never touching the athlete's existing OpenHybrid data.
+val hardwareTestPackage = (providers.gradleProperty("openhybridHardwareTest").orNull
+    ?: System.getenv("OPENHYBRID_HARDWARE_TEST"))?.lowercase() in setOf("1", "true", "yes")
+
 android {
     namespace = "com.mjb96.openhybrid"
     compileSdk = 36
@@ -24,6 +32,11 @@ android {
         // Bump via CI: export VERSION_CODE=$(git rev-list --count HEAD) before the build.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = System.getenv("VERSION_NAME") ?: packageVersion
+
+        if (hardwareTestPackage) {
+            applicationIdSuffix = ".hardwaretest"
+            versionNameSuffix = "-hardwaretest"
+        }
 
         buildConfigField("String", "APP_URL", "\"https://appassets.androidplatform.net/assets/www/index.html\"")
     }
@@ -108,6 +121,10 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.health.connect)
     implementation(libs.kotlinx.coroutines.android)
+    // Official Garmin Connect IQ Companion App SDK (Maven Central, AAR). The
+    // SDK is the only phone↔watch transport; it owns no OpenHybrid workout data.
+    implementation("${libs.garmin.companion.get()}@aar")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

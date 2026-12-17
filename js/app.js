@@ -33,6 +33,7 @@ import {
   reseedActiveProgramIntoWeek,
   startProgramActivation,
   saveStateToLocalStorage,
+  saveStateToLocalStorageNow,
   scheduleLocalSave,
   pullEngineDataFromStorage,
   triggerCSVExport,
@@ -98,6 +99,7 @@ import { updateFavouriteStar } from './exercises/favourites.js';
 import { releaseWorkoutWakeLock, initWorkoutWakeLock } from './workout/keep-awake.js';
 import { saveMapToDB } from './db.js';
 import { initGarminRunImport, initGarminGymImport } from './garmin.js';
+import { getGarminSyncService, initGarminSyncService } from './garmin/sync.js';
 import { initRunLogger, openRunLogger, closeRunLogger, saveManualRun } from './run-logger.js';
 import { initOnboarding, shouldShowOnboarding, startOnboarding, handleOnboardingAction } from './onboarding.js';
 import { initSexGate, syncSexGate, handleSexGateAction } from './profile/sex-gate.js';
@@ -192,6 +194,10 @@ document.addEventListener('settings:changed', (event) => {
     if (keys.includes('weekStartDay')) {
       setCalendarWeekStart(appState.settings?.weekStartDay);
       hydrateCurrentView();
+    }
+    const garminKeys = keys.filter((key) => key.startsWith('garmin') || key === 'weightUnit');
+    if (garminKeys.length && getGarminSyncService()) {
+      void getGarminSyncService().onSettingsChanged(keys);
     }
   } catch (err) {
     console.warn('Settings refresh failed after a settings sync.', err);
@@ -2326,6 +2332,18 @@ document.addEventListener('click', (e) => {
   else if (action === 'reset-all-data') confirmResetAllData();
   else if (action === 'hc-toggle-connect') hcToggleConnect();
   else if (action === 'hc-sync-now') hcSyncNow();
+  else if (action === 'garmin-connect') { const garmin = getGarminSyncService(); if (garmin) void garmin.connect(); }
+  else if (action === 'garmin-disconnect') { const garmin = getGarminSyncService(); if (garmin) void garmin.disconnect(); }
+  else if (action === 'garmin-refresh') { const garmin = getGarminSyncService(); if (garmin) void garmin.refreshDevices(); }
+  else if (action === 'garmin-sync-now') { const garmin = getGarminSyncService(); if (garmin) void garmin.syncNow(); }
+  else if (action === 'garmin-cache-refresh') { const garmin = getGarminSyncService(); if (garmin) void garmin.refreshCache({ send: true }); }
+  else if (action === 'garmin-select-device') { const garmin = getGarminSyncService(); if (garmin) void garmin.selectDevice(target.getAttribute('data-device-id') || ''); }
+  else if (action === 'garmin-open-app') { const garmin = getGarminSyncService(); if (garmin) void garmin.openWatchApp(); }
+  else if (action === 'garmin-start-plan') { const garmin = getGarminSyncService(); if (garmin) void garmin.startOnWatch(target.getAttribute('data-pid') || ''); }
+  else if (action === 'garmin-rest-extend') { const garmin = getGarminSyncService(); if (garmin) void garmin.sendTimerAction('extend'); }
+  else if (action === 'garmin-rest-shorten') { const garmin = getGarminSyncService(); if (garmin) void garmin.sendTimerAction('shorten'); }
+  else if (action === 'garmin-rest-skip') { const garmin = getGarminSyncService(); if (garmin) void garmin.sendTimerAction('skip'); }
+  else if (action === 'garmin-resolve-conflict') { const garmin = getGarminSyncService(); if (garmin) void garmin.resolveConflict(target.getAttribute('data-wid') || ''); }
   else if (action === 'set-fitness-goal')     setFitnessGoal(target.getAttribute('data-goal'));
   else if (action === 'set-weight-goal')      setWeightGoal(target.getAttribute('data-weight-goal'));
   else if (action === 'set-fitness-level')    setFitnessLevel(target.getAttribute('data-level'));
@@ -3108,6 +3126,20 @@ async function bootstrapApp() {
     }, e.detail?.trigger || null));
     determineDefaultCalendarDay();
     await pullEngineDataFromStorage();
+    initGarminSyncService({
+      getState: () => appState,
+      // Confirmed synchronous localStorage write (no async mirror fallback):
+      // the sync service never acknowledges a completed workout until this
+      // returns true. If device storage is full/suspended, the watch retries.
+      save: (suppress) => saveStateToLocalStorageNow(suppress, { requireLocal: true }),
+      notify: () => { /* garmin:changed drives the Settings repaint */ },
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        const garmin = getGarminSyncService();
+        if (garmin) void garmin.onResume();
+      }
+    });
     // Recovery may immediately attach a device-local active session to app
     // state, so the stored training history must be loaded first.
     initGpsTracker();

@@ -718,6 +718,11 @@ export function mergeStates(current, imported) {
   // Health Connect is a DEVICE grant. A file must never claim a connection it
   // does not have on this phone.
   if (isRecord(current?.healthConnect)) state.healthConnect = current.healthConnect;
+  // Garmin sync state is device-local transport state (outbox, receipts, cached
+  // IDs, unresolved conflicts). A merge keeps this device's copy so importing a
+  // backup cannot clear pending watch completions or claim another phone's link.
+  if (isRecord(current?.garmin)) state.garmin = current.garmin;
+  else delete state.garmin;
 
   // Scalars: the athlete's current program position is never moved by a merge.
   for (const key of ['thresholdPaceSeconds', 'weekStartedAt', 'deloadApplied', '_deloadDismissedWeek']) {

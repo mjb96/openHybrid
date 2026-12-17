@@ -1,0 +1,190 @@
+{
+  "config": {
+    "v": 2,
+    "t": "config",
+    "rev": 1,
+    "ts": 1797506404,
+    "ck": "b499468b",
+    "unit": "kg",
+    "restVib": true,
+    "restWarn": true,
+    "hr": true,
+    "activity": true,
+    "cacheUpcoming": true
+  },
+  "cacheStart": {
+    "v": 2,
+    "t": "cacheStart",
+    "rev": 1,
+    "key": "f899d3dd",
+    "ts": 1797506404,
+    "count": 1
+  },
+  "plans": [
+    {
+      "v": 2,
+      "t": "plan",
+      "pid": "program:act_synthetic_hybrid:5:thu",
+      "rev": 1,
+      "ts": 1797506404,
+      "unit": "kg",
+      "title": "Push + Easy Run",
+      "kind": "today",
+      "ex": [
+        {
+          "k": "Incline Dumbbell Press",
+          "n": "Incline Dumbbell Press",
+          "rest": 90,
+          "s": [
+            {
+              "i": "e0s0",
+              "r": 10,
+              "tl": "10",
+              "w": 30,
+              "b": "each"
+            },
+            {
+              "i": "e0s1",
+              "r": 10,
+              "tl": "10",
+              "w": 30,
+              "b": "each"
+            },
+            {
+              "i": "e0s2",
+              "r": 10,
+              "tl": "10",
+              "w": 30,
+              "b": "each"
+            }
+          ],
+          "prev": {
+            "w": 30,
+            "r": 10,
+            "rir": 3
+          }
+        },
+        {
+          "k": "Lateral Raise",
+          "n": "Dumbbell Lateral Raise",
+          "rest": 60,
+          "s": [
+            {
+              "i": "e1s0",
+              "r": 12,
+              "tl": "12",
+              "w": 12,
+              "b": "each"
+            },
+            {
+              "i": "e1s1",
+              "r": 12,
+              "tl": "12",
+              "w": 12,
+              "b": "each"
+            },
+            {
+              "i": "e1s2",
+              "r": 12,
+              "tl": "12",
+              "w": 12,
+              "b": "each"
+            }
+          ],
+          "prev": {
+            "w": 12,
+            "r": 12,
+            "rir": 3
+          }
+        },
+        {
+          "k": "Cable Triceps Pushdown",
+          "n": "Cable Triceps Pushdown",
+          "rest": 60,
+          "s": [
+            {
+              "i": "e2s0",
+              "r": 12,
+              "tl": "12",
+              "w": 25
+            },
+            {
+              "i": "e2s1",
+              "r": 12,
+              "tl": "12",
+              "w": 25
+            },
+            {
+              "i": "e2s2",
+              "r": 12,
+              "tl": "12",
+              "w": 25
+            }
+          ],
+          "prev": {
+            "w": 25,
+            "r": 12,
+            "rir": 3
+          }
+        }
+      ],
+      "est": 15,
+      "ph": "9bd4bc18",
+      "cacheRev": 1
+    }
+  ],
+  "exercises": {
+    "v": 2,
+    "t": "exercises",
+    "rev": 1,
+    "ts": 1797506404,
+    "items": [
+      {
+        "n": "Barbell Bench Press"
+      },
+      {
+        "n": "Incline Dumbbell Press",
+        "b": "each"
+      },
+      {
+        "n": "Dumbbell Lateral Raise",
+        "b": "each"
+      },
+      {
+        "n": "Cable Triceps Pushdown"
+      },
+      {
+        "n": "Back Squat"
+      },
+      {
+        "n": "Romanian Deadlift"
+      },
+      {
+        "n": "Walking Lunge"
+      },
+      {
+        "n": "Barbell Row"
+      },
+      {
+        "n": "Overhead Press"
+      }
+    ]
+  },
+  "cacheEnd": {
+    "v": 2,
+    "t": "cacheEnd",
+    "rev": 1,
+    "key": "f899d3dd",
+    "ts": 1797506404,
+    "count": 1,
+    "today": "program:act_synthetic_hybrid:5:thu"
+  },
+  "start": {
+    "v": 2,
+    "t": "start",
+    "pid": "program:act_synthetic_hybrid:5:thu",
+    "wid": "gw_tether_01",
+    "rev": 1,
+    "ts": 1797506404
+  }
+}
