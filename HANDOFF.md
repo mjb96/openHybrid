@@ -3,6 +3,45 @@
 *Snapshot: 2026-12-18, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## Home Workout options inline action group — bug-fix candidate · 18 December 2026
+
+Branch `opencode/home-workout-options-fix` reconciles the Home Workout options
+fix onto `main` `f373082b` (`0.17.0`, after merged #535/#536) and targets
+`0.17.1` (PATCH, internal build `be56092e6d16b`). Draft
+[PR #537](https://github.com/mjb96/openHybrid/pull/537) is updated from the
+verified head; exact-head CI is authoritative and merge/deployment require
+explicit owner authorization of the new exact head. The reconciled tree
+preserves both the WLC-10/WLC-05 combined implementation and this Home fix.
+
+The Home Today card's `Workout options` control now toggles an inline Studio
+action group inside the card instead of opening the shared floating
+`.action-menu`. It stays collapsed by default, reflects state through
+`aria-expanded` and a rotating chevron, renders both `Choose another workout`
+and `Move this workout…` (when movable) as 48px full-width action rows inside
+the card, closes after choosing an action, and keeps scroll position stable when
+toggling. Android system Back collapses the expanded controls in place and
+keeps focus on the trigger before navigating away; the inline disclosure is
+presentation-only and never writes state. The shared `js/ui/action-menu.js`
+used by Plans/routines/program/editor overflow menus also clamps measured
+width/height inside every viewport edge (fixing left-edge clipping and tall
+200%-text lists), toggles closed from the same trigger, and ties its deferred
+outside-tap timer to the menu instance. History's inline Activity actions menu
+was audited and already toggled/clamped/dismissed safely.
+
+**Evidence.** `npm run verify` passed typecheck, `0.17.1` version mirrors,
+build-id/precache checks, workflow/theme guards, **3,839 Node tests** and smoke.
+New `tests/action_menu.test.js` plus updated `home_today_card.test.js` pass.
+Focused `home-today-browser-check` (320/390/412 × dark/light × 200% inline
+options matrix over collapsed/expanded prescriptions: toggle, chevron, 44px+
+targets, hit-testing, clipping, overflow, scroll stability, action selection,
+Android Back), `move-day-browser-check` and the focused overflow-menu checks passed. The optional full `npm run tap:map` crawl reached 54/54 origins and reported two existing navigation findings unrelated to this slice (`progress/exercise` ← Back to Exercise landing `train/exercise` instead of `progress/hub`, and `history/detail` Share opening `sheet/unidentified` instead of `sheet/share-studio`); neither is a Workout/overflow menu regression and both are left for a separate navigation fix.
+Full local reconciled `npm run preflight` passed **74/74 required browser checks in 826.2 s** (concurrency 3, two timeout retries passed on retry).
+Refreshed before/after captures were inspected at 412/390, both themes and
+200% text: [Home Workout options gallery](docs/screenshots/home-workout-options/README.md).
+
+**Pending.** Physical Android device acceptance (Pixel 8 Pro gesture/three-button
+Back, large text and real WebView touch) is **NOT RUN** (human/device gate).
+Merge remains unauthorized pending explicit owner approval of the exact PR head.
 ## WLC-05 inline effort and Workout logging settings — review candidate · 17 December 2026
 
 Draft [#536](https://github.com/mjb96/openHybrid/pull/536) on branch

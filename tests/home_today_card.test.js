@@ -362,6 +362,35 @@ test('a longer workout renders one complete ordered list and a discoverable disc
   }
 });
 
+test('Home Workout options is an inline expandable group inside the ready card', () => {
+  const card = buildTodayCardModel({
+    state: state(), program: PROGRAM, model, now: MONDAY, tz: DISPLAY_TZ,
+  });
+  const collapsed = todayCardHTML(card, {
+    expanded: false, canMove: true, moveDay: 'mon', workoutOptionsExpanded: false,
+  });
+  assert.doesNotMatch(collapsed, /aria-haspopup="menu"/);
+  assert.match(collapsed, /data-action="workout-options"[^>]*aria-expanded="false"[^>]*aria-controls="homeWorkoutOptions"/);
+  assert.match(collapsed, /id="homeWorkoutOptions"[^>]*role="group"[^>]*aria-label="Workout options"[^>]*hidden/);
+  assert.match(collapsed, /data-action="open-program-workout-picker"[^>]*><span>Choose another workout<\/span>/);
+  assert.match(collapsed, /data-action="move-day" data-day="mon"[^>]*><span>Move this workout…<\/span>/);
+
+  const expanded = todayCardHTML(card, {
+    expanded: true, canMove: true, moveDay: 'mon', workoutOptionsExpanded: true,
+  });
+  assert.match(expanded, /data-action="workout-options"[^>]*aria-expanded="true"[^>]*aria-controls="homeWorkoutOptions"/);
+  const panel = expanded.match(/<div[^>]*id="homeWorkoutOptions"[^>]*>/)?.[0] || '';
+  assert.ok(panel);
+  assert.doesNotMatch(panel, /\bhidden\b/);
+  assert.match(expanded, /today-card__options-chevron/);
+
+  const noMove = todayCardHTML(card, {
+    expanded: false, canMove: false, moveDay: 'mon', workoutOptionsExpanded: false,
+  });
+  assert.match(noMove, /data-action="open-program-workout-picker"/);
+  assert.doesNotMatch(noMove, /data-action="move-day"/);
+});
+
 test('a day whose plan moved away is rest, not the old weekday plan', () => {
   const card = buildTodayCardModel({
     state: state(), program: PROGRAM, model, now: MONDAY, tz: DISPLAY_TZ,
