@@ -3006,8 +3006,12 @@ are unchanged by this handoff.
 **Status: IN PROGRESS (16 December 2026).** The owner has directed the
 takeover to continue the bounded sequence with exact-head approval before each
 merge. The [requirement ledger](design/workout-logging-calculation/README.md)
-records each row's status, with the calculation and historical safety slice next
-after swipe and discoverability.
+records the requirements and acceptance gates. Swipe Delete and discoverability
+merged in #528 (`0.11.0`). The calculation and historical safety slice
+[#529](https://github.com/mjb96/openHybrid/pull/529) merged as `08d90c87`
+(`0.12.0`, schema v20) from approved head `91382f7e`. The merged tree matched
+the approved tree. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49939758345)
+passed on the approved head.
 
 - [Set options, discoverability, swipe-delete, inline effort, logging settings and bodyweight table](design/workout-logging-calculation/set-options-and-swipe.md)
 - [Catalogue audit and proposed metadata](design/workout-logging-calculation/catalogue-audit.md)
@@ -3056,7 +3060,7 @@ recorded. **No shipped source, schema, version or production asset was changed.*
 ### C4 Rate a set during rest — review candidate
 
 Draft [#530](https://github.com/mjb96/openHybrid/pull/530) targets `0.13.0`
-above the `0.12.0` calculation core ([#529](https://github.com/mjb96/openHybrid/pull/529)). The optional **Rate set N**
+on `main` after the `0.12.0` calculation core ([#529](https://github.com/mjb96/openHybrid/pull/529)). The optional **Rate set N**
 shortcut in the rest dock opens the existing reps-in-reserve scale. Selecting
 a value saves to the exact completed source set and shows the result with
 **Edit**. Cancel and Back are non-mutating, the return target is the dock
@@ -3084,7 +3088,9 @@ failed the workout-picker step before Tuesday opened. The browser check now
 waits for the picker transition and pending navigation, then requires Tuesday
 to render before asserting that Monday’s rest was cleared.
 
-The change awaits exact-head CI and owner merge approval. Physical Android
+The prior draft passed [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49962047673).
+The reconciliation against merged `main` preserves its runtime tree and
+requires fresh exact-head CI and owner approval. Physical Android
 rest alerts, IME and system Back are **NOT RUN**. Swipe Delete merged as [#528](https://github.com/mjb96/openHybrid/pull/528)
 at `93943bcb` (`0.11.0`). Share Studio will need a version newer than C4.
 

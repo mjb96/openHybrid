@@ -6,7 +6,8 @@ session. A handoff records observed facts; it does not authorize scope by itself
 ## C4 Rate a set during rest — implementation candidate · 17 December 2026
 
 Draft [#530](https://github.com/mjb96/openHybrid/pull/530) targets `0.13.0`
-above the `0.12.0` calculation core in [#529](https://github.com/mjb96/openHybrid/pull/529). The [C4 specification](docs/design/cycle-3/capabilities.md#c4--rate-a-set-during-rest)
+on `main` after the `0.12.0` calculation core [#529](https://github.com/mjb96/openHybrid/pull/529)
+merged as `08d90c87`. The [C4 specification](docs/design/cycle-3/capabilities.md#c4--rate-a-set-during-rest)
 and [rendered evidence](docs/screenshots/c4-rest-rating/README.md) cover the
 optional rest-dock shortcut. Choosing reps left saves effort to the completed
 source set and returns focus to the dock. The clock and rest controls stay
@@ -17,8 +18,8 @@ The mutation revalidates the source and requires a successful local save before
 showing the rating as saved. C4 uses the existing effort fields in schema v20.
 See the [canonical delivery entry](docs/IMPROVEMENT_ROADMAP.md#c4-rate-a-set-during-rest--review-candidate)
 for verification status and remaining gates. Physical Android rest alerts,
-IME and system Back are **NOT RUN**. Share Studio’s existing `0.13.0` branch
-will need its own version bump after C4.
+IME and system Back are **NOT RUN**. Share Studio [#531](https://github.com/mjb96/openHybrid/pull/531)
+targets `0.14.0` after C4.
 
 ## Workout Logging and Calculation Accuracy · 16 December 2026
 
@@ -35,10 +36,11 @@ landed at `93943bcb` (`0.11.0`) with exact-head checks green, bringing Swipe
 Delete, exact Undo and the set-number affordance. The current candidate keeps
 both removal entry points and verifies them against rest rating.
 
-**Calculation core · Review.** [#529](https://github.com/mjb96/openHybrid/pull/529)
-owns schema v20 and versioned set calculations. It preserves legacy arithmetic
-and completed-set meaning. The C4 draft is stacked so the calculation review
-can be approved independently. Physical Android acceptance is outstanding.
+**Calculation core · Merged.** [#529](https://github.com/mjb96/openHybrid/pull/529)
+landed as `08d90c87` (`0.12.0`) from approved head `91382f7e`. The merged tree
+matches the approved tree. The calculation owner preserves legacy arithmetic
+and recorded-set meaning as schema v20 is introduced. Required verification,
+CodeQL and the Workers preview passed. Physical Android acceptance remains open.
 
 ## V8 Active workout cockpit — delivered · 15 December 2026
 
