@@ -52,7 +52,7 @@ import { trackFocusVisibility, trackVisibleViewport } from './ui/visible-viewpor
 import { applyModuleVisibility, moduleEnabled } from './modules.js';
 
 import { initEngine, paceSecondsPerKm } from './engine.js';
-import { initHome, renderHome, openFastingDetail, answerCoachOnHome } from './home.js';
+import { initHome, renderHome, openFastingDetail, answerCoachOnHome, closeHomeWorkoutOptions } from './home.js';
 import { computeDashboardModel } from './home/dashboard-model.js';
 import { scheduledDayForDate } from './schedule/week.js';
 import { buildTrainLanding } from './train/train-landing.js';
@@ -3004,6 +3004,9 @@ function _submitProgramRating() {
 // ==========================================
 if (typeof window !== 'undefined') {
   window.__onAndroidBack = function () {
+    // An expanded inline Home Workout options group is the shallowest surface:
+    // Back collapses it in place before navigating away or leaving Home.
+    if (closeHomeWorkoutOptions()) return 'handled';
     // A transient overflow/action menu is the shallowest surface — Back dismisses
     // it first (it manages no history of its own to avoid modal collisions).
     if (isActionMenuOpen()) { closeActionMenu(); return 'handled'; }

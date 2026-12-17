@@ -280,7 +280,7 @@ async function todayFit(page, label, { requirePrimary = true } = {}) {
   const fit = await page.evaluate(() => {
     const card = document.querySelector('.today-card');
     if (!card) return { missing: true };
-    const clipped = [...card.querySelectorAll('.today-card__title, .today-card__meta, .today-card__preview--workout, .today-card__preview--workout .today-card__preview-name, .today-card__preview--workout .today-card__preview-target, .today-card__readiness, .today-card__show-all')]
+    const clipped = [...card.querySelectorAll('.today-card__title, .today-card__meta, .today-card__preview--workout, .today-card__preview--workout .today-card__preview-name, .today-card__preview--workout .today-card__preview-target, .today-card__readiness, .today-card__show-all, .today-card__options, .today-card__option')]
       .filter((el) => {
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden' || !el.getClientRects().length) return false;
@@ -1117,6 +1117,190 @@ try {
     ok(!/Last strength workout/.test(stale.action + stale.evidence),
       'deleting the source suppresses the stale return action');
     ok(stale.actionAttr !== 'open-activity-detail', 'no dead activity link survives source deletion');
+    await context.close();
+  }
+
+  // Workout options: an inline expandable action group inside the Today card,
+  // not a floating dropdown. Toggles from its trigger, reflects state in the
+  // chevron, stays inside the card/viewport without clipping or overlap, keeps
+  // scroll position, closes after an action, and Android Back dismisses it
+  // before leaving Home. Covers expanded/collapsed prescriptions, both themes,
+  // phone widths and 200% text.
+  for (const [width, theme, scale] of [
+    [320, 'dark', 2], [320, 'light', 2], [390, 'dark', 1], [390, 'light', 1], [412, 'dark', 1], [412, 'light', 2],
+  ]) {
+    const label = `${width}px ${theme} ${scale === 2 ? '200%' : 'default'} Workout options`;
+    const { context, page } = await openState({
+      state: 'ready', width, theme, height: scale === 2 ? 1100 : 900, longWorkout: true,
+    });
+    if (scale === 2) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.waitForTimeout(180);
+    const options = page.locator('#homeTodayCard [data-action="workout-options"]');
+    await options.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(100);
+    const readOptions = () => page.evaluate(() => {
+      const card = document.querySelector('#homeTodayCard .today-card');
+      const toggle = card?.querySelector('[data-action="workout-options"]');
+      const panel = document.getElementById('homeWorkoutOptions');
+      const chevron = toggle?.querySelector('.today-card__options-chevron');
+      const rect = (el) => {
+        const r = el?.getBoundingClientRect();
+        return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } : null;
+      };
+      const actions = [...(panel?.querySelectorAll('[data-action]') || [])];
+      return {
+        activeTab: document.querySelector('.view-container.active')?.id || '',
+        expanded: toggle?.getAttribute('aria-expanded') || '',
+        controls: toggle?.getAttribute('aria-controls') || '',
+        popup: toggle?.getAttribute('aria-haspopup') || '',
+        panelHidden: !!panel?.hidden,
+        panelDisplay: panel ? getComputedStyle(panel).display : '',
+        panelRect: rect(panel),
+        toggleRect: rect(toggle),
+        cardRect: rect(card),
+        chevronTransform: chevron ? getComputedStyle(chevron).transform : '',
+        scrollY: window.scrollY,
+        viewport: { width: innerWidth, height: innerHeight },
+        pageOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+        actionMenu: !!document.querySelector('.action-menu[role="menu"]'),
+        previewRows: card?.querySelectorAll('#homeTodayWorkoutList .today-card__preview-row:not(.today-card__preview-row--more), #homeTodayWorkoutList .today-card__preview-row').length || 0,
+        visiblePreviewRows: [...(card?.querySelectorAll('#homeTodayWorkoutList .today-card__preview-row') || [])].filter((row) => row.getBoundingClientRect().height > 0).length,
+        options: actions.map((el) => {
+          const r = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          const x = Math.min(innerWidth - 1, Math.max(0, r.left + Math.min(r.width / 2, 40)));
+          const y = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2));
+          const hit = document.elementFromPoint(x, y);
+          return {
+            action: el.getAttribute('data-action') || '',
+            text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+            left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height,
+            visible: style.display !== 'none' && style.visibility !== 'hidden' && r.width > 0 && r.height > 0,
+            clipped: el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
+            hit: !!hit && (hit === el || el.contains(hit)),
+          };
+        }),
+        focused: document.activeElement?.getAttribute?.('data-action') || '',
+      };
+    });
+
+    const closed0 = await readOptions();
+    ok(closed0.expanded === 'false' && closed0.controls === 'homeWorkoutOptions' && closed0.popup === ''
+      && closed0.panelHidden && closed0.panelDisplay === 'none',
+    `${label}: starts collapsed as an inline disclosure (no popup menu)`);
+    ok(closed0.toggleRect && closed0.toggleRect.height >= 43.5
+      && closed0.toggleRect.left >= 0 && closed0.toggleRect.right <= width + 0.5
+      && closed0.options.every((option) => !option.visible),
+    `${label}: the trigger is a 44px in-viewport target and actions are hidden`);
+    ok(!closed0.actionMenu && closed0.activeTab === 'view-home', `${label}: no floating action menu appears`);
+    const scroll0 = closed0.scrollY;
+
+    await options.click();
+    await page.waitForTimeout(260);
+    const open1 = await readOptions();
+    console.log(`${label} expanded:`, JSON.stringify({
+      actions: open1.options.map((option) => option.text), scroll: [scroll0, open1.scrollY],
+      panel: open1.panelRect, card: open1.cardRect,
+    }));
+    ok(open1.expanded === 'true' && !open1.panelHidden && open1.panelDisplay !== 'none',
+      `${label}: tapping Workout options expands the inline group`);
+    ok(open1.chevronTransform !== closed0.chevronTransform,
+      `${label}: the chevron reflects the expanded state`);
+    ok(open1.options.length === 2
+      && open1.options.map((option) => option.text).join('|') === 'Choose another workout|Move this workout…',
+    `${label}: both actions are present in order (${open1.options.map((option) => option.text).join('|')})`);
+    ok(open1.options.every((option) => option.visible && option.height >= 43.5
+      && option.left >= 0 && option.right <= width + 0.5
+      && option.top >= 0 && option.bottom <= open1.viewport.height + 0.5
+      && !option.clipped && option.hit),
+    `${label}: every action is fully visible, 44px+, unclipped and hit-testable (${JSON.stringify(open1.options)})`);
+    ok(open1.panelRect && open1.cardRect && open1.toggleRect
+      && open1.panelRect.left >= open1.cardRect.left - 1 && open1.panelRect.right <= open1.cardRect.right + 1
+      && open1.panelRect.top >= open1.toggleRect.bottom - 1 && open1.panelRect.bottom <= open1.cardRect.bottom + 1,
+    `${label}: the expanded group stays inline inside the card without overlapping content`);
+    ok(!open1.pageOverflow && !open1.actionMenu, `${label}: no viewport overflow or floating menu`);
+    ok(Math.abs(open1.scrollY - scroll0) <= 1, `${label}: expanding does not change scroll position (${scroll0} → ${open1.scrollY})`);
+
+    await options.click();
+    await page.waitForTimeout(260);
+    const closed1 = await readOptions();
+    ok(closed1.expanded === 'false' && closed1.panelHidden && closed1.panelDisplay === 'none'
+      && closed1.chevronTransform === closed0.chevronTransform
+      && closed1.options.every((option) => !option.visible),
+    `${label}: tapping again collapses it and restores the chevron/action visibility`);
+    ok(Math.abs(closed1.scrollY - scroll0) <= 1, `${label}: collapsing does not change scroll position (${scroll0} → ${closed1.scrollY})`);
+
+    // Expanded prescription: all six lifts visible, inline options still fit
+    // inside the card/viewport and keep their scroll position.
+    const showAll = page.locator('#homeTodayCard [data-action="toggle-today-card"]');
+    if (await showAll.count()) {
+      await showAll.click();
+      await page.waitForTimeout(180);
+      await options.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await page.waitForTimeout(80);
+      const beforeExpandedOpen = await readOptions();
+      ok(beforeExpandedOpen.visiblePreviewRows === 6, `${label}: the prescription is expanded with all six exercises`);
+      await options.click();
+      await page.waitForTimeout(260);
+      const openExpanded = await readOptions();
+      ok(openExpanded.expanded === 'true'
+        && openExpanded.options.length === 2
+        && openExpanded.options.every((option) => option.visible && option.height >= 43.5
+          && option.left >= 0 && option.right <= width + 0.5
+          && option.top >= 0 && option.bottom <= openExpanded.viewport.height + 0.5
+          && !option.clipped && option.hit)
+        && openExpanded.panelRect.left >= openExpanded.cardRect.left - 1
+        && openExpanded.panelRect.right <= openExpanded.cardRect.right + 1
+        && openExpanded.panelRect.bottom <= openExpanded.cardRect.bottom + 1
+        && !openExpanded.pageOverflow,
+      `${label}: options remain fully visible and inline with the expanded prescription`);
+      ok(Math.abs(openExpanded.scrollY - beforeExpandedOpen.scrollY) <= 1,
+        `${label}: expanding options with the full prescription keeps scroll position`);
+      await showAll.click();
+      await page.waitForTimeout(160);
+    }
+
+    // Android system Back dismisses the expanded controls before navigating away.
+    const expandedBack = await readOptions();
+    if (expandedBack.expanded !== 'true') {
+      await options.click();
+      await page.waitForTimeout(220);
+    }
+    const beforeBack = await readOptions();
+    const back = await page.evaluate(() => {
+      const handled = window.__onAndroidBack();
+      const toggle = document.querySelector('#homeTodayCard [data-action="workout-options"]');
+      return {
+        handled,
+        expanded: toggle?.getAttribute('aria-expanded') || '',
+        hidden: !!document.getElementById('homeWorkoutOptions')?.hidden,
+        focused: document.activeElement === toggle,
+        activeTab: document.querySelector('.view-container.active')?.id || '',
+        scrollY: window.scrollY,
+      };
+    });
+    ok(back.handled === 'handled' && back.expanded === 'false' && back.hidden
+      && back.activeTab === 'view-home' && back.focused,
+    `${label}: Android Back dismisses the expanded controls and keeps focus on Home (${JSON.stringify(back)})`);
+    ok(Math.abs(back.scrollY - beforeBack.scrollY) <= 1,
+      `${label}: Android Back dismissal does not change scroll position`);
+
+    // Selecting an action closes the group before its sheet opens.
+    await options.click();
+    await page.waitForTimeout(220);
+    await page.click('#homeWorkoutOptions [data-action="open-program-workout-picker"]');
+    await page.waitForSelector('#programWorkoutPicker.active');
+    await page.waitForTimeout(150);
+    const picked = await page.evaluate(() => ({
+      expanded: document.querySelector('#homeTodayCard [data-action="workout-options"]')?.getAttribute('aria-expanded') || '',
+      hidden: !!document.getElementById('homeWorkoutOptions')?.hidden,
+      sheetActive: !!document.getElementById('programWorkoutPicker')?.classList.contains('active'),
+      actionMenu: !!document.querySelector('.action-menu[role="menu"]'),
+    }));
+    ok(picked.expanded === 'false' && picked.hidden && picked.sheetActive && !picked.actionMenu,
+      `${label}: choosing an action closes the inline group and opens its sheet (${JSON.stringify(picked)})`);
+    await page.click('#programWorkoutPicker .sheet-close-btn');
+    await page.waitForTimeout(180);
     await context.close();
   }
 
