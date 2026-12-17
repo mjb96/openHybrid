@@ -5,11 +5,12 @@ session. A handoff records observed facts; it does not authorize scope by itself
 
 ## WLC-05 inline effort and Workout logging settings — review candidate · 17 December 2026
 
-Branch `opencode/wlc-05-inline-effort-clean` from `main` `53f6d2c2` targets
-`0.17.0` (internal build `ba03d7f45f29b`), published as a draft PR; exact-head
-CI is authoritative and merge/deployment require explicit owner authorization.
-It was implemented independently of the WLC-10 bodyweight draft and the other
-active WLC worktrees.
+Draft [#536](https://github.com/mjb96/openHybrid/pull/536) on branch
+`opencode/wlc-05-inline-effort-clean` from `main` `53f6d2c2` targets `0.17.0`
+(internal build `ba03d7f45f29b`). The exact PR head SHA is recorded on the
+draft PR; exact-head CI is authoritative and merge/deployment require explicit
+owner authorization. It was implemented independently of the WLC-10 bodyweight
+draft and the other active WLC worktrees.
 
 The workout table renders an inline 44×44 RIR/RPE cell between Value and Done
 (Off removes the column; unrated `—` is distinct from RIR 0; 320/200% stacks

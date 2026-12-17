@@ -3012,7 +3012,8 @@ merged in #528 (`0.11.0`). The calculation and historical safety slice
 (`0.12.0`, schema v20) from approved head `91382f7e`. The merged tree matched
 the approved tree. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49939758345)
 passed on the approved head. WLC-05 inline RIR/RPE logging is a `0.17.0` review
-candidate on `opencode/wlc-05-inline-effort-clean`; see below.
+candidate in draft [#536](https://github.com/mjb96/openHybrid/pull/536) on
+`opencode/wlc-05-inline-effort-clean`; see below.
 
 - [Set options, discoverability, swipe-delete, inline effort, logging settings and bodyweight table](design/workout-logging-calculation/set-options-and-swipe.md)
 - [Catalogue audit and proposed metadata](design/workout-logging-calculation/catalogue-audit.md)
@@ -3061,8 +3062,9 @@ recorded. **No shipped source, schema, version or production asset was changed.*
 ### WLC-05 inline effort and Workout logging settings — review candidate
 
 Branch `opencode/wlc-05-inline-effort-clean` from `main` `53f6d2c2` targets
-`0.17.0` (internal build `ba03d7f45f29b`), published as a draft PR. The table
-adds an inline RIR/RPE effort cell with a compact picker generated from
+`0.17.0` (internal build `ba03d7f45f29b`), published as draft
+[#536](https://github.com/mjb96/openHybrid/pull/536). The table adds an inline
+RIR/RPE effort cell with a compact picker generated from
 `EFFORT_OPTIONS`, shared canonical `setSetEffort` storage, a secondary Set
 options summary/Edit effort, and three Workout logging settings (Off/RIR/RPE
 default RIR; Rate warm-up sets default Off; Complete set when rating effort
@@ -3138,9 +3140,9 @@ retry passed. [Design](design/share-studio.md) ·
 
 ## 23. Session log
 
-- **2026-12-17 — WLC-05 inline RIR/RPE and Workout logging settings review candidate (`0.17.0`, draft PR).**
+- **2026-12-17 — WLC-05 inline RIR/RPE and Workout logging settings review candidate (`0.17.0`, draft [#536](https://github.com/mjb96/openHybrid/pull/536)).**
   - On `opencode/wlc-05-inline-effort-clean` from `main` `53f6d2c2`, the table adds an inline RIR/RPE effort cell and compact picker over shared canonical `setSetEffort`, Set options keeps a secondary summary/Edit effort, and Settings → Training → Workout gains the Workout logging group (Off/RIR/RPE, warm-up rating, complete-on-rating). Off preserves history and hides primary entry points; RPE shares stored `rir`/`rpe`; auto-completion uses the existing tick/rest owner once for valid incomplete working sets. Schema v20 and dependencies are unchanged.
-  - `npm run verify` passed 3,804 Node tests and static gates; the new `wlc05-effort-browser-check` passed (34.7 s), with focused `set-row`, `rest-rating`, `rest-timer`, `core-ergonomics`, `lg2-keyboard`, `touch-target`, `ux-active-workout`, `settings-interaction`, `settings-components`, `tap-audit`, `c1-performed-identity` and `contrast-audit` green. Full local `npm run preflight` passed 74/74 required browser checks in 708.2 s (one unrelated `all-lifts` timeout retry passed). Before/after renders at 390 Light and 320 200% plus RIR/RPE/Off/picker states were inspected. Physical Android remains **NOT RUN**. Draft PR published; exact-head CI is authoritative and merge requires owner approval. [Candidate](#wlc-05-inline-effort-and-workout-logging-settings--review-candidate) · [WLC ledger](design/workout-logging-calculation/README.md#wlc-05-inline-effort-and-workout-logging-settings--review-candidate-17-december-2026) · [Gallery](screenshots/wlc-05-inline-effort/README.md).
+  - `npm run verify` passed 3,804 Node tests and static gates; the new `wlc05-effort-browser-check` passed (34.7 s), with focused `set-row`, `rest-rating`, `rest-timer`, `core-ergonomics`, `lg2-keyboard`, `touch-target`, `ux-active-workout`, `settings-interaction`, `settings-components`, `tap-audit`, `c1-performed-identity` and `contrast-audit` green. Full local `npm run preflight` passed 74/74 required browser checks in 708.2 s (one unrelated `all-lifts` timeout retry passed). Before/after renders at 390 Light and 320 200% plus RIR/RPE/Off/picker states were inspected. Physical Android remains **NOT RUN**. Draft [#536](https://github.com/mjb96/openHybrid/pull/536) published; exact-head CI is authoritative and merge requires owner approval. [Candidate](#wlc-05-inline-effort-and-workout-logging-settings--review-candidate) · [WLC ledger](design/workout-logging-calculation/README.md#wlc-05-inline-effort-and-workout-logging-settings--review-candidate-17-december-2026) · [Gallery](screenshots/wlc-05-inline-effort/README.md).
 
 - **2026-12-17 — Share Studio prepared as a review candidate (`0.14.0`).**
   - Built on the verified C4 head `c5707d99` with schema v20. The same stored image is used before and after reopening. Verified persisted crop controls and inspected updated synthetic PNG and UI captures. Gradle `testDebugUnitTest lintDebug assembleDebug` passed. Physical Android acceptance remains outstanding.
