@@ -5,10 +5,10 @@ session. A handoff records observed facts; it does not authorize scope by itself
 
 ## WLC-10 bodyweight entry — review candidate · 17 December 2026
 
-Branch `opencode/wlc-10-bodyweight-clean` from merged `main` `53f6d2c2`
-targets `0.15.0` (internal build `b5c7b0989deda`). It is published as a draft PR;
-merge and deployment require explicit owner authorization. The exact PR head
-SHA is recorded in the draft PR and implementation report.
+Draft [#535](https://github.com/mjb96/openHybrid/pull/535) on branch
+`opencode/wlc-10-bodyweight-clean` from merged `main` `53f6d2c2` targets
+`0.15.0` (internal build `b5c7b0989deda`). Merge and deployment require explicit
+owner authorization of the exact PR head SHA recorded on the draft PR.
 
 Reverse Crunch accepts reps alone and Plank accepts duration alone, with no
 Weight field, weight validation or `0 kg` requirement. Metadata load

@@ -3011,8 +3011,9 @@ merged in #528 (`0.11.0`). The calculation and historical safety slice
 [#529](https://github.com/mjb96/openHybrid/pull/529) merged as `08d90c87`
 (`0.12.0`, schema v20) from approved head `91382f7e`. The merged tree matched
 the approved tree. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49939758345)
-passed on the approved head. WLC-10 bodyweight logging is a `0.15.0` draft-PR
-review candidate above merged Share Studio `0.14.0`; see below.
+passed on the approved head. WLC-10 bodyweight logging is a `0.15.0` review
+candidate in draft [#535](https://github.com/mjb96/openHybrid/pull/535) above
+merged Share Studio `0.14.0`; see below.
 
 - [Set options, discoverability, swipe-delete, inline effort, logging settings and bodyweight table](design/workout-logging-calculation/set-options-and-swipe.md)
 - [Catalogue audit and proposed metadata](design/workout-logging-calculation/catalogue-audit.md)
@@ -3062,7 +3063,8 @@ recorded. **No shipped source, schema, version or production asset was changed.*
 
 Branch `opencode/wlc-10-bodyweight-clean` from merged `main` `53f6d2c2`
 targets `0.15.0` above Share Studio `0.14.0` (internal build `b5c7b0989deda`),
-published as a draft PR. Reverse Crunch accepts reps alone and Plank duration
+published as draft [#535](https://github.com/mjb96/openHybrid/pull/535).
+Reverse Crunch accepts reps alone and Plank duration
 alone with no Weight field, weight validation or `0 kg` requirement. Metadata
 load classification chooses bodyweight/assisted/added-resistance/external field
 plans; added resistance keeps Weight, mixed cards keep aligned read-only
@@ -3137,9 +3139,9 @@ retry passed. [Design](design/share-studio.md) ·
 
 ## 23. Session log
 
-- **2026-12-17 — WLC-10 bodyweight entry review candidate (`0.15.0`, draft PR).**
+- **2026-12-17 — WLC-10 bodyweight entry review candidate (`0.15.0`, draft [#535](https://github.com/mjb96/openHybrid/pull/535)).**
   - On `opencode/wlc-10-bodyweight-clean` from `main` `53f6d2c2`, Reverse Crunch and Plank accept reps/time without Weight or a weight error; metadata drives bodyweight/assisted/added-resistance/external rows, curated machine/band-assisted entries expose measurable `assistKg` plus Light/Medium/Heavy band tiers, mixed cards keep aligned read-only Bodyweight/Assist cells, and new bodyweight/assisted completions clear body-mass `w`, freeze v2 snapshots and count only actual external load in volume. History/recap/Share/previous formatting omits body mass, `0 kg` and `0 total reps`; legacy records and routines are unchanged.
-  - `npm run verify` passed 3,807 Node tests and static gates; `npm run preflight` passed all 73 required browser checks in 672.4 s (concurrency 3, no retries). Inspected before/after 320/390/412, 200% text, Light/Studio dark rows, assisted sheets and mixed-card geometry; the 200% set-sheet reflow fix was verified. Physical Android remains **NOT RUN**. Draft PR published; merge requires owner approval of the exact head. [Candidate](#wlc-10-bodyweight-entry--review-candidate) · [WLC ledger](design/workout-logging-calculation/README.md#wlc-10-bodyweight-entry--review-candidate-17-december-2026) · [Gallery](screenshots/wlc-10-bodyweight/README.md).
+  - `npm run verify` passed 3,807 Node tests and static gates; `npm run preflight` passed all 73 required browser checks in 672.4 s (concurrency 3, no retries). Inspected before/after 320/390/412, 200% text, Light/Studio dark rows, assisted sheets and mixed-card geometry; the 200% set-sheet reflow fix was verified. Physical Android remains **NOT RUN**. Draft [#535](https://github.com/mjb96/openHybrid/pull/535) published; exact-head CI is authoritative and merge requires owner approval. [Candidate](#wlc-10-bodyweight-entry--review-candidate) · [WLC ledger](design/workout-logging-calculation/README.md#wlc-10-bodyweight-entry--review-candidate-17-december-2026) · [Gallery](screenshots/wlc-10-bodyweight/README.md).
 
 - **2026-12-17 — Share Studio prepared as a review candidate (`0.14.0`).**
   - Built on the verified C4 head `c5707d99` with schema v20. The same stored image is used before and after reopening. Verified persisted crop controls and inspected updated synthetic PNG and UI captures. Gradle `testDebugUnitTest lintDebug assembleDebug` passed. Physical Android acceptance remains outstanding.
