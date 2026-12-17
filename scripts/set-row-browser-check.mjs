@@ -610,94 +610,166 @@ try {
       }
     }
 
-    // ---- half-step effort: 5-column grid, tap to rate, tap again to clear --
+    // ---- WLC-05: inline effort cell + compact picker + set-options summary --
     // 412/dark is the standard cockpit; 320/dark is the narrowest width, where
-    // five 44px columns must still fit without horizontal overflow.
+    // the six-cell row must fit or stack without horizontal overflow.
     if ((width === 412 || width === 320) && theme === 'dark') {
       const effortRow = '.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="0"]';
-      await page.click(`${effortRow} .set-num-lbl`);
-      await page.waitForSelector('#setSheet.active');
-      // The sheet slides in over 300 ms. On one loaded CI runner the first
-      // effort tap arrived during that transition and was swallowed; let the
-      // real sheet settle before asserting the control.
-      await page.waitForTimeout(350);
-      const effortGrid = await page.evaluate(() => {
-        const group = document.getElementById('setSheetRir');
-        const sheet = document.getElementById('setSheet');
+      const rowEffort = await page.evaluate((selector) => {
+        const row = document.querySelector(selector);
+        const button = row?.querySelector('.set-effort-btn');
+        const rect = button?.getBoundingClientRect();
+        return {
+          exists: !!button,
+          text: button?.textContent?.trim() || '',
+          aria: button?.getAttribute('aria-label') || '',
+          width: Math.round(rect?.width || 0),
+          height: Math.round(rect?.height || 0),
+          header: [...document.querySelectorAll('.cockpit-exercise:not(.collapsed) .set-rows-head .srh-lbl')]
+            .map((label) => label.textContent.trim()),
+          rowOverflow: row ? row.scrollWidth - row.clientWidth : 0,
+        };
+      }, effortRow);
+      console.log(`${tag} inline-effort:`, JSON.stringify(rowEffort));
+      if (!rowEffort.exists) fail(`${tag}: the inline effort cell is missing when effort tracking defaults to RIR`);
+      if (rowEffort.header.join('|') !== 'Set|Prev|Weight|Value|RIR|Done') {
+        fail(`${tag}: RIR header is wrong (${rowEffort.header.join('|')})`);
+      }
+      if (rowEffort.aria !== 'Set 1 effort: not rated. Rate effort' || rowEffort.text !== '—') {
+        fail(`${tag}: unrated effort cell is wrong (${rowEffort.text} / ${rowEffort.aria})`);
+      }
+      if (rowEffort.width < 44 || rowEffort.height < 44) fail(`${tag}: inline effort target is below 44px`);
+      if (rowEffort.rowOverflow > 0) fail(`${tag}: effort row overflows by ${rowEffort.rowOverflow}px`);
+
+      await page.click(`${effortRow} .set-effort-btn`);
+      await page.waitForSelector('#effortPicker.active');
+      await page.waitForTimeout(320);
+      const picker = await page.evaluate(() => {
+        const root = document.getElementById('effortPicker');
+        const group = document.getElementById('effortPickerScale');
         const buttons = [...group.querySelectorAll('button')];
-        const rated = buttons.filter((b) => b.hasAttribute('data-rir'));
         const rects = buttons.map((b) => b.getBoundingClientRect());
         return {
+          title: document.getElementById('effortPickerTitle')?.textContent?.trim() || '',
+          sub: document.getElementById('effortPickerSub')?.textContent?.trim() || '',
+          labels: buttons.map((b) => b.textContent.trim()).join('|'),
           count: buttons.length,
-          rated: rated.length,
           columns: getComputedStyle(group).gridTemplateColumns.split(/\s+/).filter(Boolean).length,
           rows: [...new Set(rects.map((r) => Math.round(r.top)))].length,
           groupOverflow: group.scrollWidth - group.clientWidth,
-          sheetOverflow: sheet.scrollWidth - sheet.clientWidth,
+          sheetOverflow: root.scrollWidth - root.clientWidth,
+          pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           minWidth: Math.round(Math.min(...rects.map((r) => r.width))),
           minHeight: Math.round(Math.min(...rects.map((r) => r.height))),
           aria: group.querySelector('[data-rir="1.5"]')?.getAttribute('aria-label') || '',
+          failure: document.getElementById('effortPickerFailure')?.getAttribute('aria-pressed') || '',
+          clearDisabled: !!document.getElementById('effortPickerClear')?.disabled,
         };
       });
-      console.log(`${tag} effort-grid:`, JSON.stringify(effortGrid));
-      if (effortGrid.count !== 10) fail(`${tag}: effort grid has ${effortGrid.count} buttons, expected 10`);
-      if (effortGrid.rated !== 9) fail(`${tag}: effort grid has ${effortGrid.rated} RIR buttons, expected 9`);
-      if (effortGrid.columns !== 5) fail(`${tag}: effort grid is ${effortGrid.columns} columns, expected 5`);
-      if (effortGrid.rows !== 2) fail(`${tag}: effort grid is ${effortGrid.rows} rows, expected 2`);
-      if (effortGrid.groupOverflow > 1) fail(`${tag}: effort grid overflows by ${effortGrid.groupOverflow}px`);
-      if (effortGrid.sheetOverflow > 1) fail(`${tag}: the set sheet overflows horizontally by ${effortGrid.sheetOverflow}px`);
-      if (effortGrid.minHeight < 44) fail(`${tag}: an effort button is ${effortGrid.minHeight}px tall, below 44px`);
-      if (width === 320 && effortGrid.minWidth < 44) {
-        fail(`${tag}: a 5-column effort button is only ${effortGrid.minWidth}px wide`);
+      console.log(`${tag} effort-picker:`, JSON.stringify(picker));
+      if (picker.title !== 'Reps left in set 1') fail(`${tag}: picker title is "${picker.title}"`);
+      if (!/^Incline Barbell Press · /.test(picker.sub)) fail(`${tag}: picker lost lift context ("${picker.sub}")`);
+      if (picker.count !== 9 || picker.labels !== '0|½|1|1½|2|2½|3|3½|4+') {
+        fail(`${tag}: effort scale labels are wrong (${picker.labels})`);
       }
-      if (effortGrid.aria !== '1.5 reps in reserve') {
-        fail(`${tag}: the 1½ button is named "${effortGrid.aria}"`);
+      if (picker.columns !== 5 || picker.rows !== 2) fail(`${tag}: effort scale geometry is wrong`);
+      if (picker.groupOverflow > 1 || picker.sheetOverflow > 1 || picker.pageOverflow > 1) {
+        fail(`${tag}: effort picker overflows (${JSON.stringify(picker)})`);
       }
+      if (picker.minHeight < 44 || picker.minWidth < 44) fail(`${tag}: effort option is below 44px`);
+      if (picker.aria !== '1.5 reps in reserve') fail(`${tag}: 1½ option is named "${picker.aria}"`);
+      if (picker.failure !== 'false' || !picker.clearDisabled) fail(`${tag}: initial Failure/Clear state is wrong`);
 
-      await page.click('#setSheet [data-rir="1.5"]');
-      await page.waitForTimeout(350);
-      const rated = await page.evaluate(() => {
+      // Picker closes, returns focus to the inline cell, and updates it in place.
+      await page.click('#effortPickerScale [data-rir="1.5"]');
+      await page.waitForTimeout(300);
+      const rated = await page.evaluate((selector) => {
         const state = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
         const set = state.weeks?.['1']?.lifts?.thu?.['Incline Barbell Press']?.[0] || null;
+        const row = document.querySelector(selector);
+        const cell = row?.querySelector('.set-effort-btn');
         return {
-          active: document.querySelector('#setSheet [data-rir="1.5"]')?.classList.contains('is-active'),
-          activeCount: document.querySelectorAll('#setSheetRir button.is-active').length,
-          pressed: [...document.querySelectorAll('#setSheetRir button[aria-pressed="true"]')]
-            .map((b) => b.getAttribute('data-rir')),
+          active: document.getElementById('effortPicker')?.classList.contains('active'),
+          cell: cell?.textContent?.trim() || '',
+          aria: cell?.getAttribute('aria-label') || '',
+          tone: cell?.className || '',
+          rowRir: row?.getAttribute('data-rir') || '',
+          focusedClass: document.activeElement?.className || '',
           rir: set?.rir,
           rpe: set?.rpe,
         };
-      });
+      }, effortRow);
       console.log(`${tag} effort-rated:`, JSON.stringify(rated));
-      if (!rated.active || rated.activeCount !== 1) {
-        fail(`${tag}: tapping 1½ did not leave exactly that button active (${JSON.stringify(rated)})`);
+      if (rated.active) fail(`${tag}: choosing effort left the picker open`);
+      if (rated.cell !== '1½' || rated.aria !== 'Set 1 effort: 1.5 reps in reserve. Edit effort') {
+        fail(`${tag}: inline cell did not update (${rated.cell} / ${rated.aria})`);
       }
-      if (rated.pressed.length !== 1 || rated.pressed[0] !== '1.5') {
-        fail(`${tag}: aria-pressed did not follow the active effort (${JSON.stringify(rated.pressed)})`);
+      if (!/effort-tone-neutral/.test(rated.tone) || rated.rowRir !== '1.5') {
+        fail(`${tag}: inline cell tone/mirror is wrong (${rated.tone} / ${rated.rowRir})`);
       }
+      if (!/set-effort-btn/.test(rated.focusedClass)) fail(`${tag}: focus did not return to the effort cell (${rated.focusedClass})`);
       if (rated.rir !== 1.5 || rated.rpe !== 8.5) {
-        fail(`${tag}: 1½ stored ${JSON.stringify({ rir: rated.rir, rpe: rated.rpe })}, expected {rir:1.5,rpe:8.5}`);
+        fail(`${tag}: 1½ stored ${JSON.stringify({ rir: rated.rir, rpe: rated.rpe })}`);
       }
 
-      await page.click('#setSheet [data-rir="1.5"]');
+      // Set options keeps a secondary summary + Edit effort row over the same picker.
+      await page.click(`${effortRow} .set-num-lbl`);
+      await page.waitForSelector('#setSheet.active');
       await page.waitForTimeout(350);
-      const cleared = await page.evaluate(() => {
+      const summary = await page.evaluate(() => ({
+        text: document.getElementById('setSheetEffortSummary')?.textContent?.trim() || '',
+        edit: document.getElementById('setSheetEditEffort')?.textContent?.trim() || '',
+        editVisible: (document.getElementById('setSheetEditEffort')?.getBoundingClientRect().height || 0) >= 44,
+        fullGridGone: !document.getElementById('setSheetRir'),
+      }));
+      console.log(`${tag} set-options-effort:`, JSON.stringify(summary));
+      if (summary.text !== 'RIR 1.5' || summary.edit !== 'Edit effort' || !summary.editVisible || !summary.fullGridGone) {
+        fail(`${tag}: set options effort summary is wrong (${JSON.stringify(summary)})`);
+      }
+      await page.click('#setSheetEditEffort');
+      await page.waitForSelector('#effortPicker.active');
+      await page.waitForTimeout(320);
+      const selected = await page.evaluate(() => [...document.querySelectorAll('#effortPickerScale [aria-pressed="true"]')]
+        .map((b) => b.getAttribute('data-rir')));
+      if (selected.length !== 1 || selected[0] !== '1.5') {
+        fail(`${tag}: picker did not select stored RIR 1.5 (${JSON.stringify(selected)})`);
+      }
+      // Choosing the active value is idempotent in the picker (clear is its own action).
+      await page.click('#effortPickerScale [data-rir="1.5"]');
+      await page.waitForTimeout(280);
+      const afterSame = await page.evaluate(() => {
         const state = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
         const set = state.weeks?.['1']?.lifts?.thu?.['Incline Barbell Press']?.[0] || null;
+        return { rir: set?.rir, summary: document.getElementById('setSheetEffortSummary')?.textContent?.trim() || '', focused: document.activeElement?.id || '' };
+      });
+      console.log(`${tag} effort-same-value:`, JSON.stringify(afterSame));
+      if (afterSame.rir !== 1.5 || afterSame.summary !== 'RIR 1.5') fail(`${tag}: re-picking the active value cleared it (${JSON.stringify(afterSame)})`);
+      if (afterSame.focused !== 'setSheetEditEffort') fail(`${tag}: focus did not return to Edit effort (${afterSame.focused})`);
+
+      await page.click('#setSheetEditEffort');
+      await page.waitForSelector('#effortPicker.active');
+      await page.waitForTimeout(250);
+      const clearEnabled = await page.evaluate(() => !document.getElementById('effortPickerClear')?.disabled);
+      if (!clearEnabled) fail(`${tag}: Clear was disabled for a rated set`);
+      await page.click('#effortPickerClear');
+      await page.waitForTimeout(280);
+      const cleared = await page.evaluate((selector) => {
+        const state = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+        const set = state.weeks?.['1']?.lifts?.thu?.['Incline Barbell Press']?.[0] || null;
+        const cell = document.querySelector(selector)?.querySelector('.set-effort-btn');
         return {
-          activeCount: document.querySelectorAll('#setSheetRir button.is-active').length,
-          pressedCount: document.querySelectorAll('#setSheetRir button[aria-pressed="true"]').length,
           rir: set?.rir,
           rpe: set?.rpe,
+          cell: cell?.textContent?.trim() || '',
+          summary: document.getElementById('setSheetEffortSummary')?.textContent?.trim() || '',
         };
-      });
+      }, effortRow);
       console.log(`${tag} effort-cleared:`, JSON.stringify(cleared));
-      if (cleared.activeCount !== 0 || cleared.pressedCount !== 0
-        || cleared.rir != null || cleared.rpe != null) {
-        fail(`${tag}: re-tapping 1½ did not clear the rating (${JSON.stringify(cleared)})`);
+      if (cleared.rir != null || cleared.rpe != null || cleared.cell !== '—' || cleared.summary !== 'Not rated') {
+        fail(`${tag}: clearing effort did not leave an unrated set (${JSON.stringify(cleared)})`);
       }
 
-      // A legacy/imported set may carry only `rpe`. The sheet must show the
+      // A legacy/imported set may carry only `rpe`. The picker must show the
       // equivalent half-step RIR active, not no selection and not 0.
       if (width === 320) {
         await page.evaluate(() => {
@@ -714,10 +786,16 @@ try {
         await enterCockpit(page);
         await page.click(`${effortRow} .set-num-lbl`);
         await page.waitForSelector('#setSheet.active');
+        await page.waitForTimeout(350);
+        const legacySummary = await page.evaluate(() => document.getElementById('setSheetEffortSummary')?.textContent?.trim() || '');
+        if (legacySummary !== 'RIR 2') fail(`${tag}: legacy RPE-only set summary is "${legacySummary}"`);
+        await page.click('#setSheetEditEffort');
+        await page.waitForSelector('#effortPicker.active');
+        await page.waitForTimeout(280);
         const legacy = await page.evaluate(() => ({
-          active: [...document.querySelectorAll('#setSheetRir [data-rir].is-active')]
+          active: [...document.querySelectorAll('#effortPickerScale [data-rir].is-active')]
             .map((b) => b.getAttribute('data-rir')),
-          pressed: [...document.querySelectorAll('#setSheetRir button[aria-pressed="true"]')]
+          pressed: [...document.querySelectorAll('#effortPickerScale button[aria-pressed="true"]')]
             .map((b) => b.getAttribute('data-rir')),
         }));
         console.log(`${tag} legacy-rpe-active:`, JSON.stringify(legacy));
@@ -727,6 +805,8 @@ try {
         if (legacy.pressed.length !== 1 || legacy.pressed[0] !== '2') {
           fail(`${tag}: aria-pressed did not name RIR 2 for a legacy RPE-only set (${JSON.stringify(legacy.pressed)})`);
         }
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(250);
       }
       await page.click('#setSheet .sheet-close-btn');
       await page.waitForTimeout(250);

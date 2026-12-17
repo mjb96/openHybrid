@@ -2150,7 +2150,7 @@
       <p class="set-sheet-lbl">Load</p>
       <div class="set-sheet-seg" id="setSheetLoad" role="group" aria-label="Load">
         <button type="button" data-action="set-sheet-load" data-mode="weighted">Weighted</button>
-        <button type="button" data-action="set-sheet-load" data-mode="bodyweight">Bodyweight</button>
+        <button type="button" data-action="set-sheet-load" data-mode="bodyweight">Body<wbr>weight</button>
         <button type="button" data-action="set-sheet-load" data-mode="assisted">Assisted</button>
         <button type="button" data-action="set-sheet-load" data-mode="banded">Band</button>
       </div>
@@ -2176,18 +2176,11 @@
     </div>
 
     <p class="set-sheet-lbl">Effort</p>
-    <div class="set-sheet-seg set-sheet-seg--effort" id="setSheetRir" role="group" aria-label="Reps in reserve">
-      <button type="button" data-action="set-sheet-rir" data-rir="0" aria-label="0 reps in reserve">0</button>
-      <button type="button" data-action="set-sheet-rir" data-rir="0.5" aria-label="0.5 reps in reserve">½</button>
-      <button type="button" data-action="set-sheet-rir" data-rir="1" aria-label="1 rep in reserve">1</button>
-      <button type="button" data-action="set-sheet-rir" data-rir="1.5" aria-label="1.5 reps in reserve">1½</button>
-      <button type="button" data-action="set-sheet-rir" data-rir="2" aria-label="2 reps in reserve">2</button>
-      <button type="button" data-action="set-sheet-rir" data-rir="2.5" aria-label="2.5 reps in reserve">2½</button>
-      <button type="button" data-action="set-sheet-rir" data-rir="3" aria-label="3 reps in reserve">3</button>
-      <button type="button" data-action="set-sheet-rir" data-rir="3.5" aria-label="3.5 reps in reserve">3½</button>
-      <button type="button" data-action="set-sheet-rir" data-rir="4" aria-label="4 or more reps in reserve">4+</button>
-      <button type="button" data-action="toggle-set-failure" data-failure-toggle>Failure</button>
+    <div class="set-sheet-effort-row">
+      <span id="setSheetEffortSummary" class="set-sheet-effort-value">Not rated</span>
+      <button type="button" class="set-sheet-btn" id="setSheetEditEffort" data-action="open-effort-picker">Edit effort</button>
     </div>
+    <button type="button" class="set-sheet-btn set-sheet-failure-btn" data-action="toggle-set-failure" data-failure-toggle aria-pressed="false">Failure</button>
 
     <div class="set-sheet-actions">
       <button type="button" class="set-sheet-btn" data-action="set-sheet-note">Note <span id="setSheetNoteState"></span></button>
@@ -2196,6 +2189,25 @@
     </div>
 
     <button type="button" class="set-sheet-remove" data-action="set-sheet-remove">Remove set</button>
+  </div>
+
+  <!-- WLC-05 compact effort picker — opened from an inline RIR/RPE cell or the
+       Edit effort row in Set options. Stacked above the per-set sheet. -->
+  <div id="effortPickerBackdrop" class="sheet-backdrop sheet-backdrop--effort" data-action="close-effort-picker"></div>
+  <div id="effortPicker" class="bottom-sheet effort-picker-sheet" role="dialog" aria-labelledby="effortPickerTitle" data-modal-root data-modal-close-action="close-effort-picker" data-modal-companion="#effortPickerBackdrop" inert aria-hidden="true">
+    <div class="bottom-sheet-handle"></div>
+    <div class="bottom-sheet-header">
+      <h3 id="effortPickerTitle" class="bottom-sheet-title">Reps left in set</h3>
+      <button class="sheet-close-btn" data-action="close-effort-picker" aria-label="Close">✕</button>
+    </div>
+    <p id="effortPickerSub" class="set-sheet-sub"></p>
+    <div id="effortPickerScale" class="effort-picker-scale" role="group" aria-label="Reps in reserve"></div>
+    <p id="effortPickerError" class="effort-picker-error" role="alert" hidden></p>
+    <div class="effort-picker-failure-row">
+      <button type="button" class="set-sheet-btn effort-picker-failure" id="effortPickerFailure" data-action="toggle-effort-failure" aria-pressed="false">Failure</button>
+    </div>
+    <button type="button" class="set-sheet-btn effort-picker-clear" id="effortPickerClear" data-action="clear-effort">Clear rating (leave unrated)</button>
+    <p class="effort-picker-note">Failure is a separate set flag; it never becomes a numeric RIR.</p>
   </div>
 
   <!-- Plate calculator — opened from the per-set sheet. It reads the ACTIVE

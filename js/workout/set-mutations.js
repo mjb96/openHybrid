@@ -693,21 +693,57 @@ export async function rateRestSet(source, rir) {
   return { ok: false, reason: 'storage' };
 }
 
+/**
+ * THE canonical effort writer for a set row (inline picker and set options).
+ * Sets the stored RIR and derived RPE together; an explicit null/blank clears
+ * both fields (unrated distinct from RIR 0). `toggle: true` keeps the legacy
+ * set-options behaviour where tapping the active value clears it. Values the
+ * 0–4 half-step logger cannot represent are refused without touching state.
+ * @param {string} liftName
+ * @param {number} setIndex
+ * @param {number|string|null|undefined} rir
+ * @param {{ toggle?: boolean, save?: boolean }} [options]
+ * @returns {{ ok: boolean, reason?: string, rir?: number|null, rpe?: number|null, cleared?: boolean, changed?: boolean }}
+ */
+export function setSetEffort(liftName, setIndex, rir, options = {}) {
+  const { sets } = _setAt(liftName, setIndex);
+  if (!sets || !sets[setIndex]) return { ok: false, reason: 'missing' };
+  const set = sets[setIndex];
+  const blank = rir == null || (typeof rir === 'string' && rir.trim() === '');
+  let next = blank ? null : normalizeEffortRir(rir);
+  if (!blank && next == null) return { ok: false, reason: 'invalid' };
+  if (options.toggle === true && next != null) {
+    // Compare the EFFECTIVE RIR, so a legacy set that stored only `rpe: 8`
+    // clears when its already-active "2" is tapped.
+    const current = effortForSet(set);
+    if (current.rated && current.rir === next) next = null;
+  }
+  const previousRir = set.rir;
+  const previousRpe = set.rpe;
+  if (next == null) {
+    set.rir = null;
+    set.rpe = null;
+  } else {
+    set.rir = next;
+    set.rpe = 10 - next;
+  }
+  const changed = previousRir !== set.rir || previousRpe !== set.rpe;
+  if (changed && options.save !== false) _saveState(true);
+  return {
+    ok: true,
+    rir: next,
+    rpe: next == null ? null : 10 - next,
+    cleared: next == null,
+    changed,
+  };
+}
+
+/**
+ * Legacy set-options toggle adapter over the one canonical writer. An
+ * unrepresentable tap is a no-op, not a silent clear of a real rating.
+ */
 export function setPerSetRir(liftName, setIndex, rir) {
-  const appState = _getState();
-  const day = _getSelectedDay();
-  const weekKey = activeWorkoutWeekKey(appState);
-  const sets = appState.weeks[weekKey].lifts?.[day]?.[liftName];
-  if (!sets || !sets[setIndex]) return;
   const next = normalizeEffortRir(rir);
-  // An unrepresentable tap is a no-op, not a silent clear of a real rating.
   if (next == null) return;
-  // Compare the EFFECTIVE RIR, so a legacy set that stored only `rpe: 8`
-  // clears when its already-active "2" is tapped. Numeric, because a stored
-  // imported value may be the string '2'.
-  const current = effortForSet(sets[setIndex]);
-  const cleared = current.rated && current.rir === next;
-  sets[setIndex].rir = cleared ? null : next;
-  sets[setIndex].rpe = cleared ? null : 10 - next;
-  _saveState(true);
+  return setSetEffort(liftName, setIndex, next, { toggle: true });
 }

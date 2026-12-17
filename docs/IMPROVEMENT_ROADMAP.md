@@ -3003,7 +3003,7 @@ are unchanged by this handoff.
 
 ## 27. Workout Logging and Calculation Accuracy — mandatory v1.0.0 milestone
 
-**Status: IN PROGRESS (16 December 2026).** The owner has directed the
+**Status: IN PROGRESS (17 December 2026).** The owner has directed the
 takeover to continue the bounded sequence with exact-head approval before each
 merge. The [requirement ledger](design/workout-logging-calculation/README.md)
 records the requirements and acceptance gates. Swipe Delete and discoverability
@@ -3011,7 +3011,8 @@ merged in #528 (`0.11.0`). The calculation and historical safety slice
 [#529](https://github.com/mjb96/openHybrid/pull/529) merged as `08d90c87`
 (`0.12.0`, schema v20) from approved head `91382f7e`. The merged tree matched
 the approved tree. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49939758345)
-passed on the approved head.
+passed on the approved head. WLC-05 inline RIR/RPE logging is a `0.17.0` review
+candidate on `opencode/wlc-05-inline-effort-clean`; see below.
 
 - [Set options, discoverability, swipe-delete, inline effort, logging settings and bodyweight table](design/workout-logging-calculation/set-options-and-swipe.md)
 - [Catalogue audit and proposed metadata](design/workout-logging-calculation/catalogue-audit.md)
@@ -3056,6 +3057,33 @@ captured at 320/390/412/desktop/200% Light + Studio dark in
 `docs/screenshots/workout-logging-calculation/`; 13 proposed Studio mockups
 rendered and inspected; regression matrix and physical Android checklist
 recorded. **No shipped source, schema, version or production asset was changed.**
+
+### WLC-05 inline effort and Workout logging settings — review candidate
+
+Branch `opencode/wlc-05-inline-effort-clean` from `main` `53f6d2c2` targets
+`0.17.0` (internal build `ba03d7f45f29b`), published as a draft PR. The table
+adds an inline RIR/RPE effort cell with a compact picker generated from
+`EFFORT_OPTIONS`, shared canonical `setSetEffort` storage, a secondary Set
+options summary/Edit effort, and three Workout logging settings (Off/RIR/RPE
+default RIR; Rate warm-up sets default Off; Complete set when rating effort
+default Off). Off preserves stored ratings and hides the column/rest-dock
+action; RPE shares the stored state; auto-completion delegates once to the
+existing validated tick/rest owner and never completes warm-ups, blank/invalid
+sets, or re-completes on edit/clear/failure. Schema v20 is unchanged; backup
+import/sanitize/merge covers the new keys; no new dependency or server.
+
+`npm run verify` passed static gates and **3,804 Node tests**; the new
+`wlc05-effort-browser-check` passed (34.7 s local) alongside focused `set-row`,
+`rest-rating`, `rest-timer`, `core-ergonomics`, `lg2-keyboard`, `touch-target`,
+`ux-active-workout`, `settings-interaction`, `settings-components`, `tap-audit`,
+`c1-performed-identity` and `contrast-audit` (0 skips, 0 P0/P1/P2). Full local
+`npm run preflight` passed **74/74 required browser checks in 708.2 s**
+(concurrency 3; one unrelated `all-lifts` timeout passed on retry). Before/after
+renders at 390 Light and 320 200% plus RIR/RPE/Off/picker states were inspected:
+[WLC-05 gallery](screenshots/wlc-05-inline-effort/README.md). Physical Android
+keyboard, system Back, rest alerts and device checks are **NOT RUN**. Draft PR
+published; exact-head CI is authoritative and merge requires owner approval.
+[WLC ledger](design/workout-logging-calculation/README.md#wlc-05-inline-effort-and-workout-logging-settings--review-candidate-17-december-2026).
 
 ### C4 Rate a set during rest — review candidate
 
@@ -3109,6 +3137,10 @@ retry passed. [Design](design/share-studio.md) ·
 [Inspected gallery](screenshots/share-studio/README.md).
 
 ## 23. Session log
+
+- **2026-12-17 — WLC-05 inline RIR/RPE and Workout logging settings review candidate (`0.17.0`, draft PR).**
+  - On `opencode/wlc-05-inline-effort-clean` from `main` `53f6d2c2`, the table adds an inline RIR/RPE effort cell and compact picker over shared canonical `setSetEffort`, Set options keeps a secondary summary/Edit effort, and Settings → Training → Workout gains the Workout logging group (Off/RIR/RPE, warm-up rating, complete-on-rating). Off preserves history and hides primary entry points; RPE shares stored `rir`/`rpe`; auto-completion uses the existing tick/rest owner once for valid incomplete working sets. Schema v20 and dependencies are unchanged.
+  - `npm run verify` passed 3,804 Node tests and static gates; the new `wlc05-effort-browser-check` passed (34.7 s), with focused `set-row`, `rest-rating`, `rest-timer`, `core-ergonomics`, `lg2-keyboard`, `touch-target`, `ux-active-workout`, `settings-interaction`, `settings-components`, `tap-audit`, `c1-performed-identity` and `contrast-audit` green. Full local `npm run preflight` passed 74/74 required browser checks in 708.2 s (one unrelated `all-lifts` timeout retry passed). Before/after renders at 390 Light and 320 200% plus RIR/RPE/Off/picker states were inspected. Physical Android remains **NOT RUN**. Draft PR published; exact-head CI is authoritative and merge requires owner approval. [Candidate](#wlc-05-inline-effort-and-workout-logging-settings--review-candidate) · [WLC ledger](design/workout-logging-calculation/README.md#wlc-05-inline-effort-and-workout-logging-settings--review-candidate-17-december-2026) · [Gallery](screenshots/wlc-05-inline-effort/README.md).
 
 - **2026-12-17 — Share Studio prepared as a review candidate (`0.14.0`).**
   - Built on the verified C4 head `c5707d99` with schema v20. The same stored image is used before and after reopening. Verified persisted crop controls and inspected updated synthetic PNG and UI captures. Gradle `testDebugUnitTest lintDebug assembleDebug` passed. Physical Android acceptance remains outstanding.
@@ -3184,8 +3216,3 @@ retry passed. [Design](design/share-studio.md) ·
   - Deferred separately: V6 Profile/Goals, Running leaf, week-start/rest-alert moves, V5b Data centre, V15a updates, V14 offline/help/privacy, Android permission diagnostics, new preferences and storage-quota UI rollback. Specification: [V3 visual spec](design/cycle-3/settings-v3-visual-spec.md); captures: [V3 gallery](screenshots/v3-settings/README.md).
   - Evidence: `npm run verify` passed; full `npm run preflight` passed 70/70 browser checks in 852.6 s (three timeout retries, all passed on retry); `contrast-audit` 0 P0/P1/P2 across five modes; Settings surface checks and `tap-map --surface=settings` (21/21 origins, 0 defects) passed; full tap-map 54/54 origins with only the pre-existing Progress exercise Back expected-destination row.
   - Exact-head Required verification was recorded on the PR. Delivered in PR #521; no signed build, tag or release.
-
-- **2026-12-15 — V7 design merged, implementation held for owner approval.**
-  - [PR #517](https://github.com/mjb96/openHybrid/pull/517) squash-merged at `415d7822` from approved head `f7fbb136`. The trees match. The production runtime allowlist is unchanged, and the index, manifest, worker and five other deployed files match both commits. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49416563104) · [Main security scan](https://github.com/mjb96/openHybrid/actions/runs/49417640557).
-  - [PR #518](https://github.com/mjb96/openHybrid/pull/518) preserves Flash's shared session sheet, week panel and one-tap workout entry. The review pass restores the Studio surface and reflow, corrects dated recaps and guarded Train previews, and preserves sibling preferences through density saves, Reset and backup transfer. Codex's rebased candidate `d249f5ba` passed exact-head Required verification, CodeQL and the Workers preview. The takeover review corrected Customize Home preview reflow at 320/390 with 200% text, hid the empty Recovery group on rest days without readiness, and suppressed the duplicate week-end next-session line; local `npm run verify` and the full 70-check preflight passed. [Production-bundle screenshots](screenshots/v7-home-train/implementation/README.md) and [handoff](../HANDOFF.md). Exact-head CI is recorded on the PR.
-  - Physical Android and owner-installed PWA remain outstanding. The implementation still requires exact-head owner approval.

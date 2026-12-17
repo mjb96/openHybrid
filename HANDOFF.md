@@ -3,6 +3,54 @@
 *Snapshot: 2026-12-17, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## WLC-05 inline effort and Workout logging settings — review candidate · 17 December 2026
+
+Branch `opencode/wlc-05-inline-effort-clean` from `main` `53f6d2c2` targets
+`0.17.0` (internal build `ba03d7f45f29b`), published as a draft PR; exact-head
+CI is authoritative and merge/deployment require explicit owner authorization.
+It was implemented independently of the WLC-10 bodyweight draft and the other
+active WLC worktrees.
+
+The workout table renders an inline 44×44 RIR/RPE cell between Value and Done
+(Off removes the column; unrated `—` is distinct from RIR 0; 320/200% stacks
+without overflow). Tapping it opens one compact managed picker generated from
+`EFFORT_OPTIONS`; choosing saves through the canonical idempotent
+`setSetEffort` writer (legacy `setPerSetRir` toggle remains), updates the row,
+closes, and returns focus to the cell. Clear leaves unrated; Failure is a
+separate flag. Set options keeps a secondary Effort summary/Edit effort over
+the same picker. Settings → Training → Workout gains a Workout logging group:
+`effortTrackingMode` Off/RIR/RPE (default RIR), `rateWarmupEffort` (default
+Off), `completeSetOnEffort` (default Off). Off preserves stored ratings and
+hides the table column and rest-dock rating action; RPE shares stored
+`rir`/`rpe`; warm-up cells follow Rate warm-up sets. Auto-completion delegates
+once to the existing validated tick/rest owner for a valid incomplete working
+set, never warm-ups/blank/invalid sets, and never re-completes or restarts rest
+on edit/clear/failure. Settings persist/reset/merge/validate through the
+registry/store/backup owners; schema v20, history, dependencies and the server
+boundary are unchanged. Independent L/R side effort remains WLC-03; full
+set-options/WLC-08, WLC-09 and WLC-10 remain separate slices (shared CSS will
+need integration when sequenced).
+
+**Evidence.** `npm run verify` passed typecheck, `0.17.0` version mirrors,
+build-id/precache checks, workflow/theme guards, **3,804 Node tests** and smoke.
+New `wlc05-effort-browser-check` passed (34.7 s local); focused `set-row`
+(129.4 s), `rest-rating`, `rest-timer`, `core-ergonomics`, `lg2-keyboard`,
+`touch-target`, `ux-active-workout`, `settings-interaction`,
+`settings-components`, `tap-audit`, `c1-performed-identity` and
+`contrast-audit` (1178 runs, no skips, 0 P0/P1/P2) checks passed. Rendered
+before/after captures and RIR/RPE/Off/picker states were inspected at 390 Light
+and 320 Studio dark 200%: [WLC-05 gallery](docs/screenshots/wlc-05-inline-effort/README.md).
+Full local `npm run preflight` passed **74/74 required browser checks in
+708.2 s** (concurrency 3; one unrelated `all-lifts` timeout passed on retry).
+Exact-head CI is authoritative. [WLC ledger](docs/design/workout-logging-calculation/README.md#wlc-05-inline-effort-and-workout-logging-settings--review-candidate-17-december-2026)
+and [roadmap §27](docs/IMPROVEMENT_ROADMAP.md#27-workout-logging-and-calculation-accuracy--mandatory-v100-milestone)
+record the delivery state.
+
+**Pending.** Physical Android keyboard/system Back/rest-alert/device acceptance
+is **NOT RUN** (human/device gate). The pre-existing dirty
+`/private/var/folders/6f/xfbl97yn6550ff51rv25yq5h0000gn/T/opencode/openHybrid-wlc10`
+checkout was preserved untouched.
+
 ## Share Studio — review candidate · 17 December 2026
 
 `codex/share-studio-review` targets `0.14.0` above C4 head `a22c132b` on merged `main` after the `0.12.1` Done fix.

@@ -127,7 +127,7 @@ function profileEntry(state) {
 function pageSummary(pageId, state, store) {
   const values = (...keys) => keys.map((key) => store.summary(key)).filter(Boolean);
   switch (pageId) {
-    case 'training.workout': return values('restTimerEnabled', 'progressionIncrement').join(' · ') || 'Logging';
+    case 'training.workout': return values('effortTrackingMode', 'restTimerEnabled', 'progressionIncrement').join(' · ') || 'Logging';
     case 'training.timers': return values('restAlertSound', 'restAlertVolume').join(' · ') || 'Rest alerts';
     case 'training.schedule': return values('weekStartDay', 'autoAdvanceWeek').join(' · ') || 'Week and plan';
     case 'training.reminders': return values('notificationsEnabled', 'reminderTime').join(' · ') || 'Off';
@@ -279,6 +279,7 @@ function controlRow(key, state, store, meta = {}) {
   } else if (entry.type === 'select') {
     const optionLabel = (choice) => {
       if (entry.key === 'palette') return choice === 'midnight' ? 'Studio dark' : titleCase(String(choice).replace(/_/g, ' '));
+      if (entry.key === 'effortTrackingMode') return ({ off: 'Off', rir: 'RIR', rpe: 'RPE' }[String(choice)] || titleCase(String(choice)));
       return titleCase(String(choice).replace(/_/g, ' '));
     };
     control = segmentedControl({ key, label, value, disabled: !enabled.ok, options: (entry.choices || []).map((choice) => ({ value: choice, label: optionLabel(choice) })) });
@@ -351,6 +352,7 @@ function genericGroups(pageId, state, store) {
     if (rows.length) groups.push(settingsGroup({ label, rows }));
   };
   if (pageId === 'training.workout') {
+    add('Workout logging', ['effortTrackingMode', 'rateWarmupEffort', 'completeSetOnEffort']);
     add('Logging', ['previousValuesScope', 'progressionIncrement', 'showPlateHints', 'keepAwake', 'livePR']);
     add('Warm-up', ['autoWarmupRamp']);
     add('Rest timer', ['restTimerEnabled']);

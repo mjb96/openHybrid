@@ -229,6 +229,15 @@ possible plus screenshots/device where named. `L/D` = Light and Studio dark;
 | Rest-dock rating (C4 coordination) | same stored `rir`/`rpe`; exact set identity/revalidation; editing/deleting source safe; picker shared; no duplicate scale owner | Unit + browser rest-timer; reconcile paused WIP |
 | Per-side effort independent | separate L/R ratings, picker title names side, clear one side only | Unit + browser |
 
+**WLC-05 review note (17 December 2026):** the paired-row inline cell/picker,
+Off/RIR/RPE modes, warm-up and complete-on-rating settings, Set-options summary
+and shared rest-dock state are implemented in the `0.17.0` review candidate
+(see the [WLC ledger](README.md#wlc-05-inline-effort-and-workout-logging-settings--review-candidate-17-december-2026)).
+Per-side effort waits for WLC-03 independent sides; `compactPairedUnilateral`
+is not added by this slice because independent-side UI does not exist yet.
+Schema v20 receives no new columns: the three settings are additive keys with
+registry defaults and backup sanitize/merge coverage.
+
 ### 5.5 Swipe delete, discoverability, row options, alignments
 
 | Case | Expected | Coverage |

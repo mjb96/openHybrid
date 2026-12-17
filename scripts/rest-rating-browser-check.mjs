@@ -294,7 +294,10 @@ try {
     await page.click('.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="1"] .set-num-lbl');
     await page.waitForSelector('#setSheet.active');
     await page.waitForTimeout(350);
-    await page.click('#setSheetRir [data-rir="2.5"]');
+    await page.click('#setSheetEditEffort');
+    await page.waitForSelector('#effortPicker.active');
+    await page.waitForTimeout(280);
+    await page.click('#effortPickerScale [data-rir="2.5"]');
     await page.waitForTimeout(220);
     await page.click('#setSheet .sheet-close-btn');
     await page.waitForTimeout(250);
@@ -302,7 +305,7 @@ try {
     const afterOptions = await c4Sets(page);
     const noRest = await c4Dock(page);
     console.log(`${tag} taps:`, JSON.stringify({ rest: ratingClicks, setOptions: optionsClicks }));
-    if (optionsClicks !== 3) fail(`${tag}: set-options rating took ${optionsClicks} taps, expected 3`);
+    if (optionsClicks !== 4) fail(`${tag}: set-options rating took ${optionsClicks} taps, expected 4 (set number, Edit effort, value, Close)`);
     if (ratingClicks >= optionsClicks) fail(`${tag}: rating during rest did not cost fewer taps than set options (${ratingClicks} vs ${optionsClicks})`);
     if (afterOptions[1]?.rir !== 2.5 || afterOptions[1]?.rpe !== 7.5) fail(`${tag}: set options stopped updating effort without a rest (${afterOptions[1]?.rir})`);
     if (noRest.active) fail(`${tag}: rating through set options started a rest`);
@@ -535,7 +538,8 @@ try {
       }
       if (!(await c4Dock(page)).rowHidden) fail(`${tag}: Undo revived a retired rest rating source`);
       await sourceRow.locator('.set-num-lbl').click();
-      await page.locator('#setSheetRir [data-rir="2"][aria-pressed="true"]').waitFor();
+      await page.waitForSelector('#setSheet.active');
+      await page.waitForFunction(() => document.getElementById('setSheetEffortSummary')?.textContent?.trim() === 'RIR 2');
       const unexpected = errors.filter((error) => !/Failed to save state locally: QuotaExceededError/.test(error));
       if (unexpected.length) fail(`${tag} removed: browser errors: ${unexpected.join(' | ')}`);
       await context.close();
