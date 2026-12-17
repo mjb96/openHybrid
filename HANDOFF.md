@@ -3,15 +3,42 @@
 *Snapshot: 2026-12-18, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
-## Home Workout options inline action group — bug-fix candidate · 18 December 2026
+## Home planned-workout disclosure consistency — review candidate · 18 December 2026
 
-Branch `opencode/home-workout-options-fix` reconciles the Home Workout options
-fix onto `main` `f373082b` (`0.17.0`, after merged #535/#536) and targets
-`0.17.1` (PATCH, internal build `be56092e6d16b`). Draft
-[PR #537](https://github.com/mjb96/openHybrid/pull/537) is updated from the
-verified head; exact-head CI is authoritative and merge/deployment require
-explicit owner authorization of the new exact head. The reconciled tree
-preserves both the WLC-10/WLC-05 combined implementation and this Home fix.
+Branch `opencode/home-disclosure-consistency` is cut from merged `main`
+`2f5dc09a` (`0.17.1`) and targets `0.17.2` PATCH (internal build
+`bc89951ece5db`). It is a bounded presentation fix only: the planned-workout
+card's `Show all / Show fewer exercises` row and `Workout options` row now use
+one shared full-width `today-card__disclosure` pattern — identical 48px
+minimum height (48px both collapsed and expanded at default text), `10px 4px
+10px 0` padding, 14px/1.3 type, 16px chevrons right-aligned on the same vertical
+axis, matching expanded/collapsed colour and 180° chevron rotation, and the
+whole row as a tap target. At 200% text both rows share padding, minimum height
+and chevron axis while longer labels wrap naturally without overflow. The Train
+Today card uses the same `todayCardHTML()` component and inherits the fix. The
+related disclosure audit (Plan detail day rows, previous-session summary,
+analytics `<details>` rows) found no paired chevron misalignment requiring
+redesign; notes are in the gallery.
+
+**Evidence.** `npm run verify` passed typecheck, `0.17.2` version mirrors,
+build-id/precache checks, workflow/theme guards, **3,839 Node tests** and smoke.
+Focused `home-today-browser-check` passed the full matrix with new assertions
+for shared geometry/padding/height/chevron axis, matching expanded/collapsed
+states and whole-row edge taps; `v7-home-train-browser-check` passed. Rendered
+before/after captures at 390 Light, 412 Studio dark and 320 dark 200% were
+opened and visually inspected: [Home disclosure gallery](docs/screenshots/home-disclosure-consistency/README.md).
+Exact-head CI and owner approval are still required before merge; physical
+Android acceptance remains **NOT RUN**.
+
+## Home Workout options inline action group — merged (0.17.1) · 18 December 2026
+
+Branch `opencode/home-workout-options-fix` reconciled the Home Workout options
+fix onto `main` `f373082b` (`0.17.0`, after merged #535/#536) and targeted
+`0.17.1` (PATCH, internal build `be56092e6d16b`). [PR #537](https://github.com/mjb96/openHybrid/pull/537)
+was squash-merged at owner-approved exact head `282b0eaa` as
+`2f5dc09aad7e0cf35d1c52150202bd60447fa3cf`; the merged tree matched the
+approved tree (438 staged files served byte-for-byte from production, cache
+`openhybrid-v122-h72f37a3e2b8a`).
 
 The Home Today card's `Workout options` control now toggles an inline Studio
 action group inside the card instead of opening the shared floating
