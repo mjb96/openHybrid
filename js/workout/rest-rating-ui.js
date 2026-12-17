@@ -306,10 +306,8 @@ export async function pickRestRating(target) {
   const returnFocus = _open.returnFocus;
   const source = _open.source;
   try {
-    const escape = (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
-      ? CSS.escape(source.liftName)
-      : String(source.liftName).replace(/"/g, '\\"');
-    const card = document.querySelector(`.cockpit-exercise[data-liftname="${escape}"]`);
+    const card = Array.from(document.querySelectorAll('.cockpit-exercise'))
+      .find((node) => node.getAttribute('data-liftname') === source.liftName);
     const row = card?.querySelectorAll?.('.cockpit-set-row')?.[source.setIndex];
     row?.setAttribute?.('data-rir', String(result.rir));
   } catch (_) { /* the stored state is authoritative */ }
