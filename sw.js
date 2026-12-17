@@ -16,7 +16,7 @@
 // (a node --test), so a newly-added, offline-reachable module can never again
 // be silently omitted from the cache.
 // ==========================================
-const CACHE_NAME = 'openhybrid-v122-h4ae9c638a280';
+const CACHE_NAME = 'openhybrid-v122-h482512af3c4a';
 
 // GENERATED — do not hand-edit. Run: node scripts/gen-precache.mjs
 const REQUIRED_ASSETS = [
@@ -188,6 +188,7 @@ const REQUIRED_ASSETS = [
   "./js/exercises/favourites.js",
   "./js/exercises/library-detail-model.js",
   "./js/exercises/library-model.js",
+  "./js/exercises/load-model.js",
   "./js/exercises/opengym-catalogue.js",
   "./js/exercises/pr-label.js",
   "./js/exercises/view-library-detail.js",
@@ -338,6 +339,7 @@ const REQUIRED_ASSETS = [
   "./js/state/route-portability.js",
   "./js/state/run-sessions.js",
   "./js/strength/duration.js",
+  "./js/strength/e1rm-formula.js",
   "./js/strength/e1rm.js",
   "./js/strength/pr-index.js",
   "./js/strength/pr-labels.js",
@@ -414,13 +416,17 @@ const REQUIRED_ASSETS = [
   "./js/workout/session-preview.js",
   "./js/workout/session-review.js",
   "./js/workout/session-status.js",
+  "./js/workout/set-calculator.js",
+  "./js/workout/set-conventions.js",
   "./js/workout/set-entry.js",
+  "./js/workout/set-facts.js",
   "./js/workout/set-mutations.js",
   "./js/workout/set-plan.js",
   "./js/workout/set-shape.js",
   "./js/workout/set-sheet.js",
   "./js/workout/substitutions.js",
   "./js/workout/superset.js",
+  "./js/workout/swipe-row.js",
   "./js/workout/target-why.js",
   "./js/workout/units.js",
   "./js/workout/warmup-ramp.js",

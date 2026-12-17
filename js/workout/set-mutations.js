@@ -31,6 +31,7 @@ import { displayWeight } from './units.js';
 import { fromCanonicalWeight, toCanonicalWeight } from '../metrics/weight-unit.js';
 import { getExerciseRestOverride, setExerciseRestOverride } from './exercise-config.js';
 import { activeWorkoutDay, activeWorkoutWeekKey } from './one-off-session.js';
+import { workoutSessionKey } from './session-identity.js';
 import {
   getState as _getState,
   getSelectedDay as _getSelectedDay,
@@ -213,35 +214,95 @@ export function cycleSetMode(liftName, setIndex) {
   setSetMode(liftName, setIndex, /** @type {any} */ (next));
 }
 
-export function removeCustomSetRow(liftName, setIndex) {
+let setChangePending = false;
+
+async function saveSetChange(week, day, mutate) {
+  // A failure restores the pre-action day, including absent scaffolding keys.
+  // The local writer runs synchronously before its promise resolves.
+  const fields = ['lifts', 'liftOrder', 'liftMeta'];
+  const previous = fields.map((field) => ({
+    field,
+    hadField: Object.hasOwn(week, field),
+    dayData: field === 'lifts' && week.lifts?.[day]
+      // Delete/Undo changes list membership, never the performed row objects.
+      // Keep their identity so a failed write cannot retire a valid rest source.
+      ? Object.fromEntries(Object.entries(week.lifts[day]).map(([lift, rows]) => [
+        lift, Array.isArray(rows) ? rows.slice() : rows,
+      ]))
+      : structuredClone(week[field]?.[day]),
+  }));
+  const result = mutate();
+  if (!result) return { result, saved: false };
+  let saved = false;
+  try {
+    saved = await _saveState(true, { requireLocal: true, notifyFailure: false });
+  } catch (error) {
+    console.warn('Set change save failed:', error);
+  }
+  if (!saved) {
+    for (const { field, hadField, dayData } of previous) {
+      if (!hadField) delete week[field];
+      else if (dayData === undefined) delete week[field]?.[day];
+      else week[field][day] = dayData;
+    }
+  }
+  return { result, saved: saved === true };
+}
+
+export async function removeCustomSetRow(liftName, setIndex) {
+  if (setChangePending) return false;
   const appState = _getState();
   const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
   const weekKey = activeWorkoutWeekKey(appState);
   const week = appState.weeks?.[weekKey];
-  if (!week) return;
+  if (!week) return false;
 
-  // set-plan.js owns the data operation and stamps the athlete's chosen count so
-  // the scaffolding pass cannot silently pad a deleted row back into the workout.
-  const result = applySetRemoval(week, selectedDay, liftName, setIndex);
-  if (!result.ok) return;
-
-  _saveState(true);
-  rerenderWorkout();
-  _offerSetUndo({ liftName, selectedDay, weekKey, snapshot: result });
+  setChangePending = true;
+  try {
+    const sessionKey = workoutSessionKey(appState, weekKey, selectedDay);
+    const { result, saved } = await saveSetChange(week, selectedDay, () => {
+      const removal = applySetRemoval(week, selectedDay, liftName, setIndex);
+      return removal.ok ? removal : null;
+    });
+    if (!result) return false;
+    rerenderWorkout();
+    if (!saved) {
+      showToast('Couldn’t remove this set. Free up storage and try again.', true);
+      return false;
+    }
+    offerSetUndo({ liftName, selectedDay, weekKey, sessionKey, snapshot: result });
+    return true;
+  } finally {
+    setChangePending = false;
+  }
 }
 
-function _restoreRemovedSet(undo) {
+async function restoreRemovedSet(undo) {
+  if (setChangePending) return;
   const appState = _getState();
-  const week = appState.weeks?.[undo.weekKey];
-  if (!week) return;
-  if (!restoreSetRemoval(week, undo.selectedDay, undo.liftName, undo.snapshot)) return;
-  _saveState(true);
-  rerenderWorkout();
-  showToast('Set restored ✓');
+  const { weekKey, selectedDay, sessionKey, liftName, snapshot } = undo;
+  const week = appState.weeks?.[weekKey];
+  if (!week || workoutSessionKey(appState, weekKey, selectedDay) !== sessionKey) return;
+
+  setChangePending = true;
+  try {
+    const { result, saved } = await saveSetChange(week, selectedDay,
+      () => restoreSetRemoval(week, selectedDay, liftName, snapshot));
+    if (!result) return;
+    rerenderWorkout();
+    if (!saved) {
+      showToast('Couldn’t restore the set. Free up storage and try Undo again.', true);
+      offerSetUndo(undo);
+      return;
+    }
+    showToast('Set restored ✓');
+  } finally {
+    setChangePending = false;
+  }
 }
 
-function _offerSetUndo(undo) {
-  showUndo('Set removed', () => _restoreRemovedSet(undo), () => {}, 6000);
+function offerSetUndo(undo) {
+  showUndo('Set removed', () => restoreRemovedSet(undo), () => {}, 6000);
 }
 
 /**

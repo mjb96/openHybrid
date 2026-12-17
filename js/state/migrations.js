@@ -463,9 +463,14 @@ const MIGRATIONS = [
     }
     state.settings.sex = normalizeSex(state.settings.sex);
   },
+  // v19 → v20: versioned workout calculation snapshots. A legacy set keeps
+  // every stored field and its original calculation. Import validation owns
+  // the optional new fields at the file boundary.
+  () => {},
+
 ];
 
-export const CURRENT_SCHEMA_VERSION = MIGRATIONS.length; // 19
+export const CURRENT_SCHEMA_VERSION = MIGRATIONS.length; // 20
 
 /** Error raised when a state upgrade cannot safely commit. */
 export class StateMigrationError extends Error {

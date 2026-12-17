@@ -1106,525 +1106,221 @@ try {
     await context.close();
   }
 
-  // =========================================================================
-  // C4 — RATE A SET DURING REST
-  // =========================================================================
-  const c4Boot = async ({ width = 390, height = 900, theme = 'light', zoom = false } = {}) => {
-    const context = await createBrowserContext(browser, {
-      viewport: { width, height }, timezoneId: SYNTHETIC_TIMEZONE, colorScheme: theme,
-    });
-    // Tap budget counter. An init script (re)installs it after every navigation
-    // so a reload inside a scenario cannot silently drop the listener.
-    await context.addInitScript(() => {
-      window.__c4Clicks = 0;
-      document.addEventListener('click', () => { window.__c4Clicks += 1; }, true);
-    });
-    const state = buildSyntheticAthleteState({ theme });
+  // ---- WLC-06/07: swipe reveal Delete, hint, exact Undo, persistence fail ----
+  {
+    const tag = 'wlc-swipe/390px/dark';
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, timezoneId: SYNTHETIC_TIMEZONE, colorScheme: 'dark' });
+    const state = buildSyntheticAthleteState({ theme: 'dark' });
     await context.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SYNTHETIC_STORAGE_KEY, JSON.stringify(state)]);
+    await context.addInitScript(pinClock, SYNTHETIC_CLOCK_MS);
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
-      if (m.type() === 'error' && !/frame-ancestors.*ignored.*meta/i.test(m.text()) && !/net::ERR_/.test(m.text())) errors.push(m.text());
+      if (m.type() === 'error'
+        && !/frame-ancestors|net::ERR_|Blocked call to navigator\.vibrate|Failed to save state locally: QuotaExceededError/.test(m.text())) {
+        errors.push(m.text());
+      }
     });
-    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await page.goto(BASE, { waitUntil: 'networkidle' });
     await page.waitForSelector('#homeWeekDays [data-home-date]', { state: 'attached', timeout: 30000 });
     await page.evaluate(() => document.querySelector('.celebration-overlay')?.click());
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(300);
     await enterCockpit(page, { day: 'mon' });
     const start = page.locator('#startWorkoutBtn');
     if (await start.isVisible()) await start.click();
     await page.waitForSelector('#cockpitActiveHead:not([hidden])');
-    if (zoom) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-    await page.waitForTimeout(200);
-    return { context, page, errors };
-  };
-  const c4LogSet = async (page, index) => {
-    await page.evaluate((i) => {
-      const card = document.querySelector('.cockpit-exercise:not(.collapsed)');
-      const row = card?.querySelectorAll('.cockpit-set-row')[i];
-      const weight = row?.querySelector('.input-weight-node');
-      const reps = row?.querySelector('.input-reps-node');
-      if (weight) { weight.value = '82.5'; weight.dispatchEvent(new Event('input', { bubbles: true })); }
-      if (reps) { reps.value = '5'; reps.dispatchEvent(new Event('input', { bubbles: true })); }
-      row?.querySelector('.gym-check')?.click();
-    }, index);
-  };
-  const c4Sets = (page) => page.evaluate(() => {
-    const stored = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
-    return stored.weeks?.['5']?.lifts?.mon?.['Barbell Bench Press'] || [];
-  });
-  const c4Dock = (page) => page.evaluate(() => {
-    const bar = document.getElementById('cockpitTimerBar');
-    const row = document.getElementById('restRatingRow');
-    const btn = document.getElementById('restRateBtn');
-    const value = document.getElementById('restRatingValue');
-    const panel = document.getElementById('restRatingPanel');
-    const clock = document.getElementById('cockpitTimerClock');
-    const skip = bar?.querySelector('.rest-skip-btn');
-    const rect = (el) => {
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), height: Math.round(r.height) };
-    };
-    const clockRect = rect(clock);
-    const hit = clockRect ? document.elementFromPoint((clockRect.left + clockRect.right) / 2, (clockRect.top + clockRect.bottom) / 2) : null;
-    return {
-      active: !!bar?.classList.contains('active'),
-      paused: !!bar?.classList.contains('rest-paused'),
-      done: !!bar?.classList.contains('rest-done'),
-      status: document.getElementById('restTimerStatus')?.textContent?.trim() || '',
-      clock: clock?.textContent?.trim() || '',
-      clockRect,
-      clockHit: !!hit && (hit === clock || !!clock?.contains?.(hit)),
-      rowHidden: !!row?.hidden,
-      value: value?.hidden ? '' : (value?.textContent?.trim() || ''),
-      buttonText: btn?.textContent?.trim() || '',
-      buttonLabel: btn?.getAttribute('aria-label') || '',
-      expanded: btn?.getAttribute('aria-expanded') || '',
-      panelHidden: !!panel?.hidden,
-      panelTitle: document.getElementById('restRatingTitle')?.textContent?.trim() || '',
-      panelSub: document.getElementById('restRatingSub')?.textContent?.trim() || '',
-      error: document.getElementById('restRatingError')?.hidden ? '' : (document.getElementById('restRatingError')?.textContent?.trim() || ''),
-      skip: rect(skip),
-      focusedId: document.activeElement?.id || '',
-      focusedTag: document.activeElement?.tagName || '',
-      focusedClass: document.activeElement?.className || '',
-      focusedRir: document.activeElement?.getAttribute?.('data-rir') || '',
-      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      barHeight: Math.round(bar?.getBoundingClientRect().height || 0),
-      reserved: parseFloat(getComputedStyle(document.getElementById('view-workout')).paddingBottom),
-    };
-  });
+    const card = page.locator('.cockpit-exercise:not(.collapsed)');
+    const rowCount = () => card.locator('.cockpit-set-row').count();
+    const rowAt = (i) => card.locator('.set-row-shell').nth(i);
 
-  {
-    // ---- lifecycle at 390 Light: rate, edit, cancel, pause + reload --------
-    const tag = 'c4-lifecycle/390px/light';
-    const { context, page, errors } = await c4Boot({ width: 390, theme: 'light' });
-    await c4LogSet(page, 0);
+    // Hint is visible, explains both interactions and dismisses permanently.
+    const hintCount = await page.locator('[data-set-rows-hint]').count();
+    if (hintCount !== 1) fail(`${tag}: first-use hint count ${hintCount}`);
+    const hintText = await page.locator('[data-set-rows-hint]').textContent();
+    if (!/Swipe left/.test(hintText || '') || !/set number/.test(hintText || '')) fail(`${tag}: hint copy missing (${hintText})`);
+    const gotIt = page.locator('[data-action="dismiss-set-rows-hint"]');
+    const gotItBox = await gotIt.boundingBox();
+    if (!gotItBox || gotItBox.height < 44 || gotItBox.width < 44) fail(`${tag}: Got it target below 44px`);
+    await gotIt.click();
     await page.waitForTimeout(350);
-    await c4LogSet(page, 1);
-    await page.waitForTimeout(450);
-    const initial = await c4Dock(page);
-    const stateBefore = await c4Sets(page);
-    const restBefore = await page.evaluate(() => localStorage.getItem('hybrid_restTimer_v1'));
-    console.log(`${tag} rest-start:`, JSON.stringify({ active: initial.active, rowHidden: initial.rowHidden, button: initial.buttonText, panelHidden: initial.panelHidden, clock: initial.clock }));
-    if (!initial.active) fail(`${tag}: logging set 2 did not start a rest`);
-    if (initial.panelHidden !== true) fail(`${tag}: the rating prompt opened automatically`);
-    if (initial.rowHidden || initial.buttonText !== 'Rate set 2') fail(`${tag}: expected quiet "Rate set 2", found hidden=${initial.rowHidden} "${initial.buttonText}"`);
-    if (initial.value) fail(`${tag}: an unrated set showed a recorded value (${initial.value})`);
-    if (stateBefore[0].rir != null || stateBefore[0].rpe != null || stateBefore[1].rir != null || stateBefore[1].rpe != null) {
-      fail(`${tag}: logging sets invented an effort rating`);
-    }
+    if (await page.locator('[data-set-rows-hint]').count()) fail(`${tag}: hint did not dismiss`);
+    const dismissed = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}').settings?.ui?.workout?.setRowHintDismissed, SYNTHETIC_STORAGE_KEY);
+    if (dismissed !== true) fail(`${tag}: hint dismissal did not persist`);
 
-    // Rating from the dock costs two taps (Rate set → value).
-    await page.evaluate(() => { window.__c4Clicks = 0; });
-    await page.click('#restRateBtn');
-    await page.waitForSelector('#restRatingPanel:not([hidden])');
-    await page.waitForTimeout(120);
-    const opened = await c4Dock(page);
-    const clockSeconds = (value) => {
-      const [m, s] = String(value || '').split(':').map((part) => parseInt(part, 10) || 0);
-      return (m * 60) + s;
-    };
-    const openClock = clockSeconds(opened.clock);
-    console.log(`${tag} panel:`, JSON.stringify({ title: opened.panelTitle, sub: opened.panelSub, clock: opened.clock, clockVisible: !!opened.clockRect && opened.clockRect.height > 0, clockHit: opened.clockHit, reset: false }));
-    if (opened.panelHidden) fail(`${tag}: Rate set did not open the rating panel`);
-    if (opened.panelTitle !== 'Reps left in set 2') fail(`${tag}: rating title is "${opened.panelTitle}"`);
-    if (opened.panelSub !== 'Barbell Bench Press') {
-      fail(`${tag}: rating sheet copy lost context (${opened.panelSub})`);
-    }
-    if (opened.clockRect?.height <= 0 || opened.clockRect.top < 0 || opened.clockRect.bottom > 900) {
-      fail(`${tag}: the rest clock is not legible while rating (${JSON.stringify(opened.clockRect)})`);
-    }
-    if (!opened.clockHit) fail(`${tag}: the rest dock covers the running clock while rating`);
-    // The clock keeps running, and opening the panel never rewrote the rest.
-    await page.waitForTimeout(1300);
-    const ticking = await c4Dock(page);
-    if (clockSeconds(ticking.clock) > openClock || ticking.clock === opened.clock) {
-      fail(`${tag}: the rest clock stopped while the rating panel was open (${opened.clock} -> ${ticking.clock})`);
-    }
-    if ((await page.evaluate(() => localStorage.getItem('hybrid_restTimer_v1'))) !== restBefore) {
-      fail(`${tag}: opening/observing the rating panel rewrote the running rest`);
-    }
-    await page.click('#restRatingScale [data-rir="2"]');
-    await page.waitForTimeout(280);
-    const ratingClicks = await page.evaluate(() => window.__c4Clicks);
-    const saved = await c4Dock(page);
-    const setsAfter = await c4Sets(page);
-    const restAfter = await page.evaluate(() => localStorage.getItem('hybrid_restTimer_v1'));
-    console.log(`${tag} saved:`, JSON.stringify({ button: saved.buttonText, value: saved.value, focus: saved.focusedId, tag: saved.focusedTag, rir: setsAfter[1]?.rir, rpe: setsAfter[1]?.rpe, clicks: ratingClicks, restPaused: saved.paused, restDone: saved.done }));
-    if (ratingClicks !== 2) fail(`${tag}: rating during rest took ${ratingClicks} taps, expected 2 (Rate set + value)`);
-    if (!saved.panelHidden) fail(`${tag}: saving the rating left the panel open`);
-    if (saved.buttonText !== 'Edit' || !/^Edit rating for set 2/.test(saved.buttonLabel) || saved.value !== '2 reps left') {
-      fail(`${tag}: rated dock did not show the value + Edit (${saved.value} / ${saved.buttonText} / ${saved.buttonLabel})`);
-    }
-    if (saved.focusedId !== 'restRateBtn' || saved.focusedTag === 'INPUT') {
-      fail(`${tag}: Save did not return focus to the dock control without an input (${saved.focusedId} / ${saved.focusedTag})`);
-    }
-    if (setsAfter[1]?.rir !== 2 || setsAfter[1]?.rpe !== 8) fail(`${tag}: choosing 2 RIR stored ${JSON.stringify({ rir: setsAfter[1]?.rir, rpe: setsAfter[1]?.rpe })}`);
-    if (setsAfter[1]?.c !== true) fail(`${tag}: rating changed completion`);
-    for (const index of [0, 2, 3]) {
-      if (setsAfter[index] && (setsAfter[index].rir != null || setsAfter[index].rpe != null)) {
-        fail(`${tag}: rating set 2 filled/changed set ${index + 1} (${JSON.stringify(setsAfter[index])})`);
-      }
-    }
-    if (restAfter !== restBefore) fail(`${tag}: saving a rating rewrote the running rest snapshot`);
-    if (!saved.active || saved.done || saved.paused) fail(`${tag}: saving a rating changed/changed rest state (${JSON.stringify({ active: saved.active, done: saved.done, paused: saved.paused })})`);
-    if (clockSeconds(saved.clock) > clockSeconds(ticking.clock) || clockSeconds(saved.clock) >= 180) {
-      fail(`${tag}: saving a rating restarted the rest clock (${ticking.clock} -> ${saved.clock})`);
-    }
-    const nextRow = await page.evaluate(() => {
-      const card = document.querySelector('.cockpit-exercise:not(.collapsed)');
-      const next = card?.querySelector('.cockpit-set-row.is-next');
+    // Set number is a real 44px option control with a chevron affordance; the
+    // tick remains visually distinct/stronger.
+    const numberInfo = await card.locator('.set-num-lbl').first().evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const tick = el.closest('.cockpit-set-row')?.querySelector('.gym-check')?.getBoundingClientRect();
       return {
-        index: next?.getAttribute('data-set-index') || '',
-        checked: [...card.querySelectorAll('.cockpit-set-row .gym-check')].map((box) => box.checked),
+        width: r.width, height: r.height,
+        chevron: !!el.querySelector('.set-num-chevron'),
+        border: parseFloat(getComputedStyle(el).borderTopWidth) || 0,
+        tickHeight: tick?.height || 0,
       };
     });
-    if (nextRow.index !== '2' || nextRow.checked[0] !== true || nextRow.checked[1] !== true || nextRow.checked[2] !== false) {
-      fail(`${tag}: rating disturbed completion/next input (${JSON.stringify(nextRow)})`);
-    }
+    console.log(`${tag} set-number:`, JSON.stringify(numberInfo));
+    if (numberInfo.width < 44 || numberInfo.height < 44) fail(`${tag}: set number target below 44px`);
+    if (!numberInfo.chevron) fail(`${tag}: set number has no chevron affordance`);
+    if (numberInfo.border <= 0 || numberInfo.tickHeight < 44) fail(`${tag}: set-number/tick visual contract broken`);
 
-    // A rated set reopens the existing scale with its active value for Edit.
-    await page.click('#restRateBtn');
-    await page.waitForSelector('#restRatingPanel:not([hidden])');
-    const editOpen = await page.evaluate(() => ({
-      title: document.getElementById('restRatingTitle')?.textContent?.trim() || '',
-      active: [...document.querySelectorAll('#restRatingScale [data-rir].is-active')].map((b) => b.getAttribute('data-rir')),
-      pressed: [...document.querySelectorAll('#restRatingScale [aria-pressed="true"]')].map((b) => b.getAttribute('data-rir')),
-      count: document.querySelectorAll('#restRatingScale button').length,
+    const swipe = async (index) => {
+      const shell = rowAt(index);
+      const box = await shell.boundingBox();
+      if (!box) { fail(`${tag}: swipe row missing`); return; }
+      await page.mouse.move(box.x + box.width - 16, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width - 150, box.y + box.height / 2, { steps: 10 });
+      await page.mouse.up();
+      await page.waitForTimeout(350);
+    };
+
+    // Left swipe reveals Delete; full-distance drag never deletes.
+    const before = await rowCount();
+    await swipe(1);
+    let revealed = await rowAt(1).evaluate((shell) => ({
+      open: shell.classList.contains('is-revealed'),
+      actionHidden: shell.querySelector('.set-row-delete-action')?.getAttribute('aria-hidden'),
+      tabIndex: shell.querySelector('.set-row-delete-action')?.tabIndex,
+      actionHeight: shell.querySelector('.set-row-delete-action')?.getBoundingClientRect().height || 0,
+      allOpen: document.querySelectorAll('.set-row-shell.is-revealed').length,
     }));
-    if (editOpen.title !== 'Reps left in set 2' || editOpen.count !== 9
-      || JSON.stringify(editOpen.active) !== JSON.stringify(['2']) || JSON.stringify(editOpen.pressed) !== JSON.stringify(['2'])) {
-      fail(`${tag}: Edit did not reopen the scale on 2 (${JSON.stringify(editOpen)})`);
-    }
-    await page.click('#restRatingScale [data-rir="3.5"]');
-    await page.waitForTimeout(240);
-    const edited = await c4Sets(page);
-    const editSaved = await c4Dock(page);
-    if (edited[1]?.rir !== 3.5 || edited[1]?.rpe !== 6.5) fail(`${tag}: Edit did not replace the rating (${JSON.stringify({ rir: edited[1]?.rir, rpe: edited[1]?.rpe })})`);
-    if (editSaved.value !== '3.5 reps left' || editSaved.buttonText !== 'Edit') fail(`${tag}: Edit did not refresh the recorded value (${editSaved.value})`);
+    console.log(`${tag} revealed:`, JSON.stringify(revealed));
+    if (!revealed?.open) fail(`${tag}: swipe left did not reveal Delete`);
+    if (revealed?.allOpen !== 1) fail(`${tag}: more than one row is revealed`);
+    if (revealed?.actionHidden != null || revealed?.tabIndex !== 0) fail(`${tag}: revealed Delete is not accessible`);
+    if (await rowCount() !== before) fail(`${tag}: full swipe deleted a row without a tap`);
 
-    // Cancel leaves the stored rating and rest untouched, and returns focus.
-    await page.click('#restRateBtn');
-    await page.waitForSelector('#restRatingPanel:not([hidden])');
-    await page.click('#restRatingCancel');
-    await page.waitForTimeout(180);
-    const cancelled = await c4Dock(page);
-    if (!cancelled.panelHidden) fail(`${tag}: Cancel did not close the rating panel`);
-    if (cancelled.focusedId !== 'restRateBtn') fail(`${tag}: Cancel lost prior workout focus (${cancelled.focusedId})`);
-    if ((await c4Sets(page))[1]?.rir !== 3.5) fail(`${tag}: Cancel changed the stored rating`);
-    if (!cancelled.active) fail(`${tag}: Cancel ended the rest`);
-
-    // Pausing, rating, and reloading keeps the exact paused rest and rating.
-    await page.click('#restPauseBtn');
-    await page.waitForTimeout(200);
-    const pausedBefore = await c4Dock(page);
-    const pausedSnapshot = await page.evaluate(() => localStorage.getItem('hybrid_restTimer_v1'));
-    await page.click('#restRateBtn');
-    await page.waitForSelector('#restRatingPanel:not([hidden])');
-    await page.click('#restRatingScale [data-rir="1"]');
-    await page.waitForTimeout(220);
-    const pausedAfter = await c4Dock(page);
-    const pausedRestAfter = await page.evaluate(() => localStorage.getItem('hybrid_restTimer_v1'));
-    if (!pausedAfter.paused || pausedAfter.clock !== pausedBefore.clock
-      || ((await c4Sets(page))[1]?.rir !== 1) || pausedRestAfter !== pausedSnapshot) {
-      fail(`${tag}: rating during paused rest changed the held rest (${pausedBefore.clock} -> ${pausedAfter.clock}, paused=${pausedAfter.paused})`);
+    // The action overlays the trailing edge; the set number and entered work
+    // stay visible instead of being clipped off the left of the card.
+    const revealLayout = await rowAt(1).evaluate((shell) => {
+      const box = (node) => {
+        const r = node?.getBoundingClientRect();
+        return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } : null;
+      };
+      return {
+        shell: box(shell),
+        row: box(shell.querySelector('.cockpit-set-row')),
+        action: box(shell.querySelector('.set-row-delete-action')),
+        number: box(shell.querySelector('.set-num-lbl')),
+        value: box(shell.querySelector('.input-set-value-node')),
+      };
+    });
+    if (!revealLayout.shell || !revealLayout.row || !revealLayout.action || !revealLayout.number) {
+      fail(`${tag}: reveal layout is incomplete`);
+    } else {
+      if (revealLayout.action.top < revealLayout.row.top - 1 || revealLayout.action.bottom > revealLayout.row.bottom + 1) {
+        fail(`${tag}: Delete escapes the row's vertical bounds`);
+      }
+      if (Math.abs(revealLayout.action.right - revealLayout.shell.right) > 1) fail(`${tag}: Delete is not flush with the row edge`);
+      if (revealLayout.action.width < 44) fail(`${tag}: Delete action is narrower than 44px`);
+      if (revealLayout.number.left < revealLayout.shell.left - 1) fail(`${tag}: reveal clips the set number off the card`);
+      if (revealLayout.value && revealLayout.value.right > revealLayout.action.left + 1) {
+        fail(`${tag}: reveal covers the entered value`);
+      }
     }
-    await page.reload({ waitUntil: 'domcontentloaded' });
+
+    // The revealed control replaces Done, not the content below it. Check
+    // both normal and 200% stacked geometry without creating another context.
+    const assertDetailsClear = async (label) => {
+      const layout = await rowAt(1).evaluate((shell) => {
+        const action = shell.querySelector('.set-row-delete-action');
+        const plate = shell.querySelector('.set-plate-line:not([hidden])');
+        const box = action?.getBoundingClientRect();
+        const details = [...shell.querySelectorAll('.set-plate-line:not([hidden]), .set-row-detail, .set-note, .set-row-msg:not([hidden])')];
+        return {
+          plateVisible: !!plate?.textContent?.trim(),
+          width: box?.width || 0, height: box?.height || 0,
+          overlap: !!box && details.some((detail) => {
+            const r = detail.getBoundingClientRect();
+            return box.left < r.right && box.right > r.left && box.top < r.bottom && box.bottom > r.top;
+          }),
+        };
+      });
+      if (!layout.plateVisible) fail(`${tag}/${label}: fixture must show the plate hint`);
+      if (layout.width < 44 || layout.height < 44 || layout.overlap) {
+        fail(`${tag}/${label}: Delete covers supporting row content or is undersized (${JSON.stringify(layout)})`);
+      }
+    };
+    await assertDetailsClear('390');
+    const swipeZoom = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.setViewportSize({ width: 320, height: 900 });
+    await assertDetailsClear('320/200%');
+    await swipeZoom.evaluate((el) => el.remove());
+    await page.setViewportSize({ width: 390, height: 900 });
+
+    // Swiping another row keeps only one open.
+    await swipe(0);
+    if (await page.locator('.set-row-shell.is-revealed').count() !== 1) fail(`${tag}: second row did not leave exactly one open`);
+    if (await rowAt(1).evaluate((s) => s.classList.contains('is-revealed'))) fail(`${tag}: first row stayed open after second swipe`);
+
+    // Tap elsewhere closes.
+    await page.click('.cockpit-exercise:not(.collapsed) .set-rows-head');
+    await page.waitForTimeout(250);
+    if (await page.locator('.set-row-shell.is-revealed').count()) fail(`${tag}: tapping elsewhere did not dismiss`);
+
+    await swipe(1);
+    await rowAt(1).locator('.set-row-delete-action').focus();
+    const back = await page.evaluate(() => window.__onAndroidBack());
+    if (back !== 'handled'
+      || await page.locator('.set-row-shell.is-revealed').count()
+      || !await rowAt(1).locator('.set-num-lbl').evaluate((button) => button === document.activeElement)) {
+      fail(`${tag}: Android Back did not dismiss the revealed action and return focus`);
+    }
+
+    // Explicit Delete removes, Undo restores the exact original set.
+    await swipe(1);
+    await rowAt(1).locator('.set-row-delete-action').click();
+    await page.waitForTimeout(550);
+    const afterDelete = await rowCount();
+    if (afterDelete !== before - 1) fail(`${tag}: Delete tap did not remove one row (${before} -> ${afterDelete})`);
+    const undoState = await page.evaluate(() => {
+      const bar = document.getElementById('activityUndoBar');
+      const btn = bar?.querySelector('[data-action="undo-activity-delete"]');
+      return { visible: !!bar && !bar.hidden && bar.classList.contains('show'), message: document.getElementById('activityUndoMessage')?.textContent?.trim() || '', button: btn?.textContent?.trim() || '', h: btn?.getBoundingClientRect().height || 0 };
+    });
+    if (!undoState.visible || undoState.message !== 'Set removed' || undoState.button.toLowerCase() !== 'undo' || undoState.h < 44) {
+      fail(`${tag}: Undo bar incomplete (${JSON.stringify(undoState)})`);
+    }
+    const editedWeight = card.locator('.input-weight-node').first();
+    await editedWeight.fill('87');
+    await page.click('#activityUndoBar [data-action="undo-activity-delete"]');
+    await page.waitForTimeout(550);
+    if (await card.locator('.input-weight-node').first().inputValue() !== '87') {
+      fail(`${tag}: Undo overwrote a later edit to a different set`);
+    }
+    if (await rowCount() !== before) fail(`${tag}: Undo did not restore the exact row count`);
+    if (!/Set restored/.test(await page.locator('#sysToast').textContent().catch(() => ''))) fail(`${tag}: Undo did not confirm restore`);
+
+    // Local persistence failure keeps the original row and reports failure.
+    await page.evaluate((key) => {
+      window.__wlcOrigSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function setItem(name, value) {
+        if (name === key) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        return window.__wlcOrigSetItem.call(this, name, value);
+      };
+    }, SYNTHETIC_STORAGE_KEY);
+    await swipe(1);
+    await rowAt(1).locator('.set-row-delete-action').click();
+    await page.waitForTimeout(650);
+    const afterFail = await rowCount();
+    const failToast = await page.locator('#sysToast').textContent().catch(() => '');
+    if (afterFail !== before) fail(`${tag}: failed save lost the original set (${before} -> ${afterFail})`);
+    if (!/Couldn.t remove this set/.test(failToast || '')) fail(`${tag}: failed save did not report failure ("${failToast}")`);
+    if (await page.locator('#activityUndoBar.show').count()) fail(`${tag}: failed save offered false Undo`);
+    await page.evaluate(() => { if (window.__wlcOrigSetItem) Storage.prototype.setItem = window.__wlcOrigSetItem; delete window.__wlcOrigSetItem; });
+
+    // Successful delete persists across reload.
+    await swipe(1);
+    await rowAt(1).locator('.set-row-delete-action').click();
+    await page.waitForTimeout(550);
+    if (await rowCount() !== before - 1) fail(`${tag}: delete before reload failed`);
+    await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('#homeWeekDays [data-home-date]', { state: 'attached', timeout: 30000 });
     await enterCockpit(page, { day: 'mon' });
-    await page.waitForSelector('#cockpitActiveHead:not([hidden])');
-    await page.waitForTimeout(450);
-    const reloaded = await c4Dock(page);
-    const reloadedSets = await c4Sets(page);
-    console.log(`${tag} reloaded:`, JSON.stringify({ active: reloaded.active, paused: reloaded.paused, clock: reloaded.clock, value: reloaded.value, button: reloaded.buttonText, rir: reloadedSets[1]?.rir, other: [reloadedSets[0]?.rir, reloadedSets[2]?.rir, reloadedSets[3]?.rir] }));
-    if (!reloaded.active || !reloaded.paused) fail(`${tag}: reload lost the paused rest (${JSON.stringify({ active: reloaded.active, paused: reloaded.paused })})`);
-    if (reloaded.clock !== pausedBefore.clock) fail(`${tag}: reload changed the paused rest time (${pausedBefore.clock} -> ${reloaded.clock})`);
-    if (reloaded.rowHidden || reloaded.value !== '1 rep left' || reloaded.buttonText !== 'Edit') {
-      fail(`${tag}: reload lost the recorded rating action (${reloaded.value} / ${reloaded.buttonText})`);
-    }
-    if (reloadedSets[1]?.rir !== 1 || reloadedSets[1]?.rpe !== 9) fail(`${tag}: reload lost the recorded 1 RIR on set 2 (${JSON.stringify(reloadedSets[1])})`);
-    if ([0, 2, 3].some((index) => reloadedSets[index] && reloadedSets[index].rir != null)) {
-      fail(`${tag}: reload spread the rating to another set`);
-    }
-
-    // Dismiss the paused rest; set options still work without a running rest.
-    await page.click('#cockpitTimerBar .rest-skip-btn');
-    await page.waitForTimeout(250);
-    const afterDismiss = await c4Dock(page);
-    if (afterDismiss.active || !afterDismiss.rowHidden) fail(`${tag}: Skip left the rest/rater behind`);
-    await page.evaluate(() => { window.__c4Clicks = 0; });
-    await page.click('.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="1"] .set-num-lbl');
-    await page.waitForSelector('#setSheet.active');
-    await page.waitForTimeout(350);
-    await page.click('#setSheetRir [data-rir="2.5"]');
-    await page.waitForTimeout(220);
-    await page.click('#setSheet .sheet-close-btn');
-    await page.waitForTimeout(250);
-    const optionsClicks = await page.evaluate(() => window.__c4Clicks);
-    const afterOptions = await c4Sets(page);
-    const noRest = await c4Dock(page);
-    console.log(`${tag} taps:`, JSON.stringify({ rest: ratingClicks, setOptions: optionsClicks }));
-    if (optionsClicks !== 3) fail(`${tag}: set-options rating took ${optionsClicks} taps, expected 3`);
-    if (ratingClicks >= optionsClicks) fail(`${tag}: rating during rest did not cost fewer taps than set options (${ratingClicks} vs ${optionsClicks})`);
-    if (afterOptions[1]?.rir !== 2.5 || afterOptions[1]?.rpe !== 7.5) fail(`${tag}: set options stopped updating effort without a rest (${afterOptions[1]?.rir})`);
-    if (noRest.active) fail(`${tag}: rating through set options started a rest`);
-    if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
-    await context.close();
-  }
-
-  {
-    // ---- 320 / 200%: clock, Tab, Back, Skip and saving in the expanded dock
-    const tag = 'c4-320-200/320px/dark';
-    const { context, page, errors } = await c4Boot({ width: 320, height: 900, theme: 'dark', zoom: true });
-    await c4LogSet(page, 0);
-    await page.waitForTimeout(350);
-    await c4LogSet(page, 1);
-    await page.waitForTimeout(500);
-    await page.click('#restRateBtn');
-    await page.waitForSelector('#restRatingPanel:not([hidden])');
-    await page.waitForTimeout(450);
-    const opened = await c4Dock(page);
-    const scale = await page.evaluate(() => {
-      const group = document.getElementById('restRatingScale');
-      const panel = document.getElementById('restRatingPanel');
-      const buttons = [...document.querySelectorAll('#restRatingScale button, #restRatingCancel')];
-      const rects = buttons.map((b) => b.getBoundingClientRect());
-      return {
-        configured: group.querySelectorAll('[data-rir]').length,
-        minW: Math.round(Math.min(...rects.map((r) => r.width))),
-        minH: Math.round(Math.min(...rects.map((r) => r.height))),
-        overflow: group.scrollWidth - group.clientWidth,
-        panelOverflow: panel.scrollWidth - panel.clientWidth,
-        columns: getComputedStyle(group).gridTemplateColumns.split(/\s+/).filter(Boolean).length,
-      };
-    });
-    console.log(`${tag} layout:`, JSON.stringify({ ...scale, clock: opened.clock, clockRect: opened.clockRect, clockHit: opened.clockHit, skip: opened.skip, barHeight: opened.barHeight, reserved: opened.reserved, overflow: opened.overflow }));
-    if (opened.overflow !== 0) fail(`${tag}: 320/200 rating panel overflows the page by ${opened.overflow}px`);
-    if (!opened.clockRect || opened.clockRect.height <= 0 || opened.clockRect.top < 0 || opened.clockRect.bottom > 900) fail(`${tag}: clock is not legible at 320/200% (${JSON.stringify(opened.clockRect)})`);
-    if (!opened.clockHit) fail(`${tag}: rating panel covers the clock at 320/200%`);
-    if (!opened.skip || opened.skip.width < 44 || opened.skip.height < 44 || opened.skip.top < 0 || opened.skip.bottom > 900) {
-      fail(`${tag}: Skip is not available at 320/200% (${JSON.stringify(opened.skip)})`);
-    }
-    if (scale.configured !== 9 || scale.overflow > 1 || scale.panelOverflow > 1) fail(`${tag}: effort scale overflow at 320/200% (${JSON.stringify(scale)})`);
-    if (scale.minW < 44 || scale.minH < 44) fail(`${tag}: an effort/cancel target is ${scale.minW}×${scale.minH}px at 320/200%`);
-    if (opened.reserved < opened.barHeight + 8) fail(`${tag}: dock clearance ${opened.reserved}px is below bar height ${opened.barHeight}px + 8`);
-    const beforeTick = clockSeconds(opened.clock);
-    await page.waitForTimeout(1250);
-    const afterTick = await c4Dock(page);
-    if (clockSeconds(afterTick.clock) >= beforeTick) fail(`${tag}: clock did not keep running at 320/200% (${opened.clock} -> ${afterTick.clock})`);
-
-    // Tab reaches the scale and the dock controls; Shift+Tab reaches Skip.
-    const startFocus = await page.evaluate(() => document.activeElement?.id || '');
-    if (startFocus !== 'restRatingPanel') fail(`${tag}: opening did not focus the rating dialog (${startFocus})`);
-    await page.keyboard.press('Tab');
-    const tab1 = await page.evaluate(() => document.activeElement?.getAttribute?.('data-rir') || '');
-    if (tab1 !== '0') fail(`${tag}: Tab did not reach the first effort choice (${tab1})`);
-    for (let i = 0; i < 8; i += 1) await page.keyboard.press('Tab');
-    const tab9 = await page.evaluate(() => document.activeElement?.getAttribute?.('data-rir') || '');
-    if (tab9 !== '4') fail(`${tag}: Tab did not reach the last effort choice (${tab9})`);
-    await page.keyboard.press('Tab');
-    const tabCancel = await page.evaluate(() => document.activeElement?.id || '');
-    if (tabCancel !== 'restRatingCancel') fail(`${tag}: Tab did not reach Cancel (${tabCancel})`);
-    await page.keyboard.press('Shift+Tab');
-    const tabBack = await page.evaluate(() => document.activeElement?.getAttribute?.('data-rir') || '');
-    if (tabBack !== '4') fail(`${tag}: Shift+Tab did not walk the scale (${tabBack})`);
-    await page.evaluate(() => document.getElementById('restRatingPanel')?.focus());
-    await page.keyboard.press('Shift+Tab');
-    const prevFocus = await page.evaluate(() => ({ id: document.activeElement?.id || '', cls: document.activeElement?.className || '' }));
-    if (prevFocus.id !== 'restRateBtn') fail(`${tag}: Shift+Tab from the panel did not reach Rate set (${prevFocus.id || prevFocus.cls})`);
-    await page.keyboard.press('Shift+Tab');
-    const skipFocus = await page.evaluate(() => document.activeElement?.className || '');
-    if (!/rest-skip-btn/.test(skipFocus)) fail(`${tag}: keyboard cannot reach Skip at 320/200% (${skipFocus})`);
-
-    // Save at 320/200%, then Escape closes Edit without changing rest/data.
-    await page.click('#restRatingScale [data-rir="2"]');
-    await page.waitForTimeout(240);
-    const saved = await c4Dock(page);
-    if (saved.value !== '2 reps left' || saved.buttonText !== 'Edit' || saved.focusedId !== 'restRateBtn') {
-      fail(`${tag}: save at 320/200% did not show Edit/value and return focus (${JSON.stringify({ value: saved.value, button: saved.buttonText, focus: saved.focusedId })})`);
-    }
-    await page.click('#restRateBtn');
-    await page.waitForSelector('#restRatingPanel:not([hidden])');
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(220);
-    const escaped = await c4Dock(page);
-    if (!escaped.panelHidden || escaped.focusedId !== 'restRateBtn' || !escaped.active) {
-      fail(`${tag}: Escape did not close the panel safely (${JSON.stringify({ hidden: escaped.panelHidden, focus: escaped.focusedId, active: escaped.active })})`);
-    }
-    if ((await c4Sets(page))[1]?.rir !== 2) fail(`${tag}: Escape changed the stored rating`);
-
-    // Browser Back dismisses the panel, not the workout/rest.
-    await page.click('#restRateBtn');
-    await page.waitForSelector('#restRatingPanel:not([hidden])');
-    await page.evaluate(() => history.back());
-    await page.waitForFunction(() => document.getElementById('restRatingPanel')?.hidden === true, null, { timeout: 3000 });
-    await page.waitForTimeout(120);
-    const backClosed = await c4Dock(page);
-    if (!backClosed.active || backClosed.focusedId !== 'restRateBtn') {
-      fail(`${tag}: Back did not close only the rating panel (${JSON.stringify({ active: backClosed.active, focus: backClosed.focusedId })})`);
-    }
-    if ((await c4Sets(page))[1]?.rir !== 2) fail(`${tag}: Back changed the stored rating`);
-
-    // Android Back follows the same history entry.
-    await page.click('#restRateBtn');
-    await page.waitForSelector('#restRatingPanel:not([hidden])');
-    const backResult = await page.evaluate(() => window.__onAndroidBack?.());
-    await page.waitForFunction(() => document.getElementById('restRatingPanel')?.hidden === true, null, { timeout: 3000 });
-    if (backResult !== 'handled') fail(`${tag}: native Back did not handle the rating panel (${backResult})`);
-    if (!(await c4Dock(page)).active) fail(`${tag}: native Back dismissed the rest`);
-
-    // Skip remains available while the panel is open and writes nothing.
-    await page.click('#restRateBtn');
-    await page.waitForSelector('#restRatingPanel:not([hidden])');
-    await page.click('#cockpitTimerBar .rest-skip-btn');
-    await page.waitForTimeout(350);
-    const skipped = await c4Dock(page);
-    if (skipped.active || !skipped.panelHidden || !skipped.rowHidden) {
-      fail(`${tag}: Skip while rating did not close the panel/rest (${JSON.stringify({ active: skipped.active, panelHidden: skipped.panelHidden, rowHidden: skipped.rowHidden })})`);
-    }
-    if ((await c4Sets(page))[1]?.rir !== 2) fail(`${tag}: Skip changed the stored rating`);
-    if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
-    await context.close();
-  }
-
-  {
-    // ---- edited, removed source rows and expired rest ----------------------
-    const tag = 'c4-source-safety/390px/dark';
-    {
-      const { context, page, errors } = await c4Boot({ width: 390, theme: 'dark' });
-      await c4LogSet(page, 0);
-      await page.waitForTimeout(350);
-      await c4LogSet(page, 1);
-      await page.waitForTimeout(450);
-      await page.click('#restRateBtn');
-      await page.waitForSelector('#restRatingPanel:not([hidden])');
-      // Edit the source row's reps through the real change path while open.
-      await page.evaluate(() => {
-        const row = document.querySelector('.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="1"]');
-        const reps = row?.querySelector('.input-reps-node');
-        if (reps) {
-          reps.value = '6';
-          reps.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      });
-      await page.waitForTimeout(300);
-      const editedOpen = await c4Dock(page);
-      if (editedOpen.panelHidden || !/changed/i.test(editedOpen.error)) {
-        fail(`${tag} edited: an edited source row did not surface a safe message (${JSON.stringify({ hidden: editedOpen.panelHidden, error: editedOpen.error })})`);
-      }
-      await page.click('#restRatingScale [data-rir="2"]');
-      await page.waitForTimeout(220);
-      const editedSets = await c4Sets(page);
-      if (editedSets.some((set) => set && (set.rir != null || set.rpe != null))) {
-        fail(`${tag} edited: a stale source row received a rating (${JSON.stringify(editedSets.map((set) => set?.rir))})`);
-      }
-      if ((await c4Dock(page)).panelHidden) fail(`${tag} edited: failed save dismissed the panel without cancel`);
-      await page.click('#restRatingCancel');
-      await page.waitForTimeout(220);
-      const editedClosed = await c4Dock(page);
-      if (!editedClosed.panelHidden || !editedClosed.rowHidden) {
-        fail(`${tag} edited: Cancel did not hide the stale rating action (${JSON.stringify({ panel: editedClosed.panelHidden, row: editedClosed.rowHidden })})`);
-      }
-      if (!editedClosed.active) fail(`${tag} edited: editing the source row ended the rest`);
-      if (editedClosed.focusedTag === 'INPUT') fail(`${tag} edited: Cancel landed focus on an input`);
-      if (errors.length) fail(`${tag} edited: browser errors: ${errors.join(' | ')}`);
-      await context.close();
-    }
-    {
-      const { context, page, errors } = await c4Boot({ width: 390, theme: 'dark' });
-      await c4LogSet(page, 0);
-      await page.waitForTimeout(350);
-      await c4LogSet(page, 1);
-      await page.waitForTimeout(450);
-      const restRaw = await page.evaluate(() => localStorage.getItem('hybrid_restTimer_v1'));
-      await page.click('.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="1"] .set-num-lbl');
-      await page.waitForSelector('#setSheet.active');
-      await page.waitForTimeout(350);
-      await page.click('#setSheet [data-action="set-sheet-remove"]');
-      await page.waitForTimeout(500);
-      const removed = await c4Dock(page);
-      const setsRemoved = await c4Sets(page);
-      console.log(`${tag} removed:`, JSON.stringify({ active: removed.active, rowHidden: removed.rowHidden, button: removed.buttonText, sets: setsRemoved.length }));
-      if (!removed.active) fail(`${tag} removed: removing the source row ended the rest`);
-      if (!removed.rowHidden) fail(`${tag} removed: the dock still offered a rating for a removed row (${removed.buttonText})`);
-      if (setsRemoved.length !== 3) fail(`${tag} removed: source row was not removed (${setsRemoved.length} rows)`);
-      if (setsRemoved.some((set) => set && (set.rir != null || set.rpe != null))) {
-        fail(`${tag} removed: removing a source row wrote a rating elsewhere`);
-      }
-      const withoutSource = restRaw && JSON.stringify({ ...JSON.parse(restRaw), source: null });
-      if ((await page.evaluate(() => localStorage.getItem('hybrid_restTimer_v1'))) !== withoutSource) {
-        fail(`${tag} removed: removing the source row changed more than the rest's rating source`);
-      }
-      if (errors.length) fail(`${tag} removed: browser errors: ${errors.join(' | ')}`);
-      await context.close();
-    }
-    {
-      const { context, page, errors } = await c4Boot({ width: 390, theme: 'dark' });
-      await c4LogSet(page, 0);
-      await page.waitForTimeout(350);
-      await c4LogSet(page, 1);
-      await page.waitForTimeout(450);
-      await page.click('#restRateBtn');
-      await page.waitForSelector('#restRatingPanel:not([hidden])');
-      // Let the rest expire through the real adjust controls while choosing.
-      await page.evaluate(() => {
-        for (let index = 0; index < 20; index += 1) {
-          document.querySelector('[data-action="rest-adjust"][data-delta="-15"]')?.click();
-        }
-      });
-      await page.waitForTimeout(500);
-      const expiredOpen = await c4Dock(page);
-      if (!expiredOpen.done || expiredOpen.status !== 'Rest complete' || expiredOpen.clock !== '0:00' || expiredOpen.panelHidden) {
-        fail(`${tag} expired: rest expiry did not keep a safe open panel state (${JSON.stringify({ done: expiredOpen.done, status: expiredOpen.status, clock: expiredOpen.clock, panel: expiredOpen.panelHidden })})`);
-      }
-      await page.click('#restRatingScale [data-rir="2"]');
-      await page.waitForTimeout(280);
-      const expiredSaved = await c4Dock(page);
-      const expiredSets = await c4Sets(page);
-      console.log(`${tag} expired:`, JSON.stringify({ done: expiredSaved.done, active: expiredSaved.active, clock: expiredSaved.clock, value: expiredSaved.value, rir: expiredSets[1]?.rir, persisted: await page.evaluate(() => localStorage.getItem('hybrid_restTimer_v1')) }));
-      if (expiredSets[1]?.rir !== 2 || expiredSets[1]?.rpe !== 8) fail(`${tag} expired: rating after expiry did not save to set 2 (${expiredSets[1]?.rir})`);
-      if (expiredSets[0]?.rir != null) fail(`${tag} expired: rating leaked to set 1`);
-      if (!expiredSaved.done || !expiredSaved.active || expiredSaved.clock !== '0:00') {
-        fail(`${tag} expired: saving a rating restarted/revived the expired rest (${JSON.stringify({ done: expiredSaved.done, active: expiredSaved.active, clock: expiredSaved.clock })})`);
-      }
-      if (await page.evaluate(() => localStorage.getItem('hybrid_restTimer_v1'))) {
-        fail(`${tag} expired: saving a rating persisted a rest after expiry`);
-      }
-      if (expiredSaved.buttonText !== 'Edit' || expiredSaved.focusedId !== 'restRateBtn') {
-        fail(`${tag} expired: saved action/focus is wrong (${expiredSaved.buttonText} / ${expiredSaved.focusedId})`);
-      }
-      await page.click('#restPauseBtn');
-      await page.waitForTimeout(250);
-      if ((await c4Dock(page)).active) fail(`${tag} expired: the completed dock did not dismiss`);
-      if (errors.length) fail(`${tag} expired: browser errors: ${errors.join(' | ')}`);
-      await context.close();
-    }
-  }
-
-  {
-    // ---- offline rating is local and does not need the network -------------
-    const tag = 'c4-offline/390px/light';
-    const { context, page, errors } = await c4Boot({ width: 390, theme: 'light' });
-    await context.setOffline(true);
-    await c4LogSet(page, 0);
-    await page.waitForTimeout(350);
-    await c4LogSet(page, 1);
-    await page.waitForTimeout(450);
-    await page.click('#restRateBtn');
-    await page.waitForSelector('#restRatingPanel:not([hidden])');
-    await page.click('#restRatingScale [data-rir="2"]');
-    await page.waitForTimeout(250);
-    const offlineSets = await c4Sets(page);
-    const offlineDock = await c4Dock(page);
-    if (offlineSets[1]?.rir !== 2 || offlineSets[1]?.rpe !== 8
-      || offlineDock.value !== '2 reps left' || offlineDock.buttonText !== 'Edit'
-      || !offlineDock.active) {
-      fail(`${tag}: offline rating did not save and keep the rest (${JSON.stringify({ rir: offlineSets[1]?.rir, value: offlineDock.value, active: offlineDock.active })})`);
-    }
-    await context.setOffline(false);
+    const reloadedRows = await page.locator('.cockpit-exercise:not(.collapsed) .cockpit-set-row').count();
+    if (reloadedRows !== before - 1) fail(`${tag}: deletion did not persist across reload (${before - 1} -> ${reloadedRows})`);
     if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
     await context.close();
   }

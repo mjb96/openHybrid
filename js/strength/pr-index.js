@@ -10,6 +10,7 @@
 // =============================================================================
 import { E1RM_PR_EPSILON, estimatedE1rmForSet, isE1rmPr } from './e1rm.js';
 import { isValidWorkingSet } from '../set-utils.js';
+import { setCalculationCohort } from '../workout/set-calculator.js';
 import { resolveExercise } from '../exercises/catalog.js';
 import { indexSlotsByDate } from '../analytics/weekly-aggregate.js';
 
@@ -22,24 +23,26 @@ import { indexSlotsByDate } from '../analytics/weekly-aggregate.js';
  *   a 2025 best still sets the bar for 2026's first record.
  */
 export function collectE1rmPrEvents(allByDate, { year = null } = {}) {
-  /** @type {Map<string, Map<string, number>>} canonical lift → (date → best e1RM) */
+  /** @type {Map<string, Map<string, Map<string, number>>>} */
   const bestByLiftDate = new Map();
 
   for (const [date, slots] of allByDate || []) {
     for (const slot of slots || []) {
       for (const [lift, sets] of Object.entries(slot.lifts || {})) {
         if (!Array.isArray(sets)) continue;
-        let best = 0;
+        const identity = resolveExercise(lift)?.name || lift;
+        const dates = bestByLiftDate.get(identity) || new Map();
+        const cohorts = dates.get(date) || new Map();
         for (const set of sets) {
           if (!isValidWorkingSet(set)) continue;
           const estimate = estimatedE1rmForSet(lift, set);
-          if (estimate > best) best = estimate;
+          const cohort = setCalculationCohort(set);
+          if (estimate > (cohorts.get(cohort) || 0)) cohorts.set(cohort, estimate);
         }
-        if (best <= 0) continue;
-        const identity = resolveExercise(lift)?.name || lift;
-        const dates = bestByLiftDate.get(identity) || new Map();
-        if (best > (dates.get(date) || 0)) dates.set(date, best);
-        bestByLiftDate.set(identity, dates);
+        if (cohorts.size) {
+          dates.set(date, cohorts);
+          bestByLiftDate.set(identity, dates);
+        }
       }
     }
   }
@@ -48,17 +51,23 @@ export function collectE1rmPrEvents(allByDate, { year = null } = {}) {
   const events = [];
   for (const [lift, dates] of bestByLiftDate) {
     const ordered = [...dates.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-    let priorBest = 0;
-    for (const [date, best] of ordered) {
-      if ((prefix == null || date.startsWith(prefix)) && isE1rmPr(best, priorBest)) {
+    const priorByCohort = new Map();
+    for (const [date, cohorts] of ordered) {
+      let strongestEvent = null;
+      for (const [cohort, best] of cohorts) {
+        const priorBest = priorByCohort.get(cohort) || 0;
+        if (isE1rmPr(best, priorBest) && (!strongestEvent || best > strongestEvent.best)) {
+          strongestEvent = { best, priorBest };
+        }
+        if (best > priorBest) priorByCohort.set(cohort, best);
+      }
+      if (strongestEvent && (prefix == null || date.startsWith(prefix))) {
         events.push({
-          lift,
-          e1rm: Math.round(best * 10) / 10,
-          date,
-          previousBest: Math.round(priorBest * 10) / 10,
+          lift, date,
+          e1rm: Math.round(strongestEvent.best * 10) / 10,
+          previousBest: Math.round(strongestEvent.priorBest * 10) / 10,
         });
       }
-      if (best > priorBest) priorBest = best;
     }
   }
   return events;

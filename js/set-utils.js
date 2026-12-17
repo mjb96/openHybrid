@@ -1,8 +1,7 @@
 // @ts-check
 // ==========================================
 // SET UTILITIES (set-utils.js)
-// Canonical helpers for interpreting a logged set. Leaf module (no imports) so
-// every view can share one definition instead of re-inlining the predicate.
+// Shared helpers for interpreting and formatting a logged set.
 //
 // A set has one of three SHAPES. Legacy sets carry no `mode` and are rep sets;
 // `mode: 'time'` reads `sec`, and `mode: 'distance'` reads `dist` (metres).
@@ -11,49 +10,10 @@
 // ==========================================
 
 import { plural } from './util.js';
-export const SET_MODE = Object.freeze({ REPS: 'reps', TIME: 'time', DISTANCE: 'distance' });
+import { SET_MODE, isCompletedSet, isWarmupSet, setModeOf } from './workout/set-facts.js';
+import { calculateSet, hasSetCalculation } from './workout/set-calculator.js';
 
-/**
- * Canonical "is this set completed?" check. Tolerates every legacy encoding of
- * the `c` flag (`true`, `'true'`, `'on'`, `1`) that has appeared in stored data.
- * @param {any} s
- * @returns {boolean}
- */
-export function isCompletedSet(s) {
-  if (!s) return false;
-  return s.c === true || s.c === 'true' || s.c === 'on' || s.c === 1;
-}
-
-/**
- * Warm-up sets are excluded from volume / e1RM. Covers both the current `type`
- * marker and the legacy `isWarmup` flag.
- * @param {any} s
- * @returns {boolean}
- */
-export function isWarmupSet(s) {
-  return !!(s && (s.type === 'W' || s.isWarmup));
-}
-
-/**
- * The shape this set is logged in.
- *
- * An explicit `mode` always wins. A stored set with no mode but a positive rep
- * count is a legacy rep set even on an exercise whose default is a hold — a
- * Plank logged as reps before this field existed must keep rendering as reps.
- * @param {any} s
- * @returns {'reps'|'time'|'distance'}
- */
-export function setModeOf(s) {
-  if (s?.mode === SET_MODE.TIME) return SET_MODE.TIME;
-  if (s?.mode === SET_MODE.DISTANCE) return SET_MODE.DISTANCE;
-  if (s?.mode === SET_MODE.REPS) return SET_MODE.REPS;
-  // Tolerate a value written before its mode was stamped (a draft typed into a
-  // time/distance row): the positive value is the honest signal. Legacy sets
-  // have neither field and stay reps.
-  if ((Number(s?.sec) || 0) > 0) return SET_MODE.TIME;
-  if ((Number(s?.dist) || 0) > 0) return SET_MODE.DISTANCE;
-  return SET_MODE.REPS;
-}
+export { SET_MODE, isCompletedSet, isWarmupSet, setModeOf };
 
 /** @param {any} s */
 export function isRepSet(s) {
@@ -78,6 +38,7 @@ export function isDistanceSet(s) {
  * @returns {boolean}
  */
 export function isValidWorkingSet(s) {
+  if (hasSetCalculation(s)) return calculateSet(s).workingSets > 0;
   if (!isCompletedSet(s) || isWarmupSet(s)) return false;
   const mode = setModeOf(s);
   if (mode === SET_MODE.TIME) return (parseFloat(s?.sec) || 0) > 0;
@@ -85,25 +46,9 @@ export function isValidWorkingSet(s) {
   return (parseInt(s?.r, 10) || 0) > 0;
 }
 
-/**
- * Tonnage for a single set (weight × reps), coercing string inputs.
- *
- * `basis: 'each'` means the entered dumbbell load is PER IMPLEMENT, so a pair
- * contributes twice the tonnage. Absence (all legacy sets) means the entered
- * number is the total load and is multiplied once — the old behaviour exactly.
- * e1RM deliberately does NOT use this multiplier: it is a per-implement
- * estimate, and doubling it would mint false PRs.
- *
- * Holds and carries deliberately return 0: tonnage is weight × REPS, and
- * inventing reps for a 45-second plank would inflate every volume total. They
- * still count as working sets (session frequency, consistency, muscle load).
- * @param {any} s
- * @returns {number}
- */
+/** Tonnage in kilograms. Untagged rows retain the historical formula. */
 export function setVolume(s) {
-  if (!isRepSet(s)) return 0;
-  const multiplier = s?.basis === 'each' ? 2 : 1;
-  return (parseFloat(s?.w) || 0) * (parseInt(s?.r, 10) || 0) * multiplier;
+  return calculateSet(s).volumeKg;
 }
 
 /**
@@ -119,7 +64,10 @@ export function dayVolume(dayLifts, { includeWarmups = false } = {}) {
     const sets = dayLifts[lift];
     if (!Array.isArray(sets)) continue;
     for (const s of sets) {
-      if ((includeWarmups ? isCompletedSet(s) : isValidWorkingSet(s))) vol += setVolume(s);
+      const calc = hasSetCalculation(s) ? calculateSet(s) : null;
+      if (calc ? (includeWarmups || !isWarmupSet(s)) : (includeWarmups ? isCompletedSet(s) : isValidWorkingSet(s))) {
+        vol += calc ? calc.volumeKg : setVolume(s);
+      }
     }
   }
   return vol;
@@ -176,6 +124,17 @@ export function formatDistance(value) {
   return Number.isInteger(metres) ? String(metres) : String(Math.round(metres * 10) / 10);
 }
 
+/** Labels for the recorded convention of a versioned set. */
+export function setConventionLabels(set, unit = 'kg') {
+  if (!hasSetCalculation(set)) return null;
+  const { weightEntry, implementsMovedPerRep, repEntry, sideUnit } = set.calc;
+  const weightSuffix = implementsMovedPerRep > 1 ? (weightEntry === 'per-implement' ? ' each' : ' total') : '';
+  const repsSuffix = repEntry === 'per-side' ? `/${sideUnit || 'side'}` : '';
+  const reps = repEntry === 'total' ? 'Total reps' : `Reps${repsSuffix}`;
+  const weight = `${unit}${weightSuffix}`;
+  return { weight, reps, weightSuffix, repsSuffix };
+}
+
 /**
  * One human-readable line for a stored set, e.g. `60kg × 8`, `60kg × 1:30`,
  * `20kg × 20m`, or `8 reps` when no load was recorded.
@@ -185,10 +144,12 @@ export function formatDistance(value) {
  */
 export function setSummary(s, unit = 'kg') {
   const mode = setModeOf(s);
+  const convention = setConventionLabels(s, unit);
   const weight = parseFloat(s?.w) || 0;
-  const load = weight > 0
-    ? `${Number.isInteger(weight) ? weight : Math.round(weight * 100) / 100}${unit}`
-    : (s?.bw || s?.loadMode === 'bodyweight') ? 'BW' : '';
+  const modeOfLoad = convention ? s.calc.loadMode : s?.loadMode;
+  const load = convention && modeOfLoad === 'bodyweight' ? 'BW'
+    : weight > 0 ? `${Number.isInteger(weight) ? weight : Math.round(weight * 100) / 100}${unit}${convention?.weightSuffix || ''}`
+      : (s?.bw || modeOfLoad === 'bodyweight') ? 'BW' : '';
   if (mode === SET_MODE.TIME) {
     const hold = formatDuration(s?.sec);
     return load ? `${load} × ${hold}` : hold;
@@ -198,5 +159,6 @@ export function setSummary(s, unit = 'kg') {
     return load ? `${load} × ${carry}` : carry;
   }
   const reps = parseInt(s?.r, 10) || 0;
-  return load ? `${load} × ${reps}` : `${reps} ${plural(reps, 'rep')}`;
+  const suffix = convention?.repsSuffix || '';
+  return load ? `${load} × ${reps}${suffix}` : `${reps} ${plural(reps, 'rep')}${suffix}`;
 }

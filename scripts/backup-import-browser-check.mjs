@@ -40,6 +40,7 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 const STORAGE_KEY = 'hybrid_engine_v2_state';
 const SAMPLE = path.join(ROOT, 'tests/fixtures/openhybrid-sample-backup.json');
+const sampleSchema = JSON.parse(await readFile(SAMPLE, 'utf8')).schemaVersion;
 
 const done = (w, r = 5) => ({ c: true, w: String(w), r: String(r) });
 
@@ -371,7 +372,7 @@ try {
     await page.waitForSelector('#importSheet.active', { timeout: 10000 });
     const preview = await page.locator('#importSheetBody').innerText();
     ok(/logged days/.test(preview), 'the preview states the logged days');
-    ok(/schema v19/.test(preview), 'the preview states the file’s schema version');
+    ok(new RegExp(`schema v${sampleSchema}\\b`).test(preview), 'the preview states the file’s schema version');
     ok(/openhybrid-sample-backup\.json/.test(preview), 'the preview names the file');
     ok(await page.locator('[data-imp-mode="merge"][aria-pressed="true"]').count() === 1, 'Merge is the default choice');
     ok(await page.locator('#importConfirmInput').count() === 0, 'Merge asks for no confirmation word');

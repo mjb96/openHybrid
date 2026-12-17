@@ -12,11 +12,14 @@
 // valid while every other change to the source row is detected.
 // =============================================================================
 import { SET_MODE, setModeOf, isCompletedSet, isValidWorkingSet, isWarmupSet } from '../set-utils.js';
+import { hasSetCalculation } from './set-calculator.js';
 import { workoutSessionKey } from './session-identity.js';
 import { effortForSet, formatEffort, normalizeEffortRir } from './effort.js';
 
 /** A completed, non-warm-up working set with a real recorded value. */
 export function isRestRatingEligible(set) {
+  // Independent work needs an explicit side target. The dock rates whole rows.
+  if (set?.calc?.sideLogging === 'independent' || set?.sides?.left || set?.sides?.right) return false;
   return !!set && !isWarmupSet(set) && isValidWorkingSet(set);
 }
 
@@ -45,6 +48,7 @@ export function restRatingSourceSignature(set) {
     set.loadMode || '',
     set.bw === true,
     set.band || '',
+    hasSetCalculation(set) ? JSON.stringify(set.calc, Object.keys(set.calc).sort()) : '',
   ]);
 }
 

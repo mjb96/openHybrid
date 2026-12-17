@@ -5,8 +5,8 @@ session. A handoff records observed facts; it does not authorize scope by itself
 
 ## C4 Rate a set during rest — implementation candidate · 17 December 2026
 
-`opencode/c4-rate-set-during-rest` is based on `3795fd83` (PR #527) and
-targets `0.11.0`. The [C4 specification](docs/design/cycle-3/capabilities.md#c4--rate-a-set-during-rest)
+Draft [#530](https://github.com/mjb96/openHybrid/pull/530) targets `0.13.0`
+above the `0.12.0` calculation core in [#529](https://github.com/mjb96/openHybrid/pull/529). The [C4 specification](docs/design/cycle-3/capabilities.md#c4--rate-a-set-during-rest)
 and [rendered evidence](docs/screenshots/c4-rest-rating/README.md) cover the
 optional rest-dock shortcut. Choosing reps left saves effort to the completed
 source set and returns focus to the dock. The clock and rest controls stay
@@ -14,54 +14,37 @@ available. Set options remains the alternate entry point.
 
 The timer snapshot carries the source coordinates and performed-row signature.
 The mutation revalidates the source and requires a successful local save before
-showing the rating as saved. Schema v19 and existing effort fields are used.
+showing the rating as saved. C4 uses the existing effort fields in schema v20.
 See the [canonical delivery entry](docs/IMPROVEMENT_ROADMAP.md#c4-rate-a-set-during-rest--review-candidate)
 for verification status and remaining gates. Physical Android rest alerts,
-IME and system Back are **NOT RUN**. PR #528 also targets `0.11.0`. The
-second change to land will need a newer version and exact-head verification.
+IME and system Back are **NOT RUN**. Share Studio’s existing `0.13.0` branch
+will need its own version bump after C4.
 
-## Workout Logging and Calculation Accuracy — design PROPOSED (mandatory v1.0.0) · 15 December 2026
+## Workout Logging and Calculation Accuracy · 16 December 2026
 
-A consolidated design/tracker package is recorded for owner approval; **no
-implementation code, schema, version, precache or production asset changed**.
-Source: [docs/design/workout-logging-calculation/README.md](docs/design/workout-logging-calculation/README.md)
-plus companions:
-[set-options-and-swipe.md](docs/design/workout-logging-calculation/set-options-and-swipe.md),
-[catalogue-audit.md](docs/design/workout-logging-calculation/catalogue-audit.md),
-[migration-and-regression.md](docs/design/workout-logging-calculation/migration-and-regression.md),
-and [screenshots/evidence gallery](docs/screenshots/workout-logging-calculation/README.md).
+The [WLC ledger](docs/design/workout-logging-calculation/README.md) and
+[canonical roadmap §27](docs/IMPROVEMENT_ROADMAP.md#27-workout-logging-and-calculation-accuracy--mandatory-v100-milestone)
+track delivery. The design merged in [#526](https://github.com/mjb96/openHybrid/pull/526)
+(`3fd52a87`). WLC-04 merged in [#527](https://github.com/mjb96/openHybrid/pull/527)
+(`3795fd83`). Live production reported `0.10.1` / `b5d67a39a48dc`, and the
+served workout template matched that merge byte for byte. The alignment browser
+check passed across the covered widths, both themes and large text.
 
-The ledger WLC-01–WLC-14 records every recent owner requirement (calculation
-accuracy, independent conventions, compact paired/optional independent sides,
-BSS alignment, inline RIR/RPE and logging settings, swipe Delete + Undo,
-set-number discoverability, set options/rest review, exercise prefs, catalogue
-and bodyweight exercises without mandatory 0 kg weight, historical integrity,
-portability compatibility and tracked status). It includes 14 reproduced
-defects, competitor review (Hevy/openGym), current data-flow map, canonical
-exercise/set calculator and bodyweight load-class model, catalogue audit (157
-core + 5,555 metadata-only; 2,371 metadata-only bodyweight entries), schema v20
-compatibility strategy, comprehensive regression matrix, physical Android
-acceptance checklist and a bounded 10-PR sequence (PR0 docs; PR1 BSS alignment
-`0.10.1`; PR2 swipe/discoverability `0.11.0`; PR3–PR9 calculation/bodyweight/
-conventions/effort/sides/options/portability `0.12.0`–`0.18.0`). All statuses
-are **PROPOSED** pending owner approval of the specification/layout/sequence
-before the first code PR.
+**WLC-06/07 · Merged.** [#528](https://github.com/mjb96/openHybrid/pull/528)
+landed at `93943bcb` (`0.11.0`) with exact-head checks green, bringing Swipe
+Delete, exact Undo and the set-number affordance. The current candidate keeps
+both removal entry points and verifies them against rest rating.
 
-Evidence produced: production `0.10.0` BSS captures at 320/390/412/desktop/200%
-Light + Studio dark with measured geometry (`measurements.json`: at 390 reps
-input 17.5px above weight; at 320/200% 32.5px), current set-options captures,
-and 13 inspected proposed Studio mockups preserving the current logger's
-identity/layout. Reproduce with `scripts/workout-logging-audit-capture.mjs` and
-`scripts/workout-logging-mockup-capture.mjs`. No PR was opened or pushed; no
-merge/tag/release/signed build as part of the design work. Physical Android
-and existing G5/APK1 gates remain **NOT RUN**.
+**Calculation core · Review.** [#529](https://github.com/mjb96/openHybrid/pull/529)
+owns schema v20 and versioned set calculations. It preserves legacy arithmetic
+and completed-set meaning. The C4 draft is stacked so the calculation review
+can be approved independently. Physical Android acceptance is outstanding.
 
 ## V8 Active workout cockpit — delivered · 15 December 2026
 
 [PR #525](https://github.com/mjb96/openHybrid/pull/525) squash-merged as
 `ec33bbcf066b3e078b0e55330f0aff0654188f72` from head
 `6a862662530d4fb6f6b1c45fc809620fb8ce2a39`, carrying public version **`0.10.0`**.
-The C4 review candidate is based on the later #527 merge (`0.10.1`).
 
 **Delivered.** The open exercise card now leads with `Exercise N of M` (and
 superset member position) above the exercise name; the single next incomplete

@@ -89,7 +89,7 @@ import {
   handleExerciseSearch, addExerciseToDayFromLibrary,
   activeWorkoutSwitchStatus, resolveWorkoutBeforeProgramSwitch,
   activeWorkoutTimerKey, getActiveWorkoutGuard, flushActiveWorkoutForRestart,
-  restoreWorkoutFocusAfterRestDismiss,
+  restoreWorkoutFocusAfterRestDismiss, dismissWorkoutSwipeRow,
 } from './workout.js';
 
 import { startWorkoutTimer, dismissRestTimer, toggleRestPause, checkActiveTimerOnLoad, restoreRestTimer, isRestTimerActive, restBelongsToSession, getWorkoutTimerSessionKey, restHasKnownSession } from './timers.js';
@@ -352,6 +352,7 @@ export function switchGlobalAppTab(targetViewID, options = {}) {
   if (document.documentElement.classList.contains('settings-route')) {
     closeSettings({ replaceHash: true });
   }
+  if (activeTab === 'workout' && _trainFace === 'cockpit') dismissWorkoutSwipeRow();
   if (activeTab === 'workout' && _trainFace === 'cockpit' && !options.skipWorkoutCommit && !_datedWorkoutPreview) {
     try { commitWorkoutUIState(); } catch(e) { console.warn(e); }
   }
@@ -3009,6 +3010,7 @@ if (typeof window !== 'undefined') {
     // A non-dismissible modal (mandatory Sex gate/onboarding) returns true and
     // keeps focus, so Android Back cannot bypass it.
     if (requestCloseTopModal()) return 'handled';
+    if (activeTab === 'workout' && dismissWorkoutSwipeRow()) return 'handled';
 
     // 0) Full-screen history/detail and session recap sit above everything.
     if (requestActivitiesBack()) return 'handled';

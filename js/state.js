@@ -23,6 +23,7 @@ import {
 } from './state/activation-identity.js';
 import { migrateLegacyRunSessions, runSessionsForDay } from './state/run-sessions.js';
 import { isCompletedSet, isValidWorkingSet } from './set-utils.js';
+import { hasPerformedIndependentSide } from './workout/set-calculator.js';
 import { isFailedSet } from './workout/effort.js';
 import { sessionSetPlan, clearSessionSetPlan, clearDaySetPlans } from './workout/set-plan.js';
 import { ensureEquipmentProfiles, projectActiveEquipmentProfile } from './equipment-profiles.js';
@@ -519,7 +520,7 @@ export function verifyWeekStorageSchema(wk) {
 // once it's completed or carries an entered weight. Prescribed-but-untouched
 // sets seed w:'' with only a rep target, so they don't qualify.
 function liftHasLoggedData(sets) {
-  return Array.isArray(sets) && sets.some(s => s && (isCompletedSet(s) || (s.w !== '' && s.w != null)));
+  return Array.isArray(sets) && sets.some(s => s && (isCompletedSet(s) || hasPerformedIndependentSide(s) || (s.w !== '' && s.w != null)));
 }
 
 /**

@@ -93,6 +93,37 @@ extra fields; legacy rows readable), though new independent-side sets would not
 be interpretable by an older build—document and validate at import/restore;
 never silently flatten them into wrong numbers.
 
+### Calculation core implementation
+
+The schema v20 step advances the version through the existing pre-migration
+backup and validated transaction. It leaves the stored workout keys, values
+and PR flags intact. The JSON validator checks the optional calculation tags
+on imported records and reports invalid fields in the existing import result.
+A version 2 snapshot stores the effective load mode alongside its loading
+conventions. The staged bodyweight and loading convention UI will capture
+these choices when logging a new set. The current logger continues to store
+legacy rows while its field labels express legacy meaning.
+
+Independent-side histories require protection before the side editor ships:
+merge, activation archiving and prescription reconciliation preserve a valid
+performed side even if the parent set is incomplete, without counting it as
+a full working set. Foreign performed weeks stay archived.
+
+The calculation core and record cohort are covered in
+`tests/set_calculator.test.js`, including arithmetic, legacy compatibility,
+repeatable migration, malformed fields and JSON replace/merge. This slice
+prepares the model and storage contract for the approved sequence. The
+correction flow, side editor and CSV/training context round trips have their own
+acceptance gates later in the sequence.
+
+A synthetic migration through Chromium showed 2,600 kg in the cockpit,
+with three 800 kg versioned sets and the original 200 kg legacy set. Reload
+preserved the total, recorded convention, legacy PR flag and pre-migration
+backup. The rendered
+[Studio dark 390px](../../screenshots/workout-logging-calculation/after-pr3/mixed-volume-dark-390.png)
+and [Light 320px at 200% text](../../screenshots/workout-logging-calculation/after-pr3/mixed-volume-light-320-200.png)
+captures were inspected. The same checks passed at 412px in Studio dark.
+
 ## 3. Legacy → v2 example expectations
 
 | Record | Stored legacy fields | Legacy result (unchanged) | New v2 row equivalent | v2 result |

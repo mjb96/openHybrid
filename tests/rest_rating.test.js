@@ -154,6 +154,25 @@ test('a rating source captures exact completed working set identity and signatur
   assert.equal(resolved.ok && resolved.value, '');
 });
 
+test('a versioned whole set keeps its rating target until its frozen convention changes', async () => {
+  const { stampSetCalculation } = await import('../js/exercises/load-model.js');
+  const rows = state.weeks['1'].lifts.mon['Bench Press'];
+  rows[1] = stampSetCalculation({ ...rows[1], loadModel: {} }, 'Barbell Bench Press', state);
+  assert.equal(rows[1].calcVersion, 2);
+  const source = buildRestRatingSource(state, identity);
+  assert.ok(source);
+  assert.equal((await rateRestSet(source, 2)).ok, true);
+  rows[1].calc = { ...rows[1].calc, e1rmPolicy: 'suppress' };
+  assert.equal(resolveRestRatingSource(state, source).ok, false);
+  assert.equal(rows[1].rir, 2);
+});
+
+test('the dock cannot give a whole-row rating to independently recorded sides', () => {
+  const set = state.weeks['1'].lifts.mon['Bench Press'][1];
+  set.sides = { left: { w: '85', r: '5', c: true } };
+  assert.equal(buildRestRatingSource(state, identity), null);
+});
+
 test('warm-up, blank and incomplete rows never become rating sources', () => {
   const sets = state.weeks['1'].lifts.mon['Bench Press'];
   sets[0].type = 'W';

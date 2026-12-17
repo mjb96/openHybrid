@@ -11,7 +11,7 @@ import {
 } from './workout/load-basis.js';
 import { compareWithPrevious, previousSetCompact, setRowNumberLabel } from './workout/set-entry.js';
 import { effectiveSetMode } from './workout/set-shape.js';
-import { formatDistance, formatDuration, setModeOf } from './set-utils.js';
+import { formatDistance, formatDuration, setConventionLabels, setModeOf } from './set-utils.js';
 // Leaf import: the row template needs the label only. Importing the records
 // model here pulled the exercise catalogue and history scan into every render.
 import { prKindLabel } from './strength/pr-labels.js';
@@ -41,8 +41,9 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
 
   const loadState = sData.bw ? 'BW' : (sData.band || '');
   const loadCls = loadState === '' ? 'weighted' : loadState === 'BW' ? 'bw' : loadState;
-  const bodyweightCapable = isBodyweightExercise(exerciseName);
-  const basisCapable = supportsLoadBasis(exerciseName);
+  const convention = setConventionLabels(sData, weightUnit);
+  const bodyweightCapable = !convention && isBodyweightExercise(exerciseName);
+  const basisCapable = !convention && supportsLoadBasis(exerciseName);
   // A legacy COMPLETED set has no basis and was counted once -> show Both.
   // A new/blank dumbbell row defaults to Each and is stamped on completion.
   const basis = basisCapable
@@ -52,7 +53,7 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   const restLabel = sData.restSec == null
     ? 'Rest default'
     : restSeconds <= 0 ? 'Rest off' : `Rest ${Math.floor(restSeconds / 60)}:${String(restSeconds % 60).padStart(2, '0')}`;
-  const directMode = resolvedLoadMode(sData, exerciseName);
+  const directMode = convention ? sData.calc.loadMode : resolvedLoadMode(sData, exerciseName);
   const knownBodyweight = Number.isFinite(Number.parseFloat(bodyweight)) && Number.parseFloat(bodyweight) > 0
     ? Number.parseFloat(bodyweight) : null;
   const effectiveValue = bodyweightCapable && directMode === 'bodyweight' && !sData.w && knownBodyweight != null
@@ -133,42 +134,50 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   // total); the row states the per-side split so a side is never ambiguous.
   // WLC-04: hints render in a dedicated full-width detail line outside input
   // cells, so all controls share the same row height and vertical alignment.
-  const unilateral = isUnilateralExercise(exerciseName) && mode === 'reps';
+  const unilateral = !convention && isUnilateralExercise(exerciseName) && mode === 'reps';
+  const recordedConvention = convention && [
+    directMode === 'weighted' ? convention.weight : null,
+    mode === 'reps' ? convention.reps : null,
+  ].filter(Boolean).join(' · ');
   const detailHints = [
+    recordedConvention ? `<small class="set-per-side">${escapeHtml(recordedConvention)}</small>` : '',
     unilateral ? `<small class="set-per-side" data-per-side aria-live="polite">${escapeHtml(perSideRepsLabel(sData.r) || 'total reps')}</small>` : '',
     boSrc ? `<small class="set-backoff-hint">${escapeHtml(backoffHint)}</small>` : '',
   ].filter(Boolean).join('');
   const detailHtml = detailHints ? `<div class="set-row-detail">${detailHints}</div>` : '';
 
-  return `<div class="cockpit-set-row ${sData.c ? 'is-complete' : ''} ${typeClass} ${sData.isPR ? 'is-pr' : ''}"${hasRole ? ` data-set-role="${escapeHtml(String(roleTag.role))}"` : ''}${boAttrs} data-set-index="${sIdx}" data-set-mode="${escapeHtml(String(mode))}" data-load-mode="${escapeHtml(String(directMode))}"${basisCapable ? ` data-load-basis="${escapeHtml(basis)}"` : ''} data-set-type="${escapeHtml(String(type))}" data-rest-label="${escapeHtml(restLabel)}" data-load-label="${escapeHtml(loadCls)}" data-basis-label="${escapeHtml(basisCapable ? basisLabel(basis) : '')}" data-failure="${sData.failure ? '1' : ''}" data-rir="${escapeHtml(String(rirAttr))}"${sData.prKind ? ` data-pr-kind="${escapeHtml(String(sData.prKind))}"` : ''}>
+  return `<div class="set-row-shell" data-set-row-shell data-set-index="${sIdx}">
+    <div class="cockpit-set-row ${sData.c ? 'is-complete' : ''} ${typeClass} ${sData.isPR ? 'is-pr' : ''}"${hasRole ? ` data-set-role="${escapeHtml(String(roleTag.role))}"` : ''}${boAttrs} data-set-index="${sIdx}" data-set-mode="${escapeHtml(String(mode))}" data-load-mode="${escapeHtml(String(directMode))}"${basisCapable ? ` data-load-basis="${escapeHtml(basis)}"` : ''} data-set-type="${escapeHtml(String(type))}" data-rest-label="${escapeHtml(restLabel)}" data-load-label="${escapeHtml(loadCls)}" data-basis-label="${escapeHtml(basisCapable ? basisLabel(basis) : '')}" data-failure="${sData.failure ? '1' : ''}" data-rir="${escapeHtml(String(rirAttr))}"${sData.prKind ? ` data-pr-kind="${escapeHtml(String(sData.prKind))}"` : ''}>
     ${roleTagHtml}
     ${sData.isPR ? `<span class="pr-badge">${escapeHtml(prKindLabel(sData.prKind))}</span>` : ''}
     <button type="button" class="set-num-lbl" data-action="open-set-sheet"
          data-liftname="${safeLiftName}" data-sidx="${sIdx}"
          aria-haspopup="dialog"
          aria-label="Set ${sIdx + 1} options: ${escapeHtml(restLabel.toLowerCase())}"
-         title="Set type, load, rest, note">${setRowNumberLabel(type, sIdx)}</button>
+         title="Set type, load, rest, note"><span>${setRowNumberLabel(type, sIdx)}</span><span class="set-num-chevron" aria-hidden="true">${icon('chevron-right', { size: 12 })}</span></button>
     ${prevCol}
     <div class="set-entry set-entry--weight">
-      <input type="number" inputmode="decimal" class="input-weight-node" enterkeyhint="next" aria-label="Effective load for set ${sIdx + 1}" placeholder="${escapeHtml(weightPlaceholder)}" data-ghost-default="${escapeHtml(ghostDefault)}" data-prescribed="${escapeHtml(prescribedPlaceholder)}" data-display-value="${escapeHtml(effectiveValue)}" value="${escapeHtml(effectiveValue)}">
+      <input type="number" inputmode="decimal" class="input-weight-node" enterkeyhint="next" aria-label="${convention ? escapeHtml(`Weight in ${convention.weight}`) : 'Effective load'} for set ${sIdx + 1}" placeholder="${escapeHtml(weightPlaceholder)}" data-ghost-default="${escapeHtml(ghostDefault)}" data-prescribed="${escapeHtml(prescribedPlaceholder)}" data-display-value="${escapeHtml(effectiveValue)}" value="${escapeHtml(effectiveValue)}">
     </div>
     <div class="set-entry set-entry--value">
       ${mode === 'time'
         ? `<input type="text" inputmode="text" autocapitalize="off" spellcheck="false" class="input-time-node input-set-value-node" enterkeyhint="next" aria-label="Time for set ${sIdx + 1} (MM:SS)" placeholder="0:00" value="${sData.sec ? escapeHtml(formatDuration(sData.sec)) : ''}">`
         : mode === 'distance'
           ? `<input type="number" inputmode="decimal" class="input-dist-node input-set-value-node" enterkeyhint="next" aria-label="Distance for set ${sIdx + 1} (metres)" placeholder="m" value="${sData.dist ? escapeHtml(formatDistance(sData.dist)) : ''}">`
-          : `<input type="number" inputmode="numeric" class="input-reps-node input-set-value-node" enterkeyhint="next" aria-label="Reps for set ${sIdx + 1}" data-target-reps="${escapeHtml(String(prescribedRepGoal || ''))}" data-ghost-default="${escapeHtml(String(ghostReps))}" placeholder="${escapeHtml(String(ghostReps))}" value="${escapeHtml(String(sData.r || ''))}">`}
+          : `<input type="number" inputmode="numeric" class="input-reps-node input-set-value-node" enterkeyhint="next" aria-label="${escapeHtml(convention?.reps || 'Reps')} for set ${sIdx + 1}" data-target-reps="${escapeHtml(String(prescribedRepGoal || ''))}" data-ghost-default="${escapeHtml(String(ghostReps))}" placeholder="${escapeHtml(String(ghostReps))}" value="${escapeHtml(String(sData.r || ''))}">`}
     </div>
     <div class="gym-check-container">
       <label class="gym-check-wrap">
         <input type="checkbox" class="gym-check" aria-label="Mark set ${sIdx + 1} complete" ${sData.c ? 'checked' : ''}>
         <span class="gym-check-icon">✓</span>
       </label>
+      <button type="button" class="set-row-delete-action" data-action="remove-set" data-liftname="${safeLiftName}" data-sidx="${sIdx}" aria-label="Delete set ${sIdx + 1} of ${escapeHtml(String(exerciseName || safeLiftName))}" aria-hidden="true" tabindex="-1">${icon('trash', { size: 18 })}<span>Delete</span></button>
     </div>
     ${detailHtml}
     <div class="set-row-msg" role="status" aria-live="polite" hidden></div>
     ${noteHtml}
     <div class="set-plate-line" data-set-plate hidden></div>
+    </div>
   </div>`;
 }
 
@@ -201,7 +210,7 @@ function exerciseFocusHTML({ focus, safeLiftName }) {
   </div>`;
 }
 
-export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, positionLabel = '', weightUnit = 'kg', weightColumnLabel = 'Reps', focus, hasTechnique = false, progress = null }) {
+export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, positionLabel = '', weightUnit = 'kg', weightColumnLabel = 'Reps', focus, hasTechnique = false, progress = null, showSetRowsHint = false }) {
   const foldedIntoFocus = diagnostic?.reasonInFocus === true;
   const stalledBadge = diagnostic.isStalled && !foldedIntoFocus ? `<span class="badge-stall-indicator">PROGRESS CHECK</span>` : '';
   const targetStyle  = diagnostic.isStalled && !foldedIntoFocus ? 'color: var(--color-amber); font-weight: 800;' : '';
@@ -269,6 +278,14 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
     <div class="local-timer-placeholder"></div>
     ${!historyPanelHTML && historyLine ? `<span class="cockpit-history-line">${historyLine}</span>` : ''}
     ${setsMarkup ? `<div class="set-rows">
+      ${showSetRowsHint ? `<div class="set-rows-hint" data-set-rows-hint role="note">
+        <span class="set-rows-hint__icon" aria-hidden="true">${icon('sliders', { size: 17 })}</span>
+        <span class="set-rows-hint__copy">
+          <span class="set-rows-hint__touch">Tap set number · Swipe left to delete</span>
+          <span class="set-rows-hint__pointer">Select set number · Drag left to delete</span>
+        </span>
+        <button type="button" class="set-rows-hint__dismiss" data-action="dismiss-set-rows-hint" aria-label="Got it. Dismiss set controls tip">${icon('close', { size: 16 })}</button>
+      </div>` : ''}
       <div class="set-rows-head" aria-hidden="true">
         <span class="srh-lbl">Set</span>
         <span class="srh-lbl">Prev</span>

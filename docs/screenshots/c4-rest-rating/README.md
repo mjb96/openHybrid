@@ -8,7 +8,7 @@ provides the Studio reference at 390 × 844.
 
 ```sh
 node scripts/c4-rest-rating-capture.mjs
-node scripts/rest-timer-browser-check.mjs --required
+node scripts/rest-rating-browser-check.mjs --required
 ```
 
 ## Inspected captures

@@ -112,6 +112,7 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/lg2-keyboard-browser-check.mjs', seconds: 11.6 },
   { script: 'scripts/warmup-ramp-browser-check.mjs', seconds: 6.3 },
   { script: 'scripts/rest-timer-browser-check.mjs', seconds: 76.6 },
+  { script: 'scripts/rest-rating-browser-check.mjs', seconds: 50 },
   { script: 'scripts/superset-browser-check.mjs', seconds: 25.1 },
   { script: 'scripts/finish-review-browser-check.mjs', seconds: 37.3 },
   { script: 'scripts/active-run-browser-check.mjs', seconds: 63.5 },

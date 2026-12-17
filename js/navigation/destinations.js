@@ -451,6 +451,7 @@ export const DISMISS_ACTIONS = Object.freeze([
   'close-reset-modal',
   'close-finish-modal',
   'cancel-finish-modal',
+  'dismiss-set-rows-hint',
 ]);
 
 /** @type {ReadonlyArray<string>} */
