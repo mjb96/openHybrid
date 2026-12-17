@@ -8,71 +8,135 @@ import Toybox.WatchUi;
 
 class OHDelegate extends WatchUi.BehaviorDelegate {
     var _c;
-    var _firstHoldTimer;
+    var _holdTimer;
     var _repeatTimer;
     var _holdDir;
     var _holdCount;
+    var _holdLongHandled;
+    var _lastMenuCallMs;
 
     function initialize(controller) {
         BehaviorDelegate.initialize();
         _c = controller;
         _holdDir = 0;
         _holdCount = 0;
-        _firstHoldTimer = new Timer.Timer();
+        _holdLongHandled = false;
+        _lastMenuCallMs = -2000;
+        _holdTimer = new Timer.Timer();
         _repeatTimer = new Timer.Timer();
     }
 
     function onSelect() as Boolean {
+        stopHold();
         _c.handleSelect();
         WatchUi.requestUpdate();
         return true;
     }
 
     function onBack() as Boolean {
+        stopHold();
         var handled = _c.handleBack();
         WatchUi.requestUpdate();
         return handled;
     }
 
+    // Behavior fallbacks (also used by scripted simulator journeys).
     function onPreviousPage() as Boolean {
-        _c.handleUp(1);
-        WatchUi.requestUpdate();
+        if (_holdDir == 0) {
+            _c.handleUp(1);
+            WatchUi.requestUpdate();
+        }
         return true;
     }
 
     function onNextPage() as Boolean {
-        _c.handleDown(1);
-        WatchUi.requestUpdate();
+        if (_holdDir == 0) {
+            _c.handleDown(1);
+            WatchUi.requestUpdate();
+        }
         return true;
     }
 
     function onMenu() as Boolean {
-        _c.handleMenu();
-        WatchUi.requestUpdate();
+        // In edit/list overlays hold-UP repeats the focused control; on
+        // primary screens it invokes the Garmin menu behavior.
+        if (_c.repeatUpMode()) { return true; }
+        invokeMenu();
         return true;
     }
 
-    function onKey(keyEvent as WatchUi.KeyEvent) as Boolean {
+    function invokeMenu() {
+        var now = System.getTimer();
+        if (now - _lastMenuCallMs < 450) { return; }
+        _lastMenuCallMs = now;
+        _c.handleMenu();
+        WatchUi.requestUpdate();
+    }
+
+    // UP/DOWN are handled at the press/release level so a long press can
+    // either repeat an edit/value or open Options without changing the
+    // selection first. All other keys (START, BACK, LIGHT) stay with the
+    // platform behavior mapping; LIGHT is never intercepted.
+    function onKeyPressed(keyEvent as WatchUi.KeyEvent) as Boolean {
         var key = keyEvent.getKey();
-        var type = keyEvent.getType();
-        if (key == WatchUi.KEY_UP || key == WatchUi.KEY_DOWN) {
-            if (type == WatchUi.PRESS_TYPE_DOWN) {
-                startHold(key == WatchUi.KEY_UP ? 1 : -1);
-            } else if (type == WatchUi.PRESS_TYPE_UP) {
-                stopHold();
-            }
-            return true;
-        }
+        if (key == WatchUi.KEY_UP) { startUp(); return true; }
+        if (key == WatchUi.KEY_DOWN) { startDown(); return true; }
         return false;
     }
 
-    function startHold(dir) {
-        stopHold();
-        _holdDir = dir;
+    function onKeyReleased(keyEvent as WatchUi.KeyEvent) as Boolean {
+        var key = keyEvent.getKey();
+        if (key == WatchUi.KEY_UP) { releaseUp(); return true; }
+        if (key == WatchUi.KEY_DOWN) { releaseDown(); return true; }
+        return false;
+    }
+
+    function startUp() {
+        if (_holdDir != 0) { return; }
+        stopTimers();
+        _holdDir = 1;
         _holdCount = 0;
-        if (dir > 0) { _c.handleUp(1); } else { _c.handleDown(1); }
+        _holdLongHandled = false;
+        if (_c.repeatUpMode()) {
+            _c.handleUp(1);
+            WatchUi.requestUpdate();
+            _holdTimer.start(method(:beginRepeat), 460, false);
+        } else {
+            _holdTimer.start(method(:menuOnHold), 520, false);
+        }
+    }
+
+    function startDown() {
+        if (_holdDir != 0) { return; }
+        stopTimers();
+        _holdDir = -1;
+        _holdCount = 0;
+        _holdLongHandled = false;
+        _c.handleDown(1);
         WatchUi.requestUpdate();
-        _firstHoldTimer.start(method(:beginRepeat), 420, false);
+        if (_c.repeatDownMode()) {
+            _holdTimer.start(method(:beginRepeat), 460, false);
+        }
+    }
+
+    function releaseUp() {
+        var dir = _holdDir;
+        var handled = _holdLongHandled;
+        stopHold();
+        if (dir == 1 && !handled && !_c.repeatUpMode() && !_c.same(_c.ui()["mode"], "menu")) {
+            _c.handleUp(1);
+            WatchUi.requestUpdate();
+        }
+    }
+
+    function releaseDown() {
+        if (_holdDir == -1) { stopHold(); }
+    }
+
+    function menuOnHold() {
+        if (_holdDir != 1) { return; }
+        _holdLongHandled = true;
+        invokeMenu();
     }
 
     function beginRepeat() {
@@ -84,20 +148,23 @@ class OHDelegate extends WatchUi.BehaviorDelegate {
         if (_holdDir == 0) { stopTimers(); return; }
         _holdCount = _holdCount + 1;
         var factor = 1;
-        if (_holdCount > 8) { factor = 4; }
-        else if (_holdCount > 4) { factor = 2; }
+        if (_c.repeatAccelerates()) {
+            if (_holdCount > 8) { factor = 4; }
+            else if (_holdCount > 4) { factor = 2; }
+        }
         if (_holdDir > 0) { _c.handleUp(factor); } else { _c.handleDown(factor); }
         WatchUi.requestUpdate();
     }
 
     function stopTimers() {
-        _firstHoldTimer.stop();
+        _holdTimer.stop();
         _repeatTimer.stop();
     }
 
     function stopHold() {
         _holdDir = 0;
         _holdCount = 0;
+        _holdLongHandled = false;
         stopTimers();
     }
 }

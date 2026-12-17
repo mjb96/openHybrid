@@ -135,6 +135,15 @@ module OHDemoData {
                 { "k" => "Farmer Carry", "n" => "Farmer Carry", "rest" => 60,
                   "s" => [
                       { "i" => "e3s0", "r" => 1, "w" => 40.0, "m" => "distance", "dist" => 40.0, "b" => "total", "tl" => "40m" }
+                  ] },
+                { "k" => "Bulgarian Split Squat", "n" => "Bulgarian Split Squat", "rest" => 90, "g" => "ss1",
+                  "prev" => { "w" => 20.0, "r" => 10, "rir" => 2.0 },
+                  "s" => [
+                      { "i" => "e4s0", "r" => 10, "w" => 24.0, "b" => "per-side", "tl" => "10" }
+                  ] },
+                { "k" => "Cable Face Pull", "n" => "Cable Face Pull", "rest" => 60, "g" => "ss1",
+                  "s" => [
+                      { "i" => "e5s0", "r" => 12, "w" => 20.0, "tl" => "12" }
                   ] }
             ]
         };
@@ -289,20 +298,20 @@ class DemoApp extends OHBaseApp {
             mark("demo-overview-row");
         } else if (_action == 19) {
             _delegate.onSelect();
-            mark("demo-active-unilateral");
+            mark("demo-overview-jumped");
         } else if (_action == 20) {
+            _delegate.onSelect();
+            mark("demo-active-unilateral");
+        } else if (_action == 21) {
             menuSelect("overview");
             mark("demo-overview-2");
-        } else if (_action == 21) {
+        } else if (_action == 22) {
             _delegate.onNextPage();
             _delegate.onSelect();
             mark("demo-active-bodyweight");
-        } else if (_action == 22) {
-            _delegate.onSelect();
-            mark("demo-bodyweight-logged");
         } else if (_action == 23) {
             _delegate.onSelect();
-            mark("demo-bodyweight-rest-skipped");
+            mark("demo-bodyweight-logged");
         } else if (_action == 24) {
             menuSelect("pause");
             mark("demo-paused");
@@ -387,65 +396,86 @@ class DemoApp extends OHBaseApp {
             _delegate.onSelect();
             mark("demo-active-again");
         } else if (_action == 6) {
+            _delegate.onSelect();
+            mark("demo-logged-rest");
+        } else if (_action == 7) {
+            _delegate.onSelect();
+            mark("demo-rest-skipped-for-correction");
+        } else if (_action == 8) {
+            _delegate.onSelect();
+            mark("demo-logged-rest-2");
+        } else if (_action == 9) {
+            menuSelect("correct");
+            mark("demo-logged-list");
+        } else if (_action == 10) {
+            _delegate.onSelect();
+            mark("demo-logged-edit");
+        } else if (_action == 11) {
+            _delegate.onBack();
+            mark("demo-logged-edit-cancelled");
+        } else if (_action == 12) {
+            _delegate.onSelect();
+            mark("demo-rest-skipped-for-edit");
+        } else if (_action == 13) {
             menuSelect("set_type");
             mark("demo-settype-picker");
-        } else if (_action == 7) {
+        } else if (_action == 14) {
             _delegate.onBack();
             mark("demo-settype-closed");
-        } else if (_action == 8) {
+        } else if (_action == 15) {
             menuSelect("replace_exercise");
             mark("demo-substitute-picker");
-        } else if (_action == 9) {
+        } else if (_action == 16) {
             _delegate.onBack();
             mark("demo-picker-closed");
             menuSelect("add_exercise");
             mark("demo-add-picker");
-        } else if (_action == 10) {
+        } else if (_action == 17) {
             _delegate.onBack();
             menuSelect("discard");
             mark("demo-discard-confirm");
-        } else if (_action == 11) {
+        } else if (_action == 18) {
             _delegate.onBack();
             mark("demo-discard-cancelled");
-        } else if (_action == 12) {
+        } else if (_action == 19) {
             controller.failNextStorageWritesForTest(1);
             _delegate.onSelect();
             mark("demo-storage-log-rejected");
-        } else if (_action == 13) {
+        } else if (_action == 20) {
             _delegate.onSelect();
             mark("demo-storage-log-recovered");
-        } else if (_action == 14) {
+        } else if (_action == 21) {
             OHDemoData.injectCacheRev(controller, 6, "demokey6");
             mark("demo-cache-refreshed-active");
-        } else if (_action == 15) {
+        } else if (_action == 22) {
             _delegate.onSelect();
             mark("demo-storage-rest-skipped");
-        } else if (_action == 16) {
+        } else if (_action == 23) {
             menuSelect("undo_set");
             mark("demo-undo-set");
-        } else if (_action == 17) {
+        } else if (_action == 24) {
             _delegate.onSelect();
             mark("demo-relogged");
-        } else if (_action == 18) {
+        } else if (_action == 25) {
             _delegate.onSelect();
             mark("demo-rest-skipped-2");
-        } else if (_action == 19) {
+        } else if (_action == 26) {
             menuSelect("skip_set");
             mark("demo-skip-set");
-        } else if (_action == 20) {
+        } else if (_action == 27) {
             menuSelect("restore_skip");
             mark("demo-skip-restored");
-        } else if (_action == 21) {
+        } else if (_action == 28) {
             menuSelect("review");
             mark("demo-storage-review");
-        } else if (_action == 22) {
+        } else if (_action == 29) {
             controller.failNextStorageWritesForTest(1);
             _delegate.onSelect();
             mark("demo-storage-finish-rejected");
-        } else if (_action == 23) {
+        } else if (_action == 30) {
             _delegate.onSelect();
             mark("demo-storage-finish-recovered");
-        } else if (_action == 24) {
+        } else if (_action == 31) {
             controller.failNextStorageWritesForTest(1);
             var active = controller.active();
             controller.handleIncoming({
@@ -453,14 +483,14 @@ class DemoApp extends OHBaseApp {
                 "ts" => Time.now().value(), "ok" => true
             });
             mark("demo-storage-ack-rejected");
-        } else if (_action == 25) {
+        } else if (_action == 32) {
             var activeAck = controller.active();
             controller.handleIncoming({
                 "v" => 2, "t" => "ack", "wid" => activeAck["wid"], "rev" => activeAck["finalRev"],
                 "ts" => Time.now().value(), "ok" => true
             });
             mark("demo-storage-ack-recovered");
-        } else if (_action == 26) {
+        } else if (_action == 33) {
             var exList = [];
             for (var e = 0; e < 12; e++) {
                 var sets = [];
@@ -621,15 +651,238 @@ class StressDemoApp extends OHBaseApp {
         if (_action == 0) { OHDemoData.injectStress(controller); mark("stress-welcome"); }
         else if (_action == 1) { _delegate.onSelect(); mark("stress-home"); }
         else if (_action == 2) { _delegate.onSelect(); mark("stress-ready"); }
-        else if (_action == 3) { _delegate.onSelect(); mark("stress-long-name-active"); }
-        else if (_action == 4) { menuSelect("next_ex"); mark("stress-heavy-active"); }
-        else if (_action == 5) { menuSelect("next_ex"); mark("stress-time-active"); }
-        else if (_action == 6) { menuSelect("next_ex"); mark("stress-distance-active"); }
-        else if (_action == 7) { menuSelect("prev_ex"); menuSelect("prev_ex"); menuSelect("prev_ex"); }
-        else if (_action == 8) { _delegate.onSelect(); mark("stress-rest-long-next"); }
-        else if (_action == 9) { _delegate.onSelect(); mark("stress-active-again"); }
-        else if (_action == 10) { menuSelect("edit_weight"); mark("stress-edit-weight"); }
-        else if (_action == 11) { _delegate.onBack(); mark("stress-edit-cancelled"); _done = true; }
+        else if (_action == 3) { _delegate.onNextPage(); mark("stress-ready-page2"); }
+        else if (_action == 4) { _delegate.onPreviousPage(); mark("stress-ready-page1"); }
+        else if (_action == 5) { _delegate.onSelect(); mark("stress-long-name-active"); }
+        else if (_action == 6) { menuSelect("next_ex"); mark("stress-heavy-active"); }
+        else if (_action == 7) { menuSelect("next_ex"); mark("stress-time-active"); }
+        else if (_action == 8) { menuSelect("next_ex"); mark("stress-distance-active"); }
+        else if (_action == 9) { menuSelect("next_ex"); mark("stress-superset-active"); }
+        else if (_action == 10) { menuSelect("prev_ex"); mark("stress-prev-1"); }
+        else if (_action == 11) { menuSelect("prev_ex"); mark("stress-prev-2"); }
+        else if (_action == 12) { menuSelect("prev_ex"); mark("stress-prev-3"); }
+        else if (_action == 13) { menuSelect("prev_ex"); mark("stress-back-long"); }
+        else if (_action == 14) { _delegate.onSelect(); mark("stress-rest-long-next"); }
+        else if (_action == 15) { _delegate.onSelect(); mark("stress-active-again"); }
+        else if (_action == 16) { menuSelect("edit_weight"); mark("stress-edit-weight"); }
+        else if (_action == 17) { _delegate.onBack(); mark("stress-edit-cancelled"); _done = true; }
+        _action = _action + 1;
+    }
+}
+
+
+// Simulator-only delegate journey: drives the real OHDelegate key handlers
+// with constructed WatchUi.KeyEvent press/release events so hold/repeat/menu
+// behavior is exercised without hardware. Run with monkey.button-demo.jungle.
+class ButtonDemoApp extends OHBaseApp {
+    var _delegate;
+    var _action;
+    var _done;
+
+    function initialize() {
+        OHBaseApp.initialize();
+        _delegate = null;
+        _action = 0;
+        _done = false;
+    }
+
+    function getInitialView() {
+        var view = new OHView(controller);
+        _delegate = new OHDelegate(controller);
+        return [view, _delegate];
+    }
+
+    function mark(tag) {
+        controller.logState(tag);
+        WatchUi.requestUpdate();
+    }
+
+    function down(key) {
+        return _delegate.onKeyPressed(new WatchUi.KeyEvent(key, WatchUi.PRESS_TYPE_DOWN));
+    }
+
+    function up(key) {
+        return _delegate.onKeyReleased(new WatchUi.KeyEvent(key, WatchUi.PRESS_TYPE_UP));
+    }
+
+    function tap(key) {
+        down(key);
+        up(key);
+    }
+
+    function menuSelect(id) {
+        var items = controller.menuItems();
+        var idx = 0;
+        for (var i = 0; i < items.size(); i++) {
+            if (OHProtocol.same(items[i]["id"], id)) { idx = i; }
+        }
+        _delegate.onMenu();
+        for (var j = 0; j < idx; j++) { _delegate.onNextPage(); }
+        _delegate.onSelect();
+    }
+
+    function logKey(tag, value) {
+        System.println("OH|button|" + tag + "|" + value);
+    }
+
+    function onTimer() as Void {
+        controller.tick();
+        WatchUi.requestUpdate();
+        if (_delegate == null || _done) { return; }
+        var ui = controller.ui();
+        if (_action == 0) {
+            OHDemoData.injectCache(controller);
+            mark("button-welcome");
+        } else if (_action == 1) {
+            _delegate.onSelect();
+            mark("button-home");
+        } else if (_action == 2) {
+            tap(WatchUi.KEY_DOWN);
+            mark("button-home-down");
+        } else if (_action == 3) {
+            tap(WatchUi.KEY_UP);
+            logKey("short-up-selection", ui["menuIndex"]);
+            mark("button-home-up");
+        } else if (_action == 4) {
+            down(WatchUi.KEY_UP);
+        } else if (_action == 5) {
+            up(WatchUi.KEY_UP);
+            logKey("hold-up-home-mode", ui["mode"]);
+            logKey("hold-up-home-selection", ui["menuIndex"]);
+            mark("button-home-hold-menu");
+        } else if (_action == 6) {
+            _delegate.onBack();
+            mark("button-menu-closed");
+        } else if (_action == 7) {
+            _delegate.onSelect();
+            mark("button-ready");
+        } else if (_action == 8) {
+            _delegate.onSelect();
+            mark("button-active");
+        } else if (_action == 9) {
+            down(WatchUi.KEY_UP);
+        } else if (_action == 10) {
+            up(WatchUi.KEY_UP);
+            var setHold = controller.currentSet();
+            logKey("hold-up-active-mode", ui["mode"]);
+            logKey("hold-up-active-weight", setHold == null ? "null" : setHold["w"].toString());
+            mark("button-active-hold-menu");
+        } else if (_action == 11) {
+            _delegate.onBack();
+            var setAfterMenu = controller.currentSet();
+            logKey("hold-up-active-weight-after", setAfterMenu == null ? "null" : setAfterMenu["w"].toString());
+            mark("button-active-menu-closed");
+        } else if (_action == 12) {
+            tap(WatchUi.KEY_DOWN);
+            var setDown = controller.currentSet();
+            logKey("short-down-weight", setDown == null ? "null" : setDown["w"].toString());
+            mark("button-weight-changed");
+        } else if (_action == 13) {
+            _delegate.onSelect();
+            mark("button-resting");
+        } else if (_action == 14) {
+            down(WatchUi.KEY_UP);
+        } else if (_action == 15) {
+            up(WatchUi.KEY_UP);
+            logKey("hold-up-rest-mode", ui["mode"]);
+            mark("button-rest-hold-menu");
+        } else if (_action == 16) {
+            _delegate.onBack();
+            var activeRest = controller.active();
+            logKey("hold-up-rest-total-before", activeRest["restTotal"]);
+            logKey("hold-up-rest-remaining", activeRest["restEndsAt"] - Time.now().value());
+        } else if (_action == 17) {
+            tap(WatchUi.KEY_UP);
+            var activeRest2 = controller.active();
+            logKey("short-up-rest-total", activeRest2["restTotal"]);
+            mark("button-rest-adjusted");
+        } else if (_action == 18) {
+            var activeTimer = controller.active();
+            controller.handleIncoming({
+                "v" => 2, "t" => "timer", "wid" => activeTimer["wid"],
+                "rev" => activeTimer["timerRev"] + 1, "action" => "set", "sec" => 9,
+                "ts" => Time.now().value()
+            });
+            mark("button-rest-warning");
+        } else if (_action == 19) {
+            _delegate.onSelect();
+            mark("button-rest-skipped");
+        } else if (_action == 20) {
+            menuSelect("edit_reps");
+            mark("button-edit-reps");
+        } else if (_action == 21) {
+            down(WatchUi.KEY_UP);
+        } else if (_action == 22) {
+            up(WatchUi.KEY_UP);
+            logKey("hold-edit-reps", ui["editR"]);
+            logKey("hold-edit-mode", ui["mode"]);
+            mark("button-edit-hold");
+        } else if (_action == 23) {
+            _delegate.onSelect();
+            var savedSet = controller.currentSet();
+            logKey("edit-saved-reps", savedSet == null ? "null" : savedSet["r"].toString());
+            mark("button-edit-saved");
+        } else if (_action == 24) {
+            _delegate.onSelect();
+            mark("button-second-rest");
+        } else if (_action == 25) {
+            menuSelect("correct");
+            logKey("logged-focus-index", ui["loggedIndex"]);
+            mark("button-logged-list");
+        } else if (_action == 26) {
+            tap(WatchUi.KEY_UP);
+            logKey("logged-up-index", ui["loggedIndex"]);
+        } else if (_action == 27) {
+            tap(WatchUi.KEY_DOWN);
+            logKey("logged-down-index", ui["loggedIndex"]);
+            mark("button-logged-last");
+        } else if (_action == 28) {
+            _delegate.onSelect();
+            mark("button-logged-edit");
+        } else if (_action == 29) {
+            tap(WatchUi.KEY_DOWN);
+            logKey("logged-edit-draft-weight", ui["editW"]);
+            mark("button-logged-edit-draft");
+        } else if (_action == 30) {
+            _delegate.onBack();
+            mark("button-edit-cancelled");
+        } else if (_action == 31) {
+            _delegate.onSelect();
+            var activeCheck = controller.active();
+            var lastSet = activeCheck == null ? null : controller.findSet(activeCheck["lastLoggedEx"], activeCheck["lastLoggedId"]);
+            logKey("edit-cancel-kept-weight", lastSet == null ? "null" : lastSet["w"].toString());
+            menuSelect("pause");
+            mark("button-paused");
+        } else if (_action == 32) {
+            _delegate.onSelect();
+            mark("button-resumed");
+        } else if (_action == 33) {
+            menuSelect("skip_exercise");
+            logKey("skipped-count", controller.skippedCount());
+            mark("button-skipped-exercise");
+        } else if (_action == 34) {
+            menuSelect("restore_skip");
+            logKey("restored-skips", controller.skippedCount());
+            mark("button-restored-exercise");
+        } else if (_action == 35) {
+            menuSelect("review");
+            mark("button-review");
+        } else if (_action == 36) {
+            _delegate.onBack();
+            logKey("review-back-phase", controller.phase());
+            mark("button-review-back");
+        } else if (_action == 37) {
+            menuSelect("discard");
+            _delegate.onBack();
+            logKey("discard-cancel-phase", controller.phase());
+            mark("button-discard-cancelled");
+        } else if (_action == 38) {
+            var handledDown = _delegate.onKeyPressed(new WatchUi.KeyEvent(WatchUi.KEY_LIGHT, WatchUi.PRESS_TYPE_DOWN));
+            var handledUp = _delegate.onKeyReleased(new WatchUi.KeyEvent(WatchUi.KEY_LIGHT, WatchUi.PRESS_TYPE_UP));
+            logKey("light-handled", handledDown.toString() + "/" + handledUp.toString());
+            System.println("OH|button-journey-complete");
+            _done = true;
+        }
         _action = _action + 1;
     }
 }

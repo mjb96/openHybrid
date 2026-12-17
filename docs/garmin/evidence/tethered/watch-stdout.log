@@ -4,23 +4,23 @@ OH|resume|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=none|m
 OH|tx-ok|hello
 OH|tx-done|hello|ok|acked=no
 OH|phone-raw|got=yes
-OH|phone-data|type={ck=>b499468b, activity=>true, t=>config, v=>2, unit=>kg, rev=>1, restWarn=>true, restVib=>true, ts=>1797498770, hr=>true, cacheUpcoming=>true}
+OH|phone-data|type={ck=>b499468b, activity=>true, t=>config, v=>2, unit=>kg, rev=>1, restWarn=>true, restVib=>true, ts=>1797506404, hr=>true, cacheUpcoming=>true}
 OH|config-applied|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=seen|mode=none
 OH|phone-raw|got=yes
-OH|phone-data|type={v=>2, ts=>1797498770, count=>1, key=>f899d3dd, rev=>1, t=>cacheStart}
+OH|phone-data|type={v=>2, ts=>1797506404, count=>1, key=>f899d3dd, rev=>1, t=>cacheStart}
 OH|cache-started|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=seen|mode=none
 OH|phone-raw|got=yes
-OH|phone-data|type={est=>15, t=>plan, ph=>9bd4bc18, v=>2, unit=>kg, rev=>1, pid=>program:act_synthetic_hybrid:5:thu, kind=>today, cacheRev=>1, ex=>[{k=>Incline Dumbbell Press, prev=>{w=>30, r=>10, rir=>3}, n=>Incline Dumbbell Press, rest=>90, s=>[{w=>30, b=>each, tl=>10, r=>10, i=>e0s0}, {w=>30, b=>each, tl=>10, r=>10, i=>e0s1}, {w=>30, b=>each, tl=>10, r=>10, i=>e0s2}]}, {k=>Lateral Raise, prev=>{w=>12, r=>12, rir=>3}, n=>Dumbbell Lateral Raise, rest=>60, s=>[{w=>12, b=>each, tl=>12, r=>12, i=>e1s0}, {w=>12, b=>each, tl=>12, r=>12, i=>e1s1}, {w=>12, b=>each, tl=>12, r=>12, i=>e1s2}]}, {k=>Cable Triceps Pushdown, prev=>{w=>25, r=>12, rir=>3}, n=>Cable Triceps Pushdown, rest=>60, s=>[{r=>12, i=>e2s0, tl=>12, w=>25}, {r=>12, i=>e2s1, tl=>12, w=>25}, {r=>12, i=>e2s2, tl=>12, w=>25}]}], ts=>1797498770, title=>Push + Easy Run}
+OH|phone-data|type={est=>15, t=>plan, ph=>9bd4bc18, v=>2, unit=>kg, rev=>1, pid=>program:act_synthetic_hybrid:5:thu, kind=>today, cacheRev=>1, ex=>[{k=>Incline Dumbbell Press, prev=>{w=>30, r=>10, rir=>3}, n=>Incline Dumbbell Press, rest=>90, s=>[{w=>30, b=>each, tl=>10, r=>10, i=>e0s0}, {w=>30, b=>each, tl=>10, r=>10, i=>e0s1}, {w=>30, b=>each, tl=>10, r=>10, i=>e0s2}]}, {k=>Lateral Raise, prev=>{w=>12, r=>12, rir=>3}, n=>Dumbbell Lateral Raise, rest=>60, s=>[{w=>12, b=>each, tl=>12, r=>12, i=>e1s0}, {w=>12, b=>each, tl=>12, r=>12, i=>e1s1}, {w=>12, b=>each, tl=>12, r=>12, i=>e1s2}]}, {k=>Cable Triceps Pushdown, prev=>{w=>25, r=>12, rir=>3}, n=>Cable Triceps Pushdown, rest=>60, s=>[{r=>12, i=>e2s0, tl=>12, w=>25}, {r=>12, i=>e2s1, tl=>12, w=>25}, {r=>12, i=>e2s2, tl=>12, w=>25}]}], ts=>1797506404, title=>Push + Easy Run}
 OH|plan-staged|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=seen|mode=none
 OH|phone-raw|got=yes
-OH|phone-data|type={v=>2, ts=>1797498770, items=>[{n=>Barbell Bench Press}, {b=>each, n=>Incline Dumbbell Press}, {b=>each, n=>Dumbbell Lateral Raise}, {n=>Cable Triceps Pushdown}, {n=>Back Squat}, {n=>Romanian Deadlift}, {n=>Walking Lunge}, {n=>Barbell Row}, {n=>Overhead Press}], rev=>1, t=>exercises}
+OH|phone-data|type={v=>2, ts=>1797506404, items=>[{n=>Barbell Bench Press}, {b=>each, n=>Incline Dumbbell Press}, {b=>each, n=>Dumbbell Lateral Raise}, {n=>Cable Triceps Pushdown}, {n=>Back Squat}, {n=>Romanian Deadlift}, {n=>Walking Lunge}, {n=>Barbell Row}, {n=>Overhead Press}], rev=>1, t=>exercises}
 OH|exercises-staged|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=seen|mode=none
 OH|phone-demo-waiting|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=seen|mode=none
 OH|phone-raw|got=yes
-OH|phone-data|type={v=>2, ts=>1797498770, count=>1, key=>f899d3dd, rev=>1, t=>cacheEnd, today=>program:act_synthetic_hybrid:5:thu}
+OH|phone-data|type={v=>2, ts=>1797506404, count=>1, key=>f899d3dd, rev=>1, t=>cacheEnd, today=>program:act_synthetic_hybrid:5:thu}
 OH|cache-committed|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=seen|mode=none
 OH|phone-raw|got=yes
-OH|phone-data|type={v=>2, pid=>program:act_synthetic_hybrid:5:thu, wid=>gw_tether_01, rev=>1, t=>start, ts=>1797498770}
+OH|phone-data|type={v=>2, pid=>program:act_synthetic_hybrid:5:thu, wid=>gw_tether_01, rev=>1, t=>start, ts=>1797506404}
 OH|rec|start|ok=yes
 OH|workout-started|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=1|ex=Incline Dumbbell Press|set=1|rest=0|hr=--|phone=seen|mode=none
 OH|progress-tx|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=1|ex=Incline Dumbbell Press|set=1|rest=0|hr=--|phone=seen|mode=none
@@ -73,14 +73,14 @@ OH|tx-done|progress|ok|acked=no
 OH|phone-demo-review|phase=review|wid=gw_tether_01|title=Push + Easy Run|rev=7|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
 OH|workout-finished|phase=finished|wid=gw_tether_01|title=Push + Easy Run|rev=8|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
 OH|rec|save|ok=yes
-OH|done-payload|wid=gw_tether_01|rev=8|unit=kg|sets=2|skipped=0|endedAt=1797498789|chunks=1
+OH|done-payload|wid=gw_tether_01|rev=8|unit=kg|sets=2|skipped=0|endedAt=1797506423|chunks=1
 OH|done-tx|phase=finished|wid=gw_tether_01|title=Push + Easy Run|rev=8|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
 OH|phone-demo-finished|phase=finished|wid=gw_tether_01|title=Push + Easy Run|rev=8|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
 OH|tx-ok|done-1/1
 OH|tx-done|done-1/1|ok|acked=no
 OH|phone-raw|got=yes
-OH|phone-data|type={v=>2, ts=>1797498789, wid=>gw_tether_01, rev=>8, t=>ack, ok=>true}
+OH|phone-data|type={v=>2, ts=>1797506423, wid=>gw_tether_01, rev=>8, t=>ack, ok=>true}
 OH|acked|phase=finished|wid=gw_tether_01|title=Push + Easy Run|rev=8|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
 OH|phone-raw|got=yes
-OH|phone-data|type={v=>2, ts=>1797498789, wid=>gw_tether_01, rev=>8, t=>ack, ok=>true}
+OH|phone-data|type={v=>2, ts=>1797506423, wid=>gw_tether_01, rev=>8, t=>ack, ok=>true}
 OH|ack-duplicate|phase=finished|wid=gw_tether_01|title=Push + Easy Run|rev=8|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none

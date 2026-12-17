@@ -15,9 +15,10 @@ import Toybox.WatchUi;
 class OHView extends WatchUi.View {
     const COL_BG = 0x151614;
     const COL_SURFACE = 0x20231F;
+    const COL_SURFACE2 = 0x282C26;
     const COL_DIVIDER = 0x353A33;
     const COL_TEXT = 0xF3F2ED;
-    const COL_TEXT2 = 0xB4B9B0;
+    const COL_TEXT2 = 0xACB0A8;
     const COL_MUTED = 0x7C8378;
     const COL_ACCENT = 0x9FE4CF;
     const COL_ACTION = 0x0C7E6D;
@@ -93,9 +94,75 @@ class OHView extends WatchUi.View {
         dc.drawLine(130 - width / 2, y, 130 + width / 2, y);
     }
 
+    // Width of a rounded selection/focus bar that stays inside the circular
+    // display at its top/bottom edges. Rounded corners sit at y+radius, so the
+    // chord is measured just inside the corners rather than at the raw top.
+    function selectionWidth(y, height, cap) {
+        var radius = 8;
+        var topProbe = y + radius;
+        var bottomProbe = y + height - radius;
+        var d1 = topProbe > 130.0 ? topProbe - 130.0 : 130.0 - topProbe;
+        var d2 = bottomProbe > 130.0 ? bottomProbe - 130.0 : 130.0 - bottomProbe;
+        var worst = d1 > d2 ? d1 : d2;
+        var inner = 130.0 * 130.0 - worst * worst;
+        var chord = inner > 0.0 ? 2.0 * Math.sqrt(inner) : 100.0;
+        var w = Math.floor(chord - 10.0).toNumber();
+        if (w > cap) { w = cap; }
+        if (w < 120) { w = 120; }
+        return w;
+    }
+
     function drawSelection(dc, y, height, width) {
+        var w = selectionWidth(y, height, width);
         dc.setColor(COL_ACTION, COL_ACTION);
-        dc.fillRectangle(130 - width / 2, y, width, height);
+        dc.fillRoundedRectangle(130 - w / 2.0, y, w, height, 8);
+        return w;
+    }
+
+    // Left/right aligned row inside a fixed chord-safe width. Used for plan
+    // preview, settings, overview and logged-set tables.
+    function drawPair(dc, y, left, right, width, font, leftColor, rightColor) {
+        var rText = right == null ? "" : right.toString();
+        var rw = dc.getTextWidthInPixels(rText, font);
+        var maxRight = width * 0.56;
+        if (rw > maxRight) {
+            rText = fitWidth(dc, rText, font, maxRight);
+            rw = dc.getTextWidthInPixels(rText, font);
+        }
+        var avail = width - rw - 8;
+        if (avail < 32) { avail = 32; }
+        var lText = fitWidth(dc, left, font, avail);
+        var x0 = 130 - width / 2.0;
+        var x1 = 130 + width / 2.0;
+        dc.setColor(leftColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x0, y, font, lText, Graphics.TEXT_JUSTIFY_LEFT);
+        dc.setColor(rightColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x1, y, font, rText, Graphics.TEXT_JUSTIFY_RIGHT);
+    }
+
+    // Compact warning/status pill for storage errors, stale sync or explicit
+    // retry notices. Keeps error states visually distinct from normal hints.
+    function drawNotice(dc, y, text, color) {
+        if (text == null || text.length() == 0) { return; }
+        var h = 20;
+        var safe = Math.floor(chordSafeWidth(y, h) - 16.0).toNumber();
+        if (safe > 190) { safe = 190; }
+        var s = fitWidth(dc, text, _tiny, safe - 18);
+        var w = dc.getTextWidthInPixels(s, _tiny) + 18;
+        dc.setColor(COL_SURFACE2, COL_SURFACE2);
+        dc.fillRoundedRectangle(130 - w / 2.0, y, w, h, 8);
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(130, y + 2, _tiny, s, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    function chordSafeWidth(y, height) {
+        var top = y;
+        var bottom = y + height;
+        var d1 = top > 130.0 ? top - 130.0 : 130.0 - top;
+        var d2 = bottom > 130.0 ? bottom - 130.0 : 130.0 - bottom;
+        var worst = d1 > d2 ? d1 : d2;
+        var inner = 130.0 * 130.0 - worst * worst;
+        return inner > 0.0 ? 2.0 * Math.sqrt(inner) : 100.0;
     }
 
     function drawHeader(dc, text, color) {
@@ -106,10 +173,17 @@ class OHView extends WatchUi.View {
         center(dc, 30, _tiny, color, text);
     }
 
+    function noteColor() {
+        var tone = _c.noteTone();
+        if (same(tone, "ok")) { return COL_OK; }
+        if (same(tone, "info")) { return COL_ACCENT; }
+        return COL_WARN;
+    }
+
     function drawNote(dc, y, fallbackText) {
         var note = _c.ui()["note"];
         if (note != null && note.length() > 0) {
-            center(dc, y, _tiny, COL_WARN, fitWidth(dc, note, _tiny, 190));
+            drawNotice(dc, y, note, noteColor());
         } else if (fallbackText != null && fallbackText.length() > 0) {
             center(dc, y, _tiny, COL_TEXT2, fitWidth(dc, fallbackText, _tiny, 190));
         }
@@ -404,14 +478,14 @@ class OHView extends WatchUi.View {
     // ---- welcome / plan selection / preview --------------------------------
 
     function drawWelcome(dc) {
-        center(dc, 24, _tiny, COL_ACCENT, "OPENHYBRID");
-        center(dc, 44, _title, COL_TEXT, "OH STRENGTH");
-        drawDivider(dc, 86, 68);
-        center(dc, 102, _bodyBold, COL_ACCENT, "Phone optional");
-        center(dc, 132, _tiny, COL_TEXT2, "Plans cached on watch");
-        center(dc, 150, _tiny, COL_TEXT2, "Log offline. Sync later.");
-        center(dc, 186, _bodyBold, COL_ACCENT, "SELECT  START");
-        drawNote(dc, 216, "BACK  OPTIONS");
+        center(dc, 22, _tiny, COL_ACCENT, "OPENHYBRID");
+        center(dc, 42, _title, COL_TEXT, "OH STRENGTH");
+        drawDivider(dc, 84, 68);
+        center(dc, 100, _bodyBold, COL_ACCENT, "Phone optional");
+        center(dc, 130, _tiny, COL_TEXT2, "Plans cached on watch");
+        center(dc, 148, _tiny, COL_TEXT2, "Log offline. Sync later.");
+        center(dc, 184, _bodyBold, COL_ACCENT, "SELECT  START");
+        drawNote(dc, 212, "HOLD UP MENU");
     }
 
     function homeTitleForRow(idx) {
@@ -446,38 +520,44 @@ class OHView extends WatchUi.View {
 
     function drawHome(dc) {
         var cache = _c.cache();
-        center(dc, 14, _tiny, COL_ACCENT, "OPENHYBRID");
+        center(dc, 12, _tiny, COL_ACCENT, "OPENHYBRID");
         var linked = _c.state()["lastPhoneAt"] > 0 && (_c.nowSeconds() - _c.state()["lastPhoneAt"]) < 300;
         var status = (linked ? "LINKED  " : "OFFLINE  ") + cache["order"].size().toString() + " PLANS";
-        var statusY = 31;
+        var statusY = 29;
         dc.setColor(linked ? COL_OK : COL_MUTED, linked ? COL_OK : COL_MUTED);
         dc.fillCircle(130 - dc.getTextWidthInPixels(status, _tiny) / 2 - 10, statusY + 8, 3);
         center(dc, statusY, _tiny, linked ? COL_OK : COL_TEXT2, status);
         var total = cache["order"].size() + 1;
         if (cache["order"].size() == 0) {
-            center(dc, 76, _bodyBold, COL_TEXT, "No cached plans");
-            center(dc, 104, _tiny, COL_TEXT2, "Start unplanned now");
-            center(dc, 122, _tiny, COL_TEXT2, "or sync with OpenHybrid");
-            center(dc, 160, _bodyBold, COL_ACCENT, "SELECT  UNPLANNED");
-            drawNote(dc, 192, "UP/DN MOVE  BACK OPTIONS");
+            center(dc, 70, _bodyBold, COL_TEXT, "No cached plans");
+            center(dc, 98, _tiny, COL_TEXT2, "Start unplanned now");
+            center(dc, 116, _tiny, COL_TEXT2, "or sync with OpenHybrid");
+            center(dc, 152, _bodyBold, COL_ACCENT, "SELECT  UNPLANNED");
+            drawNote(dc, 186, "HOLD UP MENU");
             return;
         }
         var selected = _c.ui()["menuIndex"];
         if (selected >= total) { selected = total - 1; }
         var first = 0;
         if (selected >= 4) { first = selected - 3; }
+        var rowW = selectionWidth(50, 28, 210);
         for (var r = 0; r < 4; r++) {
             var idx = first + r;
             if (idx >= total) { break; }
             var y = 50 + r * 33;
-            if (idx == selected) { drawSelection(dc, y, 28, 212); }
+            if (idx == selected) { drawSelection(dc, y, 28, 210); }
             var color = idx == selected ? COL_TEXT : COL_TEXT2;
-            center(dc, y + 1, _bodyBold, color, fitWidth(dc, homeTitleForRow(idx), _bodyBold, 204));
+            center(dc, y + 1, _bodyBold, color, fitWidth(dc, homeTitleForRow(idx), _bodyBold, rowW - 10));
         }
-        center(dc, 184, _tiny, COL_TEXT2, fitWidth(dc, homeMetaForRow(selected), _tiny, 204));
-        center(dc, 202, _tiny, _c.ui()["note"] != null && _c.ui()["note"].length() > 0 ? COL_WARN : COL_TEXT2,
-            _c.ui()["note"] != null && _c.ui()["note"].length() > 0 ? fitWidth(dc, _c.ui()["note"], _tiny, 190) : "UP/DN MOVE  SELECT");
-        center(dc, 220, _tiny, COL_TEXT2, "HOLD UP  OPTIONS");
+        center(dc, 177, _tiny, COL_TEXT2, fitWidth(dc, homeMetaForRow(selected), _tiny, 204));
+        var note = _c.ui()["note"];
+        if (note != null && note.length() > 0) {
+            drawNotice(dc, 197, note, noteColor());
+            center(dc, 219, _tiny, COL_TEXT2, "HOLD UP MENU");
+        } else {
+            center(dc, 198, _tiny, COL_TEXT2, "UP/DN MOVE  SELECT");
+            center(dc, 218, _tiny, COL_TEXT2, "HOLD UP MENU");
+        }
     }
 
     function drawReady(dc) {
@@ -486,31 +566,40 @@ class OHView extends WatchUi.View {
         var ex = plan["ex"];
         var setCount = 0;
         for (var i = 0; i < ex.size(); i++) { setCount += ex[i]["s"].size(); }
-        center(dc, 12, _tiny, _c.isStalePlan(plan) ? COL_WARN : COL_ACCENT,
-            _c.isStalePlan(plan) ? "STALE PLAN" : "READY");
-        drawTitleText(dc, plan["title"], 32, 200);
-        var meta = ex.size().toString() + " ex  " + setCount.toString() + " sets";
-        if (plan.hasKey("est")) { meta = meta + "  ~" + plan["est"].toString() + " min"; }
-        center(dc, 64, _tiny, COL_TEXT2, fitWidth(dc, meta, _tiny, 196));
-        var second = plan["unit"] + "  " + planKindLabel(plan).toLower();
-        if (plan.hasKey("day")) { second = second + "  " + plan["day"]; }
-        center(dc, 81, _tiny, _c.isStalePlan(plan) ? COL_WARN : COL_TEXT2, fitWidth(dc, second, _tiny, 184));
-        drawDivider(dc, 98, 80);
-        var shown = ex.size() > 3 ? 3 : ex.size();
-        for (var r = 0; r < shown; r++) {
-            var tex = ex[r];
+        var stale = _c.isStalePlan(plan);
+        var pages = _c.readyPageCount();
+        var page = _c.ui()["readyPage"];
+        if (page < 0) { page = 0; }
+        if (page >= pages) { page = pages - 1; }
+        var header = stale ? "STALE PLAN" : "READY";
+        if (pages > 1) { header = header + "  " + (page + 1).toString() + "/" + pages.toString(); }
+        center(dc, 11, _tiny, stale ? COL_WARN : COL_ACCENT, header);
+        drawTitleText(dc, plan["title"], 27, 194);
+        var meta = ex.size().toString() + " ex   " + setCount.toString() + " sets";
+        if (plan.hasKey("est")) { meta = meta + "   ~" + plan["est"].toString() + " min"; }
+        center(dc, 59, _tiny, COL_TEXT2, fitWidth(dc, meta, _tiny, 196));
+        var second = plan["unit"] + "   " + planKindLabel(plan);
+        if (plan.hasKey("day")) { second = second + "   " + plan["day"]; }
+        center(dc, 76, _tiny, stale ? COL_WARN : COL_TEXT2, fitWidth(dc, second, _tiny, 190));
+        drawDivider(dc, 92, 84);
+        var startIdx = page * 3;
+        var rowW = 212;
+        for (var r = 0; r < 3; r++) {
+            var idx = startIdx + r;
+            if (idx >= ex.size()) { break; }
+            var tex = ex[idx];
             var nSets = tex["s"].size();
-            var line = fitWidth(dc, tex["n"], _body, 146) + "   " + nSets.toString() + " " + (nSets == 1 ? "set" : "sets");
-            center(dc, 108 + r * 22, _body, COL_TEXT, line);
+            var setLabel = nSets.toString() + " " + (nSets == 1 ? "set" : "sets");
+            drawPair(dc, 101 + r * 22, tex["n"], setLabel, rowW, _body, COL_TEXT, COL_TEXT2);
         }
-        center(dc, 176, _bodyBold, COL_ACCENT, "SELECT  START");
+        center(dc, 172, _bodyBold, COL_ACCENT, "SELECT  START");
+        var hint1 = pages > 1 ? "UP/DN PAGE  BACK PLANS" : "BACK PLANS";
+        center(dc, 194, _tiny, COL_TEXT2, fitWidth(dc, hint1, _tiny, 196));
         var note = _c.ui()["note"];
         if (note != null && note.length() > 0) {
-            center(dc, 204, _tiny, COL_WARN, fitWidth(dc, note, _tiny, 190));
-        } else if (_c.isStalePlan(plan)) {
-            center(dc, 204, _tiny, COL_WARN, "Sync with phone before starting");
+            drawNotice(dc, 209, note, noteColor());
         } else {
-            center(dc, 204, _tiny, COL_TEXT2, "BACK PLANS   OPTIONS");
+            center(dc, 211, _tiny, COL_TEXT2, "HOLD UP MENU");
         }
     }
 
@@ -531,41 +620,56 @@ class OHView extends WatchUi.View {
         var top = "SET " + setNumber.toString() + "/" + sets.size().toString()
             + "   EX " + (exIdx + 1).toString() + "/" + exCount.toString();
         center(dc, 10, _tiny, COL_ACCENT, top);
-        drawExerciseName(dc, ex["n"], 30, 198);
+        drawExerciseName(dc, ex["n"], 27, 198);
         if (set == null) {
-            center(dc, 92, _bodyBold, COL_OK, "All sets handled");
-            center(dc, 120, _tiny, COL_TEXT2, "Review or jump via overview");
-            center(dc, 164, _bodyBold, COL_ACCENT, "SELECT  REVIEW");
-            center(dc, 192, _tiny, COL_TEXT2, "BACK OPTIONS");
+            drawDivider(dc, 78, 64);
+            if (_c.completedCount() > 0) {
+                center(dc, 90, _bodyBold, COL_OK, "All sets handled");
+                center(dc, 118, _tiny, COL_TEXT2, "Review or jump via overview");
+                center(dc, 160, _bodyBold, COL_ACCENT, "SELECT  REVIEW");
+            } else {
+                center(dc, 90, _bodyBold, COL_TEXT2, "No sets logged");
+                center(dc, 118, _tiny, COL_TEXT2, "Restore skipped or use overview");
+                center(dc, 158, _bodyBold, COL_ACCENT, "SELECT  OVERVIEW");
+            }
+            var emptyNote = _c.ui()["note"];
+            if (emptyNote != null && emptyNote.length() > 0) {
+                drawNotice(dc, 183, emptyNote, noteColor());
+            } else {
+                center(dc, 185, _tiny, COL_TEXT2, "BACK MENU   HOLD UP MENU");
+            }
             return;
         }
         var unit = active["unit"];
-        center(dc, 76, _tiny, COL_TEXT2, fitWidth(dc, targetLine(set, unit), _tiny, 214));
+        center(dc, 73, _tiny, COL_TEXT2, fitWidth(dc, targetLine(set, unit), _tiny, 212));
         var prev = prevLine(ex);
         if (prev.length() > 0) {
-            center(dc, 93, _tiny, COL_TEXT2, fitWidth(dc, prev, _tiny, 208));
+            center(dc, 90, _tiny, COL_TEXT2, fitWidth(dc, prev, _tiny, 206));
         } else {
-            drawDivider(dc, 104, 130);
+            drawDivider(dc, 101, 128);
         }
         var primary = primaryValues(set, unit);
-        drawHero(dc, 107, primary, 214, COL_TEXT, _big);
+        drawHero(dc, 104, primary, 214, COL_TEXT, _big);
 
         var note = _c.ui()["note"];
         var setType = set["type"] == null ? "" : set["type"];
         if (note != null && note.length() > 0) {
-            center(dc, 160, _tiny, COL_WARN, fitWidth(dc, note, _tiny, 206));
+            drawNotice(dc, 157, note, noteColor());
         } else if (_c.isStalePlan(active["plan"])) {
-            center(dc, 160, _tiny, COL_WARN, "STALE PLAN - sync with phone");
+            center(dc, 158, _tiny, COL_WARN, "STALE PLAN - sync to refresh");
         } else {
             var meta = "DONE " + _c.completedCount().toString() + "/" + _c.totalSetCount().toString() + " SETS";
+            var flag = "";
             if (setType.length() > 0) {
-                var typeName = same(setType, "W") ? "WARM-UP" : (same(setType, "D") ? "DROP" : (same(setType, "F") ? "FAILURE" : ""));
-                meta = typeName + "   " + meta;
+                flag = same(setType, "W") ? "WARM-UP" : (same(setType, "D") ? "DROP SET" : (same(setType, "F") ? "FAILURE" : ""));
+            } else if (ex.hasKey("g")) {
+                flag = "SUPERSET";
             }
-            center(dc, 160, _tiny, setType.length() > 0 ? COL_WARN : COL_TEXT2, fitWidth(dc, meta, _tiny, 200));
+            if (flag.length() > 0) { meta = flag + "   " + meta; }
+            center(dc, 158, _tiny, flag.length() > 0 ? COL_ACCENT : COL_TEXT2, fitWidth(dc, meta, _tiny, 202));
         }
-        center(dc, 176, _bodyBold, COL_ACCENT, "SELECT  LOG SET");
-        center(dc, 201, _tiny, COL_TEXT2, fitWidth(dc, "UP/DN WT   BACK MENU", _tiny, 190));
+        center(dc, 179, _bodyBold, COL_ACCENT, "SELECT  LOG SET");
+        center(dc, 203, _tiny, COL_TEXT2, fitWidth(dc, "UP/DN WT  BACK MENU", _tiny, 184));
     }
 
     function lastRestSummary(unit) {
@@ -578,7 +682,7 @@ class OHView extends WatchUi.View {
         if (!(log instanceof Array) || exIdx < 0 || exIdx >= log.size()) { return ""; }
         var ex = log[exIdx];
         var setIdx = _c.findSetIndex(exIdx, active["lastLoggedId"]);
-        var prefix = "SET " + (setIdx + 1).toString() + "/" + ex["sets"].size().toString();
+        var prefix = "LAST  " + (setIdx + 1).toString() + "/" + ex["sets"].size().toString();
         var out = prefix + "  " + setSummary(last, unit);
         if (last["rir"] != null) { out = out + "  RIR " + formatNum(last["rir"]); }
         return out;
@@ -590,7 +694,7 @@ class OHView extends WatchUi.View {
             var ex = _c.currentExercise();
             var idx = _c.currentSetIndex();
             var prefix = "NEXT  " + (idx + 1).toString() + "/" + ex["sets"].size().toString() + "  ";
-            var available = 196 - dc.getTextWidthInPixels(prefix, _tiny);
+            var available = 198 - dc.getTextWidthInPixels(prefix, _tiny);
             if (available < 40) { available = 40; }
             return prefix + fitWidth(dc, dcNameFor(ex), _tiny, available);
         }
@@ -607,14 +711,19 @@ class OHView extends WatchUi.View {
         if (fraction < 0.0) { fraction = 0.0; }
         if (fraction > 1.0) { fraction = 1.0; }
         dc.setAntiAlias(true);
-        dc.setPenWidth(4);
+        dc.setPenWidth(3);
         dc.setColor(COL_DIVIDER, Graphics.COLOR_TRANSPARENT);
         dc.drawArc(130, 130, 112, Graphics.ARC_CLOCKWISE, 0, 0);
         if (fraction > 0.0) {
-            var sweep = Math.round(360.0 * fraction).toNumber();
-            if (sweep >= 360) { sweep = 359; }
-            dc.setColor(remaining <= 10 ? COL_WARN : COL_ACTION, Graphics.COLOR_TRANSPARENT);
-            dc.drawArc(130, 130, 112, Graphics.ARC_CLOCKWISE, 90, 90 - sweep);
+            dc.setPenWidth(5);
+            dc.setColor(remaining <= 10 ? COL_WARN : COL_ACCENT, Graphics.COLOR_TRANSPARENT);
+            if (fraction >= 0.995) {
+                dc.drawArc(130, 130, 112, Graphics.ARC_CLOCKWISE, 0, 0);
+            } else {
+                var sweep = Math.round(360.0 * fraction).toNumber();
+                if (sweep >= 360) { sweep = 359; }
+                dc.drawArc(130, 130, 112, Graphics.ARC_CLOCKWISE, 90, 90 - sweep);
+            }
         }
         dc.setPenWidth(1);
     }
@@ -630,43 +739,43 @@ class OHView extends WatchUi.View {
         var hr = _c.config()["hr"] == true ? hrTop() : "";
         var header = "REST";
         if (hr.length() > 0 && !same(hr, "--")) { header = header + "   HR " + hr; }
-        center(dc, 14, _tiny, COL_ACCENT, header);
-        center(dc, 44, _huge, remaining <= 10 ? COL_WARN : COL_ACCENT, formatClock(remaining));
+        center(dc, 30, _tiny, COL_ACCENT, header);
+        center(dc, 45, _huge, remaining <= 10 ? COL_WARN : COL_ACCENT, formatClock(remaining));
         var unit = active["unit"];
         var last = lastRestSummary(unit);
         if (last.length() > 0) {
-            center(dc, 108, _tiny, COL_TEXT, fitWidth(dc, last, _tiny, 198));
+            center(dc, 107, _tiny, COL_TEXT, fitWidth(dc, last, _tiny, 206));
         } else {
-            center(dc, 108, _tiny, COL_TEXT2, "DONE " + _c.completedCount().toString() + "/" + _c.totalSetCount().toString() + " SETS");
+            center(dc, 107, _tiny, COL_TEXT2, "DONE " + _c.completedCount().toString() + "/" + _c.totalSetCount().toString() + " SETS");
         }
-        center(dc, 126, _tiny, COL_TEXT2, fitWidth(dc, nextRestLabel(dc), _tiny, 196));
-        center(dc, 152, _bodyBold, COL_ACCENT, "SELECT  SKIP REST");
-        center(dc, 178, _tiny, COL_TEXT2, fitWidth(dc, "UP/DN +-15s  BACK MORE", _tiny, 190));
+        center(dc, 125, _tiny, COL_TEXT2, fitWidth(dc, nextRestLabel(dc), _tiny, 200));
+        center(dc, 148, _bodyBold, COL_ACCENT, "SELECT  SKIP REST");
+        center(dc, 173, _tiny, COL_TEXT2, fitWidth(dc, "UP/DN +-15s  BACK MENU", _tiny, 192));
         var note = _c.ui()["note"];
         if (note != null && note.length() > 0) {
-            center(dc, 204, _tiny, COL_WARN, fitWidth(dc, note, _tiny, 190));
+            drawNotice(dc, 196, note, noteColor());
         } else if (_c.isStalePlan(active["plan"])) {
-            center(dc, 204, _tiny, COL_WARN, "STALE PLAN");
+            center(dc, 200, _tiny, COL_WARN, "STALE PLAN");
         }
     }
 
     function drawPaused(dc) {
         var active = _c.state()["active"];
-        center(dc, 14, _tiny, COL_ACCENT, "PAUSED");
-        drawTitleText(dc, active["title"], 38, 194);
-        drawDivider(dc, 78, 72);
+        center(dc, 12, _tiny, COL_ACCENT, "PAUSED");
+        drawTitleText(dc, active["title"], 36, 194);
+        drawDivider(dc, 76, 72);
         if (same(active["pausedFrom"], "resting") && active["pausedRest"] > 0) {
-            center(dc, 90, _bodyBold, COL_WARN, "Rest paused at " + formatClock(active["pausedRest"]));
+            center(dc, 88, _bodyBold, COL_WARN, "Rest paused at " + formatClock(active["pausedRest"]));
         } else {
-            center(dc, 90, _bodyBold, COL_TEXT, "Workout saved on watch");
+            center(dc, 88, _bodyBold, COL_TEXT, "Workout saved on watch");
         }
-        center(dc, 120, _tiny, COL_TEXT2, "DONE " + _c.completedCount().toString() + "/" + _c.totalSetCount().toString() + " SETS");
-        center(dc, 154, _bodyBold, COL_ACCENT, "SELECT  RESUME");
+        center(dc, 117, _tiny, COL_TEXT2, "DONE " + _c.completedCount().toString() + "/" + _c.totalSetCount().toString() + " SETS");
+        center(dc, 148, _bodyBold, COL_ACCENT, "SELECT  RESUME");
         var note = _c.ui()["note"];
         if (note != null && note.length() > 0) {
-            center(dc, 182, _tiny, COL_WARN, fitWidth(dc, note, _tiny, 186));
+            drawNotice(dc, 176, note, noteColor());
         } else {
-            center(dc, 182, _tiny, COL_TEXT2, "BACK OPTIONS");
+            center(dc, 180, _tiny, COL_TEXT2, "BACK MENU");
         }
         center(dc, 204, _tiny, COL_TEXT2, "Sets stay on watch");
     }
@@ -678,13 +787,13 @@ class OHView extends WatchUi.View {
     function drawReview(dc) {
         var active = _c.state()["active"];
         if (active == null) { drawHome(dc); return; }
-        center(dc, 12, _tiny, COL_ACCENT, "REVIEW");
-        center(dc, 26, _bodyBold, COL_TEXT, fitWidth(dc, active["title"], _bodyBold, 204));
+        center(dc, 10, _tiny, COL_ACCENT, "REVIEW");
+        center(dc, 24, _bodyBold, COL_TEXT, fitWidth(dc, active["title"], _bodyBold, 204));
         var doneSets = _c.completedCount();
         var reps = _c.totalReps();
         var summary = doneSets.toString() + " " + pluralWord(doneSets, "SET", "SETS")
             + "   " + reps.toString() + " " + pluralWord(reps, "REP", "REPS");
-        center(dc, 52, _bodyBold, COL_TEXT, fitWidth(dc, summary, _bodyBold, 198));
+        center(dc, 50, _bodyBold, COL_TEXT, fitWidth(dc, summary, _bodyBold, 198));
         var open = _c.pendingCount();
         var skipped = _c.skippedCount();
         var status = "TIME " + formatClock(_c.sessionDurationSeconds());
@@ -698,8 +807,8 @@ class OHView extends WatchUi.View {
             status = status + "   ALL SETS";
             statusColor = COL_OK;
         }
-        center(dc, 80, _tiny, statusColor, fitWidth(dc, status, _tiny, 194));
-        drawDivider(dc, 98, 70);
+        center(dc, 77, _tiny, statusColor, fitWidth(dc, status, _tiny, 194));
+        drawDivider(dc, 95, 70);
         var log = active["log"];
         var lines = [];
         for (var i = 0; i < log.size(); i++) {
@@ -707,54 +816,65 @@ class OHView extends WatchUi.View {
             var done = 0;
             for (var j = 0; j < sets.size(); j++) { if (sets[j]["done"] == true) { done++; } }
             if (done > 0) {
-                lines.add(fitWidth(dc, log[i]["n"], _tiny, 132) + "   " + done.toString() + "/" + sets.size().toString());
+                lines.add({ "name" => log[i]["n"], "count" => done.toString() + "/" + sets.size().toString() });
             }
         }
         var shown = lines.size() > 3 ? 3 : lines.size();
-        for (var r = 0; r < shown; r++) { center(dc, 108 + r * 18, _tiny, COL_TEXT, lines[r]); }
-        if (lines.size() > 3) {
-            center(dc, 108 + shown * 18, _tiny, COL_TEXT2, "+" + (lines.size() - shown).toString() + " more exercises");
+        var rowW = 204;
+        for (var r = 0; r < shown; r++) {
+            drawPair(dc, 103 + r * 18, lines[r]["name"], lines[r]["count"], rowW, _tiny, COL_TEXT, COL_TEXT2);
         }
-        center(dc, 176, _bodyBold, COL_ACCENT, "SELECT  FINISH");
-        center(dc, 200, _tiny, COL_TEXT2, "BACK RESUME  MENU");
+        if (lines.size() > 3) {
+            center(dc, 103 + shown * 18, _tiny, COL_TEXT2, "+" + (lines.size() - shown).toString() + " more exercises");
+        }
+        center(dc, 169, _bodyBold, COL_ACCENT, "SELECT  FINISH");
         var note = _c.ui()["note"];
-        if (note != null && note.length() > 0) { center(dc, 220, _tiny, COL_WARN, fitWidth(dc, note, _tiny, 188)); }
+        if (note != null && note.length() > 0) {
+            drawNotice(dc, 194, note, noteColor());
+        } else {
+            var hint = open > 0 ? "BACK RESUME" : "BACK MENU";
+            center(dc, 190, _tiny, COL_TEXT2, hint);
+            center(dc, 207, _tiny, COL_TEXT2, "HOLD UP MENU");
+        }
     }
 
     function drawFinished(dc) {
         var active = _c.state()["active"];
-        center(dc, 12, _tiny, COL_ACCENT, "COMPLETE");
+        center(dc, 10, _tiny, COL_ACCENT, "COMPLETE");
         if (active["acked"] != true) {
-            center(dc, 30, _title, COL_WARN, "PENDING SYNC");
-            center(dc, 62, _tiny, COL_TEXT2, "Saved on watch - pending");
+            center(dc, 27, _title, COL_WARN, "PENDING SYNC");
+            center(dc, 59, _tiny, COL_TEXT2, "Saved on watch - pending");
         } else {
-            center(dc, 30, _title, COL_OK, "SYNCED");
-            center(dc, 62, _tiny, COL_TEXT2, "Saved to OpenHybrid History");
+            center(dc, 27, _title, COL_OK, "SYNCED");
+            center(dc, 59, _tiny, COL_TEXT2, "Saved to OpenHybrid History");
         }
-        drawDivider(dc, 80, 70);
+        drawDivider(dc, 77, 70);
         var actLine = "Garmin activity off";
+        var actWarn = false;
         if (active["activity"] != null && active["activity"]["requested"] == true) {
             if (active["activity"]["saved"] == true) { actLine = "Garmin activity saved"; }
-            else { actLine = "Garmin activity not saved"; }
+            else { actLine = "Garmin activity not saved"; actWarn = true; }
         }
-        center(dc, 88, _tiny, active["activity"] != null && active["activity"]["requested"] == true && active["activity"]["saved"] != true ? COL_WARN : COL_TEXT2, actLine);
+        center(dc, 86, _tiny, actWarn ? COL_WARN : COL_TEXT2, actLine);
         var dur = _c.sessionDurationSeconds();
-        center(dc, 108, _bodyBold, COL_TEXT, fitWidth(dc, _c.completedCount().toString() + "/" + _c.totalSetCount().toString() + " SETS   " + formatClock(dur), _bodyBold, 196));
+        center(dc, 106, _bodyBold, COL_TEXT, fitWidth(dc, _c.completedCount().toString() + "/" + _c.totalSetCount().toString() + " SETS   " + formatClock(dur), _bodyBold, 196));
         var hr = _c.hrSummary();
         if (hr != null) {
-            center(dc, 134, _tiny, COL_TEXT, "HR AVG " + hr["avg"].toString() + "  MAX " + hr["max"].toString());
+            center(dc, 132, _tiny, COL_TEXT, "HR AVG " + hr["avg"].toString() + "  MAX " + hr["max"].toString());
         } else {
-            center(dc, 134, _tiny, COL_TEXT2, "HR summary not recorded");
+            center(dc, 132, _tiny, COL_TEXT2, "HR summary not recorded");
         }
-        center(dc, 150, _tiny, COL_TEXT2, fitWidth(dc, active["title"] + "  -  " + _c.completedExerciseCount().toString() + " ex", _tiny, 190));
+        center(dc, 148, _tiny, COL_TEXT2, fitWidth(dc, active["title"] + "  -  " + _c.completedExerciseCount().toString() + " ex", _tiny, 190));
         if (active["acked"] != true) {
-            center(dc, 170, _bodyBold, COL_ACCENT, "SELECT  RETRY SYNC");
+            center(dc, 166, _bodyBold, COL_ACCENT, "SELECT  RETRY SYNC");
         } else {
-            center(dc, 170, _bodyBold, COL_ACCENT, "SELECT  HOME");
+            center(dc, 166, _bodyBold, COL_ACCENT, "SELECT  HOME");
         }
-        center(dc, 194, _tiny, COL_TEXT2, "MENU OPTIONS");
+        center(dc, 190, _tiny, COL_TEXT2, "HOLD UP MENU");
         var note = _c.ui()["note"];
-        if (note != null && note.length() > 0) { center(dc, 216, _tiny, COL_WARN, fitWidth(dc, note, _tiny, 188)); }
+        if (note != null && note.length() > 0) {
+            drawNotice(dc, 208, note, noteColor());
+        }
     }
 
     // ---- edit / RIR / set type / logged sets -------------------------------
@@ -774,38 +894,55 @@ class OHView extends WatchUi.View {
         return formatNum(ui["editDist"]) + " m";
     }
 
+    function editStepHint(field, unit) {
+        if (same(field, "w")) {
+            return "+/-" + formatWeight(_c.weightStep(), unit) + unit + "   HOLD FAST";
+        }
+        if (same(field, "r")) { return "+/-1 rep   HOLD FAST"; }
+        if (same(field, "sec")) { return "+/-5s   HOLD FAST"; }
+        return "+/-5m   HOLD FAST";
+    }
+
     function drawEdit(dc) {
         var ui = _c.ui();
         var active = _c.state()["active"];
         var ex = _c.currentExercise();
-        var label = "SET";
-        if (ex != null) {
-            var idx = _c.findSetIndex(ui["editEx"], ui["editId"]);
-            label = fitWidth(dc, ex["n"], _tiny, 142) + "   #" + (idx + 1).toString();
-        }
-        center(dc, 12, _tiny, COL_ACCENT, "EDIT SET");
-        center(dc, 30, _tiny, COL_TEXT2, label);
         var fields = ui["editFields"];
         var fieldIdx = ui["editField"];
         if (fieldIdx < 0 || fieldIdx >= fields.size()) { return; }
+        var header = "EDIT SET";
+        if (fields.size() > 1) { header = header + "   " + (fieldIdx + 1).toString() + "/" + fields.size().toString(); }
+        center(dc, 10, _tiny, COL_ACCENT, header);
+        var label = "SET";
+        var editExIdx = ui["editEx"];
+        var activeLog = active["log"];
+        if (editExIdx >= 0 && editExIdx < activeLog.size()) {
+            var idx = _c.findSetIndex(editExIdx, ui["editId"]);
+            label = fitWidth(dc, activeLog[editExIdx]["n"], _tiny, 138) + "   #" + (idx + 1).toString();
+        }
+        center(dc, 27, _tiny, COL_TEXT2, label);
         var field = fields[fieldIdx];
         var unit = active["unit"];
-        center(dc, 58, _tiny, COL_ACCENT, editFieldName(field));
-        drawHero(dc, 72, editFieldDisplay(field, unit), 208, COL_TEXT, _huge);
+        center(dc, 55, _tiny, COL_ACCENT, editFieldName(field));
+        drawHero(dc, 69, editFieldDisplay(field, unit), 208, COL_TEXT, _huge);
         var other = -1;
         for (var i = 0; i < fields.size(); i++) {
             if (i != fieldIdx) { other = i; }
         }
         if (other >= 0) {
-            center(dc, 140, _tiny, COL_TEXT2, fitWidth(dc, editFieldName(fields[other]) + "   " + editFieldDisplay(fields[other], unit), _tiny, 188));
+            center(dc, 135, _tiny, COL_TEXT2, fitWidth(dc, editFieldName(fields[other]) + "   " + editFieldDisplay(fields[other], unit), _tiny, 188));
         } else {
-            center(dc, 140, _tiny, COL_TEXT2, "UP/DN ADJUST  HOLD FAST");
+            drawDivider(dc, 138, 84);
         }
         var last = fieldIdx >= fields.size() - 1;
-        center(dc, 164, _bodyBold, COL_ACCENT, last ? "SELECT  SAVE SET" : "SELECT  NEXT FIELD");
-        center(dc, 190, _tiny, COL_TEXT2, fitWidth(dc, "UP/DN ADJUST   BACK", _tiny, 190));
+        center(dc, 158, _bodyBold, COL_ACCENT, last ? "SELECT  SAVE SET" : "SELECT  NEXT FIELD");
+        center(dc, 181, _tiny, COL_TEXT2, fitWidth(dc, editStepHint(field, unit), _tiny, 200));
         var note = ui["note"];
-        if (note != null && note.length() > 0) { center(dc, 214, _tiny, COL_WARN, fitWidth(dc, note, _tiny, 182)); }
+        if (note != null && note.length() > 0) {
+            drawNotice(dc, 200, note, noteColor());
+        } else {
+            center(dc, 203, _tiny, COL_TEXT2, "BACK CANCEL");
+        }
     }
 
     function rirLabel(index) {
@@ -836,25 +973,30 @@ class OHView extends WatchUi.View {
         var active = _c.state()["active"];
         var ex = active["log"][ui["rirTargetEx"]];
         var idx = _c.findSetIndex(ui["rirTargetEx"], ui["rirTargetId"]);
-        center(dc, 12, _tiny, COL_ACCENT, "RATE SET");
-        center(dc, 30, _tiny, COL_TEXT2, fitWidth(dc, ex["n"], _tiny, 140) + "   #" + (idx + 1).toString());
+        center(dc, 10, _tiny, COL_ACCENT, "RATE SET");
+        center(dc, 27, _tiny, COL_TEXT2, fitWidth(dc, ex["n"], _tiny, 136) + "   #" + (idx + 1).toString());
         var selected = ui["rirIndex"];
-        drawHero(dc, 48, rirLabel(selected), 196, COL_ACCENT, _big);
-        center(dc, 106, _tiny, COL_TEXT2, fitWidth(dc, rirDescription(selected), _tiny, 196));
-        // Compact 10-stop scale; selected stop is enlarged.
+        drawHero(dc, 46, rirLabel(selected), 196, COL_ACCENT, _big);
+        center(dc, 102, _tiny, COL_TEXT2, fitWidth(dc, rirDescription(selected), _tiny, 196));
         var spacing = 17;
         var left = 130 - (9 * spacing) / 2;
+        dc.setColor(COL_DIVIDER, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(left, 132, left + 9 * spacing, 132);
         for (var i = 0; i < 10; i++) {
             var x = left + i * spacing;
             var radius = i == selected ? 5 : 2;
-            dc.setColor(i == selected ? COL_ACCENT : (i < selected ? COL_TEXT2 : COL_DIVIDER), i == selected ? COL_ACCENT : (i < selected ? COL_TEXT2 : COL_DIVIDER));
-            dc.fillCircle(x, 134, radius);
+            var dotColor = i == selected ? COL_ACCENT : (i < selected ? COL_TEXT2 : COL_MUTED);
+            dc.setColor(dotColor, dotColor);
+            dc.fillCircle(x, 132, radius);
         }
         center(dc, 146, _tiny, COL_TEXT2, selected == 0 ? "Unrated is not RIR 0" : "0 = none left   4+ = plenty");
-        center(dc, 170, _bodyBold, COL_ACCENT, "SELECT  SAVE RATING");
-        center(dc, 196, _tiny, COL_TEXT2, fitWidth(dc, "UP/DN ADJUST  BACK", _tiny, 190));
-        var note = _c.ui()["note"];
-        if (note != null && note.length() > 0) { center(dc, 218, _tiny, COL_WARN, fitWidth(dc, note, _tiny, 188)); }
+        center(dc, 168, _bodyBold, COL_ACCENT, "SELECT  SAVE RATING");
+        var note = ui["note"];
+        if (note != null && note.length() > 0) {
+            drawNotice(dc, 193, note, noteColor());
+        } else {
+            center(dc, 196, _tiny, COL_TEXT2, "UP/DN ADJUST  BACK");
+        }
     }
 
     function drawSetType(dc) {
@@ -863,52 +1005,61 @@ class OHView extends WatchUi.View {
         var ex = _c.currentExercise();
         var idx = _c.currentSetIndex();
         var options = _c.setTypeOptions();
-        center(dc, 12, _tiny, COL_ACCENT, "SET TYPE");
-        center(dc, 30, _tiny, COL_TEXT2, ex == null ? "Current set" : fitWidth(dc, ex["n"], _tiny, 140) + "   #" + (idx + 1).toString());
+        center(dc, 10, _tiny, COL_ACCENT, "SET TYPE");
+        center(dc, 27, _tiny, COL_TEXT2, ex == null ? "Current set" : fitWidth(dc, ex["n"], _tiny, 134) + "   #" + (idx + 1).toString());
         var selected = ui["setTypeIndex"];
+        var rowW = selectionWidth(50, 26, 206);
         for (var i = 0; i < options.size(); i++) {
-            var y = 52 + i * 30;
-            if (i == selected) { drawSelection(dc, y, 26, 200); }
-            center(dc, y + 1, _bodyBold, i == selected ? COL_TEXT : COL_TEXT2, options[i]["label"]);
+            var y = 51 + i * 29;
+            if (i == selected) { drawSelection(dc, y - 1, 26, 206); }
+            center(dc, y, _bodyBold, i == selected ? COL_TEXT : COL_TEXT2, fitWidth(dc, options[i]["label"], _bodyBold, rowW - 16));
         }
-        if (selected >= 0 && selected < options.size()) {
-            center(dc, 176, _tiny, selected == 0 ? COL_TEXT2 : COL_WARN, fitWidth(dc, options[selected]["hint"], _tiny, 196));
+        var note = ui["note"];
+        if (note != null && note.length() > 0) {
+            drawNotice(dc, 170, note, noteColor());
+        } else if (selected >= 0 && selected < options.size()) {
+            center(dc, 173, _tiny, COL_TEXT2, fitWidth(dc, options[selected]["hint"], _tiny, 196));
         }
-        center(dc, 200, _tiny, COL_TEXT2, "SELECT APPLY   BACK");
+        center(dc, 197, _tiny, COL_TEXT2, "SELECT APPLY   BACK");
     }
 
-    function loggedLabel(dc, entry) {
+    function loggedLeft(entry) {
         var l = _c.log();
         var exIdx = entry["ex"];
         if (!(l instanceof Array) || exIdx < 0 || exIdx >= l.size()) { return ""; }
-        var ex = l[exIdx];
+        return "#" + entry["ordinal"].toString() + "  " + l[exIdx]["n"];
+    }
+
+    function loggedRight(entry, unit) {
+        var l = _c.log();
+        var exIdx = entry["ex"];
+        if (!(l instanceof Array) || exIdx < 0 || exIdx >= l.size()) { return ""; }
         var set = _c.findSet(exIdx, entry["id"]);
         if (set == null) { return ""; }
-        var mode = set["mode"] == null ? "reps" : set["mode"];
-        var value = "";
-        if (same(mode, "reps")) { value = set["r"].toString(); }
-        else if (same(mode, "time")) { value = formatClock(set["sec"]); }
-        else { value = formatNum(set["dist"]) + "m"; }
-        var exPart = fitWidth(dc, ex["n"], _body, 116);
-        return exPart + "  #" + entry["ordinal"].toString() + "  " + value;
+        return setSummary(set, unit);
     }
 
     function drawLogged(dc) {
         var ui = _c.ui();
         var entries = ui["logged"];
-        center(dc, 12, _tiny, COL_ACCENT, "LOGGED SETS");
-        center(dc, 30, _tiny, COL_TEXT2, "Select a set to edit");
         var selected = ui["loggedIndex"];
         var scroll = ui["loggedScroll"];
+        center(dc, 10, _tiny, COL_ACCENT, "LOGGED  " + (selected + 1).toString() + "/" + entries.size().toString());
+        center(dc, 27, _tiny, COL_TEXT2, "Select a set to edit");
+        var active = _c.state()["active"];
+        var unit = active == null ? "kg" : active["unit"];
+        var rowW = selectionWidth(51, 26, 208);
         for (var r = 0; r < 5; r++) {
             var idx = scroll + r;
             if (idx >= entries.size()) { break; }
             var y = 52 + r * 26;
-            if (idx == selected) { drawSelection(dc, y - 1, 24, 212); }
-            center(dc, y, _body, idx == selected ? COL_TEXT : COL_TEXT2, fitWidth(dc, loggedLabel(dc, entries[idx]), _body, 200));
+            if (idx == selected) { drawSelection(dc, y - 1, 25, 208); }
+            var leftColor = idx == selected ? COL_TEXT : COL_TEXT;
+            var rightColor = idx == selected ? COL_TEXT : COL_TEXT2;
+            drawPair(dc, y + 3, loggedLeft(entries[idx]), loggedRight(entries[idx], unit), rowW - 4, _tiny, leftColor, rightColor);
         }
-        center(dc, 190, _tiny, COL_TEXT2, "UP/DN MOVE  SELECT EDIT");
-        center(dc, 208, _tiny, COL_TEXT2, "BACK CLOSE");
+        center(dc, 189, _tiny, COL_TEXT2, "UP/DN MOVE   SELECT EDIT");
+        center(dc, 207, _tiny, COL_TEXT2, "BACK CLOSE");
     }
 
     // ---- picker / overview / discard ---------------------------------------
@@ -934,33 +1085,35 @@ class OHView extends WatchUi.View {
     function drawPicker(dc) {
         var ui = _c.ui();
         var items = _c.cache()["exercises"];
-        center(dc, 12, _tiny, COL_ACCENT, pickerTitle(ui["pickerFor"]));
-        center(dc, 30, _tiny, COL_TEXT2, "Cached exercises");
+        center(dc, 10, _tiny, COL_ACCENT, pickerTitle(ui["pickerFor"]));
         if (!(items instanceof Array) || items.size() == 0) {
-            center(dc, 90, _bodyBold, COL_TEXT, "No cached exercises");
-            center(dc, 120, _tiny, COL_TEXT2, "Sync with phone to refresh");
-            center(dc, 204, _tiny, COL_TEXT2, "BACK CLOSE");
+            center(dc, 29, _tiny, COL_TEXT2, "Cached exercises");
+            center(dc, 88, _bodyBold, COL_TEXT, "No cached exercises");
+            center(dc, 116, _tiny, COL_TEXT2, "Sync with phone to refresh");
+            center(dc, 194, _tiny, COL_TEXT2, "BACK CLOSE");
             return;
         }
         var selected = ui["pickerIndex"];
         var scroll = ui["pickerScroll"];
+        center(dc, 29, _tiny, COL_TEXT2, fitWidth(dc, "Cached exercises " + (selected + 1).toString() + "/" + items.size().toString(), _tiny, 166));
+        var rowW = selectionWidth(51, 26, 208);
         for (var r = 0; r < 4; r++) {
             var idx = scroll + r;
             if (idx >= items.size()) { break; }
-            var y = 54 + r * 30;
-            if (idx == selected) { drawSelection(dc, y - 2, 27, 210); }
-            center(dc, y, _body, idx == selected ? COL_TEXT : COL_TEXT2, fitWidth(dc, pickerItemLabel(items[idx]), _body, 194));
+            var y = 52 + r * 30;
+            if (idx == selected) { drawSelection(dc, y - 1, 26, 208); }
+            center(dc, y, _body, idx == selected ? COL_TEXT : COL_TEXT2, fitWidth(dc, pickerItemLabel(items[idx]), _body, rowW - 10));
         }
         var note = ui["note"];
         if (note != null && note.length() > 0) {
-            center(dc, 186, _tiny, COL_WARN, fitWidth(dc, note, _tiny, 190));
+            drawNotice(dc, 178, note, noteColor());
         } else {
-            center(dc, 186, _tiny, COL_TEXT2, "UP/DN MOVE  SELECT PICK");
+            center(dc, 181, _tiny, COL_TEXT2, "UP/DN MOVE   SELECT PICK");
         }
-        center(dc, 206, _tiny, COL_TEXT2, "BACK CANCEL");
+        center(dc, 202, _tiny, COL_TEXT2, "BACK CANCEL");
     }
 
-    function overviewLabel(dc, ex) {
+    function overviewState(ex) {
         var sets = ex["sets"];
         var done = 0;
         var pending = 0;
@@ -970,46 +1123,53 @@ class OHView extends WatchUi.View {
             else if (sets[i]["skipped"] == true) { skipped++; }
             else { pending++; }
         }
-        var stateText = done.toString() + "/" + sets.size().toString();
-        if (pending == 0 && skipped == 0) { stateText = "DONE"; }
-        else if (pending == 0 && skipped > 0) { stateText = "SKIP"; }
-        return fitWidth(dc, ex["n"], _body, 146) + "   " + stateText;
+        if (pending == 0 && skipped == 0) { return "DONE"; }
+        if (pending == 0 && skipped > 0) { return "SKIP"; }
+        return done.toString() + "/" + sets.size().toString();
     }
 
     function drawOverview(dc) {
         var ui = _c.ui();
         var l = _c.log();
-        center(dc, 12, _tiny, COL_ACCENT, "EXERCISES");
-        center(dc, 30, _tiny, COL_TEXT2, "Jump to a pending set");
         if (!(l instanceof Array)) { return; }
         var selected = ui["overviewIndex"];
         var scroll = ui["overviewScroll"];
+        center(dc, 10, _tiny, COL_ACCENT, "EXERCISES");
+        center(dc, 29, _tiny, COL_TEXT2, fitWidth(dc, "Jump to pending  " + (selected + 1).toString() + "/" + l.size().toString(), _tiny, 168));
+        var rowW = selectionWidth(51, 26, 208);
         for (var r = 0; r < 4; r++) {
             var idx = scroll + r;
             if (idx >= l.size()) { break; }
-            var y = 54 + r * 30;
-            if (idx == selected) { drawSelection(dc, y - 2, 27, 220); }
-            center(dc, y, _body, idx == selected ? COL_TEXT : COL_TEXT2, overviewLabel(dc, l[idx]));
+            var y = 52 + r * 30;
+            if (idx == selected) { drawSelection(dc, y - 1, 26, 208); }
+            var leftColor = idx == selected ? COL_TEXT : COL_TEXT;
+            var rightColor = idx == selected ? COL_TEXT : COL_TEXT2;
+            drawPair(dc, y, l[idx]["n"], overviewState(l[idx]), rowW - 12, _body, leftColor, rightColor);
         }
         var note = ui["note"];
         if (note != null && note.length() > 0) {
-            center(dc, 186, _tiny, COL_WARN, fitWidth(dc, note, _tiny, 188));
+            drawNotice(dc, 178, note, noteColor());
         } else {
-            center(dc, 186, _tiny, COL_TEXT2, "UP/DN MOVE  SELECT JUMP");
+            center(dc, 181, _tiny, COL_TEXT2, "UP/DN MOVE   SELECT JUMP");
         }
-        center(dc, 206, _tiny, COL_TEXT2, "BACK CLOSE");
+        center(dc, 202, _tiny, COL_TEXT2, "BACK CLOSE");
     }
 
     function drawConfirmDiscard(dc) {
-        center(dc, 14, _tiny, COL_DANGER, "DISCARD");
-        center(dc, 42, _title, COL_TEXT, "Discard workout?");
-        drawDivider(dc, 82, 70);
-        center(dc, 96, _tiny, COL_TEXT2, "All logged sets on this watch");
-        center(dc, 114, _tiny, COL_TEXT2, "will be removed and NOT saved");
-        center(dc, 132, _tiny, COL_TEXT2, "to OpenHybrid or Garmin.");
-        center(dc, 166, _bodyBold, COL_DANGER, "SELECT  DISCARD");
-        center(dc, 194, _bodyBold, COL_ACCENT, "BACK  KEEP");
-        center(dc, 220, _tiny, COL_TEXT2, "Cannot undo");
+        center(dc, 12, _tiny, COL_DANGER, "DISCARD");
+        center(dc, 39, _title, COL_TEXT, "Discard workout?");
+        drawDivider(dc, 79, 70);
+        center(dc, 91, _tiny, COL_TEXT2, "All logged sets on this watch");
+        center(dc, 109, _tiny, COL_TEXT2, "will be removed and NOT saved");
+        center(dc, 127, _tiny, COL_TEXT2, "to OpenHybrid or Garmin.");
+        center(dc, 158, _bodyBold, COL_DANGER, "SELECT  DISCARD");
+        center(dc, 184, _bodyBold, COL_ACCENT, "BACK  KEEP");
+        var note = _c.ui()["note"];
+        if (note != null && note.length() > 0) {
+            drawNotice(dc, 208, note, noteColor());
+        } else {
+            center(dc, 212, _tiny, COL_TEXT2, "Cannot undo");
+        }
     }
 
     // ---- menu / settings ----------------------------------------------------
@@ -1019,41 +1179,43 @@ class OHView extends WatchUi.View {
         var items = _c.menuItems();
         var selected = ui["menuIndex"];
         var scroll = ui["menuScroll"];
-        center(dc, 12, _tiny, COL_ACCENT, "OPTIONS  " + (selected + 1).toString() + "/" + items.size().toString());
+        center(dc, 10, _tiny, COL_ACCENT, "MENU  " + (selected + 1).toString() + "/" + items.size().toString());
+        var rowW = selectionWidth(39, 26, 210);
         for (var r = 0; r < 5; r++) {
             var idx = scroll + r;
             if (idx >= items.size()) { break; }
             var y = 40 + r * 26;
-            if (idx == selected) { drawSelection(dc, y - 1, 24, 210); }
-            center(dc, y, _body, idx == selected ? COL_TEXT : COL_TEXT2, fitWidth(dc, items[idx]["label"], _body, 194));
+            if (idx == selected) { drawSelection(dc, y - 1, 26, 210); }
+            center(dc, y, _body, idx == selected ? COL_TEXT : COL_TEXT2, fitWidth(dc, items[idx]["label"], _body, rowW - 10));
         }
-        center(dc, 188, _tiny, COL_TEXT2, "UP/DN MOVE  SELECT");
-        center(dc, 206, _tiny, COL_TEXT2, "BACK CLOSE");
+        center(dc, 188, _tiny, COL_TEXT2, "UP/DN MOVE   SELECT");
+        center(dc, 205, _tiny, COL_TEXT2, "BACK CLOSE");
     }
 
     function drawSettings(dc) {
         var ui = _c.ui();
         var items = _c.settingsItems();
-        center(dc, 12, _tiny, COL_ACCENT, "SETTINGS");
-        center(dc, 30, _tiny, COL_TEXT2, "Synced from phone");
         var selected = ui["settingsIndex"];
+        center(dc, 10, _tiny, COL_ACCENT, "SETTINGS  " + (selected + 1).toString() + "/" + items.size().toString());
+        center(dc, 27, _tiny, COL_TEXT2, "Synced from phone");
         var scroll = 0;
         if (selected >= 5) { scroll = selected - 4; }
+        var rowW = selectionWidth(52, 26, 212);
         for (var r = 0; r < 5; r++) {
             var idx = scroll + r;
             if (idx >= items.size()) { break; }
             var y = 54 + r * 27;
-            if (idx == selected) { drawSelection(dc, y - 1, 24, 216); }
-            var color = idx == selected ? COL_TEXT : COL_TEXT2;
-            var line = items[idx]["label"] + "   " + items[idx]["value"];
-            center(dc, y, _body, color, fitWidth(dc, line, _body, 194));
+            if (idx == selected) { drawSelection(dc, y - 1, 26, 212); }
+            var leftColor = idx == selected ? COL_TEXT : COL_TEXT;
+            var rightColor = idx == selected ? COL_TEXT : COL_TEXT2;
+            drawPair(dc, y, items[idx]["label"], items[idx]["value"], rowW - 12, _body, leftColor, rightColor);
         }
         var note = ui["note"];
         if (note != null && note.length() > 0) {
-            center(dc, 190, _tiny, COL_WARN, fitWidth(dc, note, _tiny, 190));
+            drawNotice(dc, 184, note, noteColor());
         } else {
-            center(dc, 190, _tiny, COL_TEXT2, "SELECT SYNC / INFO");
+            center(dc, 188, _tiny, COL_TEXT2, "SELECT SYNC / INFO");
         }
-        center(dc, 210, _tiny, COL_TEXT2, "BACK CLOSE");
+        center(dc, 207, _tiny, COL_TEXT2, "BACK CLOSE");
     }
 }

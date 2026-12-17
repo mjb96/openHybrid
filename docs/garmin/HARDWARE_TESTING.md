@@ -14,9 +14,9 @@ agent or commit them to the repository.
 
 The hardware test package is produced locally from the reviewed commit:
 
-- `OpenHybrid-0.0.0-main.1555-hardwaretest-debug.apk` — Android hardware-test
+- `OpenHybrid-0.0.0-main.1556-hardwaretest-debug.apk` — Android hardware-test
   debug build (`assembleDebug` with `OPENHYBRID_HARDWARE_TEST=1`,
-  `VERSION_CODE=1555`, `VERSION_NAME=0.0.0-main.1555-hardwaretest`) with the
+  `VERSION_CODE=1556`, `VERSION_NAME=0.0.0-main.1556-hardwaretest`) with the
   bundled production web assets (public version 0.15.0), `HybridGarminBridge`,
   and official Garmin Connect IQ Companion App SDK 2.4.0. It uses the separate
   application id **`com.mjb96.openhybrid.hardwaretest`** (`.hardwaretest`
@@ -24,9 +24,11 @@ The hardware test package is produced locally from the reviewed commit:
   shares or clears the production app's local data. Debug-signed for
   sideloading only; not a production release and not recorded as a distributed
   APK in `docs/RELEASES.md`.
-- `OpenHybrid-0.15.0-fr255m.prg` — Connect IQ watch app built for `fr255m`
-  with `monkey.jungle` and a developer key. Local sideload/test build only;
-  not uploaded to the Connect IQ Store.
+- `OpenHybrid-0.15.0-fr255m.prg` — refined Connect IQ watch app built for
+  `fr255m` with `monkey.jungle` and a developer key. This is the build with the
+  button-model and round-display visual refinement (see SHA256SUMS and
+  [`BUTTON_MODEL.md`](BUTTON_MODEL.md)). Local sideload/test build only; not
+  uploaded to the Connect IQ Store.
 - `SHA256SUMS.txt` — checksums of the two artifacts.
 - A copy of this procedure and `NOTICE.md`.
 
@@ -59,7 +61,7 @@ signing key).
 4. **Install the Android hardware-test app safely (protects existing data):**
    ```sh
    # Optional extra safety: export a backup from your production OpenHybrid app first.
-   adb install -r OpenHybrid-0.0.0-main.1555-hardwaretest-debug.apk
+   adb install -r OpenHybrid-0.0.0-main.1556-hardwaretest-debug.apk
    ```
    This installs/updates `com.mjb96.openhybrid.hardwaretest` beside production
    `com.mjb96.openhybrid`. **Never** run `adb uninstall com.mjb96.openhybrid`,
@@ -86,17 +88,22 @@ signing key).
 
 ## Physical button map (Forerunner 255 Music)
 
-| Control | Active logging | Rest | Menu/edit |
-|---|---|---|---|
-| **UP / DOWN** | Adjust current weight (UP increases, DOWN decreases; hold repeats) | ±15 s rest adjustment | Move selection / adjust edit value (hold repeats) |
-| **SELECT (green/right-middle)** | Log current set (one press) | Skip rest | Confirm / choose / next edit field / save |
-| **BACK (bottom-right)** | Open set options (edit, RIR, overview, set type, add/skip/undo/restore, substitute, pause, review, discard) | Open options / rate last set / undo last set | Cancel/back/close; in discard confirmation BACK keeps the workout |
-| **Hold UP** | Open options menu (fast-hold scrolling) | Open options menu | Fast-hold scrolling in long option lists |
-| **START** | App button; open app from watch app list | — | — |
+Full research, rationale and state-by-state matrix: [`BUTTON_MODEL.md`](BUTTON_MODEL.md).
 
-Exact button labels are printed on the FR255M. If a hold-repeat or BACK action
-behaves differently on hardware, record the step and screenshot rather than
-working around it silently.
+| Control | Primary screens (Welcome/Home/Ready/Active/Rest/Paused/Review/Finished) | Edit / list overlays (Edit, RIR, Set Type, Menu, Logged, Picker, Overview, Settings) |
+|---|---|---|
+| **UP (middle-left)** | Short: move/increase/page previous (Active weight +step; Rest +15 s; Ready previous page). **Hold (~0.5 s): open Menu without changing the value/selection first.** | Short: move up / increase value. **Hold: repeat up**, accelerating ×2/×4 in numeric Edit fields (no nested menu). |
+| **DOWN (bottom-left)** | Short: move/decrease/page next (Active weight −step; Rest −15 s). Short DOWN moves list selection and repeats while held on Home/Ready. | Short: move down / decrease value. **Hold: repeat down**, accelerating ×2/×4 in numeric Edit. |
+| **SELECT / START · STOP (top-right)** | Confirm/primary action: start plan, log set (one press), skip rest, resume, finish from Review, retry sync, home/new workout; start watch app from app list. | Confirm/choose; in Edit: next field, save on last field; in dialogs: explicit discard. |
+| **BACK / LAP (bottom-right)** | Close overlay/cancel; on Active/Rest/Paused/Finished-pending opens Menu; on Review with pending sets resumes logging; on Ready returns to plans; on synced Finished returns Home. Never logs a set or discards by itself. In root Home/Welcome exits to watch face (state saved). | Close/cancel: Edit/RIR/Set Type/Picker/Overview cancel; Menu/Logged/Settings close; Discard confirmation BACK = Keep workout. |
+| **LIGHT (top-left)** | **Never intercepted by the app** — press toggles backlight, hold opens system controls menu. | Same (system-owned). |
+
+Long-press timing notes: hold-UP Menu opens after ~520 ms and the app debounces
+the menu toggle by 450 ms; edit hold-repeat begins after ~460 ms (120 ms ticks,
+×2 after 5 repeats, ×4 after 8). On Rest/Active a held DOWN is a single step so
+rest time/load cannot run away. Exact button labels are printed on the FR255M;
+if a hold/repeat/BACK action behaves differently on hardware, record the step,
+measured timing and screenshot rather than working around it silently.
 
 ## Scenario A — Fresh link, cached plan selection, fully offline start
 
@@ -110,7 +117,11 @@ working around it silently.
    `LINKED`) on the OH Strength home screen.
 3. Open OH Strength on the watch. Use UP/DOWN to select a cached plan and
    SELECT to open Ready. Confirm title, exercise count, set count, estimated
-   time and exercise names; for a stale plan confirm the clear stale warning.
+   time and exercise names; for a plan with more than three exercises confirm
+   `READY n/pages` pages with UP/DOWN; for a stale plan confirm the clear
+   stale warning. On Home/Ready hold UP (~0.5 s) and confirm Menu opens without
+   moving the plan selection/page first. Tap LIGHT and hold LIGHT to confirm
+   backlight/controls still work (the app must not intercept LIGHT).
 4. Start the workout (SELECT on Ready). Confirm the active screen appears with
    exercise 1, set 1 target, last performance if available, and `HR --` until a
    fresh sensor reading exists (never a fake value).
@@ -148,14 +159,27 @@ activity/HR on real hardware.
      including **RIR 0** on one set and leave another **Unrated**; confirm they
      display as different values/states.
 3. During rest press SELECT to skip rest, then test:
-   - UP/DOWN weight adjustment and options → Edit weight / Edit reps (or
-     duration/distance for a time/distance exercise) with cancel via BACK and
-     save via SELECT;
+   - hold UP on Active: confirm Menu opens and the current weight is unchanged;
+     short UP/DOWN changes weight by one step (2.5 kg / 5 lb); hold DOWN on
+     Active is one step only;
+   - options → Edit weight / Edit reps (or duration/distance for a
+     time/distance exercise): in Edit hold UP/DOWN and confirm acceleration,
+     BACK cancels leaving the saved set unchanged, SELECT on the last field
+     saves;
+   - log a set → rest: hold UP and confirm Menu opens without changing the
+     rest deadline; short UP/DOWN adjusts rest by ±15 s; phone timer set to
+     ≤10 s shows amber ring/time warning;
    - options → Exercise overview → jump to another exercise; NEXT/PREVIOUS
      exercise via menu;
-   - options → Cycle set type (warm-up/drop/failure/AMRAP) on a set; add a set;
-     skip a set; add an exercise from cached exercises; substitute an exercise;
-   - options → Last set failure toggle on a max-effort set;
+   - options → Set type (Normal/Warm-up/Drop set/Failure) on a set; add a set;
+     skip a set/exercise (confirm `Set skipped` / `Exercise skipped` notice);
+     restore skipped set (confirm green notice); add an exercise from cached
+     exercises; substitute an exercise;
+   - options → Mark set failure toggle on the last logged max-effort set;
+   - options → Correct logged set: confirm list focuses the last logged set
+     with set number, exercise, weight × reps; UP/DOWN moves; SELECT opens
+     Edit with the correct exercise/set header; BACK cancels without changing
+     the saved value;
    - bodyweight exercise shows no invented weight; a per-side/each basis label
      appears where applicable.
 4. For the final exercise, finish through **Finish & review → SELECT Finish &
@@ -168,7 +192,9 @@ activity/HR on real hardware.
   OpenHybrid History/recap with correct exercise names and values (kg/lb as per
   settings).
 - Rest timing is accurate after screen off/wake; adjust/extend/skip behave as
-  labelled; no second phone timer runs.
+  labelled; no second phone timer runs; amber ≤10 s warning is legible.
+- Hold-UP Menu never changes weight/rest/selection; edit hold-repeat works;
+  BACK on Edit/Discard keeps saved work; correction list focuses last set.
 - Garmin Connect shows one Strength Training activity matching the session
   duration/laps when recording is on (exact Garmin Connect summary layout may
   vary); with recording off, no OpenHybrid-created activity appears. Watch
@@ -318,13 +344,18 @@ resolution; History after resolution showing both; watch SYNCED.
    during a watch rest test **−15s / +15s / Skip rest**; confirm the watch timer
    changes accordingly, the live card shows the current exercise name, and the
    phone never runs an independent countdown.
-7. **Cache/reinstall reconciliation (recommended, protects real data):** start a
+7. **Plan preview and button slice:** choose a cached plan with more than three
+   exercises and confirm READY pages (`UP/DN PAGE`), then verify hold-UP Menu
+   on Home/Ready; on Review with pending sets confirm BACK resumes logging;
+   on Discard confirm BACK keeps the workout; verify LIGHT still controls
+   backlight/system controls.
+8. **Cache/reinstall reconciliation (recommended, protects real data):** start a
    cached watch workout and log one set. On the phone, force-stop or clear
    **only** the hardware-test package (`adb shell pm clear
    com.mjb96.openhybrid.hardwaretest` — never `com.mjb96.openhybrid`), reopen
    the test app and reconnect/sync. The phone must bump cache/config revisions
    and resend plans without altering the active watch workout or its timer.
-8. **Undo/restore and completion recovery:** after logging a set, open options
+9. **Undo/restore and completion recovery:** after logging a set, open options
    and confirm **Undo last set** removes that set and returns to the active
    screen; skip a set and confirm **Restore skipped set** restores it. Confirm
    the watch never shows `SYNCED` before the phone's persisted ack; if the
@@ -343,7 +374,9 @@ resolution; History after resolution showing both; watch SYNCED.
 - Clearing/reinstalling only the hardware-test Android app resends cache/config
   safely without disturbing an active watch workout; production OpenHybrid data
   is untouched.
-- Undo/restore works; sync status is truthful through phone kill/retry.
+- Undo/restore works; sync status is truthful through phone kill/retry;
+  READY paging, hold-UP Menu, Review BACK resume, Discard BACK keep and LIGHT
+  behavior match [`BUTTON_MODEL.md`](BUTTON_MODEL.md).
 
 **Evidence to capture:** unplanned picker/active/completion screens; History
 entry; Watches preferences; watch HR on/off; discard confirm/cancel/discard;
@@ -370,6 +403,9 @@ Garmin Connect activity list; phone live rest controls and watch timer.
 - Do not reset Android `versionCode` or create release tags from this local
   package. Report any failure with exact timestamp, scenario step, watch
   screen/log, phone Settings screenshot and whether Garmin Connect was running.
+- Button timing is approximate in the simulator; record real hold-to-menu and
+  edit hold-repeat latency/feel on hardware. Report any menu opening after a
+  value changed, or any LIGHT interception, immediately.
 - Existing OpenHybrid data protection: keep production `com.mjb96.openhybrid`
   installed; only install/clear/update `com.mjb96.openhybrid.hardwaretest`.
   Before replacing the watch `.prg`, sync/ack any pending watch workout. Never

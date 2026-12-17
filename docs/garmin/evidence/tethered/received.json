@@ -16,12 +16,12 @@
     "proto": 2,
     "cacheRev": 0,
     "app": "1.0.0",
-    "ts": 1797498778,
+    "ts": 1797506412,
     "cacheKey": "",
     "configKey": ""
   },
   {
-    "startedAt": 1797498781,
+    "startedAt": 1797506414,
     "phase": "active",
     "t": "progress",
     "v": 2,
@@ -42,12 +42,12 @@
       "set": 1
     },
     "pid": "program:act_synthetic_hybrid:5:thu",
-    "ts": 1797498781,
+    "ts": 1797506414,
     "title": "Push + Easy Run",
     "ex": []
   },
   {
-    "startedAt": 1797498781,
+    "startedAt": 1797506414,
     "phase": "active",
     "t": "progress",
     "v": 2,
@@ -68,13 +68,13 @@
       "set": 1
     },
     "pid": "program:act_synthetic_hybrid:5:thu",
-    "ts": 1797498781,
+    "ts": 1797506415,
     "title": "Push + Easy Run",
     "ex": [],
     "hr": 80
   },
   {
-    "startedAt": 1797498781,
+    "startedAt": 1797506414,
     "phase": "resting",
     "t": "progress",
     "v": 2,
@@ -95,7 +95,7 @@
       "set": 2
     },
     "pid": "program:act_synthetic_hybrid:5:thu",
-    "ts": 1797498782,
+    "ts": 1797506416,
     "title": "Push + Easy Run",
     "ex": [
       {
@@ -114,7 +114,7 @@
     "hr": 80
   },
   {
-    "startedAt": 1797498781,
+    "startedAt": 1797506414,
     "phase": "active",
     "t": "progress",
     "v": 2,
@@ -135,7 +135,7 @@
       "set": 2
     },
     "pid": "program:act_synthetic_hybrid:5:thu",
-    "ts": 1797498783,
+    "ts": 1797506417,
     "title": "Push + Easy Run",
     "ex": [
       {
@@ -154,7 +154,7 @@
     "hr": 80
   },
   {
-    "startedAt": 1797498781,
+    "startedAt": 1797506414,
     "phase": "active",
     "t": "progress",
     "v": 2,
@@ -175,7 +175,7 @@
       "set": 1
     },
     "pid": "program:act_synthetic_hybrid:5:thu",
-    "ts": 1797498784,
+    "ts": 1797506418,
     "title": "Push + Easy Run",
     "ex": [
       {
@@ -194,7 +194,7 @@
     "hr": 80
   },
   {
-    "startedAt": 1797498781,
+    "startedAt": 1797506414,
     "phase": "active",
     "t": "progress",
     "v": 2,
@@ -215,7 +215,7 @@
       "set": 1
     },
     "pid": "program:act_synthetic_hybrid:5:thu",
-    "ts": 1797498785,
+    "ts": 1797506419,
     "title": "Push + Easy Run",
     "ex": [
       {
@@ -234,7 +234,7 @@
     "hr": 80
   },
   {
-    "startedAt": 1797498781,
+    "startedAt": 1797506414,
     "phase": "resting",
     "t": "progress",
     "v": 2,
@@ -255,7 +255,7 @@
       "set": 2
     },
     "pid": "program:act_synthetic_hybrid:5:thu",
-    "ts": 1797498786,
+    "ts": 1797506420,
     "title": "Push + Easy Run",
     "ex": [
       {
@@ -286,7 +286,7 @@
     "hr": 80
   },
   {
-    "startedAt": 1797498781,
+    "startedAt": 1797506414,
     "phase": "active",
     "t": "progress",
     "v": 2,
@@ -307,7 +307,7 @@
       "set": 2
     },
     "pid": "program:act_synthetic_hybrid:5:thu",
-    "ts": 1797498787,
+    "ts": 1797506421,
     "title": "Push + Easy Run",
     "ex": [
       {
@@ -338,7 +338,7 @@
     "hr": 80
   },
   {
-    "startedAt": 1797498781,
+    "startedAt": 1797506414,
     "phase": "review",
     "t": "progress",
     "v": 2,
@@ -359,7 +359,7 @@
       "set": 2
     },
     "pid": "program:act_synthetic_hybrid:5:thu",
-    "ts": 1797498788,
+    "ts": 1797506422,
     "title": "Push + Easy Run",
     "ex": [
       {
@@ -399,8 +399,8 @@
         "avg": 80,
         "max": 80
       },
-      "endedAt": 1797498789,
-      "startedAt": 1797498781,
+      "endedAt": 1797506423,
+      "startedAt": 1797506414,
       "skipped": 0,
       "kind": "today",
       "act": {
@@ -416,7 +416,7 @@
     "cid": "gw_tether_01:8",
     "n": 1,
     "pid": "program:act_synthetic_hybrid:5:thu",
-    "ts": 1797498789,
+    "ts": 1797506423,
     "ex": [
       {
         "k": "Incline Dumbbell Press",

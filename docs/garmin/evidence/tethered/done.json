@@ -4,7 +4,7 @@
   "wid": "gw_tether_01",
   "pid": "program:act_synthetic_hybrid:5:thu",
   "rev": 8,
-  "ts": 1797498789,
+  "ts": 1797506423,
   "unit": "kg",
   "ph": "9bd4bc18",
   "title": "Push + Easy Run",
@@ -12,8 +12,8 @@
     "avg": 80,
     "max": 80
   },
-  "endedAt": 1797498789,
-  "startedAt": 1797498781,
+  "endedAt": 1797506423,
+  "startedAt": 1797506414,
   "skipped": 0,
   "kind": "today",
   "act": {

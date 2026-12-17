@@ -8,24 +8,26 @@ current `main` architecture, hardened for crash/storage/reinstall/revision
 failure modes and refined for the 260 × 260 round MIP display and physical
 buttons.
 
-> **Status (17 December 2026):** implemented, Node-tested, installed-test-compiled
-> and verified in the Connect IQ simulator, the real-browser Settings check, and
-> the Android JVM/APK build. **Physical Pixel 8 Pro + Forerunner 255 Music
+> **Status (17 December 2026):** hardened, button-model refined and
+> simulator-verified on the 260 × 260 round MIP display; Node-tested,
+> installed-test-compiled and verified in the real-browser Settings check and
+> Android JVM/APK build. **Physical Pixel 8 Pro + Forerunner 255 Music
 > validation is still a hardware gate** — see
-> [`HARDWARE_TESTING.md`](HARDWARE_TESTING.md). No production release, tag,
-> merge or Connect IQ Store submission has been made or authorised.
+> [`HARDWARE_TESTING.md`](HARDWARE_TESTING.md) and
+> [`BUTTON_MODEL.md`](BUTTON_MODEL.md). No production release, tag, merge or
+> Connect IQ Store submission has been made or authorised.
 
 ## What is delivered
 
 | Area | Implementation |
 |---|---|
-| Watch app | `garmin/connectiq/` — `fr255m` target, Communications + Fit permissions, redesigned Studio watch UI (260×260, 5 physical buttons), persisted active workout, offline cache, rest timer, optional ActivityRecording and heart rate. |
+| Watch app | `garmin/connectiq/` — `fr255m` target, Communications + Fit permissions, refined Studio watch UI (260×260, 5 physical buttons, chord-safe rounded selection, bright rest ring, semantic notice pills, aligned pair rows, ready paging), full button model, persisted active workout, offline cache, rest timer, optional ActivityRecording and heart rate. |
 | Protocol | `js/garmin/protocol.js` + `garmin/connectiq/source/Protocol.mc` — protocol v2 with hello/config/cache/start/timer/progress/doneChunk/ack, chunked plans, bounded chunks for completed workouts, stable plan/added set IDs, plan content hashes and cache/config identity keys. |
 | Phone sync | `js/garmin/sync.js` — durable `appState.garmin` outbox/receipts/conflicts, persistence-gated ack/rollback, durable partial-completion staging, cache/config reconciliation across reinstall/replacement/divergence, plan-snapshot attribution, exactly-once History import, separate conflict resolution. |
 | Android transport | `android/.../GarminBridge.kt` + `GarminSafe.kt` — official Garmin Connect IQ Companion App SDK 2.4.0 behind a fixed-method, trusted-origin `HybridGarminBridge`; no new Bluetooth permission, backend, account or foreground service. |
 | Settings | Existing Settings → Notifications & integrations → **Watches** page (`js/garmin/settings-ui.js`): connection state, device selection, cached plans, Start on watch, live rest controls with current exercise, conflicts, preferences, FIT import kept beside it. |
-| Evidence | `docs/garmin/evidence/` — 41 watch-state simulator captures plus before/after gallery and long-content stress captures, real-browser Settings captures, four-source failure-injection/regression tests, and the tethered phone chunked round-trip with exactly-once import proof. |
-| Product/research docs | [`REQUIREMENTS.md`](REQUIREMENTS.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`RESEARCH_MATRIX.md`](RESEARCH_MATRIX.md), [`SCORECARD.md`](SCORECARD.md), [`HARDWARE_TESTING.md`](HARDWARE_TESTING.md). |
+| Evidence | `docs/garmin/evidence/` — 44 watch-state simulator captures, 11 long-content/superset/paging stress captures, 16 physical-button journey captures + delegate log, before/after galleries (`ux-before/` and `ux-before-refinement/`), real-browser Settings captures, failure-injection/regression/button-model tests, and the tethered phone chunked round-trip with exactly-once import proof. |
+| Product/research docs | [`REQUIREMENTS.md`](REQUIREMENTS.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`BUTTON_MODEL.md`](BUTTON_MODEL.md), [`RESEARCH_MATRIX.md`](RESEARCH_MATRIX.md), [`SCORECARD.md`](SCORECARD.md), [`HARDWARE_TESTING.md`](HARDWARE_TESTING.md). |
 
 ## Hardening delivered on this slice
 
@@ -78,6 +80,46 @@ buttons.
   and current exercise name in the live rest card; the page remains Studio/Light
   accessible at 320/390 and 200% text.
 
+## Button model and premium watch refinement
+
+The follow-up pass audited every screen against the Forerunner 255 manual and
+Connect IQ behavior docs; the full matrix lives in
+[`BUTTON_MODEL.md`](BUTTON_MODEL.md).
+
+- **Five buttons:** LIGHT is never intercepted (backlight/controls stay
+  system-owned). SELECT is the primary confirm/log/finish action. BACK closes
+  overlays, opens Menu on workout screens, resumes logging from Review when
+  sets are pending, and never logs or discards by itself. On primary screens
+  hold-UP opens Menu after 520 ms without changing weight, rest or selection
+  first (450 ms toggle debounce); UP/DOWN short presses navigate/increment
+  and DOWN repeats scrolling on Home/Ready. In edit/list overlays UP/DOWN
+  repeat, with ×2/×4 acceleration only in edit fields; BACK cancels edits
+  without touching the saved set.
+- **Ready overview paging:** READY shows 3 exercises per page with aligned
+  name/set rows and `READY n/pages`; UP/DOWN pages through up to ten cached
+  exercises before starting.
+- **Chord-safe round layout:** selection bars use a computed chord width and
+  rounded corners so they no longer clip at the top of the 260 × 260 display.
+  Settings/overview/logged/review/ready rows align label↔value and
+  exercise↔count; logged-set correction focuses the last logged set and
+  displays weight × reps.
+- **Rest ring & notice semantics:** the rest ring is bright accent (amber
+  ≤10 s) with header/time/footer safely inside the ring; LAST/NEXT rows are
+  explicit. Warning (storage/sync/validation), success (undo/restore/kept) and
+  info (skip/sync) notices use distinct amber/green/mint pills; long notes
+  were shortened so they never truncate.
+- **Menu and correction fixes:** common actions moved to the top of Active/Rest
+  menus; Rest/Review offer Correct logged set (focused last set); Review's
+  “Back to workout” now resumes logging and BACK resumes when pending; failure
+  toggle targets the last logged set; Edit header shows the edited exercise;
+  skipped-set/skip-exercise states show feedback.
+- **Accurate interaction evidence:** `ButtonDemoApp` drives real constructed
+  `WatchUi.KeyEvent` press/release/hold events through `OHDelegate` in the
+  simulator; `button-log.txt` records hold-UP preserving selection/weight/rest,
+  edit hold acceleration, logged focus/navigation, cancel preserving saved
+  weight, skip/restore counts, review BACK resume, discard cancel and
+  `light-handled=false/false`.
+
 ## Source layout
 
 ```
@@ -86,10 +128,13 @@ garmin/connectiq/resources/ Watch fonts (Roboto-derived), drawables, strings
 garmin/harness/             Simulator tethered-phone harness + v2 import verification
 garmin/connectiq/manifest-stress-demo.xml / monkey.stress-demo.jungle
                             Simulator-only long-name/edge-value visual fixture
+garmin/connectiq/manifest-button-demo.xml / monkey.button-demo.jungle
+                            Simulator-only physical-button delegate journey (ButtonDemoApp)
 js/garmin/                  constants, state, protocol, cache, sync, bridge, status, settings-ui
 tests/garmin_protocol.test.js
 tests/garmin_sync.test.js
 tests/garmin_hardening.test.js
+tests/garmin_button_model.test.js
 android/app/src/main/java/com/mjb96/openhybrid/GarminBridge.kt
 android/app/src/main/java/com/mjb96/openhybrid/GarminSafe.kt
 android/app/src/test/java/com/mjb96/openhybrid/GarminSafeTest.kt
@@ -134,13 +179,13 @@ Run locally from the repository root:
 
 | Check | Result on this slice |
 |---|---|
-| `npm run verify` | **Pass** — typecheck, version/build-id/precache/workflow/theme guards, all 3,826 Node tests and smoke on the final local run; internal build `b8943f005f350`. |
-| `npm run preflight` | **Pass** — all 74 required Chromium browser checks on the final local run; see handoff for exact duration/retry notes. |
-| `node --test tests/garmin_protocol.test.js tests/garmin_sync.test.js tests/garmin_hardening.test.js` | **Pass** — 32 tests covering validation, chunking, RIR 0 vs unrated, bodyweight/time/distance, pounds, cache negotiation, outbox/backoff, exactly-once/duplicate ack, conflicts, limits, max chunked result, reordered/duplicate/interrupted chunks, plan-snapshot attribution, cache/config reconciliation, persistence-gated ack/rollback, conflict/action failure injection and CodeQL temp-dir regression. |
+| `npm run verify` | **Pass** — typecheck, version/build-id/precache/workflow/theme guards, all 3,831 Node tests and smoke on the final local run; internal build `b8943f005f350`. |
+| `npm run preflight` | **Pass** — all 74 required Chromium browser checks in 810.7 s on the final local run (1 retry). |
+| `node --test tests/garmin_protocol.test.js tests/garmin_sync.test.js tests/garmin_hardening.test.js tests/garmin_button_model.test.js` | **Pass** — 37 tests covering validation, chunking, RIR 0 vs unrated, bodyweight/time/distance, pounds, cache negotiation, outbox/backoff, exactly-once/duplicate ack, conflicts, limits, max chunked result, reordered/duplicate/interrupted chunks, plan-snapshot attribution, cache/config reconciliation, persistence-gated ack/rollback, failure injection, CodeQL temp-dir regression, and the button-model/doc/implementation contract. |
 | `node scripts/garmin-watches-browser-check.mjs --required` | **Pass** — browser-unsupported clarity at 390/320 + Light/Studio, 200% text reflow, Android-bridge contract through Settings for choose-device, connect/config+ping, hello/cache, start, live rest controls with current exercise name, done/ack, conflict and explicit separate resolution at 390 dark and 320 light. |
 | Android `:app:testDebugUnitTest` / `:app:assembleDebug` | **Pass** — 65 JVM tests across 11 suites (including `GarminSafeTest` wire-field cases for `ck`/`key`/`ph` and bounded incoming `doneChunk`, `BridgeSafeTest`, bridge/security tests); APK compiles with the official `com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar`. Local hardware-test variant installs beside production via applicationId suffix `.hardwaretest`. |
-| Connect IQ builds (`monkey.jungle`, `monkey.demo.jungle`, `monkey.phone-demo.jungle`, `monkey.stress-demo.jungle`) | **BUILD SUCCESSFUL** for `fr255m` with Connect IQ SDK 9.3.1. |
-| Simulator scripted capture | **41 states captured and inspected** in `docs/garmin/evidence/simulator/` plus 9 long-name/high-value stress states in `docs/garmin/evidence/simulator-stress/`; before/after gallery in `docs/garmin/evidence/ux-before/`; max-result builder log `n=12 chunks, 120 sets`. |
+| Connect IQ builds (`monkey.jungle`, `monkey.demo.jungle`, `monkey.phone-demo.jungle`, `monkey.stress-demo.jungle`, `monkey.button-demo.jungle`) | **BUILD SUCCESSFUL** for `fr255m` with Connect IQ SDK 9.3.1. |
+| Simulator scripted capture | **44 states captured and inspected** in `docs/garmin/evidence/simulator/`, **11 stress states** (long names, 325 kg × 25, 2:00, 40 kg 40 m, superset, READY 1/2→2/2 paging, edit) in `simulator-stress/`, and **16 button-journey captures + log** in `buttons/`; before/after galleries `ux-before-refinement/` (b914e9d0 baseline) and `ux-before/` (pre-hardening) vs `simulator/`; max-result builder log `n=12 chunks, 120 sets`. |
 | Tethered phone simulator round-trip | **Pass** — `garmin/harness/` sends real v2 config/cache/start, watch sends hello/progress/chunked `doneChunk` (reassembled by harness), returns ack including duplicate ack; `verify-tethered-import.mjs` proves one History row, idempotent retry, stale-revision rejection. Evidence in `docs/garmin/evidence/tethered/`. |
 | Physical Scenarios A–F | **NOT RUN — hardware unavailable.** Procedure and pass criteria are ready in [`HARDWARE_TESTING.md`](HARDWARE_TESTING.md). |
 

@@ -60,7 +60,15 @@ Key behaviours:
   in-memory counter. UI/notes only observe it. Undo last set and restore skipped
   set are transactional; BACK opens options.
 - **RIR**: `null`/missing = unrated; explicit `0` is stored and transmitted as
-  `0`, with `rir: 0` and `fail` preserved separately.
+  `0`, with `rir: 0` and `fail` preserved separately. The picker presents ten
+  stops (Unrated, 0 … 4+) on a scale line and keeps Unrated distinct from 0.
+- **Correction**: Rest/Review Menu → Correct logged set opens the bounded
+  logged-sets list scrolled to and focused on the last logged set (position
+  count `LOGGED n/total`); Edit header shows the actual edited exercise/set
+  (not the current cursor); BACK cancels without changing the saved set.
+- **Ready overview**: plan preview shows three exercises per page with
+  aligned name/set rows; UP/DOWN pages through up to ten cached exercises
+  (`READY n/pages`) and SELECT always starts the plan.
 - **Weights**: plan/weight values cross the wire in the declared display unit;
   OpenHybrid converts once with `toCanonicalWeight` on import. Watch stores and
   displays the plan's unit; bodyweight sets omit `w` rather than inventing zero
@@ -85,12 +93,29 @@ Key behaviours:
   resumes but the dead FIT session cannot be reattached; a new segment is
   started and only one save is attempted at finish (documented hardware risk).
 - **Studio watch UI**: `View.mc` renders a 260 × 260 round MIP layout with
-  typography-led hierarchy, selection bars, divider-separated content, large
-  hero values, rest progress ring with last/next set and HR, RIR 10-stop dots
-  with a large selected value, dedicated set-type picker, read-only watch
-  settings/sync info, two-line long-name wrapping and scrolling/fast-hold
-  option lists. BACK/UP/DOWN/SELECT/hold-UP follow the physical-button map in
+  typography-led hierarchy, chord-safe rounded selection bars (computed from
+  the circular display chord so corners never clip into the bezel), aligned
+  label/value pair rows, divider-separated content, large hero values, bright
+  rest progress ring with LAST/NEXT rows and HR, RIR 10-stop scale with a
+  large selected value, dedicated set-type picker, read-only watch settings
+  as label/value rows, two-line long-name wrapping, scrolling option lists
+  and plan exercise paging (`READY n/pages`, 3 exercises per page). Warning
+  (storage/sync/validation), success (undo/restore/kept) and info (skip/sync)
+  notices render as compact pills with semantic colours. BACK/UP/DOWN/SELECT/
+  hold-UP follow [`BUTTON_MODEL.md`](BUTTON_MODEL.md) and the physical map in
   `HARDWARE_TESTING.md`.
+- **Button model**: `OHDelegate` handles only UP/DOWN at the low level via
+  `onKeyPressed`/`onKeyReleased` and lets BehaviorDelegate map SELECT/BACK/
+  MENU. LIGHT is never intercepted. On primary screens a short UP applies on
+  release and a 520 ms hold opens Menu without changing selection/weight/rest
+  first (450 ms menu-toggle debounce); DOWN repeats in Home/Ready lists. In
+  edit/list overlays UP/DOWN repeat with acceleration in numeric edit fields;
+  hold UP does not open a nested menu there. BACK closes overlays/cancels edit
+  without touching saved values, resumes logging from Review when pending,
+  and opens Menu during workout screens. Context menus put common actions
+  first and hide inapplicable entries; failure toggle targets the last logged
+  set. `ButtonDemoApp` drives constructed `WatchUi.KeyEvent`s through the
+  real delegate in the simulator to verify the matrix.
 - **Persistence failure injection**: `Controller.failNextStorageWritesForTest(n)`
   exists only in the simulator/demo build; it forces the next write to fail so
   the simulator evidence proves rejection, rollback and retry recovery. It is
@@ -318,14 +343,19 @@ actions, retains FIT import and renders in Studio dark/Light at 320/390 and
   against the actual app and sync service, including a contract-accurate mock
   bridge for Android-like flow (browser-only mock; not the Garmin SDK). It
   asserts the live rest card shows the current exercise name.
-- **Watch simulator**: demo manifests drive 41 UI/state captures and the
-  stress manifest drives 9 long-name/high-value captures; the scripted max
-  builder logs `n=12` chunks / `120` sets. Tethered
-  `garmin/harness/tethered_phone.py` implements the v2 companion socket,
-  reassembles `doneChunk`, and `verify-tethered-import.mjs` verifies
-  done→History once/retry/stale behavior. `make-tethered-bundle.mjs` uses a
-  private `mkdtemp` directory (mode 0700) unless an explicit output directory
-  is passed, resolving the CodeQL insecure-temp-file finding.
+- **Watch simulator**: demo manifests drive 44 UI/state captures; the stress
+  manifest drives 11 long-name/high-value/superset/paging captures; the
+  button manifest (`ButtonDemoApp`) drives 16 captures through constructed
+  `KeyEvent` press/release/hold events and logs delegate assertions
+  (`light-handled=false/false`, hold preserves selection/weight/rest, edit
+  repeat acceleration, logged focus/navigation, cancel preserves saved
+  weight); the scripted max builder logs `n=12` chunks / `120` sets.
+  `tests/garmin_button_model.test.js` guards the matrix/doc implementation
+  contract. Tethered `garmin/harness/tethered_phone.py` implements the v2
+  companion socket, reassembles `doneChunk`, and `verify-tethered-import.mjs`
+  verifies done→History once/retry/stale behavior. `make-tethered-bundle.mjs`
+  uses a private `mkdtemp` directory (mode 0700) unless an explicit output
+  directory is passed, resolving the CodeQL insecure-temp-file finding.
 - **Hardware**: procedure in `HARDWARE_TESTING.md`; must be run by the owner on
   the physical Pixel 8 Pro + Forerunner 255 Music. No real health data is
   requested or committed.

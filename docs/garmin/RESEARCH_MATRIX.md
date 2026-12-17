@@ -23,12 +23,19 @@ reviewed product.
 6. **Garmin Connect IQ developer documentation** — ActivityRecording, Storage,
    Communications, design guidelines, and the official Android Companion App SDK
    documentation/Maven Central artifact.
+7. **Garmin Forerunner 255 Series Owner's Manual** — Overview/physical buttons,
+   Recording a Strength Training Activity, Tips for Recording Strength Training
+   Activities, Activities and Apps settings (Edit Weight, Lap Key) and controls
+   menu (reviewed 17 December 2026).
+8. **Garmin Connect IQ UX Guidelines and API docs** — Designing Workflows and
+   Interactions (five-button behavior table), Views/interaction hints,
+   BehaviorDelegate, InputDelegate and KeyEvent (reviewed 17 December 2026).
 
 ## Comparative observations
 
 | Area | Observed approach in reviewed products | What OpenHybrid adopted | What we deliberately did not copy |
 |---|---|---|---|
-| Watch-first logging | Native Garmin Strength and watch-first gym apps let the athlete log sets with physical buttons and show the current/next set without reaching for the phone. | Studio typography-led active/rest screens: selection bars, divider-separated hierarchy, large target/log hero values, a rest ring with last set + next set + HR, one-press SELECT logging, UP/DOWN weight/rest adjust, BACK options, undo/restore. | Layouts, icons, wording, animations, colour systems and any proprietary screenshots. |
+| Watch-first logging | Native Garmin Strength and watch-first gym apps let the athlete log sets with physical buttons and show the current/next set without reaching for the phone; Garmin uses START/SELECT as primary confirm and BACK/LAP as lap/rest. | Studio typography-led active/rest screens: chord-safe rounded selection bars, aligned pair rows, large target/log hero values, a bright rest ring with LAST/NEXT/HR, one-press SELECT logging, UP/DOWN weight/rest adjust, hold-UP Menu on primary screens, hold-repeat in edit/list overlays and BACK as safe Menu/back. | Layouts, icons, wording, animations, colour systems and any proprietary screenshots. |
 | Phone optionality | Apple Watch/Wear OS apps and several CIQ gym apps can run a workout on the watch while the phone is away, syncing later. Some depend on the phone for plan browsing or setup. | Cached tomorrow/upcoming/routines + recent/favourite exercises live on the watch; logging offline is first-class. | Account/cloud login, social feeds, subscription paywalls, remote media. |
 | Plan fidelity and set identity | Strong/Hevy-style trackers map sets to exercises and keep completed work when sets are edited or added. | Global stable planned IDs `e{ex}s{set}`, added IDs `a{n}`, plan content hashes `ph`/snapshot version `pv` + bounded plan history so an older cached plan is never attributed to a newer plan revision, idempotent import through existing template/routine/one-off owners. | Closed-source database schema, exercise catalogue data, videos/GIFs, branded plan content. |
 | RIR/effort | Hevy/Strong and gym loggers distinguish effort ratings; an unrated set is not the same as failure/RIR 0. | Explicit `null` unrated vs `0` RIR 0, 0.5-step RIR 0–4, optional set-failure flag; imported to existing RIR/RPE fields. | Any proprietary scoring/readiness algorithm or renamed scales. |
@@ -53,6 +60,35 @@ informed three engineering patterns:
 These are architectural lessons only. No openGym source code, wire format,
 screenshots, exercise media or copy was reused; OpenHybrid's protocol, UI,
 sync engine and watch app were authored for this repository's existing owners.
+
+## Button interaction and refinement review (17 December 2026)
+
+Following the hardening pass, the watch app was reviewed as a five-button,
+round-MIP product rather than a small screen:
+
+- **Native conventions confirmed** from the Forerunner 255 manual and Connect
+  IQ docs: LIGHT toggles backlight / holds controls; UP/DOWN navigate and
+  increase/decrease; hold UP opens Menu; START/SELECT chooses/confirms; BACK
+  returns / records lap-rest in native activities. Five-button devices use
+  `onPreviousPage`, `onNextPage`, `onSelect`, `onBack` and `onMenu`, with raw
+  `onKeyPressed`/`onKeyReleased` for duration/repeat tracking.
+- **Design judgement:** OpenHybrid keeps SELECT as the explicit one-press set
+  log (safer than native BACK/LAP when a user expects BACK to close layers),
+  makes BACK non-destructive (Menu/back/resume/cancel), and preserves hold-UP
+  Menu on primary screens without altering the focused value. Value/list
+  overlays use hold-repeat, with acceleration only in numeric edits.
+- **Independent review findings fixed:** earlier selection rectangles could
+  clip at circular edges and several hints truncated; the rest ring crossed
+  the header at full brightness; edit headers showed the cursor exercise
+  rather than the edited logged set; the logged list started at the first set
+  and omitted weight; "Back to workout" in Review called the paused-only
+  resume; failure toggle targeted a pending set; skip/undo/restore/error notes
+  all used warning amber; Ready only showed three exercises with no paging;
+  Welcome advertised BACK Options though BACK exited; mode menus buried Finish
+  and correction actions. Each is now corrected and covered by the 44-state
+  simulator set, 11 stress captures, 16 button-journey screenshots/log and the
+  `garmin_button_model` contract test. The shared [`BUTTON_MODEL.md`](BUTTON_MODEL.md)
+  matrix is the reference for hardware verification.
 
 ## Hardening and UX review follow-up (17 December 2026)
 
@@ -111,4 +147,6 @@ protocol, storage and visual goals rather than competitor screens:
   [`HARDWARE_TESTING.md`](HARDWARE_TESTING.md)).
 - Real device storage exhaustion/OS suspension timing and recovery, since the
   automated proof uses injected save failures and simulator storage.
-- Daylight legibility and button feel of the redesigned Studio watch screens.
+- Daylight legibility and button feel of the refined Studio watch screens —
+  including hold-UP Menu timing and edit hold-repeat feel — per
+  [`BUTTON_MODEL.md`](BUTTON_MODEL.md) and Scenario notes.

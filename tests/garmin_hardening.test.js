@@ -209,7 +209,7 @@ test('watch and phone protocol limits are reconciled with the same constants', a
   assert.match(controller, /totalSetCount\(\) >= OHProtocol\.MAX_RESULT_SETS/);
   assert.match(controller, /sets\.size\(\) >= OHProtocol\.MAX_SETS_PER_EXERCISE/);
   assert.match(controller, /l\.size\(\) >= OHProtocol\.MAX_RESULT_EXERCISES/);
-  assert.match(controller, /Exercise already in workout/);
+  assert.match(controller, /Already in workout/);
 });
 
 test('maximum completed workouts validate and chunk within wire bounds; duplicates/reordering fail closed', () => {
