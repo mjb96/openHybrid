@@ -760,9 +760,21 @@ try {
       if (!tabTimer.active) fail(`${tag}: switching to ${target} dismissed the rest`);
     }
 
+    const waitForNavigation = () => page.waitForFunction(async () => {
+      const { navigationIsTraversing } = await import('/js/navigation/history.js');
+      return !navigationIsTraversing();
+    });
     const openPicker = async () => {
-      await page.click('#trainLanding .tl-today__secondary');
-      await page.waitForSelector('#programWorkoutPicker.active');
+      await waitForNavigation();
+      await page.locator('#trainLanding .tl-today__secondary').click();
+      const picker = page.locator('#programWorkoutPicker.active[aria-modal="true"]');
+      await picker.waitFor();
+      // The picker slides in and focuses its first choice. Wait for that
+      // transition before Playwright scrolls a day into view and taps it.
+      await picker.evaluate(async (sheet) => {
+        await Promise.allSettled(sheet.getAnimations().map((animation) => animation.finished));
+      });
+      await waitForNavigation();
     };
     await openPicker();
     await page.click('#programWorkoutPicker [data-action="close-program-workout-picker"]');
@@ -778,8 +790,13 @@ try {
     await page.click('[data-action="back-to-train-landing"]');
     await page.waitForTimeout(350);
     await openPicker();
-    await page.click('#programWorkoutPicker [data-action="select-program-workout"][data-day="tue"]');
-    await page.waitForTimeout(800);
+    const tuesday = page.locator('#programWorkoutPicker [data-action="select-program-workout"][data-day="tue"]');
+    await tuesday.click();
+    await page.waitForFunction(() =>
+      document.getElementById('cockpitWorkoutTitle')?.textContent?.trim() === 'Lower Strength'
+      && !document.getElementById('trainCockpit')?.hidden,
+    );
+    await waitForNavigation();
     const switched = await readTimer(page);
     const switchedState = await page.evaluate(() => ({
       title: document.getElementById('cockpitWorkoutTitle')?.textContent?.trim() || '',

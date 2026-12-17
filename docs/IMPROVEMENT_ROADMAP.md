@@ -3079,6 +3079,11 @@ first modal-accessibility attempt timed out. Its unchanged retry and isolated
 rerun passed. The dedicated rest-rating check verified swipe Delete, exact Undo
 and failed-delete rollback without changing the rest deadline.
 
+GitHub run [49942097826](https://github.com/mjb96/openHybrid/actions/runs/49942097826)
+failed the workout-picker step before Tuesday opened. The browser check now
+waits for the picker transition and pending navigation, then requires Tuesday
+to render before asserting that Monday’s rest was cleared.
+
 The change awaits exact-head CI and owner merge approval. Physical Android
 rest alerts, IME and system Back are **NOT RUN**. Swipe Delete merged as [#528](https://github.com/mjb96/openHybrid/pull/528)
 at `93943bcb` (`0.11.0`). Share Studio will need a version newer than C4.
