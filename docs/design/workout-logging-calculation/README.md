@@ -62,7 +62,7 @@ owner waiver. The physical Android gate is outstanding.
 | **WLC-07** | Set-number discoverability and first-use hint | Set number remains the tap target for set options and gains a compact Studio button/chevron affordance without outshouting completion. Dismissible first-use hint explains tap set number for settings and swipe left for Delete, then does not repeat. Compact table/alignment unchanged. | REVIEW ([#528](https://github.com/mjb96/openHybrid/pull/528), `0.11.0`) |
 | **WLC-08** | Comprehensive set-options review and improvement | Retain Working/Warm-up/Drop/AMRAP, failure, contextual load modes, weight/repetition conventions, independent L/R, rest duration, notes, plate calculator only where applicable, duplicate, insert above/below, remove set, optional tempo. Hide irrelevant controls. Clear scope labels. Rest-duration label/precedence mismatch fixed. Duplicate/insert create uncompleted sets without RIR/PR/completion metadata. Do not alter program or history unintentionally. | WLC-02, WLC-05, WLC-10 | PROPOSED |
 | **WLC-09** | Exercise-specific settings and catalogue-wide logging metadata | Explicit load class/model metadata for all core 157 and generated/overridable metadata for all metadata-only entries; custom exercises editable. Existing exercise settings sheet refined with scope. Prefs persist, export/import/merge, never apply retroactively to completed sets. | WLC-01, WLC-10, catalogue audit | PROPOSED |
-| **WLC-10** | Bodyweight exercises without mandatory weight entry | Unweighted bodyweight default reps-only (timed bodyweight default duration); Weight column omitted from table for those rows; validation requires no 0 kg weight. Optional added resistance via existing set/exercise settings where appropriate. Distinguish bodyweight-only, weighted bodyweight, assisted bodyweight, external-load; never assume every bodyweight movement lifts full body mass; no automatic body-mass addition to external-load tonnage. Completion, progression, previous performance, muscle set credits, volume and history remain accurate; table alignment preserved. | WLC-01, WLC-09; catalogue classification | REVIEW (local `0.15.0` candidate; draft not yet published) |
+| **WLC-10** | Bodyweight exercises without mandatory weight entry | Unweighted bodyweight default reps-only (timed bodyweight default duration); Weight column omitted from table for those rows; validation requires no 0 kg weight. Optional added resistance via existing set/exercise settings where appropriate. Distinguish bodyweight-only, weighted bodyweight, assisted bodyweight, external-load; never assume every bodyweight movement lifts full body mass; no automatic body-mass addition to external-load tonnage. Completion, progression, previous performance, muscle set credits, volume and history remain accurate; table alignment preserved. | WLC-01, WLC-09; catalogue classification | REVIEW (`0.15.0` draft PR) |
 | **WLC-11** | Accurate progression, volume, PRs, records, e1RM, muscle sets and historical data | One canonical calculator across volume, header/review/recap, analytics, PRs, progression, previous values, export/context. Per-side reps for eligible unilateral estimates; e1RM convention normalized and suppressed where not comparable (unweighted/assisted/unequal sides/ambiguous metadata); no false PR across `each`/`total`, legacy/v2 or partial sides; muscle set counts distinct from external-load tonnage; incomplete sides contribute no unperformed work/progression. | WLC-01/02/03/10 | PROPOSED |
 | **WLC-12** | Historical compatibility and explicit safe correction | Migrations never rewrite existing completed sets or stored PR flags/record identity; legacy resolver reproduces current arithmetic exactly; new completed sets freeze semantic calculation snapshot + version; preference/catalogue changes never alter history; legacy backups import; explicit per-record/per-exercise correction flow previews old/new values with confirmation/Undo where appropriate. | WLC-01 schema/version plan | PROPOSED |
 | **WLC-13** | Portability, backup and future Training Plan Portability compatibility | JSON backup export/import/restore, merge and validation preserve new fields/sides/calc snapshots/prefs; CSV export preserves conventions/side/side data and import no longer drops side/basis/loadMode; training context includes normalized calculation fields; routines and prescriptions preserve conventions; coordinate with structured prescription/RIR target/complete round-trip requirements of the deferred portability milestone. | WLC-01/02/03; portability owner | PROPOSED |
@@ -525,39 +525,53 @@ now preserves completed side data even when import strips corrupt calculation
 metadata, with an explicit validated round-trip and merge regression. Both
 were in review at that point. See the [canonical delivery view](../../IMPROVEMENT_ROADMAP.md#27-workout-logging-and-calculation-accuracy--mandatory-v100-milestone) for current status.
 
-### WLC-10 bodyweight entry — local review candidate (17 December 2026)
+### WLC-10 bodyweight entry — review candidate (17 December 2026)
 
-Local branch `opencode/wlc-10-bodyweight-clean` from `main` `53f6d2c2` targets
-`0.15.0` (internal build `b841d2862f57d`). It is local only: nothing was pushed,
-no draft PR was opened, and publication requires owner authorization.
+Branch `opencode/wlc-10-bodyweight-clean` from `main` `53f6d2c2` targets
+`0.15.0` (internal build `b5c7b0989deda`). A draft PR is published from the
+verified head; merge and deployment require explicit owner authorization.
 
 - Metadata load classification drives the field plan. Reverse Crunch accepts
   reps alone and Plank accepts duration alone; both omit the Weight field and
   validate/complete without a weight. Timed bodyweight defaults come from
   metadata. Added-resistance (Weighted) and external-load rows keep an editable
-  Weight / Added load field; assisted rows hide the editable weight and need no
-  weight; mixed cards keep the Weight column aligned with a read-only
-  Bodyweight/Assist cell.
-- Newly completed non-external sets stamp canonical v2 calculation snapshots
-  and contribute only actual external load to volume (added resistance counts
-  only its entered added load). Previous values, History list/detail/breakdown,
-  recap summary and Share use load-aware formatting without body mass or
-  `0 kg`. Legacy completed rows and routine prescriptions are not rewritten;
-  legacy calculation compatibility remains intact.
+  Weight / Added load field; mixed cards keep the load column aligned with a
+  read-only Bodyweight/Assist cell.
+- Machine- and band-assisted catalogue entries use curated
+  `assisted-bodyweight` metadata. An assisted row shows a read-only `Assist`
+  cell (measured assistance or band tier); assistance is recorded separately as
+  canonical `assistKg` plus the optional `band` tier, validated on backup
+  import, preserved in routines, and never counted as added resistance,
+  external tonnage or e1RM. Generic Assisted mode never invents a band, Band
+  mode exposes Light/Medium/Heavy (or configured weight) tiers, and weighted
+  pull-ups/dips/reverse crunches retain optional added load.
+- Newly completed bodyweight/assisted sets clear hidden body-mass `w` values,
+  stamp canonical v2 calculation snapshots, and contribute only actual external
+  load to volume (added resistance counts only its entered added load).
+  Previous values, History list/detail/breakdown, recap summary and Share use
+  load-aware formatting without body mass, `0 kg` or `0 total reps`; the
+  previous-workout summary shows duration/distance/assist where applicable.
+  Legacy completed rows and routine prescriptions are not rewritten; legacy
+  calculation compatibility remains intact. Schema v20 is unchanged.
 - Focused regression coverage lives in
   [`tests/wlc10_bodyweight_entry.test.js`](../../../tests/wlc10_bodyweight_entry.test.js)
   and the WLC-10 section of
   [`scripts/set-row-browser-check.mjs`](../../../scripts/set-row-browser-check.mjs).
-  The browser check completes Reverse Crunch, Plank and added-resistance
-  Pull-Up in real Chromium, verifies reload and History list/detail/breakdown,
-  and measures field/control geometry at 320/390 with 200% text in Light and
-  Studio dark.
+  The browser check exercises Reverse Crunch, Plank, added-resistance Pull-Up,
+  generic-assisted Dip and Band Assisted Dip in real Chromium, verifies draft
+  reload/recovery, History list/detail/breakdown and mixed-mode card geometry
+  at 320/390 with 200% text in Light and Studio dark. The set sheet reflows at
+  200% without overlap.
 - Evidence: `npm run verify` passed typecheck, `0.15.0` version mirrors,
-  build-id/precache checks, workflow/theme guards, **3,801 Node tests** and
+  build-id/precache checks, workflow/theme guards, **3,807 Node tests** and
   smoke. Full local `npm run preflight` passed **73/73 required browser checks
-  in 802.9 s** (concurrency 3; one unrelated `plans-browse` timeout passed on
-  retry). Rendered rows and mixed-card placeholders were inspected at
-  320/390/412, 200% text, in Light and Studio dark. `git diff --check` passed.
-  No schema migration, new dependency or server was added.
+  in 672.4 s** (concurrency 3, no retries). Focused `set-row`,
+  `ux-active-workout`, `lg2-keyboard`, `rest-rating`, `rest-timer` and
+  `core-ergonomics` checks passed. Before/after rendered captures at
+  320/390/412, 200% text, Light and Studio dark were inspected and recorded in
+  the [WLC-10 screenshot gallery](../../screenshots/wlc-10-bodyweight/README.md).
+  `git diff --check` passed. No schema migration, new dependency or server was
+  added.
 - Not run: physical Android keyboard/device checks remain **NOT RUN**
-  (human/device gate).
+  (human/device gate); see the
+  [physical acceptance checklist](set-options-and-swipe.md#9-physical-android-acceptance-requirements).

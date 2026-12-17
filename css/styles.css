@@ -11819,17 +11819,31 @@ html[data-theme="light"] .bw-ms-trend .bw-site-dot { fill: #155e75; }
   font-size: 0.58rem; font-weight: 850; letter-spacing: 0.09em; text-transform: uppercase;
 }
 .set-sheet-lbl:first-of-type { margin-top: 4px; }
-.set-sheet-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.set-sheet-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(4rem, 100%), 1fr)); gap: 6px; }
 .set-sheet-seg--rest { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.set-sheet-seg--effort { grid-template-columns: repeat(5, minmax(44px, 1fr)); }
+#setSheetBand button { font-size: 0.66rem; letter-spacing: -0.01em; }
+.set-sheet-seg--effort { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.set-sheet-assist-row { display: flex; align-items: center; gap: 8px; }
+.set-sheet-assist-input {
+  flex: 1 1 auto; min-width: 0; min-height: var(--touch-target);
+  border-radius: 11px; border: 1px solid var(--glass-border);
+  background: var(--overlay-sm); color: var(--text-primary);
+  font: inherit; font-size: 0.82rem; font-weight: 750; padding: 0 12px;
+  -webkit-appearance: textfield; appearance: textfield;
+}
+.set-sheet-assist-input::-webkit-inner-spin-button,
+.set-sheet-assist-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.set-sheet-assist-input::placeholder { color: var(--text-muted); }
+.set-sheet-assist-unit { min-width: 34px; color: var(--text-muted); font-size: 0.72rem; font-weight: 750; }
+.set-sheet-hint { margin: 6px 0 0; color: var(--text-muted); font-size: 0.68rem; line-height: 1.35; }
 .set-sheet-seg button {
-  min-height: var(--touch-target);
+  min-width: 0; min-height: var(--touch-target);
   border-radius: 11px;
   border: 1px solid var(--glass-border);
   background: var(--overlay-sm);
   color: var(--text-secondary);
-  font: inherit; font-size: 0.72rem; font-weight: 800;
-  padding: 0 4px;
+  font: inherit; font-size: 0.7rem; font-weight: 800; line-height: 1.15;
+  padding: 4px 2px; white-space: normal; overflow-wrap: anywhere;
 }
 .set-sheet-seg button.is-active {
   background: color-mix(in srgb, var(--color-cyan) 16%, transparent);
@@ -11855,7 +11869,8 @@ html[data-theme="light"] .bw-ms-trend .bw-site-dot { fill: #155e75; }
   background: color-mix(in srgb, var(--danger) 8%, transparent);
   color: var(--danger); font: inherit; font-size: 0.8rem; font-weight: 800;
 }
-html[data-theme="light"] .set-sheet-seg button { background: rgba(15, 23, 42, 0.03); }
+html[data-theme="light"] .set-sheet-seg button,
+html[data-theme="light"] .set-sheet-assist-input { background: rgba(15, 23, 42, 0.03); }
 html[data-theme="light"] .set-sheet-seg button.is-active {
   background: color-mix(in srgb, var(--color-cyan) 18%, transparent);
 }

@@ -59,7 +59,12 @@ export function resolvedLoadMode(set, exerciseName = '') {
   // assisted — its stored `w` is left exactly as logged either way.
   if (set?.band) return bandRole(exerciseName) === 'assist' ? 'assisted' : 'banded';
   if (set?.bw) return 'bodyweight';
-  if (isBodyweightExercise(exerciseName) && !Number.isFinite(Number.parseFloat(set?.w))) return 'bodyweight';
+  if (isBodyweightExercise(exerciseName) && !Number.isFinite(Number.parseFloat(set?.w))) {
+    // Machine-assisted bodyweight catalogue entries default to assistance, not
+    // an unweighted bodyweight row; core bodyweight movements stay bodyweight
+    // until the athlete chooses Assisted (or Band) in the set/options sheet.
+    return catalogueLoadModel(exerciseName).loadClass === 'assisted-bodyweight' ? 'assisted' : 'bodyweight';
+  }
   return 'weighted';
 }
 

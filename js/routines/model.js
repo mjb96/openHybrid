@@ -122,8 +122,11 @@ function applyLoadIdentity(prescription, anchor, name) {
     prescription.bw = true;
     prescription.weight = null;
   } else if (loadMode === 'assisted') {
-    prescription.band = band || 'M';
+    if (band) prescription.band = band;
+    else if (!anchor?.loadMode && !anchor?.assistKg) prescription.band = band || 'M';
     prescription.weight = null;
+    const assistKg = Number(anchor?.assistKg);
+    if (Number.isFinite(assistKg) && assistKg > 0) prescription.assistKg = assistKg;
   } else if (loadMode === 'banded') {
     prescription.band = band || 'M';
   }
@@ -357,6 +360,7 @@ function routineSet(prescription) {
   // row as "weighted" and a bodyweight/band movement comes back as a barbell.
   if (prescription?.bw) set.bw = true;
   if (prescription?.band) set.band = String(prescription.band);
+  if (prescription?.assistKg != null) set.assistKg = String(prescription.assistKg);
   if (prescription?.loadMode && prescription.loadMode !== 'weighted') set.loadMode = prescription.loadMode;
   if (prescription?.basis) set.basis = prescription.basis;
   return set;

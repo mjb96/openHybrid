@@ -163,7 +163,7 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
       // A hold/carry has no reps. Leaving `topSet` at {w:0,r:0} made the summary
       // read "0 kg × 0" beside a perfectly good 60-second plank.
       if (setReps > 0 && (!topSet || setWeight > topSet.w || (setWeight === topSet.w && setReps > topSet.r))) {
-        topSet = { w: setWeight, r: setReps };
+        topSet = { w: setWeight, r: setReps, assistKg: parseFloat(s.assistKg) || 0 };
       }
       const est = estimatedE1rmForSet(name, s);
       if (est > bestE1) bestE1 = est;
@@ -179,7 +179,7 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
         w: parseFloat(s.w) || 0, r: parseInt(s.r, 10) || 0,
         mode: setModeOf(s), sec: Number(s.sec) || 0, dist: Number(s.dist) || 0,
         warmup: isWarmupSet(s), working: isValidWorkingSet(s), type: s.type || '', failure: s.failure === true,
-        bw: s.bw === true, loadMode: s.loadMode,
+        bw: s.bw === true, loadMode: s.loadMode, assistKg: s.assistKg,
         note: String(s.note || '').trim(),
         rir: s.rir != null ? s.rir : (s.rpe != null ? 10 - s.rpe : null),
         vol: Math.round(setVolume(s)),
@@ -298,6 +298,7 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
         loadMode: set?.loadMode,
         bw: set?.bw,
         band: set?.band,
+        assistKg: set?.assistKg,
       };
       if (set?.calcVersion === 2 && set?.calc) prior.calc = set.calc;
       return prior;
@@ -430,7 +431,11 @@ function displayLoad(kg, unit) {
   return Math.round((fromCanonicalWeight(kg, unit) ?? 0) * 100) / 100;
 }
 function recapSet(set, unit) {
-  return setSummary({ ...set, w: displayLoad(set.w, unit) }, unit);
+  return setSummary({
+    ...set,
+    w: displayLoad(set.w, unit),
+    ...(set.assistKg != null && set.assistKg !== '' ? { assistKg: displayLoad(set.assistKg, unit) } : {}),
+  }, unit);
 }
 
 function fmtPace(secs) {
@@ -495,7 +500,9 @@ function _liftSummaryRows(r) {
         ${l.topSet
           ? (Number(l.topSet.w) > 0
             ? `${displayLoad(l.topSet.w, unit)} ${unit} × ${l.topSet.r}`
-            : `${l.topSet.r} ${plural(l.topSet.r, 'rep')}`)
+            : Number(l.topSet.assistKg) > 0
+              ? `Assist ${displayLoad(l.topSet.assistKg, unit)} ${unit} × ${l.topSet.r}`
+              : `${l.topSet.r} ${plural(l.topSet.r, 'rep')}`)
           : l.topShape
             ? `${l.topShape.weight > 0 ? `${displayLoad(l.topShape.weight, unit)} ${unit} · ` : ''}best ${l.topShape.mode === SET_MODE.TIME ? formatDuration(l.topShape.value) : `${formatDistance(l.topShape.value)}m`}`
             : `${l.sets} ${plural(l.sets, 'set')}`}

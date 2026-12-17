@@ -1320,15 +1320,19 @@ try {
   const wlcBodyweightFixture = (theme) => {
     const state = buildSyntheticAthleteState({ theme });
     const program = state.customPrograms[0];
-    const names = ['Reverse Crunch', 'Plank', 'Pull-Up'];
+    const names = ['Reverse Crunch', 'Plank', 'Pull-Up', 'Dip', 'Band Assisted Dip'];
     program.days.mon.lifts = [...names, ...program.days.mon.lifts.filter((name) => !names.includes(name))];
     program.prescriptions.mon['Reverse Crunch'] = { sets: 1, reps: 12, restSec: 0 };
     program.prescriptions.mon.Plank = { sets: 1, reps: '', restSec: 0 };
     program.prescriptions.mon['Pull-Up'] = { sets: 1, reps: 5, restSec: 0 };
+    program.prescriptions.mon.Dip = { sets: 1, reps: 6, restSec: 0 };
+    program.prescriptions.mon['Band Assisted Dip'] = { sets: 1, reps: 8, restSec: 0 };
     state.weeks['5'].lifts.mon = {
       'Reverse Crunch': [{ w: '', r: '', c: false }],
       Plank: [{ w: '', r: '', c: false, mode: 'time', sec: '' }],
       'Pull-Up': [{ w: '', r: '', c: false }],
+      Dip: [{ w: '', r: '', c: false }],
+      'Band Assisted Dip': [{ w: '', r: '', c: false }],
       ...state.weeks['5'].lifts.mon,
     };
     state.weeks['5'].liftOrder.mon = [...names, ...(state.weeks['5'].liftOrder.mon || [])];
@@ -1404,12 +1408,33 @@ try {
         }
       };
 
-      // Reverse Crunch accepts reps alone and persists a zero-tonnage completed row.
+      // Reverse Crunch accepts reps alone, survives an interrupted draft reload,
+      // then completes as a zero-tonnage bodyweight row.
       const crunch = await openCard('Reverse Crunch');
       if (!(await crunch.count())) fail(`${tag}: Reverse Crunch card missing`);
       await checkCardLayout(crunch, 'Reverse Crunch');
       await crunch.locator('.cockpit-set-row').first().locator('.input-reps-node').fill('12');
-      await crunch.locator('.cockpit-set-row').first().locator('.gym-check').click();
+      await crunch.locator('.cockpit-set-row').first().locator('.input-reps-node').blur();
+      await page.waitForTimeout(300);
+      await page.reload({ waitUntil: 'networkidle' });
+      await enterCockpit(page, { day: 'mon' });
+      await page.waitForSelector('#cockpitExercisesContainer .cockpit-exercise');
+      if (zoom) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      await page.waitForTimeout(200);
+      const crunchDraft = await openCard('Reverse Crunch');
+      const draftInfo = await crunchDraft.evaluate((node) => {
+        const row = node.querySelector('.cockpit-set-row');
+        return {
+          value: row?.querySelector('.input-reps-node')?.value || '',
+          checked: !!row?.querySelector('.gym-check')?.checked,
+          weightInputs: node.querySelectorAll('.input-weight-node').length,
+          noWeight: row?.classList.contains('set-row--no-weight') || false,
+        };
+      });
+      if (draftInfo.value !== '12' || draftInfo.checked || draftInfo.weightInputs !== 0 || !draftInfo.noWeight) {
+        fail(`${tag}: bodyweight draft did not survive reload cleanly (${JSON.stringify(draftInfo)})`);
+      }
+      await crunchDraft.locator('.cockpit-set-row').first().locator('.gym-check').click();
       await page.waitForTimeout(350);
 
       // Plank accepts duration alone and persists as timed bodyweight work.
@@ -1443,12 +1468,85 @@ try {
       await addedRow.locator('.gym-check').click();
       await page.waitForTimeout(350);
 
+      // Machine/generic Assisted: no Weight input; measurable assistance lives
+      // in the set options sheet and the row shows a read-only Assist cell.
+      const dip = await openCard('Dip');
+      if (!(await dip.count())) fail(`${tag}: Dip card missing`);
+      await checkCardLayout(dip, 'Dip');
+      await dip.locator('.set-num-lbl').first().click();
+      await page.waitForSelector('#setSheet.active');
+      await page.click('#setSheetLoad [data-mode="assisted"]');
+      await page.waitForTimeout(250);
+      if (!(await page.locator('#setSheetAssistWrap').isVisible())) {
+        fail(`${tag}: Assisted load mode did not expose measurable assistance`);
+      }
+      const sheetOverflow = await page.evaluate(() => {
+        const sheet = document.getElementById('setSheet');
+        return {
+          sheet: sheet ? sheet.scrollWidth - sheet.clientWidth : 0,
+          page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      if (sheetOverflow.sheet > 1 || sheetOverflow.page > 1) {
+        fail(`${tag}: assisted set sheet overflows at this width/text (${JSON.stringify(sheetOverflow)})`);
+      }
+      await page.fill('#setSheetAssistValue', '15');
+      await page.click('#setSheet .sheet-close-btn');
+      await page.waitForTimeout(350);
+      const assistedRow = dip.locator('.cockpit-set-row').first();
+      const assistedInfo = await dip.evaluate((node) => ({
+        head: [...node.querySelectorAll('.set-rows-head .srh-lbl')].map((label) => label.textContent.trim()).join('|'),
+        weightInputs: node.querySelectorAll('.input-weight-node').length,
+        readonlyText: node.querySelector('.set-load-readonly')?.textContent?.trim() || '',
+        loadMode: node.querySelector('.cockpit-set-row')?.getAttribute('data-load-mode') || '',
+      }));
+      console.log(`${tag} assisted row:`, JSON.stringify(assistedInfo));
+      if (assistedInfo.head !== 'Set|Prev|Assist|Reps|Done' || assistedInfo.weightInputs !== 0
+        || assistedInfo.readonlyText !== 'Assist 15kg' || assistedInfo.loadMode !== 'assisted') {
+        fail(`${tag}: assisted Dip row is wrong (${JSON.stringify(assistedInfo)})`);
+      }
+      await assistedRow.locator('.input-reps-node').fill('6');
+      await assistedRow.locator('.gym-check').click();
+      await page.waitForTimeout(350);
+
+      // Band-assisted catalogue entry: choose a band tier in set options; the
+      // assistance amount is measured from the configured band, never volume.
+      const bandDip = await openCard('Band Assisted Dip');
+      if (!(await bandDip.count())) fail(`${tag}: Band Assisted Dip card missing`);
+      await bandDip.locator('.set-num-lbl').first().click();
+      await page.waitForSelector('#setSheet.active');
+      if (!(await page.locator('#setSheetBandWrap').isVisible())) {
+        fail(`${tag}: band-assisted row did not expose band tiers`);
+      }
+      await page.click('#setSheetBand [data-band="M"]');
+      await page.waitForTimeout(250);
+      if ((await page.inputValue('#setSheetAssistValue')).trim() !== '20') {
+        fail(`${tag}: selecting Medium band did not record the configured 20kg assistance`);
+      }
+      await page.click('#setSheet .sheet-close-btn');
+      await page.waitForTimeout(350);
+      const bandRow = bandDip.locator('.cockpit-set-row').first();
+      const bandRowInfo = await bandDip.evaluate((node) => ({
+        head: [...node.querySelectorAll('.set-rows-head .srh-lbl')].map((label) => label.textContent.trim()).join('|'),
+        weightInputs: node.querySelectorAll('.input-weight-node').length,
+        readonlyText: node.querySelector('.set-load-readonly')?.textContent?.trim() || '',
+        band: node.querySelector('.cockpit-set-row')?.getAttribute('data-band') || '',
+      }));
+      console.log(`${tag} band-assisted row:`, JSON.stringify(bandRowInfo));
+      if (bandRowInfo.head !== 'Set|Prev|Assist|Reps|Done' || bandRowInfo.weightInputs !== 0
+        || bandRowInfo.readonlyText !== 'Assist 20kg' || bandRowInfo.band !== 'M') {
+        fail(`${tag}: band-assisted Dip row is wrong (${JSON.stringify(bandRowInfo)})`);
+      }
+      await bandRow.locator('.input-reps-node').fill('8');
+      await bandRow.locator('.gym-check').click();
+      await page.waitForTimeout(350);
+
       const stored = await page.evaluate(async () => {
         const state = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
         const { setVolume, setSummary, isValidWorkingSet } = await import('./js/set-utils.js');
         const day = state.weeks?.['5']?.lifts?.mon || {};
         const out = {};
-        for (const name of ['Reverse Crunch', 'Plank', 'Pull-Up']) {
+        for (const name of ['Reverse Crunch', 'Plank', 'Pull-Up', 'Dip', 'Band Assisted Dip']) {
           const set = day[name]?.[0] || null;
           out[name] = set ? {
             set, volume: setVolume(set), summary: setSummary(set), valid: isValidWorkingSet(set),
@@ -1460,7 +1558,7 @@ try {
       const rc = stored['Reverse Crunch'];
       if (!rc?.set?.c || !rc.valid || rc.volume !== 0 || rc.set.calcVersion !== 2
         || rc.set.calc?.loadMode !== 'bodyweight' || rc.set.calc?.loadClass !== 'bodyweight-only'
-        || rc.set.r !== '12' || rc.summary !== '12 reps') {
+        || rc.set.w !== '' || rc.set.r !== '12' || rc.summary !== '12 reps') {
         fail(`${tag}: Reverse Crunch completion is wrong (${JSON.stringify(rc)})`);
       }
       const pl = stored.Plank;
@@ -1475,8 +1573,23 @@ try {
         || String(pu.set.w) !== '10' || pu.summary !== '10kg × 5') {
         fail(`${tag}: added-resistance Pull-Up completion is wrong (${JSON.stringify(pu)})`);
       }
+      const dipStored = stored.Dip;
+      if (!dipStored?.set?.c || !dipStored.valid || dipStored.volume !== 0 || dipStored.set.calcVersion !== 2
+        || dipStored.set.calc?.loadMode !== 'assisted' || dipStored.set.calc?.loadClass !== 'weighted-bodyweight'
+        || String(dipStored.set.w) !== '' || String(dipStored.set.assistKg) !== '15'
+        || dipStored.set.band !== undefined || dipStored.set.r !== '6' || dipStored.summary !== 'Assist 15kg × 6') {
+        fail(`${tag}: assisted Dip completion is wrong (${JSON.stringify(dipStored)})`);
+      }
+      const bandDipStored = stored['Band Assisted Dip'];
+      if (!bandDipStored?.set?.c || !bandDipStored.valid || bandDipStored.volume !== 0
+        || bandDipStored.set.calcVersion !== 2 || bandDipStored.set.calc?.loadMode !== 'assisted'
+        || bandDipStored.set.calc?.loadClass !== 'assisted-bodyweight' || bandDipStored.set.band !== 'M'
+        || String(bandDipStored.set.w) !== '' || String(bandDipStored.set.assistKg) !== '20'
+        || bandDipStored.set.r !== '8' || bandDipStored.summary !== 'Assist 20kg × 8') {
+        fail(`${tag}: band-assisted Dip completion is wrong (${JSON.stringify(bandDipStored)})`);
+      }
 
-      // Completed bodyweight rows survive reload without reviving Weight.
+      // Completed bodyweight/assisted rows survive reload without reviving Weight.
       await page.reload({ waitUntil: 'networkidle' });
       await enterCockpit(page, { day: 'mon' });
       await page.waitForSelector('#cockpitExercisesContainer .cockpit-exercise');
@@ -1491,6 +1604,8 @@ try {
           crunch: { checked: !!card('Reverse Crunch')?.querySelector('.gym-check')?.checked, weightInput: !!card('Reverse Crunch')?.querySelector('.input-weight-node'), volume: setVolume(day['Reverse Crunch']?.[0]) },
           plank: { checked: !!card('Plank')?.querySelector('.gym-check')?.checked, weightInput: !!card('Plank')?.querySelector('.input-weight-node'), volume: setVolume(day.Plank?.[0]) },
           pullUp: { checked: !!card('Pull-Up')?.querySelector('.gym-check')?.checked, weightValue: card('Pull-Up')?.querySelector('.input-weight-node')?.value || '' },
+          dip: { checked: !!card('Dip')?.querySelector('.gym-check')?.checked, weightInput: !!card('Dip')?.querySelector('.input-weight-node'), assist: card('Dip')?.querySelector('.set-load-readonly')?.textContent?.trim() || '', volume: setVolume(day.Dip?.[0]) },
+          bandDip: { checked: !!card('Band Assisted Dip')?.querySelector('.gym-check')?.checked, weightInput: !!card('Band Assisted Dip')?.querySelector('.input-weight-node'), assist: card('Band Assisted Dip')?.querySelector('.set-load-readonly')?.textContent?.trim() || '', volume: setVolume(day['Band Assisted Dip']?.[0]) },
         };
       });
       console.log(`${tag} reloaded:`, JSON.stringify(reloaded));
@@ -1502,6 +1617,12 @@ try {
       }
       if (!reloaded.pullUp.checked || String(reloaded.pullUp.weightValue) !== '10') {
         fail(`${tag}: added-resistance Pull-Up did not survive reload cleanly (${JSON.stringify(reloaded.pullUp)})`);
+      }
+      if (!reloaded.dip.checked || reloaded.dip.weightInput || reloaded.dip.assist !== 'Assist 15kg' || reloaded.dip.volume !== 0) {
+        fail(`${tag}: assisted Dip did not survive reload cleanly (${JSON.stringify(reloaded.dip)})`);
+      }
+      if (!reloaded.bandDip.checked || reloaded.bandDip.weightInput || reloaded.bandDip.assist !== 'Assist 20kg' || reloaded.bandDip.volume !== 0) {
+        fail(`${tag}: band-assisted Dip did not survive reload cleanly (${JSON.stringify(reloaded.bandDip)})`);
       }
 
       // History list + detail show the completed bodyweight work with no 0 kg.
@@ -1526,7 +1647,8 @@ try {
       await page.waitForFunction(() => /timed holds/.test(document.getElementById('activitiesContent')?.textContent || ''));
       const historyBreakdown = await page.locator('#activitiesContent').innerText();
       if (!/Reverse Crunch/.test(historyBreakdown) || !/12 reps/.test(historyBreakdown)
-        || !/Plank/.test(historyBreakdown) || !/45/.test(historyBreakdown)) {
+        || !/Plank/.test(historyBreakdown) || !/45/.test(historyBreakdown)
+        || !/Assist 15kg × 6/.test(historyBreakdown) || !/Assist 20kg × 8/.test(historyBreakdown)) {
         fail(`${tag}: History breakdown is missing completed work (${historyBreakdown})`);
       }
       if (/(^|[^\d.])0\s*kg|80 kg × 12/.test(historyBreakdown)) fail(`${tag}: History breakdown shows fake load (${historyBreakdown})`);

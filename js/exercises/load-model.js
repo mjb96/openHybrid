@@ -226,6 +226,20 @@ const GENERATED_OVERRIDES = Object.freeze({
   og_0714: freezeModel({ ...BODYWEIGHT_BASE, defaultShape: 'time', optionalAddedResistance: false, modelSource: 'reviewed-override' }), // Side Plank V.2
 });
 
+// Machine- and band-assisted bodyweight catalogue entries are not tagged
+// bodyweight in the generated source (their equipment is machine/bands/other),
+// so they would otherwise fall back to an external-load weight stack. Review
+// the common assisted pull-up/dip/push/core/leg movements explicitly: they own
+// a measurable assistance value, no external tonnage and suppressed e1rm.
+const GENERATED_ASSISTED_IDS = [
+  'og_1028', 'og_1222', 'og_3415', 'og_3747', 'og_4204', 'og_4205', 'og_4206',
+  'og_4716', 'og_4717', 'og_4718', 'og_4719', 'og_4920', 'og_4970', 'og_4985',
+  'og_5801', 'og_6959', 'og_9510', 'og_0009', 'og_0010', 'og_0011', 'og_0012',
+  'og_0013', 'og_0015', 'og_0017', 'og_0019', 'og_0572', 'og_0970', 'og_0971',
+  'og_1431', 'og_1432', 'og_1758', 'og_2364', 'og_10660', 'og_10661', 'og_10903',
+  'og_1093', 'og_1094', 'og_1095', 'og_1027', 'og_1099', 'og_2997',
+];
+
 const CORE_DUMBBELL_PAIRS = new Set([
   'dumbbell_bench_press', 'incline_dumbbell_press', 'dumbbell_floor_press', 'dumbbell_fly',
   'dumbbell_shoulder_press', 'arnold_press', 'dumbbell_lateral_raise', 'front_raise',
@@ -285,10 +299,21 @@ function generatedDefault(entry) {
  * app state read. A custom/unknown exercise receives the conservative fallback.
  * @param {string} nameOrId
  */
+const GENERATED_ASSISTED_MODEL = freezeModel({
+  ...BASE,
+  ...BODYWEIGHT_BASE,
+  loadClass: 'assisted-bodyweight',
+  supportsAssistance: true,
+  bodyMassAssistance: false,
+  optionalAddedResistance: false,
+  modelSource: 'reviewed-override',
+});
+
 export function catalogueLoadModel(nameOrId) {
   const entry = resolveExercise(nameOrId);
   if (!entry) return freezeModel({ ...BASE, e1rmPolicy: 'suppress', requiresConfirmation: true });
   if (CORE_OVERRIDES[entry.id]) return CORE_OVERRIDES[entry.id];
+  if (GENERATED_ASSISTED_IDS.includes(entry.id)) return GENERATED_ASSISTED_MODEL;
   if (GENERATED_OVERRIDES[entry.id]) return GENERATED_OVERRIDES[entry.id];
   return entry.sourceId ? generatedDefault(entry) : coreDefault(entry);
 }

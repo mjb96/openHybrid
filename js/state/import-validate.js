@@ -309,6 +309,9 @@ function isValidRoutinePrescription(prescription) {
     if (prescription[field] != null && prescription[field] !== ''
       && !Number.isFinite(Number(prescription[field]))) return false;
   }
+  if (prescription.assistKg != null && prescription.assistKg !== ''
+    && !(Number.isFinite(Number(prescription.assistKg))
+      && Number(prescription.assistKg) >= 0 && Number(prescription.assistKg) <= 10000)) return false;
   if (prescription.mode != null && !ROUTINE_MODES.includes(prescription.mode)) return false;
   if (prescription.basis != null && !ROUTINE_BASES.includes(prescription.basis)) return false;
   if (prescription.loadMode != null && !LOAD_MODES.includes(prescription.loadMode)) return false;
@@ -466,9 +469,20 @@ function cleanSide(side) {
 }
 
 function repairSetConventions(set, id, dropped) {
-  if (!['loadModel', 'calcVersion', 'calc', 'sides', 'tempo'].some((key) => Object.hasOwn(set, key))) return set;
+  const hasAssist = Object.hasOwn(set, 'assistKg');
+  if (!hasAssist && !['loadModel', 'calcVersion', 'calc', 'sides', 'tempo'].some((key) => Object.hasOwn(set, key))) return set;
   const next = { ...set };
   const report = (reason) => dropped.push({ kind: 'set', id, reason });
+  if (hasAssist) {
+    const assistance = set.assistKg;
+    const valid = assistance === ''
+      || ((typeof assistance === 'number' || (typeof assistance === 'string' && /^\d+(?:\.\d+)?$/.test(assistance.trim())))
+        && Number.isFinite(Number(assistance)) && Number(assistance) >= 0 && Number(assistance) <= 10000);
+    if (!valid) {
+      delete next.assistKg;
+      report('invalid assistance load');
+    }
+  }
   if (Object.hasOwn(set, 'loadModel')) {
     const model = validLoadModelFields(set.loadModel);
     if (!sameKeys(set.loadModel, model)) report('invalid or unsupported set loading fields');

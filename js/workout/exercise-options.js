@@ -81,7 +81,7 @@ export function openExerciseOptions(name, options = {}) {
           ${bodyweightCapable ? `<button type="button" class="exercise-config__choice ${initialLoad === 'assisted' ? 'is-active' : ''}" data-load-mode="assisted">Assisted</button>` : ''}
           <button type="button" class="exercise-config__choice ${initialLoad === 'banded' ? 'is-active' : ''}" data-load-mode="banded">Band</button>
         </div>
-        <p class="exercise-config__hint">Weighted rows take an external load. Bodyweight and assisted rows hide the Weight field; body mass is used only where the exercise supports assisted load. Band uses the band weight.</p>
+        <p class="exercise-config__hint">Weighted rows take an external load. Bodyweight rows hide the Weight field. Assisted rows record a separate Assist amount; Band uses the configured band weight. Assistance never adds training volume.</p>
       </section>
       ${basisCapable ? `<section class="exercise-config__section">
         <h3>Weight meaning</h3>

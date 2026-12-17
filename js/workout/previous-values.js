@@ -25,7 +25,7 @@ const validBases = new Set(['each', 'per-side', 'total']);
  * @typedef {object} PreviousFill
  * @property {boolean} changed
  * @property {'missing'|'completed'|'special-row'|'special-role'|'mode'|'malformed'|'ambiguous-shape'|'none'} reason
- * @property {{ w?: string, r?: string, sec?: number, dist?: string }} changes
+ * @property {{ w?: string, r?: string, sec?: number, dist?: string, assistKg?: string }} changes
  */
 
 /** The prior value in the row's shape, before validation. */
@@ -67,7 +67,6 @@ function ambiguousLoad(prior, exerciseName) {
     || (hasBw && hasBand)
     || (explicit === 'weighted' && (hasBw || hasBand))
     || (explicit === 'bodyweight' && hasBand)
-    || (explicit === 'assisted' && !hasBand)
     || (explicit === 'banded' && !hasBand);
   return { ambiguous, mode };
 }
@@ -128,7 +127,7 @@ export function previousValueFill(current, prior, options = {}) {
   });
   if (!verdict.ok) return { ...none, reason: 'malformed' };
 
-  /** @type {{ w?: string, r?: string, sec?: number, dist?: string }} */
+  /** @type {{ w?: string, r?: string, sec?: number, dist?: string, assistKg?: string }} */
   const changes = {};
   const priorWeight = Number(prior.w);
   const hasPriorWeight = Number.isFinite(priorWeight) && priorWeight > 0;
@@ -139,6 +138,11 @@ export function previousValueFill(current, prior, options = {}) {
   if (rowLoadMode === 'weighted' && priorLoad.mode === 'weighted' && !priorLoad.ambiguous
     && rowBasis === priorBasis && blank(current.w) && hasPriorWeight) {
     changes.w = String(prior.w);
+  }
+  const priorAssist = Number(prior.assistKg);
+  if (rowLoadMode === 'assisted' && priorLoad.mode === 'assisted' && !priorLoad.ambiguous
+    && blank(current.assistKg) && Number.isFinite(priorAssist) && priorAssist > 0) {
+    changes.assistKg = String(prior.assistKg);
   }
 
   if (rowMode === 'time') {

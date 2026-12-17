@@ -16,7 +16,7 @@ export function shareSetSnapshot(set) {
   return {
     c: set.c, w: set.w, r: set.r, sec: set.sec, dist: set.dist,
     mode: setModeOf(set), type: set.type, basis: set.basis, bw: set.bw,
-    loadMode: set.loadMode, band: set.band,
+    loadMode: set.loadMode, band: set.band, assistKg: set.assistKg,
     ...(hasSetCalculation(set) ? { calcVersion: set.calcVersion, calc: { ...set.calc } } : {}),
     ...(set.sides ? { sides: { left: side(set.sides.left), right: side(set.sides.right) } } : {}),
   };
@@ -35,13 +35,18 @@ function formatSingleSet(set, unit, distanceUnit, name, independent = false) {
   const amount = weight > 0 ? `${displayWeightString(weight, unit)} ${unit}` : '';
   let load = '';
   if (mode === 'assisted') {
-    // Older rows store effective load, not the amount of assistance.
-    load = 'Assisted';
+    // Assistance is a measured subtraction, never added external tonnage.
+    // Older rows stored only effective body mass, so fall back to the mode word.
+    const assist = Number.parseFloat(set.assistKg);
+    load = Number.isFinite(assist) && assist > 0
+      ? `Assist ${displayWeightString(assist, unit)} ${unit}`
+      : 'Assisted';
   } else if (mode === 'banded') {
     load = amount ? `${amount} band` : 'Band';
   } else if (mode === 'weighted' && amount) {
     const suffix = convention?.weightSuffix ?? (set.basis === 'each' ? ' each' : '');
-    load = `${set.calc?.loadClass === 'weighted-bodyweight' ? 'BW + ' : ''}${amount}${suffix}`;
+    const addedBodyweight = set.calc?.loadClass && set.calc.loadClass !== 'external-load';
+    load = `${addedBodyweight ? 'BW + ' : ''}${amount}${suffix}`;
   }
   let value;
   if (shape === SET_MODE.TIME) value = `${formatDuration(set.sec)}${Number(set.sec) < 60 ? ' s' : ''}`;

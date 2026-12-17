@@ -184,17 +184,30 @@ test('cycleSetLoad on an accessory logs the band itself, never bodyweight', asyn
   assert.equal(sets('Band Triceps Pushdown')[0].loadMode, 'banded');
 });
 
-test('setSetLoadMode exposes direct Bodyweight, Weighted, and Assisted choices', async () => {
+test('setSetLoadMode exposes direct Bodyweight, Weighted, Assisted and Band choices without storing body mass', async () => {
   initWith(freshState());
   workout.appendCustomSetRow(null, 'Dips');
   await workout.setSetLoadMode('Dips', 0, 'bodyweight');
   assert.equal(sets('Dips')[0].bw, true);
-  assert.equal(sets('Dips')[0].w, '80');
+  assert.equal(sets('Dips')[0].w, '');
   await workout.setSetLoadMode('Dips', 0, 'assisted');
+  assert.equal(sets('Dips')[0].loadMode, 'assisted');
+  assert.equal(sets('Dips')[0].band, undefined, 'generic assistance does not invent a band tier');
+  assert.equal(sets('Dips')[0].w, '');
+  assert.equal(sets('Dips')[0].assistKg, undefined);
+  await workout.setSetAssistance('Dips', 0, '25');
+  assert.equal(sets('Dips')[0].assistKg, '25');
+  await workout.setSetLoadMode('Dips', 0, 'banded');
+  assert.equal(sets('Dips')[0].loadMode, 'assisted');
   assert.equal(sets('Dips')[0].band, 'M');
-  assert.equal(sets('Dips')[0].w, '60');
+  assert.equal(sets('Dips')[0].assistKg, '20');
+  await workout.setSetBand('Dips', 0, 'L');
+  assert.equal(sets('Dips')[0].band, 'L');
+  assert.equal(sets('Dips')[0].assistKg, '10');
   await workout.setSetLoadMode('Dips', 0, 'weighted');
   assert.equal(sets('Dips')[0].loadMode, 'weighted');
+  assert.equal(sets('Dips')[0].band, undefined);
+  assert.equal(sets('Dips')[0].assistKg, undefined);
   assert.equal(sets('Dips')[0].w, '');
 });
 

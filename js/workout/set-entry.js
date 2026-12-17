@@ -187,7 +187,7 @@ export function primarySetEntryMessage(result) {
  * a first-ever session must read as blank, not as "-- × --", which looks like
  * data that failed to load.
  *
- * @param {{w?: any, r?: any, sec?: any, dist?: any, mode?: string, loadMode?: string, bw?: any, calc?: any}|null|undefined} previousSet
+ * @param {{w?: any, r?: any, sec?: any, dist?: any, mode?: string, loadMode?: string, bw?: any, calc?: any, assistKg?: any}|null|undefined} previousSet
  * @param {string} [unit] the athlete's own unit — this app never converts, it labels
  * @returns {{text: string, label: string}|null}
  */
@@ -195,9 +195,12 @@ export function previousSetLabel(previousSet, unit = 'kg') {
   if (!previousSet) return null;
   const mode = setModeOf(previousSet);
   const loadMode = previousSet.calc?.loadMode || previousSet.loadMode;
-  const bodyweightLoad = previousSet.bw === true || loadMode === 'bodyweight' || loadMode === 'assisted';
+  const assistedLoad = loadMode === 'assisted';
+  const bodyweightLoad = previousSet.bw === true || loadMode === 'bodyweight' || assistedLoad;
   const weight = Number(String(previousSet.w ?? '').trim());
   const hasWeight = !bodyweightLoad && Number.isFinite(weight) && weight > 0;
+  const assist = Number(String(previousSet.assistKg ?? '').trim());
+  const hasAssist = assistedLoad && Number.isFinite(assist) && assist > 0;
 
   let value = '';
   if (mode === SET_MODE.TIME) {
@@ -210,13 +213,14 @@ export function previousSetLabel(previousSet, unit = 'kg') {
     const reps = Number(String(previousSet.r ?? '').trim());
     if (Number.isFinite(reps) && reps > 0) value = trimNumber(reps);
   }
-  if (!value && !hasWeight) return null;
+  if (!value && !hasWeight && !hasAssist) return null;
 
-  const weightPart = hasWeight ? `${trimNumber(weight)}${unit}` : '';
-  const text = weightPart && value ? `${weightPart} × ${value}`
-    : weightPart ? weightPart
-    : mode === SET_MODE.REPS ? `${value} ${plural(value, 'rep')}` : value;
-
+  const weightPart = hasAssist ? `Assist ${trimNumber(assist)}${unit}`
+    : hasWeight ? `${trimNumber(weight)}${unit}` : '';
+  const base = weightPart && value ? `${weightPart} × ${value}`
+    : weightPart ? weightPart : value;
+  const text = weightPart || mode !== SET_MODE.REPS
+    ? base : `${value} ${plural(value, 'rep')}`;
   return { text: `Last ${text}`, label: `Last time: ${text}` };
 }
 
@@ -272,7 +276,7 @@ export function compareWithPrevious(current, prior) {
  * glanceable token. `60×6`, `60×1:30`, `20×20m`, or `8` for an unloaded set.
  * Returns null when there is no honest prior set to show — the row then renders
  * an em dash rather than a blank that reads as "loading".
- * @param {{w?: any, r?: any, sec?: any, dist?: any, mode?: string, loadMode?: string, bw?: any, calc?: any}|null|undefined} previousSet
+ * @param {{w?: any, r?: any, sec?: any, dist?: any, mode?: string, loadMode?: string, bw?: any, calc?: any, assistKg?: any}|null|undefined} previousSet
  * @param {string} [unit]
  * @returns {{ text: string, label: string } | null}
  */

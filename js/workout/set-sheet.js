@@ -21,7 +21,7 @@ import {
 import { isBodyweightExercise, resolvedLoadMode } from './load-mode.js';
 import {
   editSetNote, editSetRest, removeCustomSetRow, setLoadBasis, setPerSetRir,
-  setSetLoadMode, setSetMode, setSetRest, setSetType, toggleSetFailure,
+  setSetAssistance, setSetBand, setSetLoadMode, setSetMode, setSetRest, setSetType, toggleSetFailure,
 } from './set-mutations.js';
 import { effectiveSetMode } from './set-shape.js';
 import { effortForSet, normalizeEffortRir } from './effort.js';
@@ -30,6 +30,7 @@ import { activeWorkoutDay, activeWorkoutWeekKey } from './one-off-session.js';
 import { closeManagedModal, openManagedModal } from '../ui/modal-stack.js';
 import { getSelectedDay, getState, rerenderWorkout } from './context.js';
 import { openPlateSheet } from './plate-sheet.js';
+import { displayWeightString, normalizeWeightUnit } from '../metrics/weight-unit.js';
 
 /** The set the sheet is currently editing, so a redraw can refresh in place. */
 let _open = /** @type {{ liftName: string, setIndex: number } | null} */ (null);
@@ -119,6 +120,34 @@ function render(liftName, setIndex) {
 
   const loadWrap = document.getElementById('setSheetLoadWrap');
   if (loadWrap) loadWrap.toggleAttribute('hidden', !bodyweightCapable);
+  const resolvedMode = resolvedLoadMode(set, liftName);
+  const assistWrap = document.getElementById('setSheetAssistWrap');
+  if (assistWrap) {
+    const showAssist = !versioned && resolvedMode === 'assisted';
+    assistWrap.toggleAttribute('hidden', !showAssist);
+    if (showAssist) {
+      const state = getState();
+      const unit = normalizeWeightUnit(state?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg');
+      const input = /** @type {HTMLInputElement|null} */ (document.getElementById('setSheetAssistValue'));
+      if (input) {
+        input.value = set.assistKg != null && set.assistKg !== ''
+          ? displayWeightString(set.assistKg, unit) : '';
+        input.dataset.displayed = input.value;
+        input.placeholder = set.band ? 'Band weight' : '0';
+        input.setAttribute('aria-label', `Assistance in ${unit} for set ${setIndex + 1}`);
+      }
+      const unitEl = document.getElementById('setSheetAssistUnit');
+      if (unitEl) unitEl.textContent = unit;
+    }
+  }
+  const bandWrap = document.getElementById('setSheetBandWrap');
+  if (bandWrap) {
+    const showBand = !versioned && (resolvedMode === 'banded' || resolvedMode === 'assisted');
+    bandWrap.toggleAttribute('hidden', !showBand);
+    if (showBand) {
+      markActive(document.getElementById('setSheetBand'), 'data-band', set.band || (resolvedMode === 'banded' ? 'M' : ''));
+    }
+  }
   const basisWrap = document.getElementById('setSheetBasisWrap');
   if (basisWrap) basisWrap.toggleAttribute('hidden', !basisCapable);
 
@@ -150,7 +179,17 @@ export function openSetSheet(liftName, setIndex) {
   openManagedModal(root);
 }
 
-export function closeSetSheet() {
+export function closeSetSheet({ flushAssist = true } = {}) {
+  if (flushAssist && _open) {
+    const wrap = document.getElementById('setSheetAssistWrap');
+    const input = /** @type {HTMLInputElement|null} */ (document.getElementById('setSheetAssistValue'));
+    if (wrap && !wrap.hasAttribute('hidden') && input && input.value !== (input.dataset.displayed || '')) {
+      const before = storedSet(_open.liftName, _open.setIndex)?.assistKg ?? '';
+      const saved = setSetAssistance(_open.liftName, _open.setIndex, input.value);
+      const after = storedSet(_open.liftName, _open.setIndex)?.assistKg ?? '';
+      if (saved && after !== before) rerenderWorkout();
+    }
+  }
   _open = null;
   // The open class is the sheet's own state, not the modal stack's: leaving it
   // on makes the stack's observer see a still-open dialog and re-open it on the
@@ -208,6 +247,12 @@ export async function handleSetSheetAction(target, action, liftName, sIdx) {
     rerenderWorkout();
     return;
   }
+  if (action === 'set-sheet-band') {
+    setSetBand(name, index, target.getAttribute('data-band') || 'M');
+    refreshSetSheet();
+    rerenderWorkout();
+    return;
+  }
   if (action === 'set-sheet-basis') {
     setLoadBasis(name, index, /** @type {any} */ (target.getAttribute('data-basis') || 'total'));
     refreshSetSheet();
@@ -242,12 +287,29 @@ export async function handleSetSheetAction(target, action, liftName, sIdx) {
   }
   if (action === 'set-sheet-remove') {
     const removed = await removeCustomSetRow(name, index);
-    if (removed) {
-      closeSetSheet();
-    } else {
+    if (!removed) {
       // Persistence failed and the original row was restored; keep the sheet
       // open on the still-existing set so the athlete can retry safely.
       refreshSetSheet();
+    } else {
+      closeSetSheet({ flushAssist: false });
     }
   }
+}
+
+let _assistInputBound = false;
+if (typeof document !== 'undefined' && !_assistInputBound) {
+  _assistInputBound = true;
+  document.addEventListener('change', (event) => {
+    const input = /** @type {HTMLElement|null} */ (event.target);
+    if (!input || input.id !== 'setSheetAssistValue' || !_open) return;
+    const field = /** @type {HTMLInputElement} */ (input);
+    if (field.value === (field.dataset.displayed || '')) return;
+    if (setSetAssistance(_open.liftName, _open.setIndex, field.value)) {
+      refreshSetSheet();
+      rerenderWorkout();
+    } else {
+      refreshSetSheet();
+    }
+  });
 }

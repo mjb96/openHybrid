@@ -40,8 +40,6 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   const mode = setMode || effectiveSetMode(sData, exerciseName, null);
   const typeClass  = type === 'W' ? 'type-warmup' : type === 'D' ? 'type-dropset' : type === 'F' ? 'type-amrap' : '';
 
-  const loadState = sData.bw ? 'BW' : (sData.band || '');
-  const loadCls = loadState === '' ? 'weighted' : loadState === 'BW' ? 'bw' : loadState;
   const convention = setConventionLabels(sData, weightUnit);
   const bodyweightCapable = !convention && isBodyweightExercise(exerciseName);
   const loadClass = convention ? sData.calc.loadClass : catalogueLoadModel(exerciseName).loadClass;
@@ -56,14 +54,20 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
     ? 'Rest default'
     : restSeconds <= 0 ? 'Rest off' : `Rest ${Math.floor(restSeconds / 60)}:${String(restSeconds % 60).padStart(2, '0')}`;
   const directMode = convention ? sData.calc.loadMode : resolvedLoadMode(sData, exerciseName);
+  const loadState = sData.bw ? 'BW' : (sData.band || (directMode === 'assisted' ? 'assisted' : ''));
+  const loadCls = loadState === '' ? 'weighted' : loadState === 'BW' ? 'bw' : loadState;
   const showsWeightField = loadModeShowsWeight(directMode, loadClass);
-  // A card with no weighted rows omits the whole Weight column. A mixed card
-  // (for example added resistance on one set) keeps the column aligned with a
-  // non-editable summary cell for its unweighted rows.
+  const showsAssistSummary = directMode === 'assisted';
+  // A card with no weighted/assisted rows omits the whole load column. Mixed
+  // cards keep the column aligned with a non-editable summary cell for their
+  // unweighted or assisted rows; assisted cards use a read-only Assist cell.
   const keepWeightCell = options.keepWeightCell === true;
-  const omitWeightCell = !showsWeightField && !keepWeightCell;
+  const omitWeightCell = !showsWeightField && !showsAssistSummary && !keepWeightCell;
+  const assistStored = Number.parseFloat(sData.assistKg);
+  const assistDisplay = Number.isFinite(assistStored) && assistStored > 0
+    ? displayWeightString(assistStored, unit) : '';
   const weightReadonlyLabel = directMode === 'assisted'
-    ? `Assist${sData.band ? ` · ${String(sData.band)}` : ''}`
+    ? (assistDisplay ? `Assist ${assistDisplay}${unit}` : sData.band ? `Assist · ${String(sData.band)}` : 'Assist')
     : 'Bodyweight';
   const knownBodyweight = Number.isFinite(Number.parseFloat(bodyweight)) && Number.parseFloat(bodyweight) > 0
     ? Number.parseFloat(bodyweight) : null;
@@ -114,7 +118,12 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   const priorLoadClass = previousSetData?.calc?.loadClass || loadClass;
   const priorShowsWeight = previousSetData ? loadModeShowsWeight(priorLoadMode, priorLoadClass) : false;
   const previousDisplay = previousSetData
-    ? { ...previousSetData, w: priorShowsWeight ? displayWeightString(previousSetData.w, unit) : '' }
+    ? {
+      ...previousSetData,
+      w: priorShowsWeight ? displayWeightString(previousSetData.w, unit) : '',
+      ...(previousSetData.assistKg != null && previousSetData.assistKg !== ''
+        ? { assistKg: displayWeightString(previousSetData.assistKg, unit) } : {}),
+    }
     : null;
   const prev = previousSetCompact(previousDisplay, weightUnit);
   const priorWeight = parseFloat(previousDisplay?.w);
@@ -164,7 +173,7 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   const detailHtml = detailHints ? `<div class="set-row-detail">${detailHints}</div>` : '';
 
   return `<div class="set-row-shell" data-set-row-shell data-set-index="${sIdx}">
-    <div class="cockpit-set-row ${sData.c ? 'is-complete' : ''} ${typeClass} ${sData.isPR ? 'is-pr' : ''}${omitWeightCell ? ' set-row--no-weight' : ''}"${hasRole ? ` data-set-role="${escapeHtml(String(roleTag.role))}"` : ''}${boAttrs} data-set-index="${sIdx}" data-set-mode="${escapeHtml(String(mode))}" data-load-mode="${escapeHtml(String(directMode))}"${showsWeightField ? '' : ' data-weight-field="hidden"'}${basisCapable ? ` data-load-basis="${escapeHtml(basis)}"` : ''} data-set-type="${escapeHtml(String(type))}" data-rest-label="${escapeHtml(restLabel)}" data-load-label="${escapeHtml(loadCls)}" data-basis-label="${escapeHtml(basisCapable ? basisLabel(basis) : '')}" data-failure="${sData.failure ? '1' : ''}" data-rir="${escapeHtml(String(rirAttr))}"${sData.prKind ? ` data-pr-kind="${escapeHtml(String(sData.prKind))}"` : ''}>
+    <div class="cockpit-set-row ${sData.c ? 'is-complete' : ''} ${typeClass} ${sData.isPR ? 'is-pr' : ''}${omitWeightCell ? ' set-row--no-weight' : ''}"${hasRole ? ` data-set-role="${escapeHtml(String(roleTag.role))}"` : ''}${boAttrs} data-set-index="${sIdx}" data-set-mode="${escapeHtml(String(mode))}" data-load-mode="${escapeHtml(String(directMode))}"${sData.band ? ` data-band="${escapeHtml(String(sData.band))}"` : ''}${sData.assistKg ? ` data-assist-default="${escapeHtml(String(sData.assistKg))}"` : ''}${showsWeightField ? '' : ' data-weight-field="hidden"'}${basisCapable ? ` data-load-basis="${escapeHtml(basis)}"` : ''} data-set-type="${escapeHtml(String(type))}" data-rest-label="${escapeHtml(restLabel)}" data-load-label="${escapeHtml(loadCls)}" data-basis-label="${escapeHtml(basisCapable ? basisLabel(basis) : '')}" data-failure="${sData.failure ? '1' : ''}" data-rir="${escapeHtml(String(rirAttr))}"${sData.prKind ? ` data-pr-kind="${escapeHtml(String(sData.prKind))}"` : ''}>
     ${roleTagHtml}
     ${sData.isPR ? `<span class="pr-badge">${escapeHtml(prKindLabel(sData.prKind))}</span>` : ''}
     <button type="button" class="set-num-lbl" data-action="open-set-sheet"
@@ -177,8 +186,8 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
       ? `<div class="set-entry set-entry--weight">
       <input type="number" inputmode="decimal" class="input-weight-node" enterkeyhint="next" aria-label="${convention ? escapeHtml(`Weight in ${convention.weight}`) : (loadClass !== 'external-load' && directMode === 'weighted' ? 'Added load' : 'Effective load')} for set ${sIdx + 1}" placeholder="${escapeHtml(weightPlaceholder)}" data-ghost-default="${escapeHtml(ghostDefault)}" data-prescribed="${escapeHtml(prescribedPlaceholder)}" data-display-value="${escapeHtml(effectiveValue)}" value="${escapeHtml(effectiveValue)}">
     </div>`
-      : keepWeightCell
-        ? `<div class="set-entry set-entry--weight set-entry--readonly" aria-hidden="true"><span class="set-load-readonly">${escapeHtml(weightReadonlyLabel)}</span></div>`
+      : keepWeightCell || showsAssistSummary
+        ? `<div class="set-entry set-entry--weight set-entry--readonly"><span class="set-load-readonly"${showsAssistSummary ? ` aria-label="Assistance for set ${sIdx + 1}: ${escapeHtml(weightReadonlyLabel)}"` : ''}>${escapeHtml(weightReadonlyLabel)}</span></div>`
         : ''}
     <div class="set-entry set-entry--value">
       ${mode === 'time'
@@ -231,7 +240,7 @@ function exerciseFocusHTML({ focus, safeLiftName }) {
   </div>`;
 }
 
-export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, positionLabel = '', weightUnit = 'kg', weightColumnLabel = 'Reps', focus, hasTechnique = false, progress = null, showSetRowsHint = false, showWeightColumn = true }) {
+export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, positionLabel = '', weightUnit = 'kg', weightColumnLabel = 'Reps', loadColumnLabel = 'Weight', focus, hasTechnique = false, progress = null, showSetRowsHint = false, showWeightColumn = true }) {
   const foldedIntoFocus = diagnostic?.reasonInFocus === true;
   const stalledBadge = diagnostic.isStalled && !foldedIntoFocus ? `<span class="badge-stall-indicator">PROGRESS CHECK</span>` : '';
   const targetStyle  = diagnostic.isStalled && !foldedIntoFocus ? 'color: var(--color-amber); font-weight: 800;' : '';
@@ -310,7 +319,7 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
       <div class="set-rows-head${showWeightColumn ? '' : ' set-rows-head--no-weight'}" aria-hidden="true" data-has-weight="${showWeightColumn ? 'true' : 'false'}">
         <span class="srh-lbl">Set</span>
         <span class="srh-lbl">Prev</span>
-        ${showWeightColumn ? '<span class="srh-lbl">Weight</span>' : ''}
+        ${showWeightColumn ? `<span class="srh-lbl">${escapeHtml(loadColumnLabel)}</span>` : ''}
         <span class="srh-lbl">${weightColumnLabel === 'Distance' ? 'Dist' : weightColumnLabel}</span>
         <span class="srh-lbl">Done</span>
       </div>
