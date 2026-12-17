@@ -43,6 +43,7 @@ const CORE = [
   './css/progress.css',
   './css/recovery.css',
   './css/settings.css',
+  './css/share-studio.css',
   './css/tokens.css',
   './css/styles.css',
   './js/vendor/leaflet/leaflet.js',

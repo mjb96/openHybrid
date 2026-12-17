@@ -22,7 +22,11 @@ test('an action is categorised from the registry, never guessed', () => {
   assert.equal(categoryOf('open-bw-sheet'), 'sheet');
   assert.equal(categoryOf('close-bw-sheet'), 'dismiss');
   assert.equal(categoryOf('delete-activity'), 'destructive');
-  assert.equal(categoryOf('share-workout-card'), 'external');
+  // Both workout share entries now open the in-app Share Studio sheet; other
+  // share entries (PR card, profile, progress…) still leave the app directly.
+  assert.equal(categoryOf('share-workout-card'), 'sheet');
+  assert.equal(categoryOf('share-activity'), 'sheet');
+  assert.equal(categoryOf('share-pr-card'), 'external');
   assert.equal(categoryOf('set-unit'), 'mutate');
   assert.equal(categoryOf('not-a-real-action'), 'unknown');
 });

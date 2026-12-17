@@ -3084,11 +3084,29 @@ failed the workout-picker step before Tuesday opened. The browser check now
 waits for the picker transition and pending navigation, then requires Tuesday
 to render before asserting that Monday’s rest was cleared.
 
-The change awaits exact-head CI and owner merge approval. Physical Android
+The corrected C4 head `c5707d99` passed [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49962047673) and awaits owner merge approval. Physical Android
 rest alerts, IME and system Back are **NOT RUN**. Swipe Delete merged as [#528](https://github.com/mjb96/openHybrid/pull/528)
 at `93943bcb` (`0.11.0`). Share Studio will need a version newer than C4.
 
+### Share Studio — review candidate
+
+Share Studio targets `0.14.0` above the `0.13.0` C4 draft. The workout receipt
+and History open the same editor for templates, photos, presets and PNG
+export. The editor keeps the existing workout facts and exact History identity.
+The focused browser check verified every template and aspect, PNG and ZIP
+export, local photo and crop persistence, paging, presets and modal focus.
+The photo preview and reopen render the same stored JPEG. The Android build,
+lint and unit tests passed. Physical Sharesheet, IME and Back tests remain
+outstanding. Local `npm run preflight` passed all 73 required browser checks
+in 698.8 seconds. The first theme-visibility attempt timed out and its unchanged
+retry passed. [Design](design/share-studio.md) ·
+[Inspected gallery](screenshots/share-studio/README.md).
+
 ## 23. Session log
+
+- **2026-12-17 — Share Studio prepared as a review candidate (`0.14.0`).**
+  - Built on the verified C4 head `c5707d99` with schema v20. The same stored image is used before and after reopening. Verified persisted crop controls and inspected updated synthetic PNG and UI captures. Gradle `testDebugUnitTest lintDebug assembleDebug` passed. Physical Android acceptance remains outstanding.
+  - [Share Studio candidate](#share-studio--review-candidate) and [gallery](screenshots/share-studio/README.md).
 
 - **2026-12-17 — C4 Rate a set during rest prepared for review (targets 0.11.0).**
   - Rebased onto #527 (`3795fd83`) and reconciled V8’s merged status against #526.
@@ -3165,9 +3183,3 @@ at `93943bcb` (`0.11.0`). Share Studio will need a version newer than C4.
   - [PR #517](https://github.com/mjb96/openHybrid/pull/517) squash-merged at `415d7822` from approved head `f7fbb136`. The trees match. The production runtime allowlist is unchanged, and the index, manifest, worker and five other deployed files match both commits. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49416563104) · [Main security scan](https://github.com/mjb96/openHybrid/actions/runs/49417640557).
   - [PR #518](https://github.com/mjb96/openHybrid/pull/518) preserves Flash's shared session sheet, week panel and one-tap workout entry. The review pass restores the Studio surface and reflow, corrects dated recaps and guarded Train previews, and preserves sibling preferences through density saves, Reset and backup transfer. Codex's rebased candidate `d249f5ba` passed exact-head Required verification, CodeQL and the Workers preview. The takeover review corrected Customize Home preview reflow at 320/390 with 200% text, hid the empty Recovery group on rest days without readiness, and suppressed the duplicate week-end next-session line; local `npm run verify` and the full 70-check preflight passed. [Production-bundle screenshots](screenshots/v7-home-train/implementation/README.md) and [handoff](../HANDOFF.md). Exact-head CI is recorded on the PR.
   - Physical Android and owner-installed PWA remain outstanding. The implementation still requires exact-head owner approval.
-
-- **2026-12-14 — V2 Studio shell and exact return delivered.**
-  - [PR #515](https://github.com/mjb96/openHybrid/pull/515) squash-merged as `ca44ffb69ee07ba5bef39e1869fa7484c9622738` from approved head `8e96dd4b48291f9515ee444f78135d422049c227`. Both commits have tree `44437ec995da00edc403761ac36086f12f5cc3ce`.
-  - [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49206476793) passed static, 69 browser checks and Android CI on the approved head. The Progress check now clicks at the measured viewport position after entry motion and keeps the two-pixel and focus requirements. [Post-merge CodeQL](https://github.com/mjb96/openHybrid/actions/runs/49208731164) passed.
-  - [Production](https://openhybrid.app/) serves `openhybrid-v122-h288575d2445e`. All 20 compared files, including the index, manifest, worker and changed shipped assets, match the 414-file staged root. Fresh Chromium verified canonical and legacy launches online and offline, including five offline legacy launches with training preserved. The live Progress 3M → Month → exact History round trip restored the row, scroll, focus and range.
-  - Physical Android and owner-installed PWA acceptance remain open. No signed build, tag or release was created. [Flash owns the follow-on implementation](design/cycle-3/flash-next-ui.md).

@@ -513,9 +513,7 @@ render is unverified in the restricted environment. WLC-01/02/11/12 remains
 **partial/in review**: #529 original head `d8ce6959` passed CI, but a reproduced
 independent-side retention regression requires correction before approval.
 WLC-05 remains **outstanding**; existing C4 WIP and its eight passing unit tests
-are preserved, not integrated. See the continuation entry in
-[`CODEX-HANDOVER.md`](../../handover/CODEX-HANDOVER.md) for exact heads, patch
-recovery locations, local verification limitations and next dependency order.
+were preserved at the time of this review. The [canonical delivery view](../../IMPROVEMENT_ROADMAP.md#27-workout-logging-and-calculation-accuracy--mandatory-v100-milestone) records the current dependency order.
 No WLC completion status or production release is asserted by this review.
 
 ### Follow-up verification (16 December 2026)
@@ -525,5 +523,4 @@ including 200% text. The focused set-row check caught and then verified the
 correction for a hidden Delete control widening closed rows. The #529 candidate
 now preserves completed side data even when import strips corrupt calculation
 metadata, with an explicit validated round-trip and merge regression. Both
-remain in review. See the [handover](../../handover/CODEX-HANDOVER.md) for the
-local gates and exact-head status.
+were in review at that point. See the [canonical delivery view](../../IMPROVEMENT_ROADMAP.md#27-workout-logging-and-calculation-accuracy--mandatory-v100-milestone) for current status.

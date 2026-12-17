@@ -21,6 +21,7 @@ import { fromCanonicalWeight, normalizeWeightUnit } from '../metrics/weight-unit
 import { formatPace } from '../analytics/utils.js';
 import { PALETTES, normalizePalette } from '../theme.js';
 import { SEX_VALUES, sexLabel } from '../profile/sex.js';
+import { defaultShareStudioPrefs, isCanonicalShareStudioPrefs } from '../share/studio-prefs.js';
 
 /**
  * @typedef {'text'|'number'|'select'|'toggle'|'time'|'object'|'system'} SettingType
@@ -141,6 +142,7 @@ export const SETTINGS_REGISTRY = freeze([
   { key: 'reducedMotion', label: 'Motion', type: 'select', group: 'appearance', section: 'once', page: 'once.look', default: 'system', choices: ['system', 'reduce', 'full'], keywords: ['reduced motion', 'animation', 'accessibility'], summary: (s) => titleCase(s?.settings?.reducedMotion || 'system') },
   { key: 'textSize', label: 'Text size', type: 'select', group: 'appearance', section: 'once', page: 'once.look', default: 'default', choices: ['default', 'large', 'xlarge'], keywords: ['text', 'font', 'size', 'larger', 'accessibility'], summary: (s) => { const v = s?.settings?.textSize; return v === 'large' ? 'Large' : v === 'xlarge' ? 'Extra large' : 'Default'; } },
   { key: 'haptics', label: 'Haptics', type: 'toggle', group: 'appearance', section: 'once', page: 'once.look', default: true, keywords: ['vibration', 'haptic', 'buzz', 'feedback'], summary: (s) => s?.settings?.haptics === false ? 'Off' : 'On' },
+  { key: 'shareStudio', label: 'Share Studio preferences', type: 'object', group: 'appearance', section: 'once', page: 'once.look', default: defaultShareStudioPrefs(), keywords: ['share', 'image', 'template', 'preset'], summary: () => 'Workout images' },
   { key: 'ui', label: 'Home and Progress layout', type: 'object', group: 'appearance', section: 'once', page: 'once.look', default: {}, keywords: ['customize', 'hidden', 'order', 'home layout'], summary: () => 'Customized' },
   { key: 'hybridTraining', label: 'Hybrid presentation', type: 'toggle', group: 'training', section: 'once', page: 'once.modules', default: true, keywords: ['running', 'strength', 'balance', 'hybrid'], summary: (s) => hybridTrainingEnabled(s) ? 'On' : 'Off' },
   { key: 'modules', label: 'Feature modules', type: 'object', group: 'training', section: 'once', page: 'once.modules', default: {}, keywords: ['running', 'fasting', 'health', 'recovery', 'modules'], summary: (s) => `${['running', 'fasting', 'health', 'recovery'].filter((id) => moduleOn(s, id)).length} of 4 on` },
@@ -332,6 +334,7 @@ export function validateSettingValue(entry, value) {
       return { ok: true };
     }
     case 'object':
+      if (entry.key === 'shareStudio') return isCanonicalShareStudioPrefs(value) ? { ok: true } : { ok: false, reason: 'Invalid share design.' };
       return value !== undefined && typeof value === 'object' ? { ok: true } : { ok: false, reason: 'Invalid object.' };
     default:
       return { ok: true };

@@ -232,10 +232,25 @@ export async function saveBinaryExport(file, providedRuntime = {}) {
 }
 
 /**
+ * Android WebView has no Web Share API. The trusted bundled host can open the
+ * Android Sharesheet for one exported workout PNG.
+ * @param {{filename: string, bytes: Uint8Array, title: string, caption: string}} file
+ */
+export function shareNativeWorkoutPng(file) {
+  const runtime = runtimeDefaults();
+  const win = /** @type {any} */ (runtime.window);
+  const bridge = win?.HybridFileExportBridge;
+  if (typeof bridge?.shareWorkoutPng !== 'function') return null;
+  return saveBinaryNative({ ...file, mime: 'image/png' }, win, bridge, runtime,
+    (id) => bridge.shareWorkoutPng(file.filename, base64FromBytes(file.bytes), file.title, file.caption, id));
+}
+
+/**
  * Send binary bytes through the Android bridge and wait for its confirmation.
  * At most one export runs at a time (the native side enforces that too).
  */
-function saveBinaryNative(file, win, bridge, runtime) {
+function saveBinaryNative(file, win, bridge, runtime,
+  send = (id) => bridge.saveBinaryFile(file.filename, base64FromBytes(file.bytes), file.mime, id)) {
   return new Promise((resolve) => {
     const id = `bin_${++callbackSeq}_${Date.now()}`;
     let done = false;
@@ -253,14 +268,14 @@ function saveBinaryNative(file, win, bridge, runtime) {
     win.__fileExportCB[id] = (json) => {
       try {
         const result = JSON.parse(json || '{}');
-        const status = ['saved', 'cancelled', 'error'].includes(result.status) ? result.status : 'error';
+        const status = ['saved', 'cancelled', 'started', 'error'].includes(result.status) ? result.status : 'error';
         finish({ status, message: result.message || null, filename: result.filename || file.filename });
       } catch {
         finish({ status: 'error', message: 'Android returned an invalid save result.' });
       }
     };
     try {
-      bridge.saveBinaryFile(file.filename, base64FromBytes(file.bytes), file.mime, id);
+      send(id);
     } catch (error) {
       finish({ status: 'error', message: error instanceof Error ? error.message : 'Android save failed.' });
     }

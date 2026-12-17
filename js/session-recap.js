@@ -26,6 +26,7 @@ import { muscleHeatmapHTML } from './home/body-heatmap.js';
 import { icon } from './ui/icons.js';
 import { sharePRCard, topPR } from './brain/pr-share.js';
 import { shareWorkoutCard } from './share/workout-share.js';
+import { shareSetSnapshot } from './share/studio-model.js';
 import { formatRunDistance, formatRunPace } from './workout/run-units.js';
 import { showToast } from './state.js';
 import { resolveProgramForState } from './programs/resolve.js';
@@ -173,8 +174,8 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
 
     // Full per-set list (working + warm-ups, in order) for the Breakdown grid.
     const setList = sets
-      .filter((s) => isCompletedSet(s))
-      .map((s) => ({
+      .flatMap((s, index) => !isCompletedSet(s) ? [] : [{
+        shareSet: shareSetSnapshot(s), index: index + 1,
         w: parseFloat(s.w) || 0, r: parseInt(s.r, 10) || 0,
         mode: setModeOf(s), sec: Number(s.sec) || 0, dist: Number(s.dist) || 0,
         warmup: isWarmupSet(s), working: isValidWorkingSet(s), type: s.type || '', failure: s.failure === true,
@@ -186,7 +187,7 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
         // roles from the completed session, never re-derived from the current
         // program. Absent on pre-role / non-J&T workouts → no chip (unchanged).
         role: s.role || null, roleReps: s.roleReps ?? null,
-      }));
+      }]);
 
     // Muscle credits are owned by buildSessionMuscles (the same reducer the
     // body map and analytics use), so the bar list and the map cannot disagree.

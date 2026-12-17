@@ -3,6 +3,23 @@
 *Snapshot: 2026-12-17, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## Share Studio — review candidate · 17 December 2026
+
+`codex/share-studio-review` targets `0.14.0` above C4 head `c5707d99`.
+[Share Studio](docs/design/share-studio.md) opens from a saved workout receipt
+or History detail. It makes the preview and export from the same workout model
+and PNG renderer. The local background is decoded from the stored image both
+on first preview and on reopen. Share preferences use the existing settings
+and backup owners. Schema v20 is unchanged.
+
+The [refreshed photo gallery](docs/screenshots/share-studio/README.md) shows the
+stored image, crop and dimming states. Gradle `testDebugUnitTest lintDebug
+assembleDebug` passed with bundled build `bec61ab56b58c`. Physical Sharesheet,
+keyboard and system Back acceptance are outstanding.
+
+The sequence after Share Studio starts with WLC-10 bodyweight logging at
+`0.15.0`. See the [existing implementation sequence](docs/design/workout-logging-calculation/README.md#implementation-sequence-and-version-increments).
+
 ## C4 Rate a set during rest — implementation candidate · 17 December 2026
 
 Draft [#530](https://github.com/mjb96/openHybrid/pull/530) targets `0.13.0`
@@ -16,7 +33,8 @@ The timer snapshot carries the source coordinates and performed-row signature.
 The mutation revalidates the source and requires a successful local save before
 showing the rating as saved. C4 uses the existing effort fields in schema v20.
 See the [canonical delivery entry](docs/IMPROVEMENT_ROADMAP.md#c4-rate-a-set-during-rest--review-candidate)
-for verification status and remaining gates. Physical Android rest alerts,
+for verification status and remaining gates. Required verification passed on
+C4 head `c5707d99`. Physical Android rest alerts,
 IME and system Back are **NOT RUN**. Share Studio’s existing `0.13.0` branch
 will need its own version bump after C4.
 
@@ -38,7 +56,8 @@ both removal entry points and verifies them against rest rating.
 **Calculation core · Review.** [#529](https://github.com/mjb96/openHybrid/pull/529)
 owns schema v20 and versioned set calculations. It preserves legacy arithmetic
 and completed-set meaning. The C4 draft is stacked so the calculation review
-can be approved independently. Physical Android acceptance is outstanding.
+can be approved independently. Required verification and security passed on
+#529 head `91382f7e`. Physical Android acceptance is outstanding.
 
 ## V8 Active workout cockpit — delivered · 15 December 2026
 

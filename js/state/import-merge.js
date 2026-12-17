@@ -30,6 +30,7 @@
 // `mergeStates` returns a NEW state object and a report; the caller decides
 // whether to commit it.
 // =============================================================================
+import { mergeShareStudioPrefs } from '../share/studio-prefs.js';
 import { isValidRoutine, isValidRoutineFolder } from './import-validate.js';
 import { isHomePreviewDensity, normalizeHomePreviewPreference, setHomePreviewDensity } from '../ui/customize.js';
 import { isValidWorkingSet } from '../set-utils.js';
@@ -490,7 +491,7 @@ function mergePreferenceMap(current, imported, counts) {
  * @param {Record<string, any>} imported
  * @param {ReturnType<typeof tally>} counts
  */
-function mergeSettings(current, imported, counts) {
+function mergeSettings(current, imported, counts, dropped) {
   const out = isRecord(current) ? { ...current } : {};
   for (const [key, value] of Object.entries(isRecord(imported) ? imported : {})) {
     if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
@@ -513,6 +514,16 @@ function mergeSettings(current, imported, counts) {
       continue;
     }
     const existing = out[key];
+    if (key === 'shareStudio') {
+      const omitted = [];
+      const merged = mergeShareStudioPrefs(existing, value, omitted);
+      for (const id of omitted) dropped.push({ kind: 'share preset', id, reason: 'preset capacity reached; local presets retained' });
+      if (!(key in out)) counts.added += 1;
+      else if (JSON.stringify(existing) !== JSON.stringify(merged)) counts.updated += 1;
+      else counts.skipped += 1;
+      out[key] = merged;
+      continue;
+    }
     if (!(key in out)) { out[key] = clone(value); counts.added += 1; continue; }
     if (isDefaultish(existing) && !isDefaultish(value)) {
       out[key] = clone(value);
@@ -682,7 +693,7 @@ export function mergeStates(current, imported) {
   // Preferences are keyed maps, merged one entry at a time.
   const currentSettings = isRecord(current?.settings) ? current.settings : {};
   if (isRecord(imported?.settings)) {
-    state.settings = mergeSettings(currentSettings, imported.settings, counts.settings);
+    state.settings = mergeSettings(currentSettings, imported.settings, counts.settings, dropped);
     for (const key of ['exercisePrefs', 'favouriteExercises', 'restOverrides', 'musclePriorities', 'equipmentProfiles']) {
       if (!(key in imported.settings)) continue;
       const merged = Array.isArray(imported.settings[key])

@@ -1,15 +1,22 @@
 package com.mjb96.openhybrid
 
+import android.content.ClipData
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -23,6 +30,7 @@ class FileExportBridge(
     private val launchCreateDocument: (filename: String, mime: String) -> Unit,
 ) {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val sharePreparing = AtomicBoolean(false)
     private val pending = AtomicReference<ExportSafe.Request?>()
 
     @JavascriptInterface
@@ -50,6 +58,51 @@ class FileExportBridge(
             return
         }
         enqueue(request)
+    }
+
+    /** Open the system Sharesheet with temporary read access to a workout PNG. */
+    @JavascriptInterface
+    fun shareWorkoutPng(filename: String, base64: String, title: String, caption: String, callbackId: String) {
+        val safeCallback = BridgeSafe.callbackId(callbackId) ?: return
+        if (base64.length > (ExportSafe.MAX_PNG_BYTES + 2) / 3 * 4 || title.length > 512 || caption.length > 2048) {
+            resolve(safeCallback, "error", null, "Invalid workout image.")
+            return
+        }
+        webView.post {
+            if (!TrustedOrigin.isTrusted(webView.url) || !sharePreparing.compareAndSet(false, true)) {
+                resolve(safeCallback, "error", null, "Could not open Android sharing.")
+                return@post
+            }
+            scope.launch {
+                val prepared = runCatching {
+                    val bytes = android.util.Base64.decode(base64, android.util.Base64.NO_WRAP)
+                    check(ExportSafe.isWorkoutPng(filename, bytes))
+                    val root = File(context.cacheDir, "workout-shares").apply { mkdirs() }
+                    val cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
+                    root.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.deleteRecursively() }
+                    val folder = File(root, UUID.randomUUID().toString()).apply { check(mkdir()) }
+                    val image = File(folder, filename).apply { writeBytes(bytes) }
+                    FileProvider.getUriForFile(context, "${context.packageName}.workout-share", image)
+                }
+                webView.post {
+                    sharePreparing.set(false)
+                    val opened = prepared.mapCatching { uri ->
+                        check(TrustedOrigin.isTrusted(webView.url))
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/png"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_SUBJECT, title)
+                            putExtra(Intent.EXTRA_TEXT, caption)
+                            clipData = ClipData.newUri(context.contentResolver, filename, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(send, null))
+                    }
+                    if (opened.isSuccess) resolve(safeCallback, "started", filename, null)
+                    else resolve(safeCallback, "error", null, "Could not open Android sharing.")
+                }
+            }
+        }
     }
 
     /** Compatibility path for old data: download links handled by MainActivity. */

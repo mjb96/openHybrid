@@ -67,44 +67,53 @@ export function drawPRCard(ctx, W, H, pr, state) {
   ctx.fillText('OPENHYBRID', W / 2, 1280);
 }
 
+/** @param {HTMLCanvasElement} canvas @returns {Promise<Blob>} */
+export function encodeCanvasPng(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob?.size) resolve(blob);
+      else reject(new Error('Could not create the card'));
+    }, 'image/png');
+  });
+}
+
 /**
- * Share (or download) an already-drawn canvas. The ONE place the
- * navigator.share → download fallback lives, so every card behaves the same.
+ * The common image-sharing path. The preview can supply an already encoded
+ * PNG so the system share picker opens directly from a deliberate tap.
  * @param {HTMLCanvasElement} canvas
- * @param {{ filename: string, caption?: string, title?: string, toast?: Function, savedMessage?: string }} opts
+ * @param {{ filename: string, caption?: string, title?: string, toast?: Function,
+ *   savedMessage?: string, png?: Blob, downloadOnly?: boolean }} opts
  */
-export function shareImageCanvas(canvas, { filename, caption = '', title = '', toast = () => {}, savedMessage = 'Card saved' } = /** @type {any} */ ({})) {
-  const fname = filename || 'openhybrid-card.png';
-  const finish = async (blob) => {
-    const file = blob && typeof File !== 'undefined' ? new File([blob], fname, { type: 'image/png' }) : null;
-    if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file], title, text: caption }).catch(() => {});
-      return;
-    }
-    if (blob) {
+export async function shareImageCanvas(canvas, {
+  filename, caption = '', title = '', toast = () => {}, savedMessage = 'Card saved', png, downloadOnly = false,
+} = /** @type {any} */ ({})) {
+  const name = filename || 'openhybrid-card.png';
+  try {
+    const blob = png || await encodeCanvasPng(canvas);
+    const file = typeof File !== 'undefined' ? new File([blob], name, { type: 'image/png' }) : null;
+    if (!downloadOnly && file && navigator.share && navigator.canShare?.({ files: [file] })) {
       try {
-        const bytes = new Uint8Array(await blob.arrayBuffer());
-        // The browser/Android export service owns the download and native bridge
-        // path. A data: anchor was blocked by the app's CSP, so "Share" silently
-        // did nothing on the installed PWA.
-        const { saveBinaryExport, exportResultMessage } = await import('../portability/export-service.js');
-        const result = await saveBinaryExport({ filename: fname, bytes, mime: 'image/png' });
-        const message = exportResultMessage(result, 'Card');
-        toast(result.status === 'saved' ? (savedMessage || message.message) : message.message, message.error);
-      } catch (_) {
-        toast('Could not save the card', true);
+        await navigator.share({ files: [file], title, text: caption });
+      } catch (error) {
+        if (error?.name !== 'AbortError') toast('Could not share the card. Try downloading it.', true);
       }
       return;
     }
-    try {
-      const a = document.createElement('a');
-      a.href = canvas.toDataURL('image/png');
-      a.download = fname;
-      a.click();
-      toast(savedMessage);
-    } catch (_) { toast('Could not create the card', true); }
-  };
-  if (canvas.toBlob) canvas.toBlob(finish, 'image/png'); else finish(null);
+    const { saveBinaryExport, exportResultMessage, shareNativeWorkoutPng } = await import('../portability/export-service.js');
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    if (!downloadOnly && /^openhybrid-workout(?:-\d+)?\.png$/.test(name)) {
+      const native = await shareNativeWorkoutPng({ filename: name, bytes, title, caption });
+      if (native) {
+        if (native.status === 'error') toast(native.message || 'Could not open Android sharing.', true);
+        return;
+      }
+    }
+    const result = await saveBinaryExport({ filename: name, bytes, mime: 'image/png' });
+    const message = exportResultMessage(result, 'Card');
+    toast(result.status === 'saved' ? savedMessage : message.message, message.error);
+  } catch (_) {
+    toast('Could not create the card', true);
+  }
 }
 
 /** @param {any} pr @param {any} state @param {{showToast?:Function}} [opts] */

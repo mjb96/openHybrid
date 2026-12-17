@@ -30,6 +30,9 @@
 export const BROWSER_CHECK_TIMEOUT_SECONDS = Object.freeze({
   'scripts/gym-performance-browser-check.mjs': 300,
   'scripts/program-editor-browser-check.mjs': 300,
+  // Six templates × two aspects plus ZIP/PNG encodes took 3.5 min on the local
+  // machine; CI runners are slower, so give it a bounded 6-minute ceiling.
+  'scripts/share-studio-browser-check.mjs': 360,
   // UX1 expanded from a visual pass into the full logging/persistence matrix.
   // A Linux runner finished it in 134.1 s; slower duplicate CI runs exhausted
   // both 180 s attempts. Keep every assertion and a finite per-check ceiling.
@@ -142,6 +145,10 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/jt-shed-simplified-browser-check.mjs', seconds: 20.3 },
   { script: 'scripts/workout-history-browser-check.mjs', seconds: 36.1 },
   { script: 'scripts/history-browser-check.mjs', seconds: 45.4 },
+  // Share Studio: recap entry, six templates in the real 1080×1920/1080 canvas,
+  // PNG + multi-page ZIP downloads, presets across reopen, Escape/Back focus
+  // return and the 320/200%-text layout. Export encodes dominate the cost.
+  { script: 'scripts/share-studio-browser-check.mjs', seconds: 150 },
   { script: 'scripts/edit-saved-browser-check.mjs', seconds: 11.4 },
   { script: 'scripts/routines-browser-check.mjs', seconds: 50.8 },
   { script: 'scripts/exercise-picker-browser-check.mjs', seconds: 18.2 },
