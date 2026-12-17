@@ -29,6 +29,7 @@ import { normalizeSex } from '../profile/sex.js';
 import { SET_CALC_VERSION, validCalculationSnapshot, validLoadModelFields } from '../workout/set-conventions.js';
 
 import { isCanonicalShareStudioPrefs, normalizeShareStudioPrefs } from '../share/studio-prefs.js';
+import { sanitizeGarminStateForImport } from '../garmin/state.js';
 
 // A whole-file guard: a backup is read into memory as one string, so the limit
 // is a memory contract, not a product tier. 60 MB covers a heavy athlete's
@@ -192,6 +193,17 @@ export function sanitizeImportedStateDetailed(state) {
   }
   // A week schedule only maps a calendar week (Monday) → program day → date.
   // Anything else is dropped rather than trusted by the Home rail.
+  // Garmin device/sync state is local transport state. A backup may carry
+  // unresolved transfers or cached plans; sanitize/bound them on replace and
+  // never let malformed data reach the watch sync engine.
+  if (out.garmin != null) {
+    const clean = sanitizeGarminStateForImport(out.garmin);
+    if (clean) out.garmin = clean;
+    else {
+      delete out.garmin;
+      dropped.push({ kind: 'garmin', id: 'sync', reason: 'invalid Garmin sync state' });
+    }
+  }
   if (out.weekSchedule != null) {
     const DAYS = new Set(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
     const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);

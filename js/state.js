@@ -29,6 +29,7 @@ import { sessionSetPlan, clearSessionSetPlan, clearDaySetPlans } from './workout
 import { ensureEquipmentProfiles, projectActiveEquipmentProfile } from './equipment-profiles.js';
 import { ensureRoutines } from './routines/store.js';
 import { defaultShareStudioPrefs, normalizeShareStudioPrefs } from './share/studio-prefs.js';
+import { defaultGarminState } from './garmin/state.js';
 import { planCustomExercise } from './exercises/custom.js';
 import {
   beginRecoveryGate,
@@ -943,6 +944,7 @@ export async function pullEngineDataFromStorage() {
     prGoals: {},
     loadMetrics: { atl: 0, ctl: 0 },
     healthConnect: { connected: false, lastSync: null, hrv: [], restingHR: [], sleep: [], steps: [], vo2max: [], stepGoal: 10000, syncFields: { steps: true, restingHR: true, hrv: true, sleep: true }, fieldStatus: {} },
+    garmin: defaultGarminState(),
     wellnessLog: [],
     fastingSession: { active: false, startTime: null, goal: 16, history: [] },
     programLibrary: { bookmarks: [], completions: [], recentlyViewed: [], personalRatings: {}, activeFilters: {} },

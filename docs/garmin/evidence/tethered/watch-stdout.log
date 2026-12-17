@@ -1,0 +1,86 @@
+OH|init|phase=welcome|schema=2
+OH|comm-registered
+OH|resume|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=none|mode=none
+OH|tx-ok|hello
+OH|tx-done|hello|ok|acked=no
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>2, ts=>1797492153, cacheUpcoming=>true, hr=>true, rev=>1, restVib=>true, t=>config, unit=>kg, restWarn=>true, activity=>true}
+OH|config-applied|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=seen|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>2, ts=>1797492153, count=>1, rev=>1, t=>cacheStart}
+OH|cache-started|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=seen|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={est=>15, t=>plan, v=>2, unit=>kg, rev=>1, pid=>program:act_synthetic_hybrid:5:thu, kind=>today, cacheRev=>1, ex=>[{k=>Incline Dumbbell Press, prev=>{w=>30, r=>10, rir=>3}, n=>Incline Dumbbell Press, rest=>90, s=>[{w=>30, b=>each, tl=>10, r=>10, i=>e0s0}, {w=>30, b=>each, tl=>10, r=>10, i=>e0s1}, {w=>30, b=>each, tl=>10, r=>10, i=>e0s2}]}, {k=>Lateral Raise, prev=>{w=>12, r=>12, rir=>3}, n=>Dumbbell Lateral Raise, rest=>60, s=>[{w=>12, b=>each, tl=>12, r=>12, i=>e1s0}, {w=>12, b=>each, tl=>12, r=>12, i=>e1s1}, {w=>12, b=>each, tl=>12, r=>12, i=>e1s2}]}, {k=>Cable Triceps Pushdown, prev=>{w=>25, r=>12, rir=>3}, n=>Cable Triceps Pushdown, rest=>60, s=>[{r=>12, i=>e2s0, tl=>12, w=>25}, {r=>12, i=>e2s1, tl=>12, w=>25}, {r=>12, i=>e2s2, tl=>12, w=>25}]}], ts=>1797492153, title=>Push + Easy Run}
+OH|plan-staged|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=seen|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>2, ts=>1797492153, items=>[{n=>Barbell Bench Press}, {b=>each, n=>Incline Dumbbell Press}, {b=>each, n=>Dumbbell Lateral Raise}, {n=>Cable Triceps Pushdown}, {n=>Back Squat}, {n=>Romanian Deadlift}, {n=>Walking Lunge}, {n=>Barbell Row}, {n=>Overhead Press}], rev=>1, t=>exercises}
+OH|exercises-staged|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=seen|mode=none
+OH|phone-demo-waiting|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=seen|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>2, ts=>1797492153, count=>1, rev=>1, t=>cacheEnd, today=>program:act_synthetic_hybrid:5:thu}
+OH|cache-committed|phase=welcome|wid=-|title=-|rev=0|ex=-|set=0|rest=0|hr=--|phone=seen|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>2, pid=>program:act_synthetic_hybrid:5:thu, wid=>gw_tether_01, rev=>1, t=>start, ts=>1797492153}
+OH|rec|start|ok=yes
+OH|workout-started|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=1|ex=Incline Dumbbell Press|set=1|rest=0|hr=--|phone=seen|mode=none
+OH|progress-tx|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=1|ex=Incline Dumbbell Press|set=1|rest=0|hr=--|phone=seen|mode=none
+OH|phone-start|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=1|ex=Incline Dumbbell Press|set=1|rest=0|hr=--|phone=seen|mode=none
+OH|tx-ok|progress
+OH|tx-done|progress|ok|acked=no
+OH|phone-demo-active|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=1|ex=Incline Dumbbell Press|set=1|rest=0|hr=80|phone=seen|mode=none
+OH|weight-up|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=2|ex=Incline Dumbbell Press|set=1|rest=0|hr=80|phone=seen|mode=none
+OH|progress-tx|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=2|ex=Incline Dumbbell Press|set=1|rest=0|hr=80|phone=seen|mode=none
+OH|tx-ok|progress
+OH|tx-done|progress|ok|acked=no
+OH|phone-demo-weight|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=2|ex=Incline Dumbbell Press|set=1|rest=0|hr=80|phone=seen|mode=none
+OH|rec|lap
+OH|set-logged|phase=resting|wid=gw_tether_01|title=Push + Easy Run|rev=3|ex=Incline Dumbbell Press|set=2|rest=90|hr=80|phone=seen|mode=none
+OH|logged-set|id=e0s0|ex=Incline Dumbbell Press|r=10|w=32.500000|unit=kg
+OH|progress-tx|phase=resting|wid=gw_tether_01|title=Push + Easy Run|rev=3|ex=Incline Dumbbell Press|set=2|rest=90|hr=80|phone=seen|mode=none
+OH|tx-ok|progress
+OH|tx-done|progress|ok|acked=no
+OH|phone-demo-logged|phase=resting|wid=gw_tether_01|title=Push + Easy Run|rev=3|ex=Incline Dumbbell Press|set=2|rest=89|hr=80|phone=seen|mode=none
+OH|rest-skipped|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=3|ex=Incline Dumbbell Press|set=2|rest=0|hr=80|phone=seen|mode=none
+OH|progress-tx|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=3|ex=Incline Dumbbell Press|set=2|rest=0|hr=80|phone=seen|mode=none
+OH|tx-ok|progress
+OH|tx-done|progress|ok|acked=no
+OH|menu-open|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=3|ex=Incline Dumbbell Press|set=2|rest=0|hr=80|phone=seen|mode=menu
+OH|exercise-moved|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=4|ex=Dumbbell Lateral Raise|set=1|rest=0|hr=80|phone=seen|mode=none
+OH|progress-tx|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=4|ex=Dumbbell Lateral Raise|set=1|rest=0|hr=80|phone=seen|mode=none
+OH|tx-ok|progress
+OH|tx-done|progress|ok|acked=no
+OH|phone-demo-row|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=4|ex=Dumbbell Lateral Raise|set=1|rest=0|hr=80|phone=seen|mode=none
+OH|weight-up|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=5|ex=Dumbbell Lateral Raise|set=1|rest=0|hr=80|phone=seen|mode=none
+OH|progress-tx|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=5|ex=Dumbbell Lateral Raise|set=1|rest=0|hr=80|phone=seen|mode=none
+OH|tx-ok|progress
+OH|tx-done|progress|ok|acked=no
+OH|rec|lap
+OH|set-logged|phase=resting|wid=gw_tether_01|title=Push + Easy Run|rev=6|ex=Dumbbell Lateral Raise|set=2|rest=60|hr=80|phone=seen|mode=none
+OH|logged-set|id=e1s0|ex=Dumbbell Lateral Raise|r=12|w=14.500000|unit=kg
+OH|progress-tx|phase=resting|wid=gw_tether_01|title=Push + Easy Run|rev=6|ex=Dumbbell Lateral Raise|set=2|rest=60|hr=80|phone=seen|mode=none
+OH|tx-ok|progress
+OH|tx-done|progress|ok|acked=no
+OH|phone-demo-row-logged|phase=resting|wid=gw_tether_01|title=Push + Easy Run|rev=6|ex=Dumbbell Lateral Raise|set=2|rest=59|hr=80|phone=seen|mode=none
+OH|rest-skipped|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=6|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
+OH|progress-tx|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=6|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
+OH|tx-ok|progress
+OH|tx-done|progress|ok|acked=no
+OH|menu-open|phase=active|wid=gw_tether_01|title=Push + Easy Run|rev=6|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=menu
+OH|review|phase=review|wid=gw_tether_01|title=Push + Easy Run|rev=7|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
+OH|progress-tx|phase=review|wid=gw_tether_01|title=Push + Easy Run|rev=7|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
+OH|tx-ok|progress
+OH|tx-done|progress|ok|acked=no
+OH|phone-demo-review|phase=review|wid=gw_tether_01|title=Push + Easy Run|rev=7|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
+OH|workout-finished|phase=finished|wid=gw_tether_01|title=Push + Easy Run|rev=8|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
+OH|rec|save|ok=yes
+OH|done-payload|wid=gw_tether_01|rev=8|unit=kg|sets=2|skipped=0|endedAt=1797492174
+OH|done-tx|phase=finished|wid=gw_tether_01|title=Push + Easy Run|rev=8|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
+OH|phone-demo-finished|phase=finished|wid=gw_tether_01|title=Push + Easy Run|rev=8|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
+OH|tx-ok|done
+OH|tx-done|done|ok|acked=no
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>2, ts=>1797492174, wid=>gw_tether_01, rev=>8, t=>ack, ok=>true}
+OH|acked|phase=finished|wid=gw_tether_01|title=Push + Easy Run|rev=8|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>2, ts=>1797492174, wid=>gw_tether_01, rev=>8, t=>ack, ok=>true}
+OH|ack-duplicate|phase=finished|wid=gw_tether_01|title=Push + Easy Run|rev=8|ex=Dumbbell Lateral Raise|set=2|rest=0|hr=80|phone=seen|mode=none

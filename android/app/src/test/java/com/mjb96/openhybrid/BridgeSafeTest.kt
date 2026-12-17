@@ -84,6 +84,17 @@ class BridgeSafeTest {
     }
 
     @Test
+    fun eventScriptUsesFixedRegistryAndEscapesPayload() {
+        val payload = "{\"type\":\"message\",\"payload\":{\"t\":\"done\"}}"
+        val script = BridgeSafe.eventScript("__openhybridGarminEvent", payload)
+        assertNotNull(script)
+        assertTrue(script!!.startsWith("if(window.__openhybridGarminEvent){window.__openhybridGarminEvent("))
+        assertTrue(script.contains(BridgeSafe.javascriptString(payload)))
+        assertNull(BridgeSafe.eventScript("window", payload))
+        assertNull(BridgeSafe.eventScript("__x'];alert(1)//", payload))
+    }
+
+    @Test
     fun callbackScriptEscapesPayloadSoItCannotBreakOut() {
         // The literal is double-quoted, so the breakout risk is an unescaped " —
         // this payload tries to close the argument and inject a call.

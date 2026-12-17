@@ -1,0 +1,427 @@
+[
+  {
+    "v": 2,
+    "ts": 1797492163,
+    "app": "1.0.0",
+    "proto": 2,
+    "caps": [
+      "v2",
+      "rir",
+      "hr",
+      "activity",
+      "chunk"
+    ],
+    "t": "hello",
+    "unit": "kg",
+    "state": "idle",
+    "cacheRev": 0
+  },
+  {
+    "startedAt": 1797492165,
+    "phase": "active",
+    "t": "progress",
+    "v": 2,
+    "unit": "kg",
+    "rev": 1,
+    "act": {
+      "rec": true,
+      "saved": false,
+      "on": true
+    },
+    "wid": "gw_tether_01",
+    "cur": {
+      "total": 0,
+      "rest": 0,
+      "rrev": 0,
+      "ex": 1,
+      "set": 1
+    },
+    "pid": "program:act_synthetic_hybrid:5:thu",
+    "ts": 1797492165,
+    "title": "Push + Easy Run",
+    "ex": []
+  },
+  {
+    "startedAt": 1797492165,
+    "phase": "active",
+    "t": "progress",
+    "v": 2,
+    "unit": "kg",
+    "rev": 2,
+    "act": {
+      "rec": true,
+      "saved": false,
+      "on": true
+    },
+    "wid": "gw_tether_01",
+    "cur": {
+      "total": 0,
+      "rest": 0,
+      "rrev": 0,
+      "ex": 1,
+      "set": 1
+    },
+    "pid": "program:act_synthetic_hybrid:5:thu",
+    "ts": 1797492166,
+    "title": "Push + Easy Run",
+    "ex": [],
+    "hr": 80
+  },
+  {
+    "startedAt": 1797492165,
+    "phase": "resting",
+    "t": "progress",
+    "v": 2,
+    "unit": "kg",
+    "rev": 3,
+    "act": {
+      "rec": true,
+      "saved": false,
+      "on": true
+    },
+    "wid": "gw_tether_01",
+    "cur": {
+      "total": 90,
+      "rest": 90,
+      "rrev": 1,
+      "ex": 1,
+      "set": 2
+    },
+    "pid": "program:act_synthetic_hybrid:5:thu",
+    "ts": 1797492167,
+    "title": "Push + Easy Run",
+    "ex": [
+      {
+        "k": "Incline Dumbbell Press",
+        "n": "Incline Dumbbell Press",
+        "s": [
+          {
+            "b": "each",
+            "w": 32.5,
+            "i": "e0s0",
+            "r": 10
+          }
+        ]
+      }
+    ],
+    "hr": 80
+  },
+  {
+    "startedAt": 1797492165,
+    "phase": "active",
+    "t": "progress",
+    "v": 2,
+    "unit": "kg",
+    "rev": 3,
+    "act": {
+      "rec": true,
+      "saved": false,
+      "on": true
+    },
+    "wid": "gw_tether_01",
+    "cur": {
+      "total": 0,
+      "rest": 0,
+      "rrev": 2,
+      "ex": 1,
+      "set": 2
+    },
+    "pid": "program:act_synthetic_hybrid:5:thu",
+    "ts": 1797492168,
+    "title": "Push + Easy Run",
+    "ex": [
+      {
+        "k": "Incline Dumbbell Press",
+        "n": "Incline Dumbbell Press",
+        "s": [
+          {
+            "b": "each",
+            "w": 32.5,
+            "i": "e0s0",
+            "r": 10
+          }
+        ]
+      }
+    ],
+    "hr": 80
+  },
+  {
+    "startedAt": 1797492165,
+    "phase": "active",
+    "t": "progress",
+    "v": 2,
+    "unit": "kg",
+    "rev": 4,
+    "act": {
+      "rec": true,
+      "saved": false,
+      "on": true
+    },
+    "wid": "gw_tether_01",
+    "cur": {
+      "total": 0,
+      "rest": 0,
+      "rrev": 2,
+      "ex": 2,
+      "set": 1
+    },
+    "pid": "program:act_synthetic_hybrid:5:thu",
+    "ts": 1797492169,
+    "title": "Push + Easy Run",
+    "ex": [
+      {
+        "k": "Incline Dumbbell Press",
+        "n": "Incline Dumbbell Press",
+        "s": [
+          {
+            "b": "each",
+            "w": 32.5,
+            "i": "e0s0",
+            "r": 10
+          }
+        ]
+      }
+    ],
+    "hr": 80
+  },
+  {
+    "startedAt": 1797492165,
+    "phase": "active",
+    "t": "progress",
+    "v": 2,
+    "unit": "kg",
+    "rev": 5,
+    "act": {
+      "rec": true,
+      "saved": false,
+      "on": true
+    },
+    "wid": "gw_tether_01",
+    "cur": {
+      "total": 0,
+      "rest": 0,
+      "rrev": 2,
+      "ex": 2,
+      "set": 1
+    },
+    "pid": "program:act_synthetic_hybrid:5:thu",
+    "ts": 1797492170,
+    "title": "Push + Easy Run",
+    "ex": [
+      {
+        "k": "Incline Dumbbell Press",
+        "n": "Incline Dumbbell Press",
+        "s": [
+          {
+            "b": "each",
+            "w": 32.5,
+            "i": "e0s0",
+            "r": 10
+          }
+        ]
+      }
+    ],
+    "hr": 80
+  },
+  {
+    "startedAt": 1797492165,
+    "phase": "resting",
+    "t": "progress",
+    "v": 2,
+    "unit": "kg",
+    "rev": 6,
+    "act": {
+      "rec": true,
+      "saved": false,
+      "on": true
+    },
+    "wid": "gw_tether_01",
+    "cur": {
+      "total": 60,
+      "rest": 60,
+      "rrev": 3,
+      "ex": 2,
+      "set": 2
+    },
+    "pid": "program:act_synthetic_hybrid:5:thu",
+    "ts": 1797492171,
+    "title": "Push + Easy Run",
+    "ex": [
+      {
+        "k": "Incline Dumbbell Press",
+        "n": "Incline Dumbbell Press",
+        "s": [
+          {
+            "b": "each",
+            "w": 32.5,
+            "i": "e0s0",
+            "r": 10
+          }
+        ]
+      },
+      {
+        "k": "Lateral Raise",
+        "n": "Dumbbell Lateral Raise",
+        "s": [
+          {
+            "b": "each",
+            "w": 14.5,
+            "i": "e1s0",
+            "r": 12
+          }
+        ]
+      }
+    ],
+    "hr": 80
+  },
+  {
+    "startedAt": 1797492165,
+    "phase": "active",
+    "t": "progress",
+    "v": 2,
+    "unit": "kg",
+    "rev": 6,
+    "act": {
+      "rec": true,
+      "saved": false,
+      "on": true
+    },
+    "wid": "gw_tether_01",
+    "cur": {
+      "total": 0,
+      "rest": 0,
+      "rrev": 4,
+      "ex": 2,
+      "set": 2
+    },
+    "pid": "program:act_synthetic_hybrid:5:thu",
+    "ts": 1797492172,
+    "title": "Push + Easy Run",
+    "ex": [
+      {
+        "k": "Incline Dumbbell Press",
+        "n": "Incline Dumbbell Press",
+        "s": [
+          {
+            "b": "each",
+            "w": 32.5,
+            "i": "e0s0",
+            "r": 10
+          }
+        ]
+      },
+      {
+        "k": "Lateral Raise",
+        "n": "Dumbbell Lateral Raise",
+        "s": [
+          {
+            "b": "each",
+            "w": 14.5,
+            "i": "e1s0",
+            "r": 12
+          }
+        ]
+      }
+    ],
+    "hr": 80
+  },
+  {
+    "startedAt": 1797492165,
+    "phase": "review",
+    "t": "progress",
+    "v": 2,
+    "unit": "kg",
+    "rev": 7,
+    "act": {
+      "rec": true,
+      "saved": false,
+      "on": true
+    },
+    "wid": "gw_tether_01",
+    "cur": {
+      "total": 0,
+      "rest": 0,
+      "rrev": 4,
+      "ex": 2,
+      "set": 2
+    },
+    "pid": "program:act_synthetic_hybrid:5:thu",
+    "ts": 1797492173,
+    "title": "Push + Easy Run",
+    "ex": [
+      {
+        "k": "Incline Dumbbell Press",
+        "n": "Incline Dumbbell Press",
+        "s": [
+          {
+            "b": "each",
+            "w": 32.5,
+            "i": "e0s0",
+            "r": 10
+          }
+        ]
+      },
+      {
+        "k": "Lateral Raise",
+        "n": "Dumbbell Lateral Raise",
+        "s": [
+          {
+            "b": "each",
+            "w": 14.5,
+            "i": "e1s0",
+            "r": 12
+          }
+        ]
+      }
+    ],
+    "hr": 80
+  },
+  {
+    "startedAt": 1797492165,
+    "skipped": 0,
+    "t": "done",
+    "v": 2,
+    "unit": "kg",
+    "rev": 8,
+    "act": {
+      "rec": true,
+      "saved": true
+    },
+    "wid": "gw_tether_01",
+    "kind": "today",
+    "ex": [
+      {
+        "k": "Incline Dumbbell Press",
+        "n": "Incline Dumbbell Press",
+        "s": [
+          {
+            "b": "each",
+            "w": 32.5,
+            "i": "e0s0",
+            "r": 10
+          }
+        ]
+      },
+      {
+        "k": "Lateral Raise",
+        "n": "Dumbbell Lateral Raise",
+        "s": [
+          {
+            "b": "each",
+            "w": 14.5,
+            "i": "e1s0",
+            "r": 12
+          }
+        ]
+      }
+    ],
+    "pid": "program:act_synthetic_hybrid:5:thu",
+    "ts": 1797492174,
+    "title": "Push + Easy Run",
+    "endedAt": 1797492174,
+    "hr": {
+      "avg": 80,
+      "max": 80
+    }
+  }
+]

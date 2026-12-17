@@ -108,6 +108,10 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.health.connect)
     implementation(libs.kotlinx.coroutines.android)
+    // Official Garmin Connect IQ Companion App SDK (Maven Central, AAR). The
+    // SDK is the only phone↔watch transport; it owns no OpenHybrid workout data.
+    implementation("${libs.garmin.companion.get()}@aar")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

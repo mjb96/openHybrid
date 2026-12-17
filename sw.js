@@ -16,7 +16,7 @@
 // (a node --test), so a newly-added, offline-reachable module can never again
 // be silently omitted from the cache.
 // ==========================================
-const CACHE_NAME = 'openhybrid-v122-h9bc86c58b85a';
+const CACHE_NAME = 'openhybrid-v122-h646d9feef441';
 
 // GENERATED — do not hand-edit. Run: node scripts/gen-precache.mjs
 const REQUIRED_ASSETS = [
@@ -202,6 +202,14 @@ const REQUIRED_ASSETS = [
   "./js/fasting/fasting-nudge.js",
   "./js/fasting/fasting-ring.js",
   "./js/garmin.js",
+  "./js/garmin/bridge.js",
+  "./js/garmin/cache.js",
+  "./js/garmin/constants.js",
+  "./js/garmin/protocol.js",
+  "./js/garmin/settings-ui.js",
+  "./js/garmin/state.js",
+  "./js/garmin/status.js",
+  "./js/garmin/sync.js",
   "./js/gps-tracker.js",
   "./js/gps/active-run-display.js",
   "./js/gps/native-bridge.js",

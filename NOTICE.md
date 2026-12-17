@@ -167,3 +167,33 @@ Modifications: only the static path data is used; the library runtime is not
 included. openHybrid crops the shared source coordinate space into separate
 front and back views and recolours every region with its own credit-weighted
 heat model. No openGym or Gym-visual media is used.
+
+## Garmin integration — third-party SDK and interoperability harness
+
+### Garmin Connect IQ Companion App SDK 2.4.0 — Garmin licence (not open source)
+
+The Android application links **`com.garmin.connectiq:ciq-companion-app-sdk:2.4.0`**
+from Maven Central, Copyright (C) Garmin International Ltd. The SDK is subject
+to the **Garmin Connect IQ SDK License Agreement and Connect IQ Application
+Developer Agreement**
+(<https://developer.garmin.com/connect-iq/sdk/>), not the AGPL. It is used
+solely as the official Android phone↔watch transport for OpenHybrid's own
+Connect IQ watch app; it is not modified, redistributed as source, or used to
+claim Garmin endorsement. The Garmin SDK binaries are fetched at build time
+rather than committed to this repository. "Garmin", "Connect IQ" and
+"Forerunner" are trademarks of Garmin Ltd. or its subsidiaries, used
+nominatively to describe compatibility.
+
+The OpenHybrid Connect IQ watch app in `garmin/connectiq/` is original source
+compiled with the Garmin Connect IQ SDK toolchain under the same Garmin
+developer terms; no Garmin sample code, images or proprietary assets are copied
+into it. The official watch target is Forerunner 255 Music (`fr255m`).
+
+### connectiq-tethered-rig wire codec (`garmin/harness/third_party/ciq_rig/`) — Apache-2.0
+
+Test-only Connect IQ simulator wire codec used by the local tethered-phone
+harness; **not shipped** in the PWA or Android application. Copyright 2026 the
+connectiq-tethered-rig contributors, licensed under the Apache License, Version
+2.0. The upstream `LICENSE` and `NOTICE` are preserved verbatim beside the code
+in `garmin/harness/third_party/ciq_rig/`. It is an independent interoperability
+work not affiliated with or endorsed by Garmin.

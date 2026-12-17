@@ -718,6 +718,18 @@ export const MUTATE_ACTIONS = Object.freeze([
   'unlink-superset',
   'use-previous-values',
   'week-step',
+  'garmin-connect',
+  'garmin-disconnect',
+  'garmin-refresh',
+  'garmin-sync-now',
+  'garmin-cache-refresh',
+  'garmin-select-device',
+  'garmin-open-app',
+  'garmin-start-plan',
+  'garmin-rest-extend',
+  'garmin-rest-shorten',
+  'garmin-rest-skip',
+  'garmin-resolve-conflict',
 ]);
 
 /**

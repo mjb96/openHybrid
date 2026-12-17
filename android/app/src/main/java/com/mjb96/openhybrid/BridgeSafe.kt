@@ -65,4 +65,14 @@ object BridgeSafe {
         return "if(window.$registry&&window.$registry['$safeId'])" +
             "{window.$registry['$safeId']($quoted);delete window.$registry['$safeId'];}"
     }
+
+    /**
+     * Build a fixed-global event sink call with the same escaped string
+     * primitive. The registry is an internal literal validated defensively;
+     * callers never pass user input here.
+     */
+    fun eventScript(registry: String, payload: String): String? {
+        if (!REGISTRY.matches(registry)) return null
+        return "if(window.$registry){window.$registry(${javascriptString(payload)});}"
+    }
 }

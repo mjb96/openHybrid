@@ -1,0 +1,84 @@
+{
+  "ok": true,
+  "doneWid": "gw_tether_01",
+  "doneRev": 8,
+  "exercises": [
+    {
+      "name": "Incline Dumbbell Press",
+      "sets": 1
+    },
+    {
+      "name": "Dumbbell Lateral Raise",
+      "sets": 1
+    }
+  ],
+  "historyBefore": 12,
+  "historyAfter": 13,
+  "importedRow": {
+    "id": "strength:5:thu",
+    "kind": "strength",
+    "week": "5",
+    "day": "thu",
+    "sessionId": null,
+    "activationId": "act_synthetic_hybrid",
+    "localDate": null,
+    "dateLabel": "Date unavailable",
+    "timestamp": 21,
+    "title": "Strength Workout",
+    "source": null,
+    "origin": "app",
+    "provenance": null,
+    "status": "finished",
+    "adherence": {
+      "plannedSets": 9,
+      "completedSets": 2,
+      "skippedSets": 7,
+      "plannedRun": true,
+      "runLogged": false,
+      "adherencePct": 22,
+      "modified": false,
+      "finishedAt": "2026-12-17T06:00:00.000Z"
+    },
+    "subtitle": "Incline Dumbbell Press, Lateral Raise",
+    "metrics": [
+      "2 sets",
+      "998 kg",
+      "9 s"
+    ],
+    "durationSeconds": 9,
+    "exercises": [
+      "Incline Dumbbell Press",
+      "Lateral Raise"
+    ],
+    "workingSets": 2,
+    "totalReps": 22,
+    "volume": 998
+  },
+  "duplicateRetry": {
+    "ok": true,
+    "duplicate": true,
+    "historyCount": 13,
+    "receiptSame": true
+  },
+  "staleDone": {
+    "ok": false,
+    "reason": "conflict-with-saved-session",
+    "historyCount": 13
+  },
+  "staleProgress": {
+    "ok": false,
+    "reason": "stale-completed",
+    "activeReopened": false
+  },
+  "receipt": {
+    "wid": "gw_tether_01",
+    "pid": "program:act_synthetic_hybrid:5:thu",
+    "rev": 8,
+    "fingerprint": "{\"v\":2,\"t\":\"done\",\"wid\":\"gw_tether_01\",\"pid\":\"program:act_synthetic_hybrid:5:thu\",\"rev\":8,\"unit\":\"kg\",\"title\":\"Push + Easy Run\",\"kind\":\"today\",\"startedAt\":1797492165,\"endedAt\":1797492174,\"skipped\":0,\"hr\":{\"avg\":80,\"max\":80},\"act\":{\"rec\":true,\"saved\":true},\"ex\":[{\"k\":\"Incline Dumbbell Press\",\"n\":\"Incline Dumbbell Press\",\"s\":[{\"i\":\"e0s0\",\"ld\":\"weighted\",\"w\":32.5,\"r\":10,\"b\":\"each\"}]},{\"k\":\"Lateral Raise\",\"n\":\"Dumbbell Lateral Raise\",\"s\":[{\"i\":\"e1s0\",\"ld\":\"weighted\",\"w\":14.5,\"r\":12,\"b\":\"each\"}]}]}",
+    "historyId": "strength:5:thu",
+    "weekKey": "5",
+    "day": "thu",
+    "savedAt": "2026-12-17T06:00:00.000Z",
+    "separate": false
+  }
+}

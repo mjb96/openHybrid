@@ -22,6 +22,8 @@ import { notificationPermissionState, restAlertPermissionState } from '../notifi
 import { describeLastBackup } from '../portability/backup-status.js';
 import { currentExportAdapter, exportAdapterSummary } from '../portability/export-service.js';
 import { automaticBackupSupported } from '../portability/auto-backup.js';
+import { garminWatchPage } from '../garmin/settings-ui.js';
+import { getGarminRuntime, garminConnectionPresentation } from '../garmin/status.js';
 import {
   settingsEntry, settingsForPage, settingsPageForRoute, settingEnabled, settingVisible,
   settingsPageById,
@@ -135,7 +137,10 @@ function pageSummary(pageId, state, store) {
     case 'once.equipment': return state?.settings?.equipmentProfiles?.find((p) => p.id === state?.settings?.activeEquipmentProfileId)?.name || 'Home';
     case 'once.look': return values('theme', 'palette').join(' · ') || 'Studio';
     case 'once.modules': return `${['running', 'fasting', 'health', 'recovery'].filter((id) => moduleEnabled(state, id)).length} of 4 on`;
-    case 'connections.watches': return 'FIT import';
+    case 'connections.watches': {
+      const presentation = garminConnectionPresentation(state, getGarminRuntime());
+      return presentation.code === 'unsupported' ? 'FIT import · Android app for sync' : presentation.label;
+    }
     case 'connections.integrations': return state?.healthConnect?.connected ? 'Health Connect on' : 'Health Connect off';
     case 'connections.coach': return 'Not set up';
     case 'data.backup': return 'Stays on this phone';
@@ -605,7 +610,7 @@ function integrationsPage(state) {
     ${settingsGroup({
       label: 'Other integrations',
       rows: [
-        settingsRow({ label: 'Watches', icon: 'activity', tone: 'slate', summary: 'Garmin, Wahoo, Coros, Zwift', nav: true, action: 'import-fit-files' }),
+        settingsRow({ label: 'Watches', icon: 'activity', tone: 'slate', summary: 'Garmin sync · FIT import', nav: true, action: 'open-settings-page', context: 'connections.watches' }),
       ],
     })}`;
 }
@@ -695,14 +700,7 @@ export function renderSettingsPage(host, route, state, store) {
   if (page.id === 'once.equipment') body = equipmentPage(state, store);
   else if (page.id === 'data.backup') body = dataPage(state);
   else if (page.id === 'connections.integrations') body = integrationsPage(state);
-  else if (page.id === 'connections.watches') body = settingsGroup({
-    label: 'Watches',
-    rows: [settingsRow({
-      label: 'Import FIT files', icon: 'download', tone: 'blue',
-      summary: 'Garmin, Wahoo, Coros, Zwift', nav: true, action: 'import-fit-files',
-    })],
-    footnote: 'Watches import as FIT files. Nothing pairs over Bluetooth, and the files are read on this phone.',
-  });
+  else if (page.id === 'connections.watches') body = garminWatchPage(state, store);
   else if (page.id === 'connections.coach') body = settingsGroup({ label: 'AI Coach', rows: [settingsRow({ label: 'Not set up', icon: 'sparkle', tone: 'purple', footnote: 'openHybrid has no AI provider or API key. Use Data & backup → Training context to take a compact summary to any external tool.' })] });
   else if (page.id === 'about') body = aboutPage(state);
   else {

@@ -1,0 +1,48 @@
+{
+  "startedAt": 1797492165,
+  "skipped": 0,
+  "t": "done",
+  "v": 2,
+  "unit": "kg",
+  "rev": 8,
+  "act": {
+    "rec": true,
+    "saved": true
+  },
+  "wid": "gw_tether_01",
+  "kind": "today",
+  "ex": [
+    {
+      "k": "Incline Dumbbell Press",
+      "n": "Incline Dumbbell Press",
+      "s": [
+        {
+          "b": "each",
+          "w": 32.5,
+          "i": "e0s0",
+          "r": 10
+        }
+      ]
+    },
+    {
+      "k": "Lateral Raise",
+      "n": "Dumbbell Lateral Raise",
+      "s": [
+        {
+          "b": "each",
+          "w": 14.5,
+          "i": "e1s0",
+          "r": 12
+        }
+      ]
+    }
+  ],
+  "pid": "program:act_synthetic_hybrid:5:thu",
+  "ts": 1797492174,
+  "title": "Push + Easy Run",
+  "endedAt": 1797492174,
+  "hr": {
+    "avg": 80,
+    "max": 80
+  }
+}
