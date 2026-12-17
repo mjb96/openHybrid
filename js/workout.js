@@ -2436,6 +2436,10 @@ export function toggleGymCheckLoggingState(checkboxNode) {
   // Done keeps focus on its checkbox. The next row remains visible without
   // giving an editable field focus and reopening the on-screen keyboard.
   checkboxNode.focus?.({ preventScroll: true });
+  // The transient per-side plate line belongs to an entered set, not a
+  // completed one. Refresh here because focus no longer leaves to the next
+  // weight field (the only earlier trigger that hid it for a ticked row).
+  refreshCockpitPlateLines(exCard, null);
   if (checkboxNode.checked) _scheduleWorkoutRestReveal();
 }
 

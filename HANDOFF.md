@@ -19,16 +19,23 @@ inline validation error. The patch changes no storage or schema.
 
 - **Verified.** Reused the recorded pre-fix-fail/post-fix-pass result for the
   touch assertions in `scripts/lg2-keyboard-browser-check.mjs` and the 33 passing
-  workout-logging tests. On this head, `npm run verify` passed typecheck,
-  `0.12.1` version mirror, build ID/precache checks, workflow/theme guards, all
-  **3,756 Node tests** and smoke. The active-workout, tap-audit and rest-timer
-  browser checks all passed with `--required`. The active-workout rest-layout
-  pass asserted the next row clears the dock top and the completed Done control
-  keeps focus at 320/390/412 including safe-area and 200% text; scoped 320
-  screenshots at 200% in Light and Studio dark (and 320 dark normal) were
-  inspected. `git diff --check` passed.
+  workout-logging tests. `npm run verify` passed typecheck, `0.12.1` version
+  mirror, build ID/precache checks, workflow/theme guards, all **3,756 Node
+  tests** and smoke. The active-workout, tap-audit and rest-timer browser checks
+  all passed with `--required`. The active-workout rest-layout pass asserted the
+  next row clears the dock top and the completed Done control keeps focus at
+  320/390/412 including safe-area and 200% text; scoped 320 screenshots at 200%
+  in Light and Studio dark (and 320 dark normal) were inspected. `git diff --check`
+  passed.
+- **CI follow-up.** Draft PR [#532](https://github.com/mjb96/openHybrid/pull/532)
+  ran with browser shard 2 failing `scripts/set-row-browser-check.mjs`: a ticked
+  set kept its transient plate line with Plate hints off because focus no longer
+  moved to the next weight field to trigger a refresh. The Done completion path
+  now refreshes the card's plate lines in place, keeping the mid-set typed line
+  and hiding it once the set is completed. The focused set-row browser check and
+  `npm run verify` were rerun on the corrected head. The owner's exact-head
+  approval and green required CI are still required before merge.
 - **Pending.** Confirm actual Android keyboard behaviour on a physical device.
-  The fix commit and handoff update are local and unpublished.
 
 ### Pull requests and remaining work
 
