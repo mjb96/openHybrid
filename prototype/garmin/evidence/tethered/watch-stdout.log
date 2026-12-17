@@ -1,0 +1,112 @@
+OH|init|phase=waiting
+OH|comm-registered
+OH|resume|phase=waiting|sid=-|planRev=0|rev=0|ex=1|set=0|exName=-|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|phone-demo-waiting|phase=waiting|sid=-|planRev=0|rev=0|ex=1|set=0|exName=-|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>1, sid=>str_mxr2qcsq_5293f1, title=>Upper A, rev=>1, t=>plan, ts=>1797482603, unit=>kg, ex=>[{rest=>90, n=>Bench Press, s=>[{r=>8, w=>60}, {r=>8, w=>60}]}, {rest=>60, n=>Dumbbell Row, s=>[{r=>10, w=>24}, {r=>10, w=>24}]}]}
+OH|plan-accepted-phone|phase=ready|sid=str_mxr2qcsq_5293f1|planRev=1|rev=0|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|phone-demo-ready|phase=ready|sid=str_mxr2qcsq_5293f1|planRev=1|rev=0|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|before=ready|mode=none
+OHCTRL|handleSelect|mode=none|phase=ready
+OH|workout-started|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=1|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=active|mode=none
+OH|phone-demo-active|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=1|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|up
+OH|weight-up|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=2|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|phone-demo-weight|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=2|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>1, sid=>str_mxr2qcsq_5293f1, title=>Upper A, rev=>1, t=>plan, ts=>1797482603, unit=>kg, ex=>[{rest=>90, n=>Bench Press, s=>[{r=>8, w=>60}, {r=>8, w=>60}]}, {rest=>60, n=>Dumbbell Row, s=>[{r=>10, w=>24}, {r=>10, w=>24}]}]}
+OH|plan-rejected-busy|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=2|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|menu
+OH|menu-open|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=2|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=menu
+OH|key|select|before=active|mode=menu
+OHCTRL|handleSelect|mode=menu|phase=active
+OH|edit-open|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=2|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=edit
+OH|key|select|after=active|mode=edit
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>1, sid=>str_mxr2qcsq_5293f1, title=>Upper A, rev=>1, t=>plan, ts=>1797482603, unit=>kg, ex=>[{rest=>90, n=>Bench Press, s=>[{r=>8, w=>60}, {r=>8, w=>60}]}, {rest=>60, n=>Dumbbell Row, s=>[{r=>10, w=>24}, {r=>10, w=>24}]}]}
+OH|plan-rejected-busy|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=2|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=edit
+OH|key|up
+OH|key|select|before=active|mode=edit
+OHCTRL|handleSelect|mode=edit|phase=active
+OH|edit-saved|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=3|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=active|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>1, sid=>str_mxr2qcsq_5293f1, title=>Upper A, rev=>1, t=>plan, ts=>1797482603, unit=>kg, ex=>[{rest=>90, n=>Bench Press, s=>[{r=>8, w=>60}, {r=>8, w=>60}]}, {rest=>60, n=>Dumbbell Row, s=>[{r=>10, w=>24}, {r=>10, w=>24}]}]}
+OH|plan-rejected-busy|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=3|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|before=active|mode=none
+OHCTRL|handleSelect|mode=none|phase=active
+OH|set-logged|phase=resting|sid=str_mxr2qcsq_5293f1|planRev=1|rev=4|ex=1|set=2|exName=Bench Press|rest=90|hr=80|stale=no|acked=no|mode=none
+OH|logged-set|id=0|ex=Bench Press|r=9|w=62.500000|unit=kg
+OH|progress-tx|phase=resting|sid=str_mxr2qcsq_5293f1|planRev=1|rev=4|ex=1|set=2|exName=Bench Press|rest=90|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=resting|mode=none
+OH|phone-demo-logged|phase=resting|sid=str_mxr2qcsq_5293f1|planRev=1|rev=4|ex=1|set=2|exName=Bench Press|rest=90|hr=80|stale=no|acked=no|mode=none
+OH|tx-ok|progress
+OH|key|select|before=resting|mode=none
+OHCTRL|handleSelect|mode=none|phase=resting
+OH|rest-skipped|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=4|ex=1|set=2|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=active|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>1, sid=>str_mxr2qcsq_5293f1, title=>Upper A, rev=>1, t=>plan, ts=>1797482603, unit=>kg, ex=>[{rest=>90, n=>Bench Press, s=>[{r=>8, w=>60}, {r=>8, w=>60}]}, {rest=>60, n=>Dumbbell Row, s=>[{r=>10, w=>24}, {r=>10, w=>24}]}]}
+OH|plan-rejected-busy|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=4|ex=1|set=2|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|menu
+OH|menu-open|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=4|ex=1|set=2|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=menu
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|select|before=active|mode=menu
+OHCTRL|handleSelect|mode=menu|phase=active
+OH|exercise-moved|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=5|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=active|mode=none
+OH|phone-demo-row|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=5|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>1, sid=>str_mxr2qcsq_5293f1, title=>Upper A, rev=>1, t=>plan, ts=>1797482603, unit=>kg, ex=>[{rest=>90, n=>Bench Press, s=>[{r=>8, w=>60}, {r=>8, w=>60}]}, {rest=>60, n=>Dumbbell Row, s=>[{r=>10, w=>24}, {r=>10, w=>24}]}]}
+OH|plan-rejected-busy|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=5|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|before=active|mode=none
+OHCTRL|handleSelect|mode=none|phase=active
+OH|set-logged|phase=resting|sid=str_mxr2qcsq_5293f1|planRev=1|rev=6|ex=2|set=2|exName=Dumbbell Row|rest=60|hr=80|stale=no|acked=no|mode=none
+OH|logged-set|id=2|ex=Dumbbell Row|r=10|w=24.000000|unit=kg
+OH|progress-tx|phase=resting|sid=str_mxr2qcsq_5293f1|planRev=1|rev=6|ex=2|set=2|exName=Dumbbell Row|rest=60|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=resting|mode=none
+OH|tx-ok|progress
+OH|key|select|before=resting|mode=none
+OHCTRL|handleSelect|mode=none|phase=resting
+OH|rest-skipped|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=6|ex=2|set=2|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=active|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>1, sid=>str_mxr2qcsq_5293f1, title=>Upper A, rev=>1, t=>plan, ts=>1797482603, unit=>kg, ex=>[{rest=>90, n=>Bench Press, s=>[{r=>8, w=>60}, {r=>8, w=>60}]}, {rest=>60, n=>Dumbbell Row, s=>[{r=>10, w=>24}, {r=>10, w=>24}]}]}
+OH|plan-rejected-busy|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=6|ex=2|set=2|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|menu
+OH|menu-open|phase=active|sid=str_mxr2qcsq_5293f1|planRev=1|rev=6|ex=2|set=2|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=menu
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|select|before=active|mode=menu
+OHCTRL|handleSelect|mode=menu|phase=active
+OH|review|phase=review|sid=str_mxr2qcsq_5293f1|planRev=1|rev=6|ex=2|set=2|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=review|mode=none
+OH|phone-demo-review|phase=review|sid=str_mxr2qcsq_5293f1|planRev=1|rev=6|ex=2|set=2|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>1, sid=>str_mxr2qcsq_5293f1, title=>Upper A, rev=>1, t=>plan, ts=>1797482603, unit=>kg, ex=>[{rest=>90, n=>Bench Press, s=>[{r=>8, w=>60}, {r=>8, w=>60}]}, {rest=>60, n=>Dumbbell Row, s=>[{r=>10, w=>24}, {r=>10, w=>24}]}]}
+OH|plan-rejected-busy|phase=review|sid=str_mxr2qcsq_5293f1|planRev=1|rev=6|ex=2|set=2|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|before=review|mode=none
+OHCTRL|handleSelect|mode=none|phase=review
+OH|workout-finished|phase=finished|sid=str_mxr2qcsq_5293f1|planRev=1|rev=7|ex=2|set=2|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|done-payload|sid=str_mxr2qcsq_5293f1|rev=7|unit=kg|exercises=2|sets=2|endedAt=1797482626
+OH|done-tx|phase=finished|sid=str_mxr2qcsq_5293f1|planRev=1|rev=7|ex=2|set=2|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=finished|mode=none
+OH|phone-demo-finished|phase=finished|sid=str_mxr2qcsq_5293f1|planRev=1|rev=7|ex=2|set=2|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|tx-ok|done
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>1, sid=>str_mxr2qcsq_5293f1, rev=>7, t=>ack, ts=>1797482626, ok=>true}
+OH|acked|phase=finished|sid=str_mxr2qcsq_5293f1|planRev=1|rev=7|ex=2|set=2|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=yes|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>1, sid=>str_mxr2qcsq_5293f1, title=>Upper A, rev=>1, t=>plan, ts=>1797482603, unit=>kg, ex=>[{rest=>90, n=>Bench Press, s=>[{r=>8, w=>60}, {r=>8, w=>60}]}, {rest=>60, n=>Dumbbell Row, s=>[{r=>10, w=>24}, {r=>10, w=>24}]}]}
+OH|plan-rejected-stale-rev|phase=finished|sid=str_mxr2qcsq_5293f1|planRev=1|rev=7|ex=2|set=2|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=yes|mode=none
+OH|phone-raw|got=yes
+OH|phone-data|type={v=>1, sid=>str_mxr2qcsq_5293f1, title=>Upper A, rev=>1, t=>plan, ts=>1797482603, unit=>kg, ex=>[{rest=>90, n=>Bench Press, s=>[{r=>8, w=>60}, {r=>8, w=>60}]}, {rest=>60, n=>Dumbbell Row, s=>[{r=>10, w=>24}, {r=>10, w=>24}]}]}
+OH|plan-rejected-stale-rev|phase=finished|sid=str_mxr2qcsq_5293f1|planRev=1|rev=7|ex=2|set=2|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=yes|mode=none

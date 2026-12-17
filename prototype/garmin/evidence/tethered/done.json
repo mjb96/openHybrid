@@ -1,0 +1,31 @@
+{
+  "v": 1,
+  "sid": "str_mxr2qcsq_5293f1",
+  "title": "Upper A",
+  "endedAt": 1797482626,
+  "rev": 7,
+  "t": "done",
+  "ts": 1797482626,
+  "unit": "kg",
+  "startedAt": 1797482612,
+  "ex": [
+    {
+      "n": "Bench Press",
+      "s": [
+        {
+          "r": 9,
+          "w": 62.5
+        }
+      ]
+    },
+    {
+      "n": "Dumbbell Row",
+      "s": [
+        {
+          "r": 10,
+          "w": 24.0
+        }
+      ]
+    }
+  ]
+}

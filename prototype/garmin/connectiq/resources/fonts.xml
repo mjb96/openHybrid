@@ -1,0 +1,10 @@
+<resources>
+    <fonts>
+        <font id="Tiny" filename="fonts/tiny.fnt" />
+        <font id="Body" filename="fonts/body.fnt" />
+        <font id="BodyBold" filename="fonts/bodybold.fnt" />
+        <font id="Title" filename="fonts/title.fnt" />
+        <font id="Big" filename="fonts/big.fnt" />
+        <font id="Huge" filename="fonts/huge.fnt" />
+    </fonts>
+</resources>

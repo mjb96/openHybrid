@@ -1,0 +1,91 @@
+{
+  "protocolVersion": 1,
+  "generatedAt": "2026-12-17T05:19:27.155Z",
+  "routes": [
+    {
+      "target": "browser-installed-pwa",
+      "runtime": "Chromium local static server; no native shell",
+      "localDataWorks": true,
+      "directGarminConnectIqRoute": "none documented",
+      "observations": {
+        "HybridGarminBridge": "undefined",
+        "ConnectIQ": "undefined",
+        "HybridHealthBridge": "undefined",
+        "HybridStateMirrorBridge": "undefined",
+        "hasBluetoothApi": "object",
+        "secureContext": true,
+        "origin": "http://127.0.0.1:49700"
+      },
+      "note": "Connect IQ Mobile SDK is native Android/iOS only. A browser PWA cannot receive Communications messages or pair through Garmin Connect Mobile. A local file import or a future native companion bridge would be a new production design."
+    },
+    {
+      "target": "openhybrid-android-app",
+      "runtime": "Android WebView shell (same staged assets, https://appassets.androidplatform.net)",
+      "directGarminConnectIqRouteToday": "none",
+      "existingBridges": [
+        "HybridHealthBridge",
+        "HybridGpsBridge",
+        "HybridNotifyBridge",
+        "HybridFileExportBridge",
+        "HybridAutoBackupBridge",
+        "HybridStateMirrorBridge"
+      ],
+      "declaredPermissions": [
+        "android.permission.INTERNET",
+        "android.permission.VIBRATE",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_RESTING_HEART_RATE",
+        "android.permission.health.READ_HEART_RATE_VARIABILITY",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_HEALTH_DATA_HISTORY"
+      ],
+      "documentedCompanionRoute": {
+        "dependency": "com.garmin.connectiq:ciq-companion-app-sdk:2.4.0 (Maven Central)",
+        "officialSample": "https://github.com/garmin/connectiq-android-sdk",
+        "requiredAtRuntime": [
+          "Garmin Connect Mobile installed and running on the Android phone",
+          "Forerunner 255 paired in Garmin Connect Mobile",
+          "Connect IQ app id targeting this watch app"
+        ],
+        "productionChangesNeededForReview": [
+          "Add proprietary Garmin Connect IQ companion SDK dependency (Maven Central 2.4.0)",
+          "Initialize ConnectIQ in WIRELESS mode and register device/app listeners",
+          "Add a narrow trusted-origin JS↔native bridge (HybridGarminBridge or similar) to exchange versioned plan/progress/done/ack dictionaries",
+          "Handle Garmin Connect Mobile absent/stopped/revoked-link states and explicit user opt-in",
+          "Review AGPL distribution alongside Garmin proprietary SDK; confirm no extra BLE permissions are needed beyond the SDK/GCM model",
+          "Add device test on a physical Android phone + physical Forerunner 255; no browser PWA route"
+        ],
+        "status": "design only — not added to production"
+      },
+      "note": "The OpenHybrid Android app is the only plausible native host for the documented Connect IQ Android companion SDK. The browser PWA remains a separate local-only target until a production bridge decision is approved."
+    },
+    {
+      "target": "simulator-tethered-mock-phone",
+      "status": "worked locally (evidence/tethered)",
+      "route": "Connect IQ simulator menu adb Connection > Start -> 127.0.0.1:7381 -> local mock phone using wire codec",
+      "proof": [
+        "phone->watch plan dictionary received via Communications.registerForPhoneAppMessages",
+        "watch->phone progress and done dictionaries sent via Communications.transmit on SDK 9.3.1",
+        "phone ack received; watch logged acked=yes",
+        "received done imported into OpenHybrid History with one row (2 sets, 803 kg) and duplicate retry returned same ack"
+      ],
+      "limits": "Desktop mock phone, not Garmin Connect Mobile or the official Android companion SDK; no physical watch/phone."
+    },
+    {
+      "target": "physical-watch-garmin-connect-mobile",
+      "status": "pending hardware",
+      "route": "Sideload .prg to GARMIN/APPS via USB; for full sync native Android companion SDK + GCM paired to the watch",
+      "limits": "No physical watch/phone action performed; real HR sensor, button feel, pairing and Garmin Connect Mobile behaviour remain hardware gates."
+    }
+  ],
+  "checks": {
+    "failures": []
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 20,
+  "weeks": {
+    "session:str_mxr2qcsq_5293f1": {
+      "sessionId": "str_mxr2qcsq_5293f1",
+      "sessionKind": "copy",
+      "sessionTitle": "Upper A",
+      "sessionDay": "thu",
+      "sourceActivityId": null,
+      "sourceRoutineId": null,
+      "startedAt": "2026-12-17T08:00:00.000Z",
+      "programId": null,
+      "dates": {
+        "thu": "2026-12-17"
+      },
+      "runs": {},
+      "runSessions": {},
+      "lifts": {
+        "thu": {
+          "Bench Press": [
+            {
+              "w": "62.5",
+              "r": "9",
+              "c": true
+            },
+            {
+              "w": "",
+              "r": "",
+              "c": false
+            }
+          ],
+          "Dumbbell Row": [
+            {
+              "w": "24",
+              "r": "10",
+              "c": true
+            },
+            {
+              "w": "",
+              "r": "",
+              "c": false
+            }
+          ]
+        }
+      },
+      "liftOrder": {
+        "thu": [
+          "Bench Press",
+          "Dumbbell Row"
+        ]
+      },
+      "liftMeta": {
+        "thu": {}
+      },
+      "notes": {
+        "thu": ""
+      },
+      "gymRpe": {
+        "thu": ""
+      },
+      "bodyWeight": {},
+      "gymStats": {
+        "thu": {
+          "time": "",
+          "avgHR": "",
+          "maxHR": "",
+          "cals": ""
+        }
+      },
+      "sessionStatus": {
+        "thu": "finished"
+      },
+      "sessionSummary": {
+        "thu": {
+          "plannedSets": 4,
+          "completedSets": 2,
+          "skippedSets": 2,
+          "plannedRun": false,
+          "runLogged": false,
+          "adherencePct": 50,
+          "modified": false,
+          "finishedAt": "2026-12-17T04:44:31.740Z"
+        }
+      }
+    }
+  },
+  "settings": {
+    "weightUnit": "kg"
+  },
+  "activeStrengthSessionKey": "session:str_mxr2qcsq_5293f1"
+}

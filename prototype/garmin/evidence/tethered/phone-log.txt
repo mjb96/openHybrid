@@ -1,0 +1,14 @@
+[15:43:26] LISTENING 127.0.0.1:7381 plan=/private/var/folders/6f/xfbl97yn6550ff51rv25yq5h0000gn/T/opencode/openHybrid-garmin/prototype/garmin/evidence/tethered/plan.json
+[15:43:30] ACCEPT ('127.0.0.1', 62969)
+[15:43:30] SIM_CONNECTED
+[15:43:32] PLAN_SENT attempt=1
+[15:43:34] PLAN_SENT attempt=2
+[15:43:36] PLAN_SENT attempt=3
+[15:43:38] PLAN_SENT attempt=4
+[15:43:38] WATCH_MSG {"cur": {"ex": 1, "rest": 90, "set": 2}, "ex": [{"n": "Bench Press", "s": [{"r": 9, "w": 62.5}]}], "rev": 4, "sid": "str_mxr2qcsq_5293f1", "t": "progress", "title": "Upper A", "ts": 1797482618, "unit": "kg", "v": 1}
+[15:43:40] PLAN_SENT attempt=5
+[15:43:42] PLAN_SENT attempt=6
+[15:43:42] WATCH_MSG {"cur": {"ex": 2, "rest": 60, "set": 2}, "ex": [{"n": "Bench Press", "s": [{"r": 9, "w": 62.5}]}, {"n": "Dumbbell Row", "s": [{"r": 10, "w": 24.0}]}], "rev": 6, "sid": "str_mxr2qcsq_5293f1", "t": "progress", "title": "Upper A", "ts": 1797482622, "unit": "kg", "v": 1}
+[15:43:44] PLAN_SENT attempt=7
+[15:43:46] PLAN_SENT attempt=8
+[15:43:46] WATCH_MSG {"endedAt": 1797482626, "ex": [{"n": "Bench Press", "s": [{"r": 9, "w": 62.5}]}, {"n": "Dumbbell Row", "s": [{"r": 10, "w": 24.0}]}], "rev": 7, "sid": "str_mxr2qcsq_5293f1", "startedAt": 1797482612, "t": "done", "title": "Upper A", "ts": 1797482626, "unit": "kg", "v": 1}

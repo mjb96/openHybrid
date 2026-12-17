@@ -1,0 +1,31 @@
+{
+  "ok": true,
+  "duplicate": false,
+  "sessionId": "str_mxr2qcsq_5293f1",
+  "ack": {
+    "v": 1,
+    "t": "ack",
+    "sid": "str_mxr2qcsq_5293f1",
+    "rev": 7,
+    "ts": 1797482671,
+    "ok": true
+  },
+  "historyId": "strength:str_mxr2qcsq_5293f1",
+  "history": [
+    {
+      "id": "strength:str_mxr2qcsq_5293f1",
+      "title": "Upper A",
+      "subtitle": "Bench Press, Dumbbell Row",
+      "metrics": [
+        "2 sets",
+        "803 kg"
+      ],
+      "status": "finished",
+      "source": null,
+      "workingSets": 2,
+      "volume": 803
+    }
+  ],
+  "historyCountForSession": 1,
+  "ledgerEntries": 1
+}

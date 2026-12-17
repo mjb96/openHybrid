@@ -1,0 +1,27 @@
+connectiq-tethered-rig
+Copyright 2026 the connectiq-tethered-rig contributors
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+in compliance with the License. You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+------------------------------------------------------------------------------------------------
+
+NOT AFFILIATED WITH GARMIN
+
+This project is an independent work. It is not affiliated with, endorsed by, sponsored by, or
+supported by Garmin Ltd. or any of its subsidiaries. "Garmin", "Connect IQ" and any product names
+are trademarks of their respective owners, used here only nominatively — to describe what this
+software interoperates with, as permitted by fair/nominative use.
+
+This distribution contains no Garmin source code, no Garmin binaries, and no output of any
+decompiler. Nothing from the Connect IQ SDK is vendored or redistributed. You must obtain the SDK
+yourself, from Garmin, under whatever terms Garmin offers it to you.
+
+The wire format described in `docs/wire-format.md` and implemented in `ciq_rig/wire.py` was
+determined by observing bytes on a socket and matching them against values the simulator then
+displayed. A data format is a fact about a protocol, not an expression protected by copyright, and
+this implementation was written independently for the sole purpose of INTEROPERABILITY — the
+purpose expressly protected by Article 6 of EU Directive 2009/24/EC and, in the United States, by
+17 U.S.C. §1201(f).

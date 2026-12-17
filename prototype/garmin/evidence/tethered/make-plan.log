@@ -1,0 +1,44 @@
+{
+  "sessionId": "str_mxr2qcsq_5293f1",
+  "weekKey": "session:str_mxr2qcsq_5293f1",
+  "day": "thu",
+  "plan": {
+    "v": 1,
+    "t": "plan",
+    "sid": "str_mxr2qcsq_5293f1",
+    "rev": 1,
+    "ts": 1797482603,
+    "unit": "kg",
+    "title": "Upper A",
+    "ex": [
+      {
+        "n": "Bench Press",
+        "rest": 90,
+        "s": [
+          {
+            "r": 8,
+            "w": 60
+          },
+          {
+            "r": 8,
+            "w": 60
+          }
+        ]
+      },
+      {
+        "n": "Dumbbell Row",
+        "rest": 60,
+        "s": [
+          {
+            "r": 10,
+            "w": 24
+          },
+          {
+            "r": 10,
+            "w": 24
+          }
+        ]
+      }
+    ]
+  }
+}

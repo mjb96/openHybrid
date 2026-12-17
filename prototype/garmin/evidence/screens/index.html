@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>OpenHybrid Garmin Forerunner 255 prototype screens</title>
+<style>body{margin:0;padding:24px;background:#151614;color:#F3F2ED;font:15px/1.45 system-ui,sans-serif}h1{font-size:22px;margin:0 0 6px}p{color:#ACB0A8;margin:0 0 20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}figure{margin:0;background:#20231F;border:1px solid #353A33;border-radius:12px;padding:12px}img{width:100%;max-width:260px;display:block;margin:0 auto 8px;border-radius:50%;background:#000}figcaption{font-weight:600;font-size:14px;margin-bottom:4px}small{color:#ACB0A8;display:block}</style>
+<h1>OpenHybrid × Garmin — Forerunner 255 Music simulator screens</h1>
+<p>Monkey C watch app, 260×260 round MIP simulator, synthetic two-exercise fixture. HR 80 is the simulator's ActivityMonitor sample; real sensor/pairing are hardware-pending.</p>
+<div class="grid">
+<figure><img src="01-waiting.png"><figcaption>01 · Waiting for workout</figcaption><small>No plan loaded; SELECT loads the bundled fixture.</small></figure>
+<figure><img src="02-stale-plan.png"><figcaption>02 · Stale plan warning</figcaption><small>7-hour-old rev 1 accepted with STALE PLAN warning; fresh rev 2 replaces it next.</small></figure>
+<figure><img src="03-ready.png"><figcaption>03 · Ready (current plan)</figcaption><small>2 exercises, 4 sets, kg.</small></figure>
+<figure><img src="04-active.png"><figcaption>04 · Active logging</figcaption><small>SET 1/2 · HR 80 · Bench Press · plan 8×60 kg; UP/DN weight, MENU more, SELECT log.</small></figure>
+<figure><img src="05-weight-changed.png"><figcaption>05 · Weight changed</figcaption><small>UP raised weight 60→62.5 kg before logging.</small></figure>
+<figure><img src="06-menu.png"><figcaption>06 · Physical-button menu</figcaption><small>Long-press UP options: edit reps/weight, move exercise, add/skip set, correct logged set, finish, exit.</small></figure>
+<figure><img src="07-edit-reps.png"><figcaption>07 · Edit reps</figcaption><small>UP/DN adjusts selected field; SELECT next/save; BACK cancel.</small></figure>
+<figure><img src="08-reps-changed.png"><figcaption>08 · Reps changed</figcaption><small>Reps 8→9 before logging.</small></figure>
+<figure><img src="09-edit-saved.png"><figcaption>09 · Saved actuals</figcaption><small>62.5 kg × 9 reps ready for one-action SELECT LOG SET.</small></figure>
+<figure><img src="10-resting.png"><figcaption>10 · Rest countdown</figcaption><small>Countdown 1:22; SELECT skip rest; next set shown.</small></figure>
+<figure><img src="11-restored-resting.png"><figcaption>11 · After app restart: resting</figcaption><small>Session and rest countdown restored from watch storage.</small></figure>
+<figure><img src="12-review.png"><figcaption>12 · Review &amp; finish</figcaption><small>Completed sets; SELECT finishes and saves locally.</small></figure>
+<figure><img src="13-pending-sync.png"><figcaption>13 · Finished offline: pending sync</figcaption><small>Completed session kept on watch until OpenHybrid confirms.</small></figure>
+<figure><img src="14-restored-pending.png"><figcaption>14 · After restart: pending retained</figcaption><small>Unsaved completion survives app restart (same pending screen as 13).</small></figure>
+<figure><img src="15-synced.png"><figcaption>15 · Synced</figcaption><small>Synthetic ack injected in the scripted simulator demo; tethered phone round trip proven separately.</small></figure>
+</div>

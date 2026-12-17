@@ -1,0 +1,34 @@
+{
+  "v": 1,
+  "sid": "str_mxr2qcsq_5293f1",
+  "title": "Upper A",
+  "rev": 6,
+  "t": "progress",
+  "ts": 1797482622,
+  "unit": "kg",
+  "cur": {
+    "rest": 60,
+    "ex": 2,
+    "set": 2
+  },
+  "ex": [
+    {
+      "n": "Bench Press",
+      "s": [
+        {
+          "r": 9,
+          "w": 62.5
+        }
+      ]
+    },
+    {
+      "n": "Dumbbell Row",
+      "s": [
+        {
+          "r": 10,
+          "w": 24.0
+        }
+      ]
+    }
+  ]
+}
