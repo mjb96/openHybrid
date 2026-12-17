@@ -498,6 +498,7 @@ test('checking a blank set never imports another activation without explicit use
   };
 
   let weightFocused = false;
+  let doneFocused = false;
   const weight = makeEl();
   weight.placeholder = 'kg';
   weight.focus = () => { weightFocused = true; };
@@ -524,6 +525,7 @@ test('checking a blank set never imports another activation without explicit use
   };
   const checkbox = {
     checked: true,
+    focus: () => { doneFocused = true; },
     closest(selector) {
       if (selector === '.cockpit-set-row') return row;
       if (selector === '.cockpit-exercise') return card;
@@ -535,7 +537,8 @@ test('checking a blank set never imports another activation without explicit use
 
   assert.equal(checkbox.checked, false);
   assert.deepEqual(state.weeks['1'].lifts.mon['Bench Press'], [{ w: '', r: '', c: false }]);
-  assert.equal(weightFocused, true);
+  assert.equal(doneFocused, true);
+  assert.equal(weightFocused, false);
 });
 
 test('Use previous values fills blank fields without overwriting or completing sets', () => {
