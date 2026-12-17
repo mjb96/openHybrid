@@ -21,6 +21,8 @@
 // Pure: no DOM, no storage.
 // =============================================================================
 
+import { normalizeEffortTarget, formatEffortTarget } from '../../workout/adaptive-progression.js';
+
 export const MIN_SETS = 1;
 export const MAX_SETS = 12;
 export const MAX_REST_SEC = 900;
@@ -68,13 +70,42 @@ export function targetFor(program, dayKey, liftName) {
 }
 
 /**
- * Write/merge one lift's target. Only `sets` and `reps` are required; rest and
- * weight are stored when given. Returns the stored entry.
+ * Optional prescribed effort range: canonical RIR bounds stored on the
+ * prescription, with RPE equivalents derived by the shared helper. Blank input
+ * clears the target. Invalid or reversed ranges are ignored rather than saved.
+ * @param {any} patch
+ * @param {any} current
+ */
+export function effortTargetForPatch(patch, current = {}) {
+  const keys = ['targetRirMin', 'targetRirMax', 'targetRpeMin', 'targetRpeMax'];
+  const touches = keys.some((key) => Object.prototype.hasOwnProperty.call(patch || {}, key));
+  if (!touches) return normalizeEffortTarget(current);
+  const source = {};
+  if (Object.prototype.hasOwnProperty.call(patch, 'targetRirMin') || Object.prototype.hasOwnProperty.call(patch, 'targetRirMax')) {
+    source.targetRirMin = patch.targetRirMin;
+    source.targetRirMax = patch.targetRirMax;
+  } else {
+    source.targetRpeMin = patch.targetRpeMin;
+    source.targetRpeMax = patch.targetRpeMax;
+  }
+  return normalizeEffortTarget(source);
+}
+
+/** Human-readable optional effort target for a stored prescription. */
+export function effortTargetText(target) {
+  return formatEffortTarget(target);
+}
+
+/**
+ * Write/merge one lift's target. Only `sets` and `reps` are required; rest,
+ * weight and an optional target RIR/RPE range are stored when given. Returns
+ * the stored entry.
  *
  * @param {any} program
  * @param {string} dayKey
  * @param {string} liftName
- * @param {{sets?:any, reps?:any, restSec?:any, weight?:any}} patch
+ * @param {{sets?:any, reps?:any, restSec?:any, weight?:any,
+ *   targetRirMin?:any, targetRirMax?:any, targetRpeMin?:any, targetRpeMax?:any}} patch
  */
 export function setLiftTarget(program, dayKey, liftName, patch) {
   if (!program || !dayKey || typeof liftName !== 'string' || !liftName.trim()) return null;
@@ -89,6 +120,11 @@ export function setLiftTarget(program, dayKey, liftName, patch) {
   const weight = patch.weight !== undefined ? clampWeight(patch.weight) : clampWeight(current.weight);
   if (rest != null) next.restSec = rest;
   if (weight != null) next.weight = weight;
+  const effort = effortTargetForPatch(patch, current);
+  if (effort) {
+    next.targetRirMin = effort.rirMin;
+    next.targetRirMax = effort.rirMax;
+  }
   program.prescriptions[dayKey][liftName] = next;
   prunePrescriptions(program);
   return program.prescriptions[dayKey]?.[liftName] || null;

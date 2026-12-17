@@ -325,6 +325,14 @@ function isValidRoutinePrescription(prescription) {
   if (prescription.assistKg != null && prescription.assistKg !== ''
     && !(Number.isFinite(Number(prescription.assistKg))
       && Number(prescription.assistKg) >= 0 && Number(prescription.assistKg) <= 10000)) return false;
+  for (const field of ['targetRirMin', 'targetRirMax']) {
+    if (prescription[field] != null && prescription[field] !== ''
+      && !(Number.isFinite(Number(prescription[field]))
+        && Number(prescription[field]) >= 0 && Number(prescription[field]) <= 4)) return false;
+  }
+  if (prescription.targetRirMin != null && prescription.targetRirMax != null
+    && prescription.targetRirMin !== '' && prescription.targetRirMax !== ''
+    && Number(prescription.targetRirMin) > Number(prescription.targetRirMax)) return false;
   if (prescription.mode != null && !ROUTINE_MODES.includes(prescription.mode)) return false;
   if (prescription.basis != null && !ROUTINE_BASES.includes(prescription.basis)) return false;
   if (prescription.loadMode != null && !LOAD_MODES.includes(prescription.loadMode)) return false;

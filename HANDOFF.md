@@ -3,6 +3,34 @@
 *Snapshot: 2026-12-18, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## Adaptive Strength Coaching (Training Intelligence 2.0) — review candidate · 18 December 2026
+
+Draft branch `opencode/training-intelligence-2` from `main` `f373082b` (`0.17.0`,
+after merged #535/#536) targets `0.18.0` MINOR (internal build `b88849e2a439e`).
+Exact-head CI is authoritative; merge/deployment require explicit owner
+authorization of the exact head.
+
+The unified pure evaluator in `js/workout/adaptive-progression.js` builds on the
+existing effort, set-shape, load-mode, unit and equipment owners. It covers
+weighted dumbbell/cable/machine/added-resistance work, bodyweight, assisted
+(reduce assistance), banded, fixed/range reps, timed holds and distance, with
+Double/Linear/Rep-first/Autoregulated strategies, Strength/Hypertrophy/Endurance
+focus, equipment ladder snapping, optional prescribed RIR/RPE ranges, missing
+ratings neutral, failure/conflict handling, repeated-miss review/reduce and
+optional recovery caution wording. Read-only: it never mutates state. Strict
+TI1 barbell evidence and authored J&T/Shed models remain intact.
+
+Optional prescribed RIR/RPE ranges persist in program prescriptions, routine
+copies, plan JSON and training context, with Program Editor inputs and registry
+settings (`progressionStrategy`, `progressionGoal`). Adaptive decisions flow
+into the active logger focus, saved recap, Progress stall list and Home
+repeated-miss action. The [adaptive coaching ledger](docs/design/adaptive-strength-coaching/README.md)
+records audit findings, literature rationale/limitations, ASC-01..08 milestones
+and residual work; rendered captures were inspected in the
+[gallery](docs/screenshots/adaptive-strength-coaching/README.md) (390 Light and
+390 Studio dark 200%). Full Node suite, static checks and rendered-browser
+coverage are reported on the PR; physical Android remains **NOT RUN**.
+
 ## WLC-05 inline effort and Workout logging settings — review candidate · 17 December 2026
 
 Draft [#536](https://github.com/mjb96/openHybrid/pull/536) on branch

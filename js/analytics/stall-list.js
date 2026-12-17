@@ -33,9 +33,17 @@ export function buildStallList(state, program) {
         const target = liftTarget(program.days?.[day]?.desc, lift, modifier, {
           program, week, dayKey: day,
         });
+        const barbell = resolveExercise(lift)?.equipment?.includes('barbell') === true;
         const diagnostic = computeDiagnosticForLift(
           week, day, lift, Number(repGoalFromTarget(target?.reps)) || 0,
-          { progressionStyle: program.progressionStyle },
+          barbell
+            ? { progressionStyle: program.progressionStyle }
+            : {
+              progressionStyle: program.progressionStyle,
+              program,
+              target,
+              date: state.weeks?.[String(week)]?.dates?.[day] || undefined,
+            },
         );
         if (!diagnostic?.isStalled) continue;
         out.push({

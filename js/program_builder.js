@@ -31,7 +31,7 @@ import {
 } from './programs/editor-model.js';
 import { closeManagedModal, openManagedModal } from './ui/modal-stack.js';
 import { buildExerciseRowHTML, exerciseRowMenuItems } from './programs/exercise-row.js';
-import { clearLiftTarget, setLiftTarget, targetFor } from './programs/editor/prescriptions.js';
+import { clearLiftTarget, effortTargetText, setLiftTarget, targetFor } from './programs/editor/prescriptions.js';
 import { openActionMenu } from './ui/action-menu.js';
 import { displayWeightString, toCanonicalWeight } from './metrics/weight-unit.js';
 import { openExerciseOptions } from './workout/exercise-options.js';
@@ -531,7 +531,7 @@ function renderProgramVolumeProjection(program) {
  */
 function rowTarget(program, day, name) {
   const own = targetFor(program, day, name);
-  if (own) return { sets: own.sets, reps: own.reps, own: true };
+  if (own) return { sets: own.sets, reps: own.reps, own: true, effort: effortTargetText(own) };
   const mod = getWeekModifier(program, appState.currentWeek || '1') || {};
   if (!mod.sets && !mod.reps) return null;
   return { sets: mod.sets || 3, reps: mod.reps == null ? '8' : mod.reps, own: false };
@@ -564,8 +564,10 @@ function ensureTargetSheet() {
         <label><span>Reps</span><input id="bTargetReps" type="text" maxlength="24" placeholder="6-8" autocomplete="off"></label>
         <label><span>Rest (sec)</span><input id="bTargetRest" type="number" min="0" max="900" step="5" inputmode="numeric" placeholder="Week default"></label>
         <label><span id="bTargetWeightLabel">Starting load</span><input id="bTargetWeight" type="number" min="0" max="500" step="0.5" inputmode="decimal" placeholder="None"></label>
+        <label><span>Target RIR min</span><input id="bTargetRirMin" type="number" min="0" max="4" step="0.5" inputmode="decimal" placeholder="Optional"></label>
+        <label><span>Target RIR max</span><input id="bTargetRirMax" type="number" min="0" max="4" step="0.5" inputmode="decimal" placeholder="Optional"></label>
       </div>
-      <p class="program-editor__target-hint">The week's deload still halves these sets. Rest and starting load are suggestions the logger uses.</p>
+      <p class="program-editor__target-hint">The week's deload still halves these sets. Rest and starting load are suggestions the logger uses. Optional effort target uses RIR (e.g. 1–2, which is RPE 8–9); leave blank when no effort range is prescribed.</p>
       <div class="program-editor__target-actions">
         <button type="button" class="program-editor__target-clear" data-action="b-target-clear">Use week default</button>
         <button type="button" class="program-editor__target-save" data-action="b-target-save">Save target</button>
@@ -600,6 +602,8 @@ function openLiftTargetSheet(day, index) {
   set('#bTargetReps', own?.reps ?? mod.reps ?? '8');
   set('#bTargetRest', own?.restSec ?? '');
   set('#bTargetWeight', own?.weight != null ? displayWeightString(own.weight, unit) : '');
+  set('#bTargetRirMin', own?.targetRirMin ?? '');
+  set('#bTargetRirMax', own?.targetRirMax ?? '');
   const weightLabel = root.querySelector('#bTargetWeightLabel');
   if (weightLabel) weightLabel.textContent = `Starting load (${unit})`;
   root.classList.add('active');
@@ -626,6 +630,8 @@ function saveLiftTarget() {
     reps: value('#bTargetReps'),
     restSec: value('#bTargetRest'),
     weight: toCanonicalWeight(value('#bTargetWeight'), unit),
+    targetRirMin: value('#bTargetRirMin'),
+    targetRirMax: value('#bTargetRirMax'),
   });
   persistProgram();
   closeLiftTargetSheet();

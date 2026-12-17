@@ -252,14 +252,16 @@ function repMissForLift(state, program, day, weekNumber, lift, destinationDate, 
     const diagnostic = computeDiagnosticForLift(weekKey, day, lift, repTarget, {
       program, target, date: destinationDate, progressionStyle: program?.progressionStyle,
     });
-    const decision = diagnostic?.ti1Decision;
-    if (!diagnostic?.isStalled || decision?.reasonCode !== 'repeated-miss') return null;
-    const evidence = decision.evidence;
+    const decision = diagnostic?.ti1Decision || diagnostic?.adaptiveDecision;
+    const repeated = decision?.reasonCode === 'repeated-miss'
+      || diagnostic?.adaptiveDecision?.outcome === 'review-volume';
+    if (!diagnostic?.isStalled || !repeated) return null;
+    const evidence = decision?.evidence;
     if (!evidence?.activityId || !activityExists(activities, evidence.activityId)) return null;
     return {
       kind: 'miss',
       action: 'Review the sets that missed your target.',
-      evidence: `${lift} missed ${evidence.threshold} reps in ${evidence.sessions || 3} comparable workouts.`,
+      evidence: `${lift} missed ${evidence.threshold ?? repTarget} reps in ${evidence.sessions || 3} comparable workouts.`,
       linkLabel: 'View latest workout',
       link: { action: 'open-activity-detail', activityId: evidence.activityId },
       tone: 'coaching',

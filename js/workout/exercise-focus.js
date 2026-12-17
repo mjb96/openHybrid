@@ -32,7 +32,7 @@ import { displayWeightString, normalizeWeightUnit } from '../metrics/weight-unit
 
 /**
  * @param {{
- *   progression?: { weight?: number|string, reps?: number|string, rationale?: string }|null,
+ *   progression?: { weight?: number|string, reps?: number|string, rationale?: string, summary?: string, valueLabel?: string, assistKg?: number|null, durationSec?: number|null, distanceM?: number|null, action?: string }|null,
  *   previous?: { weight?: number|string, reps?: number|string, sets?: number }|null,
  *   target?: { weight?: number|string, reps?: number|string }|null,
  *   note?: string,
@@ -56,12 +56,30 @@ export function buildExerciseFocus(input = {}) {
     return {
       kind: 'suggestion',
       kicker: 'Suggested next set',
-      value: `${progressionWeight} ${unit}${reps > 0 ? ` × ${reps}` : ''}`,
+      value: progression?.summary
+        ? String(progression.summary)
+        : `${progressionWeight} ${unit}${reps > 0 ? ` × ${reps}` : ''}`,
       why: String(progression?.rationale || note).trim(),
       action: 'apply-suggested-load',
       actionLabel: `Use ${progressionWeight} ${unit}`,
       weight: progressionWeight,
       reps: reps > 0 ? reps : null,
+    };
+  }
+  // Non-weighted suggestions (bodyweight reps, timed holds, distance, reduced
+  // assistance) carry their own display label; never invent a load action that
+  // the row cannot apply.
+  if (progression && (progression.valueLabel || progression.summary || progression.assistKg != null
+    || progression.durationSec != null || progression.distanceM != null)) {
+    return {
+      kind: 'suggestion',
+      kicker: 'Suggested next set',
+      value: String(progression.valueLabel || progression.summary || ''),
+      why: String(progression.rationale || note).trim(),
+      action: '',
+      actionLabel: '',
+      weight: null,
+      reps: Number(progression.reps) > 0 ? Number(progression.reps) : null,
     };
   }
 

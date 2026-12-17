@@ -32,13 +32,19 @@ export const PROGRESSION_STYLES = Object.freeze([
     blurb: 'Build two reps past the target before adding load.',
     detail: 'Keep the load and add reps until every top set reaches the target + 2, then add one increment and reset to the target.',
   },
+  {
+    id: 'autoregulated',
+    label: 'Autoregulated (RIR)',
+    blurb: 'Let recorded effort and the optional target RIR range steer the step.',
+    detail: 'When a target RIR range is prescribed, an easier or in-range session adds load and a harder session holds. Missing ratings stay neutral — completed work still leads the recommendation.',
+  },
 ]);
 
 const STYLE_IDS = new Set(PROGRESSION_STYLES.map((style) => style.id));
 
 /**
  * @param {unknown} value
- * @returns {'double'|'linear'|'rep-first'}
+ * @returns {'double'|'linear'|'rep-first'|'autoregulated'}
  */
 export function normalizeProgressionStyle(value) {
   return STYLE_IDS.has(String(value)) ? /** @type {any} */ (String(value)) : DEFAULT_PROGRESSION_STYLE;
