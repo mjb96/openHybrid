@@ -9,7 +9,7 @@ session. A handoff records observed facts; it does not authorize scope by itself
 `/private/var/folders/6f/xfbl97yn6550ff51rv25yq5h0000gn/T/opencode/openHybrid-garmin-prod`,
 based on merged `main` `53f6d2c2` (`0.14.0`, schema v20). The preserved v1
 prototype is on build `be02e8d0` / draft PR #533; it is not merged. Production
-changes are committed on the branch and pushed for review; **@@PR@@**.
+changes are committed on the branch and pushed for review as **draft PR [#534](https://github.com/mjb96/openHybrid/pull/534)** (commit `d25f7f4b`).
 
 **What changed.** Full production Garmin integration (G1–G10 ledger in
 [`docs/garmin/REQUIREMENTS.md`](docs/garmin/REQUIREMENTS.md)):
