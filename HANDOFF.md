@@ -5,7 +5,7 @@ session. A handoff records observed facts; it does not authorize scope by itself
 
 ## Share Studio — review candidate · 17 December 2026
 
-`codex/share-studio-review` targets `0.14.0` above C4 head `29943088`.
+`codex/share-studio-review` targets `0.14.0` above C4 head `a22c132b` on merged `main` after the `0.12.1` Done fix.
 [Share Studio](docs/design/share-studio.md) opens from a saved workout receipt
 or History detail. It makes the preview and export from the same workout model
 and PNG renderer. The local background is decoded from the stored image both
@@ -24,7 +24,7 @@ The sequence after Share Studio starts with WLC-10 bodyweight logging at
 
 Draft [#530](https://github.com/mjb96/openHybrid/pull/530) targets `0.13.0`
 on `main` after the `0.12.0` calculation core [#529](https://github.com/mjb96/openHybrid/pull/529)
-merged as `08d90c87`. The [C4 specification](docs/design/cycle-3/capabilities.md#c4--rate-a-set-during-rest)
+merged as `08d90c87`; the `0.12.1` Done fix merged as `a5ce317c`. The [C4 specification](docs/design/cycle-3/capabilities.md#c4--rate-a-set-during-rest)
 and [rendered evidence](docs/screenshots/c4-rest-rating/README.md) cover the
 optional rest-dock shortcut. Choosing reps left saves effort to the completed
 source set and returns focus to the dock. The clock and rest controls stay
