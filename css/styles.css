@@ -10774,10 +10774,76 @@ input[type="checkbox"].gym-check {
   grid-template-columns: 44px 60px minmax(0, 1fr) 54px 44px;
   gap: 8px;
 }
+/* WLC-05: effort tracking On adds the compact RIR/RPE cell between VALUE and
+   DONE. Tracks tighten slightly so 390/412 stay a single readable line; the
+   container query below stacks the same cells at 320/200%. */
+.cockpit-set-row.set-row--has-effort,
+.set-rows-head.set-rows-head--has-effort {
+  grid-template-columns: 44px 46px minmax(0, 1fr) 50px 44px 44px;
+  gap: 4px;
+}
+/* WLC-10 + WLC-05: a no-weight bodyweight/timed row drops the Weight track
+   while keeping the effort cell before Done (5 tracks, no empty placeholder). */
 .cockpit-set-row.set-row--no-weight,
 .set-rows-head.set-rows-head--no-weight {
   grid-template-columns: 44px 60px minmax(0, 1fr) 44px;
 }
+.cockpit-set-row.set-row--no-weight.set-row--has-effort,
+.set-rows-head.set-rows-head--no-weight.set-rows-head--has-effort {
+  grid-template-columns: 44px 46px minmax(0, 1fr) 50px 44px;
+  gap: 4px;
+}
+.set-row--has-effort .input-weight-node { padding-inline: 4px; }
+.set-entry--effort {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.set-effort-btn {
+  width: var(--touch-target);
+  min-width: var(--touch-target);
+  height: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border-medium);
+  background: var(--overlay-sm);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.set-effort-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.set-effort-btn:hover { border-color: color-mix(in srgb, var(--text) 25%, transparent); }
+.set-effort-btn.effort-tone-unrated {
+  color: var(--text-secondary);
+  border-style: dashed;
+  font-weight: 700;
+}
+.set-effort-btn.effort-tone-neutral {
+  color: var(--text-primary);
+  background: var(--overlay-sm);
+  border-color: var(--border-medium);
+}
+.set-effort-btn.effort-tone-warning {
+  color: var(--warning-text);
+  border-color: color-mix(in srgb, var(--warning) 42%, transparent);
+  background: var(--warning-subtle);
+}
+.set-effort-btn.effort-tone-danger {
+  color: var(--danger-text);
+  border-color: color-mix(in srgb, var(--danger) 42%, transparent);
+  background: var(--danger-subtle);
+}
+.set-entry--effort-empty { min-height: var(--touch-target); }
 .cockpit-set-row input { min-width: 0; }
 .cockpit-set-row input { min-height: var(--touch-target); }
 /* The VALUE track is a fixed 54px and time/reps/distance all render through
@@ -10953,23 +11019,64 @@ input[type="checkbox"].gym-check {
   .set-rows .cockpit-set-row .gym-check-container { grid-area: done; }
   .set-rows .cockpit-set-row .set-role-tag { grid-area: role; }
 
+  /* WLC-05 stacked row: SET + PREV + EFFORT + DONE on the first line,
+     WEIGHT + VALUE on the second; the tick spans both lines. */
+  .set-rows .set-rows-head.set-rows-head--has-effort:not(.set-rows-head--no-weight),
+  .set-rows .cockpit-set-row.set-row--has-effort:not(.set-row--no-weight) {
+    grid-template-columns: max(var(--touch-target), 1.875rem) minmax(0, 1fr) 50px 44px;
+    grid-template-areas:
+      "set previous effort done"
+      "weight weight value done";
+  }
+  .set-rows .cockpit-set-row.set-row--has-effort:not(.set-row--no-weight)[data-set-role] {
+    grid-template-areas:
+      "role role role role"
+      "set previous effort done"
+      "weight weight value done";
+  }
+  .set-rows .set-rows-head.set-rows-head--has-effort:not(.set-rows-head--no-weight) .srh-lbl:nth-child(5) { grid-area: effort; }
+  .set-rows .set-rows-head.set-rows-head--has-effort:not(.set-rows-head--no-weight) .srh-lbl:nth-child(6) { grid-area: done; }
+  .set-rows .cockpit-set-row.set-row--has-effort:not(.set-row--no-weight) .set-entry--effort { grid-area: effort; }
+  .set-rows .cockpit-set-row.set-row--has-effort:not(.set-row--no-weight) .gym-check-container { grid-area: done; }
+
   /* Four-field bodyweight rows keep the same 4-track stacked shell and give the
      value the full second line instead of reserving an empty Weight track. */
-  .set-rows .set-rows-head.set-rows-head--no-weight,
-  .set-rows .cockpit-set-row.set-row--no-weight {
+  .set-rows .set-rows-head.set-rows-head--no-weight:not(.set-rows-head--has-effort),
+  .set-rows .cockpit-set-row.set-row--no-weight:not(.set-row--has-effort) {
     grid-template-columns: max(var(--touch-target), 1.875rem) minmax(0, 1fr) 72px 44px;
     grid-template-areas:
       "set previous previous done"
       "value value value done";
   }
-  .set-rows .cockpit-set-row.set-row--no-weight[data-set-role] {
+  .set-rows .cockpit-set-row.set-row--no-weight:not(.set-row--has-effort)[data-set-role] {
     grid-template-areas:
       "role role role role"
       "set previous previous done"
       "value value value done";
   }
-  .set-rows .set-rows-head.set-rows-head--no-weight .srh-lbl:nth-child(3) { grid-area: value; }
-  .set-rows .set-rows-head.set-rows-head--no-weight .srh-lbl:nth-child(4) { grid-area: done; }
+  .set-rows .set-rows-head.set-rows-head--no-weight:not(.set-rows-head--has-effort) .srh-lbl:nth-child(3) { grid-area: value; }
+  .set-rows .set-rows-head.set-rows-head--no-weight:not(.set-rows-head--has-effort) .srh-lbl:nth-child(4) { grid-area: done; }
+
+  /* No-weight + effort: SET PREV EFFORT DONE / VALUE across the second line. */
+  .set-rows .set-rows-head.set-rows-head--no-weight.set-rows-head--has-effort,
+  .set-rows .cockpit-set-row.set-row--no-weight.set-row--has-effort {
+    grid-template-columns: max(var(--touch-target), 1.875rem) minmax(0, 1fr) 50px 44px;
+    grid-template-areas:
+      "set previous effort done"
+      "value value value done";
+  }
+  .set-rows .cockpit-set-row.set-row--no-weight.set-row--has-effort[data-set-role] {
+    grid-template-areas:
+      "role role role role"
+      "set previous effort done"
+      "value value value done";
+  }
+  .set-rows .set-rows-head.set-rows-head--no-weight.set-rows-head--has-effort .srh-lbl:nth-child(3) { grid-area: value; }
+  .set-rows .set-rows-head.set-rows-head--no-weight.set-rows-head--has-effort .srh-lbl:nth-child(4) { grid-area: effort; }
+  .set-rows .set-rows-head.set-rows-head--no-weight.set-rows-head--has-effort .srh-lbl:nth-child(5) { grid-area: done; }
+  .set-rows .cockpit-set-row.set-row--no-weight.set-row--has-effort .set-entry--value { grid-area: value; }
+  .set-rows .cockpit-set-row.set-row--no-weight.set-row--has-effort .set-entry--effort { grid-area: effort; }
+  .set-rows .cockpit-set-row.set-row--no-weight.set-row--has-effort .gym-check-container { grid-area: done; }
 
   /* Full-width lines below the two cell lines. */
   .set-rows .cockpit-set-row .set-plate-line {
@@ -11850,13 +11957,17 @@ html[data-theme="light"] .bw-ms-trend .bw-site-dot { fill: #155e75; }
 .set-sheet-assist-unit { min-width: 34px; color: var(--text-muted); font-size: 0.72rem; font-weight: 750; }
 .set-sheet-hint { margin: 6px 0 0; color: var(--text-muted); font-size: 0.68rem; line-height: 1.35; }
 .set-sheet-seg button {
-  min-width: 0; min-height: var(--touch-target);
+  min-width: 0;
+  min-height: var(--touch-target);
   border-radius: 11px;
   border: 1px solid var(--glass-border);
   background: var(--overlay-sm);
   color: var(--text-secondary);
-  font: inherit; font-size: 0.7rem; font-weight: 800; line-height: 1.15;
-  padding: 4px 2px; white-space: normal; overflow-wrap: anywhere;
+  font: inherit; font-size: 0.7rem; font-weight: 800;
+  line-height: 1.15;
+  padding: 4px 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .set-sheet-seg button.is-active {
   background: color-mix(in srgb, var(--color-cyan) 16%, transparent);
@@ -11890,6 +12001,79 @@ html[data-theme="light"] .set-sheet-seg button.is-active {
   background: color-mix(in srgb, var(--color-cyan) 18%, transparent);
 }
 .set-sheet-btn--wide { grid-column: 1 / -1; }
+.set-sheet-effort-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: var(--touch-target);
+}
+.set-sheet-effort-value {
+  color: var(--text-secondary); font-size: 0.78rem; font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.set-sheet-effort-row .set-sheet-btn { min-height: var(--touch-target); padding: 0 14px; }
+.set-sheet-failure-btn { width: 100%; margin-top: 8px; }
+.set-sheet-failure-btn.is-active {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger-text);
+}
+
+/* ============================================================================
+   EFFORT PICKER SHEET (WLC-05)
+   Stacked above Set options when Edit effort opens it from that sheet. The
+   scale is generated from EFFORT_OPTIONS; Failure is a separate flag row and
+   Clear is distinct from RIR 0.
+   ========================================================================== */
+.sheet-backdrop--effort { z-index: 1001; }
+.effort-picker-sheet {
+  z-index: 1002; max-height: 90vh;
+  max-height: min(90vh, calc(var(--visible-viewport-height, 100dvh) - 24px));
+  overflow-y: auto;
+  container-type: inline-size;
+}
+.effort-picker-scale {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 8px;
+}
+.effort-picker-option {
+  min-height: 48px; border-radius: 11px; border: 1px solid var(--border-medium);
+  background: var(--overlay-sm); color: var(--text-secondary);
+  font: inherit; font-size: 0.82rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+}
+.effort-picker-option.is-danger { color: var(--danger-text); }
+.effort-picker-option.is-warning { color: var(--warning-text); }
+.effort-picker-option.is-active {
+  background: var(--accent-subtle); border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--accent-text);
+}
+.effort-picker-option.is-danger.is-active {
+  background: var(--danger-subtle); border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger-text);
+}
+.effort-picker-option.is-warning.is-active {
+  background: var(--warning-subtle); border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+  color: var(--warning-text);
+}
+.effort-picker-option:focus-visible,
+.effort-picker-sheet .set-sheet-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.effort-picker-actions {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px;
+}
+.effort-picker-failure,
+.effort-picker-clear { width: 100%; min-height: var(--touch-target); padding: 0 8px; }
+.effort-picker-failure.is-active {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger-text);
+}
+.effort-picker-clear { border-style: dashed; }
+.effort-picker-clear:disabled,
+.effort-picker-failure:disabled,
+.effort-picker-option:disabled { opacity: 0.5; cursor: default; }
+.effort-picker-error { margin: 8px 0 0; color: var(--danger-text); font-size: 0.76rem; font-weight: 700; }
+@container (max-width: 16em) {
+  .effort-picker-scale { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .effort-picker-actions { grid-template-columns: 1fr; }
+}
 
 /* ============================================================================
    PLATE CALCULATOR SHEET

@@ -24,11 +24,11 @@ import {
 import { supportedLoadModesForModel } from '../exercises/load-model.js';
 import { resolveExercise } from '../exercises/catalog.js';
 import {
-  editSetNote, editSetRest, removeCustomSetRow, setLoadBasis, setPerSetRir,
+  editSetNote, editSetRest, removeCustomSetRow, setLoadBasis,
   setSetAssistance, setSetBand, setSetLoadMode, setSetMode, setSetRest, setSetType, toggleSetFailure,
 } from './set-mutations.js';
 import { effectiveSetMode } from './set-shape.js';
-import { effortForSet, normalizeEffortRir } from './effort.js';
+import { effortForSet, formatEffort, normalizeEffortMode } from './effort.js';
 import { getExerciseRestOverride } from './exercise-config.js';
 import { activeWorkoutDay, activeWorkoutWeekKey } from './one-off-session.js';
 import { closeManagedModal, openManagedModal } from '../ui/modal-stack.js';
@@ -120,10 +120,23 @@ function render(liftName, setIndex) {
     return rest == null ? '-1' : String(rest);
   })());
   const effort = effortForSet(set);
-  // Only a recorded rating lights a cell. A `''` RIR stays unselected instead
-  // of coercing to 0, and an inferred failure keeps its own Failure button.
-  const shownRir = effort.rated ? normalizeEffortRir(effort.rir) : null;
-  markActive(document.getElementById('setSheetRir'), 'data-rir', shownRir == null ? '' : String(shownRir));
+  const effortMode = normalizeEffortMode(state?.settings?.effortTrackingMode);
+  // Secondary Effort row: the primary edit surface is the table cell, but Set
+  // options keeps one honest summary + Edit effort for keyboard/assistive use
+  // and for stored ratings when the global column is Off. Clearing an existing
+  // rating remains reachable through the same picker.
+  const effortSummary = document.getElementById('setSheetEffortSummary');
+  if (effortSummary) {
+    effortSummary.textContent = effort.rated
+      ? formatEffort(set, { scale: effortMode === 'rpe' ? 'rpe' : 'rir' })
+      : 'Not rated';
+  }
+  const effortEdit = document.getElementById('setSheetEditEffort');
+  if (effortEdit) {
+    effortEdit.dataset.liftname = liftName;
+    effortEdit.dataset.sidx = String(setIndex);
+    effortEdit.toggleAttribute('hidden', effortMode === 'off' && !effort.rated);
+  }
 
   // Only the loading modes this exercise metadata supports are offered; a
   // legacy/current unsupported mode stays visible so the athlete can see and
@@ -307,13 +320,8 @@ export async function handleSetSheetAction(target, action, liftName, sIdx) {
     refreshSetSheet();
     return;
   }
-  if (action === 'set-sheet-rir') {
-    setPerSetRir(name, index, target.getAttribute('data-rir'));
-    refreshSetSheet();
-    return;
-  }
   if (action === 'toggle-set-failure') {
-    toggleSetFailure(name, index);
+    await toggleSetFailure(name, index);
     refreshSetSheet();
     return;
   }

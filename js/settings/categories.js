@@ -159,6 +159,7 @@ export const SETTINGS_PAGE_META = Object.freeze({
 
 /** Per-setting control icons (shared by leaf controls and search results). */
 export const SETTINGS_CONTROL_ICONS = Object.freeze({
+  effortTrackingMode: 'sliders', rateWarmupEffort: 'activity', completeSetOnEffort: 'check',
   restTimerEnabled: 'clock', previousValuesScope: 'clipboard', progressionIncrement: 'chart',
   showPlateHints: 'scale', autoWarmupRamp: 'activity', keepAwake: 'clock', livePR: 'trophy',
   restAlertSound: 'activity', restAlertVolume: 'activity', autoAdvanceWeek: 'calendar',
@@ -172,6 +173,7 @@ export const SETTINGS_CONTROL_ICONS = Object.freeze({
 
 /** Per-setting control tones (shared by leaf controls and search results). */
 export const SETTINGS_CONTROL_TONES = Object.freeze({
+  effortTrackingMode: 'blue', rateWarmupEffort: 'orange', completeSetOnEffort: 'green',
   restTimerEnabled: 'blue', previousValuesScope: 'purple', progressionIncrement: 'green',
   showPlateHints: 'teal', autoWarmupRamp: 'orange', keepAwake: 'blue', livePR: 'pink',
   restAlertSound: 'orange', restAlertVolume: 'orange', autoAdvanceWeek: 'purple',

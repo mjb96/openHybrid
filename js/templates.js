@@ -11,7 +11,8 @@ import {
 } from './workout/load-basis.js';
 import { compareWithPrevious, previousSetCompact, setRowNumberLabel } from './workout/set-entry.js';
 import { effectiveSetMode } from './workout/set-shape.js';
-import { formatDistance, formatDuration, setConventionLabels, setModeOf } from './set-utils.js';
+import { formatDistance, formatDuration, isWarmupSet, setConventionLabels, setModeOf } from './set-utils.js';
+import { effortCellModel, normalizeEffortMode } from './workout/effort.js';
 // Leaf import: the row template needs the label only. Importing the records
 // model here pulled the exercise catalogue and history scan into every render.
 import { prKindLabel } from './strength/pr-labels.js';
@@ -38,6 +39,21 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   const type = sData.type || '';
   const mode = setMode || effectiveSetMode(sData, exerciseName, null);
   const typeClass  = type === 'W' ? 'type-warmup' : type === 'D' ? 'type-dropset' : type === 'F' ? 'type-amrap' : '';
+  // Effort context is supplied by the cockpit from the saved global settings.
+  // Direct template callers that omit it keep the original five-column row
+  // (effort off) rather than inventing an effort column in an isolated fixture.
+  const effortMode = normalizeEffortMode(options.mode, 'off');
+  const showEffortColumn = effortMode !== 'off';
+  const warmupRow = type === 'W' || isWarmupSet(sData);
+  const showEffortCell = showEffortColumn && (!warmupRow || options.rateWarmupEffort === true);
+  const effortModel = showEffortCell ? effortCellModel(sData, effortMode, sIdx) : null;
+  const effortMarkup = !showEffortColumn
+    ? ''
+    : showEffortCell
+      ? `<div class="set-entry set-entry--effort">
+        <button type="button" class="set-effort-btn ${escapeHtml(effortModel.toneClass)}" data-action="open-effort-picker" data-liftname="${safeLiftName}" data-sidx="${sIdx}" aria-haspopup="dialog" aria-label="${escapeHtml(effortModel.ariaLabel)}" title="${escapeHtml(effortModel.title)}">${escapeHtml(effortModel.text)}</button>
+      </div>`
+      : '<div class="set-entry set-entry--effort set-entry--effort-empty" aria-hidden="true"></div>';
 
   const convention = setConventionLabels(sData, weightUnit);
   const rowState = options.state || null;
@@ -175,7 +191,7 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   const detailHtml = detailHints ? `<div class="set-row-detail">${detailHints}</div>` : '';
 
   return `<div class="set-row-shell" data-set-row-shell data-set-index="${sIdx}">
-    <div class="cockpit-set-row ${sData.c ? 'is-complete' : ''} ${typeClass} ${sData.isPR ? 'is-pr' : ''}${omitWeightCell ? ' set-row--no-weight' : ''}"${hasRole ? ` data-set-role="${escapeHtml(String(roleTag.role))}"` : ''}${boAttrs} data-set-index="${sIdx}" data-set-mode="${escapeHtml(String(mode))}" data-load-mode="${escapeHtml(String(directMode))}"${sData.band ? ` data-band="${escapeHtml(String(sData.band))}"` : ''}${sData.assistKg ? ` data-assist-default="${escapeHtml(String(sData.assistKg))}"` : ''}${showsWeightField ? '' : ' data-weight-field="hidden"'}${basisCapable ? ` data-load-basis="${escapeHtml(basis)}"` : ''} data-set-type="${escapeHtml(String(type))}" data-rest-label="${escapeHtml(restLabel)}" data-load-label="${escapeHtml(loadCls)}" data-basis-label="${escapeHtml(basisCapable ? basisLabel(basis) : '')}" data-failure="${sData.failure ? '1' : ''}" data-rir="${escapeHtml(String(rirAttr))}"${sData.prKind ? ` data-pr-kind="${escapeHtml(String(sData.prKind))}"` : ''}>
+    <div class="cockpit-set-row ${sData.c ? 'is-complete' : ''} ${typeClass} ${sData.isPR ? 'is-pr' : ''}${omitWeightCell ? ' set-row--no-weight' : ''}${showEffortColumn ? ' set-row--has-effort' : ''}"${hasRole ? ` data-set-role="${escapeHtml(String(roleTag.role))}"` : ''}${boAttrs} data-set-index="${sIdx}" data-set-mode="${escapeHtml(String(mode))}" data-load-mode="${escapeHtml(String(directMode))}" data-effort-mode="${effortMode}"${sData.band ? ` data-band="${escapeHtml(String(sData.band))}"` : ''}${sData.assistKg ? ` data-assist-default="${escapeHtml(String(sData.assistKg))}"` : ''}${showsWeightField ? '' : ' data-weight-field="hidden"'}${basisCapable ? ` data-load-basis="${escapeHtml(basis)}"` : ''} data-set-type="${escapeHtml(String(type))}" data-rest-label="${escapeHtml(restLabel)}" data-load-label="${escapeHtml(loadCls)}" data-basis-label="${escapeHtml(basisCapable ? basisLabel(basis) : '')}" data-failure="${sData.failure ? '1' : ''}" data-rir="${escapeHtml(String(rirAttr))}"${sData.prKind ? ` data-pr-kind="${escapeHtml(String(sData.prKind))}"` : ''}>
     ${roleTagHtml}
     ${sData.isPR ? `<span class="pr-badge">${escapeHtml(prKindLabel(sData.prKind))}</span>` : ''}
     <button type="button" class="set-num-lbl" data-action="open-set-sheet"
@@ -198,6 +214,7 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
           ? `<input type="number" inputmode="decimal" class="input-dist-node input-set-value-node" enterkeyhint="next" aria-label="Distance for set ${sIdx + 1} (metres)" placeholder="m" value="${sData.dist ? escapeHtml(formatDistance(sData.dist)) : ''}">`
           : `<input type="number" inputmode="numeric" class="input-reps-node input-set-value-node" enterkeyhint="next" aria-label="${escapeHtml(convention?.reps || 'Reps')} for set ${sIdx + 1}" data-target-reps="${escapeHtml(String(prescribedRepGoal || ''))}" data-ghost-default="${escapeHtml(String(ghostReps))}" placeholder="${escapeHtml(String(ghostReps))}" value="${escapeHtml(String(sData.r || ''))}">`}
     </div>
+    ${effortMarkup}
     <div class="gym-check-container">
       <label class="gym-check-wrap">
         <input type="checkbox" class="gym-check" aria-label="Mark set ${sIdx + 1} complete" ${sData.c ? 'checked' : ''}>
@@ -242,7 +259,7 @@ function exerciseFocusHTML({ focus, safeLiftName }) {
   </div>`;
 }
 
-export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, positionLabel = '', weightUnit = 'kg', weightColumnLabel = 'Reps', loadColumnLabel = 'Weight', focus, hasTechnique = false, progress = null, showSetRowsHint = false, showWeightColumn = true }) {
+export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, positionLabel = '', weightUnit = 'kg', weightColumnLabel = 'Reps', loadColumnLabel = 'Weight', focus, hasTechnique = false, progress = null, showSetRowsHint = false, showWeightColumn = true, effortMode = 'off' }) {
   const foldedIntoFocus = diagnostic?.reasonInFocus === true;
   const stalledBadge = diagnostic.isStalled && !foldedIntoFocus ? `<span class="badge-stall-indicator">PROGRESS CHECK</span>` : '';
   const targetStyle  = diagnostic.isStalled && !foldedIntoFocus ? 'color: var(--color-amber); font-weight: 800;' : '';
@@ -318,11 +335,12 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
         </span>
         <button type="button" class="set-rows-hint__dismiss" data-action="dismiss-set-rows-hint" aria-label="Got it. Dismiss set controls tip">${icon('close', { size: 16 })}</button>
       </div>` : ''}
-      <div class="set-rows-head${showWeightColumn ? '' : ' set-rows-head--no-weight'}" aria-hidden="true" data-has-weight="${showWeightColumn ? 'true' : 'false'}">
+      <div class="set-rows-head${showWeightColumn ? '' : ' set-rows-head--no-weight'}${effortMode !== 'off' ? ' set-rows-head--has-effort' : ''}" aria-hidden="true" data-has-weight="${showWeightColumn ? 'true' : 'false'}">
         <span class="srh-lbl">Set</span>
         <span class="srh-lbl">Prev</span>
         ${showWeightColumn ? `<span class="srh-lbl">${escapeHtml(loadColumnLabel)}</span>` : ''}
         <span class="srh-lbl">${weightColumnLabel === 'Distance' ? 'Dist' : weightColumnLabel}</span>
+        ${effortMode !== 'off' ? `<span class="srh-lbl srh-lbl--effort">${normalizeEffortMode(effortMode, 'off') === 'rpe' ? 'RPE' : 'RIR'}</span>` : ''}
         <span class="srh-lbl">Done</span>
       </div>
       <div class="set-rows-list">${setsMarkup}</div>
