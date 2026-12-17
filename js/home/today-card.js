@@ -694,8 +694,8 @@ function metaHTML(card, options = {}) {
 
 /**
  * @param {any} card
- * @param {{expanded?: boolean, canMove?: boolean, moveDay?: string, previewDensity?: 'standard'|'compact',
- *   surface?: 'home'|'train'}} [options]
+ * @param {{expanded?: boolean, canMove?: boolean, moveDay?: string, workoutOptionsExpanded?: boolean,
+ *   previewDensity?: 'standard'|'compact', surface?: 'home'|'train'}} [options]
  */
 export function todayCardHTML(card, options = {}) {
   const collapsible = isTodayCardCollapsible(card);
@@ -733,8 +733,16 @@ export function todayCardHTML(card, options = {}) {
   const separate = card.separateActivity
     ? `<p class="today-card__record-line"><button type="button" class="v7-quiet" ${actionAttrs(card.separateActivity.action)}>${esc(card.separateActivity.action?.label || 'View the separate activity')} ${icon('chevron-right', { size: 16 })}</button></p>`
     : '';
+  const optionsExpanded = collapsible && options.workoutOptionsExpanded === true;
+  const optionDay = esc(options.moveDay || card.primary?.day || card.day);
   const homeOptions = surface === 'home' && collapsible
-    ? `<div class="today-card__more"><button type="button" class="v7-quiet today-card__options" data-action="workout-options" data-day="${esc(card.primary?.day || card.day)}" aria-haspopup="menu" aria-expanded="false">Workout options ${icon('chevron-down', { size: 16 })}</button></div>`
+    ? `<div class="today-card__options-group">
+      <div class="today-card__more"><button type="button" class="v7-quiet today-card__options" data-action="workout-options" data-day="${esc(card.primary?.day || card.day)}" aria-expanded="${optionsExpanded}" aria-controls="homeWorkoutOptions">Workout options ${icon('chevron-down', { size: 16, cls: 'today-card__options-chevron' })}</button></div>
+      <div class="today-card__options-panel" id="homeWorkoutOptions" role="group" aria-label="Workout options"${optionsExpanded ? '' : ' hidden'}>
+        <button type="button" class="today-card__option" data-action="open-program-workout-picker"><span>Choose another workout</span>${icon('chevron-right', { size: 16 })}</button>
+        ${options.canMove ? `<button type="button" class="today-card__option" data-action="move-day" data-day="${optionDay}"><span>Move this workout…</span>${icon('chevron-right', { size: 16 })}</button>` : ''}
+      </div>
+    </div>`
     : '';
   const homeSecondary = surface === 'home' && !collapsible && secondary
     ? `<div class="today-card__more"><button type="button" class="v7-quiet today-card__secondary"${secondary.action === 'open-program-workout-picker' ? ' id="homeChooseWorkout"' : ''} ${actionAttrs(secondary)}>${esc(secondary.label)} ${icon('chevron-right', { size: 16 })}</button></div>`

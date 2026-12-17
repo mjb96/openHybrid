@@ -126,9 +126,13 @@ try {
   check(/--planned/.test(undone.thu), 'Undo restores the original weekday');
   // Moving TODAY's own workout must leave today at rest, not resurrect it.
   await page.click('#view-home [data-action="workout-options"]');
-  await page.waitForSelector('.action-menu');
-  await page.click('.action-menu [data-action="move-day"]');
+  await page.waitForSelector('#homeWorkoutOptions:not([hidden]) [data-action="move-day"]');
+  check(await page.evaluate(() => document.getElementById('homeTodayCard')?.querySelector('[data-action="workout-options"]')?.getAttribute('aria-expanded') === 'true'),
+    'Workout options expands inline');
+  await page.click('#homeWorkoutOptions [data-action="move-day"]');
   await page.waitForSelector('.move-sheet.active');
+  check(await page.evaluate(() => document.getElementById('homeWorkoutOptions')?.hidden === true),
+    'choosing Move this workout closes the inline options');
   await page.click('.move-sheet__option[data-move-date="2026-11-29"]');
   await page.waitForTimeout(500);
   const restToday = await page.evaluate(() => ({

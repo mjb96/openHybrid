@@ -19,7 +19,6 @@ import { setHTML } from './ui/render.js';
 import { buildHomeWeekStrip } from './home/week-strip.js';
 import { buildDayRecap } from './home/week-view.js';
 import { buildWeekPanel, getWeekPanelUi, observeWeekRail, resetWeekPanelUi, weekPanelHTML } from './home/week-panel.js';
-import { openActionMenu } from './ui/action-menu.js';
 import { renderHomeBodyweight } from './home/bodyweight-card.js';
 import { renderHomeRestPill } from './home/rest-pill.js';
 import { backupNudgeFor } from './portability/backup-status.js';
@@ -43,6 +42,7 @@ let _getDays;
 // state never enters an export or sync surface.
 let _todayCardExpanded = false;
 let _todayCardExpandedDate = null;
+let _todayWorkoutOptionsExpanded = false;
 
 // Week offset/selection is presentation-only and owned by the shared week panel
 // (js/home/week-panel.js) so Home and Train keep the same date-selection rules.
@@ -486,23 +486,52 @@ function _toggleTodayCard() {
   return _setTodayCardExpanded(!_todayCardExpanded);
 }
 
-function openWorkoutOptionsMenu(trigger) {
-  const state = _getState();
-  const program = getProgramById(state?.activeProgramId);
-  const day = trigger?.getAttribute('data-day') || '';
-  const items = [{ label: 'Choose another workout', action: 'open-program-workout-picker' }];
-  if (state && program && day) {
-    const weekStart = startOfProgramWeek(todayKey());
-    if (movableDay(state, program, day, weekStart).ok) {
-      items.push({ label: 'Move this workout…', action: 'move-day', dataset: { day } });
-    }
+function _setTodayWorkoutOptionsExpanded(expanded, { restoreFocus = false } = {}) {
+  const card = document.querySelector('#homeTodayCard .today-card.is-collapsible');
+  const toggle = card?.querySelector('[data-action="workout-options"]');
+  const panel = card?.querySelector('#homeWorkoutOptions');
+  if (!card || !toggle || !panel) {
+    _todayWorkoutOptionsExpanded = false;
+    return false;
   }
-  openActionMenu(trigger, items, { label: 'Workout options' });
+  _todayWorkoutOptionsExpanded = !!expanded;
+  toggle.setAttribute('aria-expanded', String(_todayWorkoutOptionsExpanded));
+  panel.hidden = !_todayWorkoutOptionsExpanded;
+  if (restoreFocus) {
+    try { toggle.focus({ preventScroll: true }); } catch (_) { /* best effort */ }
+  }
+  return true;
+}
+
+function _toggleTodayWorkoutOptions() {
+  return _setTodayWorkoutOptionsExpanded(!_todayWorkoutOptionsExpanded);
+}
+
+/**
+ * Dismiss the inline Workout options group before Android system Back leaves
+ * Home. Returns true only when visible expanded controls were dismissed.
+ */
+export function closeHomeWorkoutOptions() {
+  if (!_todayWorkoutOptionsExpanded) return false;
+  if (!document.getElementById('view-home')?.classList.contains('active')) return false;
+  const panel = document.querySelector('#homeTodayCard .today-card.is-collapsible #homeWorkoutOptions');
+  if (!panel || panel.hidden) {
+    _todayWorkoutOptionsExpanded = false;
+    return false;
+  }
+  _setTodayWorkoutOptionsExpanded(false, { restoreFocus: true });
+  return true;
 }
 
 document.addEventListener('click', (e) => {
   const target = /** @type {HTMLElement|null} */ (e.target instanceof Element ? e.target : null);
   if (!target) return;
+  // Selecting an inline action collapses the group before the delegated
+  // sheet/navigation handler runs; focus returns to the disclosure so closing
+  // the sheet lands on the control that opened it, without scrolling.
+  if (target.closest('#homeWorkoutOptions [data-action]')) {
+    _setTodayWorkoutOptionsExpanded(false, { restoreFocus: true });
+  }
   const move = target.closest('[data-action="move-day"]');
   if (move) {
     e.preventDefault();
@@ -534,9 +563,9 @@ document.addEventListener('click', (e) => {
     return;
   }
   const options = target.closest('[data-action="workout-options"]');
-  if (options) {
+  if (options && options.closest('#homeTodayCard')) {
     e.preventDefault();
-    openWorkoutOptionsMenu(options);
+    _toggleTodayWorkoutOptions();
     return;
   }
   const toggle = target.closest('[data-action="toggle-today-card"]');
@@ -640,8 +669,11 @@ export function renderHome() {
   if (_todayCardExpandedDate !== todayISO) {
     _todayCardExpandedDate = todayISO;
     _todayCardExpanded = false;
+    _todayWorkoutOptionsExpanded = false;
   }
-  const expanded = isTodayCardCollapsible(card) && _todayCardExpanded;
+  const cardCollapsible = isTodayCardCollapsible(card);
+  if (!cardCollapsible) _todayWorkoutOptionsExpanded = false;
+  const expanded = cardCollapsible && _todayCardExpanded;
   const todayMount = document.getElementById('homeTodayCard');
   if (todayMount) {
     setHTML(todayMount, todayCardHTML(card, {
@@ -650,6 +682,7 @@ export function renderHome() {
       surface: 'home',
       canMove: !!todayWeekStart && movableDay(appState, activeProgram, homeDay, todayWeekStart).ok,
       moveDay: homeDay,
+      workoutOptionsExpanded: cardCollapsible && _todayWorkoutOptionsExpanded,
     }));
   }
   // Today remains stable while the week panel renders any selected date inline.
