@@ -13,7 +13,7 @@
 // =============================================================================
 import { resolveExercise } from './catalog.js';
 
-import { getExercisePrefs } from '../workout/exercise-config.js';
+import { getExercisePrefs } from '../workout/exercise-prefs.js';
 import { calculateSet, hasSetCalculation } from '../workout/set-calculator.js';
 import { SET_CALC_VERSION, validLoadModelFields, WORK_LOAD_MODES } from '../workout/set-conventions.js';
 
@@ -226,6 +226,20 @@ const GENERATED_OVERRIDES = Object.freeze({
   og_0714: freezeModel({ ...BODYWEIGHT_BASE, defaultShape: 'time', optionalAddedResistance: false, modelSource: 'reviewed-override' }), // Side Plank V.2
 });
 
+// Machine- and band-assisted bodyweight catalogue entries are not tagged
+// bodyweight in the generated source (their equipment is machine/bands/other),
+// so they would otherwise fall back to an external-load weight stack. Review
+// the common assisted pull-up/dip/push/core/leg movements explicitly: they own
+// a measurable assistance value, no external tonnage and suppressed e1rm.
+const GENERATED_ASSISTED_IDS = [
+  'og_1028', 'og_1222', 'og_3415', 'og_3747', 'og_4204', 'og_4205', 'og_4206',
+  'og_4716', 'og_4717', 'og_4718', 'og_4719', 'og_4920', 'og_4970', 'og_4985',
+  'og_5801', 'og_6959', 'og_9510', 'og_0009', 'og_0010', 'og_0011', 'og_0012',
+  'og_0013', 'og_0015', 'og_0017', 'og_0019', 'og_0572', 'og_0970', 'og_0971',
+  'og_1431', 'og_1432', 'og_1758', 'og_2364', 'og_10660', 'og_10661', 'og_10903',
+  'og_1093', 'og_1094', 'og_1095', 'og_1027', 'og_1099', 'og_2997',
+];
+
 const CORE_DUMBBELL_PAIRS = new Set([
   'dumbbell_bench_press', 'incline_dumbbell_press', 'dumbbell_floor_press', 'dumbbell_fly',
   'dumbbell_shoulder_press', 'arnold_press', 'dumbbell_lateral_raise', 'front_raise',
@@ -285,10 +299,21 @@ function generatedDefault(entry) {
  * app state read. A custom/unknown exercise receives the conservative fallback.
  * @param {string} nameOrId
  */
+const GENERATED_ASSISTED_MODEL = freezeModel({
+  ...BASE,
+  ...BODYWEIGHT_BASE,
+  loadClass: 'assisted-bodyweight',
+  supportsAssistance: true,
+  bodyMassAssistance: false,
+  optionalAddedResistance: false,
+  modelSource: 'reviewed-override',
+});
+
 export function catalogueLoadModel(nameOrId) {
   const entry = resolveExercise(nameOrId);
   if (!entry) return freezeModel({ ...BASE, e1rmPolicy: 'suppress', requiresConfirmation: true });
   if (CORE_OVERRIDES[entry.id]) return CORE_OVERRIDES[entry.id];
+  if (GENERATED_ASSISTED_IDS.includes(entry.id)) return GENERATED_ASSISTED_MODEL;
   if (GENERATED_OVERRIDES[entry.id]) return GENERATED_OVERRIDES[entry.id];
   return entry.sourceId ? generatedDefault(entry) : coreDefault(entry);
 }
@@ -310,12 +335,67 @@ export function exerciseLoadModelForState(name, state) {
   return mergeLoadModel(catalogueLoadModel(name), getExercisePrefs(state, name).loadModel);
 }
 
+/**
+ * Which job a band does for a movement. Metadata decides: only exercises that
+ * explicitly support assistance treat a band as help. Bodyweight alone is not
+ * enough (a push-up or plank is not band-assisted just because it is bodyweight).
+ * @param {any} model
+ * @returns {'assist'|'resist'}
+ */
+export function bandRoleForModel(model) {
+  return model?.supportsAssistance === true ? 'assist' : 'resist';
+}
+
+/** Default load mode for a NEW row with no explicit athlete choice. */
+export function defaultLoadModeForModel(model) {
+  if (model?.loadClass === 'external-load') return 'weighted';
+  if (model?.loadClass === 'assisted-bodyweight' && model?.supportsAssistance === true) return 'assisted';
+  return 'bodyweight';
+}
+
+/**
+ * Load controls that are meaningful for this exercise metadata (+ athlete
+ * preferences). `'banded'` is the Band control; its stored mode resolves to
+ * `'assisted'` when the band assists or `'banded'` when the band resists.
+ * @param {any} model
+ * @returns {string[]}
+ */
+export function supportedLoadModesForModel(model) {
+  const external = model?.loadClass === 'external-load';
+  const bodyweight = !external;
+  const added = bodyweight && model?.optionalAddedResistance === true;
+  const assist = bodyweight && model?.supportsAssistance === true;
+  const modes = [];
+  if (external || added) modes.push('weighted');
+  if (bodyweight) modes.push('bodyweight');
+  if (assist) modes.push('assisted');
+  if (external || added || assist) modes.push('banded');
+  return modes;
+}
+
+/**
+ * Resolve the effective stored load mode for a set under one load model.
+ * Explicit stored modes are historical facts and win; otherwise metadata,
+ * legacy flags and the declared class decide. Mirrors load-mode.js without
+ * importing it (which would create a cycle).
+ * @param {any} set
+ * @param {any} model
+ */
+export function resolveLoadModeForModel(set, model) {
+  if (WORK_LOAD_MODES.includes(set?.loadMode)) return set.loadMode;
+  if (set?.band) return bandRoleForModel(model) === 'assist' ? 'assisted' : 'banded';
+  if (set?.bw) return 'bodyweight';
+  if (model?.loadClass !== 'external-load' && !Number.isFinite(Number.parseFloat(set?.w))) {
+    return defaultLoadModeForModel(model);
+  }
+  return 'weighted';
+}
+
 /** Resolve a new row from its declared model and effective load mode. */
 export function calculationSnapshotFor(set, exerciseName, state) {
   const model = mergeLoadModel(exerciseLoadModelForState(exerciseName, state), set?.loadModel);
   const { weightEntryDefault, repEntryDefault } = model;
-  const loadMode = WORK_LOAD_MODES.includes(set?.loadMode) ? set.loadMode
-    : model.loadClass === 'external-load' ? 'weighted' : 'bodyweight';
+  const loadMode = resolveLoadModeForModel(set, model);
   return {
     ...validLoadModelFields(model),
     version: SET_CALC_VERSION,
@@ -332,6 +412,17 @@ export function calculationSnapshotFor(set, exerciseName, state) {
 /** Seal an explicitly configured row. Legacy rows have no declared model. */
 export function stampSetCalculation(set, exerciseName, state) {
   if (hasSetCalculation(set) || !set?.loadModel || set.c !== true) return set;
+  return { ...set, calcVersion: SET_CALC_VERSION, calc: calculationSnapshotFor(set, exerciseName, state) };
+}
+
+/**
+ * Seal a newly completed row at the logger boundary. Existing/legacy completed
+ * rows are never rewritten; callers invoke this only for a completion that is
+ * happening now. The snapshot makes later catalogue/preference changes unable
+ * to reinterpret completed bodyweight or added-resistance records.
+ */
+export function stampCompletedSet(set, exerciseName, state) {
+  if (!set || set.c !== true || hasSetCalculation(set)) return set;
   return { ...set, calcVersion: SET_CALC_VERSION, calc: calculationSnapshotFor(set, exerciseName, state) };
 }
 

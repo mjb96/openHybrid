@@ -14,7 +14,10 @@ import {
   setExerciseLink, setExercisePref, setExerciseRestOverride,
 } from './exercise-config.js';
 import { defaultSetModeForExercise } from './set-shape.js';
-import { isBodyweightExercise, resolvedLoadMode } from './load-mode.js';
+import { loadModelForExercise } from './load-mode.js';
+import {
+  defaultLoadModeForModel, supportedLoadModesForModel,
+} from '../exercises/load-model.js';
 import { defaultBasisForExercise, normalizeBasis, supportsLoadBasis } from './load-basis.js';
 import { SET_MODE } from '../set-utils.js';
 import {
@@ -49,10 +52,14 @@ export function openExerciseOptions(name, options = {}) {
   const initialMode = storedMode === SET_MODE.REPS || storedMode === SET_MODE.TIME || storedMode === SET_MODE.DISTANCE
     ? storedMode : defaultMode;
   const prefs = getExercisePrefs(state, name);
-  const defaultLoad = resolvedLoadMode({}, name);
-  const initialLoad = ['weighted', 'bodyweight', 'assisted', 'banded'].includes(prefs.loadMode)
-    ? prefs.loadMode : defaultLoad;
-  const bodyweightCapable = isBodyweightExercise(name);
+  const loadModel = loadModelForExercise(name, state);
+  const supportedLoadModes = supportedLoadModesForModel(loadModel);
+  const defaultLoad = defaultLoadModeForModel(loadModel);
+  const initialLoad = supportedLoadModes.includes(prefs.loadMode) ? prefs.loadMode : defaultLoad;
+  const loadModeLabel = (mode) => mode === 'weighted' && loadModel.loadClass !== 'external-load' ? 'Added resistance'
+    : mode === 'weighted' ? 'Weighted'
+      : mode === 'bodyweight' ? 'Bodyweight'
+        : mode === 'assisted' ? 'Assisted' : 'Band';
   const basisCapable = supportsLoadBasis(name);
   const defaultBasis = defaultBasisForExercise(name);
   const initialBasis = normalizeBasis(prefs.basis || defaultBasis);
@@ -76,12 +83,9 @@ export function openExerciseOptions(name, options = {}) {
       <section class="exercise-config__section">
         <h3>Load default</h3>
         <div class="exercise-config__choices" role="group" aria-label="Load default">
-          <button type="button" class="exercise-config__choice ${initialLoad === 'weighted' ? 'is-active' : ''}" data-load-mode="weighted">Weighted</button>
-          <button type="button" class="exercise-config__choice ${initialLoad === 'bodyweight' ? 'is-active' : ''}" data-load-mode="bodyweight">Bodyweight</button>
-          ${bodyweightCapable ? `<button type="button" class="exercise-config__choice ${initialLoad === 'assisted' ? 'is-active' : ''}" data-load-mode="assisted">Assisted</button>` : ''}
-          <button type="button" class="exercise-config__choice ${initialLoad === 'banded' ? 'is-active' : ''}" data-load-mode="banded">Band</button>
+          ${supportedLoadModes.map((mode) => `<button type="button" class="exercise-config__choice ${initialLoad === mode ? 'is-active' : ''}" data-load-mode="${mode}">${esc(loadModeLabel(mode))}</button>`).join('')}
         </div>
-        <p class="exercise-config__hint">Weighted rows take an external load. Bodyweight and assisted rows use your logged body mass; Band uses the band weight.</p>
+        <p class="exercise-config__hint">New rows start with this load. Assistance is recorded but never counted as volume.</p>
       </section>
       ${basisCapable ? `<section class="exercise-config__section">
         <h3>Weight meaning</h3>

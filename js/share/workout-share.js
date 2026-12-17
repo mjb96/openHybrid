@@ -33,7 +33,9 @@ function liftDetail(lift, unit) {
   if (top && top.r > 0) {
     // The recap carries canonical kilograms; the card shows the athlete's unit.
     const weight = fromCanonicalWeight(Number(top.w) || 0, unit) || 0;
-    const load = weight > 0 ? `${Math.round(weight * 10) / 10} ${unit} × ` : '';
+    const assist = fromCanonicalWeight(Number(top.assistKg) || 0, unit) || 0;
+    const load = weight > 0 ? `${Math.round(weight * 10) / 10} ${unit} × `
+      : assist > 0 ? `Assist ${Math.round(assist * 10) / 10} ${unit} × ` : '';
     return `${load}${top.r}`;
   }
   return `${lift?.sets || 0} ${plural(lift?.sets || 0, 'set')}`;

@@ -221,7 +221,7 @@ try {
           const set = state.appState.weeks?.[state.appState.currentWeek]?.lifts?.[state.selectedDay]?.[lift]?.[index];
           return { completed: set?.c, bodyweight: set?.bw, mode: set?.loadMode, weight: Number(set?.w) };
         });
-        check(logged.completed && logged.bodyweight && logged.mode === 'bodyweight' && logged.weight > 0,
+        check(logged.completed && logged.bodyweight && logged.mode === 'bodyweight' && logged.weight === 0,
           `workout 360px: first-tap bodyweight log metadata was ${JSON.stringify(logged)}`);
       }
     }

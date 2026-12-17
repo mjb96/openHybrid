@@ -128,7 +128,7 @@ remains the fail-closed fallback if the repository is ever private again.
 Cloudflare Workers builds the preview/production deployment.
 
 Current ratcheted facts (change the owning inventory/registry first, then the
-brief and applicable docs): navigation has one declared intent registry (there are 390 today);
+brief and applicable docs): navigation has one declared intent registry (there are 391 today);
 exercises are 157 reviewed core + 5,555 metadata-only = 5,712
 entries (157 core + 5,555 = 5,712). Exact toolchain, branch and production facts
 are date-stamped in `HANDOFF.md`; never hardcode the drifting Node-test count in

@@ -26,7 +26,10 @@ function basisSuffix(basis) {
 function loadLabel(input, weight, unit) {
   const loadMode = clean(input.loadMode);
   if (loadMode === 'bodyweight') return 'bodyweight';
-  if (loadMode === 'assisted') return 'assisted';
+  if (loadMode === 'assisted') {
+    const assist = clean(input.assist);
+    return assist ? `Assist ${assist} ${unit}` : 'assisted';
+  }
   if (loadMode === 'banded') return weight ? `${weight} ${unit} band` : 'band';
   if (loadMode === 'weighted') {
     return weight ? `${weight} ${unit}${basisSuffix(input.loadBasis)}` : '';
@@ -43,6 +46,7 @@ function loadLabel(input, weight, unit) {
  *   loadMode?: string,
  *   loadBasis?: string,
  *   weight?: string|number|null,
+ *   assist?: string|number|null,
  *   reps?: string|number|null,
  *   time?: string|number|null,
  *   distance?: string|number|null,
@@ -79,6 +83,7 @@ export function formatRestNextSetTarget(input = {}) {
  *   loadMode?: string,
  *   loadBasis?: string,
  *   weight?: string|number|null,
+ *   assist?: string|number|null,
  *   reps?: string|number|null,
  *   time?: string|number|null,
  *   distance?: string|number|null,

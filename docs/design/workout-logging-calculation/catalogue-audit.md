@@ -144,9 +144,9 @@ kettlebell/band/bodyweight/barbell/etc., but need explicit metadata too:
 
 | Core entry | Equipment | Proposed loadClass | Default shape | Optional added resistance / assistance | Body-mass assumption | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| Push-Up, Feet-Elevated Push-Up, Diamond Push-Up, Pike Push-Up | bodyweight (+bench) | bodyweight-only (optional added) | reps | optional added resistance; band assistance records band only | **No full-body-mass load** | No required weight; never add body mass to tonnage or e1RM; reps-only default. |
+| Push-Up, Feet-Elevated Push-Up, Diamond Push-Up, Pike Push-Up | bodyweight (+bench) | bodyweight-only (optional added) | reps | optional added resistance; a band resists (no assistance metadata) | **No full-body-mass load** | No required weight; never add body mass to tonnage or e1RM; reps-only default. |
 | Pull-Up, Chin-Up, Dip | pullupBar/bodyweight | weighted-bodyweight (weighted/assisted capable) | reps | optional added resistance; assistance supported | **Full body mass only when explicitly in assisted mode with bodyMassAssistance true** | Default bodyweight mode hides weight and requires reps only; Weighted mode becomes added-load; assisted mode uses band/machine assistance; body mass never external-load tonnage; e1RM suppressed by default. |
-| Bench Dip | bodyweight+bench | bodyweight-only (optional added) | reps | optional added resistance; assist band recorded | No | Triceps dip variant; no full-body-mass tonnage. |
+| Bench Dip | bodyweight+bench | bodyweight-only (optional added) | reps | optional added resistance; a band resists (no assistance metadata) | No | Triceps dip variant; no full-body-mass tonnage. |
 | Inverted Row | bodyweight | bodyweight-only (optional added) | reps | optional added resistance | No | Partial/angle-dependent body mass; never infer. |
 | Dead Hang | pullupBar | bodyweight-only | **time** | optional added resistance unlikely/flag false | No | Timed hold by metadata, not name regex; hold record seconds; no body mass tonnage. |
 | Bodyweight Squat, Walking Lunge | bodyweight | bodyweight-only | reps | optional added resistance (weight vest) | No | Walking Lunge alternating/per-side leg; no weight field; muscle set credit. |

@@ -12,7 +12,7 @@
 // changes through its one draft writer.
 // =============================================================================
 import { isCompletedSet, isWarmupSet, parseDuration, setModeOf } from '../set-utils.js';
-import { resolvedLoadMode } from './load-mode.js';
+import { resolvedLoadMode, supportedLoadModes } from './load-mode.js';
 import { defaultBasisForExercise, normalizeBasis } from './load-basis.js';
 import { validateSetEntry } from './set-entry.js';
 
@@ -20,12 +20,13 @@ const blank = (value) => value == null || String(value).trim() === '';
 const validModes = new Set(['reps', 'time', 'distance']);
 const validLoadModes = new Set(['bodyweight', 'weighted', 'assisted', 'banded']);
 const validBases = new Set(['each', 'per-side', 'total']);
+const validBands = new Set(['L', 'M', 'H']);
 
 /**
  * @typedef {object} PreviousFill
  * @property {boolean} changed
  * @property {'missing'|'completed'|'special-row'|'special-role'|'mode'|'malformed'|'ambiguous-shape'|'none'} reason
- * @property {{ w?: string, r?: string, sec?: number, dist?: string }} changes
+ * @property {{ w?: string, r?: string, sec?: number, dist?: string, assistKg?: string, band?: string }} changes
  */
 
 /** The prior value in the row's shape, before validation. */
@@ -56,18 +57,21 @@ function ambiguousShape(prior) {
  * (reps/time/distance) can still copy when only the load is ambiguous; a load
  * is never copied from a contradictory or malformed context.
  */
-function ambiguousLoad(prior, exerciseName) {
+function ambiguousLoad(prior, exerciseName, state = null) {
   const explicit = prior?.loadMode;
-  if (explicit != null && !validLoadModes.has(explicit)) return { ambiguous: true, mode: resolvedLoadMode(prior, exerciseName) };
+  if (explicit != null && !validLoadModes.has(explicit)) {
+    return { ambiguous: true, mode: resolvedLoadMode(prior, exerciseName, state) };
+  }
   const hasBw = !!prior?.bw;
   const hasBand = !!prior?.band;
-  const mode = resolvedLoadMode(prior, exerciseName);
+  const mode = resolvedLoadMode(prior, exerciseName, state);
   const basisValid = prior?.basis == null || prior.basis === '' || validBases.has(prior.basis);
+  const supported = supportedLoadModes(exerciseName, state);
   const ambiguous = !basisValid
+    || (explicit != null && !supported.includes(explicit))
     || (hasBw && hasBand)
     || (explicit === 'weighted' && (hasBw || hasBand))
     || (explicit === 'bodyweight' && hasBand)
-    || (explicit === 'assisted' && !hasBand)
     || (explicit === 'banded' && !hasBand);
   return { ambiguous, mode };
 }
@@ -84,7 +88,7 @@ function ambiguousLoad(prior, exerciseName) {
  *
  * @param {any} current the stored draft/row
  * @param {any} prior the prior working set for the same exercise identity
- * @param {{ mode?: string, loadMode?: string, basis?: string, exerciseName?: string }} [options]
+ * @param {{ mode?: string, loadMode?: string, basis?: string, exerciseName?: string, state?: any }} [options]
  *   live row facts. `mode`/`loadMode`/`basis` come from the rendered row when
  *   available so a blank scaffold is judged by what it will accept.
  * @returns {PreviousFill}
@@ -108,9 +112,10 @@ export function previousValueFill(current, prior, options = {}) {
   if (ambiguousShape(prior)) return { ...none, reason: 'ambiguous-shape' };
 
   const exerciseName = options.exerciseName || '';
-  const priorLoad = ambiguousLoad(prior, exerciseName);
+  const state = options.state || null;
+  const priorLoad = ambiguousLoad(prior, exerciseName, state);
   const rowLoadMode = validLoadModes.has(options.loadMode)
-    ? options.loadMode : resolvedLoadMode(current, exerciseName);
+    ? options.loadMode : resolvedLoadMode(current, exerciseName, state);
   const rowBasis = normalizeBasis(
     validBases.has(options.basis)
       ? options.basis
@@ -128,10 +133,13 @@ export function previousValueFill(current, prior, options = {}) {
   });
   if (!verdict.ok) return { ...none, reason: 'malformed' };
 
-  /** @type {{ w?: string, r?: string, sec?: number, dist?: string }} */
+  /** @type {{ w?: string, r?: string, sec?: number, dist?: string, assistKg?: string, band?: string }} */
   const changes = {};
   const priorWeight = Number(prior.w);
   const hasPriorWeight = Number.isFinite(priorWeight) && priorWeight > 0;
+  const priorBand = validBands.has(String(prior.band || '')) ? String(prior.band) : '';
+  const currentBand = validBands.has(String(current.band || '')) ? String(current.band) : '';
+  const bandCompatible = !priorBand || !currentBand || currentBand === priorBand;
 
   // A load is evidence about a specific meaning of the number (per hand, per
   // side, total) and a specific resistance mode. Copy it only when both still
@@ -139,6 +147,19 @@ export function previousValueFill(current, prior, options = {}) {
   if (rowLoadMode === 'weighted' && priorLoad.mode === 'weighted' && !priorLoad.ambiguous
     && rowBasis === priorBasis && blank(current.w) && hasPriorWeight) {
     changes.w = String(prior.w);
+  }
+  if (rowLoadMode === 'banded' && priorLoad.mode === 'banded' && !priorLoad.ambiguous
+    && bandCompatible) {
+    if (blank(current.w) && hasPriorWeight) changes.w = String(prior.w);
+    if (!currentBand && priorBand) changes.band = priorBand;
+  }
+  const priorAssist = Number(prior.assistKg);
+  if (rowLoadMode === 'assisted' && priorLoad.mode === 'assisted' && !priorLoad.ambiguous
+    && bandCompatible) {
+    if (blank(current.assistKg) && Number.isFinite(priorAssist) && priorAssist > 0) {
+      changes.assistKg = String(prior.assistKg);
+    }
+    if (!currentBand && priorBand) changes.band = priorBand;
   }
 
   if (rowMode === 'time') {

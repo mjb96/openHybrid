@@ -20,14 +20,17 @@ import { showUndo } from '../ui/undo-bar.js';
 import { applySetRemoval, restoreSetRemoval } from './set-plan.js';
 import { preferredSetMode } from './set-shape.js';
 import { SET_MODE, setModeOf } from '../set-utils.js';
-import { applyBandLoad, applyLoadMode, bandRole, resolvedLoadMode } from './load-mode.js';
+import {
+  applyBandAssistance, applyBandLoad, applyBandResistance, applyLoadMode, bandRole,
+  effectiveBandWeights, resolvedLoadMode, supportedLoadModes,
+} from './load-mode.js';
 import {
   defaultBasisForExercise, nextBasis, normalizeBasis,
 } from './load-basis.js';
 import { latestWeighIn } from '../metrics/bodyweight.js';
 import { effortForSet, normalizeEffortRir } from './effort.js';
 import { resolveRestRatingSource } from './rest-rating.js';
-import { displayWeight } from './units.js';
+import { displayWeight, storedWeightFromInput } from './units.js';
 import { fromCanonicalWeight, toCanonicalWeight } from '../metrics/weight-unit.js';
 import { getExerciseRestOverride, setExerciseRestOverride } from './exercise-config.js';
 import { activeWorkoutDay, activeWorkoutWeekKey } from './one-off-session.js';
@@ -374,10 +377,16 @@ function _syncLoadModeRow(liftName, setIndex, set) {
   const exerciseCard = document.querySelector(`.cockpit-exercise[data-liftname="${CSS.escape(liftName)}"]`);
   const row = /** @type {HTMLElement|undefined} */ (exerciseCard?.querySelectorAll('.cockpit-set-row')?.[setIndex]);
   if (!row) return;
-  const mode = resolvedLoadMode(set, liftName);
+  const mode = resolvedLoadMode(set, liftName, _getState());
   row.dataset.loadMode = mode;
   const weightInput = /** @type {HTMLInputElement|null} */ (row.querySelector('.input-weight-node'));
   if (weightInput) weightInput.value = displayWeight(_getState(), set.w) || '';
+  // The set sheet re-renders the whole card after a mode change, but keep the
+  // DOM mirror honest for direct/legacy callers too.
+  if (set.assistKg) row.dataset.assistDefault = String(set.assistKg);
+  else delete row.dataset.assistDefault;
+  if (set.band) row.dataset.band = String(set.band);
+  else delete row.dataset.band;
 }
 
 /** Ask once when a bodyweight-dependent load mode has no real body weight. */
@@ -410,32 +419,127 @@ async function _ensureBodyweight(appState) {
   return kg;
 }
 
-export async function setSetLoadMode(liftName, setIndex, mode) {
-  if (!['bodyweight', 'weighted', 'assisted', 'banded'].includes(mode)) return;
+export function setSetLoadMode(liftName, setIndex, mode) {
+  if (!['bodyweight', 'weighted', 'assisted', 'banded'].includes(mode)) return false;
   const appState = _getState();
-  if ((mode === 'bodyweight' || mode === 'assisted') && await _ensureBodyweight(appState) == null) return;
-
+  const supported = supportedLoadModes(liftName, appState);
+  if (!supported.includes(mode)) return false;
   const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
   const weekKey = activeWorkoutWeekKey(appState);
   const sets = appState.weeks?.[weekKey]?.lifts?.[selectedDay]?.[liftName];
-  if (!sets || setIndex < 0 || setIndex >= sets.length) return;
-  // Re-tapping the cell the set is ALREADY stored as is a no-op: re-applying
-  // would blank a logged load. An inferred-but-unstored mode still applies, so a
-  // blank bodyweight row gets its `bw` stamp on the first tap.
-  if (sets[setIndex]?.loadMode === mode) return;
-  const next = mode === 'banded'
-    ? applyBandLoad(sets[setIndex], sets[setIndex]?.band || 'M', {
-      exercise: liftName,
+  if (!sets || setIndex < 0 || setIndex >= sets.length) return false;
+  const current = sets[setIndex] || {};
+  const assistRole = bandRole(liftName, appState) === 'assist';
+  const bands = effectiveBandWeights(appState);
+  // Re-tapping the same load control is a no-op and keeps logged work. Band
+  // assistance and generic (machine/unspecified) assistance are distinct even
+  // though both calculate with loadMode 'assisted': one owns a band tier, the
+  // other owns only an optional measurable assist load.
+  if (mode === 'assisted' && current.loadMode === 'assisted' && !current.band) return true;
+  if (mode === 'banded' && assistRole && current.loadMode === 'assisted' && current.band) return true;
+  if (mode === 'banded' && !assistRole && current.loadMode === 'banded' && current.band) return true;
+  if (mode === 'bodyweight' && current.loadMode === 'bodyweight') return true;
+  if (mode === 'weighted' && current.loadMode === 'weighted') return true;
+
+  let next;
+  if (mode === 'bodyweight') {
+    next = { ...current, loadMode: 'bodyweight', bw: true, w: '' };
+    delete next.band;
+    delete next.assistKg;
+  } else if (mode === 'assisted') {
+    next = { ...current, loadMode: 'assisted', w: '' };
+    delete next.bw;
+    delete next.band;
+  } else if (mode === 'weighted') {
+    next = applyLoadMode(current, 'weighted', {
       bodyweight: currentBodyweight(appState),
-      bandWeights: appState.settings?.bandWeights,
-    })
-    : applyLoadMode(sets[setIndex], mode, {
-      bodyweight: currentBodyweight(appState),
-      bandWeights: appState.settings?.bandWeights,
+      bandWeights: bands,
     });
+    delete next.assistKg;
+  } else if (assistRole) {
+    const band = current.band || 'M';
+    next = applyBandAssistance(current, band, {
+      bodyweight: currentBodyweight(appState),
+      bandWeights: bands,
+    });
+    next.loadMode = 'assisted';
+    delete next.bw;
+    next.w = '';
+    const weight = bands[band];
+    if (weight > 0) next.assistKg = String(weight);
+    else delete next.assistKg;
+  } else {
+    const band = current.band || 'M';
+    next = applyBandResistance(current, band, { bandWeights: bands });
+    delete next.bw;
+    delete next.assistKg;
+  }
   _replaceSet(sets, setIndex, next);
   _syncLoadModeRow(liftName, setIndex, next);
   _saveState(true);
+  return true;
+}
+
+/** Choose the band tier for a band-loaded or band-assisted row. */
+export function setSetBand(liftName, setIndex, band) {
+  if (!['L', 'M', 'H'].includes(band)) return false;
+  const appState = _getState();
+  if (!supportedLoadModes(liftName, appState).includes('banded')) return false;
+  const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
+  const weekKey = activeWorkoutWeekKey(appState);
+  const sets = appState.weeks?.[weekKey]?.lifts?.[selectedDay]?.[liftName];
+  if (!sets || setIndex < 0 || setIndex >= sets.length) return false;
+  const current = sets[setIndex] || {};
+  const bands = effectiveBandWeights(appState);
+  const assistRole = bandRole(liftName, appState) === 'assist';
+  let next;
+  if (assistRole) {
+    next = applyBandAssistance(current, band, {
+      bodyweight: currentBodyweight(appState),
+      bandWeights: bands,
+    });
+    next.loadMode = 'assisted';
+    delete next.bw;
+    next.w = '';
+    const weight = bands[band];
+    if (weight > 0) next.assistKg = String(weight);
+    else delete next.assistKg;
+  } else {
+    next = applyBandResistance(current, band, { bandWeights: bands });
+    delete next.bw;
+    delete next.assistKg;
+  }
+  _replaceSet(sets, setIndex, next);
+  _syncLoadModeRow(liftName, setIndex, next);
+  _saveState(true);
+  return true;
+}
+
+/** Record the assistance actually used (machine counterweight or band). */
+export function setSetAssistance(liftName, setIndex, rawValue) {
+  const appState = _getState();
+  const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
+  const weekKey = activeWorkoutWeekKey(appState);
+  const sets = appState.weeks?.[weekKey]?.lifts?.[selectedDay]?.[liftName];
+  const set = sets?.[setIndex];
+  if (!set) return false;
+  if (resolvedLoadMode(set, liftName, appState) !== 'assisted') return false;
+  const raw = String(rawValue ?? '').trim();
+  let next = '';
+  if (raw) {
+    const display = Number(raw);
+    if (!Number.isFinite(display) || display < 0 || display > 10000) return false;
+    const stored = storedWeightFromInput(appState, raw);
+    const canonical = Number(stored);
+    if (!Number.isFinite(canonical) || canonical < 0 || canonical > 10000) return false;
+    next = stored;
+  }
+  const current = set.assistKg != null ? String(set.assistKg) : '';
+  if (next === current) return true;
+  if (next) set.assistKg = next;
+  else delete set.assistKg;
+  _saveState(true);
+  return true;
 }
 
 export async function cycleSetLoad(liftName, setIndex) {
@@ -445,12 +549,22 @@ export async function cycleSetLoad(liftName, setIndex) {
   const sets = appState.weeks?.[weekKey]?.lifts?.[selectedDay]?.[liftName];
   if (!sets || setIndex < 0 || setIndex >= sets.length) return;
   const set = sets[setIndex];
-  const bands = appState.settings?.bandWeights || { L: 10, M: 20, H: 30 };
+  const bands = effectiveBandWeights(appState);
+  const supported = supportedLoadModes(liftName, appState);
+  if (supported.length <= 1) return;
 
-  const order = ['', 'BW', 'L', 'M', 'H'];
-  const current = set.bw ? 'BW' : (set.band || '');
-  const next = order[(order.indexOf(current) + 1) % order.length];
-  const needsBodyweight = next === 'BW' || (next && bandRole(liftName) === 'assist');
+  // Only modes the metadata supports are cycled: an external lift never passes
+  // through bodyweight, and a bodyweight-only lift without assistance never
+  // passes through Assisted.
+  const order = [];
+  if (supported.includes('weighted')) order.push('');
+  if (supported.includes('bodyweight')) order.push('BW');
+  if (supported.includes('banded')) order.push('L', 'M', 'H');
+  const current = set.band ? set.band : ((set.bw || set.loadMode === 'bodyweight') ? 'BW' : '');
+  const index = order.indexOf(current);
+  const next = order[(index + 1) % order.length];
+  const assistRole = bandRole(liftName, appState) === 'assist';
+  const needsBodyweight = next === 'BW' || (!!next && assistRole);
   if (needsBodyweight && await _ensureBodyweight(appState) == null) return;
 
   let nextSet;
@@ -458,16 +572,29 @@ export async function cycleSetLoad(liftName, setIndex) {
     nextSet = applyLoadMode(set, 'bodyweight', {
       bodyweight: currentBodyweight(appState), bandWeights: bands,
     });
+    nextSet.w = '';
   } else if (next) {
     nextSet = applyBandLoad(set, next, {
       exercise: liftName,
       bodyweight: currentBodyweight(appState),
       bandWeights: bands,
+      state: appState,
     });
+    if (assistRole) {
+      nextSet.loadMode = 'assisted';
+      delete nextSet.bw;
+      nextSet.w = '';
+      const weight = bands[next];
+      if (weight > 0) nextSet.assistKg = String(weight);
+      else delete nextSet.assistKg;
+    } else {
+      delete nextSet.assistKg;
+    }
   } else {
     nextSet = applyLoadMode(set, 'weighted', {
       bodyweight: currentBodyweight(appState), bandWeights: bands,
     });
+    delete nextSet.assistKg;
   }
   _replaceSet(sets, setIndex, nextSet);
 

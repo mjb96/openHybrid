@@ -6,8 +6,13 @@ import {
   applyBandLoad,
   applyLoadMode,
   bandRole,
+  defaultLoadMode,
+  effectiveBandWeights,
   isBodyweightExercise,
+  loadModelForExercise,
+  loadModeShowsWeight,
   resolvedLoadMode,
+  supportedLoadModes,
 } from '../js/workout/load-mode.js';
 import { buildSetRow } from '../js/templates.js';
 
@@ -52,13 +57,15 @@ test('switching to Weighted clears bodyweight/assistance metadata and auto-load'
   assert.deepEqual(weighted, { loadMode: 'weighted', w: '', r: '8' });
 });
 
-test('Pull-Up renderer stamps its bodyweight load mode and opens the set sheet from the number', () => {
+test('Pull-Up renderer stamps its bodyweight load mode, omits the Weight field and opens the set sheet from the number', () => {
   const html = buildSetRow({}, 0, 'Pull-Ups', { r: '8' }, 'kg', 'Pull-Ups', 82);
   assert.match(html, /data-load-mode="bodyweight"/, 'the tick path reads this');
   assert.match(html, /<button type="button" class="set-num-lbl"/);
   assert.match(html, /data-action="open-set-sheet"/);
   assert.match(html, /aria-haspopup="dialog"/);
-  assert.match(html, /value="82"/);
+  assert.match(html, /set-row--no-weight/);
+  assert.doesNotMatch(html, /input-weight-node/, 'unweighted bodyweight rows omit Weight');
+  assert.doesNotMatch(html, /value="82"/, 'body mass is not shown as an entered load');
   assert.doesNotMatch(html, /quick-log/, 'the tick is the only completion action');
 });
 
@@ -94,14 +101,76 @@ test('set rows display max reps as an explicit target', () => {
 
 const BANDS = { L: 10, M: 20, H: 30 };
 
-test('a band assists only the exercises body mass actually loads', () => {
-  for (const name of ['Pull-Up', 'Chin-Ups', 'Dips', 'Push-Ups']) {
+test('a band assists only exercises whose metadata supports assistance', () => {
+  for (const name of ['Pull-Up', 'Chin-Ups', 'Dips', 'Band Assisted Dip', 'Assisted Pull-up']) {
     assert.equal(bandRole(name), 'assist', name);
   }
-  for (const name of ['Band Triceps Pushdown', 'Band Leg Curl', 'Band Pull-Apart',
+  // Bodyweight alone is not enough: a band on a push-up/plank/squat without
+  // assistance metadata resists (never assumed to assist).
+  for (const name of ['Push-Ups', 'Push-Up', 'Reverse Crunch', 'Plank', 'Bodyweight Squat',
+    'Band Triceps Pushdown', 'Band Leg Curl', 'Band Pull-Apart',
     'Face Pull', 'Bench Press', 'Lat Pulldown']) {
     assert.equal(bandRole(name), 'resist', name);
   }
+});
+
+test('supported load modes follow exercise metadata rather than one bodyweight menu', () => {
+  assert.deepEqual(supportedLoadModes('Bench Press'), ['weighted', 'banded']);
+  assert.deepEqual(supportedLoadModes('Band Triceps Pushdown'), ['weighted', 'banded']);
+  assert.deepEqual(supportedLoadModes('Pull-Up'), ['weighted', 'bodyweight', 'assisted', 'banded']);
+  assert.deepEqual(supportedLoadModes('Dip'), ['weighted', 'bodyweight', 'assisted', 'banded']);
+  assert.deepEqual(supportedLoadModes('Push-Up'), ['weighted', 'bodyweight', 'banded']);
+  assert.deepEqual(supportedLoadModes('Reverse Crunch'), ['weighted', 'bodyweight', 'banded']);
+  assert.deepEqual(supportedLoadModes('Plank'), ['bodyweight']);
+  assert.deepEqual(supportedLoadModes('Band Assisted Dip'), ['bodyweight', 'assisted', 'banded']);
+  assert.equal(defaultLoadMode('Pull-Up'), 'bodyweight');
+  assert.equal(defaultLoadMode('Band Assisted Dip'), 'assisted');
+  assert.equal(defaultLoadMode('Bench Press'), 'weighted');
+  assert.equal(loadModeShowsWeight('banded', 'external-load'), true);
+  assert.equal(loadModeShowsWeight('banded', 'bodyweight-only'), true);
+  assert.equal(loadModeShowsWeight('assisted', 'weighted-bodyweight'), false);
+});
+
+test('athlete load-model preferences filter modes and band role consistently', () => {
+  const state = {
+    settings: {
+      exercisePrefs: {
+        'id:push_up': { loadModel: { supportsAssistance: true } },
+        'id:og_0872': { loadModel: { loadClass: 'external-load' } },
+      },
+    },
+  };
+  assert.equal(bandRole('Push-Up', state), 'assist');
+  assert.deepEqual(supportedLoadModes('Push-Up', state), ['weighted', 'bodyweight', 'assisted', 'banded']);
+  assert.equal(loadModelForExercise('Push-Up', state).supportsAssistance, true);
+  assert.equal(isBodyweightExercise('Reverse Crunch', state), false);
+  assert.deepEqual(supportedLoadModes('Reverse Crunch', state), ['weighted', 'banded']);
+  // No state: catalogue metadata alone keeps Push-Up resisting.
+  assert.equal(bandRole('Push-Up'), 'resist');
+});
+
+test('band resistance on a bodyweight exercise is independent of body weight', () => {
+  const heavy = applyBandLoad({ r: '10' }, 'M', {
+    exercise: 'Push-Up', bodyweight: 80, bandWeights: BANDS,
+  });
+  const light = applyBandLoad({ r: '10' }, 'M', {
+    exercise: 'Push-Up', bodyweight: 50, bandWeights: BANDS,
+  });
+  assert.deepEqual(heavy, { r: '10', loadMode: 'banded', band: 'M', w: '20' });
+  assert.equal(light.w, '20');
+  assert.equal(heavy.loadMode, 'banded');
+  // Pull-Up still subtracts the band when assist metadata says it may.
+  assert.equal(applyBandLoad({}, 'M', {
+    exercise: 'Pull-Up', bodyweight: 80, bandWeights: BANDS,
+  }).loadMode, 'assisted');
+});
+
+test('effective band weights merge configured tiers with product defaults', () => {
+  assert.deepEqual(effectiveBandWeights({ settings: { bandWeights: { L: 7.5 } } }), {
+    L: 7.5, M: 20, H: 30,
+  });
+  assert.deepEqual(effectiveBandWeights({ settings: {} }), { L: 10, M: 20, H: 30 });
+  assert.deepEqual(effectiveBandWeights(null), { L: 10, M: 20, H: 30 });
 });
 
 test('a banded pushdown logs the band, not the athlete', () => {
@@ -153,12 +222,14 @@ test('an unknown band weight resists with zero rather than inventing a load', ()
   assert.equal(set.w, '0');
 });
 
-test('a legacy banded set is re-read by role, without its stored load changing', () => {
+test('a legacy banded set is re-read by metadata role, without its stored load changing', () => {
   // Sets logged before this fix keep exactly the weight they were logged with —
-  // history is not rewritten — but they stop claiming to be "assisted".
+  // history is not rewritten — but they stop claiming to be "assisted" when
+  // metadata does not support assistance.
   const legacy = { band: 'M', w: '60', r: '12', c: true };
   assert.equal(resolvedLoadMode(legacy, 'Band Triceps Pushdown'), 'banded');
   assert.equal(resolvedLoadMode(legacy, 'Pull-Up'), 'assisted');
+  assert.equal(resolvedLoadMode(legacy, 'Push-Up'), 'banded');
   assert.equal(legacy.w, '60', 'the stored load must not be touched');
 });
 
@@ -212,8 +283,14 @@ test('a band resistance set never needed body weight in the first place', () => 
 test('the set row does not print a body weight the athlete never gave', () => {
   const row = buildSetRow({ type: '' }, 0, 'Pull-Ups', null, 'kg', 'Pull-Ups', null);
   assert.doesNotMatch(row, /value="75"/);
+  assert.doesNotMatch(row, /input-weight-node/);
   const known = buildSetRow({ type: '' }, 0, 'Pull-Ups', null, 'kg', 'Pull-Ups', 82);
-  assert.match(known, /value="82"/);
+  assert.doesNotMatch(known, /input-weight-node/);
+  assert.doesNotMatch(known, /value="82"/);
+  // Added resistance still owns an editable Weight/Added-load field.
+  const added = buildSetRow({ type: '', loadMode: 'weighted' }, 0, 'Pull-Ups', null, 'kg', 'Pull-Ups', 82);
+  assert.match(added, /class="input-weight-node"/);
+  assert.match(added, /aria-label="Added load for set 1"/);
 });
 
 test('the number prompt refuses to return a nonsense body weight', async () => {
