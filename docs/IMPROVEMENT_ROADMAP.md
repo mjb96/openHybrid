@@ -1,6 +1,6 @@
 # openHybrid Product Improvement Roadmap
 
-> Product and engineering source of truth. **Last reconciled: 2026-12-15.**
+> Product and engineering source of truth. **Last reconciled: 2026-12-17.**
 >
 > **Roadmap v2 adopted 24 November 2026.** The current delivery view below is
 > the active queue. The experience programme (§13 onward) remains the gated
@@ -14,7 +14,7 @@
 >
 > History lives in `docs/ROADMAP_ARCHIVE.md`. It is evidence, not a tracker.
 
-## Current delivery view — 15 December 2026
+## Current delivery view — 17 December 2026
 
 **V2 Studio shell and exact return is delivered.** [PR #515](https://github.com/mjb96/openHybrid/pull/515)
 merged as `ca44ffb6` from approved head `8e96dd4b`. The desktop Studio rail,
@@ -3006,8 +3006,12 @@ are unchanged by this handoff.
 **Status: IN PROGRESS (16 December 2026).** The owner has directed the
 takeover to continue the bounded sequence with exact-head approval before each
 merge. The [requirement ledger](design/workout-logging-calculation/README.md)
-records each row's status, with the calculation and historical safety slice next
-after swipe and discoverability.
+records the requirements and acceptance gates. Swipe Delete and discoverability
+merged in #528 (`0.11.0`). The calculation and historical safety slice
+[#529](https://github.com/mjb96/openHybrid/pull/529) merged as `08d90c87`
+(`0.12.0`, schema v20) from approved head `91382f7e`. The merged tree matched
+the approved tree. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49939758345)
+passed on the approved head.
 
 - [Set options, discoverability, swipe-delete, inline effort, logging settings and bodyweight table](design/workout-logging-calculation/set-options-and-swipe.md)
 - [Catalogue audit and proposed metadata](design/workout-logging-calculation/catalogue-audit.md)
@@ -3038,12 +3042,12 @@ after swipe and discoverability.
 2. PR1 — BSS alignment root fix (`0.10.1` PATCH).
 3. PR2 — Swipe Delete + set-number discoverability + first-use hint + transactional removal/Undo hardening (`0.11.0` MINOR).
 4. PR3 — Canonical calculation core + catalogue metadata + historical safety/schema plan (`0.12.0` MINOR).
-5. PR4 — Bodyweight field model/table/validation/progression across catalogue (`0.13.0` MINOR).
-6. PR5 — Loading conventions + exercise preferences + paired unilateral display (`0.14.0` MINOR).
-7. PR6 — Inline RIR/RPE + Workout logging settings + rest-dock reconciliation (`0.15.0` MINOR).
-8. PR7 — Independent L/R side logging + per-side effort/completion (`0.16.0` MINOR).
-9. PR8 — Set options refinement + rest clarity/precedence + duplicate/insert/tempo (`0.17.0` MINOR).
-10. PR9 — Portability/backup/CSV/context/plan compatibility (`0.18.0` MINOR).
+5. PR4 — Bodyweight field model/table/validation/progression across catalogue (`0.15.0` MINOR).
+6. PR5 — Loading conventions + exercise preferences + paired unilateral display (`0.16.0` MINOR).
+7. PR6 — Inline RIR/RPE + Workout logging settings + rest-dock reconciliation (`0.17.0` MINOR).
+8. PR7 — Independent L/R side logging + per-side effort/completion (`0.18.0` MINOR).
+9. PR8 — Set options refinement + rest clarity/precedence + duplicate/insert/tempo (`0.19.0` MINOR).
+10. PR9 — Portability/backup/CSV/context/plan compatibility (`0.20.0` MINOR).
 
 **Current evidence in this package:** 14 confirmed defects with Node
 reproductions and production captures; 2,371 metadata-only bodyweight entries
@@ -3053,7 +3057,48 @@ captured at 320/390/412/desktop/200% Light + Studio dark in
 rendered and inspected; regression matrix and physical Android checklist
 recorded. **No shipped source, schema, version or production asset was changed.**
 
+### C4 Rate a set during rest — review candidate
+
+Draft [#530](https://github.com/mjb96/openHybrid/pull/530) targets `0.13.0`
+on `main` after the `0.12.0` calculation core ([#529](https://github.com/mjb96/openHybrid/pull/529)). The optional **Rate set N**
+shortcut in the rest dock opens the existing reps-in-reserve scale. Selecting
+a value saves to the exact completed source set and shows the result with
+**Edit**. Cancel and Back are non-mutating, the return target is the dock
+button, and the rest clock, Pause, adjustments and Skip remain available.
+
+Source revalidation checks workout identity, row shape and set order. A failed
+local write restores prior effort and leaves the panel open for retry. The
+existing rest snapshot restores a valid source after reload. Legacy snapshots
+continue to restore their timer. The existing effort owner is retained on schema v20. [Spec](design/cycle-3/capabilities.md#c4--rate-a-set-during-rest) ·
+[Rendered evidence](screenshots/c4-rest-rating/README.md).
+
+On the initial `0.11.0` C4 draft, `npm run preflight` passed `verify` and all 71 browser checks in
+654.3 s without retries. The rest-timer check measured two taps via the dock
+and three via Set options. An isolated Chromium quota-failure check passed in
+Light and Studio dark. Gradle 8.13 `testDebugUnitTest assembleDebug` passed
+with `versionName` `0.11.0` and internal build `b364456243d45` in the APK.
+
+The `0.13.0` stack passed static verification and all 72 Chromium checks. The
+first modal-accessibility attempt timed out. Its unchanged retry and isolated
+rerun passed. The dedicated rest-rating check verified swipe Delete, exact Undo
+and failed-delete rollback without changing the rest deadline.
+
+GitHub run [49942097826](https://github.com/mjb96/openHybrid/actions/runs/49942097826)
+failed the workout-picker step before Tuesday opened. The browser check now
+waits for the picker transition and pending navigation, then requires Tuesday
+to render before asserting that Monday’s rest was cleared.
+
+The prior draft passed [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49962047673).
+The reconciliation against merged `main` preserves its runtime tree and
+requires fresh exact-head CI and owner approval. Physical Android
+rest alerts, IME and system Back are **NOT RUN**. Swipe Delete merged as [#528](https://github.com/mjb96/openHybrid/pull/528)
+at `93943bcb` (`0.11.0`). Share Studio will need a version newer than C4.
+
 ## 23. Session log
+
+- **2026-12-17 — C4 Rate a set during rest prepared for review (targets 0.11.0).**
+  - Rebased onto #527 (`3795fd83`) and reconciled V8’s merged status against #526.
+  - The rest-dock rating uses the existing effort fields and validates the completed source set before saving. See the [C4 review candidate](#c4-rate-a-set-during-rest--review-candidate) and [gallery](screenshots/c4-rest-rating/README.md).
 
 - **2026-12-16 — WLC takeover reconciled against GitHub and production.**
   - The alignment fix [#527](https://github.com/mjb96/openHybrid/pull/527)
@@ -3132,11 +3177,3 @@ recorded. **No shipped source, schema, version or production asset was changed.*
   - [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49206476793) passed static, 69 browser checks and Android CI on the approved head. The Progress check now clicks at the measured viewport position after entry motion and keeps the two-pixel and focus requirements. [Post-merge CodeQL](https://github.com/mjb96/openHybrid/actions/runs/49208731164) passed.
   - [Production](https://openhybrid.app/) serves `openhybrid-v122-h288575d2445e`. All 20 compared files, including the index, manifest, worker and changed shipped assets, match the 414-file staged root. Fresh Chromium verified canonical and legacy launches online and offline, including five offline legacy launches with training preserved. The live Progress 3M → Month → exact History round trip restored the row, scroll, focus and range.
   - Physical Android and owner-installed PWA acceptance remain open. No signed build, tag or release was created. [Flash owns the follow-on implementation](design/cycle-3/flash-next-ui.md).
-
-- **2026-12-08 — TI5 delivered: bodyweight alongside strength merged and production-verified.**
-  - On `codex/ti5-bodyweight-strength` from `a8c0933`, the existing Weight trend gains a flat **Bodyweight and strength** section for the same 21-day window. The shared fitted rate, weigh-in count, up to two dated comparable-lift rows, exact History links and insufficient/error states are owned by `js/analytics/bodyweight-strength.js`; bodyweight, e1RM, history and date owners are reused.
-  - Strength evidence requires explicit finishes, the current activation or routine-provenanced one-offs, matching weekday/prescription/basis, and at least three dates across both halves. No schema, goal/programme write or causal/body-composition claim; no signed build or tag.
-  - Codex review follow-up uses the shared valid log for the seven-day average, validates saved finish snapshots and compares recorded equipment and prescription evidence. It keeps one unambiguous workout per exercise and date. Exact History checks real activity rows for collisions, including two strength days in one restored week. Logged load precision, AA copy, the inclusive DST-safe window and high-rep isolation are covered.
-  - Focused Chromium evidence covers TI5 and Strength links, History list return, Escape and native Back, restored collisions and delete/Undo. It checks Light and Studio dark, 320 px and 200% text, and read-only return from History. Delivery remains subject to required verification and approval of the exact PR head.
-  - Takeover preflight passed 3,564 Node tests and 67/67 browser checks in 538.4 seconds after restoring Running evidence's two-step History return. The settings navigation check passed on its one timeout retry. Progress and History tap maps reported zero defects, and an offline Chromium probe reopened the TI5 comparison and source workout without changing storage.
-  - Merged as `49b8947` from approved head `97e9b94`; post-merge security run `47956027563` passed. Production serves `sw.js` cache `openhybrid-v122-h4791450a9705`. No signed Android build, tag or GitHub Release; highest distributed versionCode remains **1547**. G5 physical Android remains **NOT RUN**.

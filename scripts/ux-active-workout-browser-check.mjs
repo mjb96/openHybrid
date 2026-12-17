@@ -1006,10 +1006,12 @@ async function runRestLayoutPass(browser, { width, theme, zoom = false, safeBott
       };
       const barRect = rect(bar);
       const navRect = rect(nav);
-      const controls = [...(bar?.querySelectorAll('button') || [])].map((button) => {
-        const r = button.getBoundingClientRect();
-        return { label: button.getAttribute('aria-label') || button.textContent.trim(), width: r.width, height: r.height };
-      });
+      const controls = [...(bar?.querySelectorAll('button') || [])]
+        .map((button) => {
+          const r = button.getBoundingClientRect();
+          return { label: button.getAttribute('aria-label') || button.textContent.trim(), width: r.width, height: r.height };
+        })
+        .filter((control) => control.width > 0 && control.height > 0);
       const actionButtons = [...(bar?.querySelectorAll('.rest-pill__actions button') || [])];
       const gaps = [];
       for (let index = 1; index < actionButtons.length; index += 1) {
@@ -1052,7 +1054,9 @@ async function runRestLayoutPass(browser, { width, theme, zoom = false, safeBott
     check(/^rgb\(\d/.test(layout.background), `${tag}: dock background is not opaque (${layout.background})`);
     check(layout.backdrop === 'none', `${tag}: dock still uses backdrop blur (${layout.backdrop})`);
     if (safeBottom) check(layout.navInset === safeBottom, `${tag}: nav inset is ${layout.navInset}px, expected ${safeBottom}px`);
-    check(layout.controls.length === 4, `${tag}: expected four dock controls, got ${layout.controls.length}`);
+    check(layout.controls.length === 5, `${tag}: expected five visible dock controls (including Rate set), got ${layout.controls.length}`);
+    check(layout.controls.some((control) => /^Rate set \d+$/.test(control.label)),
+      `${tag}: the dock lost its quiet rating action (${layout.controls.map((control) => control.label).join(', ')})`);
     for (const control of layout.controls) {
       check(control.width >= 44 && control.height >= 44,
         `${tag}: ${control.label} is ${Math.round(control.width)}×${Math.round(control.height)}px, below 44px`);

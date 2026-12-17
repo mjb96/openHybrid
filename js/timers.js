@@ -48,6 +48,71 @@ let _restDockFrame = null;     // one layout correction per tick/resize
 let _restId = null;            // in-memory identity mirrored to the native alarm
 let _restSessionKey = null;    // workoutSessionKey that owns this rest
 let _restNextText = '';        // presentation-only next-set line, owned by workout.js
+let _restSource = null;        // exact completed set that started this rest (C4)
+let _restSourceRow = null;     // in-memory row identity, never part of the snapshot
+const _restStateListeners = new Set();
+
+/** @param {any} source */
+function _sanitizeRestSource(source) {
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
+  const weekKey = source.weekKey == null ? '' : String(source.weekKey);
+  const day = source.day == null ? '' : String(source.day);
+  const liftName = source.liftName == null ? '' : String(source.liftName);
+  const setIndex = Number(source.setIndex);
+  const setCount = Number(source.setCount);
+  const signature = typeof source.signature === 'string' ? source.signature : '';
+  if (!weekKey || weekKey.length > 200 || !/^(sun|mon|tue|wed|thu|fri|sat)$/.test(day)
+    || !liftName || liftName.length > 500 || !Number.isInteger(setIndex) || setIndex < 0 || setIndex > 1000
+    || !Number.isInteger(setCount) || setCount <= setIndex || !signature || signature.length > 512) {
+    return null;
+  }
+  return { weekKey, day, liftName, setIndex, setCount, signature };
+}
+
+/** @param {'start'|'restore'|'complete'|'dismiss'} reason */
+function _notifyRestTimerChange(reason) {
+  for (const listener of [..._restStateListeners]) {
+    try { listener(reason); } catch (_) { /* UI must not break the timer */ }
+  }
+}
+
+/**
+ * Observe rest state transitions for the dock's optional rating control. The
+ * listener receives 'start', 'restore', 'complete' or 'dismiss'.
+ * @param {(reason: string) => void} listener
+ * @returns {() => void}
+ */
+export function subscribeRestTimer(listener) {
+  if (typeof listener !== 'function') return () => {};
+  _restStateListeners.add(listener);
+  return () => _restStateListeners.delete(listener);
+}
+
+/** The rest's exact rating target with its owning workout session, or null. */
+export function getRestSource() {
+  if (!_restSource || !_restSessionKey) return null;
+  return { ..._restSource, sessionKey: _restSessionKey, row: _restSourceRow };
+}
+
+/** Retire a stale rating source without moving the countdown or native alarm. */
+export function invalidateRestSource() {
+  if (!_restSource) return;
+  _restSource = null;
+  _restSourceRow = null;
+  const storage = _restStorage();
+  if (!storage) return;
+  try {
+    const saved = JSON.parse(storage.getItem(REST_TIMER_STORAGE_KEY) || 'null');
+    if (saved?.id !== _restId || !saved?.source) return;
+    saved.source = null;
+    storage.setItem(REST_TIMER_STORAGE_KEY, JSON.stringify(saved));
+  } catch (_) { /* The in-memory source stays retired if storage is unavailable. */ }
+}
+
+export function getRestId() { return _restId; }
+
+/** Re-measure the dock after its content changes (rating control/panel). */
+export function refreshRestDockLayout() { _scheduleRestDockLayout(); }
 
 const _clampRest = (v, fallback) => {
   const n = parseInt(v, 10);
@@ -275,6 +340,7 @@ function _persistRestTimer() {
       total: _restTotalDuration,
       paused: _restPaused,
       sessionKey: _restSessionKey,
+      source: _restSource ? { ..._restSource } : null,
       remaining: Math.max(0, Math.round(_restRemaining)),
       endsAt: _restPaused ? null : now + Math.max(0, _restRemaining) * 1000,
       savedAt: now,
@@ -378,6 +444,7 @@ function _markRestComplete({ cancelNative = true } = {}) {
   // promising a rest that is over.
   const homePill = document.getElementById('homeRestPill');
   if (homePill) homePill.hidden = true;
+  _notifyRestTimerChange('complete');
 }
 
 function _startRestCountdown() {
@@ -415,13 +482,16 @@ function _startRestCountdown() {
 // setType:  optional set type char — 'W' = warmup, 'F' = AMRAP, '' = working set
 // durationOverride: a circuit's governing duration, already resolved across the
 //   group. Undefined keeps the single-set precedence path unchanged.
-export function triggerRestTimerEngine(liftName, setRpe, setType, planRestSec = null, setRestSec = null, durationOverride = null, sessionKey = null) {
+// source:        optional exact completed set identity for the C4 rating control.
+export function triggerRestTimerEngine(liftName, setRpe, setType, planRestSec = null, setRestSec = null, durationOverride = null, sessionKey = null, source = null) {
   if (!_restTimerEnabled) return; // auto rest timer turned off in Settings
 
   _currentLift = liftName || null;
   // The workout identity, not the weekday label, owns the rest. Callers pass
   // the existing workoutSessionKey; legacy calls/tests leave it absent.
   _restSessionKey = sessionKey ? String(sessionKey) : null;
+  _restSource = _sanitizeRestSource(source);
+  _restSourceRow = _restSource ? source.row : null;
   _currentWorking = (setType !== 'W' && setType !== 'F');
 
   const duration = durationOverride != null
@@ -469,6 +539,7 @@ export function triggerRestTimerEngine(liftName, setRpe, setType, planRestSec = 
   _syncRestAlert();
   _startRestCountdown();
   _scheduleRestDockLayout();
+  _notifyRestTimerChange('start');
 }
 
 /**
@@ -593,6 +664,8 @@ export function dismissRestTimer() {
   _cancelRestAlert();
   _restId = null;
   _restSessionKey = null;
+  _restSource = null;
+  _restSourceRow = null;
   _clearRestTimerPersistence();
   _restRemaining = _restDuration;
   // Dismissing ends the rest entirely, so a held pause ends with it — otherwise
@@ -618,6 +691,7 @@ export function dismissRestTimer() {
   _paintRestNextSetContext();
   _syncRestPauseUi();
   _syncRestDockClearance();
+  _notifyRestTimerChange('dismiss');
 }
 
 /**
@@ -628,6 +702,7 @@ export function dismissRestTimer() {
  * @returns {boolean} whether a rest was restored
  */
 export function restoreRestTimer() {
+  _restSourceRow = null;
   const storage = _restStorage();
   if (!storage) return false;
   let raw = null;
@@ -645,6 +720,7 @@ export function restoreRestTimer() {
       age > REST_TIMER_MAX_AGE_MS || !Number.isFinite(total) || total <= 0 || total > 600) {
     _cancelRestAlert();
     _restId = null;
+    _restSource = null;
     _clearRestTimerPersistence();
     return false;
   }
@@ -655,7 +731,7 @@ export function restoreRestTimer() {
     remaining = Math.round(Number(saved.remaining));
   } else {
     const endsAt = Number(saved.endsAt);
-    if (!Number.isFinite(endsAt)) { _cancelRestAlert(); _restId = null; _clearRestTimerPersistence(); return false; }
+    if (!Number.isFinite(endsAt)) { _cancelRestAlert(); _restId = null; _restSource = null; _clearRestTimerPersistence(); return false; }
     // Same rounding as the live tick, so restoring can never show MORE time
     // than the bar showed a moment before the reload.
     remaining = Math.round((endsAt - now) / 1000);
@@ -665,6 +741,7 @@ export function restoreRestTimer() {
     // for, so do not resurrect a countdown at 0:00.
     _cancelRestAlert();
     _restId = null;
+    _restSource = null;
     _clearRestTimerPersistence();
     return false;
   }
@@ -675,6 +752,7 @@ export function restoreRestTimer() {
   _restId = savedId;
   _currentLift = typeof saved.lift === 'string' ? saved.lift : null;
   _restSessionKey = typeof saved.sessionKey === 'string' && saved.sessionKey ? saved.sessionKey : null;
+  _restSource = _sanitizeRestSource(saved.source);
   _currentWorking = saved.working === true;
   _restDuration = Number.isFinite(duration) && duration > 0 && duration <= 600 ? duration : total;
   _restTotalDuration = total;
@@ -698,6 +776,7 @@ export function restoreRestTimer() {
   _syncRestAlert();
   if (!paused) _startRestCountdown();
   _scheduleRestDockLayout();
+  _notifyRestTimerChange('restore');
   return true;
 }
 

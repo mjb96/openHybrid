@@ -95,6 +95,6 @@ export function effortForSet(set) {
 export function formatEffort(set, { scale = 'rir', style = 'label' } = {}) {
   const effort = effortForSet(set);
   if (!effort.rated) return '';
-  if (style === 'reps-left') return `${effort.rir} reps left`;
+  if (style === 'reps-left') return `${effort.rir} ${effort.rir === 1 ? 'rep' : 'reps'} left`;
   return scale === 'rpe' ? `RPE ${effort.rpe}` : `RIR ${effort.rir}`;
 }

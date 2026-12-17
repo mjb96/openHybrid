@@ -26,6 +26,7 @@ import {
 } from './load-basis.js';
 import { latestWeighIn } from '../metrics/bodyweight.js';
 import { effortForSet, normalizeEffortRir } from './effort.js';
+import { resolveRestRatingSource } from './rest-rating.js';
 import { displayWeight } from './units.js';
 import { fromCanonicalWeight, toCanonicalWeight } from '../metrics/weight-unit.js';
 import { getExerciseRestOverride, setExerciseRestOverride } from './exercise-config.js';
@@ -222,7 +223,13 @@ async function saveSetChange(week, day, mutate) {
   const previous = fields.map((field) => ({
     field,
     hadField: Object.hasOwn(week, field),
-    dayData: structuredClone(week[field]?.[day]),
+    dayData: field === 'lifts' && week.lifts?.[day]
+      // Delete/Undo changes list membership, never the performed row objects.
+      // Keep their identity so a failed write cannot retire a valid rest source.
+      ? Object.fromEntries(Object.entries(week.lifts[day]).map(([lift, rows]) => [
+        lift, Array.isArray(rows) ? rows.slice() : rows,
+      ]))
+      : structuredClone(week[field]?.[day]),
   }));
   const result = mutate();
   if (!result) return { result, saved: false };
@@ -648,6 +655,42 @@ export async function editSetNote(liftName, setIndex) {
   });
   if (value == null) return;
   setSetNote(liftName, setIndex, value);
+}
+
+/**
+ * Save the exact rating selected while resting (C4). Unlike the set sheet's
+ * toggle, choosing the already-recorded value is idempotent. Revalidates the
+ * captured workout/set identity and source-row fingerprint before writing, and
+ * changes only this set's effort fields — never completion, rest or another
+ * set.
+ * @param {any} source
+ * @param {number|string|null|undefined} rir
+ * @returns {Promise<{ ok: true, rir: number, rpe: number } | { ok: false, reason: string }>}
+ */
+export async function rateRestSet(source, rir) {
+  const appState = _getState();
+  if (!appState) return { ok: false, reason: 'missing' };
+  const resolved = resolveRestRatingSource(appState, source);
+  if (!resolved.ok) return { ok: false, reason: /** @type {any} */ (resolved).reason };
+  const next = normalizeEffortRir(rir);
+  if (next == null) return { ok: false, reason: 'invalid' };
+  const target = resolved.set;
+  const previousRir = target.rir;
+  const previousRpe = target.rpe;
+  target.rir = next;
+  target.rpe = 10 - next;
+  try {
+    if (await _saveState(true, { requireLocal: true, notifyFailure: false }) !== false) {
+      return { ok: true, rir: next, rpe: 10 - next };
+    }
+  } catch (_) { /* Revert a failed local write below. */ }
+  if (target.rir === next && target.rpe === 10 - next) {
+    if (previousRir === undefined) delete target.rir;
+    else target.rir = previousRir;
+    if (previousRpe === undefined) delete target.rpe;
+    else target.rpe = previousRpe;
+  }
+  return { ok: false, reason: 'storage' };
 }
 
 export function setPerSetRir(liftName, setIndex, rir) {

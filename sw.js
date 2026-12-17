@@ -16,7 +16,7 @@
 // (a node --test), so a newly-added, offline-reachable module can never again
 // be silently omitted from the cache.
 // ==========================================
-const CACHE_NAME = 'openhybrid-v122-hd05e9b7bce57';
+const CACHE_NAME = 'openhybrid-v122-h19298d6afdda';
 
 // GENERATED — do not hand-edit. Run: node scripts/gen-precache.mjs
 const REQUIRED_ASSETS = [
@@ -405,6 +405,8 @@ const REQUIRED_ASSETS = [
   "./js/workout/reference-link.js",
   "./js/workout/rest-context.js",
   "./js/workout/rest-duration.js",
+  "./js/workout/rest-rating-ui.js",
+  "./js/workout/rest-rating.js",
   "./js/workout/run-logging.js",
   "./js/workout/run-type.js",
   "./js/workout/run-units.js",
