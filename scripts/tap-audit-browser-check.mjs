@@ -124,11 +124,9 @@ async function openCockpit(browser, { theme = 'dark' } = {}) {
   // The counter exists before any app script, so no early tap is missed.
   await context.addInitScript(() => {
     window.__tapCount = 0;
-    window.__autoAdvanced = 0;
     document.addEventListener('pointerdown', (event) => {
       if (event.isTrusted) window.__tapCount += 1;
     }, true);
-    document.addEventListener('workout:auto-advance', () => { window.__autoAdvanced += 1; });
   });
   const page = await context.newPage();
   const pageErrors = [];
@@ -212,14 +210,13 @@ try {
     });
     await page.waitForTimeout(350);
     const speed = await page.evaluate(() => ({
-      auto: window.__autoAdvanced || 0,
       cls: document.activeElement?.className || '',
       row: document.activeElement?.closest('.cockpit-set-row')?.getAttribute('data-set-index') || '',
+      next: document.activeElement?.closest('.cockpit-exercise')?.querySelector('.is-next')?.getAttribute('data-set-index') || '',
     }));
-    console.log(`log speed: characters ${typedChars} · auto-advanced ${speed.auto} · next row ${speed.row}`);
-    check(speed.auto === 1, 'log: ticking a set did not auto-advance');
-    check(/input-weight-node/.test(speed.cls) && speed.row === '1',
-      `log: focus is not the next set weight (${JSON.stringify(speed)})`);
+    console.log(`log speed: characters ${typedChars} · focused row ${speed.row} · next row ${speed.next}`);
+    check(/gym-check/.test(speed.cls) && speed.row === '0' && speed.next === '1',
+      `log: Done lost focus or did not mark the next set (${JSON.stringify(speed)})`);
 
     const stored = (await storedWeek(page)).lifts['Incline Barbell Press']?.[0];
     check(stored?.c === true, `log: the ticked set did not reach state (${JSON.stringify(stored)})`);

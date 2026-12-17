@@ -2227,7 +2227,7 @@ function _revealWorkoutTargetAfterRest() {
   if (!card) return;
   const rows = Array.from(card.querySelectorAll('.cockpit-set-row'));
   let row = active?.closest?.('.cockpit-set-row');
-  if (!row) {
+  if (!row || active?.matches?.('.gym-check:checked')) {
     row = rows.find((candidate) => !candidate.querySelector('.gym-check')?.checked)
       || rows.filter((candidate) => candidate.querySelector('.gym-check')?.checked).pop()
       || rows[0];
@@ -2354,13 +2354,14 @@ export function toggleGymCheckLoggingState(checkboxNode) {
         loadMode: parentRow?.dataset?.loadMode || 'weighted',
       });
       const message = primarySetEntryMessage(verdict);
-      setRowMessage(parentRow, message);
       if (!verdict.ok) {
         checkboxNode.checked = false;
         parentRow.classList.remove('is-complete');
-        (verdict.firstErrorField === 'weight' ? wInput : valueInput).focus();
+        checkboxNode.focus?.({ preventScroll: true });
+        setRowMessage(parentRow, message);
         return;
       }
+      setRowMessage(parentRow, message);
     }
 
     if (_getState?.()?.settings?.haptics !== false) hapticTick();
@@ -2432,14 +2433,10 @@ export function toggleGymCheckLoggingState(checkboxNode) {
   }
   commitWorkoutUIState();
   evaluateAccordionAutoFlowTransitions();
-  // Ticking a set puts the caret on the next unticked weight field. Keyboard
-  // users get the same sequence through Enter on the numeric keyboard.
-  if (checkboxNode.checked) {
-    const advanced = focusNextSetRow(parentRow);
-    document.dispatchEvent(new CustomEvent('workout:auto-advance', {
-      detail: { advanced: !!advanced },
-    }));
-  }
+  // Done keeps focus on its checkbox. The next row remains visible without
+  // giving an editable field focus and reopening the on-screen keyboard.
+  checkboxNode.focus?.({ preventScroll: true });
+  if (checkboxNode.checked) _scheduleWorkoutRestReveal();
 }
 
 /**

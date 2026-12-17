@@ -8,7 +8,7 @@
 //     (engine suggestion → plan starting load → previous-only fallback);
 //   • one explicit "Use" action that fills eligible blank rows, persists the
 //     draft immediately (kg AND lb) and never completes a set or starts rest;
-//   • fast logging: tick, next-field focus, completed feedback, rest timer;
+//   • fast logging: tick, next-set cue, completed feedback, rest timer;
 //   • exactly one open exercise after jump/add/options/tick;
 //   • a withdrawn completed set withdraws every count, PR and comparison;
 //   • named exercise navigation and real session progress;
@@ -325,6 +325,7 @@ async function runInteractionPass(browser) {
         timerActive: !!timer?.classList.contains('active'),
         timerClock: document.getElementById('cockpitTimerClock')?.textContent?.trim() || '',
         focusedRow: document.activeElement?.closest?.('.cockpit-set-row')?.getAttribute('data-set-index') || '',
+        doneFocused: !!document.activeElement?.matches?.('.gym-check:checked'),
       };
     });
     check(logged.firstComplete, 'ticking S1 did not mark the row complete');
@@ -335,7 +336,8 @@ async function runInteractionPass(browser) {
       `rail did not update (${logged.rail} / ${logged.railText})`);
     check(logged.timerActive, 'ticking a set did not start the rest timer');
     check(/\d+:\d\d/.test(logged.timerClock), `rest timer has no clock: "${logged.timerClock}"`);
-    check(logged.focusedRow === '1', `tick should focus the next set, focused row ${logged.focusedRow}`);
+    check(logged.focusedRow === '0' && logged.doneFocused,
+      `tick should retain focus on Done, focused row ${logged.focusedRow}`);
 
     // Keyboard: weight → value → next weight, all inside the real cockpit.
     await card.locator('.cockpit-set-row').nth(1).locator('.input-weight-node').focus();
@@ -1061,8 +1063,8 @@ async function runRestLayoutPass(browser, { width, theme, zoom = false, safeBott
       `${tag}: next row bottom ${Math.round(layout.nextRow?.bottom || 0)} does not clear the dock top ${Math.round(layout.bar?.top || 0)}`);
     check(layout.nextRow && layout.nextRow.top >= layout.stickyBottom - 1,
       `${tag}: next row top ${Math.round(layout.nextRow?.top || 0)} sits under the sticky header ${Math.round(layout.stickyBottom)}`);
-    check(layout.focusedRow === '2' && /input-weight-node/.test(layout.focusedClass),
-      `${tag}: focus is not on the next weight field (row ${layout.focusedRow}, ${layout.focusedClass})`);
+    check(layout.focusedRow === '1' && /gym-check/.test(layout.focusedClass),
+      `${tag}: focus is not on the completed Done control (row ${layout.focusedRow}, ${layout.focusedClass})`);
     check(layout.viewOpen, `${tag}: the workout scroller did not reserve the dock`);
     check(layout.viewPaddingBottom >= layout.bar.height + 8,
       `${tag}: reserved padding ${layout.viewPaddingBottom}px is below the ${layout.bar.height + 8}px dock clearance`);
