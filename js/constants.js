@@ -1,16 +1,14 @@
 // @ts-check
 import { exerciseLibraryByCategory } from './exercises/catalog.js';
-// ====================================================================
-// SYSTEM METADATA & TRAINING ARCHITECTURE (GLOBAL DATA LAYER)
-// ====================================================================
-
+// =============================================================// SYSTEM METADATA & TRAINING ARCHITECTURE (GLOBAL DATA LAYER)
+// =============================================================
 // Public semantic version baked into THIS running build. package.json "version"
 // is the authoritative source; scripts/version.mjs --check keeps this constant,
 // package-lock.json and Android's default versionName in lockstep, and the
 // release guard requires the annotated tag to match it. The internal build id
 // in js/build-info.js is generated separately from the shipped asset bytes.
 // Never fetch a latest release at runtime (see docs/versioning.md).
-export const APP_VERSION = '0.15.1';
+export const APP_VERSION = '0.17.1';
 
 export const CONFIG = {
   stallSetReductionModifier: 0.8,

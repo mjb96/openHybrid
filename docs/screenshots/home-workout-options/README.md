@@ -1,9 +1,11 @@
 # Home Workout options — rendered evidence
 
-Synthetic-athlete Chromium captures from the Home bug-fix branch (`0.15.1`,
-build `b4d75c1cc6b18`) over base `main` `193c4711` (`0.15.0`). No real athlete
-data or credentials were used. Every before and after image below was opened
-and visually inspected during implementation.
+Synthetic-athlete Chromium captures from the reconciled Home bug-fix branch
+(`0.17.1`, build `be56092e6d16b`) over merged `main` `f373082b` (`0.17.0`,
+including #535/#536). The before images were captured from the pre-fix base
+`193c4711` (`0.15.0`), whose Home Workout options markup/positioning is
+unchanged by #535/#536; every image below was opened and visually inspected
+during implementation. No real athlete data or credentials were used.
 
 ## Defect reproduced on the pre-fix base
 

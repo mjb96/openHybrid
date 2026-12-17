@@ -32,6 +32,8 @@ import {
   restRatingSelectedValue,
 } from './rest-rating.js';
 import { rateRestSet } from './set-mutations.js';
+import { EFFORT_OPTIONS, formatEffort, normalizeEffortMode } from './effort.js';
+import { syncEffortCellInDom } from './effort-cell.js';
 import { modalStackDepth } from '../ui/modal-stack.js';
 import { pushNavigation, retireNavigation } from '../navigation/history.js';
 
@@ -40,7 +42,7 @@ let _open = null;
 /** @type {any} */
 let _history = null;
 let _initialized = false;
-let _scaleBuilt = false;
+let _scaleMode = '';
 
 function activeWorkoutKey(state) {
   if (!state) return '';
@@ -49,19 +51,30 @@ function activeWorkoutKey(state) {
   return workoutSessionKey(state, weekKey, day) || '';
 }
 
-function ensureScale() {
-  if (_scaleBuilt) return;
+function ensureScale(mode = 'rir') {
   const scale = document.getElementById('restRatingScale');
-  const setOptions = document.getElementById('setSheetRir');
-  if (!scale || !setOptions) return;
-  for (const option of setOptions.querySelectorAll('button[data-rir]')) {
-    const button = /** @type {HTMLButtonElement} */ (option.cloneNode(true));
+  if (!scale) return;
+  const scaleMode = normalizeEffortMode(mode) === 'rpe' ? 'rpe' : 'rir';
+  if (_scaleMode === scaleMode && scale.querySelectorAll?.('[data-rir]')?.length) return;
+  if (typeof scale.replaceChildren === 'function') scale.replaceChildren();
+  else scale.innerHTML = '';
+  for (const option of EFFORT_OPTIONS) {
+    const button = /** @type {HTMLButtonElement} */ (document.createElement('button'));
+    button.type = 'button';
     button.dataset.action = 'pick-rest-rating';
+    button.dataset.rir = String(option.rir);
+    button.textContent = scaleMode === 'rpe' ? option.rpeLabel : option.label;
+    button.setAttribute('aria-label', scaleMode === 'rpe' ? option.rpeAriaLabel : option.ariaLabel);
     button.setAttribute('aria-pressed', 'false');
-    button.classList.remove('is-active');
+    if (option.tone === 'danger') button.classList.add('is-danger');
+    else if (option.tone === 'warning') button.classList.add('is-warning');
     scale.appendChild(button);
   }
-  _scaleBuilt = true;
+  scale.setAttribute(
+    'aria-label',
+    scaleMode === 'rpe' ? 'Effort scale, RPE 10 to 6' : 'Reps in reserve',
+  );
+  _scaleMode = scaleMode;
 }
 
 function currentRestResolution() {
@@ -110,7 +123,10 @@ function paintControl(resolved, panelOpen) {
     button.getAttribute('aria-expanded'),
   ].join('\u0000');
   row.hidden = false;
-  const value = resolved.value || '';
+  const effortMode = normalizeEffortMode(getState()?.settings?.effortTrackingMode);
+  const value = resolved.rated
+    ? (effortMode === 'rpe' ? formatEffort(resolved.set, { scale: 'rpe' }) : (resolved.value || ''))
+    : '';
   valueEl.textContent = value;
   valueEl.hidden = !value;
   const setNumber = resolved.setNumber;
@@ -160,6 +176,16 @@ export function syncRestRatingControl() {
   const button = document.getElementById('restRateBtn');
   if (!row || !button) return false;
   const state = workoutContextReady() ? getState() : null;
+  const effortMode = normalizeEffortMode(state?.settings?.effortTrackingMode);
+  // Effort tracking Off hides every primary effort entry point, including the
+  // rest-dock rating action. Stored ratings are untouched.
+  if (effortMode === 'off') {
+    if (_open) closeRestRating({ restoreFocus: false });
+    const changed = hideControl();
+    if (changed) refreshRestDockLayout();
+    return false;
+  }
+  ensureScale(effortMode);
   const restActive = isRestTimerActive();
   const ownsSession = restActive && restHasKnownSession()
     && restBelongsToSession(activeWorkoutKey(state));
@@ -209,6 +235,12 @@ export function syncRestRatingControl() {
  */
 export function openRestRating() {
   initRestRatingUI();
+  const state = workoutContextReady() ? getState() : null;
+  const effortMode = normalizeEffortMode(state?.settings?.effortTrackingMode);
+  if (effortMode === 'off') {
+    syncRestRatingControl();
+    return false;
+  }
   const resolved = currentRestResolution();
   if (!resolved) {
     syncRestRatingControl();
@@ -220,6 +252,7 @@ export function openRestRating() {
   const sub = document.getElementById('restRatingSub');
   const restId = getRestId();
   if (!button || !panel || !title || !sub || !restId) return false;
+  ensureScale(effortMode);
   if (_open) {
     try { panel.focus?.({ preventScroll: true }); } catch (_) { /* best effort */ }
     return true;
@@ -242,7 +275,9 @@ export function openRestRating() {
     returnFocus: button,
     saving: false,
   };
-  title.textContent = `Reps left in set ${resolved.setNumber}`;
+  title.textContent = effortMode === 'rpe'
+    ? `Effort for set ${resolved.setNumber}`
+    : `Reps left in set ${resolved.setNumber}`;
   sub.textContent = resolved.liftName;
   updateScaleSelection(resolved);
   setRatingError('');
@@ -310,6 +345,13 @@ export async function pickRestRating(target) {
       .find((node) => node.getAttribute('data-liftname') === source.liftName);
     const row = card?.querySelectorAll?.('.cockpit-set-row')?.[source.setIndex];
     row?.setAttribute?.('data-rir', String(result.rir));
+    const mode = normalizeEffortMode(state.settings?.effortTrackingMode);
+    syncEffortCellInDom(source.liftName, source.setIndex, {
+      ...(source.row || {}),
+      ...state.weeks?.[source.weekKey]?.lifts?.[source.day]?.[source.liftName]?.[source.setIndex],
+      rir: result.rir,
+      rpe: result.rpe,
+    }, mode);
   } catch (_) { /* the stored state is authoritative */ }
   closeRestRating({ restoreFocus: false });
   syncRestRatingControl();
@@ -377,7 +419,7 @@ function onKeydown(event) {
 }
 
 export function initRestRatingUI() {
-  ensureScale();
+  ensureScale(normalizeEffortMode(getState?.()?.settings?.effortTrackingMode));
   if (_initialized) return;
   _initialized = true;
   subscribeRestTimer(onRestTimerChange);

@@ -193,6 +193,9 @@ document.addEventListener('settings:changed', (event) => {
       setCalendarWeekStart(appState.settings?.weekStartDay);
       hydrateCurrentView();
     }
+    if (keys.some((key) => key === 'effortTrackingMode' || key === 'rateWarmupEffort' || key === 'completeSetOnEffort')) {
+      try { renderWorkout(); } catch (err) { console.warn('Workout effort refresh failed:', err); }
+    }
   } catch (err) {
     console.warn('Settings refresh failed after a settings sync.', err);
   }

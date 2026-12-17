@@ -23,8 +23,12 @@ import {
 } from './set-utils.js';
 import { effectiveSetMode } from './workout/set-shape.js';
 import { perSideRepsLabel } from './workout/load-basis.js';
-import { handleSetSheetAction, openSetSheet } from './workout/set-sheet.js';
+import { handleSetSheetAction, openSetSheet, refreshSetSheet } from './workout/set-sheet.js';
 import { handlePlateSheetAction } from './workout/plate-sheet.js';
+import {
+  openEffortPicker, closeEffortPicker, pickEffortValue, clearEffortRating,
+  toggleEffortPickerFailure,
+} from './workout/effort-picker.js';
 import { initSwipeRows, closeSwipeRows } from './workout/swipe-row.js';
 import {
   initRestRatingUI, syncRestRatingControl, openRestRating, closeRestRating, pickRestRating,
@@ -94,7 +98,7 @@ import { workoutSessionKey } from './workout/session-identity.js';
 import { buildWorkoutRestartGuard } from './workout/lifecycle.js';
 import { displayWeight, shouldCommitEnteredWeight, storedWeightFromInput, weightUnitLabel } from './workout/units.js';
 import { fromCanonicalWeight, toCanonicalWeight } from './metrics/weight-unit.js';
-import { formatEffort } from './workout/effort.js';
+import { formatEffort, normalizeEffortMode } from './workout/effort.js';
 import {
   openConfirmResetModal, closeConfirmResetModal, executeResetActiveDayMetrics,
 } from './workout/clear-log.js';
@@ -104,7 +108,7 @@ import {
 } from './workout/run-logging.js';
 import {
   appendCustomSetRow, appendWarmupSetRow, appendDropSetRow, removeCustomSetRow, cycleSetType, cycleSetMode,
-  setSetLoadMode, setSetBand, setSetAssistance, cycleSetLoad, setPerSetRir, toggleSetFailure, toggleLoadBasis,
+  setSetLoadMode, setSetBand, setSetAssistance, cycleSetLoad, setPerSetRir, setSetEffort, toggleSetFailure, toggleLoadBasis,
   editSetRest, clearSetRest, editSetNote,
   currentBodyweight as _currentBodyweight,
 } from './workout/set-mutations.js';
@@ -112,7 +116,7 @@ import {
 export { openConfirmResetModal, closeConfirmResetModal, executeResetActiveDayMetrics };
 export {
   appendCustomSetRow, appendWarmupSetRow, appendDropSetRow, removeCustomSetRow, cycleSetType, cycleSetMode,
-  setSetLoadMode, setSetBand, setSetAssistance, cycleSetLoad, setPerSetRir, toggleSetFailure, toggleLoadBasis,
+  setSetLoadMode, setSetBand, setSetAssistance, cycleSetLoad, setPerSetRir, setSetEffort, toggleSetFailure, toggleLoadBasis,
   editSetRest, clearSetRest, editSetNote,
 };
 import {
@@ -703,6 +707,8 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
   const topSetRow = Array.isArray(setsArr) ? setsArr.find((s) => s && s.role === 'repmax') : null;
   const topSetWeight = topSetRow ? Number(displayWeight(appState, topSetRow.w)) : NaN;
 
+  const effortMode = normalizeEffortMode(appState.settings?.effortTrackingMode);
+  const rateWarmupEffort = appState.settings?.rateWarmupEffort === true;
   const prefLoadForCard = preferredLoadMode(appState, displayLiftName);
   const blankPrefLoad = prefLoadForCard === 'banded'
     ? (bandRole(displayLiftName, appState) === 'assist' ? 'assisted' : 'banded')
@@ -808,7 +814,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       _currentBodyweight(appState), target.reps, repGoalFromTarget(target.reps), previousSet, roleTag,
       effectiveSetMode(displaySet, displayLiftName, appState),
       suggestedGhost,
-      { keepWeightCell: showWeightColumn, state: appState },
+      { keepWeightCell: showWeightColumn, state: appState, mode: effortMode, rateWarmupEffort },
     );
   }).join('');
 
@@ -838,7 +844,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     }
     const showSetRowsHint = !isCollapsed && setsArr.length > 0
       && appState.settings?.ui?.workout?.setRowHintDismissed !== true;
-    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, positionLabel, weightUnit: wUnit, weightColumnLabel, loadColumnLabel, focus, hasTechnique, progress, showSetRowsHint, showWeightColumn });
+    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, positionLabel, weightUnit: wUnit, weightColumnLabel, loadColumnLabel, focus, hasTechnique, progress, showSetRowsHint, showWeightColumn, effortMode });
     // Free-text note and the private reference link both sit directly under the
     // history line. The note is DOM text (never HTML); the link is a real anchor
     // built through DOM APIs — neither value ever touches innerHTML.
@@ -3471,6 +3477,62 @@ export async function closeFinishSessionModal() {
   return true;
 }
 
+/**
+ * WLC-05 complete-set-on-effort. Called only after a rating value was saved
+ * (never on clear or failure toggle). It revalidates the captured workout and
+ * exact set row again immediately before ticking, validates the row's CURRENT
+ * entered values without inventing a load/reps, refuses warm-ups and already
+ * completed sets, then delegates to the one existing validated completion
+ * owner — so the tick, PR detection, rest timer and persistence run exactly
+ * once for the intended set.
+ * @param {any} detail Saved-effort callback detail with captured row/session identity.
+ */
+function maybeCompleteSetFromEffort(detail) {
+  const { liftName, setIndex, row: capturedRow, sessionKey: capturedSessionKey } = detail || {};
+  const appState = _getState?.();
+  if (!appState || appState.settings?.completeSetOnEffort !== true) return false;
+  if (!liftName || !Number.isInteger(setIndex) || setIndex < 0 || !capturedRow) return false;
+  const wk = activeWorkoutWeekKey(appState);
+  const selectedDay = activeWorkoutDayForWeek(appState, wk, _getSelectedDay());
+  if ((workoutSessionKey(appState, wk, selectedDay) || '') !== (capturedSessionKey || '')) return false;
+  const stored = appState.weeks?.[wk]?.lifts?.[selectedDay]?.[liftName]?.[setIndex];
+  if (!stored || stored !== capturedRow || stored.c === true) return false;
+  const escaped = (window.CSS && CSS.escape) ? CSS.escape(liftName) : liftName;
+  const card = document.querySelector(`.cockpit-exercise[data-liftname="${escaped}"]`);
+  const row = card?.querySelector(`.cockpit-set-row[data-set-index="${setIndex}"]`);
+  const checkbox = /** @type {HTMLInputElement|null} */ (row?.querySelector('.gym-check'));
+  if (!row || !checkbox) return false;
+  if (checkbox.checked || row.classList.contains('is-complete')) return false;
+  if (isWarmupSet(stored) || row.classList.contains('type-warmup')) return false;
+  const weightInput = row.querySelector('.input-weight-node');
+  const valueInput = _setValueInput(row);
+  const rowMode = row.getAttribute('data-set-mode') || SET_MODE.REPS;
+  const verdict = validateSetEntry({
+    weight: weightInput?.value ?? '',
+    value: valueInput?.value ?? '',
+    mode: rowMode,
+    loadMode: row.getAttribute('data-load-mode') || 'weighted',
+  });
+  const message = primarySetEntryMessage(verdict);
+  if (!verdict.ok) {
+    setRowMessage(row, message);
+    return false;
+  }
+  if (message) setRowMessage(row, message);
+  checkbox.checked = true;
+  toggleGymCheckLoggingState(checkbox);
+  return true;
+}
+
+function handleEffortSelectionSaved(detail) {
+  const { cleared } = detail || {};
+  if (!cleared) {
+    try { maybeCompleteSetFromEffort(detail); } catch (error) { console.warn('Effort auto-completion failed:', error); }
+  }
+  try { refreshSetSheet(); } catch (_) { /* sheet may not be open */ }
+  try { syncRestRatingControl(); } catch (_) { /* rest dock may be unavailable */ }
+}
+
 // ==========================================
 // EVENT DELEGATION ROUTER
 // ==========================================
@@ -3490,11 +3552,45 @@ document.addEventListener('click', (e) => {
   // workout.
   if (action === 'open-rest-rating') { openRestRating(); return; }
   if (action === 'close-rest-rating') { closeRestRating(); return; }
-  if (action === 'pick-rest-rating') { pickRestRating(target); return; }
+  if (action === 'pick-rest-rating') {
+    void pickRestRating(target).then((ok) => {
+      if (!ok) return;
+      try { refreshSetSheet(); } catch (_) { /* sheet may not be open */ }
+      try { syncRestRatingControl(); } catch (_) { /* best effort */ }
+    });
+    return;
+  }
+  // WLC-05 inline effort picker. Its own values are resolved from the stored
+  // set at action time; the callback updates the sheet/dock and delegates
+  // completion to the one tick owner above.
+  if (action === 'close-effort-picker') { closeEffortPicker(); return; }
+  if (action === 'pick-effort') {
+    void pickEffortValue(target.getAttribute('data-rir')).catch((error) => console.warn('Effort save failed:', error));
+    return;
+  }
+  if (action === 'clear-effort') {
+    void clearEffortRating().catch((error) => console.warn('Effort clear failed:', error));
+    return;
+  }
+  if (action === 'toggle-effort-failure') {
+    void toggleEffortPickerFailure().then((saved) => {
+      if (!saved) return;
+      try { refreshSetSheet(); } catch (_) { /* sheet may not be open */ }
+      try { syncRestRatingControl(); } catch (_) { /* best effort */ }
+    }).catch((error) => console.warn('Failure toggle failed:', error));
+    return;
+  }
+  if (action === 'open-effort-picker') {
+    closeSwipeRows();
+    markSetRowsHintSeen();
+    openEffortPicker(liftName, sIdx, { returnFocus: target, onSaved: handleEffortSelectionSaved });
+    return;
+  }
   // The per-set sheet owns its own controls, including the failure toggle that
   // already exists on the row — route those first so the sheet's copy is read
   // against the set it is actually showing.
-  if (action.startsWith('set-sheet-') || action === 'close-set-sheet') {
+  if (action.startsWith('set-sheet-') || action === 'close-set-sheet'
+    || (action === 'toggle-set-failure' && target.closest('#setSheet'))) {
     handleSetSheetAction(target, action, liftName, sIdx);
     // Effort/type/removal from set options can change the dock's rating action
     // (for example clearing a rating or making the source row ineligible).

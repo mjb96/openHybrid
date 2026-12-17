@@ -83,6 +83,19 @@ export function sanitizeImportedStateDetailed(state) {
       if (!isCanonicalShareStudioPrefs(s.shareStudio)) dropped.push({ kind: 'preference', id: 'shareStudio', reason: 'invalid or unsupported share design fields repaired' });
       s.shareStudio = normalizeShareStudioPrefs(s.shareStudio);
     }
+    // WLC-05 workout logging settings are additive with registry defaults;
+    // legacy backups may omit them. Invalid imported values are dropped
+    // (falling back to the safe default) and reported, never adopted.
+    if (Object.hasOwn(s, 'effortTrackingMode') && !['off', 'rir', 'rpe'].includes(s.effortTrackingMode)) {
+      delete s.effortTrackingMode;
+      dropped.push({ kind: 'preference', id: 'effortTrackingMode', reason: 'invalid effort tracking mode repaired' });
+    }
+    for (const key of ['rateWarmupEffort', 'completeSetOnEffort']) {
+      if (Object.hasOwn(s, key) && typeof s[key] !== 'boolean') {
+        delete s[key];
+        dropped.push({ kind: 'preference', id: key, reason: 'invalid workout logging toggle repaired' });
+      }
+    }
     if (s.avatarDataUrl != null && !isSafeImageDataUrl(s.avatarDataUrl)) {
       delete s.avatarDataUrl; // drop hostile/oversized avatar rather than import it
     }

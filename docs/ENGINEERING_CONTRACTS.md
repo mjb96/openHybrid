@@ -1939,9 +1939,20 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   (`↑`/`=`/`↓` vs the same set index last session). `set.failure` is an
   independent flag — `type:'F'` stays AMRAP — and the draft/prescription
   predicates recognise it. Per-set effort is RIR 0–4 in half steps
-  (`js/workout/effort.js`; `setPerSetRir` stores `rir` + `rpe = 10 - rir`), the
-  previous-workout panel and sRPE read through `effortForSet`, and the load-memo
-  signature includes `failure` so toggling it refreshes ATL/CTL.
+  (`js/workout/effort.js`; the canonical idempotent `setSetEffort` and legacy
+  toggle adapter `setPerSetRir` store `rir` + `rpe = 10 - rir`; `EFFORT_OPTIONS`
+  owns both RIR and RPE labels/aria), the previous-workout panel and sRPE read
+  through `effortForSet`, and the load-memo signature includes `failure` so
+  toggling it refreshes ATL/CTL. WLC-05 adds the inline effort cell and compact
+  picker (`js/workout/effort-picker.js`, `effort-cell.js`), a secondary summary
+  in Set options, and the additive `effortTrackingMode` (Off/RIR/RPE default
+  RIR), `rateWarmupEffort` and `completeSetOnEffort` settings under
+  Settings → Training → Workout. Off preserves stored ratings and hides the
+  column/rest-dock action; RPE mode only changes display/entry and shares the
+  same stored `rir`/`rpe`; warm-up cells follow Rate warm-up sets; auto-complete
+  delegates to the existing validated tick/rest owner once for a valid
+  incomplete working set and never on edit/clear/failure. Imports repair invalid
+  values to defaults with a report; schema v20 is unchanged.
   `set.basis` (`each`, `per-side`, absent/`total`)
   affects VOLUME only: `each` doubles a dumbbell pair, `per-side` and legacy
   sets count once, and e1RM stays per-implement. Blank dumbbell rows default to

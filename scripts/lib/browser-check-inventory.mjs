@@ -107,8 +107,12 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/v7-home-train-browser-check.mjs', seconds: 85.0 },
   { script: 'scripts/session-outline-browser-check.mjs', seconds: 26.7 },
   { script: 'scripts/ux-active-workout-browser-check.mjs', seconds: 134.1 },
-  // Full WLC-10 bodyweight/assisted/band-classification matrix measured 167.3 s locally.
-  { script: 'scripts/set-row-browser-check.mjs', seconds: 167.3 },
+  // Combined WLC-10 bodyweight/assisted/band-classification matrix + WLC-05
+  // six-cell effort row/picker flow; measured locally after both slices.
+  { script: 'scripts/set-row-browser-check.mjs', seconds: 180.0 },
+  // WLC-05 inline RIR/RPE cell, picker, settings UI, auto-complete and Off/RPE
+  // row geometry at 390/412/320 (200% text). Measured 34.7 s locally.
+  { script: 'scripts/wlc05-effort-browser-check.mjs', seconds: 35.0 },
   // C1 performed-set identity: completed work blocks substitution, Add
   // alternative keeps the original key, and a swapped carry cannot inherit a
   // rep target. The review corrections add stale-context, persistence-failure,

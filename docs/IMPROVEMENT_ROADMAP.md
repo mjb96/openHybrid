@@ -3013,7 +3013,10 @@ merged in #528 (`0.11.0`). The calculation and historical safety slice
 the approved tree. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49939758345)
 passed on the approved head. WLC-10 bodyweight logging is a `0.15.0` review
 candidate in draft [#535](https://github.com/mjb96/openHybrid/pull/535) above
-merged Share Studio `0.14.0`; see below.
+merged Share Studio `0.14.0`; its revised exact head `a212ca32` has green
+Required verification. WLC-05 inline RIR/RPE logging is a `0.17.0` review
+candidate in draft [#536](https://github.com/mjb96/openHybrid/pull/536) stacked
+on that revised #535 candidate; see below.
 
 - [Set options, discoverability, swipe-delete, inline effort, logging settings and bodyweight table](design/workout-logging-calculation/set-options-and-swipe.md)
 - [Catalogue audit and proposed metadata](design/workout-logging-calculation/catalogue-audit.md)
@@ -3059,6 +3062,55 @@ captured at 320/390/412/desktop/200% Light + Studio dark in
 rendered and inspected; regression matrix and physical Android checklist
 recorded. **No shipped source, schema, version or production asset was changed.**
 
+### WLC-05 inline effort and Workout logging settings — review candidate
+
+Branch `opencode/wlc-05-inline-effort-clean` targets `0.17.0` (internal build
+`bc4dea94568b0`) and stacks the reviewer corrections on the revised WLC-10
+candidate (`a212ca32`, `0.15.0`), published as draft
+[#536](https://github.com/mjb96/openHybrid/pull/536). The table adds an inline
+44×44 RIR/RPE effort cell with a compact picker generated from
+`EFFORT_OPTIONS`, shared canonical `setSetEffort` storage, a secondary Set
+options summary/Edit effort, and three Workout logging settings (Off/RIR/RPE
+default RIR; Rate warm-up sets default Off; Complete set when rating effort
+default Off). The inline cell and combined set-options sheet work across
+weighted, bodyweight, timed, assisted, band-resisted and mixed-mode rows while
+preserving WLC-10's metadata-filtered load modes, assistance/band fields and
+plate hiding; assistance and effort displays are verified in kg and lbs.
+
+Persistence is transactional: picker and rest-dock actions revalidate exact
+source identity, lock while saving, await confirmed local persistence, roll
+back and show inline errors on failed writes, prevent auto-completion after a
+failed save, and remain idempotent on edit/clear/failure without restarting
+rest or altering another set. Off preserves stored ratings and hides the
+column/rest-dock action; RPE shares stored `rir`/`rpe`; auto-completion
+delegates once to the existing validated tick/rest owner and never completes
+warm-ups, blank/invalid sets, or re-completes on edit/clear/failure. The picker
+drops the redundant note and uses compact side-by-side Failure/Clear rating
+actions with 3-column large-text reflow. Schema v20 is unchanged; backup
+import/sanitize/merge covers the new keys; no new dependency or server.
+
+**Final review correction (18 December 2026):** after the awaited local write,
+the picker revalidates the captured workout/session and exact row before syncing
+or firing the saved callback, and automatic completion rechecks that captured
+session/row immediately before ticking; a session change, row replacement or
+reorder during a pending save suppresses completion and leaves the new/other
+row untouched. `setSetEffort`/`_setAt` and the picker share the same
+active-workout day resolution (active one-off `sessionDay` wins over selected
+programme day), covered by `tests/wlc05_effort_target_identity.test.js`.
+
+`npm run verify` passed static gates and **3,837 Node tests**; the combined
+`wlc05-effort-browser-check` and `set-row-browser-check` passed alongside
+focused `rest-rating`, `rest-timer`, `core-ergonomics`, `lg2-keyboard`,
+`touch-target`, `ux-active-workout`, `settings-interaction`,
+`settings-components`, `tap-audit`, `c1-performed-identity` and
+`contrast-audit` (0 skips, 0 P0/P1/P2). Full local `npm run preflight` passed
+**74/74 required browser checks in 686.9 s (concurrency 3, no retries; `set-row` 166.7 s, `wlc05-effort` 66.0 s)**. Before/after renders plus combined
+bodyweight/timed/assisted/band/mixed and RIR/RPE/Off/picker states were
+inspected: [WLC-05 gallery](screenshots/wlc-05-inline-effort/README.md).
+Physical Android keyboard, system Back, rest alerts and device checks are
+**NOT RUN**. Draft PR published; exact-head CI is authoritative and merge
+requires owner approval of the exact head.
+[WLC ledger](design/workout-logging-calculation/README.md#wlc-05-inline-effort-and-workout-logging-settings--review-candidate-17-december-2026).
 ### WLC-10 bodyweight entry — review candidate
 
 Branch `opencode/wlc-10-bodyweight-clean` from merged `main` `53f6d2c2`
@@ -3147,10 +3199,13 @@ retry passed. [Design](design/share-studio.md) ·
 
 ## 23. Session log
 
-- **2026-12-18 — Home Workout options menu bug fix (`0.15.1`, bug-fix PR candidate).**
-  - On `opencode/home-workout-options-fix` from `main` `193c4711`, the Home Today card replaces the left-clipped floating Workout options `.action-menu` with an inline expandable Studio action group (`Choose another workout`, `Move this workout…` when movable). The trigger toggles, `aria-expanded`/chevron match state, actions are 44px+ full-width in-card rows, selecting an action collapses before its sheet opens, Android Back dismisses the expanded controls before navigating away, and scroll position is preserved. Shared `js/ui/action-menu.js` now clamps inside all viewport edges (including tall 200% lists), toggles from the same trigger and scopes its deferred outside-tap timer; the History inline Activity actions menu was audited as already safe.
-  - Regression coverage: `tests/home_today_card.test.js`, new `tests/action_menu.test.js`, and `scripts/home-today-browser-check.mjs` (320/390/412 × both themes × 200% collapsed/expanded prescription matrix) plus updated `scripts/move-day-browser-check.mjs`. `npm run verify` passed 3,822 Node tests; full local `npm run preflight` passed **73/73 required browser checks in 949.1 s** (concurrency 3, three timeout retries passed on retry). The optional full `tap:map` crawl reached 54/54 origins and reported two existing unrelated navigation findings (`progress/exercise` Back landing `train/exercise`; `history/detail` Share opening `sheet/unidentified`), left for a separate fix; no menu regression was found. Before/after renders were inspected: [Home Workout options gallery](screenshots/home-workout-options/README.md). Physical Android remains **NOT RUN**; merge requires explicit owner approval of the exact head.
+- **2026-12-18 — Home Workout options menu bug fix (`0.17.1`, bug-fix PR candidate).**
+  - On `opencode/home-workout-options-fix` reconciled onto `main` `f373082b` (`0.17.0`, after merged #535/#536), the Home Today card replaces the left-clipped floating Workout options `.action-menu` with an inline expandable Studio action group (`Choose another workout`, `Move this workout…` when movable). The trigger toggles, `aria-expanded`/chevron match state, actions are 44px+ full-width in-card rows, selecting an action collapses before its sheet opens, Android Back dismisses the expanded controls before navigating away, and scroll position is preserved. Shared `js/ui/action-menu.js` now clamps inside all viewport edges (including tall 200% lists), toggles from the same trigger and scopes its deferred outside-tap timer; the History inline Activity actions menu was audited as already safe.
+  - Regression coverage: `tests/home_today_card.test.js`, new `tests/action_menu.test.js`, and `scripts/home-today-browser-check.mjs` (320/390/412 × both themes × 200% collapsed/expanded prescription matrix) plus updated `scripts/move-day-browser-check.mjs`. `npm run verify` passed 3,839 Node tests; full local reconciled `npm run preflight` passed **74/74 required browser checks in 826.2 s** (concurrency 3, two timeout retries passed on retry). The optional full `tap:map` crawl reached 54/54 origins and reported two existing unrelated navigation findings (`progress/exercise` Back landing `train/exercise`; `history/detail` Share opening `sheet/unidentified`), left for a separate fix; no menu regression was found. Before/after renders were inspected: [Home Workout options gallery](screenshots/home-workout-options/README.md). Physical Android remains **NOT RUN**; merge requires explicit owner approval of the exact head.
 
+- **2026-12-17 — WLC-05 inline RIR/RPE and Workout logging settings review candidate (`0.17.0`, draft [#536](https://github.com/mjb96/openHybrid/pull/536)).**
+  - `opencode/wlc-05-inline-effort-clean` now stacks the revised WLC-10 bodyweight candidate (`a212ca32`) on `0.17.0` (build `bc4dea94568b0`). The table adds an inline RIR/RPE effort cell and compact picker over shared canonical `setSetEffort`, Set options keeps a metadata-filtered load section plus secondary summary/Edit effort, and Settings → Training → Workout gains the Workout logging group (Off/RIR/RPE, warm-up rating, complete-on-rating). Off preserves history and hides primary entry points; RPE shares stored `rir`/`rpe`; auto-completion uses the existing tick/rest owner once for valid incomplete working sets. Persistence hardening makes picker/rest-dock/row effort and failure writes transactional with identity revalidation, saving locks, rollback plus inline errors, idempotent edit/clear after completion, and no auto-completion after a failed save; no rest restart or cross-set mutation. Final review correction: the picker and automatic completion revalidate the captured workout/session and exact row after the awaited write / immediately before ticking, and mutation/picker share active-workout day resolution, with pending-save session/row/reorder regression coverage. Combined coverage verifies RIR/RPE on bodyweight, timed, assisted, band-resisted and mixed-mode rows in kg/lbs.
+  - `npm run verify` passed 3,837 Node tests and static gates; combined `wlc05-effort-browser-check` and `set-row-browser-check` passed with focused `rest-rating`, `rest-timer`, `core-ergonomics`, `lg2-keyboard`, `touch-target`, `ux-active-workout`, `settings-interaction`, `settings-components`, `tap-audit`, `c1-performed-identity` and `contrast-audit` green. Full local `npm run preflight` passed **74/74 required browser checks in 686.9 s (concurrency 3, no retries; `set-row` 166.7 s, `wlc05-effort` 66.0 s)**. Combined renders at 390 Light and 320 200% plus RIR/RPE/Off/picker and bodyweight/assisted/band/mixed states were inspected. Physical Android remains **NOT RUN**. Draft [#536](https://github.com/mjb96/openHybrid/pull/536) updated; exact-head CI is authoritative and merge requires owner approval. [Candidate](#wlc-05-inline-effort-and-workout-logging-settings--review-candidate) · [WLC ledger](design/workout-logging-calculation/README.md#wlc-05-inline-effort-and-workout-logging-settings--review-candidate-17-december-2026) · [Gallery](screenshots/wlc-05-inline-effort/README.md).
 - **2026-12-17 — WLC-10 bodyweight entry review candidate (`0.15.0`, draft [#535](https://github.com/mjb96/openHybrid/pull/535)).**
   - On `opencode/wlc-10-bodyweight-clean` from `main` `53f6d2c2`, Reverse Crunch and Plank accept reps/time without Weight or a weight error; metadata drives bodyweight/assisted/added-resistance/external rows, band role and supported modes, curated machine/band-assisted entries expose measurable `assistKg` plus Light/Medium/Heavy band tiers, mixed cards keep aligned read-only Bodyweight/Assist cells, and new bodyweight/assisted/banded completions clear body-mass `w`, freeze v2 snapshots and count only actual external load in volume. History/recap/Share/previous formatting omits body mass, `0 kg` and `0 total reps`; legacy records and routines are unchanged.
   - Review correction: band role and supported load modes are metadata-driven; Push-Up/Reverse Crunch/Plank bands resist rather than assist; set options hide impossible modes and plate math; routines/previous values/snapshots use the same rules; kg/lbs assistance displays verified. `npm run verify` passed 3,820 Node tests and static gates; `npm run preflight` passed all 73 required browser checks in 762.9 s (one unrelated timeout retry passed), including the expanded `set-row` check in 167.3 s. Physical Android remains **NOT RUN**. Draft [#535](https://github.com/mjb96/openHybrid/pull/535) updated; exact-head CI is authoritative and merge requires owner approval. [Candidate](#wlc-10-bodyweight-entry--review-candidate) · [WLC ledger](design/workout-logging-calculation/README.md#wlc-10-bodyweight-entry--review-candidate-17-december-2026) · [Gallery](screenshots/wlc-10-bodyweight/README.md).
