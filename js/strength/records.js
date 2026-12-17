@@ -38,6 +38,7 @@ import {
 } from '../set-utils.js';
 import { E1RM_PR_EPSILON, estimatedE1rmForSet } from './e1rm.js';
 import { isBodyweightExercise, resolvedLoadMode } from '../workout/load-mode.js';
+import { calculateSet, hasSetCalculation, setCalculationCohort } from '../workout/set-calculator.js';
 import { exercisePerformanceHistory } from '../workout/exercise-history.js';
 import { exerciseStatForName, resolveExercise } from '../exercises/catalog.js';
 
@@ -51,6 +52,9 @@ export const RECORD_KIND = Object.freeze({
   CARRY: 'carry',
   REPS: 'reps',
 });
+
+/** @typedef {{e1rm:any, hold:any, carry:any, reps:any[]}} ShapeBests */
+/** @typedef {ShapeBests & {cohorts?: Map<string, ShapeBests>}} RecordBests */
 
 function numeric(value) {
   const n = Number.parseFloat(String(value ?? ''));
@@ -112,6 +116,16 @@ function hasBodyweightLoadMeaning(exerciseName) {
  */
 export function recordKindForSet(set, exerciseName) {
   if (!set || isWarmupSet(set)) return null;
+  if (hasSetCalculation(set)) {
+    const calc = calculateSet(set);
+    if (!calc.workingSets) return null;
+    if (calc.shape === SET_MODE.TIME) return calc.seconds > 0 ? RECORD_KIND.HOLD : null;
+    if (calc.shape === SET_MODE.DISTANCE) return calc.distanceM > 0 ? RECORD_KIND.CARRY : null;
+    if (calc.e1rm.eligible) return RECORD_KIND.E1RM;
+    return calc.model.loadMode === 'weighted' && calc.externalLoadKgPerRep > 0
+      && !(calc.perSideReps === null && calc.model.laterality !== 'bilateral')
+      ? RECORD_KIND.REPS : null;
+  }
   const mode = setModeOf(set);
   if (mode === SET_MODE.TIME) return numeric(set.sec) > 0 ? RECORD_KIND.HOLD : null;
   if (mode === SET_MODE.DISTANCE) return numeric(set.dist) > 0 ? RECORD_KIND.CARRY : null;
@@ -143,6 +157,17 @@ function valueForKind(kind, set, exerciseName) {
  * @param {string} exerciseName
  */
 function recordForSet(kind, set, exerciseName) {
+  if (hasSetCalculation(set)) {
+    const calc = calculateSet(set);
+    const value = kind === RECORD_KIND.E1RM ? calc.e1rm.value
+      : kind === RECORD_KIND.HOLD ? calc.seconds
+        : kind === RECORD_KIND.CARRY ? calc.distanceM : calc.totalReps;
+    return {
+      kind, value, load: calc.externalLoadKgPerRep, loadMode: calc.model.loadMode,
+      reps: calc.totalReps, sec: calc.seconds, dist: calc.distanceM,
+      cohort: setCalculationCohort(set), set,
+    };
+  }
   return {
     kind,
     value: valueForKind(kind, set, exerciseName),
@@ -179,6 +204,32 @@ function mergeRecord(target, record) {
   }
 }
 
+const recordCohort = (record) => record?.cohort || 'legacy';
+
+function mergeCohortRecord(target, record) {
+  if (!target.cohorts && !record.cohort) {
+    mergeRecord(target, record);
+    return;
+  }
+  if (!target.cohorts) {
+    const legacy = { e1rm: target.e1rm, hold: target.hold, carry: target.carry, reps: [...target.reps] };
+    target.cohorts = new Map([['legacy', legacy]]);
+  }
+  const cohort = recordCohort(record);
+  if (!target.cohorts.has(cohort)) {
+    target.cohorts.set(cohort, { e1rm: null, hold: null, carry: null, reps: [] });
+  }
+  mergeRecord(target.cohorts.get(cohort), record);
+  mergeRecord(target, record);
+}
+
+export function previousComparableRecord(bests, candidate) {
+  if (!bests || !candidate) return null;
+  const cohort = recordCohort(candidate);
+  if (bests.cohorts) return bests.cohorts.get(cohort)?.[candidate.kind] ?? null;
+  return cohort === 'legacy' ? bests[candidate.kind] : null;
+}
+
 /**
  * The best record of each kind inside one session's set list.
  *
@@ -190,16 +241,16 @@ function mergeRecord(target, record) {
  *
  * @param {string} exerciseName
  * @param {any[]} sets
- * @returns {{e1rm:any, hold:any, carry:any, reps:any[]}}
+ * @returns {RecordBests}
  */
 export function bestRecordForSession(exerciseName, sets) {
-  /** @type {{e1rm:any, hold:any, carry:any, reps:any[]}} */
+  /** @type {RecordBests} */
   const best = { e1rm: null, hold: null, carry: null, reps: [] };
   for (const set of sets || []) {
     if (!isValidWorkingSet(set)) continue;
     const kind = recordKindForSet(set, exerciseName);
     if (!kind) continue;
-    mergeRecord(best, recordForSet(kind, set, exerciseName));
+    mergeCohortRecord(best, recordForSet(kind, set, exerciseName));
   }
   return best;
 }
@@ -212,11 +263,12 @@ export function bestRecordForSession(exerciseName, sets) {
  * the exercise drilldown) iterate this instead of `Object.values(RECORD_KIND)`
  * and indexing `records[kind]`.
  *
- * @param {{e1rm:any, hold:any, carry:any, reps:any[]}|null|undefined} records
+ * @param {RecordBests|null|undefined} records
  * @returns {any[]}
  */
 export function recordCandidates(records) {
   if (!records) return [];
+  if (records.cohorts) return Array.from(records.cohorts.values()).flatMap(recordCandidates);
   const out = [];
   for (const kind of Object.values(RECORD_KIND)) {
     const value = records[kind];
@@ -231,12 +283,12 @@ export function recordCandidates(records) {
  * exercise drilldown, which walks history oldest → newest and needs the same
  * all-time baseline without rescanning every prior session per row.
  *
- * @param {{e1rm:any, hold:any, carry:any, reps:any[]}} target
- * @param {{e1rm:any, hold:any, carry:any, reps:any[]}} records
+ * @param {RecordBests} target
+ * @param {RecordBests} records
  */
 export function mergeRecordBests(target, records) {
   if (!target || !records) return target;
-  for (const kind of Object.values(RECORD_KIND)) mergeRecord(target, records[kind]);
+  for (const record of recordCandidates(records)) mergeCohortRecord(target, record);
   return target;
 }
 
@@ -254,22 +306,22 @@ export function mergeRecordBests(target, records) {
  * @param {string} exerciseName
  * @param {any[]} rows rows from `exercisePerformanceHistory`
  * @param {any} [state] used only for the legacy e1RM floor
- * @returns {{e1rm:any, hold:any, carry:any, reps:any[]}}
+ * @returns {RecordBests}
  */
 export function bestRecordFromHistory(exerciseName, rows, state = null) {
-  /** @type {{e1rm:any, hold:any, carry:any, reps:any[]}} */
+  /** @type {RecordBests} */
   const best = { e1rm: null, hold: null, carry: null, reps: [] };
   for (const row of rows || []) {
     for (const set of row?.workingSets || []) {
       if (!isValidWorkingSet(set)) continue;
       const kind = recordKindForSet(set, exerciseName);
       if (!kind) continue;
-      mergeRecord(best, recordForSet(kind, set, exerciseName));
+      mergeCohortRecord(best, recordForSet(kind, set, exerciseName));
     }
   }
   const legacyMax = numeric(exerciseStatForName(state?.exerciseStats, exerciseName)?.legacyMax);
-  if (legacyMax > 0 && (!best.e1rm || legacyMax > best.e1rm.value)) {
-    best.e1rm = {
+  if (legacyMax > 0) {
+    mergeCohortRecord(best, {
       kind: RECORD_KIND.E1RM,
       value: legacyMax,
       load: 0,
@@ -279,7 +331,7 @@ export function bestRecordFromHistory(exerciseName, rows, state = null) {
       dist: 0,
       legacy: true,
       set: null,
-    };
+    });
   }
   return best;
 }
@@ -298,7 +350,7 @@ export function bestRecordFromHistory(exerciseName, rows, state = null) {
  * @param {any} state
  * @param {string} exerciseName
  * @param {{excludeWeekKey?:string|number, excludeDay?:string, beforeDate?:string|Date}} [opts]
- * @returns {{e1rm:any, hold:any, carry:any, reps:any[]}}
+ * @returns {RecordBests}
  */
 export function bestRecordBefore(state, exerciseName, opts = {}) {
   const rows = exercisePerformanceHistory(state, exerciseName, {
@@ -330,14 +382,12 @@ function priorValue(previousBest) {
  * @returns {number}
  */
 export function recordPreviousValue(kind, candidate, previousBest) {
+  const cohort = recordCohort(candidate);
   if (kind === RECORD_KIND.REPS) {
-    const buckets = Array.isArray(previousBest)
-      ? previousBest
-      : (previousBest ? [previousBest] : []);
-    const bucket = buckets.find((entry) => sameLoad(entry, candidate));
-    return priorValue(bucket);
+    const buckets = Array.isArray(previousBest) ? previousBest : (previousBest ? [previousBest] : []);
+    return priorValue(buckets.find((entry) => recordCohort(entry) === cohort && sameLoad(entry, candidate)));
   }
-  return priorValue(previousBest);
+  return recordCohort(previousBest) === cohort ? priorValue(previousBest) : 0;
 }
 
 /**
@@ -356,17 +406,10 @@ export function recordPreviousValue(kind, candidate, previousBest) {
 export function isRecord(kind, candidate, previousBest) {
   const current = priorValue(candidate);
   if (!(current > 0)) return false;
-  if (kind === RECORD_KIND.REPS) {
-    const buckets = Array.isArray(previousBest)
-      ? previousBest
-      : (previousBest ? [previousBest] : []);
-    const bucket = buckets.find((entry) => sameLoad(entry, candidate));
-    return !!bucket && current > priorValue(bucket);
-  }
-  const prior = priorValue(previousBest);
+  const prior = recordPreviousValue(kind, candidate, previousBest);
   if (!(prior > 0)) return false;
   if (kind === RECORD_KIND.E1RM) return current > prior + E1RM_PR_EPSILON;
-  if (kind === RECORD_KIND.HOLD || kind === RECORD_KIND.CARRY) return current > prior;
+  if (kind === RECORD_KIND.HOLD || kind === RECORD_KIND.CARRY || kind === RECORD_KIND.REPS) return current > prior;
   return false;
 }
 
@@ -414,7 +457,7 @@ export function restampSessionRecords(state, weekKey, day) {
       const kind = recordKindForSet(set, liftName);
       if (!kind) continue;
       const record = recordForSet(kind, set, liftName);
-      if (!isRecord(kind, record, prior[kind])) continue;
+      if (!isRecord(kind, record, previousComparableRecord(prior, record))) continue;
       set.isPR = true;
       set.prKind = kind;
       stamped += 1;

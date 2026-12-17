@@ -11,7 +11,7 @@ import { plural } from '../util.js';
 import { exercisePerformanceHistory } from '../workout/exercise-history.js';
 import { estimatedE1rmForSet } from '../strength/e1rm.js';
 import {
-  bestRecordForSession, isRecord, mergeRecordBests, recordCandidates,
+  bestRecordForSession, isRecord, mergeRecordBests, previousComparableRecord, recordCandidates,
 } from '../strength/records.js';
 import { addDaysISO, localDayKey } from './weekly-aggregate.js';
 import { daysBetween } from '../dates.js';
@@ -107,7 +107,7 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
     const metres = sets.reduce((sum, set) => sum + (Number(set?.dist) || 0), 0);
     const sessionRecords = bestRecordForSession(exerciseName, sets);
     const isPr = recordCandidates(sessionRecords)
-      .some((candidate) => isRecord(candidate.kind, candidate, priorRecords[candidate.kind]));
+      .some((candidate) => isRecord(candidate.kind, candidate, previousComparableRecord(priorRecords, candidate)));
     mergeRecordBests(priorRecords, sessionRecords);
     all.push({
       date: row.date,

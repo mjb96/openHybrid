@@ -1,0 +1,345 @@
+// @ts-check
+// =============================================================================
+// EXERCISE LOAD MODEL (js/exercises/load-model.js)
+//
+// Explicit, reviewable metadata for how a set's numbers become work. The
+// runtime reads this metadata plus the athlete's saved per-exercise prefs; it
+// never derives loading semantics from exercise names or muscle groups.
+//
+// Metadata-only catalogue entries without a reviewed override use a clearly
+// marked conservative fallback (generated-default): one implement moved per
+// rep (never double-counted), bilateral, standard reps, no body-mass
+// assumption. Athletes can override any field in exercise settings.
+// =============================================================================
+import { resolveExercise } from './catalog.js';
+
+import { getExercisePrefs } from '../workout/exercise-config.js';
+import { calculateSet, hasSetCalculation } from '../workout/set-calculator.js';
+import { SET_CALC_VERSION, validLoadModelFields, WORK_LOAD_MODES } from '../workout/set-conventions.js';
+
+const BASE = Object.freeze({
+  loadClass: 'external-load',
+  laterality: 'bilateral',
+  sideStructure: 'paired',
+  implementsMovedPerRep: 1,
+  weightEntryDefault: 'combined',
+  repEntryDefault: 'standard',
+  sideUnit: null,
+  defaultShape: 'reps',
+  optionalAddedResistance: false,
+  supportsAssistance: false,
+  bodyMassAssistance: false,
+  e1rmPolicy: 'external',
+  modelSource: 'generated-default',
+  requiresConfirmation: false,
+});
+
+function freezeModel(model) {
+  const unilateral = model.laterality !== 'bilateral';
+  return Object.freeze({
+    ...model,
+    sideStructure: unilateral ? model.sideStructure : 'paired',
+    sideUnit: unilateral ? model.sideUnit : null,
+    repEntryDefault: unilateral ? (model.repEntryDefault === 'total' ? 'total' : 'per-side') : 'standard',
+    weightEntryDefault: model.implementsMovedPerRep > 1 ? model.weightEntryDefault : 'combined',
+  });
+}
+
+/** @param {any} [overrides] */
+function coreModel(overrides = {}) {
+  return freezeModel({ ...BASE, modelSource: 'core-reviewed', ...overrides });
+}
+
+const UNILATERAL_PAIRED = (sideUnit, extra = {}) => ({
+  laterality: 'unilateral',
+  sideStructure: 'paired',
+  repEntryDefault: 'per-side',
+  sideUnit,
+  e1rmPolicy: 'per-side-external',
+  ...extra,
+});
+const SINGLE_IMPLEMENT = { implementsMovedPerRep: 1, weightEntryDefault: 'combined' };
+const PAIR_EACH = { implementsMovedPerRep: 2, weightEntryDefault: 'per-implement' };
+const BODYWEIGHT_BASE = {
+  loadClass: 'bodyweight-only',
+  implementsMovedPerRep: 0,
+  weightEntryDefault: 'combined',
+  repEntryDefault: 'standard',
+  sideUnit: null,
+  defaultShape: 'reps',
+  optionalAddedResistance: true,
+  supportsAssistance: false,
+  bodyMassAssistance: false,
+  e1rmPolicy: 'suppress',
+};
+
+// Reviewed overrides keyed by canonical exercise ID. Any core entry not listed
+// takes the deterministic core default below; the full core catalogue is
+// therefore complete without a 157-row repetition table.
+const CORE_OVERRIDES = Object.freeze({
+  // Dumbbell single-implement / alternating / unilateral corrections.
+  overhead_triceps_extension: coreModel(SINGLE_IMPLEMENT),
+  dumbbell_triceps_kickback: coreModel({
+    laterality: 'alternating', sideStructure: 'paired', repEntryDefault: 'per-side', sideUnit: 'arm',
+    implementsMovedPerRep: 1, weightEntryDefault: 'combined', e1rmPolicy: 'per-side-external',
+  }),
+  one_arm_dumbbell_row: coreModel({
+    ...UNILATERAL_PAIRED('arm'), implementsMovedPerRep: 1, weightEntryDefault: 'combined',
+  }),
+  renegade_row: coreModel({
+    laterality: 'alternating', sideStructure: 'paired', repEntryDefault: 'per-side', sideUnit: 'arm',
+    implementsMovedPerRep: 1, weightEntryDefault: 'combined', e1rmPolicy: 'per-side-external',
+  }),
+  dumbbell_pullover: coreModel(SINGLE_IMPLEMENT),
+  concentration_curl: coreModel({
+    ...UNILATERAL_PAIRED('arm'), implementsMovedPerRep: 1, weightEntryDefault: 'combined',
+  }),
+  goblet_squat: coreModel(SINGLE_IMPLEMENT),
+  dumbbell_sumo_squat: coreModel(SINGLE_IMPLEMENT),
+  bulgarian_split_squat: coreModel({
+    ...UNILATERAL_PAIRED('leg'), implementsMovedPerRep: 2, weightEntryDefault: 'per-implement',
+  }),
+  reverse_lunge: coreModel({
+    ...UNILATERAL_PAIRED('leg'), implementsMovedPerRep: 2, weightEntryDefault: 'per-implement',
+  }),
+  step_up: coreModel({
+    ...UNILATERAL_PAIRED('leg'), implementsMovedPerRep: 2, weightEntryDefault: 'per-implement',
+  }),
+  single_leg_romanian_deadlift: coreModel({
+    ...UNILATERAL_PAIRED('leg'), implementsMovedPerRep: 1, weightEntryDefault: 'combined',
+  }),
+  single_leg_dumbbell_calf_raise: coreModel({
+    ...UNILATERAL_PAIRED('leg'), implementsMovedPerRep: 1, weightEntryDefault: 'combined',
+  }),
+  dumbbell_hip_thrust: coreModel(SINGLE_IMPLEMENT),
+  dumbbell_lying_leg_curl: coreModel(SINGLE_IMPLEMENT),
+  seated_calf_raise: coreModel(SINGLE_IMPLEMENT),
+  farmer_carry: coreModel({
+    ...PAIR_EACH, defaultShape: 'distance', e1rmPolicy: 'suppress',
+  }),
+  suitcase_carry: coreModel({
+    laterality: 'unilateral', sideStructure: 'single-side', repEntryDefault: 'per-side', sideUnit: 'side',
+    implementsMovedPerRep: 1, weightEntryDefault: 'combined', defaultShape: 'distance', e1rmPolicy: 'suppress',
+  }),
+
+  // Non-dumbbell unilateral / carry / banded core entries.
+  kettlebell_press: coreModel({
+    ...UNILATERAL_PAIRED('arm'), implementsMovedPerRep: 1, weightEntryDefault: 'combined',
+  }),
+  kettlebell_row: coreModel({
+    ...UNILATERAL_PAIRED('arm'), implementsMovedPerRep: 1, weightEntryDefault: 'combined',
+  }),
+  landmine_row: coreModel({
+    ...UNILATERAL_PAIRED('arm'), implementsMovedPerRep: 1, weightEntryDefault: 'combined',
+  }),
+  barbell_bulgarian_split_squat: coreModel({
+    ...UNILATERAL_PAIRED('leg'), implementsMovedPerRep: 1, weightEntryDefault: 'combined',
+  }),
+  barbell_reverse_lunge: coreModel({
+    ...UNILATERAL_PAIRED('leg'), implementsMovedPerRep: 1, weightEntryDefault: 'combined',
+  }),
+  barbell_step_up: coreModel({
+    ...UNILATERAL_PAIRED('leg'), implementsMovedPerRep: 1, weightEntryDefault: 'combined',
+  }),
+  walking_lunge: coreModel({
+    ...BODYWEIGHT_BASE, laterality: 'alternating', sideStructure: 'paired', repEntryDefault: 'per-side',
+    sideUnit: 'leg', optionalAddedResistance: true, e1rmPolicy: 'suppress',
+  }),
+  single_leg_calf_raise: coreModel({
+    ...BODYWEIGHT_BASE, laterality: 'unilateral', sideStructure: 'paired', repEntryDefault: 'per-side',
+    sideUnit: 'leg', optionalAddedResistance: true,
+  }),
+  side_plank: coreModel({
+    ...BODYWEIGHT_BASE, laterality: 'unilateral', sideStructure: 'single-side', repEntryDefault: 'per-side',
+    sideUnit: 'side', defaultShape: 'time', optionalAddedResistance: false,
+  }),
+  bird_dog: coreModel({
+    ...BODYWEIGHT_BASE, laterality: 'alternating', sideStructure: 'paired', repEntryDefault: 'per-side',
+    sideUnit: 'side', optionalAddedResistance: true,
+  }),
+  pallof_press: coreModel({
+    loadClass: 'external-load', laterality: 'unilateral', sideStructure: 'single-side',
+    repEntryDefault: 'per-side', sideUnit: 'side', implementsMovedPerRep: 1,
+    weightEntryDefault: 'combined', e1rmPolicy: 'suppress',
+  }),
+  turkish_get_up: coreModel({
+    loadClass: 'external-load', laterality: 'unilateral', sideStructure: 'single-side',
+    repEntryDefault: 'per-side', sideUnit: 'side', implementsMovedPerRep: 1,
+    weightEntryDefault: 'combined', e1rmPolicy: 'suppress',
+  }),
+  sandbag_lunge: coreModel({
+    loadClass: 'external-load', laterality: 'alternating', sideStructure: 'paired',
+    repEntryDefault: 'per-side', sideUnit: 'leg', implementsMovedPerRep: 1,
+    weightEntryDefault: 'combined', e1rmPolicy: 'suppress',
+  }),
+
+  // Bodyweight core: explicit default shape / assistance / added resistance.
+  pull_up: coreModel({
+    ...BODYWEIGHT_BASE, loadClass: 'weighted-bodyweight', supportsAssistance: true,
+    bodyMassAssistance: true, optionalAddedResistance: true,
+  }),
+  chin_up: coreModel({
+    ...BODYWEIGHT_BASE, loadClass: 'weighted-bodyweight', supportsAssistance: true,
+    bodyMassAssistance: true, optionalAddedResistance: true,
+  }),
+  dip: coreModel({
+    ...BODYWEIGHT_BASE, loadClass: 'weighted-bodyweight', supportsAssistance: true,
+    bodyMassAssistance: true, optionalAddedResistance: true,
+  }),
+  bench_dip: coreModel({
+    ...BODYWEIGHT_BASE, optionalAddedResistance: true, supportsAssistance: false, bodyMassAssistance: false,
+  }),
+  push_up: coreModel({ ...BODYWEIGHT_BASE, optionalAddedResistance: true }),
+  feet_elevated_push_up: coreModel({ ...BODYWEIGHT_BASE, optionalAddedResistance: true }),
+  diamond_push_up: coreModel({ ...BODYWEIGHT_BASE, optionalAddedResistance: true }),
+  pike_push_up: coreModel({ ...BODYWEIGHT_BASE, optionalAddedResistance: true }),
+  inverted_row: coreModel({ ...BODYWEIGHT_BASE, optionalAddedResistance: true }),
+  dead_hang: coreModel({
+    ...BODYWEIGHT_BASE, defaultShape: 'time', optionalAddedResistance: false,
+  }),
+  plank: coreModel({
+    ...BODYWEIGHT_BASE, defaultShape: 'time', optionalAddedResistance: false,
+  }),
+  hollow_body_hold: coreModel({
+    ...BODYWEIGHT_BASE, defaultShape: 'time', optionalAddedResistance: false,
+  }),
+  burpee_broad_jump: coreModel({
+    ...BODYWEIGHT_BASE, optionalAddedResistance: false,
+  }),
+});
+
+// Metadata-only entries with known structured corrections (ids from the
+// generated openGym catalogue). Everything else uses derivedGeneratedModel.
+const GENERATED_OVERRIDES = Object.freeze({
+  og_1760: freezeModel({ ...BASE, loadClass: 'external-load', laterality: 'bilateral', implementsMovedPerRep: 1, weightEntryDefault: 'combined', repEntryDefault: 'standard', modelSource: 'reviewed-override' }), // Dumbbell Goblet Squat
+  og_4295: freezeModel({ ...BASE, loadClass: 'external-load', laterality: 'alternating', implementsMovedPerRep: 2, weightEntryDefault: 'per-implement', repEntryDefault: 'per-side', sideUnit: 'leg', modelSource: 'reviewed-override' }), // Dumbbell Walking Lunge
+  og_2960: freezeModel({ ...BASE, loadClass: 'external-load', laterality: 'unilateral', implementsMovedPerRep: 2, weightEntryDefault: 'per-implement', repEntryDefault: 'per-side', sideUnit: 'leg', e1rmPolicy: 'per-side-external', modelSource: 'reviewed-override' }), // Dumbbell Split Squat
+  og_3691: freezeModel({ ...BASE, loadClass: 'external-load', laterality: 'unilateral', implementsMovedPerRep: 1, weightEntryDefault: 'combined', repEntryDefault: 'per-side', sideUnit: 'leg', e1rmPolicy: 'per-side-external', modelSource: 'reviewed-override' }), // Dumbbell Goblet Split Squat
+  og_0381: freezeModel({ ...BASE, loadClass: 'external-load', laterality: 'unilateral', implementsMovedPerRep: 2, weightEntryDefault: 'per-implement', repEntryDefault: 'per-side', sideUnit: 'leg', e1rmPolicy: 'per-side-external', modelSource: 'reviewed-override' }), // Dumbbell Rear Lunge
+  og_1204: freezeModel({ ...BASE, loadClass: 'external-load', laterality: 'unilateral', implementsMovedPerRep: 1, weightEntryDefault: 'combined', repEntryDefault: 'per-side', sideUnit: 'arm', e1rmPolicy: 'per-side-external', modelSource: 'reviewed-override' }), // Cable One Arm Lat Pulldown
+  og_1203: freezeModel({ ...BASE, loadClass: 'external-load', laterality: 'unilateral', implementsMovedPerRep: 1, weightEntryDefault: 'combined', repEntryDefault: 'per-side', sideUnit: 'arm', e1rmPolicy: 'per-side-external', modelSource: 'reviewed-override' }), // Cable One Arm Inner Biceps Curl
+  og_0733: freezeModel({ ...BODYWEIGHT_BASE, laterality: 'unilateral', sideStructure: 'paired', repEntryDefault: 'per-side', sideUnit: 'leg', optionalAddedResistance: true, modelSource: 'reviewed-override' }), // Single Leg Step Up
+  og_0463: freezeModel({ ...BODYWEIGHT_BASE, defaultShape: 'time', optionalAddedResistance: false, modelSource: 'reviewed-override' }), // Front Plank
+  og_0867: freezeModel({ ...BODYWEIGHT_BASE, defaultShape: 'time', optionalAddedResistance: false, modelSource: 'reviewed-override' }), // Reverse Plank
+  og_0133: freezeModel({ ...BODYWEIGHT_BASE, laterality: 'unilateral', sideStructure: 'single-side', repEntryDefault: 'per-side', sideUnit: 'side', defaultShape: 'time', optionalAddedResistance: false, modelSource: 'reviewed-override' }), // Bent Knee Side Plank
+  og_0706: freezeModel({ ...BODYWEIGHT_BASE, defaultShape: 'time', optionalAddedResistance: false, modelSource: 'reviewed-override' }), // Side Bridge
+  og_0714: freezeModel({ ...BODYWEIGHT_BASE, defaultShape: 'time', optionalAddedResistance: false, modelSource: 'reviewed-override' }), // Side Plank V.2
+});
+
+const CORE_DUMBBELL_PAIRS = new Set([
+  'dumbbell_bench_press', 'incline_dumbbell_press', 'dumbbell_floor_press', 'dumbbell_fly',
+  'dumbbell_shoulder_press', 'arnold_press', 'dumbbell_lateral_raise', 'front_raise',
+  'skull_crusher', 'chest_supported_dumbbell_row', 'rear_delt_fly', 'dumbbell_shrug',
+  'dumbbell_curl', 'hammer_curl', 'incline_dumbbell_curl', 'dumbbell_front_squat',
+  'dumbbell_romanian_deadlift', 'standing_calf_raise',
+]);
+const CORE_BODYWEIGHT_REPS = new Set([
+  'bodyweight_squat', 'hip_hinge', 'glute_bridge', 'back_extension', 'nordic_curl',
+  'dead_bug', 'ab_wheel_rollout', 'hanging_leg_raise', 'hanging_knee_raise',
+  'lying_leg_raise', 'bicycle_crunch',
+]);
+
+function coreDefault(entry) {
+  if (CORE_BODYWEIGHT_REPS.has(entry.id)) return coreModel(BODYWEIGHT_BASE);
+  if (CORE_DUMBBELL_PAIRS.has(entry.id)) return coreModel(PAIR_EACH);
+  return coreModel({
+    defaultShape: entry.movement === 'carry' ? 'distance' : 'reps',
+    e1rmPolicy: entry.category === 'conditioning' || entry.equipment.includes('bands') ? 'suppress' : 'external',
+  });
+}
+
+function generatedDefault(entry) {
+  const equipment = Array.isArray(entry.equipment) ? entry.equipment : [];
+  const isBodyweight = entry.bodyweight === true || equipment.includes('bodyweight');
+  if (isBodyweight) {
+    return freezeModel({
+      ...BODYWEIGHT_BASE,
+      laterality: entry.unilateral === true ? 'unilateral' : 'bilateral',
+      repEntryDefault: entry.unilateral === true ? 'per-side' : 'standard',
+      sideUnit: entry.unilateral === true ? 'side' : null,
+      defaultShape: entry.movement === 'carry' ? 'distance' : 'reps',
+      e1rmPolicy: 'suppress',
+      modelSource: 'generated-default',
+    });
+  }
+  return freezeModel({
+    ...BASE,
+    loadClass: 'external-load',
+    laterality: entry.unilateral === true ? 'unilateral' : 'bilateral',
+    sideStructure: 'paired',
+    // Conservative fallback: never assume a pair for thousands of unreviewed
+    // entries. The athlete can set implements per rep in exercise preferences.
+    implementsMovedPerRep: 1,
+    weightEntryDefault: 'combined',
+    repEntryDefault: entry.unilateral === true ? 'per-side' : 'standard',
+    sideUnit: entry.unilateral === true ? 'side' : null,
+    defaultShape: entry.movement === 'carry' ? 'distance' : 'reps',
+    e1rmPolicy: 'suppress',
+    modelSource: 'generated-default',
+    requiresConfirmation: true,
+  });
+}
+
+/**
+ * Resolve the catalogue metadata load model for an exercise name/id. Pure; no
+ * app state read. A custom/unknown exercise receives the conservative fallback.
+ * @param {string} nameOrId
+ */
+export function catalogueLoadModel(nameOrId) {
+  const entry = resolveExercise(nameOrId);
+  if (!entry) return freezeModel({ ...BASE, e1rmPolicy: 'suppress', requiresConfirmation: true });
+  if (CORE_OVERRIDES[entry.id]) return CORE_OVERRIDES[entry.id];
+  if (GENERATED_OVERRIDES[entry.id]) return GENERATED_OVERRIDES[entry.id];
+  return entry.sourceId ? generatedDefault(entry) : coreDefault(entry);
+}
+
+export function mergeLoadModel(model, overrides) {
+  const fields = validLoadModelFields(overrides);
+  const { weightEntry, repEntry, ...patch } = fields;
+  return freezeModel({
+    ...model,
+    ...patch,
+    weightEntryDefault: weightEntry ?? model.weightEntryDefault,
+    repEntryDefault: repEntry ?? model.repEntryDefault,
+    modelSource: Object.keys(fields).length ? 'user-pref' : model.modelSource,
+    requiresConfirmation: model.requiresConfirmation && weightEntry == null && patch.implementsMovedPerRep == null,
+  });
+}
+
+export function exerciseLoadModelForState(name, state) {
+  return mergeLoadModel(catalogueLoadModel(name), getExercisePrefs(state, name).loadModel);
+}
+
+/** Resolve a new row from its declared model and effective load mode. */
+export function calculationSnapshotFor(set, exerciseName, state) {
+  const model = mergeLoadModel(exerciseLoadModelForState(exerciseName, state), set?.loadModel);
+  const { weightEntryDefault, repEntryDefault } = model;
+  const loadMode = WORK_LOAD_MODES.includes(set?.loadMode) ? set.loadMode
+    : model.loadClass === 'external-load' ? 'weighted' : 'bodyweight';
+  return {
+    ...validLoadModelFields(model),
+    version: SET_CALC_VERSION,
+    loadMode,
+    weightEntry: weightEntryDefault,
+    repEntry: repEntryDefault,
+    implementsMovedPerRep: model.requiresConfirmation ? 0 : model.implementsMovedPerRep,
+    optionalAddedResistance: !model.requiresConfirmation && model.optionalAddedResistance,
+    sideLogging: model.laterality !== 'bilateral' && model.sideStructure === 'paired'
+      && model.sideLogging === 'independent' ? 'independent' : 'paired',
+  };
+}
+
+/** Seal an explicitly configured row. Legacy rows have no declared model. */
+export function stampSetCalculation(set, exerciseName, state) {
+  if (hasSetCalculation(set) || !set?.loadModel || set.c !== true) return set;
+  return { ...set, calcVersion: SET_CALC_VERSION, calc: calculationSnapshotFor(set, exerciseName, state) };
+}
+
+/** Show prospective arithmetic without touching the stored row. */
+export function previewSetCalculation(set, exerciseName, state = null) {
+  if (hasSetCalculation(set)) return calculateSet(set);
+  return calculateSet({
+    ...set, c: true, calcVersion: SET_CALC_VERSION,
+    calc: calculationSnapshotFor(set, exerciseName, state),
+  });
+}

@@ -27,6 +27,7 @@
 //
 // Pure — no DOM, no module state, unit-tested in tests/program_isolation.test.js.
 // =============================================================================
+import { hasPerformedIndependentSide } from '../workout/set-calculator.js';
 import { runDaySummary } from './run-sessions.js';
 import { startOfProgramWeek } from '../dates.js';
 import { secureRandomSuffix } from '../util/secure-id.js';
@@ -72,7 +73,7 @@ function uniqueArchiveKey(weeks, activationId, weekNum) {
 // entered weight (mirrors state.liftHasLoggedData / migrations.hasLoggedSets).
 function setIsLogged(s) {
   return !!s && (s.c === true || s.c === 'true' || s.c === 'on' || s.c === 1 ||
-    (s.w !== '' && s.w != null));
+    hasPerformedIndependentSide(s) || (s.w !== '' && s.w != null));
 }
 
 /**

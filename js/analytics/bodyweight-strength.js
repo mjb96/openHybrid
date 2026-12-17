@@ -133,7 +133,8 @@ export function buildBodyweightStrengthContext(state, { rate = null, program = n
       const trValues = eligible.map((entry) => entry.tr);
       const repValues = eligible.map((entry) => entry.reps);
       const bases = new Set(eligible.map((entry) => entry.basis));
-      if (bases.size !== 1) continue;
+      const conventions = new Set(eligible.map((entry) => entry.cohort ?? 'legacy'));
+      if (bases.size !== 1 || conventions.size !== 1) continue;
       let prescription = 'stamped';
       let repCeiling = null;
       if (oneOff) {
@@ -158,7 +159,7 @@ export function buildBodyweightStrengthContext(state, { rate = null, program = n
       }
       if (!best) continue;
       const basis = [...bases][0];
-      const cohortKey = JSON.stringify([id, scopeKey, profile, prescription, repCeiling, basis]);
+      const cohortKey = JSON.stringify([id, scopeKey, profile, prescription, repCeiling, basis, [...conventions][0]]);
       if (!cohorts.has(cohortKey)) {
         cohorts.set(cohortKey, {
           cohortKey,

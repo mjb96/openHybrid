@@ -8,7 +8,8 @@
 // (`movement: 'carry'`) and the exercise name, never from a guessed entry.
 // =============================================================================
 import { resolveExercise } from '../exercises/catalog.js';
-import { SET_MODE, setModeOf } from '../set-utils.js';
+import { exerciseLoadModelForState } from '../exercises/load-model.js';
+import { SET_MODE, isCompletedSet, setModeOf } from '../set-utils.js';
 import { getExercisePrefs } from './exercise-config.js';
 
 const HOLD_NAME = /\b(plank|hold|hang|wall sit|isometric|l-sit|hollow body hold|superman hold)\b/i;
@@ -33,7 +34,12 @@ export function defaultSetModeForExercise(name) {
  * @returns {'reps'|'time'|'distance'}
  */
 export function preferredSetMode(state, name) {
-  const preferred = getExercisePrefs(state, name).mode;
+  const prefs = getExercisePrefs(state, name);
+  const declaredShape = prefs.loadModel?.defaultShape;
+  if (Object.values(SET_MODE).includes(declaredShape)) {
+    return exerciseLoadModelForState(name, state).defaultShape;
+  }
+  const preferred = prefs.mode;
   if (preferred === SET_MODE.REPS || preferred === SET_MODE.TIME || preferred === SET_MODE.DISTANCE) {
     return preferred;
   }
@@ -53,6 +59,7 @@ export function effectiveSetMode(set, name, state = null) {
   if (set && (set.mode === SET_MODE.REPS || set.mode === SET_MODE.TIME || set.mode === SET_MODE.DISTANCE)) {
     return set.mode;
   }
-  if (set && setModeOf(set) !== SET_MODE.REPS) return setModeOf(set);
+  const storedShape = setModeOf(set);
+  if (storedShape !== SET_MODE.REPS || isCompletedSet(set) || parseInt(set?.r, 10) > 0) return storedShape;
   return preferredSetMode(state, name);
 }

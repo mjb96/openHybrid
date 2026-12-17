@@ -14,6 +14,7 @@
 // the data changes. Nothing in this module writes state directly, so the stored
 // shape cannot diverge from what the logger shows.
 // =============================================================================
+import { hasSetCalculation } from './set-calculator.js';
 import {
   defaultBasisForExercise, normalizeBasis, supportsLoadBasis,
 } from './load-basis.js';
@@ -82,8 +83,9 @@ function render(liftName, setIndex) {
 
   const type = String(set.type || '');
   const mode = effectiveSetMode(set, liftName, null);
-  const bodyweightCapable = isBodyweightExercise(liftName);
-  const basisCapable = supportsLoadBasis(liftName);
+  const versioned = hasSetCalculation(set);
+  const bodyweightCapable = !versioned && isBodyweightExercise(liftName);
+  const basisCapable = !versioned && supportsLoadBasis(liftName);
   const basis = basisCapable
     ? normalizeBasis(set.basis || (set.c ? 'total' : defaultBasisForExercise(liftName)))
     : null;
