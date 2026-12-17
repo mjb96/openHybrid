@@ -1,62 +1,210 @@
 # Adaptive Strength Coaching — Training Intelligence 2.0
 
-**Status: review candidate (18 December 2026) · `0.18.0` MINOR · draft PR, no merge or deployment without explicit owner authorization.** Built on merged `main` `f373082b` (`0.17.0`, WLC-10 + WLC-05). This ledger replaces no earlier WLC/TI account: [WLC ledger](../workout-logging-calculation/README.md), [TI1–TI5 review](../training-intelligence-review.md) and the shared [training intelligence contract](../training-intelligence-contract.md) remain the owners of their delivered slices.
+**Status: review candidate (18 December 2026) · `0.18.0` MINOR above merged
+`main` `2f5dc09a` (`0.17.1`, after #535/#536/#537) · draft PR, no merge or
+deployment without explicit owner authorization.** This ledger records the
+audit, the ten review corrections, rationale/limitations, ASC-01..08 milestones
+and evidence. Earlier WLC and TI records remain the owners of their delivered
+slices: [WLC ledger](../workout-logging-calculation/README.md),
+[TI1–TI5 review](../training-intelligence-review.md) and the shared [training
+intelligence contract](../training-intelligence-contract.md).
 
-## 1. Audit of existing intelligence (what was already sound, what was missing)
+## 1. Audit of existing intelligence
 
-| Area | Existing owner and strength | Gap addressed in this slice |
+| Area | Existing owner and strength | Gap corrected in this slice |
 | --- | --- | --- |
-| Progression evidence | `js/engine.js` TI1 (`evaluateProgressionDecision`, `resolveNextProgressionSlot`) is a strict, explainable owner for uniform weighted **barbell** rep prescriptions: activation/program/day scope, complete finished sets, matching rep stamp, equipment-plate feasibility, repeated-miss guard, 21-day return gate and hold on failure/hard effort. `js/programs/progression-style.js` owns Double / Linear / Rep-first. | Non-barbell and custom exercises still fell through to the legacy diagnostic, which filters to positive external load and averages raw `rpe`; bodyweight, assisted, machine/cable, timed holds and carries could not receive a next-session target. The adapter only supplied a load; there was no consistent explanation for reps/duration/distance/assistance changes. |
-| RIR/RPE and failure | `effortForSet`/`isFailedSet` own explicit half-step RIR, RPE-only conversion, imported precision and unrated failure; WLC-05 owns recording/shared state; C4 owns rest-dock rating. | No plan/routine field could express an optional prescribed RIR or RPE range, and no evaluator compared recorded effort against such a range. Legacy workflow had no structured way to distinguish effort harder/easier than prescription or to keep missing ratings neutral across modes. |
-| Adaptive strategies and training focus | Program-level Double / Linear / Rep-first choices and a per-lift `progressionStyle`. | No autoregulated strategy using effort range, no global default strategy setting, and no distinction between strength, hypertrophy and endurance rep-buffer preferences. |
-| Prescriptions and routines | `liftTarget` resolves structured per-exercise prescriptions first, then specialized J&T/Shed models, inline descriptions and weekly modifiers; program JSON and routine copies already preserve per-lift targets. | Per-exercise targets had sets/reps/rest/starting load only. Optional effort targets needed bounded storage, UI editing, routine seeding and plan-export/import validation without rewriting legacy records. |
-| Equipment profiles | `getActiveDumbbells` / `getActiveMachineStack` expose athlete-owned ladders; plates are bounded to active inventory in TI1. | The legacy diagnostic snapped load only for positive external-load sets. The unified evaluator now accepts display-unit ladders for dumbbell/machine/cable snapping and never invents a rung below the current load. |
-| Recovery and fatigue | `js/metrics/training-load.js` owns dated sRPE/ATL/CTL, `js/analytics/readiness.js` owns readiness snapshots, `js/brain/risk.js` owns multi-signal warning escalation and copies; [TI2 one coaching action](../ti2-one-coaching-action.md) defines conservative evidence thresholds. | Recommendations must consume these signals as optional caution flags rather than invent a new fatigue score, diagnose overtraining or turn a single hard set into a deload. |
-| Historical integrity | `calculateSet`, frozen v2 snapshots, `exercisePerformanceHistory`, canonical weight units and authored J&T/Shed models preserve conventions and history; reduced rate of load increases where history is uncertain. | The new evaluator is read-only, declines mixed shape/loading-mode comparisons, preserves authored models and TI1's strict barbell path, and adds only additive plan/routine fields/settings. |
+| Progression evidence | `js/engine.js` TI1 (`evaluateProgressionDecision`, `resolveNextProgressionSlot`) is the strict owner for weighted **barbell** rep prescriptions: activation/program/day scope, complete finished sets, matching rep/planned-set stamps, plate-feasible increments, repeated-miss guard, 21-day return gate and hold on hard effort/failure. | Prescribed effort ranges were not part of the TI1 evidence decision; non-barbell/custom lifts still fell to the legacy diagnostic, which averaged raw RPE and could not express reps/duration/distance/assistance next targets. |
+| RIR/RPE and failure | `effortForSet`/`isFailedSet` own stored ratings, RPE-only conversion and failure flags; WLC-05 owns recording/shared state; C4 owns rest-dock rating. | Recorded invalid values and contradictory pairs were not neutralised consistently, and an unrated failure’s internal `rir: 0` could look like a rated zero RIR. No plan field could prescribe an optional effort range. |
+| Adaptive strategy and focus | Program-level Double / Linear / Rep-first choices and per-lift progression style. | No genuine Autoregulated policy; plan/global precedence combined with defaulting in a way that could mask the global setting; no configurable Strength/Hypertrophy/Endurance rep-buffer focus. |
+| Prescriptions and routines | `liftTarget` resolves structured per-exercise targets first, then specialized J&T/Shed models, inline descriptions and weekly modifiers; program JSON/routine copies preserve targets. | Effort targets needed bounded additive storage, editor inputs, JSON import normalization (including RPE-only input), routine copy/source seeding and import validation without touching legacy records. |
+| Equipment profiles | `getActiveDumbbells` / `getActiveMachineStack` expose owned ladders; TI1 plates are bounded by the active inventory. | Ladder snapping picked the *next* rung even when it was disproportionately larger than the configured step; reductions did not snap to an owned lower rung. |
+| Recovery and fatigue | `training-load.js` owns dated sRPE/ATL/CTL; `readiness.js` owns readiness snapshots; `brain/risk.js` owns multi-signal fatigue warning escalation. | Adaptive guidance consumes an optional recovery/fatigue caution supplied by those owners and never invents a new score or medical claim. |
+| Historical integrity | `exercisePerformanceHistory`, v2 calculation snapshots, canonical weight units and authored J&T/Shed models preserve conventions/history. | Legacy/adaptive stall checks now require comparable loads, prescriptions, loading conventions, identities and finished sessions, and treat rising reps within a range as progress. |
 
-Deliberately **not** duplicated: no second 1RM/volume calculator, no second program-fit recommender, no replacement for TI1 barbell evidence, no new training-load or readiness metric, no network/AI call.
+Deliberately **not** duplicated: no second 1RM/volume calculator, no program-fit
+recommender, no replacement for TI1 barbell evidence or authored J&T/Shed
+models, no new training-load/readiness metric, no network/AI call, no automatic
+program mutation.
 
-## 2. Implemented slice (TI2-ASC-01..06)
+## 2. The ten review corrections
 
-### Unified progression evaluator — `js/workout/adaptive-progression.js`
-One pure policy builds on existing effort, set-shape, load-mode, unit and equipment owners:
-- **Loading modes/shapes:** weighted (dumbbell, cable, machine, added-resistance bodyweight), bodyweight/banded reps, assisted (progresses by reducing assistance with numeric `assistKg`), timed holds (`sec`) and distance/carry (`dist`). Mixed shapes or mixed weighted loads are refused as uncomparable; fewer completed sets than prescribed are insufficient evidence; no numeric target or no history is a baseline.
-- **Strategies:** `double`, `linear`, `rep-first`, `autoregulated`; global default from new Settings → Training → Workout (`progressionStrategy`, default Double), overridable per plan.
-- **Training focus:** `strength`, `hypertrophy`, `endurance` (`progressionGoal`, default Strength). Strength adds load as soon as the target is met with no hard effort; hypertrophy/endurance build a 1/2-rep buffer past the target before adding load while effort is not clearly easier.
-- **Optional prescribed effort range:** accepts canonical `targetRirMin`/`targetRirMax` (0–4) or input `targetRpeMin`/`targetRpeMax` (6–10), converts/displays both (`1–2 RIR · 8–9 RPE`). Recorded ratings are compared with the range; missing ratings remain neutral and are disclosed ("Effort was not rated…"), never treated as failure. Failure flags hold; a conflict between failure and an explicit RIR > 1 is ignored rather than penalised.
-- **Recommendations:** `load-up`, `rep-up`, `hold`, `reduce-load` (one step after repeated misses with hard effort/fatigue), `reduce-assistance`, `review-volume` (repeated misses without hard evidence), `consider-recovery` (optional caller-provided high recovery/fatigue signal with missed/hard evidence) and honest baseline/insufficient/uncomparable states. Every result carries a reason, evidence (sets, min reps/seconds/metres, target, effort summary, previous misses), confidence (`low`/`moderate`), display summary and canonical weight. It never mutates state or writes a programme.
-- **Equipment:** dumbbell/machine ladders snap load-up candidates in display units and hold if no higher owned rung exists; explicit weight means remain untouched.
-- **Integration:** `computeDiagnosticForLift` uses adaptive progression for programmed non-barbell/custom work while keeping strict TI1 for barbell and authored J&T/Shed models. The active logger focus card shows the concise target + why (with existing one-tap apply only when a load can actually be written; non-weighted summaries are display-only). Session recap shows the adaptive next-session summary and reason; Home's repeated-miss coaching action recognises adaptive `review-volume` evidence; Progress's stall list can read adaptive stalls for non-barbell programmed lifts.
+1. **Prescribed RIR/RPE integrated into TI1 barbell progression.** `liftTarget`
+   returns normalized optional bounds; `computeTi1Diagnostic` and
+   `resolveNextProgressionSlot` carry `effortTarget` and training focus into
+   `evaluateProgressionDecision`. With a prescribed range, valid ratings are
+   compared to that range (in-range 1–2 RIR can progress; harder/failure
+   holds); missing/invalid/contradictory ratings stay neutral. Existing TI1
+   evidence gates (finished session, exact sets, uniform load/basis/convention,
+   `tr` ceiling, 21-day return, repeated-miss, plate feasibility) remain in
+   force, and authored J&T/Shed models never enter the generic adaptive path.
+2. **Every completed working set is validated individually.** Mixed loading
+   modes, mixed rep/time/distance shapes, missing/negative/non-numeric weighted
+   loads, invalid assistance/band loads, mixed load basis or frozen calculation
+   conventions, role-specific sets, inconsistent `tr` stamps, independent
+   left/right mismatches, extra/incomplete sets, conflicting loading modes and
+   incompatible/duplicate exercise identities are rejected (`uncomparable` or
+   `insufficient-evidence`) before any recommendation can be produced. The
+   legacy/unprogrammed path applies the same set-level guard before its
+   suggestion.
+3. **Comparable historical stall detection.** Repeated-miss evidence only
+   compares finished sessions with the same uniform load, basis/convention,
+   prescription (`target` metadata and/or identical `tr` ceiling), exercise
+   identity and valid set count. Three misses must span 14–56 days unless a
+   direct caller lacks date metadata; rising minimum reps at the same load
+   (for example 8 → 9 → 10 inside 8–12) are progress, never a plateau. Legacy
+   analytics stall detection uses the same comparability/progress rules, and
+   the Progress stall list reads the engine decision.
+4. **Equipment-aware progression.** Weighted load-up chooses only the smallest
+   owned rung inside the configured display-unit step; a disproportionately
+   large next rung produces a hold with an honest reason instead of a jump.
+   Reductions pick the nearest owned lower rung (or one configured step when no
+   ladder exists); if none exists the recommendation is `review-volume`.
+   Assisted band/numeric reductions respect the next lighter band/setting.
+5. **Distinct strategies and precedence.** Double chases reps then loads and
+   resets to the range floor; Linear holds on a miss and advances straight to
+   the next load; Rep-first builds `target + 2` before loading; Autoregulated
+   uses valid prescribed/recorded effort (clearly easier ratings can load once
+   the range floor is reached, in-range loads at the target, harder holds; when
+   ratings are neutral it falls back to completed-work rules). Precedence is:
+   authored J&T/Shed model → explicit per-exercise prescription target →
+   explicit programme style → global Settings default → Double. Settings →
+   Training → Workout renders the two new controls (`progressionStrategy`,
+   `progressionGoal`); the Program Editor shows the effective style and marks
+   when it is using the app default.
+6. **Strict effort handling.** `normalizeEffortTarget` accepts canonical RIR or
+   RPE-only targets, rejects reversed/out-of-range/contradictory pairs and
+   preserves valid targets when an invalid edit is saved. `readSetEffort`
+   accepts valid RIR 0–4 / RPE 6–10, rejects malformed values, neutralises
+   contradictory RIR/RPE pairs and a failure flag contradicting explicit
+   RIR > 1, and never turns an unrated set (including an unrated failure) into
+   a rated 0 RIR. Target range status needs at least half the working sets
+   rated; otherwise ratings remain neutral and the copy says so.
+7. **Planned deloads, insufficient evidence, warm-ups and incomplete workouts.**
+   Planned deload weeks suppress logger progression in both adaptive and TI1
+   paths, suppress recap next-slot projection, and are skipped by the Progress
+   stall list; conditional “Deload if…” labels are not treated as planned
+   deloads. Warm-up rows never count as working evidence. Non-finished sessions,
+   partial/invalid sets, missing numeric targets, malformed planned-set stamps
+   and invalid planned-set counts cannot increase a target.
+8. **Loading-model-appropriate advice.** Weighted dumbbell/cable/machine/
+   added-resistance work adds load; bodyweight and band-resisted work adds reps
+   and never exposes a fake editable kg load; timed holds add seconds; carries
+   add metres; assisted work reduces numeric assistance or linked band tiers
+   (and removes the band at the lightest tier); unilateral per-side work uses
+   the stored per-side basis/reps and explains the unit; unequal or partial
+   independent left/right sides are refused.
+9. **Cross-surface consistency.** Logger (`computeDiagnosticForLift`), saved
+   recap (`buildSessionRecap` → `evaluateAdaptiveLift` with rows frozen at the
+   saved workout date), Progress (`buildStallList`) and Home
+   (`repMissForLift`) share the engine decision and evidence/activity link.
+   Recap next lines use the same target/effort/strategy resolution as the
+   logger; later workouts cannot rewrite an earlier receipt. Program Editor
+   target fields, plan JSON, routine copies and settings all use the same
+   canonical helpers.
+10. **Premium, restrained UI.** No new banners or duplicate calculators: the
+    existing logger focus card, saved recap line, Progress progress-check card,
+    Home coaching row, Program Editor target sheet and existing Settings
+    controls carry the improvement. Rendered captures at 390 Light, 390/320
+    Studio dark 200%, target sheet, progression styles, settings, recap and
+    Progress were inspected; no horizontal overflow or clipping was found.
 
-### Prescribed effort range in plans, routines and portability
-- `setLiftTarget` / `effortTargetForPatch` / `effortTargetText` in `js/programs/editor/prescriptions.js` store bounded canonical RIR bounds; blank clears; reversed/invalid input is ignored. The Program Editor target sheet adds optional **Target RIR min/max** fields with RPE equivalence hint (`1–2` = `8–9 RPE`) and shows the range on the exercise row when present.
-- `liftTarget` returns target effort bounds for prescribed lifts; routines carry them through creation from plan, set seeding, `routineSourceWeek` and prescription reuse; `prescriptionForSets` preserves them when present on a session anchor.
-- Plan JSON export/import normalizes/preserves the fields; routine import validation bounds them (0–4, min ≤ max); training-context export includes them. Existing fields, legacy prescriptions, records and schema v20 are unchanged; no migration is required (additive optional fields default to absent/off).
-- New settings `progressionStrategy` and `progressionGoal` are registered in the settings registry with defaults, validation, summaries and backup/import handling derived from the existing registry owner.
+## 3. Strategy definitions and precedence
 
-## 3. Evidence, rationale and literature limitations
+| Strategy | Target met (all sets ≥ range top) | Miss | Hard effort / failure |
+| --- | --- | --- | --- |
+| **Double** (default) | Add one equipment-feasible step, reset to range floor; goal focus builds +0/+1/+2 extra reps first | Chase one rep toward the top | Hold |
+| **Linear** | Add one equipment-feasible step at target reps | Hold at target reps | Hold |
+| **Rep-first** | Build to range top + 2 at same load, then add load and reset to range floor | Chase one rep toward the top | Hold |
+| **Autoregulated** | With valid ratings: easier loads once range floor met; in-range loads at top. Neutral/unrated uses Double’s completed-work threshold | Easier-than-range ratings may load once range floor met; otherwise chase reps | Hold |
 
-- **RIR/RPE are athlete estimates.** The resistance-training-specific RPE scale maps RPE to repetitions in reserve (Zourdos et al., *J Strength Cond Res* 2016), and bench-press RIR ratings can track proximity to failure with meaningful individual error (the bench RIR study cited in the existing TI contract, PMID 37967832). This slice therefore treats a prescribed range as a coaching target, never a measured fact; missing ratings are neutral, and conflicting failure/RIR values are excluded from escalation.
-- **Progress from completed work before inventing intensity.** The app's existing TI1 contract requires a completed prescription for load increases and holds after misses/failure. Adaptive rules extend that conservatism: incomplete prescriptions and mixed modes yield no increase; repeated misses first suggest reviewing volume, then a single-step load reduction only with hard effort or an explicit recovery caution. There is no automatic percentage deload.
-- **Autoregulation and goals are heuristics, not proven individual prescriptions.** Rep-range/double progression, effort-guided load steps and rep buffers for hypertrophy/endurance are common resistance-training practice and documented in the plan/tests as configurable defaults; they do not establish an individual's optimal dose. Athlete-provided effort targets and coach style remain overrideable.
-- **Fatigue/recovery signals are not diagnoses.** The slice consumes existing sRPE/ACWR/readiness/recovery signals only as an optional `recoverySignal` (`high`/`watch`) supplied by the existing owners; it does not claim physiological precision. ACWR has known conceptual/statistical criticisms in the literature (Impellizzeri et al., *Int J Sports Physiol Perform* 2020) alongside its practical use (Gabbett, *Br J Sports Med* 2016). The deload-consensus Delphi study (doi:10.1186/s40798-023-00633-0) reflects expert consensus amid limited intervention evidence. Recovery wording carries: "Readiness, sleep and training load are separate signals. This coaching guidance is not a medical diagnosis."
-- **Comparable history:** the evaluator uses explicit load mode/shape/weight and does not detect undocumented equipment or technique changes. Like TI1, future slices can add equipment/profile identity helpers; no silent cross-convention or cross-variant load increase is issued when the stored facts disagree.
+`resolveProgressionStrategy` in `js/programs/progression-style.js` is the one
+precedence owner. Exercise prescriptions override week-wide targets through
+`liftTarget`; authored specialized models retain their own routes. Loading-model
+rules (assisted reduction, timed/distance extension, bodyweight reps) shape the
+physical step after strategy direction is chosen.
 
-## 4. Prioritized milestone ledger
+## 4. Persistence and compatibility
+
+- Optional canonical fields `targetRirMin` / `targetRirMax` (0–4, min ≤ max) are
+  stored only on `program.prescriptions[day][lift]`; blank clears them, invalid
+  edits preserve an existing valid target.
+- Program JSON normalizes RIR or RPE input to canonical RIR bounds; absent
+  progression style stays absent so the global default can apply after import.
+- Routine plan copies, routine source-week seeding, routine import validation
+  (RIR 0–4 / RPE 6–10 bounded) and training-context exports carry the optional
+  fields.
+- Settings registry entries `progressionStrategy` and `progressionGoal` have
+  defaults (`double`, `strength`), bounded choices, summaries, backup/import
+  handling via the registry/store owner and a rendered Settings →
+  Workout → Progression group.
+- No schema migration (schema v20 unchanged); legacy records, authored J&T/Shed
+  models, historical calculations, backups and local-first/Garmin boundaries
+  are unchanged. Results are advisory and never mutate the programme or state.
+
+## 5. Evidence, rationale and literature limitations
+
+- **RIR/RPE are athlete estimates.** The resistance-training RPE scale maps
+  RPE to repetitions in reserve (Zourdos et al., *J Strength Cond Res* 2016),
+  and bench RIR ratings can track proximity to failure with meaningful
+  individual error (PMID 37967832). Prescribed ranges are coaching targets,
+  never measured facts; missing ratings stay neutral and conflicting ratings
+  are ignored conservatively.
+- **Conservative progression before intensity.** TI1’s completed-work principle
+  is extended: incomplete or mixed evidence never earns an increase; repeated
+  misses first suggest reviewing volume, and a one-step load reduction only
+  after three comparable misses with hard effort or an explicit recovery
+  caution. There is no automatic percentage deload.
+- **Autoregulation and focus are configurable heuristics**, not proven
+  individual prescriptions. Rep-range/double progression, effort-guided steps
+  and rep buffers for hypertrophy/endurance are documented defaults with
+  explicit tests; they do not establish an individual’s optimal dose.
+- **Fatigue/recovery signals are not diagnoses.** The evaluator accepts an
+  optional `recoverySignal` from existing owners; it does not invent a fatigue
+  score or claim physiological precision. ACWR has known conceptual/statistical
+  criticisms (Impellizzeri et al., *Int J Sports Physiol Perform* 2020)
+  alongside practical use (Gabbett, *Br J Sports Med* 2016); the deload
+  consensus Delphi study (doi:10.1186/s40798-023-00633-0) reflects expert
+  consensus amid limited intervention evidence. Recovery wording carries:
+  “Readiness, sleep and training load are separate signals. This coaching
+  guidance is not a medical diagnosis.”
+- **Comparable history:** the evaluator does not diagnose undocumented
+  technique/equipment changes beyond stored conventions/identity; future work
+  (ASC-08) can add an explicit fingerprint. Program edits made after historical
+  sessions remain bounded by stored `tr` stamps and available plan metadata.
+
+## 6. Prioritized milestone ledger
 
 | ID | Slice | Acceptance criteria | Dependencies | Status |
 | --- | --- | --- | --- | --- |
-| **ASC-01** | Unified adaptive progression evaluator | One pure owner handles weighted/dumbbell/cable/machine, bodyweight, weighted bodyweight, assisted, banded, fixed/range reps, timed holds, distance; equipment ladders; incomplete/mixed/unrated/failure cases; returns explainable evidence and never mutates state. | Existing `effortForSet`, load/shape/unit owners, TI1 contract | **DELIVERED candidate** — `js/workout/adaptive-progression.js`, 10+ engine/unit cases |
-| **ASC-02** | Optional RIR/RPE prescription targets | Plans, routine copies, target-sheet editing, plan JSON, routine import validation and training context accept/format optional RIR or RPE ranges; invalid/reversed input rejected; clearing removes fields; legacy files unchanged. | ASC-01, plan/routine owners | **DELIVERED candidate** — `prescriptions.js`, `program_builder.js`, `program-json.js`, `routines/model.js`, `import-validate.js` |
-| **ASC-03** | Configurable strategies + training focus | Double, Linear, Rep-first and Autoregulated strategies plus Strength/Hypertrophy/Endurance focus have sensible defaults, settings registry entries and unit tests demonstrating behaviour differences. | ASC-01, settings registry | **DELIVERED candidate** |
-| **ASC-04** | Recommendation integration and explanation | Logger focus, saved recap, Progress stall list and Home repeated-miss action consume adaptive decisions; concise target + reason; no dead apply action for non-weight summaries; no duplicate metrics/banners. | ASC-01, existing focus/recap/Home/Progress owners | **DELIVERED candidate** — engine adapter + focus/recap/Home/Progress wiring |
-| **ASC-05** | Recovery/fatigue guardrails and literature | Recovery caution uses existing signals only; missing ratings neutral; no precision/medical claims; rationale/limitations documented. | TI contract, recovery owners | **DELIVERED candidate** — §3 above + tests |
-| **ASC-06** | Regression evidence and rendered UX | Unit suites + rendered Chromium captures + BEFORE/AFTER gallery; full `npm run verify`/preflight and exact-head CI green; physical Android recorded NOT RUN. | ASC-01–05 | **DELIVERED candidate pending exact-head CI** — see gallery and PR |
-| **ASC-07** | Set-specific/role effort targets and per-exercise preferences | UI for per-set effort targets (e.g. top set vs back-off), exercise-level preferred progression style/target RIR, and clear scope labels; no retroactive history rewrite. | ASC-02, WLC-02/WLC-09 worktrees | **PROPOSED** — model accepts exercise targets; set-specific UI/persistence awaits coordination |
-| **ASC-08** | Technique/equipment fingerprint + deeper volume guidance | Explicit comparable-setup fingerprint to distinguish genuine strength trends from technique/equipment changes; richer program volume review recommendations with preview/Undo; CSV/backup full round-trip and physical Android verification. | ASC-01/07, WLC-02/03/11/13 | **PROPOSED** |
+| **ASC-01** | Unified adaptive evaluator | One pure, read-only owner handles weighted non-barbell, bodyweight, added-resistance, assisted, banded, fixed/range reps, timed holds and distance; per-set validation; equipment ladders; comparable history; evidence/confidence; no state mutation. | Existing effort/shape/load/unit/equipment owners, TI1 contract | **DELIVERED candidate** — `js/workout/adaptive-progression.js`, `tests/adaptive_progression.test.js` |
+| **ASC-02** | Optional RIR/RPE prescription targets | Plan prescriptions, Program Editor target sheet, routine copies/source seeding, plan JSON and training context preserve bounded optional ranges; RPE-only input normalizes; invalid edits do not overwrite valid targets; clearing removes fields; legacy files unchanged. | ASC-01, plan/routine owners | **DELIVERED candidate** |
+| **ASC-03** | Distinct strategies, focus and precedence | Double/Linear/Rep-first/Autoregulated and Strength/Hypertrophy/Endurance have documented behaviour, Settings controls, Program Editor effective-style display, shared precedence helper and tests. | ASC-01, progression-style, settings registry | **DELIVERED candidate** |
+| **ASC-04** | Surface integration and explanations | Logger focus, saved recap, Progress stall list and Home repeated-miss action use the same engine decision; concise target + reason; no dead apply action for non-load summaries; no duplicate metrics/banners. | ASC-01, existing focus/recap/Home/Progress owners | **DELIVERED candidate** |
+| **ASC-05** | Recovery/fatigue guardrails and literature | Optional recovery caution uses existing signals only; missing/invalid/contradictory ratings neutral; no precision/medical claims; rationale/limitations documented and tested. | TI contract, recovery owners | **DELIVERED candidate** |
+| **ASC-06** | Regression evidence and rendered UX | Targeted regression tests for all ten review points, updated rendered captures, full local `verify` + preflight browser suite and green exact-head CI; physical Android recorded NOT RUN. | ASC-01–05 | **DELIVERED candidate pending exact-head CI** — see gallery and PR |
+| **ASC-07** | Set-specific/role effort targets and per-exercise preferences | UI for per-set effort targets (top set vs back-off), per-exercise preferred progression style/effort target and scope labels; no retroactive rewrite. | ASC-02, WLC-02/WLC-09 worktrees | **PROPOSED** — deferred for incremental review |
+| **ASC-08** | Technique/equipment fingerprint and richer volume guidance | Explicit comparable-setup fingerprint separating technique/equipment changes from strength trends; richer program volume review with preview/Undo; CSV/backup full round-trip and physical Android verification. | ASC-01/07, WLC-02/03/11/13 | **PROPOSED** |
 
-## 5. Verification and residual limits
+## 7. Verification and residual limits
 
-- Verified on this branch: `npm run typecheck`, build-id/precache/version checks, full Node suite (3,847 tests at the time of this ledger) and smoke; new `tests/adaptive_progression.test.js` covers effort-range normalization, missing effort, failure/conflict handling, all shapes/modes, strategies/goals, equipment snapping, repeated-miss/recovery paths, prescription export/import/routines and engine integration. Rendered Chromium captures at 390 Light and 390 Studio dark 200% plus the Program Editor target sheet were inspected (see [gallery](../../screenshots/adaptive-strength-coaching/README.md)).
-- No production merge, deploy, tag or signed build; exact PR head and CI are authoritative. Physical Android device acceptance remains **NOT RUN**.
-- Remaining milestone items ASC-07/ASC-08 are intentionally deferred so this PR stays incremental and reviewable; no existing history, backups, specialized J&T/Shed progression, Garmin integration, or local-first boundaries were mutated.
+- Local verification on this branch: `npm run verify` passed typecheck,
+  version/build-id/precache checks, workflow/theme guards, **3,862 Node tests**
+  and smoke; targeted real-browser `program-editor` and
+  `settings-interaction` checks passed; full local `npm run preflight` passed
+  **74/74 required browser checks in 824.8 s** (concurrency 3; one
+  `history-browser-check` timeout retry passed on retry). Rendered captures were
+  produced by `node scripts/adaptive-coaching-capture.mjs` and inspected.
+- New `tests/adaptive_progression.test.js` (23 test groups with nested
+  matrices) covers TI1 effort integration/safeguards, RPE-only and invalid/
+  contradictory targets, per-set validation/identity, comparable stall history
+  and progress within range, legacy stall/auto guards, equipment increase/
+  reduction bounds, all four strategies and precedence, loading-model-specific
+  advice, persistence/settings, logger/recap/Progress/Home consistency and
+  deload/warm-up/incomplete guards.
+- Rendered captures inspected: logger suggestion 390 Light and 390 Studio dark
+  200%, Program Editor target sheet, Program Editor progression styles,
+  Settings progression controls, saved recap next line and Progress progress
+  check (see [gallery](../../screenshots/adaptive-strength-coaching/README.md)).
+- No production merge, deploy, tag or signed build. Exact PR head and
+  CI are authoritative. Physical Android acceptance remains **NOT RUN**;
+  remaining ASC-07/08 work is intentionally deferred and listed above.

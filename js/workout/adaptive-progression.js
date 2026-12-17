@@ -3,21 +3,26 @@
 // ADAPTIVE PROGRESSION — unified resistance-training recommendation evaluator.
 //
 // Builds on the existing owners rather than replacing them:
-//   • effortForSet/isFailedSet own recorded RIR/RPE/failure readings;
+//   • readSetEffort() validates recorded RIR/RPE/failure facts (invalid values
+//     and contradictory pairs are neutral, unrated is never zero RIR);
+//   • set facts decide reps, duration or distance and the loading model;
 //   • metric weight-unit owners convert canonical kg ↔ display units;
-//   • set shape/load mode facts decide whether the prescription is reps,
-//     duration or distance, and weighted, bodyweight, assisted or banded;
-//   • TI1 remains the strict evidence gate for authored weighted barbell work.
+//   • TI1 remains the strict evidence gate for authored barbell work, and
+//     specialised J&T/Shed models keep their own progression routes.
 //
-// This module adds the broader, explainable policy for non-barbell work,
-// optional prescribed effort ranges, configurable strategies/goals and
-// conservative repeated-miss/recovery wording. Output is advisory only: it
-// never mutates state, completes sets or edits a plan. Missing effort ratings
-// are neutral evidence, never treated as failure.
+// This module provides the broader, explainable, read-only policy for
+// non-barbell/custom work: weighted dumbbell/cable/machine/added-resistance,
+// bodyweight, assisted (reduce assistance), banded, fixed/range reps, holds and
+// carries. Output is advisory only: it never mutates state, completes sets or
+// edits a plan. Missing, invalid or conflicting ratings are neutral evidence,
+// never failure and never zero RIR.
 // =============================================================================
-import { isWarmupSet, setModeOf } from '../set-utils.js';
-import { effortForSet, isFailedSet } from './effort.js';
+import { isCompletedSet, isWarmupSet, setModeOf } from '../set-utils.js';
+import { isFailedSet } from './effort.js';
 import { fromCanonicalWeight, toCanonicalWeight } from '../metrics/weight-unit.js';
+import { canonicalExerciseId } from '../exercises/catalog.js';
+import { daysBetween, localDayKey } from '../dates.js';
+import { validCalculationSnapshot } from './set-conventions.js';
 
 export const ADAPTIVE_STRATEGIES = Object.freeze(['double', 'linear', 'rep-first', 'autoregulated']);
 export const TRAINING_GOALS = Object.freeze(['strength', 'hypertrophy', 'endurance']);
@@ -27,18 +32,53 @@ const OUTCOME = Object.freeze({
   REDUCE_LOAD: 'reduce-load',
   REVIEW_VOLUME: 'review-volume',
   CONSIDER_RECOVERY: 'consider-recovery',
+  PLANNED_DELOAD: 'planned-deload',
 });
-
+const WORK_LOAD_MODES = Object.freeze(['weighted', 'bodyweight', 'assisted', 'banded']);
+const BASIS_VALUES = Object.freeze(['total', 'each', 'per-side']);
+const CALC_CONVENTION_FIELDS = Object.freeze([
+  'loadClass', 'laterality', 'sideStructure', 'implementsMovedPerRep', 'weightEntry',
+  'repEntry', 'sideUnit', 'e1rmPolicy', 'sideLogging', 'side',
+]);
 const EFFORT_MIN_RIR = 0;
 const EFFORT_MAX_RIR = 4;
+const EFFORT_MIN_RPE = 6;
+const EFFORT_MAX_RPE = 10;
 const RECOVERY_NOTE = 'Readiness, sleep and training load are separate signals. This is coaching guidance, not a medical diagnosis.';
+const MISS_MIN_SPAN_DAYS = 14;
+const MISS_MAX_SPAN_DAYS = 56;
+const BAND_TIERS = Object.freeze({ L: 0, M: 1, H: 2 });
+const BAND_ORDER = Object.freeze(['L', 'M', 'H']);
+const BAND_LABELS = Object.freeze({ L: 'light', M: 'medium', H: 'heavy' });
+const UNCOMPARABLE = 'uncomparable';
 
 /** @param {unknown} value @returns {number|null} */
 function num(value) {
   if (value == null || Array.isArray(value) || typeof value === 'boolean') return null;
   if (typeof value === 'string' && value.trim() === '') return null;
-  const n = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(n) ? n : null;
+  if (typeof value === 'symbol' || typeof value === 'function') return null;
+  try {
+    const n = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/** @param {unknown} value */
+function round2(value) {
+  return Math.round(Number(value) * 100) / 100;
+}
+
+/** @param {any} value */
+function isRecord(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** @param {unknown} value */
+function formatNumber(value) {
+  const n = round2(value);
+  return String(Object.is(n, -0) ? 0 : n);
 }
 
 /** @param {unknown} value */
@@ -49,7 +89,8 @@ function pick(value, fallback) {
 
 /**
  * Normalize the strategy id. Unknown values keep the product's conservative
- * Double default; `autoregulated` makes prescribed/recorded effort explicit.
+ * Double default; callers that need precedence use resolveProgressionStrategy
+ * in js/programs/progression-style.js before calling the evaluator.
  * @param {unknown} value
  */
 export function normalizeAdaptiveStrategy(value) {
@@ -71,51 +112,99 @@ export function trainingGoalLabel(value) {
 }
 
 /**
- * Read an optional prescribed effort target from a plan prescription target.
- * Accepts canonical RIR fields or RPE fields; both normalize to an inclusive
- * RIR range (RIR = 10 - RPE). Invalid/conflicting ranges return null so bad
- * imported data can never manufacture a target.
+ * Read an optional prescribed effort target from a plan prescription.
+ * Canonical RIR fields or RPE-only fields are accepted; both normalize to an
+ * inclusive RIR range (RIR = 10 − RPE). Invalid, reversed or contradictory
+ * inputs return null so imported data can never manufacture a target.
+ *
  * @param {any} source
  * @returns {{ rirMin:number, rirMax:number, rpeMin:number, rpeMax:number } | null}
  */
 export function normalizeEffortTarget(source) {
-  if (!source || typeof source !== 'object') return null;
-  const make = (rirMin, rirMax) => {
-    if (rirMin == null || rirMax == null) return null;
-    if (rirMin < EFFORT_MIN_RIR || rirMin > EFFORT_MAX_RIR || rirMax < EFFORT_MIN_RIR || rirMax > EFFORT_MAX_RIR) return null;
-    if (rirMin > rirMax) return null;
-    return {
-      rirMin: Math.round(rirMin * 100) / 100,
-      rirMax: Math.round(rirMax * 100) / 100,
-      rpeMin: Math.round((10 - rirMax) * 100) / 100,
-      rpeMax: Math.round((10 - rirMin) * 100) / 100,
-    };
+  if (!isRecord(source)) return null;
+  /** @param {any} value */
+  const blank = (value) => value == null || (typeof value === 'string' && value.trim() === '');
+  /** @param {string} key */
+  const own = (key) => Object.prototype.hasOwnProperty.call(source, key);
+  /** @param {string} key @returns {any} */
+  const raw = (key) => source[key];
+
+  /** @param {string} minKey @param {string} maxKey */
+  const readPair = (minKey, maxKey) => {
+    const minPresent = own(minKey) && !blank(raw(minKey));
+    const maxPresent = own(maxKey) && !blank(raw(maxKey));
+    if (!minPresent && !maxPresent) return null;
+    const minValue = num(raw(minPresent ? minKey : maxKey));
+    const maxValue = num(raw(maxPresent ? maxKey : minKey));
+    if (minValue == null || maxValue == null) return { invalid: true };
+    return { min: minValue, max: maxValue };
   };
-  if (Object.prototype.hasOwnProperty.call(source, 'rirMin') || Object.prototype.hasOwnProperty.call(source, 'rirMax')) {
-    return make(num(source.rirMin), num(source.rirMax));
+  /** @param {any} pair @param {number} minBound @param {number} maxBound */
+  const validPair = (pair, minBound, maxBound) => (
+    pair && pair.invalid !== true && typeof pair.min === 'number' && typeof pair.max === 'number'
+    && pair.min >= minBound && pair.min <= maxBound
+    && pair.max >= minBound && pair.max <= maxBound && pair.min <= pair.max
+  );
+
+  const hasCanonicalRir = own('rirMin') || own('rirMax');
+  const hasTargetRir = own('targetRirMin') || own('targetRirMax');
+  const hasTargetRpe = own('targetRpeMin') || own('targetRpeMax');
+  if (!hasCanonicalRir && !hasTargetRir && !hasTargetRpe) return null;
+
+  let rirPair = null;
+  if (hasCanonicalRir) {
+    const canonical = readPair('rirMin', 'rirMax');
+    if (canonical && 'invalid' in canonical) return null;
+    if (canonical) {
+      if (!validPair(canonical, EFFORT_MIN_RIR, EFFORT_MAX_RIR)) return null;
+      rirPair = canonical;
+    }
   }
-  const hasRir = Object.prototype.hasOwnProperty.call(source, 'targetRirMin')
-    || Object.prototype.hasOwnProperty.call(source, 'targetRirMax');
-  if (hasRir) {
-    const rawMin = source.targetRirMin;
-    const rawMax = source.targetRirMax;
-    if ((rawMin == null || rawMin === '') && (rawMax == null || rawMax === '')) return null;
-    if (rawMin == null || rawMin === '') return make(num(rawMax), num(rawMax));
-    if (rawMax == null || rawMax === '') return make(num(rawMin), num(rawMin));
-    return make(num(rawMin), num(rawMax));
+  if (hasTargetRir) {
+    const target = readPair('targetRirMin', 'targetRirMax');
+    if (target && 'invalid' in target) return null;
+    if (target) {
+      if (!validPair(target, EFFORT_MIN_RIR, EFFORT_MAX_RIR)) return null;
+      if (rirPair && (Math.abs(rirPair.min - target.min) > 0.01 || Math.abs(rirPair.max - target.max) > 0.01)) return null;
+      rirPair = target;
+    }
   }
-  const hasRpe = Object.prototype.hasOwnProperty.call(source, 'targetRpeMin')
-    || Object.prototype.hasOwnProperty.call(source, 'targetRpeMax');
-  if (hasRpe) {
-    const rawMin = source.targetRpeMin;
-    const rawMax = source.targetRpeMax;
-    if ((rawMin == null || rawMin === '') && (rawMax == null || rawMax === '')) return null;
-    const rpeMin = num(rawMin == null || rawMin === '' ? rawMax : rawMin);
-    const rpeMax = num(rawMax == null || rawMax === '' ? rawMin : rawMax);
-    if (rpeMin == null || rpeMax == null || rpeMin < 6 || rpeMin > 10 || rpeMax < 6 || rpeMax > 10 || rpeMin > rpeMax) return null;
-    return make(10 - rpeMax, 10 - rpeMin);
+
+  let rpePair = null;
+  if (hasTargetRpe) {
+    const target = readPair('targetRpeMin', 'targetRpeMax');
+    if (target && 'invalid' in target) return null;
+    if (target) {
+      if (!validPair(target, EFFORT_MIN_RPE, EFFORT_MAX_RPE)) return null;
+      rpePair = target;
+    }
   }
-  return null;
+
+  let rirMin;
+  let rirMax;
+  if (rirPair) {
+    rirMin = rirPair.min;
+    rirMax = rirPair.max;
+    if (rpePair) {
+      const fromRpeMin = 10 - rpePair.max;
+      const fromRpeMax = 10 - rpePair.min;
+      if (Math.abs(rirMin - fromRpeMin) > 0.01 || Math.abs(rirMax - fromRpeMax) > 0.01) return null;
+    }
+  } else if (rpePair) {
+    rirMin = 10 - rpePair.max;
+    rirMax = 10 - rpePair.min;
+  } else {
+    return null;
+  }
+  rirMin = round2(rirMin);
+  rirMax = round2(rirMax);
+  if (rirMin < EFFORT_MIN_RIR || rirMax > EFFORT_MAX_RIR || rirMin > rirMax) return null;
+  return {
+    rirMin,
+    rirMax,
+    rpeMin: round2(10 - rirMax),
+    rpeMax: round2(10 - rirMin),
+  };
 }
 
 /**
@@ -125,7 +214,7 @@ export function normalizeEffortTarget(source) {
 export function formatEffortTarget(source) {
   const target = normalizeEffortTarget(source);
   if (!target) return '';
-  const fmt = (value) => String(Math.round(value * 100) / 100).replace(/\.0+$/, '');
+  const fmt = (value) => String(round2(value));
   const rir = target.rirMin === target.rirMax
     ? `${fmt(target.rirMin)} RIR`
     : `${fmt(target.rirMin)}–${fmt(target.rirMax)} RIR`;
@@ -159,6 +248,7 @@ export function parseRepTargetRange(value) {
   return low > 0 && high > low ? { low, high } : null;
 }
 
+/** @param {any} target */
 function parseDurationTarget(target) {
   const direct = num(target?.sec);
   if (direct != null && direct > 0) return direct;
@@ -174,6 +264,7 @@ function parseDurationTarget(target) {
   return parts[0];
 }
 
+/** @param {any} target */
 function parseDistanceTarget(target) {
   const direct = num(target?.dist);
   if (direct != null && direct > 0) return direct;
@@ -189,10 +280,12 @@ function parseDistanceTarget(target) {
  */
 export function resolveTargetShape(target = {}, sets = []) {
   const mode = String(target?.mode || '').toLowerCase();
-  if (mode === 'time' || mode === 'distance') return mode;
+  if (mode === 'time' || mode === 'distance' || mode === 'reps') return mode;
   if (num(target?.sec) > 0) return 'time';
   if (num(target?.dist) > 0) return 'distance';
-  const shapes = new Set((Array.isArray(sets) ? sets : []).filter((set) => !isWarmupSet(set)).map((set) => setModeOf(set)));
+  const shapes = new Set((Array.isArray(sets) ? sets : [])
+    .filter((set) => set && typeof set === 'object' && !isWarmupSet(set))
+    .map((set) => setModeOf(set)));
   if (shapes.size === 1) {
     const only = [...shapes][0];
     if (only === 'time' || only === 'distance') return only;
@@ -202,60 +295,142 @@ export function resolveTargetShape(target = {}, sets = []) {
 
 /**
  * Resolve a row's load mode with explicit set facts first. Callers may pass
- * engine-resolved `loadMode` so athlete preferences and metadata remain the
- * source; this fallback only reads flags already stored on the row.
+ * engine-resolved per-set modes; this fallback only reads flags already stored.
  */
 export function resolveAdaptiveLoadMode(sets = [], fallback = null) {
-  if (fallback) return String(fallback);
   for (const set of Array.isArray(sets) ? sets : []) {
     if (!set || typeof set !== 'object') continue;
-    const mode = set?.calc?.loadMode || set?.loadMode;
-    if (mode) return String(mode);
-    if (set.bw === true || set.bw === 'true') return 'bodyweight';
-    if (set.assistKg != null && set.assistKg !== '') return 'assisted';
-    if (set.band) return 'banded';
+    const resolved = detectSetLoadMode(set, fallback);
+    if (resolved.mode) return resolved.mode;
   }
-  return 'weighted';
+  return String(fallback || 'weighted');
+}
+
+/** @param {any} set @param {unknown} fallback @returns {{ mode?:string, error?:boolean }} */
+function detectSetLoadMode(set, fallback) {
+  const calcMode = set?.calcVersion === 2 && isRecord(set?.calc)
+    && WORK_LOAD_MODES.includes(String(set.calc.loadMode))
+    ? String(set.calc.loadMode) : null;
+  const rawExplicit = set?.loadMode;
+  let explicit = null;
+  if (rawExplicit != null && rawExplicit !== '') {
+    if (!WORK_LOAD_MODES.includes(String(rawExplicit))) return { error: true };
+    explicit = String(rawExplicit);
+  }
+  if (set?.calcVersion === 2 && isRecord(set?.calc) && !calcMode) return { error: true };
+  if (calcMode && explicit && calcMode !== explicit) return { error: true };
+  if (calcMode || explicit) return { mode: calcMode || explicit };
+  if (set?.bw === true || set?.bw === 'true') return { mode: 'bodyweight' };
+  if (set?.assistKg != null && set.assistKg !== '') {
+    return { mode: fallback === 'assisted' || fallback === 'banded' ? String(fallback) : 'assisted' };
+  }
+  if (set?.band) {
+    if (fallback && WORK_LOAD_MODES.includes(String(fallback))) return { mode: String(fallback) };
+    return { mode: 'banded' };
+  }
+  if (fallback != null && fallback !== '') {
+    return WORK_LOAD_MODES.includes(String(fallback)) ? { mode: String(fallback) } : { error: true };
+  }
+  return { mode: 'weighted' };
+}
+
+/**
+ * Strict read of one recorded set's effort. The UI scale is RIR 0–4 (4 means
+ * 4+) / RPE 6–10. Invalid values, contradictory RIR/RPE pairs and a failure
+ * flag that contradicts an explicit RIR above 1 are neutral: they contribute
+ * neither a rating nor a failure. An unrated failure is a real failure flag but
+ * never becomes a rated zero-RIR reading.
+ *
+ * @param {any} set
+ * @returns {{ rated:boolean, rir:number|null, rpe:number|null, failure:boolean, invalid:boolean, conflict:boolean }}
+ */
+export function readSetEffort(set) {
+  const source = isRecord(set) ? set : {};
+  const failedFlag = isFailedSet(source);
+  /** @param {string} key */
+  const hasValue = (key) => Object.prototype.hasOwnProperty.call(source, key)
+    && source[key] != null
+    && !(typeof source[key] === 'string' && source[key].trim() === '');
+  const hasRir = hasValue('rir');
+  const hasRpe = hasValue('rpe');
+  let invalid = false;
+  let rirDirect = null;
+  let rpeDirect = null;
+  if (hasRir) {
+    const n = num(source.rir);
+    if (n == null || n < 0 || n > 4) invalid = true;
+    else rirDirect = n;
+  }
+  if (hasRpe) {
+    const n = num(source.rpe);
+    if (n == null || n < 6 || n > 10) invalid = true;
+    else rpeDirect = n;
+  }
+  if (invalid) {
+    return { rated: false, rir: null, rpe: null, failure: failedFlag, invalid: true, conflict: false };
+  }
+  if (rirDirect != null && rpeDirect != null) {
+    const expectedRpe = round2(10 - rirDirect);
+    if (Math.abs(rpeDirect - expectedRpe) > 0.5) {
+      return { rated: false, rir: null, rpe: null, failure: false, invalid: false, conflict: true };
+    }
+  }
+  if (rirDirect == null && rpeDirect == null) {
+    return { rated: false, rir: null, rpe: null, failure: failedFlag, invalid: false, conflict: false };
+  }
+  const rir = round2(rirDirect != null ? rirDirect : 10 - /** @type {number} */ (rpeDirect));
+  const rpe = round2(10 - rir);
+  if (failedFlag && rir > 1) {
+    return { rated: false, rir: null, rpe: null, failure: false, invalid: false, conflict: true };
+  }
+  return { rated: true, rir, rpe, failure: failedFlag, invalid: false, conflict: false };
 }
 
 /**
  * Read recorded effort against an optional prescribed range.
- * Missing ratings are neutral. Conflicting failure/RIR values are ignored
- * rather than used to penalize an athlete.
+ * Missing, invalid and contradictory ratings are neutral. Status harder/mixed
+ * requires either a valid failure flag or enough valid ratings to cover at
+ * least half of the working sets.
+ *
+ * @param {any[]} sets
+ * @param {any} [targetEffort]
  */
 export function evaluateEffortTarget(sets = [], targetEffort = null) {
-  const working = (Array.isArray(sets) ? sets : []).filter((set) => !isWarmupSet(set));
+  const working = (Array.isArray(sets) ? sets : []).filter((set) => set && typeof set === 'object' && !isWarmupSet(set));
   const ratings = [];
   let failures = 0;
+  let invalidCount = 0;
+  let conflictCount = 0;
   for (const set of working) {
-    const effort = effortForSet(set);
-    const failed = isFailedSet(set);
-    if (effort.rated && failed && Number(effort.rir) > 1) {
-      // A bare failure flag contradicting a clear reserve reading is not
-      // allowed to override that recorded rating.
-    } else if (failed) {
-      failures += 1;
-    }
-    if (effort.rated && Number.isFinite(Number(effort.rir))) ratings.push(Number(effort.rir));
+    const reading = readSetEffort(set);
+    if (reading.invalid) invalidCount += 1;
+    if (reading.conflict) conflictCount += 1;
+    if (reading.failure) failures += 1;
+    if (reading.rated && reading.rir != null) ratings.push(reading.rir);
   }
   const ratedCount = ratings.length;
   const lowRir = ratings.filter((rir) => rir <= 1).length;
-  const avgRir = ratedCount ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratedCount) * 100) / 100 : null;
+  const avgRir = ratedCount ? round2(ratings.reduce((a, b) => a + b, 0) / ratedCount) : null;
   const minRir = ratedCount ? Math.min(...ratings) : null;
   const maxRir = ratedCount ? Math.max(...ratings) : null;
   const target = normalizeEffortTarget(targetEffort);
+  const ratedHalf = ratedCount >= Math.ceil(Math.max(1, working.length) / 2);
   let status = 'unrated';
   if (failures > 0) status = 'harder';
   else if (ratedCount > 0) {
     if (target) {
-      const harder = minRir < target.rirMin - 0.25;
-      const easier = maxRir > target.rirMax + 0.25;
-      status = harder && easier ? 'mixed' : harder ? 'harder' : easier ? 'easier' : 'in-range';
+      if (!ratedHalf) {
+        status = 'neutral';
+      } else {
+        const harder = ratings.some((rir) => rir < target.rirMin - 0.25);
+        const easier = ratings.some((rir) => rir > target.rirMax + 0.25);
+        status = harder && easier ? 'mixed' : harder ? 'harder' : easier ? 'easier' : 'in-range';
+      }
     } else {
-      const ratedEnough = ratedCount >= 2 && ratedCount >= Math.ceil(working.length / 2);
+      const ratedEnough = ratedCount >= 2 && ratedHalf;
       const hardEnough = lowRir >= 2 && lowRir >= Math.ceil(ratedCount / 2);
       if (ratedEnough && hardEnough) status = 'harder';
-      else if (ratedEnough && ratedCount >= 2 && avgRir >= 3) status = 'easier';
+      else if (ratedEnough && avgRir != null && avgRir >= 3) status = 'easier';
       else status = 'neutral';
     }
   }
@@ -267,58 +442,360 @@ export function evaluateEffortTarget(sets = [], targetEffort = null) {
     minRir,
     maxRir,
     failures,
+    invalidCount,
+    conflictCount,
     target,
     status,
-    ratedHalf: ratedCount >= Math.ceil(Math.max(1, working.length) / 2),
+    ratedHalf,
   };
-}
-
-function displayRound(weightKg, unit, stepKg) {
-  const step = Math.max(0.25, Number(stepKg) || 2.5);
-  const unitStep = Math.max(0.25, Math.round((Number(fromCanonicalWeight(step, unit)) || 0) * 100) / 100);
-  const inUnit = Number(fromCanonicalWeight(weightKg, unit)) || 0;
-  const rounded = Math.round(inUnit / unitStep) * unitStep;
-  return Math.round(rounded * 100) / 100;
-}
-
-function snapCandidate(candidateDisplay, ladder) {
-  if (!Array.isArray(ladder) || !ladder.length) return candidateDisplay;
-  const values = ladder.map(Number).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
-  if (!values.length) return candidateDisplay;
-  const exact = values.find((value) => Math.abs(value - candidateDisplay) < 1e-9);
-  if (exact != null) return exact;
-  const above = values.find((value) => value > candidateDisplay);
-  if (above != null) return above;
-  return values[values.length - 1];
-}
-
-function effectiveTargetEffort(target) {
-  return normalizeEffortTarget({
-    targetRirMin: target?.targetRirMin,
-    targetRirMax: target?.targetRirMax,
-    ...(target?.targetRpeMin != null || target?.targetRpeMax != null
-      ? { targetRpeMin: target?.targetRpeMin, targetRpeMax: target?.targetRpeMax }
-      : {}),
-  });
 }
 
 function effortSummary(effort, targetEffort) {
   if (effort.status === 'unrated') return 'Effort was not rated, so this uses completed work only.';
+  if (effort.failures > 0) return 'A set was marked as failure.';
   const target = targetEffort ? formatEffortTarget({
     targetRirMin: targetEffort.rirMin, targetRirMax: targetEffort.rirMax,
   }) : '';
-  if (effort.failures > 0) return 'A set was marked as failure.';
-  if (target && effort.status === 'harder') return `Prescribed ${target}, but recorded effort was harder (${effort.avgRir} RIR average).`;
-  if (target && effort.status === 'easier') return `Prescribed ${target}, and recorded effort was easier (${effort.avgRir} RIR average).`;
+  if (target && effort.status === 'harder') {
+    return `Prescribed ${target}, but recorded effort was harder (${effort.avgRir} RIR average).`;
+  }
+  if (target && effort.status === 'easier') {
+    return `Prescribed ${target}, and recorded effort was easier (${effort.avgRir} RIR average).`;
+  }
   if (target && effort.status === 'in-range') return `Recorded effort stayed within the prescribed ${target}.`;
   if (target && effort.status === 'mixed') return `Recorded effort crossed the prescribed ${target}.`;
   if (effort.status === 'harder') return `${effort.lowRir} rated sets were at 1 RIR or fewer.`;
   if (effort.status === 'easier') return `Recorded effort averaged ${effort.avgRir} RIR.`;
+  if (effort.ratedCount > 0 && !effort.ratedHalf) return 'Not enough sets were rated to apply the prescribed range, so this uses completed work only.';
   return 'Recorded effort was moderate.';
 }
 
-function makeDecision(base, patch) {
-  return { ...base, ...patch };
+/** @param {any} ladder @returns {number[]} */
+function normalizeLadder(ladder) {
+  if (!Array.isArray(ladder)) return [];
+  return [...new Set(ladder.map(Number).filter((n) => Number.isFinite(n) && n > 0))]
+    .sort((a, b) => a - b);
+}
+
+/**
+ * Next equipment-feasible load above the current display weight.
+ * With an owned ladder, only the next rung within the configured step is
+ * accepted; if the rack's next rung is disproportionately larger, null means
+ * "no appropriate step" (hold) rather than recommending a huge jump.
+ * @param {number} currentDisplay
+ * @param {number} stepDisplay
+ * @param {unknown} ladder
+ * @returns {number|null}
+ */
+export function nextEquipmentStep(currentDisplay, stepDisplay, ladder) {
+  const current = round2(currentDisplay);
+  const step = round2(stepDisplay);
+  if (!(current > 0) || !(step > 0)) return null;
+  const rungs = normalizeLadder(ladder);
+  if (rungs.length) {
+    const next = rungs.find((value) => value > current + 1e-6);
+    if (next == null) return null;
+    if (next > current + step + 1e-6) return null;
+    return next;
+  }
+  const candidate = round2(current + step);
+  return candidate > current ? candidate : null;
+}
+
+/**
+ * Nearest available lighter load. With an owned ladder the recommendation must
+ * be an owned rung; otherwise one configured step down is used.
+ * @param {number} currentDisplay
+ * @param {number} stepDisplay
+ * @param {unknown} ladder
+ * @returns {number|null}
+ */
+export function previousEquipmentStep(currentDisplay, stepDisplay, ladder) {
+  const current = round2(currentDisplay);
+  if (!(current > 0)) return null;
+  const rungs = normalizeLadder(ladder);
+  if (rungs.length) {
+    for (let i = rungs.length - 1; i >= 0; i -= 1) {
+      if (rungs[i] < current - 1e-6) return rungs[i];
+    }
+    return null;
+  }
+  const step = round2(stepDisplay);
+  if (!(step > 0)) return null;
+  const candidate = round2(current - step);
+  return candidate > 0 && candidate < current ? candidate : null;
+}
+
+/** @param {any} value @returns {number|null} */
+function parsePositiveWeight(value) {
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : null;
+  if (typeof value !== 'string') return null;
+  const raw = value.trim();
+  if (!/^\d+(?:\.\d+)?$/.test(raw)) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** @param {unknown} a @param {unknown} b */
+function sameExerciseIdentity(a, b) {
+  if (!a || !b) return true;
+  const left = String(a).trim();
+  const right = String(b).trim();
+  if (!left || !right) return true;
+  const idA = canonicalExerciseId(left);
+  const idB = canonicalExerciseId(right);
+  if (idA && idB) return idA === idB;
+  return left.toLowerCase() === right.toLowerCase();
+}
+
+/** @param {any} set */
+function readBandField(set) {
+  if (!set || set.band == null || set.band === '') return { band: null };
+  if (typeof set.band !== 'string') return { error: true };
+  const band = set.band.trim();
+  return { band: band || null };
+}
+
+/** @param {any} set @param {'reps'|'time'|'distance'} shape */
+function metricValue(set, shape) {
+  if (shape === 'time') {
+    const sec = num(set?.sec);
+    return sec != null && sec > 0 ? sec : null;
+  }
+  if (shape === 'distance') {
+    const dist = num(set?.dist);
+    return dist != null && dist > 0 ? dist : null;
+  }
+  const reps = num(set?.r);
+  return reps != null && Number.isInteger(reps) && reps > 0 ? reps : null;
+}
+
+/**
+ * Validate one completed working set individually. Returns a structured error
+ * kind ('incomplete' or 'uncomparable') instead of silently dropping bad rows.
+ */
+function validateWorkingSet(set, index, { shape, mode, targetHigh }) {
+  if (!isRecord(set)) return { ok: false, kind: 'uncomparable', reason: 'A working set row is malformed, so no automatic change is suggested.' };
+  if (!isCompletedSet(set)) {
+    return { ok: false, kind: 'incomplete', reason: 'A prescribed working set is not complete, so no automatic change is suggested until the workout is finished.' };
+  }
+  if (set.role) return { ok: false, kind: 'uncomparable', reason: 'Role-specific sets are not compared as a uniform working set.' };
+  if (setModeOf(set) !== shape) {
+    return { ok: false, kind: 'uncomparable', reason: 'Working sets mix rep, timed and distance shapes, so no automatic change is suggested.' };
+  }
+  const calc = set.calcVersion === 2 && isRecord(set.calc) ? set.calc : null;
+  if (set.calcVersion === 2 && isRecord(set.calc) && !validCalculationSnapshot(set.calc)) {
+    return { ok: false, kind: 'uncomparable', reason: 'A frozen set loading convention is malformed, so no automatic change is suggested.' };
+  }
+  if (calc?.loadMode && String(calc.loadMode) !== mode) {
+    return { ok: false, kind: 'uncomparable', reason: 'A frozen set loading convention does not match its loading mode.' };
+  }
+  let basis = 'total';
+  if (set.basis != null && set.basis !== '') {
+    if (!BASIS_VALUES.includes(String(set.basis))) {
+      return { ok: false, kind: 'uncomparable', reason: 'A working set has an invalid load basis.' };
+    }
+    basis = String(set.basis);
+  }
+  let tr = null;
+  if (shape === 'reps' && set.tr != null && set.tr !== '') {
+    const n = num(set.tr);
+    if (n == null || !Number.isInteger(n) || n <= 0) {
+      return { ok: false, kind: 'uncomparable', reason: 'A stored rep target is invalid, so no automatic change is suggested.' };
+    }
+    if (targetHigh != null && n !== targetHigh) {
+      return { ok: false, kind: 'uncomparable', reason: 'Stored rep targets do not match the current prescription, so no automatic change is suggested.' };
+    }
+    tr = n;
+  }
+  const independent = calc?.sideLogging === 'independent' || !!(set.sides && (set.sides.left || set.sides.right));
+  let value = null;
+  let weight = null;
+  let assistKg = null;
+  let band = null;
+  let bandWeight = null;
+
+  if (independent) {
+    const left = set.sides?.left;
+    const right = set.sides?.right;
+    if (!isRecord(left) || !isRecord(right) || !isCompletedSet(left) || !isCompletedSet(right)) {
+      return { ok: false, kind: 'incomplete', reason: 'Independent left and right sides are not both complete, so no automatic change is suggested.' };
+    }
+    const leftValue = metricValue(left, shape);
+    const rightValue = metricValue(right, shape);
+    if (leftValue == null || rightValue == null) {
+      return { ok: false, kind: 'incomplete', reason: 'A completed side has no usable value, so no automatic change is suggested.' };
+    }
+    if (Math.abs(leftValue - rightValue) > 1e-9) {
+      return { ok: false, kind: 'uncomparable', reason: 'Left and right sides logged different values, so no single progression target is suggested.' };
+    }
+    value = leftValue;
+    if (mode === 'weighted') {
+      const leftWeight = parsePositiveWeight(left.w);
+      const rightWeight = parsePositiveWeight(right.w);
+      if (leftWeight == null || rightWeight == null) {
+        return { ok: false, kind: 'uncomparable', reason: 'A weighted working set has no valid load, so no automatic change is suggested.' };
+      }
+      if (Math.abs(leftWeight - rightWeight) > 1e-9) {
+        return { ok: false, kind: 'uncomparable', reason: 'Left and right sides used different loads, so no single next load is suggested.' };
+      }
+      weight = leftWeight;
+    }
+  } else {
+    value = metricValue(set, shape);
+    if (value == null) {
+      return { ok: false, kind: 'incomplete', reason: shape === 'reps'
+        ? 'A completed working set has no usable repetition count, so no automatic change is suggested.'
+        : shape === 'time'
+          ? 'A completed timed set has no usable duration, so no automatic change is suggested.'
+          : 'A completed distance set has no usable distance, so no automatic change is suggested.' };
+    }
+  }
+
+  if (mode === 'weighted' && weight == null) {
+    weight = parsePositiveWeight(set.w);
+    if (weight == null) {
+      return { ok: false, kind: 'uncomparable', reason: 'A weighted working set has no valid load, so no automatic change is suggested.' };
+    }
+  } else if (mode === 'assisted') {
+    if (set.assistKg != null && set.assistKg !== '') {
+      const assist = num(set.assistKg);
+      if (assist == null || assist < 0 || assist > 10000) {
+        return { ok: false, kind: 'uncomparable', reason: 'An assisted working set has an invalid assistance amount.' };
+      }
+      assistKg = round2(assist);
+    }
+    const bandRead = readBandField(set);
+    if (bandRead.error) return { ok: false, kind: 'uncomparable', reason: 'An assisted working set has an invalid band tier.' };
+    band = bandRead.band;
+  } else if (mode === 'banded') {
+    const bandRead = readBandField(set);
+    if (bandRead.error) return { ok: false, kind: 'uncomparable', reason: 'A banded working set has an invalid band tier.' };
+    band = bandRead.band;
+    if (set.w != null && set.w !== '') {
+      const w = num(set.w);
+      if (w == null || w < 0) {
+        return { ok: false, kind: 'uncomparable', reason: 'A banded working set has an invalid band load.' };
+      }
+      bandWeight = round2(w);
+    }
+  }
+
+  let loadSignature;
+  if (mode === 'weighted') loadSignature = `weighted:${round2(weight)}`;
+  else if (mode === 'assisted') loadSignature = `assisted:${assistKg == null ? '' : round2(assistKg)}:${band || ''}`;
+  else if (mode === 'banded') loadSignature = `banded:${band || ''}:${bandWeight == null ? '' : round2(bandWeight)}`;
+  else loadSignature = 'bodyweight';
+
+  const calcBits = calc ? CALC_CONVENTION_FIELDS.map((field) => `${field}:${calc[field] ?? ''}`).join('|') : '';
+  const convention = `basis:${basis}|${calcBits ? `calc:${calcBits}` : 'legacy'}`;
+  const repUnit = calc?.repEntry === 'per-side'
+    ? ` per ${calc.sideUnit || 'side'}`
+    : (basis === 'per-side' ? ' per side' : '');
+  return {
+    ok: true, index, value, weight, assistKg, band, bandWeight,
+    loadSignature, convention, basis, tr, repUnit,
+  };
+}
+
+/** @param {any} a @param {any} b */
+function effortTargetsEqual(a, b) {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return Math.abs(a.rirMin - b.rirMin) <= 0.01 && Math.abs(a.rirMax - b.rirMax) <= 0.01;
+}
+
+/**
+ * Whether a stored prescription target matches the current destination.
+ * Missing metadata is neutral; present sets/shape/range/effort target must
+ * agree so periods with different prescriptions are not compared as one
+ * historical series.
+ * @param {any} occTarget
+ * @param {any} context
+ * @param {any[]} sets
+ */
+function prescriptionMatches(occTarget, context, sets) {
+  if (!occTarget || !isRecord(occTarget)) return true;
+  const occShape = resolveTargetShape(occTarget, sets);
+  if (occShape !== context.shape) return false;
+  if (context.shape === 'reps') {
+    const range = parseRepTargetRange(occTarget.reps);
+    if (!range || range.low !== context.targetLow || range.high !== context.targetHigh) return false;
+  } else if (context.shape === 'time') {
+    if (parseDurationTarget(occTarget) !== context.targetHigh) return false;
+  } else if (parseDistanceTarget(occTarget) !== context.targetHigh) {
+    return false;
+  }
+  if (occTarget.sets != null) {
+    const occSets = num(occTarget.sets);
+    if (occSets == null || !Number.isInteger(occSets) || occSets !== context.targetSets) return false;
+  }
+  if (!effortTargetsEqual(normalizeEffortTarget(occTarget), context.targetEffort)) return false;
+  return true;
+}
+
+/** @param {any} occurrence @param {any} context */
+function validatePreviousOccurrence(occurrence, context) {
+  if (!isRecord(occurrence)) return { comparable: false };
+  if (Object.prototype.hasOwnProperty.call(occurrence, 'status') && occurrence.status !== 'finished') return { comparable: false };
+  if (Object.prototype.hasOwnProperty.call(occurrence, 'sessionStatus') && occurrence.sessionStatus !== 'finished') return { comparable: false };
+  if (Object.prototype.hasOwnProperty.call(occurrence, 'finished') && occurrence.finished !== true) return { comparable: false };
+  if (occurrence.origin) return { comparable: false };
+  if (occurrence.plannedSets != null) {
+    const planned = num(occurrence.plannedSets);
+    if (planned == null || !Number.isInteger(planned) || planned !== context.targetSets) return { comparable: false };
+  }
+  if (Array.isArray(occurrence.storedExerciseNames)) {
+    if (occurrence.storedExerciseNames.length !== 1) return { comparable: false };
+    if (context.exerciseName && !sameExerciseIdentity(occurrence.storedExerciseNames[0], context.exerciseName)) return { comparable: false };
+  }
+  if (occurrence.exerciseName && context.exerciseName
+    && !sameExerciseIdentity(occurrence.exerciseName, context.exerciseName)) return { comparable: false };
+
+  const rawSets = Array.isArray(occurrence.sets)
+    ? occurrence.sets
+    : (Array.isArray(occurrence.workingSets) ? occurrence.workingSets : null);
+  if (!rawSets) return { comparable: false };
+  const entries = [];
+  rawSets.forEach((set, index) => {
+    if (set && typeof set === 'object' && isWarmupSet(set)) return;
+    entries.push({ set, index });
+  });
+  if (!entries.length || entries.length !== context.targetSets) return { comparable: false };
+
+  if (!prescriptionMatches(occurrence.target, context, entries.map((entry) => entry.set))) return { comparable: false };
+
+  const validated = [];
+  for (const { set, index } of entries) {
+    const declaredMode = Array.isArray(occurrence.loadModes) && occurrence.loadModes[index] != null
+      ? occurrence.loadModes[index]
+      : context.loadMode;
+    if (!WORK_LOAD_MODES.includes(String(declaredMode))) return { comparable: false };
+    if (String(declaredMode) !== context.loadMode) return { comparable: false };
+    const explicit = detectSetLoadMode(set, declaredMode);
+    if (explicit.error || explicit.mode !== context.loadMode) return { comparable: false };
+    const checked = validateWorkingSet(set, index, {
+      shape: context.shape,
+      mode: context.loadMode,
+      targetHigh: context.targetHigh,
+    });
+    if (!checked.ok) return { comparable: false };
+    if (checked.loadSignature !== context.loadSignature) return { comparable: false };
+    if (checked.convention !== context.convention) return { comparable: false };
+    validated.push(checked);
+  }
+  const trValues = validated.map((entry) => entry.tr);
+  const hasTr = trValues.some((entry) => entry != null);
+  if (hasTr && trValues.some((entry) => entry == null)) return { comparable: false };
+  const values = validated.map((entry) => entry.value);
+  return {
+    comparable: true,
+    date: localDayKey(occurrence.date) || String(occurrence.date || ''),
+    values,
+    minimum: Math.min(...values),
+    maximum: Math.max(...values),
+    hit: values.every((value) => value >= context.targetHigh),
+  };
 }
 
 /**
@@ -328,7 +805,8 @@ function makeDecision(base, patch) {
  *   exerciseName?: string,
  *   target?: any,
  *   sets?: any[],
- *   previous?: Array<{ date?: string, sets?: any[] }>,
+ *   loadModes?: Array<string|null>,
+ *   previous?: any[],
  *   strategy?: string,
  *   goal?: string,
  *   unit?: 'kg'|'lbs'|string,
@@ -336,28 +814,40 @@ function makeDecision(base, patch) {
  *   loadMode?: string,
  *   shape?: string,
  *   ladder?: number[],
+ *   bandWeights?: Record<string, number>|null,
+ *   currentDate?: string,
  *   date?: string,
+ *   destinationDate?: string,
+ *   currentMeta?: any,
+ *   plannedDeload?: boolean,
  *   recoverySignal?: 'high'|'watch'|null,
  * }} input
  */
 export function evaluateAdaptiveProgression(input = {}) {
   const unit = input.unit === 'lbs' ? 'lbs' : 'kg';
-  const target = input.target && typeof input.target === 'object' ? input.target : {};
+  const target = isRecord(input.target) ? input.target : {};
   const allSets = Array.isArray(input.sets) ? input.sets : [];
-  const working = allSets.filter((set) => set && typeof set === 'object' && !isWarmupSet(set));
-  const shape = input.shape || resolveTargetShape(target, working);
-  const loadMode = resolveAdaptiveLoadMode(working, input.loadMode);
+  const rawWorking = [];
+  allSets.forEach((set, index) => {
+    if (set && typeof set === 'object' && isWarmupSet(set)) return;
+    rawWorking.push({ set, index });
+  });
+  const workingSets = rawWorking.map((entry) => entry.set);
+  const shapeInput = input.shape || resolveTargetShape(target, workingSets);
+  const shape = shapeInput === 'time' || shapeInput === 'distance' || shapeInput === 'reps' ? shapeInput : 'reps';
   const strategy = normalizeAdaptiveStrategy(input.strategy);
   const goal = normalizeTrainingGoal(input.goal);
-  const incrementKg = num(input.incrementKg) > 0 ? Number(input.incrementKg) : 2.5;
-  const targetSets = Math.max(1, Math.round(num(target.sets) || working.length || 1));
-  const targetEffort = effectiveTargetEffort(target);
+  const incrementKg = num(input.incrementKg) != null && Number(input.incrementKg) > 0
+    ? Number(input.incrementKg) : 2.5;
+  const ladderUnitStep = Math.max(0.25, round2(fromCanonicalWeight(incrementKg, unit) || (unit === 'lbs' ? 5 : 2.5)));
+  const targetEffort = normalizeEffortTarget(target);
+  const rawTargetSets = num(target.sets);
   const base = {
     ok: true,
     action: 'baseline',
     outcome: 'baseline',
     mode: shape,
-    loadMode,
+    loadMode: input.loadMode ? String(input.loadMode) : 'weighted',
     strategy,
     goal,
     weight: null,
@@ -366,6 +856,7 @@ export function evaluateAdaptiveProgression(input = {}) {
     durationSec: null,
     distanceM: null,
     assistKg: null,
+    band: null,
     displayedWeight: null,
     valueLabel: '',
     summary: '',
@@ -373,404 +864,669 @@ export function evaluateAdaptiveProgression(input = {}) {
     rationale: '',
     confidence: 'low',
     evidence: {
-      workingSets: working.length,
-      targetSets,
+      workingSets: workingSets.length,
+      targetSets: rawTargetSets == null ? workingSets.length : rawTargetSets,
       targetEffort: targetEffort ? { ...targetEffort } : null,
       effort: null,
       previousMisses: 0,
     },
   };
-  if (!working.length) {
-    return makeDecision(base, {
-      outcome: 'baseline',
-      reason: 'No comparable completed sets yet — today sets your baseline.',
+
+  const finish = (patch = {}) => {
+    const merged = { ...base, ...patch };
+    const evidence = { ...base.evidence, ...(patch.evidence || {}) };
+    merged.evidence = evidence;
+    return merged;
+  };
+  const reject = (action, reason, confidence = 'low') => {
+    const uncomparable = action === UNCOMPARABLE;
+    return finish({
+      action,
+      outcome: uncomparable ? 'maintain-load' : action,
+      reason,
+      rationale: reason,
+      summary: uncomparable ? 'Keep the plan' : '',
+      valueLabel: uncomparable ? 'Keep the plan' : '',
+      confidence,
     });
-  }
-  if (working.length < targetSets) {
-    return makeDecision(base, {
-      action: 'insufficient-evidence',
-      outcome: 'insufficient-evidence',
-      reason: `Only ${working.length} of ${targetSets} prescribed sets are complete. No change is suggested until the prescription is finished.`,
-      confidence: 'low',
-    });
-  }
-  const effort = evaluateEffortTarget(working, targetEffort);
-  const effortText = effortSummary(effort, targetEffort);
-  const evidence = {
-    ...base.evidence,
-    effort,
-    priorMisses: 0,
-    previousMisses: 0,
   };
 
-  // Target extent by shape.
+  if (input.plannedDeload === true) {
+    return finish({
+      action: 'hold',
+      outcome: OUTCOME.PLANNED_DELOAD,
+      reason: 'Planned deload week — follow the lighter prescription; no progression increase is suggested.',
+      rationale: 'Planned deload week — follow the lighter prescription; no progression increase is suggested.',
+      summary: 'Planned deload',
+      valueLabel: 'Planned deload',
+      confidence: 'moderate',
+    });
+  }
+  if (!rawWorking.length) {
+    return finish({
+      action: 'baseline',
+      outcome: 'baseline',
+      reason: 'No comparable completed sets yet — today sets your baseline.',
+      rationale: 'No comparable completed sets yet — today sets your baseline.',
+    });
+  }
+  if (target.sets != null && target.sets !== '') {
+    if (rawTargetSets == null || !Number.isInteger(rawTargetSets) || rawTargetSets < 1) {
+      return reject('insufficient-evidence', 'The prescribed set count is invalid, so no automatic change is suggested.');
+    }
+  }
+  const targetSets = rawTargetSets == null ? rawWorking.length : rawTargetSets;
+  base.evidence.targetSets = targetSets;
+
   let targetLow = 0;
   let targetHigh = 0;
   let targetValue = 0;
   if (shape === 'time') {
-    targetValue = parseDurationTarget(target);
+    targetValue = /** @type {number} */ (parseDurationTarget(target));
     if (!(targetValue > 0)) {
-      return makeDecision(base, {
-        action: 'insufficient-evidence', outcome: 'insufficient-evidence',
-        reason: 'No numeric duration target is prescribed yet — keep today as a reference.',
-      });
+      return reject('insufficient-evidence', 'No numeric duration target is prescribed yet — keep today as a reference.');
     }
     targetLow = targetHigh = targetValue;
   } else if (shape === 'distance') {
-    targetValue = parseDistanceTarget(target);
+    targetValue = /** @type {number} */ (parseDistanceTarget(target));
     if (!(targetValue > 0)) {
-      return makeDecision(base, {
-        action: 'insufficient-evidence', outcome: 'insufficient-evidence',
-        reason: 'No numeric distance target is prescribed yet — keep today as a reference.',
-      });
+      return reject('insufficient-evidence', 'No numeric distance target is prescribed yet — keep today as a reference.');
     }
     targetLow = targetHigh = targetValue;
   } else {
     const range = parseRepTargetRange(target.reps);
     if (!range) {
-      return makeDecision(base, {
-        action: 'insufficient-evidence', outcome: 'insufficient-evidence',
-        reason: 'No numeric rep target is prescribed yet — keep today as a reference.',
-      });
+      return reject('insufficient-evidence', 'No numeric rep target is prescribed yet — keep today as a reference.');
     }
     targetLow = range.low;
     targetHigh = range.high;
   }
+  targetValue = targetHigh;
 
-  // Read actual values (reps, seconds or metres). A mixed shape or mixed
-  // loading mode cannot be compared without inventing an equivalence.
-  const modes = new Set(working.map((set) => setModeOf(set)));
-  if (modes.size > 1) {
-    return makeDecision(base, {
-      action: 'uncomparable', outcome: 'maintain-load',
-      reason: 'These sets mix rep, timed and distance shapes, so no automatic change is suggested.',
-      evidence,
-    });
+  const currentMeta = isRecord(input.currentMeta) ? input.currentMeta : {};
+  const currentStatusPresent = Object.prototype.hasOwnProperty.call(currentMeta, 'status');
+  if (currentStatusPresent && currentMeta.status !== 'finished') {
+    return reject('insufficient-evidence', 'The last workout is not marked finished, so no automatic change is suggested.');
   }
-  const values = [];
-  const weights = [];
-  const assists = [];
-  for (const set of working) {
-    if (shape === 'time') {
-      const sec = num(set.sec);
-      if (sec == null || sec <= 0) {
-        return makeDecision(base, {
-          action: 'insufficient-evidence', outcome: 'insufficient-evidence',
-          reason: 'A completed timed set has no usable duration — no change is suggested.',
-          evidence,
-        });
-      }
-      values.push(sec);
-    } else if (shape === 'distance') {
-      const dist = num(set.dist);
-      if (dist == null || dist <= 0) {
-        return makeDecision(base, {
-          action: 'insufficient-evidence', outcome: 'insufficient-evidence',
-          reason: 'A completed distance set has no usable distance — no change is suggested.',
-          evidence,
-        });
-      }
-      values.push(dist);
-    } else {
-      const reps = num(set.r);
-      if (reps == null || reps <= 0 || !Number.isInteger(reps)) {
-        return makeDecision(base, {
-          action: 'insufficient-evidence', outcome: 'insufficient-evidence',
-          reason: 'A completed set has no usable repetition count — no change is suggested.',
-          evidence,
-        });
-      }
-      values.push(reps);
+  if (Object.prototype.hasOwnProperty.call(currentMeta, 'finished') && currentMeta.finished !== true) {
+    return reject('insufficient-evidence', 'The last workout is not marked finished, so no automatic change is suggested.');
+  }
+  if (currentMeta.origin) {
+    return reject('uncomparable', 'A substituted or role-specific exercise is not compared against the programme lift.');
+  }
+  if (currentMeta.plannedSets != null) {
+    const planned = num(currentMeta.plannedSets);
+    if (planned == null || !Number.isInteger(planned) || planned < 0) {
+      return reject('insufficient-evidence', 'The recorded planned set count is invalid, so no automatic change is suggested.');
     }
-    const w = num(set.w);
-    if (w != null && w > 0) weights.push(w);
-    const assist = num(set.assistKg);
-    if (assist != null && assist > 0) assists.push(assist);
+    if (planned !== targetSets) {
+      return reject('insufficient-evidence', `The saved workout planned ${planned} working ${planned === 1 ? 'set' : 'sets'} against a ${targetSets}-set prescription, so no automatic change is suggested.`);
+    }
   }
-  const uniqueWeights = [...new Set(weights)];
-  if (uniqueWeights.length > 1 && loadMode === 'weighted') {
-    return makeDecision(base, {
-      action: 'uncomparable', outcome: 'maintain-load',
-      reason: 'Working sets used different loads, so no single next load is recommended from them.',
-      evidence,
-    });
+  if (Array.isArray(currentMeta.storedExerciseNames)) {
+    if (currentMeta.storedExerciseNames.length !== 1) {
+      return reject('uncomparable', 'More than one stored exercise identity matches this day, so no automatic change is suggested.');
+    }
+    if (input.exerciseName && !sameExerciseIdentity(currentMeta.storedExerciseNames[0], input.exerciseName)) {
+      return reject('uncomparable', 'The stored exercise identity does not match this programme exercise.');
+    }
   }
+  if (currentMeta.exerciseName && input.exerciseName && !sameExerciseIdentity(currentMeta.exerciseName, input.exerciseName)) {
+    return reject('uncomparable', 'The stored exercise identity does not match this programme exercise.');
+  }
+  if (!prescriptionMatches(currentMeta.target, {
+    shape, targetLow, targetHigh, targetSets, targetEffort,
+  }, workingSets)) {
+    return reject('uncomparable', 'The last workout used a different prescription than the current programme target, so no automatic change is suggested.');
+  }
+
+  for (const { set } of rawWorking) {
+    if (!isRecord(set) || !isCompletedSet(set)) {
+      return reject('insufficient-evidence', 'A prescribed working set is not complete, so no automatic change is suggested until the workout is finished.');
+    }
+  }
+  if (rawWorking.length < targetSets) {
+    return reject('insufficient-evidence', `Only ${rawWorking.length} of ${targetSets} prescribed working sets are complete. No change is suggested until the prescription is finished.`);
+  }
+  if (rawWorking.length > targetSets) {
+    return reject('uncomparable', `This session logged ${rawWorking.length} working sets against a ${targetSets}-set prescription, so no automatic change is suggested.`);
+  }
+
+  const resolvedModes = [];
+  for (const { set, index } of rawWorking) {
+    const supplied = Array.isArray(input.loadModes) ? input.loadModes[index] : null;
+    if (supplied != null) {
+      if (!WORK_LOAD_MODES.includes(String(supplied))) {
+        return reject('uncomparable', 'A working set has an unsupported loading mode, so no automatic change is suggested.');
+      }
+      const explicit = detectSetLoadMode(set, supplied);
+      if (explicit.error || (explicit.mode && explicit.mode !== String(supplied))) {
+        return reject('uncomparable', 'A working set has conflicting loading modes, so no automatic change is suggested.');
+      }
+      resolvedModes.push(String(supplied));
+    } else {
+      const detected = detectSetLoadMode(set, input.loadMode ?? null);
+      if (detected.error || !detected.mode) {
+        return reject('uncomparable', 'A working set has an invalid loading mode, so no automatic change is suggested.');
+      }
+      // A legacy flag (bodyweight/assisted) must agree with a supplied fallback.
+      if (input.loadMode != null && String(input.loadMode) !== '' && String(input.loadMode) !== detected.mode) {
+        return reject('uncomparable', 'Working sets mix loading modes, so no automatic change is suggested.');
+      }
+      resolvedModes.push(detected.mode);
+    }
+  }
+  const uniqueModes = [...new Set(resolvedModes)];
+  if (uniqueModes.length !== 1) {
+    return reject('uncomparable', 'These sets mix loading modes (weighted, bodyweight, assisted or banded), so no automatic change is suggested.');
+  }
+  const loadMode = uniqueModes[0];
+  base.loadMode = loadMode;
+
+  const validated = [];
+  for (const { set, index } of rawWorking) {
+    const checked = validateWorkingSet(set, index, { shape, mode: loadMode, targetHigh });
+    if (!checked.ok) {
+      return reject(checked.kind === 'incomplete' ? 'insufficient-evidence' : 'uncomparable', checked.reason);
+    }
+    validated.push(checked);
+  }
+  const loadSignatures = new Set(validated.map((entry) => entry.loadSignature));
+  if (loadSignatures.size > 1) {
+    if (loadMode === 'weighted') {
+      return reject('uncomparable', 'Working sets used different loads, so no single next load is recommended from them.');
+    }
+    if (loadMode === 'assisted') {
+      return reject('uncomparable', 'Working sets used different assistance settings, so no single next step is suggested.');
+    }
+    if (loadMode === 'banded') {
+      return reject('uncomparable', 'Working sets used different band loads, so no single next step is suggested.');
+    }
+    return reject('uncomparable', 'Working sets were not comparable, so no automatic change is suggested.');
+  }
+  const conventions = new Set(validated.map((entry) => entry.convention));
+  if (conventions.size > 1) {
+    return reject('uncomparable', 'Working sets used different loading conventions (for example Each vs Total), so no automatic change is suggested.');
+  }
+  const trValues = validated.map((entry) => entry.tr);
+  const hasTr = trValues.some((entry) => entry != null);
+  if (shape === 'reps' && hasTr && trValues.some((entry) => entry == null)) {
+    return reject('uncomparable', 'Stored rep targets are inconsistent across working sets, so no automatic change is suggested.');
+  }
+
+  const values = validated.map((entry) => entry.value);
   const actualMin = Math.min(...values);
   const actualMax = Math.max(...values);
   const hit = values.every((value) => value >= targetHigh);
   const missed = !hit;
-  const topWeight = uniqueWeights.length ? uniqueWeights[0] : null;
-  const assistKg = assists.length ? Math.min(...assists) : null;
-  const extraEvidence = {
-    ...evidence,
+  const topWeight = loadMode === 'weighted' ? validated[0].weight : null;
+  const assistKg = loadMode === 'assisted' && validated[0].assistKg != null ? validated[0].assistKg : null;
+  const band = loadMode === 'assisted' || loadMode === 'banded' ? validated[0].band : null;
+  const repUnit = validated[0].repUnit || '';
+  const loadSignature = validated[0].loadSignature;
+  const conventionSignature = validated[0].convention;
+  const effort = evaluateEffortTarget(workingSets, targetEffort);
+  const effortText = effortSummary(effort, targetEffort);
+  const evidence = {
+    ...base.evidence,
+    effort,
+    loadMode,
+    shape,
+    convention: conventionSignature,
     actualMin,
     actualMax,
     targetLow,
     targetHigh,
     topWeight,
     assistKg,
+    band,
     effortStatus: effort.status,
-  };
-
-  const formatSummary = (patch) => {
-    const displayedWeight = patch.weight != null
-      ? Math.round((Number(fromCanonicalWeight(patch.weight, unit)) || 0) * 100) / 100
-      : null;
-    let summary = '';
-    if (patch.action === OUTCOME.REDUCE_ASSISTANCE && patch.assistKg != null) {
-      const assistDisplay = Math.round((Number(fromCanonicalWeight(patch.assistKg, unit)) || 0) * 100) / 100;
-      summary = `Assist ${assistDisplay} ${unit}${patch.reps ? ` × ${patch.reps}` : ''}`;
-    } else if (displayedWeight != null && displayedWeight > 0) {
-      summary = `${displayedWeight} ${unit}${patch.reps != null ? ` × ${patch.reps}` : ''}`;
-    } else if (patch.action === 'rep-up' || patch.action === 'hold' || patch.action === 'load-up') {
-      if (shape === 'time') summary = `${patch.durationSec != null ? patch.durationSec : targetValue} sec`;
-      else if (shape === 'distance') summary = `${patch.distanceM != null ? patch.distanceM : targetValue} m`;
-      else if (patch.reps != null) summary = `${patch.reps} ${patch.reps === 1 ? 'rep' : 'reps'}`;
-    } else if (patch.action === OUTCOME.REDUCE_LOAD && displayedWeight != null) {
-      summary = `${displayedWeight} ${unit}`;
-    } else {
-      summary = 'Keep the plan';
-    }
-    return {
-      ...patch,
-      displayedWeight,
-      summary,
-      valueLabel: summary,
-      reason: patch.reason || '',
-      rationale: patch.reason || '',
-      evidence: { ...extraEvidence, ...(patch.evidence || {}) },
-    };
+    previousMisses: 0,
+    sessions: null,
   };
 
   const reasonFor = (text) => {
-    if (!targetEffort && effort.failures === 0) return text;
+    if (!targetEffort && effort.failures === 0 && ['unrated', 'neutral'].includes(effort.status)) return text;
     return `${text} ${effortText}`;
   };
 
-  // Optional caller-supplied recovery flag (existing risk/recovery owners own
-  // the underlying signals). Never diagnoses; suggests only.
-  const recoveryHigh = input.recoverySignal === 'high';
-  const recoveryWatch = input.recoverySignal === 'watch';
-
-  const missesFromPrevious = countPreviousMisses({
-    previous: input.previous,
+  const currentDate = localDayKey(input.currentDate ?? input.date) || null;
+  const historyContext = {
+    exerciseName: input.exerciseName || '',
     shape,
-    loadMode,
     targetLow,
     targetHigh,
     targetSets,
     targetEffort,
-  });
+    loadMode,
+    loadSignature,
+    convention: conventionSignature,
+  };
+  const previous = Array.isArray(input.previous) ? input.previous : [];
+  const comparableMisses = [];
+  for (const occurrence of previous.slice(0, 2)) {
+    const checked = validatePreviousOccurrence(occurrence, historyContext);
+    if (!checked.comparable) break;
+    if (checked.hit) break;
+    comparableMisses.push(checked);
+    if (comparableMisses.length >= 2) break;
+  }
+  let repeatedStall = false;
+  let stallSpanDays = null;
+  let progressed = false;
+  if (comparableMisses.length >= 2) {
+    const newest = comparableMisses[0];
+    const oldest = comparableMisses[1];
+    const newestDate = localDayKey(newest.date) || null;
+    const oldestDate = localDayKey(oldest.date) || null;
+    const previousBestMinimum = Math.max(newest.minimum, oldest.minimum);
+    if (currentDate && newestDate && oldestDate) {
+      if (newestDate < currentDate && oldestDate < newestDate) {
+        const span = daysBetween(oldestDate, currentDate);
+        if (span != null && span >= MISS_MIN_SPAN_DAYS && span <= MISS_MAX_SPAN_DAYS) {
+          stallSpanDays = span;
+          progressed = actualMin > previousBestMinimum;
+          repeatedStall = !progressed;
+        }
+      }
+    } else {
+      // Direct callers that do not provide a complete date triple still get
+      // the progress guard; rising reps inside a range are never a plateau.
+      progressed = actualMin > previousBestMinimum;
+      repeatedStall = !progressed;
+    }
+  }
+  const comparableSessionCount = 1 + comparableMisses.length;
+  const repeatedSessionCount = repeatedStall ? 3 : comparableSessionCount;
+
+  const displayCurrent = topWeight != null ? round2(fromCanonicalWeight(topWeight, unit) || 0) : 0;
+  const stepDisplay = ladderUnitStep;
+  const showWeight = (value) => `${formatNumber(fromCanonicalWeight(value, unit) || 0)} ${unit}`;
+  const showCurrent = () => `${formatNumber(displayCurrent)} ${unit}`;
+  const valueText = (patch = {}) => {
+    if (shape === 'time') return `${formatNumber(patch.durationSec != null ? patch.durationSec : targetValue)} sec`;
+    if (shape === 'distance') return `${formatNumber(patch.distanceM != null ? patch.distanceM : targetValue)} m`;
+    const reps = patch.reps != null ? patch.reps : targetHigh;
+    return `${reps} ${reps === 1 ? 'rep' : 'reps'}`;
+  };
+  const summaryFor = (patch) => {
+    const action = patch.action;
+    if (['uncomparable', 'insufficient-evidence', 'baseline'].includes(action)) return 'Keep the plan';
+    if (action === OUTCOME.REVIEW_VOLUME || action === OUTCOME.CONSIDER_RECOVERY) return 'Keep the plan';
+    if (action === 'hold' && patch.outcome === OUTCOME.PLANNED_DELOAD) return 'Planned deload';
+    if (loadMode === 'weighted') {
+      const weight = patch.weight != null ? patch.weight : topWeight;
+      if (weight != null) {
+        const display = round2(fromCanonicalWeight(weight, unit) || 0);
+        if (shape === 'time') return `${formatNumber(display)} ${unit} × ${formatNumber(patch.durationSec != null ? patch.durationSec : targetValue)} sec`;
+        if (shape === 'distance') return `${formatNumber(display)} ${unit} × ${formatNumber(patch.distanceM != null ? patch.distanceM : targetValue)} m`;
+        return `${formatNumber(display)} ${unit}${patch.reps != null ? ` × ${patch.reps}` : ''}`;
+      }
+    }
+    if (loadMode === 'assisted') {
+      const reps = patch.reps != null ? patch.reps : targetHigh;
+      const suffix = shape === 'reps' ? ` × ${reps}` : ` × ${shape === 'time' ? `${formatNumber(patch.durationSec != null ? patch.durationSec : targetValue)} sec` : `${formatNumber(patch.distanceM != null ? patch.distanceM : targetValue)} m`}`;
+      if (patch.assistKg != null) {
+        if (Number(patch.assistKg) <= 0) return `Unassisted${suffix}`;
+        const display = round2(fromCanonicalWeight(patch.assistKg, unit) || 0);
+        return `Assist ${formatNumber(display)} ${unit}${suffix}`;
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, 'band')) {
+        if (!patch.band) return `Unassisted${suffix}`;
+        const tier = BAND_TIERS[String(patch.band)] != null ? String(patch.band) : null;
+        return `Assist ${tier ? BAND_LABELS[tier] : String(patch.band)} band${suffix}`;
+      }
+      if (assistKg != null) {
+        if (assistKg <= 0) return `Unassisted${suffix}`;
+        const display = round2(fromCanonicalWeight(assistKg, unit) || 0);
+        return `Assist ${formatNumber(display)} ${unit}${suffix}`;
+      }
+      if (band) {
+        const tier = BAND_TIERS[String(band)] != null ? String(band) : null;
+        return `Assist ${tier ? BAND_LABELS[tier] : String(band)} band${suffix}`;
+      }
+      return `Keep assist${suffix}`;
+    }
+    return valueText(patch);
+  };
+  const formatPatch = (patch) => {
+    const summary = summaryFor(patch);
+    const reason = patch.reason || '';
+    const displayedWeight = patch.weight != null
+      ? round2(fromCanonicalWeight(patch.weight, unit) || 0)
+      : null;
+    return finish({
+      ...patch,
+      displayedWeight,
+      summary,
+      valueLabel: summary,
+      reason,
+      rationale: reason,
+      evidence: { ...evidence, ...(patch.evidence || {}) },
+    });
+  };
+
+  const goalBonus = goal === 'endurance' ? 2 : goal === 'hypertrophy' ? 1 : 0;
+  let threshold = targetHigh;
+  if (strategy === 'rep-first') threshold = targetHigh + Math.max(2, goalBonus);
+  else if (strategy === 'double') threshold = targetHigh + goalBonus;
+  else if (strategy === 'autoregulated') threshold = ['neutral', 'unrated'].includes(effort.status) ? targetHigh + goalBonus : targetHigh;
+
+  const hardEffort = effort.failures > 0 || effort.status === 'harder' || effort.status === 'mixed';
+  const easierEffort = effort.status === 'easier';
+  const recoveryHigh = input.recoverySignal === 'high';
+  const recoveryWatch = input.recoverySignal === 'watch';
+  const perSideText = repUnit ? `${repUnit}` : '';
+
+  const holdAtCurrent = (patch = {}) => {
+    const basePatch = { action: 'hold', outcome: 'maintain-load' };
+    if (shape === 'time') return formatPatch({ ...basePatch, durationSec: patch.durationSec != null ? patch.durationSec : targetValue, ...patch });
+    if (shape === 'distance') return formatPatch({ ...basePatch, distanceM: patch.distanceM != null ? patch.distanceM : targetValue, ...patch });
+    return formatPatch({
+      ...basePatch,
+      ...(loadMode === 'weighted' ? { weight: topWeight ?? undefined } : {}),
+      reps: patch.reps != null ? patch.reps : targetHigh,
+      ...patch,
+    });
+  };
+  const loadUp = (prefix, opts = {}) => {
+    const nextDisplay = nextEquipmentStep(displayCurrent, stepDisplay, input.ladder);
+    if (nextDisplay == null) {
+      const rungs = normalizeLadder(input.ladder);
+      const why = rungs.length && !rungs.some((rung) => rung > displayCurrent + 1e-6)
+        ? `No available equipment step above ${showCurrent()}. Keep the load and repeat ${targetHigh} reps.`
+        : `No equipment step within ${formatNumber(stepDisplay)} ${unit} above ${showCurrent()}. Keep the load and repeat ${targetHigh} reps.`;
+      return holdAtCurrent({
+        reason: reasonFor(why),
+        confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+      });
+    }
+    const nextKg = toCanonicalWeight(nextDisplay, unit);
+    if (nextKg == null || !(Number(nextKg) > 0)) {
+      return holdAtCurrent({ reason: reasonFor(`No usable equipment step above ${showCurrent()}. Keep the load.`) });
+    }
+    const resetReps = opts.resetReps != null
+      ? opts.resetReps
+      : (strategy === 'linear' ? targetHigh : targetLow);
+    if (!Number.isInteger(resetReps) || resetReps < 1 || resetReps > 100) {
+      return reject('uncomparable', 'The next rep target is outside the supported set range, so no automatic change is suggested.');
+    }
+    return formatPatch({
+      action: 'load-up',
+      outcome: 'increase-load',
+      weight: /** @type {number} */ (nextKg),
+      reps: resetReps,
+      reason: reasonFor(`${prefix} Add load to ${formatNumber(nextDisplay)} ${unit} and reset to ${resetReps} ${resetReps === 1 ? 'rep' : 'reps'}.`),
+      confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+    });
+  };
 
   if (missed) {
-    const repeatCount = 1 + missesFromPrevious;
-    if (recoveryHigh && (effort.status === 'harder' || missesFromPrevious >= 1)) {
-      return makeDecision(base, formatSummary({
-        action: 'consider-recovery',
-        outcome: 'consider-recovery',
-        reason: `${repeatCount} comparable sessions missed the target while fatigue signals are already elevated. Consider a lighter or recovery-focused session and review sleep and training load before adding volume. ${RECOVERY_NOTE}`,
+    if (recoveryHigh && (hardEffort || comparableMisses.length >= 1)) {
+      return formatPatch({
+        action: OUTCOME.CONSIDER_RECOVERY,
+        outcome: OUTCOME.CONSIDER_RECOVERY,
+        reason: `${repeatedSessionCount} comparable ${repeatedSessionCount === 1 ? 'session' : 'sessions'} missed the target while fatigue signals are already elevated. Consider a lighter or recovery-focused session and review sleep and training load before adding volume. ${RECOVERY_NOTE}`,
         confidence: 'moderate',
-        evidence: { ...extraEvidence, previousMisses: repeatCount },
-      }));
+        evidence: { ...evidence, previousMisses: repeatedSessionCount, sessions: repeatedSessionCount, progressBlockedBy: progressed ? 'progress' : null },
+      });
     }
-    if (missesFromPrevious >= 2) {
-      if (effort.status === 'harder' || recoveryWatch) {
-        if (loadMode === 'weighted' && topWeight != null && topWeight > incrementKg) {
-          const next = topWeight - incrementKg;
-          return makeDecision(base, formatSummary({
-            action: 'reduce-load',
-            outcome: 'reduce-load',
-            weight: next,
-            reps: targetHigh,
-            reason: `Target was missed in ${repeatCount} comparable sessions with hard effort or fatigue signals. Consider reducing load by one step to ${displayRound(next, unit, incrementKg)} ${unit} and rebuilding the prescription.`,
+    if (repeatedStall) {
+      const baseEvidence = { ...evidence, previousMisses: 3, sessions: 3, spanDays: stallSpanDays };
+      if (hardEffort || recoveryWatch) {
+        if (loadMode === 'weighted') {
+          const nextDisplay = previousEquipmentStep(displayCurrent, stepDisplay, input.ladder);
+          if (nextDisplay != null) {
+            const nextKg = toCanonicalWeight(nextDisplay, unit);
+            if (nextKg != null && Number(nextKg) > 0) {
+              return formatPatch({
+                action: OUTCOME.REDUCE_LOAD,
+                outcome: 'reduce-load',
+                weight: /** @type {number} */ (nextKg),
+                reps: targetHigh,
+                reason: reasonFor(`Target was missed in 3 comparable sessions with hard effort or fatigue signals. Consider reducing load by one equipment-feasible step to ${formatNumber(nextDisplay)} ${unit} and rebuilding the prescription.`),
+                confidence: 'moderate',
+                evidence: baseEvidence,
+              });
+            }
+          }
+          return formatPatch({
+            action: OUTCOME.REVIEW_VOLUME,
+            outcome: 'review-volume',
+            reason: reasonFor(`Target was missed in 3 comparable sessions with hard effort or fatigue signals, but no lighter equipment step is available. Keep today's load and review volume and recovery before changing the plan.`),
             confidence: 'moderate',
-            evidence: { ...extraEvidence, previousMisses: repeatCount },
-          }));
+            evidence: baseEvidence,
+          });
         }
-        return makeDecision(base, formatSummary({
-          action: 'review-volume',
+        return formatPatch({
+          action: OUTCOME.REVIEW_VOLUME,
           outcome: 'review-volume',
-          reason: `Target was missed in ${repeatCount} comparable sessions with hard effort. Keep today's values and review training volume and recovery before changing the plan.`,
+          reason: reasonFor(`Target was missed in 3 comparable sessions with hard effort or fatigue signals. Keep the current setup and review training volume and recovery before changing the plan.`),
           confidence: 'moderate',
-          evidence: { ...extraEvidence, previousMisses: repeatCount },
-        }));
+          evidence: baseEvidence,
+        });
       }
-      return makeDecision(base, formatSummary({
-        action: 'review-volume',
+      return formatPatch({
+        action: OUTCOME.REVIEW_VOLUME,
         outcome: 'review-volume',
-        reason: `Target was missed in ${repeatCount} comparable sessions at the same load. Keep the plan steady and review volume and recovery before changing it.`,
+        reason: reasonFor(`Target was missed in 3 comparable sessions at the same load with no rep progress. Keep the plan steady and review volume and recovery before changing it.`),
         confidence: 'moderate',
-        evidence: { ...extraEvidence, previousMisses: repeatCount },
-      }));
+        evidence: baseEvidence,
+      });
+    }
+    if (hardEffort) {
+      const heldReps = shape === 'reps' ? Math.min(targetHigh, actualMin) : null;
+      const hold = holdAtCurrent({
+        ...(heldReps != null ? { reps: heldReps } : {}),
+        reason: reasonFor(shape === 'reps'
+          ? `Recorded effort was near failure. Keep ${loadMode === 'weighted' && topWeight != null ? showCurrent() : 'the current setup'} and consolidate before chasing more reps.`
+          : `Recorded effort was near failure. Keep ${shape === 'time' ? `${formatNumber(targetValue)} sec` : `${formatNumber(targetValue)} m`} and consolidate before adding more.`),
+        confidence: effort.ratedCount > 0 || effort.failures > 0 ? 'moderate' : 'low',
+      });
+      return hold;
+    }
+    if (strategy === 'autoregulated' && !hardEffort && easierEffort && actualMin >= targetLow && loadMode === 'weighted') {
+      const easierPrefix = targetEffort
+        ? `Recorded effort was easier than the prescribed ${formatEffortTarget({ targetRirMin: targetEffort.rirMin, targetRirMax: targetEffort.rirMax })} and every set reached at least ${targetLow} reps${perSideText} at ${showCurrent()}.`
+        : `Recorded effort averaged ${effort.avgRir} RIR and every set reached at least ${targetLow} reps${perSideText} at ${showCurrent()}.`;
+      return loadUp(easierPrefix, { resetReps: targetLow });
     }
     if (strategy === 'linear') {
-      return makeDecision(base, formatSummary({
-        action: 'hold', outcome: 'maintain-load', weight: topWeight, reps: targetHigh,
-        reason: reasonFor(`Linear progression: keep the load and aim for ${targetHigh} reps on each set.`),
-        confidence: effort.ratedCount ? 'moderate' : 'low',
-      }));
+      return holdAtCurrent({
+        reason: reasonFor(shape === 'time'
+          ? `Linear progression: keep the target at ${formatNumber(targetValue)} sec until every set completes it.`
+          : shape === 'distance'
+            ? `Linear progression: keep the target at ${formatNumber(targetValue)} m until every set completes it.`
+            : `Linear progression: keep the load and aim for ${targetHigh} reps on each set.`),
+        confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+      });
     }
     if (shape === 'time') {
-      return makeDecision(base, formatSummary({
-        action: 'hold', outcome: 'maintain-load', durationSec: targetValue,
-        reason: `Build towards ${targetValue} sec before increasing duration.${targetEffort ? ` ${effortText}` : ''}`,
-        confidence: effort.ratedCount ? 'moderate' : 'low',
-      }));
+      return holdAtCurrent({
+        reason: reasonFor(`Build towards ${formatNumber(targetValue)} sec before increasing duration.`),
+        confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+      });
     }
     if (shape === 'distance') {
-      return makeDecision(base, formatSummary({
-        action: 'hold', outcome: 'maintain-load', distanceM: targetValue,
-        reason: `Build towards ${targetValue} m before increasing distance.${targetEffort ? ` ${effortText}` : ''}`,
-        confidence: effort.ratedCount ? 'moderate' : 'low',
-      }));
-    }
-    if (strategy === 'rep-first') {
-      const nextReps = Math.min(targetHigh, actualMin + 1);
-      return makeDecision(base, formatSummary({
-        action: 'rep-up', outcome: 'increase-reps', weight: topWeight, reps: nextReps,
-        reason: reasonFor(`Chase ${nextReps} reps at ${topWeight != null ? `${displayRound(topWeight, unit, incrementKg)} ${unit}` : 'this load'} before adding load.`),
-      }));
+      return holdAtCurrent({
+        reason: reasonFor(`Build towards ${formatNumber(targetValue)} m before increasing distance.`),
+        confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+      });
     }
     const nextReps = Math.min(targetHigh, actualMin + 1);
-    return makeDecision(base, formatSummary({
-      action: 'rep-up', outcome: 'increase-reps', weight: topWeight, reps: nextReps,
-      reason: reasonFor(`Your lowest set was ${actualMin} reps. Aim for ${nextReps} reps next time.`),
-      confidence: effort.ratedCount ? 'moderate' : 'low',
-    }));
+    return formatPatch({
+      action: 'rep-up',
+      outcome: 'increase-reps',
+      ...(loadMode === 'weighted' ? { weight: topWeight } : {}),
+      reps: nextReps,
+      reason: reasonFor(`Your lowest set was ${actualMin} reps${perSideText}. Aim for ${nextReps} reps next time.`),
+      confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+    });
   }
 
-  // The target was met.
-  const hard = effort.status === 'harder' || effort.status === 'mixed';
-  const easier = effort.status === 'easier';
-  if (hard) {
+  // The target was met (all working sets reached the top of the prescription).
+  if (hardEffort) {
     if (shape === 'time') {
-      return makeDecision(base, formatSummary({
-        action: 'hold', outcome: 'maintain-load', durationSec: targetValue,
-        reason: reasonFor(`Keep ${targetValue} sec and consolidate before adding duration.`),
-      }));
+      return holdAtCurrent({
+        reason: reasonFor(`Keep ${formatNumber(targetValue)} sec and consolidate before adding duration.`),
+        confidence: 'moderate',
+      });
     }
     if (shape === 'distance') {
-      return makeDecision(base, formatSummary({
-        action: 'hold', outcome: 'maintain-load', distanceM: targetValue,
-        reason: reasonFor(`Keep ${targetValue} m and consolidate before adding distance.`),
-      }));
+      return holdAtCurrent({
+        reason: reasonFor(`Keep ${formatNumber(targetValue)} m and consolidate before adding distance.`),
+        confidence: 'moderate',
+      });
     }
-    return makeDecision(base, formatSummary({
-      action: 'hold', outcome: 'maintain-load', weight: topWeight, reps: targetHigh,
-      reason: reasonFor(topWeight != null
-        ? `Keep ${displayRound(topWeight, unit, incrementKg)} ${unit} and repeat ${targetHigh} reps.`
+    return holdAtCurrent({
+      reason: reasonFor(loadMode === 'weighted' && topWeight != null
+        ? `Keep ${showCurrent()} and repeat ${targetHigh} reps.`
         : `Keep ${targetHigh} reps and repeat the target.`),
-    }));
+      confidence: 'moderate',
+    });
   }
 
   if (shape === 'time') {
-    const step = Math.max(5, Math.round((targetValue * 0.05) / 5) * 5);
-    const next = Math.round((targetValue + step) * 10) / 10;
-    return makeDecision(base, formatSummary({
-      action: 'rep-up', outcome: 'increase-reps', durationSec: next,
-      reason: reasonFor(`Completed ${targetValue} sec on every set. Build toward ${next} sec next session.`),
-      confidence: effort.ratedCount ? 'moderate' : 'low',
-    }));
+    const baseSeconds = Math.max(targetValue, actualMin);
+    const step = Math.max(5, Math.round((baseSeconds * 0.05) / 5) * 5);
+    const next = round2(baseSeconds + step);
+    return formatPatch({
+      action: 'rep-up',
+      outcome: 'increase-duration',
+      durationSec: next,
+      reason: reasonFor(`Completed ${formatNumber(targetValue)} sec on every set. Build toward ${formatNumber(next)} sec next session.`),
+      confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+    });
   }
   if (shape === 'distance') {
-    const step = Math.max(1, Math.round(targetValue * 0.05 * 10) / 10);
-    const next = Math.round((targetValue + step) * 10) / 10;
-    return makeDecision(base, formatSummary({
-      action: 'rep-up', outcome: 'increase-reps', distanceM: next,
-      reason: reasonFor(`Completed ${targetValue} m on every set. Build toward ${next} m next session.`),
-      confidence: effort.ratedCount ? 'moderate' : 'low',
-    }));
+    const baseDistance = Math.max(targetValue, actualMin);
+    const step = Math.max(1, Math.round(baseDistance * 0.05 * 10) / 10);
+    const next = round2(baseDistance + step);
+    return formatPatch({
+      action: 'rep-up',
+      outcome: 'increase-distance',
+      distanceM: next,
+      reason: reasonFor(`Completed ${formatNumber(targetValue)} m on every set. Build toward ${formatNumber(next)} m next session.`),
+      confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+    });
   }
 
-  // Reps target met. Assisted work progresses by reducing assistance.
   if (loadMode === 'assisted') {
     if (assistKg != null) {
-      const nextAssist = Math.max(0, Math.round((assistKg - incrementKg) * 100) / 100);
-      return makeDecision(base, formatSummary({
-        action: 'reduce-assistance', outcome: 'reduce-assistance', assistKg: nextAssist, reps: targetHigh,
-        reason: reasonFor(`All ${working.length} sets reached ${targetHigh} reps${assistKg ? ` with ${Math.round((Number(fromCanonicalWeight(assistKg, unit)) || 0) * 100) / 100} ${unit} assistance` : ''}. Reduce assistance one step and repeat ${targetHigh} reps.`),
-        confidence: effort.ratedCount ? 'moderate' : 'low',
-      }));
+      if (assistKg <= 0) {
+        const nextReps = Math.max(targetHigh, actualMin) + 1;
+        return formatPatch({
+          action: 'rep-up',
+          outcome: 'increase-reps',
+          reps: nextReps,
+          reason: reasonFor(`No assistance is left at ${targetHigh} reps. Aim for ${nextReps} reps next session.`),
+          confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+        });
+      }
+      let nextAssist = null;
+      const tier = band && BAND_TIERS[String(band)] != null ? String(band) : null;
+      if (tier && isRecord(input.bandWeights)) {
+        const index = BAND_TIERS[tier];
+        if (index > 0) {
+          const lowerTier = BAND_ORDER[index - 1];
+          const weight = num(input.bandWeights[lowerTier]);
+          if (weight != null && weight >= 0 && weight < assistKg) nextAssist = round2(weight);
+        } else {
+          nextAssist = 0;
+        }
+      }
+      if (nextAssist == null) nextAssist = Math.max(0, round2(assistKg - incrementKg));
+      if (nextAssist < assistKg) {
+        return formatPatch({
+          action: OUTCOME.REDUCE_ASSISTANCE,
+          outcome: 'reduce-assistance',
+          assistKg: nextAssist,
+          reps: targetHigh,
+          reason: reasonFor(`All ${rawWorking.length} sets reached ${targetHigh} reps${assistKg > 0 ? ` with ${formatNumber(fromCanonicalWeight(assistKg, unit) || 0)} ${unit} assistance` : ''}. Reduce assistance one step and repeat ${targetHigh} reps.`),
+          confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+        });
+      }
+    } else if (band) {
+      const tier = BAND_TIERS[String(band)] != null ? String(band) : null;
+      if (tier) {
+        const index = BAND_TIERS[tier];
+        if (index > 0) {
+          const lowerTier = BAND_ORDER[index - 1];
+          return formatPatch({
+            action: OUTCOME.REDUCE_ASSISTANCE,
+            outcome: 'reduce-assistance',
+            band: lowerTier,
+            assistKg: null,
+            reps: targetHigh,
+            reason: reasonFor(`All ${rawWorking.length} sets reached ${targetHigh} reps with ${BAND_LABELS[tier]} band assistance. Reduce to the ${BAND_LABELS[lowerTier]} band and repeat ${targetHigh} reps.`),
+            confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+          });
+        }
+        return formatPatch({
+          action: OUTCOME.REDUCE_ASSISTANCE,
+          outcome: 'reduce-assistance',
+          band: null,
+          assistKg: null,
+          reps: targetHigh,
+          reason: reasonFor(`All ${rawWorking.length} sets reached ${targetHigh} reps with the lightest band. Remove the band and repeat ${targetHigh} reps unassisted.`),
+          confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+        });
+      }
     }
-    return makeDecision(base, formatSummary({
-      action: 'hold', outcome: 'maintain-load', reps: targetHigh,
-      reason: reasonFor(`Completed ${targetHigh} reps on every set. Keep the band tier steady and consolidate before reducing assistance.`),
-      confidence: effort.ratedCount ? 'moderate' : 'low',
-    }));
+    return holdAtCurrent({
+      reason: reasonFor(`Completed ${targetHigh} reps on every set. Keep assistance steady and repeat ${targetHigh} reps before reducing it.`),
+      confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+    });
   }
 
-  // Non-weighted reps (bodyweight/banded): add reps; weighted: add load when
-  // the goal/strategy margin is satisfied.
   if (loadMode !== 'weighted') {
     const nextReps = Math.max(targetHigh, actualMin) + 1;
-    return makeDecision(base, formatSummary({
-      action: 'rep-up', outcome: 'increase-reps', weight: topWeight, reps: nextReps,
-      reason: reasonFor(`Completed ${targetHigh} reps on every set. Aim for ${nextReps} reps next session.`),
-      confidence: effort.ratedCount ? 'moderate' : 'low',
-    }));
+    return formatPatch({
+      action: 'rep-up',
+      outcome: 'increase-reps',
+      reps: nextReps,
+      reason: reasonFor(`Completed ${targetHigh} reps${perSideText} on every set${loadMode === 'banded' ? ' with the band' : ''}. Aim for ${nextReps} reps next session.`),
+      confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+    });
   }
 
-  // Goal-specific margin: endurance and hypertrophy build a small rep buffer
-  // before another load jump when the prescription allows reps beyond the top.
-  const margin = goal === 'endurance' ? 2 : goal === 'hypertrophy' ? 1 : 0;
-  if (margin > 0 && strategy !== 'linear' && actualMin < targetHigh + margin) {
-    const nextReps = Math.min(targetHigh + margin, actualMin + 1);
-    return makeDecision(base, formatSummary({
-      action: 'rep-up', outcome: 'increase-reps', weight: topWeight, reps: nextReps,
-      reason: reasonFor(`${goal === 'endurance' ? 'Endurance' : 'Hypertrophy'} focus: build to ${targetHigh + margin} reps at ${displayRound(topWeight, unit, incrementKg)} ${unit} before adding load.`),
-      confidence: effort.ratedCount ? 'moderate' : 'low',
-    }));
+  // Weighted rep work. Autoregulated can step load early when ratings are
+  // clearly easier than the prescribed range; Double/Rep-first build reps to
+  // their threshold first; Linear advances straight to the next load.
+  if (strategy === 'autoregulated' && easierEffort && actualMin >= targetLow) {
+    const easierPrefix = targetEffort
+      ? `Recorded effort was easier than the prescribed ${formatEffortTarget({ targetRirMin: targetEffort.rirMin, targetRirMax: targetEffort.rirMax })} and every set reached at least ${targetLow} reps${perSideText} at ${showCurrent()}.`
+      : `Recorded effort averaged ${effort.avgRir} RIR and every set reached at least ${targetLow} reps${perSideText} at ${showCurrent()}.`;
+    return loadUp(easierPrefix, { resetReps: targetLow });
   }
-  if (strategy === 'rep-first' && actualMin < targetHigh + 2) {
-    const nextReps = Math.min(targetHigh + 2, actualMin + 1);
-    return makeDecision(base, formatSummary({
-      action: 'rep-up', outcome: 'increase-reps', weight: topWeight, reps: nextReps,
-      reason: reasonFor(`Rep-first — build to ${targetHigh + 2} reps at ${displayRound(topWeight, unit, incrementKg)} ${unit} before adding load.`),
-    }));
-  }
-  if (strategy === 'linear' && goal === 'endurance' && !easier) {
-    return makeDecision(base, formatSummary({
-      action: 'hold', outcome: 'maintain-load', weight: topWeight, reps: targetHigh,
-      reason: reasonFor(`Keep ${displayRound(topWeight, unit, incrementKg)} ${unit} at ${targetHigh} reps; load stays steady until effort is clearly easier.`),
-    }));
-  }
-
-  const displayCurrent = Number(fromCanonicalWeight(topWeight, unit)) || 0;
-  const displayStep = Math.round((Number(fromCanonicalWeight(incrementKg, unit)) || (unit === 'lbs' ? 5 : 2.5)) * 100) / 100;
-  const nextDisplay = snapCandidate(Math.round((displayCurrent + displayStep) * 100) / 100, input.ladder);
-  if (!(nextDisplay > displayCurrent)) {
-    return makeDecision(base, formatSummary({
-      action: 'hold', outcome: 'maintain-load', weight: topWeight, reps: targetHigh,
-      reason: reasonFor(`No available load step above ${displayRound(topWeight, unit, incrementKg)} ${unit}. Keep the load and repeat ${targetHigh} reps.`),
-    }));
-  }
-  return makeDecision(base, formatSummary({
-    action: 'load-up', outcome: 'increase-load', weight: toCanonicalWeight(nextDisplay, unit), reps: targetHigh,
-    reason: reasonFor(`All ${working.length} sets reached ${targetHigh} reps at ${displayRound(topWeight, unit, incrementKg)} ${unit}. Add load to ${nextDisplay} ${unit} and reset to ${targetHigh} reps.`),
-    confidence: effort.ratedCount ? 'moderate' : 'low',
-  }));
-
-}
-
-function countPreviousMisses({ previous, shape, loadMode, targetLow, targetHigh, targetSets, targetEffort }) {
-  if (!Array.isArray(previous)) return 0;
-  let misses = 0;
-  for (const occurrence of previous.slice(0, 2)) {
-    const sets = Array.isArray(occurrence?.sets) ? occurrence.sets.filter((set) => !isWarmupSet(set)) : [];
-    if (!sets.length || sets.length < targetSets) break;
-    if (shape === 'time') {
-      const values = sets.map((set) => num(set.sec)).filter((n) => n != null && n > 0);
-      if (!values.length || !values.every((value) => value >= targetHigh)) { misses += 1; continue; }
-      break;
+  if (actualMin < threshold) {
+    const nextReps = Math.min(threshold, actualMin + 1);
+    let why;
+    if (strategy === 'rep-first') {
+      why = `Rep-first — build to ${threshold} reps${perSideText} at ${showCurrent()} before adding load.`;
+    } else if (goal === 'hypertrophy' || goal === 'endurance') {
+      why = `${goal === 'endurance' ? 'Endurance' : 'Hypertrophy'} focus: build to ${threshold} reps${perSideText} at ${showCurrent()} before adding load.`;
+    } else {
+      why = `Build to ${threshold} reps${perSideText} at ${showCurrent()} before adding load.`;
     }
-    if (shape === 'distance') {
-      const values = sets.map((set) => num(set.dist)).filter((n) => n != null && n > 0);
-      if (!values.length || !values.every((value) => value >= targetHigh)) { misses += 1; continue; }
-      break;
-    }
-    const reps = sets.map((set) => num(set.r)).filter((n) => n != null && n > 0);
-    if (!reps.length || !reps.every((value) => value >= targetHigh)) { misses += 1; continue; }
-    break;
+    return formatPatch({
+      action: 'rep-up',
+      outcome: 'increase-reps',
+      weight: topWeight,
+      reps: nextReps,
+      reason: reasonFor(why),
+      confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+    });
   }
-  return misses;
+
+  const reachedThreshold = actualMin;
+  let prefix;
+  if (strategy === 'linear') {
+    prefix = `Linear — all ${rawWorking.length} working sets hit ${targetHigh} reps${perSideText} at ${showCurrent()}.`;
+  } else if (strategy === 'rep-first') {
+    prefix = `Rep-first — reached ${threshold} reps${perSideText} on all ${rawWorking.length} sets at ${showCurrent()}.`;
+  } else {
+    prefix = `All ${rawWorking.length} sets reached ${reachedThreshold} reps${perSideText} at ${showCurrent()}.`;
+  }
+  return loadUp(prefix, { resetReps: strategy === 'linear' ? targetHigh : targetLow });
 }

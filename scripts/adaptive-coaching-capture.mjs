@@ -119,6 +119,86 @@ async function open({ width, height = 1000, theme, scale = 1 }) {
   await page.waitForTimeout(400);
   return { context, page, errors };
 }
+async function openHome({ width = 390, height = 1000, theme = 'light', scale = 1, state = null } = {}) {
+  const context = await createBrowserContext(browser, {
+    viewport: { width, height }, timezoneId: 'Australia/Sydney', colorScheme: theme,
+  });
+  await context.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); },
+    [STORAGE_KEY, JSON.stringify(state || fixture(theme))]);
+  await context.addInitScript(pinClock, CLOCK);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.waitForSelector('#homeWeekDays [data-home-date]', { state: 'attached', timeout: 30000 }).catch(() => {});
+  if (scale !== 1) await page.addStyleTag({ content: `html { font-size: ${scale * 100}% !important; }` });
+  await page.waitForTimeout(300);
+  return { context, page, errors };
+}
+
+function stallFixture(theme) {
+  const base = fixture(theme);
+  const liftSets = (r) => [set(20, r, { tr: '12' }), set(20, r, { tr: '12' })];
+  const bwSets = (r) => [
+    { w: '', r: String(r), c: true, tr: String(r), loadMode: 'bodyweight', bw: true },
+    { w: '', r: String(r), c: true, tr: String(r), loadMode: 'bodyweight', bw: true },
+  ];
+  const stallProgram = {
+    ...program,
+    id: 'asc_stall_demo', name: 'Adaptive Strength',
+    prescriptions: {
+      mon: {
+        'Dumbbell Bench Press': { sets: 2, reps: '8–12' },
+        'Reverse Crunch': { sets: 2, reps: '12' },
+        'Push-Up': { sets: 2, reps: '12' },
+      },
+    },
+    days: {
+      ...program.days,
+      mon: { title: 'Upper Body', desc: '', runs: 'Rest', lifts: ['Dumbbell Bench Press', 'Reverse Crunch', 'Push-Up'] },
+    },
+    weeklyVolModifiers: Object.fromEntries([1, 2, 3, 4, 5].map((week) => [String(week), { sets: 2, reps: '8–12', intensityLabel: 'Working Sets' }])),
+  };
+  const sessionLifts = (r) => ({
+    'Dumbbell Bench Press': liftSets(r),
+    'Reverse Crunch': bwSets(12),
+    'Push-Up': bwSets(12),
+  });
+  return {
+    ...base,
+    currentWeek: '4', activeProgramId: stallProgram.id,
+    weekStartedAt: new Date(CLOCK).toISOString(),
+    customPrograms: [stallProgram],
+    weeks: {
+      '1': {
+        activationId: 'act_asc', programId: stallProgram.id, dates: { mon: '2026-11-09' }, sessionStatus: { mon: 'finished' },
+        lifts: { mon: sessionLifts(8) }, liftOrder: { mon: ['Dumbbell Bench Press', 'Reverse Crunch', 'Push-Up'] }, liftMeta: { mon: {} },
+        runs: {}, runSessions: {}, gymStats: {}, notes: {}, gymRpe: {}, bodyWeight: {},
+      },
+      '2': {
+        activationId: 'act_asc', programId: stallProgram.id, dates: { mon: '2026-11-16' }, sessionStatus: { mon: 'finished' },
+        lifts: { mon: sessionLifts(8) }, liftOrder: { mon: ['Dumbbell Bench Press', 'Reverse Crunch', 'Push-Up'] }, liftMeta: { mon: {} },
+        runs: {}, runSessions: {}, gymStats: {}, notes: {}, gymRpe: {}, bodyWeight: {},
+      },
+      '3': {
+        activationId: 'act_asc', programId: stallProgram.id, dates: { mon: '2026-11-23' }, sessionStatus: { mon: 'finished' },
+        lifts: { mon: sessionLifts(8) }, liftOrder: { mon: ['Dumbbell Bench Press', 'Reverse Crunch', 'Push-Up'] }, liftMeta: { mon: {} },
+        runs: {}, runSessions: {}, gymStats: {}, notes: {}, gymRpe: {}, bodyWeight: {},
+      },
+      '4': {
+        activationId: 'act_asc', programId: stallProgram.id, dates: { mon: '2026-11-30' }, sessionStatus: {},
+        lifts: { mon: {
+          'Dumbbell Bench Press': [{ w: '', r: '', c: false }, { w: '', r: '', c: false }],
+          'Reverse Crunch': [{ w: '', r: '', c: false }, { w: '', r: '', c: false }],
+          'Push-Up': [{ w: '', r: '', c: false }, { w: '', r: '', c: false }],
+        } },
+        liftOrder: { mon: ['Dumbbell Bench Press', 'Reverse Crunch', 'Push-Up'] }, liftMeta: { mon: {} },
+        runs: {}, runSessions: {}, gymStats: {}, notes: {}, gymRpe: {}, bodyWeight: {},
+      },
+    },
+  };
+}
+
 try {
   for (const cfg of [
     { width: 390, height: 1000, theme: 'light', scale: 1, file: 'logger-suggestion-390-light.png' },
@@ -158,6 +238,94 @@ try {
     }));
     console.log('target-sheet', JSON.stringify(target));
     await page.screenshot({ path: path.join(OUT, 'builder-target-sheet-390-light.png') });
+    await context.close();
+  }
+  // Programme builder progression strategy controls + app-default note.
+  {
+    const { context, page } = await openHome({ width: 390, height: 1100, theme: 'light' });
+    await page.click('.nav-item[data-target="program"]');
+    await page.waitForTimeout(250);
+    await page.evaluate(async () => (await import('./js/program_builder.js')).openBuilder('asc_demo'));
+    await page.waitForSelector('[data-action="b-section"][data-section="progression"]', { timeout: 8000 });
+    await page.click('[data-action="b-section"][data-section="progression"]');
+    await page.waitForSelector('#builderSection-progression', { timeout: 8000 });
+    await page.waitForTimeout(300);
+    await page.locator('#builderSection-progression').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(200);
+    const styles = await page.evaluate(() => ({
+      buttons: [...document.querySelectorAll('#builderSection-progression [data-action="b-prog-style"]')].map((b) => ({
+        label: b.querySelector('strong')?.textContent?.trim() || '', active: b.getAttribute('aria-checked') === 'true',
+      })),
+      note: document.querySelector('#builderSection-progression .program-editor__coach-style p')?.textContent?.trim() || '',
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    }));
+    console.log('builder-progression', JSON.stringify(styles));
+    await page.screenshot({ path: path.join(OUT, 'builder-progression-390-light.png') });
+    await context.close();
+  }
+  // Settings → Training → Workout: progression strategy + focus controls.
+  {
+    const { context, page } = await openHome({ width: 390, height: 1000, theme: 'light' });
+    await page.click('#homeSettingsBtn');
+    await page.waitForSelector('#settingsOverlay.active', { timeout: 5000 });
+    await page.waitForTimeout(200);
+    await page.click('#settingsPageHost [data-action="open-settings-category"][data-context="training"]');
+    await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="training.workout"]', { timeout: 4000 });
+    await page.click('#settingsPageHost [data-action="open-settings-page"][data-context="training.workout"]');
+    await page.waitForSelector('#settingsPageHost [data-setting-key="progressionStrategy"]', { timeout: 5000 });
+    await page.waitForTimeout(200);
+    await page.locator('#settingsPageHost [data-setting-key="progressionStrategy"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(200);
+    const settingsData = await page.evaluate(() => ({
+      strategy: document.querySelector('#settingsPageHost [data-setting-key="progressionStrategy"] .s-row__value')?.textContent?.trim() || document.querySelector('#settingsPageHost [data-setting-key="progressionStrategy"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      goal: document.querySelector('#settingsPageHost [data-setting-key="progressionGoal"] .s-row__value')?.textContent?.trim() || document.querySelector('#settingsPageHost [data-setting-key="progressionGoal"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    }));
+    console.log('settings-progression', JSON.stringify(settingsData));
+    await page.screenshot({ path: path.join(OUT, 'settings-progression-390-light.png') });
+    await context.close();
+  }
+  // Saved recap: adaptive next-session line from the same engine decision.
+  {
+    const { context, page, errors } = await openHome({ width: 390, height: 1000, theme: 'light' });
+    await page.evaluate(() => {
+      document.dispatchEvent(new CustomEvent('app:open-recap', { detail: { week: '1', day: 'mon' } }));
+    });
+    await page.waitForTimeout(600);
+    const recapData = await page.evaluate(() => {
+      const screen = document.getElementById('sessionRecapScreen');
+      const nextEl = screen?.querySelector('.studio-recap-lift__next, .recap-lift__next');
+      return {
+        open: !!screen && getComputedStyle(screen).display !== 'none',
+        hasNext: !!nextEl,
+        next: nextEl?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    });
+    console.log('recap-next', JSON.stringify(recapData), errors.length ? errors : '');
+    await page.screenshot({ path: path.join(OUT, 'recap-next-390-light.png') });
+    await context.close();
+  }
+  // Progress → Exercises band: adaptive repeated-miss progress check.
+  {
+    const { context, page, errors } = await openHome({ width: 390, height: 1000, theme: 'light', state: stallFixture('light') });
+    await page.click('.nav-item[data-target="analytics"]');
+    await page.waitForSelector('#analytics-hub.active .pg-band', { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    const stallData = await page.evaluate(() => {
+      const card = document.querySelector('.pg-stalls');
+      if (card) card.scrollIntoView({ block: 'center' });
+      return {
+        active: document.querySelector('.view-container.active')?.id || '',
+        bands: [...document.querySelectorAll('#analytics-hub .pg-band')].map((b) => b.getAttribute('data-band')),
+        count: document.querySelectorAll('.pg-stall').length,
+        text: card?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    });
+    console.log('progress-stall', JSON.stringify(stallData), errors.length ? errors : '');
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(OUT, 'progress-stall-390-light.png') });
     await context.close();
   }
 } finally {

@@ -5,32 +5,43 @@ session. A handoff records observed facts; it does not authorize scope by itself
 
 ## Adaptive Strength Coaching (Training Intelligence 2.0) — review candidate · 18 December 2026
 
-Draft branch `opencode/training-intelligence-2` from `main` `f373082b` (`0.17.0`,
-after merged #535/#536) targets `0.18.0` MINOR (internal build `b88849e2a439e`).
-Exact-head CI is authoritative; merge/deployment require explicit owner
-authorization of the exact head.
+Draft branch `opencode/training-intelligence-2` reconciles onto merged `main`
+`2f5dc09aad7e0cf35d1c52150202bd60447fa3cf` (`0.17.1`, after merged #535/#536/#537) and targets
+`0.18.0` MINOR (internal build `b777abacf3c4f`). Exact-head CI is authoritative;
+merge/deployment require explicit owner authorization of the exact head.
 
-The unified pure evaluator in `js/workout/adaptive-progression.js` builds on the
-existing effort, set-shape, load-mode, unit and equipment owners. It covers
-weighted dumbbell/cable/machine/added-resistance work, bodyweight, assisted
-(reduce assistance), banded, fixed/range reps, timed holds and distance, with
-Double/Linear/Rep-first/Autoregulated strategies, Strength/Hypertrophy/Endurance
-focus, equipment ladder snapping, optional prescribed RIR/RPE ranges, missing
-ratings neutral, failure/conflict handling, repeated-miss review/reduce and
-optional recovery caution wording. Read-only: it never mutates state. Strict
-TI1 barbell evidence and authored J&T/Shed models remain intact.
+The unified read-only evaluator in `js/workout/adaptive-progression.js` builds
+on the existing effort, set-shape, load-mode, unit and equipment owners. After
+the ten review corrections it now: integrates prescribed RIR/RPE ranges into
+strict TI1 barbell progression while preserving J&T/Shed models; validates
+every completed working set individually (mixed modes/shapes, invalid loads,
+conventions, identities, incomplete/extra sets); compares only genuinely
+comparable history for stall detection (rising reps inside a range are
+progress); enforces equipment-aware increases within the configured step and
+owned-rung reductions; implements distinct Double/Linear/Rep-first/
+Autoregulated strategies with documented precedence (specialized model →
+exercise prescription → programme style → global default → Double); neutralises
+invalid/contradictory/unrated effort without treating unrated as zero RIR;
+suppresses planned deloads, warm-ups and incomplete/unfinished workouts; and
+gives loading-model-specific advice for weighted, bodyweight, banded, timed,
+distance, assisted (numeric/band tiers) and unilateral/independent-side work.
+Logger focus, saved recap, Progress stall list and Home repeated-miss action
+consume the same decision; existing Program Editor target sheet, plan/routine
+persistence and Settings controls carry the optional fields/preferences without
+new banners or mutation. Strict TI1 barbell and authored J&T/Shed progression
+remain intact; schema v20 and legacy records are unchanged.
 
-Optional prescribed RIR/RPE ranges persist in program prescriptions, routine
-copies, plan JSON and training context, with Program Editor inputs and registry
-settings (`progressionStrategy`, `progressionGoal`). Adaptive decisions flow
-into the active logger focus, saved recap, Progress stall list and Home
-repeated-miss action. The [adaptive coaching ledger](docs/design/adaptive-strength-coaching/README.md)
-records audit findings, literature rationale/limitations, ASC-01..08 milestones
-and residual work; rendered captures were inspected in the
-[gallery](docs/screenshots/adaptive-strength-coaching/README.md) (390 Light and
-390 Studio dark 200%). Full Node suite, static checks and rendered-browser
-coverage are reported on the PR; physical Android remains **NOT RUN**.
-
+**Evidence.** `npm run verify` passed typecheck, `0.18.0` version mirrors,
+build-id/precache checks, workflow/theme guards, **3,862 Node tests** and smoke.
+Targeted `program-editor-browser-check` and `settings-interaction-browser-check`
+passed; rendered captures were inspected at 390 Light, 390 Studio dark 200%,
+Program Editor target sheet/styles, Settings Progression, saved recap next line
+and Progress progress check: [gallery](docs/screenshots/adaptive-strength-coaching/README.md).
+Full local `npm run preflight` passed **74/74 required browser checks in 824.8 s** (concurrency 3; one `history-browser-check` timeout retry passed on retry).
+Ledger, literature limits and ASC-01..08 (ASC-07/08 proposed): [adaptive coaching ledger](docs/design/adaptive-strength-coaching/README.md).
+Physical Android acceptance remains **NOT RUN**; ASC-07/08 (set-specific effort
+roles/exercise style preferences and technique/equipment fingerprint) remain
+intentionally deferred.
 
 ## Home Workout options inline action group — merged (0.17.1) · 18 December 2026
 
@@ -70,8 +81,9 @@ Refreshed before/after captures were inspected at 412/390, both themes and
 
 **Pending.** Physical Android device acceptance (Pixel 8 Pro gesture/three-button
 Back, large text and real WebView touch) is **NOT RUN** (human/device gate).
-Production deployment verification is recorded below once the merged Worker
-build is confirmed.
+Production deployment verification: all **438** staged files matched byte-for-byte at
+`https://openhybrid.app` with cache `openhybrid-v122-h72f37a3e2b8a`, `0.17.1` and
+build `be56092e6d16b` (`/tmp/prod-verify-537.log`).
 ## WLC-05 inline effort and Workout logging settings — review candidate · 17 December 2026
 
 Draft [#536](https://github.com/mjb96/openHybrid/pull/536) on branch

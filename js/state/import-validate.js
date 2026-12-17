@@ -330,9 +330,17 @@ function isValidRoutinePrescription(prescription) {
       && !(Number.isFinite(Number(prescription[field]))
         && Number(prescription[field]) >= 0 && Number(prescription[field]) <= 4)) return false;
   }
+  for (const field of ['targetRpeMin', 'targetRpeMax']) {
+    if (prescription[field] != null && prescription[field] !== ''
+      && !(Number.isFinite(Number(prescription[field]))
+        && Number(prescription[field]) >= 6 && Number(prescription[field]) <= 10)) return false;
+  }
   if (prescription.targetRirMin != null && prescription.targetRirMax != null
     && prescription.targetRirMin !== '' && prescription.targetRirMax !== ''
     && Number(prescription.targetRirMin) > Number(prescription.targetRirMax)) return false;
+  if (prescription.targetRpeMin != null && prescription.targetRpeMax != null
+    && prescription.targetRpeMin !== '' && prescription.targetRpeMax !== ''
+    && Number(prescription.targetRpeMin) > Number(prescription.targetRpeMax)) return false;
   if (prescription.mode != null && !ROUTINE_MODES.includes(prescription.mode)) return false;
   if (prescription.basis != null && !ROUTINE_BASES.includes(prescription.basis)) return false;
   if (prescription.loadMode != null && !LOAD_MODES.includes(prescription.loadMode)) return false;

@@ -354,6 +354,7 @@ function genericGroups(pageId, state, store) {
   if (pageId === 'training.workout') {
     add('Workout logging', ['effortTrackingMode', 'rateWarmupEffort', 'completeSetOnEffort']);
     add('Logging', ['previousValuesScope', 'progressionIncrement', 'showPlateHints', 'keepAwake', 'livePR']);
+    add('Progression', ['progressionStrategy', 'progressionGoal']);
     add('Warm-up', ['autoWarmupRamp']);
     add('Rest timer', ['restTimerEnabled']);
     const rest = state?.settings?.restPeriods || DEFAULT_REST_TIERS;

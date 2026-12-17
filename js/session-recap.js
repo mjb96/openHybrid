@@ -33,10 +33,10 @@ import { resolveProgramForState } from './programs/resolve.js';
 import { strengthSessionTitle } from './workout/planned-session.js';
 import { buildHomeWeekStrip } from './home/week-strip.js';
 import { todayKey } from './dates.js';
-import { evaluateProgressionDecision, resolveNextProgressionSlot, suggestProgression } from './engine.js';
 import {
-  evaluateAdaptiveProgression, normalizeEffortTarget, normalizeTrainingGoal,
-} from './workout/adaptive-progression.js';
+  evaluateAdaptiveLift, evaluateProgressionDecision, resolveNextAdaptiveSlot,
+  resolveNextProgressionSlot, suggestProgression,
+} from './engine.js';
 import { isJtShedProgram } from './programs/jt-shed-model.js';
 import { isShedPplulProgram } from './programs/shed-pplul-model.js';
 import { resolveExercise } from './exercises/catalog.js';
@@ -236,15 +236,14 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
     // inventing a load.
     const prescribedReps = done.map((s) => parseInt(s.tr, 10) || 0).filter((v) => v > 0);
     const repTarget = prescribedReps.length ? Math.min(...prescribedReps) : 0;
-    const loadModes = done.map((set) => set?.calc?.loadMode || resolvedLoadMode(set, name));
+    const loadModes = done.map((set) => set?.calc?.loadMode || resolvedLoadMode(set, name, state));
     const uniformMode = loadModes.length > 0 && loadModes.every((mode) => mode === loadModes[0]);
     let next = null;
-    if (repTarget > 0 && uniformMode) {
+    if (program) {
       const barbell = resolveExercise(name)?.equipment?.includes('barbell') === true;
       const specialized = isJtShedProgram(program) || isShedPplulProgram(program);
       // A legacy receipt with no activation/programme identity has no reliable
-      // comparable occurrence. It must not fall back to a generic increase for
-      // a barbell lift. Authored models keep their existing receipt copy.
+      // comparable occurrence. Authored models keep their existing receipt copy.
       const identified = !!(wd.activationId && wd.programId);
       const legacySuggestion = () => {
         const suggestion = suggestProgression(done, repTarget, {
@@ -257,10 +256,9 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
         if (suggestion && suggestion.action !== 'baseline' && Number(suggestion.weight) > 0) next = suggestion;
       };
       if (specialized) {
-        if (barbell) legacySuggestion();
-        else legacySuggestion();
+        if (repTarget > 0 && uniformMode) legacySuggestion();
       } else if (barbell) {
-        if (identified && program && dateISO) {
+        if (repTarget > 0 && uniformMode && identified && dateISO) {
           // Project only the next verified matching slot under this activation.
           // The decision is evaluated from the rows up to THIS workout, so later
           // sessions cannot retroactively change this receipt.
@@ -293,48 +291,51 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
             }
           }
         }
-      } else if (program) {
-        // Non-barbell/dumbbell/machine/bodyweight/assisted/timed/distance:
-        // one adaptive evaluator explains the next session for this receipt.
-        try {
-          const shapes = new Set(done.map((set) => setModeOf(set)));
-          const shape = shapes.size === 1
-            ? ([...shapes][0] === 'time' ? 'time' : [...shapes][0] === 'distance' ? 'distance' : 'reps')
-            : 'reps';
-          const storedTarget = program?.prescriptions?.[day]?.[name];
-          const effortSource = normalizeEffortTarget(storedTarget) ? storedTarget : done[0];
-          const effort = normalizeEffortTarget(effortSource);
-          const target = {
-            sets: done.length,
-            reps: String(repTarget),
-            ...(shape === 'time' ? { mode: 'time', sec: Math.max(...done.map((set) => Number(set?.sec) || 0)) } : {}),
-            ...(shape === 'distance' ? { mode: 'distance', dist: Math.max(...done.map((set) => Number(set?.dist) || 0)) } : {}),
-            ...(effort ? { targetRirMin: effort.rirMin, targetRirMax: effort.rirMax } : {}),
-          };
-          const previousRows = receiptHistory.priorRows.slice(0, 3).map((row) => ({ date: row.date, sets: row.workingSets }));
-          const decision = evaluateAdaptiveProgression({
-            exerciseName: name,
-            target,
-            sets: done,
-            previous: previousRows,
-            strategy: program?.progressionStyle || state?.settings?.progressionStrategy,
-            goal: normalizeTrainingGoal(state?.settings?.progressionGoal),
-            unit: weightUnit,
-            incrementKg: state?.settings?.progressionIncrement,
-            loadMode: loadModes[0],
-            shape,
-          });
-          if (['load-up', 'rep-up', 'hold', 'reduce-load', 'reduce-assistance', 'review-volume', 'consider-recovery'].includes(decision.action)) {
-            next = {
-              ...decision,
-              rationale: decision.rationale || decision.reason,
-              weight: decision.displayedWeight != null ? decision.displayedWeight : '',
-              reps: decision.reps == null ? '' : decision.reps,
-              summary: decision.summary || '',
-            };
+      } else if (identified && dateISO) {
+        // Non-barbell/dumbbell/machine/bodyweight/assisted/timed/distance: the
+        // same pure evaluator the logger and Progress use explains the next
+        // session from rows frozen at THIS workout's date. No later session can
+        // retroactively change an earlier receipt.
+        const nextSlot = resolveNextAdaptiveSlot(state, {
+          weekKey: week,
+          day,
+          exerciseName: name,
+          date: dateISO,
+          program,
+          programId: wd.programId,
+          activationId: wd.activationId,
+          unit: weightUnit,
+          increment: state?.settings?.progressionIncrement,
+        });
+        if (nextSlot) {
+          try {
+            const decisionRows = receiptHistory.rows.filter((row) =>
+              row.activationId === wd.activationId
+              && row.programId === wd.programId
+              && row.day === day
+              && row.date <= dateISO);
+            const diagnostic = evaluateAdaptiveLift(state, {
+              program,
+              weekKey: nextSlot.weekKey,
+              day,
+              liftName: name,
+              target: nextSlot.target,
+              date: nextSlot.date,
+              occurrences: decisionRows,
+            });
+            const decision = diagnostic?.adaptiveDecision;
+            if (decision && ['load-up', 'rep-up', 'hold', 'reduce-load', 'reduce-assistance', 'review-volume', 'consider-recovery'].includes(decision.action)) {
+              next = {
+                ...decision,
+                rationale: decision.rationale || decision.reason,
+                weight: decision.displayedWeight != null ? decision.displayedWeight : '',
+                reps: decision.reps == null ? '' : decision.reps,
+                summary: decision.summary || '',
+              };
+            }
+          } catch {
+            next = null;
           }
-        } catch {
-          next = null;
         }
       }
     }

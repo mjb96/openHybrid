@@ -248,20 +248,23 @@ function repMissForLift(state, program, day, weekNumber, lift, destinationDate, 
   });
   const repTarget = Number(repGoalFromTarget(target?.reps)) || 0;
   if (!repTarget) return null;
+  const timedTarget = target?.mode === 'time' || (Number(target?.sec) || 0) > 0;
+  const distanceTarget = target?.mode === 'distance' || (Number(target?.dist) || 0) > 0;
+  const targetUnit = timedTarget ? 'sec' : distanceTarget ? 'm' : 'reps';
   try {
     const diagnostic = computeDiagnosticForLift(weekKey, day, lift, repTarget, {
       program, target, date: destinationDate, progressionStyle: program?.progressionStyle,
     });
     const decision = diagnostic?.ti1Decision || diagnostic?.adaptiveDecision;
     const repeated = decision?.reasonCode === 'repeated-miss'
-      || diagnostic?.adaptiveDecision?.outcome === 'review-volume';
+      || ['review-volume', 'reduce-load'].includes(diagnostic?.adaptiveDecision?.outcome);
     if (!diagnostic?.isStalled || !repeated) return null;
     const evidence = decision?.evidence;
     if (!evidence?.activityId || !activityExists(activities, evidence.activityId)) return null;
     return {
       kind: 'miss',
       action: 'Review the sets that missed your target.',
-      evidence: `${lift} missed ${evidence.threshold ?? repTarget} reps in ${evidence.sessions || 3} comparable workouts.`,
+      evidence: `${lift} missed ${evidence.threshold ?? repTarget} ${targetUnit} in ${evidence.sessions || 3} comparable workouts.`,
       linkLabel: 'View latest workout',
       link: { action: 'open-activity-detail', activityId: evidence.activityId },
       tone: 'coaching',

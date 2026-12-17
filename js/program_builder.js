@@ -21,7 +21,7 @@ import {
   PROGRESSION_SHAPES, DELOAD_CADENCES, planProgressionShape, applyProgressionShape,
   describeProgressionPlan,
 } from './programs/progression.js';
-import { PROGRESSION_STYLES, normalizeProgressionStyle } from './programs/progression-style.js';
+import { PROGRESSION_STYLES, normalizeProgressionStyle, resolveProgressionStrategy } from './programs/progression-style.js';
 import {
   EDITOR_DAYS, EDITOR_DAY_LABELS, copyProgramDay, dayTrainingSummary,
   previewProgramWeek, programEditorSummary, normaliseProgramName, validateProgramDraft,
@@ -368,7 +368,14 @@ function renderSchedule(program) {
 
 function renderProgression(program) {
   const simple = progressionMode === 'simple';
-  const progressionStyle = normalizeProgressionStyle(program.progressionStyle);
+  const explicitStyle = program.progressionStyle;
+  const progressionStyle = resolveProgressionStrategy({
+    programStyle: explicitStyle,
+    globalStyle: appState.settings?.progressionStrategy,
+  });
+  const defaultNote = explicitStyle
+    ? ''
+    : ' Using your app default until you choose one for this plan.';
   return `
     <section id="builderSection-progression" aria-labelledby="builderProgressionTitle">
       <div class="program-editor__section-heading">
@@ -380,7 +387,7 @@ function renderProgression(program) {
       </div>
       <div class="program-editor__coach-style">
         <div class="program-editor__eyebrow">COACH PROGRESSION</div>
-        <p>How the suggested next load responds when you complete the target.</p>
+        <p>How the suggested next load responds when you complete the target.${defaultNote}</p>
         <div class="program-editor__shape-list" role="radiogroup" aria-label="Coach progression style">
           ${PROGRESSION_STYLES.map((style) => `
             <button class="program-editor__shape${style.id === progressionStyle ? ' is-active' : ''}"

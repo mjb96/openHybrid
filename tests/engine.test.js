@@ -468,16 +468,16 @@ test('suggested loads snap to the active profile inventory', () => {
   const dumbbellState = makeState('Dumbbell Bench Press', [{ w: '12.5', r: '8', c: true, rpe: '7' }]);
   initEngine(() => dumbbellState, () => DAYS);
   const dumbbell = computeDiagnosticForLift('2', 'mon', 'Dumbbell Bench Press', 8);
-  assert.equal(dumbbell.progression.action, 'load-up');
-  assert.equal(dumbbell.progression.weight, 15);
-  assert.match(dumbbell.progression.rationale, /Nearest available kg dumbbell weight/);
+  assert.equal(dumbbell.progression.action, 'hold');
+  assert.equal(dumbbell.progression.weight, 12.5);
+  assert.match(dumbbell.progression.rationale, /No kg dumbbell step within 1.25 kg/);
 
   const stackState = makeState('Leg Press', [{ w: '20', r: '8', c: true, rpe: '7' }]);
   initEngine(() => stackState, () => DAYS);
   const stack = computeDiagnosticForLift('2', 'mon', 'Leg Press', 8);
-  assert.equal(stack.progression.action, 'load-up');
-  assert.equal(stack.progression.weight, 30);
-  assert.match(stack.progression.rationale, /Nearest available kg stack weight/);
+  assert.equal(stack.progression.action, 'hold');
+  assert.equal(stack.progression.weight, 20);
+  assert.match(stack.progression.rationale, /No kg stack step within 1.25 kg/);
 
   // No inventory means the historical increment-based suggestion is untouched.
   const bareState = makeState('Dumbbell Bench Press', [{ w: '12.5', r: '8', c: true, rpe: '7' }]);

@@ -80,15 +80,9 @@ export function effortTargetForPatch(patch, current = {}) {
   const keys = ['targetRirMin', 'targetRirMax', 'targetRpeMin', 'targetRpeMax'];
   const touches = keys.some((key) => Object.prototype.hasOwnProperty.call(patch || {}, key));
   if (!touches) return normalizeEffortTarget(current);
-  const source = {};
-  if (Object.prototype.hasOwnProperty.call(patch, 'targetRirMin') || Object.prototype.hasOwnProperty.call(patch, 'targetRirMax')) {
-    source.targetRirMin = patch.targetRirMin;
-    source.targetRirMax = patch.targetRirMax;
-  } else {
-    source.targetRpeMin = patch.targetRpeMin;
-    source.targetRpeMax = patch.targetRpeMax;
-  }
-  return normalizeEffortTarget(source);
+  // Normalizing the whole patch rejects contradictory RIR/RPE pairs while
+  // still accepting either representation alone (including RPE-only targets).
+  return normalizeEffortTarget(patch);
 }
 
 /** Human-readable optional effort target for a stored prescription. */
@@ -120,10 +114,21 @@ export function setLiftTarget(program, dayKey, liftName, patch) {
   const weight = patch.weight !== undefined ? clampWeight(patch.weight) : clampWeight(current.weight);
   if (rest != null) next.restSec = rest;
   if (weight != null) next.weight = weight;
-  const effort = effortTargetForPatch(patch, current);
-  if (effort) {
-    next.targetRirMin = effort.rirMin;
-    next.targetRirMax = effort.rirMax;
+  const effortKeys = ['targetRirMin', 'targetRirMax', 'targetRpeMin', 'targetRpeMax'];
+  const touchedEffort = effortKeys.some((key) => Object.prototype.hasOwnProperty.call(patch || {}, key));
+  const allBlankEffort = touchedEffort && effortKeys.every((key) => (
+    !Object.prototype.hasOwnProperty.call(patch, key)
+    || patch[key] == null || String(patch[key]).trim() === ''
+  ));
+  if (touchedEffort && allBlankEffort) {
+    // Explicit blank clears the optional range.
+  } else {
+    const effort = touchedEffort ? effortTargetForPatch(patch, current) : normalizeEffortTarget(current);
+    const effective = effort || (touchedEffort ? normalizeEffortTarget(current) : null);
+    if (effective) {
+      next.targetRirMin = effective.rirMin;
+      next.targetRirMax = effective.rirMax;
+    }
   }
   program.prescriptions[dayKey][liftName] = next;
   prunePrescriptions(program);
