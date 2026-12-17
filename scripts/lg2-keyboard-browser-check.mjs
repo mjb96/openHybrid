@@ -55,7 +55,7 @@ const { chromium, executablePath } = runtime;
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 
 try {
-  const context = await createBrowserContext(browser, { viewport: { width: 390, height: 780 }, colorScheme: 'dark' });
+  const context = await createBrowserContext(browser, { viewport: { width: 390, height: 780 }, colorScheme: 'dark', hasTouch: true });
   await context.addInitScript(([key, value]) => localStorage.setItem(key, value),
     ['hybrid_engine_v2_state', JSON.stringify(state)]);
   await context.addInitScript(pinClock, Date.parse('2026-11-25T09:00:00+11:00'));
@@ -118,6 +118,33 @@ try {
   check(sheet.active, 'the set sheet opened');
   check(sheet.bottom <= 421, `the sheet ends inside the visible viewport (bottom ${sheet.bottom})`);
   check(sheet.height <= 396, `the sheet is capped by the visible height (height ${sheet.height})`);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#setSheet.active', { state: 'hidden' });
+  await page.setViewportSize({ width: 390, height: 780 });
+  const rows = page.locator('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed) .cockpit-set-row');
+  const first = rows.first();
+  const done = first.locator('.gym-check');
+  await first.locator('.input-weight-node').fill('60');
+  await first.locator('.input-reps-node').fill('0');
+  await done.tap();
+  check(!await done.isChecked(), 'Done accepted invalid reps');
+  check(/At least 1 rep/i.test(await first.locator('.set-row-msg').textContent()),
+    'a refused Done tap did not explain the invalid reps');
+  check(await done.evaluate((control) => control === document.activeElement),
+    'a refused Done tap focused an editable field');
+
+  await first.locator('.input-reps-node').fill('5');
+  await done.tap();
+  check(await done.isChecked(), 'Done did not complete a valid set');
+  check(await done.evaluate((control) => control === document.activeElement),
+    'a successful Done tap focused an editable field');
+  check(await rows.nth(1).evaluate((row) => row.getAttribute('aria-current') === 'true'),
+    'Done did not mark the next set');
+
+  const nextWeight = rows.nth(1).locator('.input-weight-node');
+  await nextWeight.tap();
+  check(await nextWeight.evaluate((control) => control === document.activeElement),
+    'tapping the next weight did not let the athlete start editing');
   check(errors.length === 0, `no page errors (${errors.join('; ') || 'none'})`);
   await context.close();
 } finally {

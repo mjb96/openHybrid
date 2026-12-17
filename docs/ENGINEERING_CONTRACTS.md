@@ -1757,13 +1757,13 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   name/status wrap so the link/gear stay inside the clipped card.
   Comparison against last time is `compareWithPrevious`
   (`js/workout/set-entry.js`), shared by the template and the in-place refresh
-  after a tick so the glyph appears without a re-render. Ticking a set focuses
-  the next unticked weight in the same exercise (`focusNextSetRow`; it takes the
-  immediate unticked row, typed or blank, so nothing is skipped). Inputs declare
-  `enterkeyhint="next"`; Enter walks weight → value → the next set and lands on
-  the tick at the end. `tap-audit-browser-check` reports characters typed and
-  fields auto-advanced; `lg2-keyboard-browser-check` drives the real key
-  sequence. Cross-exercise advance waits on the completed card's RPE-pad
+  after a tick so the glyph appears without a re-render. Done keeps focus on
+  the checkbox for both a valid set and an inline validation error. The next
+  unticked row retains its cue and is revealed above the rest dock. Inputs
+  declare `enterkeyhint="next"`; Enter walks weight → value → the next
+  unticked set and lands on Done at the end. `tap-audit-browser-check` reports
+  characters typed and the next-set cue. `lg2-keyboard-browser-check` drives
+  touch completion and the real key sequence. Cross-exercise advance waits on the completed card's RPE-pad
   decision. The
   weight-unit label lives in `js/workout/units.js`, and run distance/pace
   conversion lives in `js/workout/run-units.js` (pure; distance is
