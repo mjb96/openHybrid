@@ -14,10 +14,29 @@
 // exercise that never lifts it, and roughly triple the volume, on catalogue
 // exercises that really exist (`Band Triceps Pushdown`, `Band Leg Curl`).
 
+import { catalogueLoadModel } from '../exercises/load-model.js';
+
+// Legacy fallback for uncatalogued aliases/imported names. Catalogue metadata
+// is the primary classification (e.g. Reverse Crunch / Plank are bodyweight).
 const BODYWEIGHT_PATTERN = /\b(?:pull[ -]?ups?|chin[ -]?ups?|(?:chest |tricep )?dips?|push[ -]?ups?)\b/i;
 
 export function isBodyweightExercise(name) {
+  const model = catalogueLoadModel(name);
+  if (model.loadClass !== 'external-load') return true;
   return BODYWEIGHT_PATTERN.test(String(name || ''));
+}
+
+/**
+ * Whether a row in this load mode owns an editable weight/added-load field.
+ * Bodyweight and assisted rows never require a weight; added resistance (the
+ * existing Weighted mode) and external band resistance do.
+ * @param {string} loadMode
+ * @param {string} loadClass
+ */
+export function loadModeShowsWeight(loadMode, loadClass = 'external-load') {
+  if (loadMode === 'weighted') return true;
+  if (loadMode === 'banded') return loadClass === 'external-load';
+  return false;
 }
 
 /**

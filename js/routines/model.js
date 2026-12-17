@@ -113,6 +113,9 @@ function shapeValue(working, anchor, field) {
  * @returns {any}
  */
 function applyLoadIdentity(prescription, anchor, name) {
+  // Legacy sets with no explicit mode/flag keep their exact legacy prescription;
+  // metadata classification must not stamp new fields onto an old record.
+  if (!anchor?.loadMode && !anchor?.bw && !anchor?.band && !anchor?.calcVersion) return prescription;
   const loadMode = resolvedLoadMode(anchor, name);
   const band = anchor?.band ? String(anchor.band) : null;
   if (loadMode === 'bodyweight') {

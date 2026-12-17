@@ -1314,6 +1314,227 @@ try {
       await context.close();
     }
   }
+
+  // ---- WLC-10: unweighted bodyweight rows omit Weight, validate reps/time,
+  // survive reload and keep added-resistance/assisted controls ---------------
+  const wlcBodyweightFixture = (theme) => {
+    const state = buildSyntheticAthleteState({ theme });
+    const program = state.customPrograms[0];
+    const names = ['Reverse Crunch', 'Plank', 'Pull-Up'];
+    program.days.mon.lifts = [...names, ...program.days.mon.lifts.filter((name) => !names.includes(name))];
+    program.prescriptions.mon['Reverse Crunch'] = { sets: 1, reps: 12, restSec: 0 };
+    program.prescriptions.mon.Plank = { sets: 1, reps: '', restSec: 0 };
+    program.prescriptions.mon['Pull-Up'] = { sets: 1, reps: 5, restSec: 0 };
+    state.weeks['5'].lifts.mon = {
+      'Reverse Crunch': [{ w: '', r: '', c: false }],
+      Plank: [{ w: '', r: '', c: false, mode: 'time', sec: '' }],
+      'Pull-Up': [{ w: '', r: '', c: false }],
+      ...state.weeks['5'].lifts.mon,
+    };
+    state.weeks['5'].liftOrder.mon = [...names, ...(state.weeks['5'].liftOrder.mon || [])];
+    return state;
+  };
+  for (const config of [
+    { width: 320, theme: 'dark', zoom: false },
+    { width: 320, theme: 'light', zoom: true },
+    { width: 390, theme: 'dark', zoom: true },
+    { width: 390, theme: 'light', zoom: false },
+  ]) {
+    const { width, theme, zoom } = config;
+    const tag = `wlc10/${width}px/${theme}${zoom ? '/200%' : ''}`;
+    const context = await createBrowserContext(browser, {
+      viewport: { width, height: 900 }, timezoneId: SYNTHETIC_TIMEZONE, colorScheme: theme,
+    });
+    const state = wlcBodyweightFixture(theme);
+    await context.addInitScript(([key, value]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+    }, [SYNTHETIC_STORAGE_KEY, JSON.stringify(state)]);
+    await context.addInitScript(pinClock, SYNTHETIC_CLOCK_MS);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    try {
+      await page.goto(BASE, { waitUntil: 'networkidle' });
+      await enterCockpit(page, { day: 'mon' });
+      const start = page.locator('#startWorkoutBtn');
+      if (await start.isVisible()) await start.click();
+      await page.waitForSelector('#cockpitActiveHead:not([hidden])');
+      if (zoom) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      await page.waitForTimeout(150);
+      const openCard = async (name) => {
+        const card = page.locator(`.cockpit-exercise[data-liftname="${name}"]`);
+        if (!(await card.count())) return card;
+        if (await card.evaluate((node) => node.classList.contains('collapsed'))) {
+          await card.locator('.cockpit-header-clickzone').click();
+          await page.waitForTimeout(180);
+        }
+        return card;
+      };
+      const pageOverflowAtStart = await page.evaluate(() =>
+        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (pageOverflowAtStart > 1) fail(`${tag}: page overflow ${pageOverflowAtStart}px`);
+      const checkCardLayout = async (card, name) => {
+        const info = await card.evaluate((node) => {
+          const head = node.querySelector('.set-rows-head');
+          const labels = [...(head?.querySelectorAll('.srh-lbl') || [])].map((label) => label.textContent.trim());
+          const rows = [...node.querySelectorAll('.cockpit-set-row')];
+          const controls = [...node.querySelectorAll('.input-set-value-node, .gym-check, .set-num-lbl')]
+            .map((control) => ({ w: control.getBoundingClientRect().width, h: control.getBoundingClientRect().height }));
+          return {
+            labels,
+            weightInputs: node.querySelectorAll('.input-weight-node').length,
+            noWeightRows: node.querySelectorAll('.set-row--no-weight').length,
+            rows: rows.length,
+            rowOverflow: rows.reduce((max, row) => Math.max(max, row.scrollWidth - row.clientWidth), 0),
+            labelOverflow: [...(head?.querySelectorAll('.srh-lbl') || [])].some((label) => label.scrollWidth > label.clientWidth + 1),
+            controls,
+          };
+        });
+        console.log(`${tag} ${name} layout:`, JSON.stringify(info));
+        if (info.weightInputs !== 0 || info.noWeightRows !== info.rows) {
+          fail(`${tag}: ${name} did not omit the Weight field for unweighted rows (${JSON.stringify(info)})`);
+        }
+        if (info.labels.some((label) => /weight/i.test(label))) {
+          fail(`${tag}: ${name} header still shows Weight (${info.labels.join('|')})`);
+        }
+        if (info.rowOverflow > 0) fail(`${tag}: ${name} row overflows by ${info.rowOverflow}px`);
+        if (info.labelOverflow) fail(`${tag}: ${name} header caption clips`);
+        if (info.controls.some((control) => control.w < 43.5 || control.h < 43.5)) {
+          fail(`${tag}: ${name} has a control below 44px`);
+        }
+      };
+
+      // Reverse Crunch accepts reps alone and persists a zero-tonnage completed row.
+      const crunch = await openCard('Reverse Crunch');
+      if (!(await crunch.count())) fail(`${tag}: Reverse Crunch card missing`);
+      await checkCardLayout(crunch, 'Reverse Crunch');
+      await crunch.locator('.cockpit-set-row').first().locator('.input-reps-node').fill('12');
+      await crunch.locator('.cockpit-set-row').first().locator('.gym-check').click();
+      await page.waitForTimeout(350);
+
+      // Plank accepts duration alone and persists as timed bodyweight work.
+      const plank = await openCard('Plank');
+      if (!(await plank.count())) fail(`${tag}: Plank card missing`);
+      await checkCardLayout(plank, 'Plank');
+      await plank.locator('.cockpit-set-row').first().locator('.input-time-node').fill('0:45');
+      await plank.locator('.cockpit-set-row').first().locator('.gym-check').click();
+      await page.waitForTimeout(350);
+
+      // Added resistance remains reachable through Set options and owns Weight.
+      const pullUp = await openCard('Pull-Up');
+      if (!(await pullUp.count())) fail(`${tag}: Pull-Up card missing`);
+      await checkCardLayout(pullUp, 'Pull-Up');
+      await pullUp.locator('.set-num-lbl').first().click();
+      await page.waitForSelector('#setSheet.active');
+      const loadLabels = await page.locator('#setSheetLoad button').allTextContents();
+      if (loadLabels.join('|') !== 'Weighted|Bodyweight|Assisted|Band') {
+        fail(`${tag}: Pull-Up load controls changed (${loadLabels.join('|')})`);
+      }
+      await page.click('#setSheetLoad [data-mode="weighted"]');
+      await page.waitForTimeout(250);
+      await page.click('#setSheet .sheet-close-btn');
+      await page.waitForTimeout(250);
+      const addedRow = pullUp.locator('.cockpit-set-row').first();
+      if (!(await addedRow.locator('.input-weight-node').count())) {
+        fail(`${tag}: added-resistance mode did not show the Weight field`);
+      }
+      await addedRow.locator('.input-weight-node').fill('10');
+      await addedRow.locator('.input-reps-node').fill('5');
+      await addedRow.locator('.gym-check').click();
+      await page.waitForTimeout(350);
+
+      const stored = await page.evaluate(async () => {
+        const state = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+        const { setVolume, setSummary, isValidWorkingSet } = await import('./js/set-utils.js');
+        const day = state.weeks?.['5']?.lifts?.mon || {};
+        const out = {};
+        for (const name of ['Reverse Crunch', 'Plank', 'Pull-Up']) {
+          const set = day[name]?.[0] || null;
+          out[name] = set ? {
+            set, volume: setVolume(set), summary: setSummary(set), valid: isValidWorkingSet(set),
+          } : null;
+        }
+        return out;
+      });
+      console.log(`${tag} stored:`, JSON.stringify(stored));
+      const rc = stored['Reverse Crunch'];
+      if (!rc?.set?.c || !rc.valid || rc.volume !== 0 || rc.set.calcVersion !== 2
+        || rc.set.calc?.loadMode !== 'bodyweight' || rc.set.calc?.loadClass !== 'bodyweight-only'
+        || rc.set.r !== '12' || rc.summary !== '12 reps') {
+        fail(`${tag}: Reverse Crunch completion is wrong (${JSON.stringify(rc)})`);
+      }
+      const pl = stored.Plank;
+      if (!pl?.set?.c || !pl.valid || pl.volume !== 0 || pl.set.calcVersion !== 2
+        || pl.set.calc?.loadMode !== 'bodyweight' || pl.set.calc?.loadClass !== 'bodyweight-only'
+        || Number(pl.set.sec) !== 45 || pl.set.mode !== 'time') {
+        fail(`${tag}: Plank completion is wrong (${JSON.stringify(pl)})`);
+      }
+      const pu = stored['Pull-Up'];
+      if (!pu?.set?.c || !pu.valid || pu.volume !== 50 || pu.set.calcVersion !== 2
+        || pu.set.calc?.loadMode !== 'weighted' || pu.set.calc?.loadClass !== 'weighted-bodyweight'
+        || String(pu.set.w) !== '10' || pu.summary !== '10kg × 5') {
+        fail(`${tag}: added-resistance Pull-Up completion is wrong (${JSON.stringify(pu)})`);
+      }
+
+      // Completed bodyweight rows survive reload without reviving Weight.
+      await page.reload({ waitUntil: 'networkidle' });
+      await enterCockpit(page, { day: 'mon' });
+      await page.waitForSelector('#cockpitExercisesContainer .cockpit-exercise');
+      if (zoom) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      await page.waitForTimeout(200);
+      const reloaded = await page.evaluate(async () => {
+        const state = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+        const day = state.weeks?.['5']?.lifts?.mon || {};
+        const { setVolume } = await import('./js/set-utils.js');
+        const card = (name) => document.querySelector(`.cockpit-exercise[data-liftname="${name}"]`);
+        return {
+          crunch: { checked: !!card('Reverse Crunch')?.querySelector('.gym-check')?.checked, weightInput: !!card('Reverse Crunch')?.querySelector('.input-weight-node'), volume: setVolume(day['Reverse Crunch']?.[0]) },
+          plank: { checked: !!card('Plank')?.querySelector('.gym-check')?.checked, weightInput: !!card('Plank')?.querySelector('.input-weight-node'), volume: setVolume(day.Plank?.[0]) },
+          pullUp: { checked: !!card('Pull-Up')?.querySelector('.gym-check')?.checked, weightValue: card('Pull-Up')?.querySelector('.input-weight-node')?.value || '' },
+        };
+      });
+      console.log(`${tag} reloaded:`, JSON.stringify(reloaded));
+      if (!reloaded.crunch.checked || reloaded.crunch.weightInput || reloaded.crunch.volume !== 0) {
+        fail(`${tag}: Reverse Crunch did not survive reload cleanly (${JSON.stringify(reloaded.crunch)})`);
+      }
+      if (!reloaded.plank.checked || reloaded.plank.weightInput || reloaded.plank.volume !== 0) {
+        fail(`${tag}: Plank did not survive reload cleanly (${JSON.stringify(reloaded.plank)})`);
+      }
+      if (!reloaded.pullUp.checked || String(reloaded.pullUp.weightValue) !== '10') {
+        fail(`${tag}: added-resistance Pull-Up did not survive reload cleanly (${JSON.stringify(reloaded.pullUp)})`);
+      }
+
+      // History list + detail show the completed bodyweight work with no 0 kg.
+      await page.click('.nav-item[data-target="home"]');
+      await page.waitForFunction(() => typeof window._hybridGetProgram === 'function'
+        && !!document.querySelector('#homeTodayCard #homePrimaryCta'));
+      await page.locator('#homeQuickActions [data-action="open-activities"]').click();
+      await page.waitForSelector('#activitiesScreen', { state: 'visible', timeout: 5000 });
+      const historyRow = page.locator('#activitiesScreen .activity-history-row--strength[data-week="5"][data-day="mon"]');
+      await historyRow.waitFor({ timeout: 5000 });
+      const historyListText = await historyRow.innerText();
+      if (/(^|[^\d.])0\s*kg/i.test(historyListText)) fail(`${tag}: History list shows 0 kg (${historyListText})`);
+      await historyRow.click();
+      await page.waitForFunction(() => /Reverse Crunch/.test(document.getElementById('activitiesContent')?.textContent || ''));
+      const historySummary = await page.locator('#activitiesContent').innerText();
+      if (!/Reverse Crunch/.test(historySummary) || !/12 reps/.test(historySummary)
+        || !/Plank/.test(historySummary) || !/10 kg × 5/.test(historySummary)) {
+        fail(`${tag}: History summary is missing completed work (${historySummary})`);
+      }
+      if (/(^|[^\d.])0\s*kg|80 kg × 12/.test(historySummary)) fail(`${tag}: History summary shows fake load (${historySummary})`);
+      await page.click('#activitiesContent [data-recap-tab="breakdown"]');
+      await page.waitForFunction(() => /timed holds/.test(document.getElementById('activitiesContent')?.textContent || ''));
+      const historyBreakdown = await page.locator('#activitiesContent').innerText();
+      if (!/Reverse Crunch/.test(historyBreakdown) || !/12 reps/.test(historyBreakdown)
+        || !/Plank/.test(historyBreakdown) || !/45/.test(historyBreakdown)) {
+        fail(`${tag}: History breakdown is missing completed work (${historyBreakdown})`);
+      }
+      if (/(^|[^\d.])0\s*kg|80 kg × 12/.test(historyBreakdown)) fail(`${tag}: History breakdown shows fake load (${historyBreakdown})`);
+      if (errors.length) fail(`${tag}: browser errors: ${errors.join(' | ')}`);
+    } finally {
+      await context.close();
+    }
+  }
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

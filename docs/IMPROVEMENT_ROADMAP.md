@@ -3003,7 +3003,7 @@ are unchanged by this handoff.
 
 ## 27. Workout Logging and Calculation Accuracy — mandatory v1.0.0 milestone
 
-**Status: IN PROGRESS (16 December 2026).** The owner has directed the
+**Status: IN PROGRESS (17 December 2026).** The owner has directed the
 takeover to continue the bounded sequence with exact-head approval before each
 merge. The [requirement ledger](design/workout-logging-calculation/README.md)
 records the requirements and acceptance gates. Swipe Delete and discoverability
@@ -3011,7 +3011,8 @@ merged in #528 (`0.11.0`). The calculation and historical safety slice
 [#529](https://github.com/mjb96/openHybrid/pull/529) merged as `08d90c87`
 (`0.12.0`, schema v20) from approved head `91382f7e`. The merged tree matched
 the approved tree. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49939758345)
-passed on the approved head.
+passed on the approved head. WLC-10 bodyweight logging is a local `0.15.0`
+review candidate above merged Share Studio `0.14.0`; see below.
 
 - [Set options, discoverability, swipe-delete, inline effort, logging settings and bodyweight table](design/workout-logging-calculation/set-options-and-swipe.md)
 - [Catalogue audit and proposed metadata](design/workout-logging-calculation/catalogue-audit.md)
@@ -3056,6 +3057,28 @@ captured at 320/390/412/desktop/200% Light + Studio dark in
 `docs/screenshots/workout-logging-calculation/`; 13 proposed Studio mockups
 rendered and inspected; regression matrix and physical Android checklist
 recorded. **No shipped source, schema, version or production asset was changed.**
+
+### WLC-10 bodyweight entry — local review candidate
+
+Local branch `opencode/wlc-10-bodyweight-clean` from merged `main` `53f6d2c2`
+targets `0.15.0` above Share Studio `0.14.0` (internal build `b841d2862f57d`).
+Reverse Crunch accepts reps alone and Plank duration alone with no Weight
+field, weight validation or `0 kg` requirement. Metadata load classification
+chooses bodyweight/assisted/added-resistance/external field plans; added
+resistance keeps Weight, assisted rows hide it and mixed cards keep aligned
+read-only placeholders. New non-external completions freeze canonical v2
+snapshots and add only actual external load to volume; History list/detail/
+breakdown, recaps, Share, previous values and progression omit body mass and
+`0 kg`. Legacy completed rows and routine prescriptions are not rewritten. No
+schema migration, new dependency or server was added.
+
+`npm run verify` passed static gates and **3,801 Node tests**; full local
+`npm run preflight` passed all **73 required browser checks in 802.9 s**
+(concurrency 3; one unrelated `plans-browse` timeout retry passed). Rendered
+rows and mixed-card placeholders were inspected at 320/390/412, 200% text and
+Light/Studio dark. Physical Android keyboard and device checks are **NOT RUN**.
+Not pushed and no draft PR open; publishing requires owner authorization.
+[WLC ledger](design/workout-logging-calculation/README.md#wlc-10-bodyweight-entry--local-review-candidate-17-december-2026).
 
 ### C4 Rate a set during rest — review candidate
 
@@ -3109,6 +3132,10 @@ retry passed. [Design](design/share-studio.md) ·
 [Inspected gallery](screenshots/share-studio/README.md).
 
 ## 23. Session log
+
+- **2026-12-17 — WLC-10 bodyweight entry local review candidate (`0.15.0`).**
+  - On `opencode/wlc-10-bodyweight-clean` from `main` `53f6d2c2`, Reverse Crunch and Plank accept reps/time without Weight or a weight error; metadata drives bodyweight/assisted/added-resistance/external rows, mixed cards keep aligned read-only cells, and new non-external completions freeze v2 snapshots and count only actual external load in volume. History/recap/Share/previous formatting omits body mass and `0 kg`; legacy records and routines are unchanged.
+  - `npm run verify` passed 3,801 Node tests and static gates; `npm run preflight` passed all 73 required browser checks in 802.9 s (one unrelated plans-browse timeout retry passed). Inspected 320/390/412, 200% text, Light/Studio dark rows and mixed-card placeholders. Physical Android remains **NOT RUN**; local commit is not pushed and no draft PR is open. [Candidate](#wlc-10-bodyweight-entry--local-review-candidate) · [WLC ledger](design/workout-logging-calculation/README.md#wlc-10-bodyweight-entry--local-review-candidate-17-december-2026).
 
 - **2026-12-17 — Share Studio prepared as a review candidate (`0.14.0`).**
   - Built on the verified C4 head `c5707d99` with schema v20. The same stored image is used before and after reopening. Verified persisted crop controls and inspected updated synthetic PNG and UI captures. Gradle `testDebugUnitTest lintDebug assembleDebug` passed. Physical Android acceptance remains outstanding.
@@ -3184,8 +3211,3 @@ retry passed. [Design](design/share-studio.md) ·
   - Deferred separately: V6 Profile/Goals, Running leaf, week-start/rest-alert moves, V5b Data centre, V15a updates, V14 offline/help/privacy, Android permission diagnostics, new preferences and storage-quota UI rollback. Specification: [V3 visual spec](design/cycle-3/settings-v3-visual-spec.md); captures: [V3 gallery](screenshots/v3-settings/README.md).
   - Evidence: `npm run verify` passed; full `npm run preflight` passed 70/70 browser checks in 852.6 s (three timeout retries, all passed on retry); `contrast-audit` 0 P0/P1/P2 across five modes; Settings surface checks and `tap-map --surface=settings` (21/21 origins, 0 defects) passed; full tap-map 54/54 origins with only the pre-existing Progress exercise Back expected-destination row.
   - Exact-head Required verification was recorded on the PR. Delivered in PR #521; no signed build, tag or release.
-
-- **2026-12-15 — V7 design merged, implementation held for owner approval.**
-  - [PR #517](https://github.com/mjb96/openHybrid/pull/517) squash-merged at `415d7822` from approved head `f7fbb136`. The trees match. The production runtime allowlist is unchanged, and the index, manifest, worker and five other deployed files match both commits. [Required verification](https://github.com/mjb96/openHybrid/actions/runs/49416563104) · [Main security scan](https://github.com/mjb96/openHybrid/actions/runs/49417640557).
-  - [PR #518](https://github.com/mjb96/openHybrid/pull/518) preserves Flash's shared session sheet, week panel and one-tap workout entry. The review pass restores the Studio surface and reflow, corrects dated recaps and guarded Train previews, and preserves sibling preferences through density saves, Reset and backup transfer. Codex's rebased candidate `d249f5ba` passed exact-head Required verification, CodeQL and the Workers preview. The takeover review corrected Customize Home preview reflow at 320/390 with 200% text, hid the empty Recovery group on rest days without readiness, and suppressed the duplicate week-end next-session line; local `npm run verify` and the full 70-check preflight passed. [Production-bundle screenshots](screenshots/v7-home-train/implementation/README.md) and [handoff](../HANDOFF.md). Exact-head CI is recorded on the PR.
-  - Physical Android and owner-installed PWA remain outstanding. The implementation still requires exact-head owner approval.

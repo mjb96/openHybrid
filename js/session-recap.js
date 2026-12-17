@@ -288,13 +288,20 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
       }
       // Barbell + incomplete identity/programme/date: next stays null.
     }
-    const previous = (priorRow?.workingSets || []).slice(0, 4).map((set) => ({
-      w: parseFloat(set?.w) || 0,
-      r: parseInt(set?.r, 10) || 0,
-      mode: setModeOf(set),
-      sec: Number(set?.sec) || 0,
-      dist: Number(set?.dist) || 0,
-    }));
+    const previous = (priorRow?.workingSets || []).slice(0, 4).map((set) => {
+      const prior = {
+        w: parseFloat(set?.w) || 0,
+        r: parseInt(set?.r, 10) || 0,
+        mode: setModeOf(set),
+        sec: Number(set?.sec) || 0,
+        dist: Number(set?.dist) || 0,
+        loadMode: set?.loadMode,
+        bw: set?.bw,
+        band: set?.band,
+      };
+      if (set?.calcVersion === 2 && set?.calc) prior.calc = set.calc;
+      return prior;
+    });
 
     lifts.push({
       name, sets: done.length, reps: liftReps, volume: Math.round(liftVol),
@@ -485,7 +492,10 @@ function _liftSummaryRows(r) {
     <div class="recap-lift">
       <div class="recap-lift__name">${esc(l.name)}${_prBadges(l)}</div>
       <div class="recap-lift__detail">
-        ${l.topSet ? `${displayLoad(l.topSet.w, unit)} ${unit} × ${l.topSet.r}`
+        ${l.topSet
+          ? (Number(l.topSet.w) > 0
+            ? `${displayLoad(l.topSet.w, unit)} ${unit} × ${l.topSet.r}`
+            : `${l.topSet.r} ${plural(l.topSet.r, 'rep')}`)
           : l.topShape
             ? `${l.topShape.weight > 0 ? `${displayLoad(l.topShape.weight, unit)} ${unit} · ` : ''}best ${l.topShape.mode === SET_MODE.TIME ? formatDuration(l.topShape.value) : `${formatDistance(l.topShape.value)}m`}`
             : `${l.sets} ${plural(l.sets, 'set')}`}
@@ -575,11 +585,12 @@ function _liftSetGrid(r) {
             ${s.note ? `<span class="rc-set__note">${esc(s.note)}</span>` : ''}
           </div>`;
     }).join('');
+    const liftVolume = Math.round(fromCanonicalWeight(l.volume, unit) ?? 0);
     return `
     <div class="rc-exercise">
       <div class="rc-exercise__head">
         <span class="rc-exercise__name">${esc(l.name)}${l.pr ? ` 🏆 ${esc(_prPlain(l))}` : ''}</span>
-        <span class="rc-exercise__meta">${l.sets} sets${l.shape === SET_MODE.TIME ? ' · timed holds' : l.shape === SET_MODE.DISTANCE ? ' · carries' : ` · ${l.reps} reps · ${Math.round(fromCanonicalWeight(l.volume, unit) ?? 0).toLocaleString()} ${unit}`}</span>
+        <span class="rc-exercise__meta">${l.sets} sets${l.shape === SET_MODE.TIME ? ' · timed holds' : l.shape === SET_MODE.DISTANCE ? ' · carries' : ` · ${l.reps} reps${liftVolume > 0 ? ` · ${liftVolume.toLocaleString()} ${unit}` : ''}`}</span>
       </div>
       <div class="rc-sets">${rows}</div>
     </div>`;

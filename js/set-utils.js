@@ -145,11 +145,15 @@ export function setConventionLabels(set, unit = 'kg') {
 export function setSummary(s, unit = 'kg') {
   const mode = setModeOf(s);
   const convention = setConventionLabels(s, unit);
-  const weight = parseFloat(s?.w) || 0;
-  const modeOfLoad = convention ? s.calc.loadMode : s?.loadMode;
-  const load = convention && modeOfLoad === 'bodyweight' ? 'BW'
+  const recordedMode = convention ? s.calc.loadMode : s?.loadMode;
+  const bodyweightMode = recordedMode === 'bodyweight' || s?.bw === true;
+  const assistedMode = recordedMode === 'assisted';
+  // Body mass is never an external load. Versioned bodyweight/assisted rows and
+  // newer mode-stamped rows show only the performed value in history.
+  const weight = bodyweightMode || assistedMode ? 0 : parseFloat(s?.w) || 0;
+  const load = assistedMode ? 'Assisted'
     : weight > 0 ? `${Number.isInteger(weight) ? weight : Math.round(weight * 100) / 100}${unit}${convention?.weightSuffix || ''}`
-      : (s?.bw || modeOfLoad === 'bodyweight') ? 'BW' : '';
+      : '';
   if (mode === SET_MODE.TIME) {
     const hold = formatDuration(s?.sec);
     return load ? `${load} × ${hold}` : hold;

@@ -52,13 +52,15 @@ test('switching to Weighted clears bodyweight/assistance metadata and auto-load'
   assert.deepEqual(weighted, { loadMode: 'weighted', w: '', r: '8' });
 });
 
-test('Pull-Up renderer stamps its bodyweight load mode and opens the set sheet from the number', () => {
+test('Pull-Up renderer stamps its bodyweight load mode, omits the Weight field and opens the set sheet from the number', () => {
   const html = buildSetRow({}, 0, 'Pull-Ups', { r: '8' }, 'kg', 'Pull-Ups', 82);
   assert.match(html, /data-load-mode="bodyweight"/, 'the tick path reads this');
   assert.match(html, /<button type="button" class="set-num-lbl"/);
   assert.match(html, /data-action="open-set-sheet"/);
   assert.match(html, /aria-haspopup="dialog"/);
-  assert.match(html, /value="82"/);
+  assert.match(html, /set-row--no-weight/);
+  assert.doesNotMatch(html, /input-weight-node/, 'unweighted bodyweight rows omit Weight');
+  assert.doesNotMatch(html, /value="82"/, 'body mass is not shown as an entered load');
   assert.doesNotMatch(html, /quick-log/, 'the tick is the only completion action');
 });
 
@@ -212,8 +214,14 @@ test('a band resistance set never needed body weight in the first place', () => 
 test('the set row does not print a body weight the athlete never gave', () => {
   const row = buildSetRow({ type: '' }, 0, 'Pull-Ups', null, 'kg', 'Pull-Ups', null);
   assert.doesNotMatch(row, /value="75"/);
+  assert.doesNotMatch(row, /input-weight-node/);
   const known = buildSetRow({ type: '' }, 0, 'Pull-Ups', null, 'kg', 'Pull-Ups', 82);
-  assert.match(known, /value="82"/);
+  assert.doesNotMatch(known, /input-weight-node/);
+  assert.doesNotMatch(known, /value="82"/);
+  // Added resistance still owns an editable Weight/Added-load field.
+  const added = buildSetRow({ type: '', loadMode: 'weighted' }, 0, 'Pull-Ups', null, 'kg', 'Pull-Ups', 82);
+  assert.match(added, /class="input-weight-node"/);
+  assert.match(added, /aria-label="Added load for set 1"/);
 });
 
 test('the number prompt refuses to return a nonsense body weight', async () => {

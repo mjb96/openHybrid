@@ -21,6 +21,7 @@ import { applySetRemoval, restoreSetRemoval } from './set-plan.js';
 import { preferredSetMode } from './set-shape.js';
 import { SET_MODE, setModeOf } from '../set-utils.js';
 import { applyBandLoad, applyLoadMode, bandRole, resolvedLoadMode } from './load-mode.js';
+import { exerciseLoadModelForState } from '../exercises/load-model.js';
 import {
   defaultBasisForExercise, nextBasis, normalizeBasis,
 } from './load-basis.js';
@@ -413,7 +414,11 @@ async function _ensureBodyweight(appState) {
 export async function setSetLoadMode(liftName, setIndex, mode) {
   if (!['bodyweight', 'weighted', 'assisted', 'banded'].includes(mode)) return;
   const appState = _getState();
-  if ((mode === 'bodyweight' || mode === 'assisted') && await _ensureBodyweight(appState) == null) return;
+  // Assisted bodyweight needs the athlete's mass to show effective help; a
+  // plain bodyweight row omits the Weight field and never requires body mass.
+  const assistedNeedsMass = mode === 'assisted'
+    && exerciseLoadModelForState(liftName, appState).bodyMassAssistance === true;
+  if (assistedNeedsMass && await _ensureBodyweight(appState) == null) return;
 
   const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
   const weekKey = activeWorkoutWeekKey(appState);

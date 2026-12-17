@@ -86,7 +86,7 @@ export function buildExerciseFocus(input = {}) {
   // No current-plan instruction: history is still useful, but copying it is an
   // explicit choice. The previous-session disclosure never auto-imports.
   if (previous) {
-    const previousWeight = displayWeightString(previous.weight, unit);
+    const previousWeight = Number(previous.weight) > 0 ? displayWeightString(previous.weight, unit) : '';
     const reps = parseInt(String(previous.reps ?? ''), 10) || 0;
     if (previousWeight && reps > 0) {
       return {

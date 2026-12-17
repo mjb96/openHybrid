@@ -3,6 +3,42 @@
 *Snapshot: 2026-12-17, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## WLC-10 bodyweight entry — local review candidate · 17 December 2026
+
+Local branch `opencode/wlc-10-bodyweight-clean` from merged `main` `53f6d2c2`
+targets `0.15.0` (internal build `b841d2862f57d`). It is not pushed and no draft
+PR is open; publishing requires owner authorization. The exact local commit SHA
+is recorded in the implementation report for this session.
+
+Reverse Crunch accepts reps alone and Plank accepts duration alone, with no
+Weight field, weight validation or `0 kg` requirement. Metadata load
+classification chooses the field plan; added-resistance (Weighted) and
+external-load rows keep Weight, assisted rows hide the editable weight and need
+no weight, and mixed cards keep the Weight column aligned with a read-only
+Bodyweight/Assist cell. Newly completed non-external sets (including added
+resistance and assisted) freeze canonical v2 calculation snapshots and add only
+actual external load to tonnage; History list/detail/breakdown, recaps, Share,
+previous values and progression omit body mass. Legacy completed rows and
+routine prescriptions are not rewritten. No schema migration, new dependency or
+server was added.
+
+**Evidence.** `npm run verify` passed typecheck, `0.15.0` version mirrors,
+build-id/precache checks, workflow/theme guards, **3,801 Node tests** and smoke.
+Focused `set-row` (including Reverse Crunch, Plank, added-resistance Pull-Up,
+reload and History list/detail/breakdown assertions), `ux-active-workout`,
+`lg2-keyboard`, `rest-rating` and `rest-timer` checks passed. Full local
+`npm run preflight` passed **73/73 required browser checks in 802.9 s**
+(concurrency 3; one unrelated `plans-browse` timeout passed on retry). Rendered
+rows and mixed-card placeholders were inspected at 320/390/412, 200% text and
+Light/Studio dark. `git diff --check` passed. The
+[WLC ledger](docs/design/workout-logging-calculation/README.md#wlc-10-bodyweight-entry--local-review-candidate-17-december-2026)
+and [roadmap §27](docs/IMPROVEMENT_ROADMAP.md#27-workout-logging-and-calculation-accuracy--mandatory-v100-milestone)
+record the requirement and delivery state.
+
+**Pending.** Physical Android keyboard/device acceptance is **NOT RUN**. The pre-existing dirty
+`/private/var/folders/6f/xfbl97yn6550ff51rv25yq5h0000gn/T/opencode/openHybrid-wlc10`
+checkout (`opencode/wlc-10-bodyweight` at `1bf586e5`) was preserved untouched.
+
 ## Share Studio — review candidate · 17 December 2026
 
 `codex/share-studio-review` targets `0.14.0` above C4 head `a22c132b` on merged `main` after the `0.12.1` Done fix.
@@ -17,8 +53,8 @@ stored image, crop and dimming states. Gradle `testDebugUnitTest lintDebug
 assembleDebug` passed with bundled build `bec61ab56b58c`. Physical Sharesheet,
 keyboard and system Back acceptance are outstanding.
 
-The sequence after Share Studio starts with WLC-10 bodyweight logging at
-`0.15.0`. See the [existing implementation sequence](docs/design/workout-logging-calculation/README.md#implementation-sequence-and-version-increments).
+WLC-10 bodyweight logging is the local `0.15.0` review candidate recorded above.
+See the [existing implementation sequence](docs/design/workout-logging-calculation/README.md#implementation-sequence-and-version-increments).
 
 ## C4 Rate a set during rest — implementation candidate · 17 December 2026
 

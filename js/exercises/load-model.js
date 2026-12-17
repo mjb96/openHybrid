@@ -13,7 +13,7 @@
 // =============================================================================
 import { resolveExercise } from './catalog.js';
 
-import { getExercisePrefs } from '../workout/exercise-config.js';
+import { getExercisePrefs } from '../workout/exercise-prefs.js';
 import { calculateSet, hasSetCalculation } from '../workout/set-calculator.js';
 import { SET_CALC_VERSION, validLoadModelFields, WORK_LOAD_MODES } from '../workout/set-conventions.js';
 
@@ -332,6 +332,17 @@ export function calculationSnapshotFor(set, exerciseName, state) {
 /** Seal an explicitly configured row. Legacy rows have no declared model. */
 export function stampSetCalculation(set, exerciseName, state) {
   if (hasSetCalculation(set) || !set?.loadModel || set.c !== true) return set;
+  return { ...set, calcVersion: SET_CALC_VERSION, calc: calculationSnapshotFor(set, exerciseName, state) };
+}
+
+/**
+ * Seal a newly completed row at the logger boundary. Existing/legacy completed
+ * rows are never rewritten; callers invoke this only for a completion that is
+ * happening now. The snapshot makes later catalogue/preference changes unable
+ * to reinterpret completed bodyweight or added-resistance records.
+ */
+export function stampCompletedSet(set, exerciseName, state) {
+  if (!set || set.c !== true || hasSetCalculation(set)) return set;
   return { ...set, calcVersion: SET_CALC_VERSION, calc: calculationSnapshotFor(set, exerciseName, state) };
 }
 
