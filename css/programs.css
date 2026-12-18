@@ -1332,6 +1332,13 @@ html[data-theme="light"] .filtered-grid-title {
   border-color: color-mix(in srgb, var(--accent-blue) 45%, transparent);
   background: color-mix(in srgb, var(--accent-blue) 12%, var(--bg-card));
 }
+.program-editor__style-reset {
+  min-height: var(--touch-target); margin-top: 8px; padding: 0 12px;
+  border: 1px solid var(--border-light); border-radius: 10px;
+  background: transparent; color: var(--text-secondary);
+  font-family: inherit; font-size: .76rem; font-weight: 700; cursor: pointer;
+}
+.program-editor__style-reset:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .program-editor__deload-field { margin-top: 14px; }
 
 .program-editor__shape-preview {

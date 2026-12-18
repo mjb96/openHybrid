@@ -51,6 +51,9 @@ import { exercisePerformanceHistory } from './workout/exercise-history.js';
 import { buildSessionComparison } from './workout/session-comparison.js';
 import { resolvedLoadMode } from './workout/load-mode.js';
 import { hasStrengthActivity } from './activities/model.js';
+import { uniformSetupIdForSets } from './workout/setup-id.js';
+import { resolveExerciseSetupContext, setupIncrementKg } from './workout/exercise-setups.js';
+import { resolveExerciseProgressionStrategy } from './workout/exercise-progression.js';
 
 let _getState = null;
 export function initSessionRecap(getStateFn) { _getState = getStateFn; }
@@ -82,12 +85,15 @@ let _recapCtx = { week: null, day: null, sessionId: null, finished: false };
 
 // One history scan per lift: the rows up to this saved workout's date. The exact
 // activity is retained for the projection; everything after it is excluded so a
-// later workout cannot rewrite what this receipt reports.
-function receiptRowsFor(state, week, day, liftName, dateISO) {
-  const rows = exercisePerformanceHistory(state, liftName, {
+// later workout cannot rewrite what this receipt reports. When a setup bucket
+// is supplied, only comparable sessions for that setup are returned.
+function receiptRowsFor(state, week, day, liftName, dateISO, setupId) {
+  const options = {
     scope: 'all',
     beforeDate: dateISO || undefined,
-  });
+  };
+  if (setupId !== undefined) options.setupId = setupId;
+  const rows = exercisePerformanceHistory(state, liftName, options);
   return {
     rows,
     priorRows: rows.filter((row) => !(row.weekKey === week && row.day === day)),
@@ -209,11 +215,17 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
     // session also trained 80 kg. Prior history is required — a first-ever lift
     // is a baseline.
     //
-    // "Last time" and the PR baseline share ONE history scan: the rows power
-    // both, so the recap does not walk the archive twice per lift.
+    // PR baselines stay all-time; "Last time" and the next-session projection
+    // compare only the setup context this saved workout actually recorded.
+    const setupReading = uniformSetupIdForSets(done);
+    const comparableSetup = setupReading.ok;
+    const receiptSetupId = setupReading.setupId;
     const receiptHistory = receiptRowsFor(state, week, day, name, dateISO);
+    const setupHistory = comparableSetup
+      ? receiptRowsFor(state, week, day, name, dateISO, receiptSetupId)
+      : { rows: [], priorRows: [] };
     const priorRows = receiptHistory.priorRows;
-    const priorRow = priorRows[0] || null;
+    const priorRow = setupHistory.priorRows[0] || null;
     const sessionRecords = bestRecordForSession(name, done);
     const priorRecords = bestRecordFromHistory(name, priorRows, state);
     const prKinds = recordCandidates(sessionRecords)
@@ -239,16 +251,20 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
     const loadModes = done.map((set) => set?.calc?.loadMode || resolvedLoadMode(set, name, state));
     const uniformMode = loadModes.length > 0 && loadModes.every((mode) => mode === loadModes[0]);
     let next = null;
-    if (program) {
+    if (program && comparableSetup) {
       const barbell = resolveExercise(name)?.equipment?.includes('barbell') === true;
       const specialized = isJtShedProgram(program) || isShedPplulProgram(program);
       // A legacy receipt with no activation/programme identity has no reliable
       // comparable occurrence. Authored models keep their existing receipt copy.
       const identified = !!(wd.activationId && wd.programId);
+      const setupContext = resolveExerciseSetupContext(state, name, receiptSetupId);
+      const setupIncrement = setupIncrementKg(setupContext.setup) || state?.settings?.progressionIncrement;
       const legacySuggestion = () => {
         const suggestion = suggestProgression(done, repTarget, {
-          increment: state?.settings?.progressionIncrement,
-          style: program?.progressionStyle,
+          increment: setupIncrement,
+          style: resolveExerciseProgressionStrategy(state, name, {
+            programStyle: program?.progressionStyle,
+          }).style,
           weightGoal: state?.settings?.weightGoal,
           unit: weightUnit,
           show: value => `${displayLoad(value, weightUnit)} ${weightUnit}`,
@@ -273,11 +289,11 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
             programId: wd.programId,
             activationId: wd.activationId,
             unit: weightUnit,
-            increment: state?.settings?.progressionIncrement,
+            setupId: receiptSetupId,
           });
           if (nextSlot) {
             try {
-              const decisionRows = receiptHistory.rows.filter((row) =>
+              const decisionRows = setupHistory.rows.filter((row) =>
                 row.activationId === wd.activationId
                 && row.programId === wd.programId
                 && row.day === day);
@@ -307,11 +323,11 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
           programId: wd.programId,
           activationId: wd.activationId,
           unit: weightUnit,
-          increment: state?.settings?.progressionIncrement,
+          setupId: receiptSetupId,
         });
         if (nextSlot) {
           try {
-            const decisionRows = receiptHistory.rows.filter((row) =>
+            const decisionRows = setupHistory.rows.filter((row) =>
               row.activationId === wd.activationId
               && row.programId === wd.programId
               && row.day === day
@@ -329,6 +345,7 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
               liftName: name,
               target: nextSlot.target,
               date: nextSlot.date,
+              setupId: receiptSetupId,
               occurrences: decisionRows,
             });
             const decision = diagnostic?.adaptiveDecision;

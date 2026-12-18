@@ -4005,6 +4005,148 @@ html[data-theme="light"] .cockpit-routine-note__label { color: #5b21b6; }
   font-size: 0.66rem;
   line-height: 1.4;
 }
+.exercise-config__section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-bottom: 7px;
+}
+.exercise-config__section-head h3 { margin: 0; }
+.exercise-config__effective {
+  color: var(--accent-text, var(--accent));
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.exercise-config__reset {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--border-medium);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent-text, var(--accent));
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.exercise-config__reset[hidden] { display: none; }
+.exercise-config__reset--danger {
+  color: var(--danger-text, var(--danger));
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+.exercise-config__reset:focus-visible,
+.exercise-config__choice:focus-visible,
+.exercise-config__details > summary:focus-visible,
+.exercise-config__input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.exercise-config__choice--add {
+  border-style: dashed;
+  color: var(--accent-text, var(--accent));
+}
+.exercise-config__details {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--divider);
+}
+.exercise-config__details--nested { margin-top: 12px; }
+.exercise-config__details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--text-primary);
+  font-size: 0.74rem;
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+.exercise-config__details > summary::-webkit-details-marker { display: none; }
+.exercise-config__details > summary::after {
+  content: '›';
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  font-size: 1rem;
+  line-height: 1;
+  transition: transform var(--duration-fast) ease;
+}
+.exercise-config__details[open] > summary::after { transform: rotate(90deg); }
+.exercise-config__summary-value {
+  margin-left: auto;
+  min-width: 0;
+  color: var(--text-faint);
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.exercise-config__details-body {
+  padding: 2px 0 8px;
+}
+.exercise-config__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 650;
+  min-width: 0;
+  max-width: 100%;
+}
+.exercise-config__field > * { min-width: 0; max-width: 100%; }
+.exercise-config__field small {
+  color: var(--text-faint);
+  font-size: 0.64rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.exercise-config .exercise-config__input,
+.exercise-config input.exercise-config__input,
+.exercise-config .exercise-config__field input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-medium);
+  border-radius: 10px;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 550;
+  text-align: left;
+  box-shadow: none;
+  appearance: textfield;
+  -webkit-appearance: textfield;
+}
+.exercise-config .exercise-config__custom { flex-wrap: wrap; }
+.exercise-config .exercise-config__custom input { flex: 0 1 140px; width: 140px; min-width: 0; }
+.exercise-config__effort-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 2px 10px;
+}
+.exercise-config__effort-fields .exercise-config__field { margin-top: 8px; }
+.exercise-config__setup-editor { margin-top: 4px; }
+.cockpit-ex-setup {
+  margin-top: 3px;
+  color: var(--accent-text, var(--accent));
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 .set-note {
   grid-column: 1 / -1;
   margin: 2px 0 0 calc(28px + var(--space-3));

@@ -535,6 +535,65 @@ function mergeSettings(current, imported, counts, dropped) {
   return out;
 }
 
+/**
+ * Exercise preferences merge field by field within one exercise key: the
+ * athlete's existing choices win, while additive fields from the file (for
+ * example setup definitions or a progression preference) fill gaps instead of
+ * being dropped because a note already exists. Setup definitions union by id.
+ */
+function mergeExercisePrefs(current, imported, counts) {
+  const out = isRecord(current) ? { ...current } : {};
+  const source = isRecord(imported) ? imported : {};
+  for (const [key, value] of Object.entries(source)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+    if (!(key in out) || isDefaultish(out[key])) {
+      if (JSON.stringify(out[key]) === JSON.stringify(value)) { counts.skipped += 1; continue; }
+      out[key] = clone(value);
+      counts.updated += 1;
+      continue;
+    }
+    if (!isRecord(out[key]) || !isRecord(value)) { counts.skipped += 1; continue; }
+    const merged = { ...out[key] };
+    let changed = false;
+    for (const [field, incoming] of Object.entries(value)) {
+      if (field === '__proto__' || field === 'constructor' || field === 'prototype') continue;
+      if (field === 'setups' && Array.isArray(merged[field]) && Array.isArray(incoming)) {
+        const existingIds = new Set(merged[field]
+          .filter((setup) => isRecord(setup) && typeof setup.id === 'string')
+          .map((setup) => setup.id));
+        const additions = incoming.filter((setup) => isRecord(setup)
+          && typeof setup.id === 'string' && setup.id && !existingIds.has(setup.id));
+        if (additions.length) {
+          merged[field] = [...merged[field], ...clone(additions)];
+          changed = true;
+        }
+        continue;
+      }
+      if (!(field in merged) || isDefaultish(merged[field])) {
+        if (JSON.stringify(merged[field]) === JSON.stringify(incoming)) continue;
+        merged[field] = clone(incoming);
+        changed = true;
+      }
+    }
+    // An imported active setup can fill an unset local selection only when its
+    // definition actually exists in the merged list.
+    if (isDefaultish(merged.activeSetupId) && typeof value.activeSetupId === 'string'
+      && !Array.isArray(merged.activeSetupId)
+      && Array.isArray(merged.setups)
+      && merged.setups.some((setup) => isRecord(setup) && setup.id === value.activeSetupId && setup.archived !== true)) {
+      merged.activeSetupId = value.activeSetupId;
+      changed = true;
+    }
+    if (changed) {
+      out[key] = merged;
+      counts.updated += 1;
+    } else {
+      counts.skipped += 1;
+    }
+  }
+  return out;
+}
+
 /** Program library: bookmarks and completions union; ratings fill gaps. */
 function mergeProgramLibrary(current, imported, counts) {
   const out = isRecord(current) ? { ...current } : {};
@@ -696,9 +755,11 @@ export function mergeStates(current, imported) {
     state.settings = mergeSettings(currentSettings, imported.settings, counts.settings, dropped);
     for (const key of ['exercisePrefs', 'favouriteExercises', 'restOverrides', 'musclePriorities', 'equipmentProfiles']) {
       if (!(key in imported.settings)) continue;
-      const merged = Array.isArray(imported.settings[key])
-        ? mergeById(currentSettings[key], imported.settings[key], { kind: key, counts: counts.preferences, dropped })
-        : mergePreferenceMap(currentSettings[key], imported.settings[key], counts.preferences);
+      const merged = key === 'exercisePrefs'
+        ? mergeExercisePrefs(currentSettings[key], imported.settings[key], counts.preferences)
+        : Array.isArray(imported.settings[key])
+          ? mergeById(currentSettings[key], imported.settings[key], { kind: key, counts: counts.preferences, dropped })
+          : mergePreferenceMap(currentSettings[key], imported.settings[key], counts.preferences);
       /** @type {any} */ (state.settings)[key] = merged;
     }
 

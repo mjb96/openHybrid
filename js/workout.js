@@ -86,6 +86,8 @@ import {
 } from './workout/exercise-config.js';
 import { createReferenceLink } from './workout/reference-link.js';
 import { openExerciseOptions } from './workout/exercise-options.js';
+import { resolveExerciseSetupContext, stampSetExerciseSetup } from './workout/exercise-setups.js';
+import { recoverySignalForState } from './workout/recovery-context.js';
 import { isE1rmExercise } from './strength/e1rm.js';
 import {
   RECORD_KIND, bestRecordBefore, bestRecordForSession, isRecord, previousComparableRecord, prKindLabel, recordKindForSet,
@@ -549,7 +551,7 @@ function refreshCockpitPlateLines(card, focusedRow = null) {
   });
 }
 
-function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedDay, appState, homeBlueprint, isCollapsed, groupId, ssColor, ssMemberCount = 0, ssOrdinal = null, overallPosition = null) {
+function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedDay, appState, homeBlueprint, isCollapsed, groupId, ssColor, ssMemberCount = 0, ssOrdinal = null, overallPosition = null, recoverySignal = null) {
   const setsArr = loggedLiftsData[liftName];
   if (!Array.isArray(setsArr)) return null;
 
@@ -581,6 +583,8 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
   // raw key on `data-liftname` (the handlers' contract) and add the resolved
   // name separately so an aliased or legacy internal key still gets plate math.
   exCard.setAttribute('data-lift-display', displayLiftName);
+  const exerciseSetup = resolveExerciseSetupContext(appState, displayLiftName);
+  const exerciseSetupId = exerciseSetup.id;
 
   let blueprintLabel = 'Target: Working Sets';
   let diagnostic = { isStalled: false, suggestedWeight: '', progression: null };
@@ -605,9 +609,10 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       const jtCtx = { program: activeProgram, week: wk, dayKey: selectedDay };
       target = liftTarget(homeBlueprint.desc, displayLiftName, weekModifier, jtCtx);
       diagnostic = computeDiagnosticForLift(wk, selectedDay, liftName, repGoalFromTarget(target.reps) || 0, {
-        progressionStyle: activeProgram?.progressionStyle,
         program: activeProgram,
         target,
+        setupId: exerciseSetupId,
+        recoverySignal,
         date: weekData?.dates?.[selectedDay] || dateKey(),
       });
       // Label shows the SAME target we materialise (inline spec or week modifier),
@@ -642,6 +647,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     day: selectedDay,
     beforeDate: weekData?.dates?.[selectedDay] || dateKey(),
     scope: appState.settings?.previousValuesScope === 'program' ? 'program' : 'all',
+    setupId: exerciseSetupId,
   });
   const priorPerformance = loggerHistory.latest;
   // UX1: one focus block answers the load question from the models that
@@ -665,7 +671,10 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     total: (setsArr || []).length,
   };
 
-  let historicalLineText = 'First time logging this — today sets your baseline';
+  const setupHasNoComparableHistory = !!exerciseSetup.setup && !priorPerformance;
+  let historicalLineText = setupHasNoComparableHistory
+    ? ''
+    : 'First time logging this — today sets your baseline';
   let historyPanelHTML = '';
   if (priorPerformance) {
     const doneSets = priorPerformance.workingSets;
@@ -684,7 +693,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
         }),
       } : null,
     });
-  } else if (loggerHistory.globalBestEstimated1RM > 0) {
+  } else if (!setupHasNoComparableHistory && loggerHistory.globalBestEstimated1RM > 0) {
     historicalLineText = `Previous best: ${Math.round(Number(displayWeight(appState, loggerHistory.globalBestEstimated1RM)) || 0)}${wUnit} (estimated 1RM)`;
   }
 
@@ -843,7 +852,10 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     const weightColumnLabel = rowModes.size === 1
       ? ({ time: 'Time', distance: 'Distance' }[/** @type {string} */ ([...rowModes][0])] || 'Reps')
       : 'Value';
-    const targetWhy = explainTarget(diagnostic, { week: wk, sets: target.sets, reps: target.reps, hasVisibleHistory: !!historyPanelHTML });
+    let targetWhy = explainTarget(diagnostic, { week: wk, sets: target.sets, reps: target.reps, hasVisibleHistory: !!historyPanelHTML });
+    if (setupHasNoComparableHistory && /^First time logging this/.test(targetWhy)) {
+      targetWhy = 'First time with this setup — today sets your baseline.';
+    }
     const overallTotal = Math.max(0, Number(overallPosition?.total) || 0);
     const overallIndex = Math.max(0, Number(overallPosition?.index) || 0);
     let positionLabel = overallIndex > 0 && overallTotal > 0
@@ -855,7 +867,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     }
     const showSetRowsHint = !isCollapsed && setsArr.length > 0
       && appState.settings?.ui?.workout?.setRowHintDismissed !== true;
-    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, positionLabel, weightUnit: wUnit, weightColumnLabel, loadColumnLabel, focus, hasTechnique, progress, showSetRowsHint, showWeightColumn, effortMode });
+    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, positionLabel, weightUnit: wUnit, weightColumnLabel, loadColumnLabel, focus, hasTechnique, progress, showSetRowsHint, showWeightColumn, effortMode, setupLabel: exerciseSetup.setup ? `Setup · ${exerciseSetup.setup.name}` : '' });
     // Free-text note and the private reference link both sit directly under the
     // history line. The note is DOM text (never HTML); the link is a real anchor
     // built through DOM APIs — neither value ever touches innerHTML.
@@ -1240,6 +1252,9 @@ export function renderWorkout() {
   const liftMeta = weekData.liftMeta[selectedDay];
 
   const orderedNames = activeSessionLiftNames(weekData, selectedDay, homeBlueprint, { oneOff: !!oneOff });
+  // One existing-owner recovery caution per render; evaluator/risk owners stay
+  // read-only and no new score is stored.
+  const recoverySignal = recoverySignalForState(appState);
 
   // Choose the ONE open exercise BEFORE building any card. The previously open
   // card owns the accordion; only when there is no valid previous card does the
@@ -1307,6 +1322,7 @@ export function renderWorkout() {
           mCollapsed, groupId, ssColor, groupMembers.length,
           { index: mIdx + 1, total: groupMembers.length },
           { index: orderedNames.indexOf(memberLift) + 1, total: orderedNames.length },
+          recoverySignal,
         );
         if (card) wrapper.appendChild(card);
 
@@ -1327,6 +1343,7 @@ export function renderWorkout() {
         liftName, loggedLiftsData, weekData, wk, selectedDay, appState, homeBlueprint,
         isCollapsed, null, null, 0, null,
         { index: orderedNames.indexOf(liftName) + 1, total: orderedNames.length },
+        recoverySignal,
       );
       if (card) exercisesContainer.appendChild(card);
       renderedLifts.add(liftName);
@@ -1755,6 +1772,7 @@ export function executeOneTapQuickLog(labelNode, liftName, sIdx, options = {}) {
   if (exModel.loadClass !== 'external-load' || quickSet.loadModel || nonExternalMode) {
     Object.assign(quickSet, stampCompletedSet(quickSet, liftName, appState));
   }
+  stampSetExerciseSetup(quickSet, liftName, appState);
   _setArr[sIdx] = quickSet;
   const quickBasis = parentRow.getAttribute('data-load-basis');
   if (quickBasis) _setArr[sIdx].basis = quickBasis;
@@ -1958,6 +1976,7 @@ export async function usePreviousValues(liftName) {
     weekKey: wk, day: selectedDay,
     beforeDate: appState.weeks?.[wk]?.dates?.[selectedDay] || dateKey(),
     scope: appState.settings?.previousValuesScope === 'program' ? 'program' : 'all',
+    setupId: resolveExerciseSetupContext(appState, liftName).id,
   }).latest?.workingSets || [];
   let previousIndex = 0;
   let filled = 0;
@@ -2133,6 +2152,9 @@ export function updateInputState(inputNode) {
     });
     if (!verdict.ok) {
       setObj.c = false;
+      // An invalid correction unticks the row; its setup stamp belongs to the
+      // withdrawn completion and must not pin a later tick to the old setup.
+      if (setObj.setupId) delete setObj.setupId;
       row.classList.remove('is-complete');
       const tick = row.querySelector('.gym-check');
       if (tick) tick.checked = false;
@@ -2301,6 +2323,13 @@ export function commitWorkoutUIState() {
           if (!wasCompleted && isCompletedSet(storedSet)
             && (exModel.loadClass !== 'external-load' || storedSet.loadModel || nonExternalMode)) {
             Object.assign(storedSet, stampCompletedSet(storedSet, liftName, appState));
+          }
+          if (!wasCompleted && isCompletedSet(storedSet)) {
+            stampSetExerciseSetup(storedSet, liftName, appState);
+          } else if (wasCompleted && !isCompletedSet(storedSet) && storedSet.setupId) {
+            // Withdrawing a ticked row withdraws its setup stamp too, so a
+            // later completion records whatever setup is active then.
+            delete storedSet.setupId;
           }
           // PR stamps are written by detectSetPR (shape-aware, with `prKind`)
           // and cleared there when a corrected set no longer earns one. Copying

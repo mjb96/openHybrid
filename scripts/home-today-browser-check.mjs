@@ -975,7 +975,9 @@ try {
         link: 'View this week’s plan',
       },
       return: {
-        action: 'Choose a starting load when you warm up.',
+        // 35 days is inside the 15–41 day ease-back stage; 42+ days is the
+        // choose-a-starting-load restart stage.
+        action: 'Ease back into this plan.',
         evidence: 'Last strength workout in this plan was 35 days ago.',
         link: 'View last workout',
       },
@@ -1081,7 +1083,7 @@ try {
       customState: coachingState('return', 'light'), clockMs: COACH_CLOCK, width: 390,
     });
     await page.waitForTimeout(400);
-    ok(await page.locator('#homeInsightText').textContent() === 'Choose a starting load when you warm up.',
+    ok(await page.locator('#homeInsightText').textContent() === 'Ease back into this plan.',
       'the return coaching row is grounded in the saved workout');
     await page.locator('#homeInsightLine').click();
     await page.waitForSelector('#activitiesScreen', { state: 'visible' });

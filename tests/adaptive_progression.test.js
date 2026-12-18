@@ -313,7 +313,7 @@ test('TI1 strategy precedence respects overrides, explicit programme style and t
 
 // ── 4. Equipment-aware progression ───────────────────────────────────────────
 
-test('weighted non-barbell progression adds load only within the configured step and snaps to owned equipment', () => {
+test('weighted non-barbell progression uses owned ladders and configured steps', () => {
   const target = { sets: 3, reps: '8', targetRirMin: 1, targetRirMax: 2 };
   const sets = [SET(12.5, 8, { rir: 2 }), SET(12.5, 8, { rir: 2 }), SET(12.5, 8, { rir: 2 })];
   const decision = evaluateAdaptiveProgression({
@@ -329,14 +329,22 @@ test('weighted non-barbell progression adds load only within the configured step
   assert.match(decision.rationale, /1–2 RIR/);
   assert.deepEqual(target, { sets: 3, reps: '8', targetRirMin: 1, targetRirMax: 2 }, 'input target untouched');
 
-  const hugeJump = evaluateAdaptiveProgression({
+  // An owned ladder is the equipment reality: a 5 kg dumbbell rack should not
+  // be blocked forever by the 2.5 kg global default step.
+  const ladderRung = evaluateAdaptiveProgression({
     target: { sets: 3, reps: '8' }, sets: [SET(20, 8), SET(20, 8), SET(20, 8)],
-    loadMode: 'weighted', unit: 'kg', incrementKg: 2.5, ladder: [10, 30],
+    loadMode: 'weighted', unit: 'kg', incrementKg: 2.5, ladder: [10, 15, 20, 25, 30],
   });
-  assert.equal(hugeJump.action, 'hold');
-  assert.equal(hugeJump.displayedWeight, 20);
-  assert.equal(hugeJump.reps, 8);
-  assert.match(hugeJump.rationale, /No equipment step within 2.5 kg above 20 kg/);
+  assert.equal(ladderRung.action, 'load-up');
+  assert.equal(ladderRung.displayedWeight, 25);
+  assert.equal(ladderRung.reps, 8);
+
+  const noLadder = evaluateAdaptiveProgression({
+    target: { sets: 3, reps: '8' }, sets: [SET(20, 8), SET(20, 8), SET(20, 8)],
+    loadMode: 'weighted', unit: 'kg', incrementKg: 2.5,
+  });
+  assert.equal(noLadder.action, 'load-up');
+  assert.equal(noLadder.displayedWeight, 22.5);
 
   const lbsDecision = evaluateAdaptiveProgression({
     target: { sets: 2, reps: '8' }, sets: [SET(10, 8), SET(10, 8)],
@@ -347,8 +355,10 @@ test('weighted non-barbell progression adds load only within the configured step
   assert.equal(lbsDecision.summary, '25 lbs × 8', 'equipment steps stay in the athlete display unit');
 
   assert.equal(nextEquipmentStep(20, 2.5, [10, 22.5, 30]), 22.5);
-  assert.equal(nextEquipmentStep(20, 2.5, [10, 25, 30]), null);
+  assert.equal(nextEquipmentStep(20, 2.5, [10, 25, 30]), 25);
+  assert.equal(nextEquipmentStep(20, 2.5, [10, 20]), null);
   assert.equal(nextEquipmentStep(20, 2.5, []), 22.5);
+  assert.equal(nextEquipmentStep(20, 0, []), null);
   assert.equal(previousEquipmentStep(20, 2.5, [10, 15, 20]), 15);
   assert.equal(previousEquipmentStep(20, 2.5, [20, 22.5]), null);
   assert.equal(previousEquipmentStep(20, 2.5, []), 17.5);

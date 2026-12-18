@@ -388,7 +388,7 @@ function genericGroups(pageId, state, store) {
     groups.push(settingsGroup({
       label: 'Exercise options',
       rows: [
-        settingsRow({ label: 'Exercise options', icon: 'dumbbell', tone: 'blue', summary: `${Object.keys(state?.settings?.exercisePrefs || {}).length} custom`, footnote: 'Shape, load default and notes are edited from the exercise card.' }),
+        settingsRow({ label: 'Exercise options', icon: 'dumbbell', tone: 'blue', summary: `${Object.keys(state?.settings?.exercisePrefs || {}).length} custom`, footnote: 'Shape, load default, progression, setups and notes are edited from the exercise card.' }),
       ],
     }));
   } else if (pageId === 'training.schedule') {

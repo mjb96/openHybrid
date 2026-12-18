@@ -76,6 +76,9 @@ function blankCopiedSet(set) {
   next.c = false;
   delete next.isPR;
   delete next.prKind;
+  // A fresh copied session records the setup active when each new set is
+  // actually completed, never a historical stamp cloned from the source day.
+  delete next.setupId;
   return next;
 }
 

@@ -19,21 +19,29 @@ const server = createServer(async (req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 const dates = ['2026-11-04', '2026-11-11', '2026-11-18'];
-const lifts = [['Back Squat', 100, 5], ['Bench Press', 80, 5], ['Barbell Row', 60, 8]];
+// Back Squat is the authored Wednesday 4×5 prescription and carries three
+// comparable missed sessions (4, 4, 3 reps at 100 kg, ceiling 5) so the
+// Progress check reflects a real TI1 repeated-miss stall rather than an
+// isolated miss after two successful sessions.
+const lifts = [['Back Squat', 100, 4, 4], ['Bench Press', 80, 5, 1], ['Barbell Row', 60, 8, 1]];
 const weeks = {};
 dates.forEach((date, idx) => {
   weeks[String(idx + 1)] = {
     activationId: 'act', programId: 'hybrid_engine', dates: { wed: date },
-    lifts: { wed: Object.fromEntries(lifts.map(([name, w, r]) => [name, [{
-      w: String(w), r: String(idx === 2 && name === 'Back Squat' ? 3 : r), c: true, tr: r,
-    }]])) },
+    sessionStatus: { wed: 'finished' }, liftMeta: { wed: {} },
+    lifts: { wed: Object.fromEntries(lifts.map(([name, w, r, count]) => [name, Array.from({ length: count }, (_, setIndex) => ({
+      w: String(w),
+      r: String(idx === 2 && name === 'Back Squat' && setIndex === count - 1 ? 3 : r),
+      c: true,
+      tr: name === 'Back Squat' ? '5' : String(r),
+    }))])) },
     gymStats: {}, runSessions: {},
   };
 });
 const state = {
   schemaVersion: 17, currentWeek: '5', activeProgramId: 'hybrid_engine', activeActivationId: 'act', weekStartedAt: '2026-11-23',
   settings: { sex: 'male', name: 'Alex', theme: 'dark', palette: 'midnight', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentProfiles: [], restPeriods: {} },
-  weeks: { ...weeks, '5': { activationId: 'act', programId: 'hybrid_engine', dates: {}, lifts: {}, gymStats: {}, runSessions: {} } },
+  weeks: { ...weeks, '5': { activationId: 'act', programId: 'hybrid_engine', dates: { wed: '2026-11-25' }, lifts: {}, sessionStatus: {}, liftMeta: {}, gymStats: {}, runSessions: {} } },
   bodyWeightLog: [{ date: '2026-11-23', weight: 78 }], bodyMeasurements: [],
   programLibrary: { bookmarks: [], completions: [], recentlyViewed: [], personalRatings: {}, activeFilters: {} },
   healthConnect: { connected: false, hrv: [], restingHR: [], sleep: [], steps: [], vo2max: [] },

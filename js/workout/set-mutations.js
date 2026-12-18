@@ -193,6 +193,8 @@ export function setSetMode(liftName, setIndex, mode) {
     : (parseInt(set.r, 10) || 0) > 0;
   if (!hasValue) {
     set.c = false;
+    // Withdraw the completed row's setup stamp with the completion itself.
+    if (set.setupId) delete set.setupId;
   }
   // The record belonged to the OLD shape; a hold PR must not survive a switch to
   // reps (or vice versa). It is re-earned on the next tick.

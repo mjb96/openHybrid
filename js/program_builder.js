@@ -374,8 +374,8 @@ function renderProgression(program) {
     globalStyle: appState.settings?.progressionStrategy,
   });
   const defaultNote = explicitStyle
-    ? ''
-    : ' Using your app default until you choose one for this plan.';
+    ? ' This plan-wide style applies ahead of individual exercise preferences.'
+    : ' No plan-wide style is set: each exercise preference applies, then your app default.';
   return `
     <section id="builderSection-progression" aria-labelledby="builderProgressionTitle">
       <div class="program-editor__section-heading">
@@ -397,6 +397,7 @@ function renderProgression(program) {
               <span>${escapeHtml(style.blurb)}</span>
             </button>`).join('')}
         </div>
+        ${explicitStyle ? '<button type="button" class="program-editor__style-reset" data-action="b-prog-style-reset">Use app default instead</button>' : ''}
       </div>
       <div class="program-editor__mode" role="tablist" aria-label="Progression editing mode">
         <button class="program-editor__mode-btn${simple ? ' is-active' : ''}" role="tab" aria-selected="${simple}"
@@ -574,7 +575,7 @@ function ensureTargetSheet() {
         <label><span>Target RIR min</span><input id="bTargetRirMin" type="number" min="0" max="4" step="0.5" inputmode="decimal" placeholder="Optional"></label>
         <label><span>Target RIR max</span><input id="bTargetRirMax" type="number" min="0" max="4" step="0.5" inputmode="decimal" placeholder="Optional"></label>
       </div>
-      <p class="program-editor__target-hint">The week's deload still halves these sets. Rest and starting load are suggestions the logger uses. Optional effort target uses RIR (e.g. 1–2, which is RPE 8–9); leave blank when no effort range is prescribed.</p>
+      <p class="program-editor__target-hint">The week's deload still halves these sets. Rest and starting load are suggestions the logger uses. Optional effort target uses RIR (e.g. 1–2, which is RPE 8–9); leave blank when no effort range is prescribed. A plan effort range here takes priority over any exercise preference.</p>
       <div class="program-editor__target-actions">
         <button type="button" class="program-editor__target-clear" data-action="b-target-clear">Use week default</button>
         <button type="button" class="program-editor__target-save" data-action="b-target-save">Save target</button>
@@ -931,6 +932,14 @@ document.addEventListener('click', async (event) => {
     const program = getProgram();
     if (program) {
       program.progressionStyle = normalizeProgressionStyle(target.dataset.style);
+      persistProgram({ reconcile: false });
+      renderBuilderUI();
+    }
+  }
+  else if (action === 'b-prog-style-reset') {
+    const program = getProgram();
+    if (program) {
+      delete program.progressionStyle;
       persistProgram({ reconcile: false });
       renderBuilderUI();
     }

@@ -244,20 +244,33 @@ test('session RPE never fills missing set ratings', () => {
 
 // ── Recency, activation and evidence shape ───────────────────────────────────
 
-test('a return after 28 days suppresses the increase and keeps the prior values', () => {
+test('a 28-day return eases back without adding load and keeps the prior values', () => {
   const state = stateWith({ weeks: baseWeeks({ priorDate: '2025-12-15' }) });
   const result = diagnose(state, { date: '2026-01-12' });
-  assert.equal(result.progression, null);
-  assert.match(result.focusNote || '', /28 days ago.*Choose your starting load/);
+  assert.equal(result.progression?.action, 'hold');
+  assert.equal(result.progression?.weight, 60);
+  assert.equal(result.progression?.reps, 5);
+  assert.match(result.progression?.rationale || '', /Easing back after 28 days/);
   assert.equal(result.suggestedWeight, 60);
 });
 
-test('the 21-day cutoff is inclusive; 22 days is a return', () => {
+test('the inactivity transition is graduated instead of a 21→22-day cliff', () => {
+  const at13 = diagnose(stateWith({ weeks: baseWeeks({ priorDate: '2025-12-30' }) }), { date: '2026-01-12' });
+  assert.equal(at13.progression?.action, 'load-up');
+
   const at21 = diagnose(stateWith({ weeks: baseWeeks({ priorDate: '2025-12-22' }) }), { date: '2026-01-12' });
-  assert.equal(at21.progression?.action, 'load-up');
   const at22 = diagnose(stateWith({ weeks: baseWeeks({ priorDate: '2025-12-21' }) }), { date: '2026-01-12' });
-  assert.equal(at22.progression, null);
-  assert.match(at22.focusNote || '', /22 days ago/);
+  for (const result of [at21, at22]) {
+    assert.equal(result.progression?.action, 'hold');
+    assert.equal(result.progression?.weight, 60);
+    assert.equal(result.progression?.reps, 5);
+    assert.match(result.progression?.rationale || '', /Easing back after \d+ days/);
+  }
+  assert.equal(at21.progression?.reps, at22.progression?.reps, 'adjacent days share the same ease-back stage');
+
+  const at42 = diagnose(stateWith({ weeks: baseWeeks({ priorDate: '2025-12-01' }) }), { date: '2026-01-12' });
+  assert.equal(at42.progression, null);
+  assert.match(at42.focusNote || '', /42 days ago.*Choose your starting load/);
 });
 
 test('a prior occurrence from another activation is not evidence', () => {

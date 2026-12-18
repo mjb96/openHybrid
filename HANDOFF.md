@@ -3,6 +3,84 @@
 *Snapshot: 2026-12-18, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## Personalised Training Intelligence — review candidate (0.19.0) · 18 December 2026
+
+Branch `opencode/personalised-training-intelligence` is based on released
+`main` `4de32632` (`0.18.1`) and targets `0.19.0` MINOR (internal build
+`ba9d0b75254eb`). It delivers ASC-07a per-exercise progression style/preferred
+effort range, ASC-08a optional setup profiles and setup-aware history, the
+targeted progression consistency review, and production wiring of the existing
+recovery/readiness caution, without changing schema v20 or legacy records.
+Draft PR only: the exact head is recorded on the draft PR, exact-head CI is
+authoritative, and merge/deployment require explicit owner approval of that
+verified head. Physical Android acceptance remains **NOT RUN**.
+
+**Delivered.** Per-exercise `progressionStyle` and canonical preferred RIR
+range live additively on `settings.exercisePrefs`; source-aware precedence is
+authored J&T/Shed → explicit prescription/call override → plan style →
+exercise preference → global default → Double, with effort resolved
+independently and plan prescriptions winning without mutation. The Exercise
+settings sheet offers `Inherit default` + four styles, effective/source copy,
+reset, nested preferred effort inputs/validation/clear and nested Setups
+(select `None` or a setup, add, rename, optional step/ladder, remove/archive)
+with 44px controls; Program Editor shows plan-style scope copy and
+`Use app default instead` reset (`b-prog-style-reset`), and its target hint
+states plan effort outranks exercise preference. Optional setup profiles use
+bounded IDs/names/increments and per-display-unit ladders; newly completed sets
+stamp `setupId` (existing stamps never overwritten; un-tick/invalid
+correction/shape uncomplete/copied workout withdraw or omit), legacy sets stay
+unstamped in the `null` bucket, mixed-setup sessions fail closed, and switching
+setup retains isolated history without transferring a load recommendation while
+returning recovers context. Setup increments/ladders override global/app
+equipment tuning (owned ladders authoritative) across adaptive and strict TI1
+barbell paths; shared routines/plan JSON/training context never carry personal
+setup definitions or stamps. Import validation/repair/merge round-trips the
+additive fields and stamps; schema v20 and legacy records are unchanged.
+Consistency/recovery review: Progress stall list routes all lifts through the
+engine/TI1 path; Rep-first/focus extra reps cap at an explicit range top;
+graduated return (≤14 normal / 15–41 ease-back / 42+ restart) replaces the
+21→22-day cliff across adaptive, TI1 and Home; partial effort requires ≥2 (or
+1 of 1) sufficient ratings while failures remain direct evidence;
+`js/workout/recovery-context.js` bridges existing readiness/risk owners to
+`high`/`watch`/`null`, and logger/Home/Progress pass it so met targets hold
+under caution (`consider-recovery` on a high-risk miss) with the coaching note,
+no duplicate score/state mutation/auto plan change and historical receipts kept
+historical.
+
+**Evidence.** `npm run verify` passed typecheck, `0.19.0` version mirrors,
+build-id `ba9d0b75254eb` / precache checks, workflow/theme guards,
+**3,894 Node tests** and smoke. New unit suites
+`tests/exercise_setups.test.js`, `tests/progression_preferences.test.js` and
+`tests/progression_consistency.test.js` plus updated adaptive/engine/Home/
+stall/evidence/recap/import/routine suites cover the worked examples in the
+design ledger. New real-Chromium `scripts/personalised-training-browser-check.mjs`
+(inventory now **75**) covers exercise-settings inheritance/reset/setup
+CRUD/stamping/switching/Cancel, Program Editor style reset, and 390 Light,
+412 Light plus 390/320 Studio dark 200% overflow/44px measurements. Full local
+`npm run preflight` passed **75/75 required browser checks in 778.1 s**
+(concurrency 3; `measures-browser-check` timed out once and passed on its
+allowed retry; `personalised-training-browser-check` passed in 20.6 s). Android:
+local Gradle `testDebugUnitTest lintDebug assembleDebug` passed with Temurin JDK
+17, cached Gradle 9.1.0 and local Android SDK 36 (the first local attempt with
+the default JDK 26 failed at `compileDebugJavaWithJavac` jlink and was rerun
+with JDK 17); merged debug manifest `versionName="0.19.0"`, bundled
+`APP_VERSION` `0.19.0` and build id `ba9d0b75254eb`, debug APK built. Seven
+rendered captures were opened and inspected:
+[PTI gallery](docs/screenshots/personalised-training-intelligence/README.md).
+Decisions, worked progression examples, acceptance matrix and limits:
+[Personalised Training Intelligence ledger](docs/design/personalised-training-intelligence/README.md).
+Draft PR is open on the branch; exact-head CI is authoritative; no merge,
+deployment or signed build was performed.
+
+**Pending / limitations.** Physical Android acceptance (gesture/three-button
+Back, IME, touch, upgrade/restore, hardware gates) remains **NOT RUN**.
+ASC-07b set-role effort targets and ASC-08b richer volume review/transfer
+verification remain deferred; recovery guidance is advisory at evaluation time
+and does not replace existing Home readiness/risk owners; adding an unstamped
+set to an already-stamped saved session intentionally fails closed rather than
+inventing setup identity. Merge and deployment require explicit owner approval
+of the exact verified PR head.
+
 ## Home planned-workout disclosure consistency — release candidate (0.18.1) · 18 December 2026
 
 Branch `opencode/home-disclosure-consistency` is reconciled onto merged `main`

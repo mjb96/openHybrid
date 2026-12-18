@@ -174,7 +174,7 @@ test('deload supersedes a return claim', () => {
   assert.equal(coaching.kind, 'deload');
 });
 
-test('return requires a known previous strength occurrence more than 21 days before the destination', () => {
+test('return uses a graduated 14–41 day ease-back and a 42+ day restart', () => {
   const last = week({
     dates: { fri: '2026-10-16' },
     lifts: { fri: { 'Bench Press': [rep(5)] } },
@@ -183,23 +183,35 @@ test('return requires a known previous strength occurrence more than 21 days bef
   const state = makeState({ weeks: { '1': last } });
   const coaching = select(state);
   assert.equal(coaching.kind, 'return');
-  assert.equal(coaching.action, 'Choose a starting load when you warm up.');
+  assert.equal(coaching.action, 'Ease back into this plan.');
   assert.equal(coaching.evidence, 'Last strength workout in this plan was 35 days ago.');
+  assert.equal(coaching.returnStage, 'ease-back');
   assert.equal(coaching.linkLabel, 'View last workout');
   assert.equal(coaching.link.action, 'open-activity-detail');
   assert.match(coaching.link.activityId, /^strength:/);
 
-  // Exactly 21 local days is not "more than 21".
-  const boundary = makeState({
+  // 13 local days is still normal; 21 and 22 share the ease-back stage.
+  const makeReturnState = (date) => makeState({
     weeks: {
       '1': week({
-        dates: { fri: '2026-10-30' },
+        dates: { fri: date },
         lifts: { fri: { 'Bench Press': [rep(5)] } },
         status: { fri: 'finished' },
       }),
     },
   });
-  assert.equal(select(boundary), null);
+  assert.equal(select(makeReturnState('2026-11-07')), null, '13 days stays normal');
+  const at21 = select(makeReturnState('2026-10-30'));
+  const at22 = select(makeReturnState('2026-10-29'));
+  assert.equal(at21.action, 'Ease back into this plan.');
+  assert.equal(at22.action, at21.action);
+  assert.equal(at22.returnStage, 'ease-back');
+
+  const restart = select(makeReturnState('2026-10-09'));
+  assert.equal(restart.kind, 'return');
+  assert.equal(restart.action, 'Choose a starting load when you warm up.');
+  assert.equal(restart.returnStage, 'restart');
+  assert.equal(restart.evidence, 'Last strength workout in this plan was 42 days ago.');
 });
 
 test('return ignores imported, one-off and other-activation strength work', () => {

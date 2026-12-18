@@ -16,7 +16,7 @@
 // (a node --test), so a newly-added, offline-reachable module can never again
 // be silently omitted from the cache.
 // ==========================================
-const CACHE_NAME = 'openhybrid-v122-h9abac08f9d69';
+const CACHE_NAME = 'openhybrid-v122-hc8b0101c42cc';
 
 // GENERATED — do not hand-edit. Run: node scripts/gen-precache.mjs
 const REQUIRED_ASSETS = [
@@ -401,6 +401,8 @@ const REQUIRED_ASSETS = [
   "./js/workout/exercise-options.js",
   "./js/workout/exercise-picker.js",
   "./js/workout/exercise-prefs.js",
+  "./js/workout/exercise-progression.js",
+  "./js/workout/exercise-setups.js",
   "./js/workout/keep-awake.js",
   "./js/workout/lifecycle.js",
   "./js/workout/load-basis.js",
@@ -413,6 +415,7 @@ const REQUIRED_ASSETS = [
   "./js/workout/plates.js",
   "./js/workout/previous-values.js",
   "./js/workout/program-session-picker.js",
+  "./js/workout/recovery-context.js",
   "./js/workout/reference-link.js",
   "./js/workout/rest-context.js",
   "./js/workout/rest-duration.js",
@@ -435,6 +438,7 @@ const REQUIRED_ASSETS = [
   "./js/workout/set-plan.js",
   "./js/workout/set-shape.js",
   "./js/workout/set-sheet.js",
+  "./js/workout/setup-id.js",
   "./js/workout/substitutions.js",
   "./js/workout/superset.js",
   "./js/workout/swipe-row.js",
