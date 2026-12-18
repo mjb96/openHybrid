@@ -2077,8 +2077,9 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   logger, engine, saved recap and Home history use only the resolved setup,
   while recap PR baselines remain all-time. Progress analytics use the shared
   `js/analytics/comparability.js` adapter: pinned trends, exercise analytics and
-  Main exercises scope to the active setup, while period comparison and the PR
-  index/record book keep setup buckets as separately labelled checks/rows; none
+  Main exercises scope to the active setup and latest calculation convention,
+  while period comparison and the PR index/record book keep setup buckets as
+  separately labelled checks/rows; none
   merge setup buckets or mixed/malformed entries, resolve archived setup labels
   while keeping removed/restored ids isolated, and never compare different
   calculation conventions as an improvement claim. A setup increment overrides

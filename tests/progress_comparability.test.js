@@ -443,14 +443,30 @@ test('Main exercises summary scopes to the active setup and latest calculation c
     const frozen = stampCompletedSet(DONE(w, 8, { setupId: HOME.id }), 'Dumbbell Bench Press', mixedConventions);
     mixedConventions.weeks[date] = week(date, { 'Dumbbell Bench Press': [frozen] });
   };
-  addModern('2026-11-18', 27);
-  addModern('2026-11-20', 28);
+  addModern('2026-11-16', 27);
+  addModern('2026-11-21', 28);
   const modern = buildExerciseSummaryModel(mixedConventions, { range, unit: 'kg' });
   assert.equal(modern.rows[0].sessions, 2);
   assert.equal(modern.rows[0].sets, 2);
   assert.ok(modern.rows[0].bestE1rm > 70.8 && modern.rows[0].bestE1rm < 71.1,
     `the v2 per-implement convention owns the row; legacy 30kg history (e1RM 38) is not merged (${modern.rows[0].bestE1rm})`);
   assert.equal(modern.rows[0].prFlag, true);
+
+  // The exercise drilldown follows the same latest-convention rule so its
+  // hero change, trend rate and previous-period comparison never cross
+  // legacy vs frozen loading conventions.
+  const detail = buildExerciseDetailModel(mixedConventions, 'Dumbbell Bench Press', {
+    range: '30d', now: new Date(`${TODAY}T12:00:00`),
+  });
+  assert.deepEqual(detail.sessions.map((row) => row.date).sort(), ['2026-11-16', '2026-11-21']);
+  assert.equal(detail.totals.sessions, 2);
+  assert.equal(detail.latest.date, '2026-11-21');
+  assert.equal(detail.latest.isPr, true, 'only the same-convention improvement is a PR');
+  assert.ok(Math.abs(detail.best.e1rm - 70.9) < 0.3,
+    `best follows the current v2 convention (${detail.best.e1rm})`);
+  assert.ok(detail.rate && detail.rate.direction === 'up');
+  assert.equal(Math.max(...detail.setRecords.repTargets.map((row) => row.weight)), 28,
+    'set records use the same convention bucket, not the legacy 30kg row');
 });
 
 test('exercise share card paints display-unit volume once and includes setup context', () => {

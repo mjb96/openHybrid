@@ -22,6 +22,7 @@ import {
   SET_MODE, formatDistance, formatDuration, isRepSet, setModeOf, setVolume,
 } from '../set-utils.js';
 import { displayWeightString, fromCanonicalWeight } from '../metrics/weight-unit.js';
+import { setCalculationCohort } from '../workout/set-calculator.js';
 import { comparePeriodValues } from './period-comparison.js';
 import { validateCustomRange } from './ranges.js';
 import { activeSetupContext } from './comparability.js';
@@ -138,11 +139,24 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
   const endISO = window.endISO;
   const unit = state?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg';
   // Compare only the exercise's active equipment setup bucket (legacy null
-  // when no setups are configured). Mixed/malformed setup sessions fail closed
-  // in the canonical history query, so every trend, PR and record below is
-  // genuinely comparable evidence.
+  // when no setups are configured) and latest calculation convention. Mixed or
+  // malformed setup sessions fail closed in the canonical history query, and
+  // legacy rows vs frozen calculation snapshots are never merged into one
+  // improvement claim: every trend, PR, set record and comparison below comes
+  // from one genuinely comparable bucket.
   const setupContext = activeSetupContext(state, exerciseName);
-  const history = exercisePerformanceHistory(state, exerciseName, { setupId: setupContext.setupId })
+  const rawHistory = exercisePerformanceHistory(state, exerciseName, { setupId: setupContext.setupId });
+  const sessionCohort = (row) => {
+    const cohorts = new Set(
+      (Array.isArray(row?.workingSets) ? row.workingSets : []).map((set) => setCalculationCohort(set)),
+    );
+    return cohorts.size === 1 ? [...cohorts][0] : null;
+  };
+  const newestComparable = rawHistory.find((row) => sessionCohort(row) != null);
+  const latestCohort = newestComparable ? sessionCohort(newestComparable) : null;
+  const history = (latestCohort == null
+    ? []
+    : rawHistory.filter((row) => sessionCohort(row) === latestCohort))
     .slice()
     .reverse(); // oldest → newest for PR baselines
 

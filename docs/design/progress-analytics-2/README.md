@@ -291,7 +291,7 @@ Training Intelligence remain those owners. External strength-import richness
 | Timed and distance work | Excluded from rep/tonnage charts rather than treated as zero-rep lifts; counted in the summary and existing band/detail models. |
 | Warm-ups/failed/incomplete sets | Warm-ups excluded by `isValidWorkingSet` / canonical history; failure flags follow existing owner rules; un-ticked/incomplete rows never contribute. |
 | RIR/RPE | No new effort chart; existing Set effort view remains. Overview does not infer failure or effort from raw values. |
-| Equipment setup identities | Shared `comparability.js` adapter groups canonical aliases per session then requires one exact setup bucket (null = legacy/no setup; malformed or mixed stamps fail closed). Period compare matches only exercise + setup bucket + calculation convention with ≥2 dated sessions each, labels archived/unrecognised setups and reports excluded mixed entries; PR index/record book/feed are setup+cohort aware and keep the complete event list beyond the 60-row feed slice; pinned exercises/exercise analytics/Main exercises scope to the active setup (Main exercises also to the latest convention); legacy results never merge with stamped setups, archived history stays labelled/isolated, restored setups reuse the same bucket, and different loading conventions never claim an improvement. v0.19 logger/engine/recap PR baseline stays untouched. |
+| Equipment setup identities | Shared `comparability.js` adapter groups canonical aliases per session then requires one exact setup bucket (null = legacy/no setup; malformed or mixed stamps fail closed). Period compare matches only exercise + setup bucket + calculation convention with ≥2 dated sessions each, labels archived/unrecognised setups and reports excluded mixed entries; PR index/record book/feed are setup+cohort aware and keep the complete event list beyond the 60-row feed slice; pinned exercises, exercise analytics and Main exercises scope to the active setup and latest calculation convention; legacy results never merge with stamped setups, archived history stays labelled/isolated, restored setups reuse the same bucket, and different loading conventions never claim an improvement. v0.19 logger/engine/recap PR baseline stays untouched. |
 | Legacy/imported records | Date-strict canonical index; archived `arch:*` dates count in their real period; missing dates remain excluded and counted/reported by existing owners; no fabricated dates. |
 | Edited/deleted sessions/exercise substitutions | Overview, exercise analytics, period compare and PR index recompute from current canonical history with no cached shadow copy (tested by deleting/editing a set and checking totals/PRs/records update); explicit catalogue aliases merge, unrelated exercises never substitute, single-session/insufficient evidence makes no change claim. |
 | Programme changes and activations | Real local dates, not programme week counters; archived activations still appear in their historical window. Compare periods exposes activation adherence as the current schedule projected over activation dates, with an explicit unavailable reason when no schedule/activation applies. |
@@ -359,12 +359,12 @@ Training Intelligence remain those owners. External strength-import richness
 - **Typecheck, unit suite and static gates:** `npm run typecheck` passed.
   `npm test` passed the full Node suite (**3,944 tests, 3,944 pass, 0 fail** on the reviewed tree).
   `npm run build-id:gen` / `npm run precache:gen` report the tree up to date at
-  internal build `b465cf7ba7b6f` / cache `openhybrid-v122-h6b3120c9ca37`
+  internal build `b9f9bca756b2b` / cache `openhybrid-v122-hbbafdd1430f8`
   (version `0.20.0`, all version mirrors synced via `npm run version:check`).
   `npm run verify` passed typecheck, version mirrors, build-id/precache checks,
   workflow/theme/light-override guards, the complete Node suite and smoke. Full
   local `npm run preflight` passed **75/75 required browser checks in
-  951.9 s** (concurrency 3, two timeout retries passed on retry). Earlier preflight/CI rounds
+  870.0 s** (concurrency 3, one timeout retry passed on retry). Earlier preflight/CI rounds
   caught and fixed sub-44px SVG muscle polygons (now pointer regions plus the
   44px native 19-muscle selector: 2,064 controls with 1 documented geometric
   floor), removed-module doc-link wording, narrow Linux-font Endurance band
@@ -373,7 +373,7 @@ Training Intelligence remain those owners. External strength-import richness
 - **Android build:** local Gradle `testDebugUnitTest lintDebug assembleDebug`
   completed `BUILD SUCCESSFUL` with Temurin JDK 17, cached Gradle 9.1.0 and
   Android SDK 36; merged debug manifest `versionName="0.20.0"` and bundled
-  assets carry `APP_VERSION="0.20.0"` and build id `b465cf7ba7b6f`.
+  assets carry `APP_VERSION="0.20.0"` and build id `b9f9bca756b2b`.
   Physical Android acceptance remains **NOT RUN** (human/device gate);
   exact-head GitHub CI is the authoritative remote gate.
 - **Rendered evidence and geometry:** `scripts/progress-v2-capture.mjs`
@@ -442,5 +442,5 @@ inputs on mobile; external import richness remains deferred.
 | AC13 | Share Studio includes improved Progress card and exercise progress chart card without new theme colours; exported PNGs match display models/units and include setup context | DONE | `progress_analytics_2` share paint test; `progress_comparability` lbs volume single-conversion/setup test; `progress_share_card`/`progress_share_rows` suites; hub browser Share chart control assertion; inspected `after/export-*.png` |
 | AC14 | Unit/shape/model integrity (kg/lbs, warm-ups, shapes, legacy dates, boundaries, sparse histories) | DONE | `progress_analytics_2` + `progress_overview` mixed fixtures; existing analytics/data suites; records-sheet lb conversion fix |
 | AC15 | Accessibility, mobile geometry and themes: 320/390/412, Light/Studio dark, 200% text, 44px, focus/Back, no horizontal overflow, reduced motion | DONE | Hub/records/measures/all-lifts browser checks; capture geometry zero overflow/undersized buttons at all seven modes; inspected captures |
-| AC16 | Regression and delivery gates: typecheck, unit suite, `verify`, full `preflight`, Android build, regenerated build-id/precache, docs/handoff/gallery updated, exact-head PR CI green | DONE locally; exact-head CI checked on the pushed PR head; physical Android NOT RUN | `npm test` 3,944/3,944; `npm run verify`; `npm run preflight` 75/75 in 951.9 s; Android `BUILD SUCCESSFUL`; build `b465cf7ba7b6f`; `HANDOFF.md`; draft PR #541 updated before owner-authorised merge |
+| AC16 | Regression and delivery gates: typecheck, unit suite, `verify`, full `preflight`, Android build, regenerated build-id/precache, docs/handoff/gallery updated, exact-head PR CI green | DONE locally; exact-head CI checked on the pushed PR head; physical Android NOT RUN | `npm test` 3,944/3,944; `npm run verify`; `npm run preflight` 75/75 in 870.0 s; Android `BUILD SUCCESSFUL`; build `b9f9bca756b2b`; `HANDOFF.md`; draft PR #541 updated before owner-authorised merge |
 | AC17 | Release-blocker equipment setup comparability: only genuinely comparable strength evidence (canonical exercise + exact setup bucket + convention, ≥2 sessions per period, mixed/malformed fail closed, legacy separate, archived/restored labels, insufficient/substitutions excluded) and setup context on pinned/PR/record/exercise/Main-exercise/share surfaces | DONE | New 11-test `tests/progress_comparability.test.js`; `progress_analytics_2` chart CSS test; refreshed `progress-hub-browser-check`; `js/analytics/comparability.js` shared adapter |
