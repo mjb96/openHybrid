@@ -63,11 +63,17 @@ try {
     open: !!document.querySelector('.records-sheet.active'),
     rows: document.querySelectorAll('.records-table__row').length,
     feed: document.querySelectorAll('.records-feed__row').length,
+    hero: document.querySelectorAll('.records-hero__stat').length,
+    estimated: [...document.querySelectorAll('.records__section-label')].every((node) => /estimated/i.test(node.textContent || '')),
+    directCopy: /Direct achievement records/.test(document.querySelector('.records-method')?.textContent || ''),
     focus: document.activeElement?.id,
   }));
   check(opened.open, 'the records sheet opens');
   check(opened.rows === 3, `one all-time row per lift (${opened.rows})`);
   check(opened.feed === 3, `the PR feed has one event per record date (${opened.feed})`);
+  check(opened.hero === 3, `record book hero metrics are missing (${opened.hero})`);
+  check(opened.estimated, 'record sections do not label estimated 1RM');
+  check(opened.directCopy, 'record book does not distinguish direct achievement records');
   check(opened.focus === 'recordsSearch', 'search is focused on open');
 
   await page.fill('#recordsSearch', 'bench');

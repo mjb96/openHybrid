@@ -83,6 +83,33 @@ export const PROGRESS_ORDER_ALIASES = Object.freeze({ reports: 'reviews' });
 /** Progress must keep at least one BAND so the destination never renders bare. */
 export const MIN_VISIBLE_PROGRESS_CARDS = 1;
 
+/** The overview hero's default metric. Stored only when the athlete changes it. */
+export const PROGRESS_STORY_METRICS = Object.freeze(['volume', 'sets', 'sessions']);
+
+/** @param {unknown} value @returns {value is 'volume'|'sets'|'sessions'} */
+export function isProgressStoryMetric(value) {
+  return value === 'volume' || value === 'sets' || value === 'sessions';
+}
+
+/** @param {unknown} value @returns {'volume'|'sets'|'sessions'} */
+export function normalizeProgressStoryMetric(value) {
+  return isProgressStoryMetric(value) ? value : 'volume';
+}
+
+/** @param {any} settings @returns {'volume'|'sets'|'sessions'} */
+export function progressStoryMetric(settings) {
+  return normalizeProgressStoryMetric(settings?.ui?.progress?.storyMetric);
+}
+
+/** Persist the athlete's preferred overview metric (additive optional pref). */
+export function setProgressStoryMetric(settings, value) {
+  if (!settings || !isProgressStoryMetric(value)) return settings?.ui;
+  const ui = normalizeUi(settings.ui);
+  ui.progress.storyMetric = value;
+  settings.ui = ui;
+  return settings.ui;
+}
+
 const CARDS = Object.freeze({ home: HOME_CARDS, progress: PROGRESS_CARDS });
 
 /** Every id a preference may name, including band detail. */
@@ -175,6 +202,12 @@ export function normalizeUi(value) {
     if (!order.includes(id)) order.push(id);
   }
   out.progress.order = order;
+
+  // Carry an explicit overview-metric preference only when valid; absent stays
+  // absent so legacy data and Merge cannot inherit a stored default.
+  if (isProgressStoryMetric(input?.progress?.storyMetric)) {
+    out.progress.storyMetric = input.progress.storyMetric;
+  }
 
   return out;
 }

@@ -711,6 +711,7 @@ export const MUTATE_ACTIONS = Object.freeze([
   'set-weight-goal',
   'show-ss-panel',
   'start-timer',
+  'story-metric',
   'submit-program-rating',
   'swap-confirm-custom',
   'swap-pick',

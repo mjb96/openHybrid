@@ -15,6 +15,8 @@ import { buildVolumeGuideModel, musclePriorityLabel, muscleVolumeCorridor } from
 import { resolveProgramForState } from '../../state.js';
 import { formatDayMonthShort, formatWeekRange } from '../../dates.js';
 
+const recordDateText = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? formatDayMonthShort(String(value)) : String(value || ''));
+
 /** @type {'4w'|'12w'|'6m'|'1y'|'all'} */
 let _exerciseRange = '12w';
 /** The chart metric chosen on the drilldown, or 'auto' for the shape default. */
@@ -107,18 +109,27 @@ function exerciseChartHTML(model) {
       : model.chart.kind === 'e1rm' ? 'Estimated 1RM'
         : model.chart.kind === 'volume' ? 'Session volume'
           : model.chart.unit === 'reps' ? 'Best reps' : 'Top load';
+  const gradientId = 'anExGradient';
   return `<section class="an-volume-panel an-ex-chart-panel">
-    <div class="an-volume-panel__head"><h3>${title}</h3><span>${esc(chartValueLabel(model, last.value))}</span></div>
+    <div class="an-volume-panel__head"><h3>${title}</h3><span class="an-ex-chart__latest">${esc(chartValueLabel(model, last.value))}</span></div>
+    <p class="an-ex-chart__caption">${esc(`${last.dateLabel} · ${points.length} session${points.length === 1 ? '' : 's'} in range`)}</p>
     <svg class="an-ex-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} across ${points.length} session${points.length === 1 ? '' : 's'}, from ${esc(chartValueLabel(model, first.value))} to ${esc(chartValueLabel(model, last.value))}">
       <title>${esc(title)}</title>
       <desc>${points.map((point) => `${point.dateLabel}: ${chartValueLabel(model, point.value)}`).join('. ')}</desc>
+      <defs>
+        <linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" class="an-ex-chart__stop-top"></stop>
+          <stop offset="100%" class="an-ex-chart__stop-bottom"></stop>
+        </linearGradient>
+      </defs>
       ${grid}
-      <path d="${area}" class="an-ex-chart__area"></path>
+      <path d="${area}" class="an-ex-chart__area" style="fill:url(#${gradientId})"></path>
       <path d="${path}" class="an-ex-chart__line"></path>
       ${dots}
       <text x="${x(0).toFixed(1)}" y="${H - 7}" text-anchor="start" class="an-ex-chart__axis">${esc(first.dateLabel)}</text>
       ${points.length > 1 ? `<text x="${x(points.length - 1).toFixed(1)}" y="${H - 7}" text-anchor="end" class="an-ex-chart__axis">${esc(last.dateLabel)}</text>` : ''}
     </svg>
+    ${last.activityId ? `<button type="button" class="an-ex-chart__jump" data-action="open-activity-detail" data-activity-id="${esc(last.activityId)}">Open latest session <span aria-hidden="true">→</span></button>` : ''}
   </section>`;
 }
 
@@ -194,11 +205,11 @@ function setRecordsHTML(model) {
   }
   if (!rows.length) return '';
 
-  return `<section class="an-volume-panel" aria-label="Set records">
-    <div class="an-volume-panel__head"><h3>Set records</h3><span>Heaviest working set at or above each rep target</span></div>
+  return `<section class="an-volume-panel" aria-label="Direct set records">
+    <div class="an-volume-panel__head"><h3>Direct set records</h3><span>Measured · heaviest working set at or above each rep target</span></div>
     <div class="an-evidence-list">${rows.map((row) => {
       const inner = `
-        <span class="an-evidence-row__date">${esc(String(row.date))}</span>
+        <span class="an-evidence-row__date">${esc(recordDateText(row.date))}</span>
         <span class="an-evidence-row__body">
           <span class="an-evidence-row__title">${esc(String(row.value))}</span>
           <span class="an-evidence-row__meta">${esc(String(row.note))}</span>
@@ -209,7 +220,7 @@ function setRecordsHTML(model) {
         ? `<button type="button" class="an-evidence-row" data-action="open-activity-detail" data-activity-id="${esc(row.activityId)}" aria-label="${esc(`${row.value} on ${row.date} — open the workout`)}">${inner}<span class="an-evidence-row__arrow" aria-hidden="true">›</span></button>`
         : `<div class="an-evidence-row">${inner}</div>`;
     }).join('')}</div>
-    <p class="text-sm text-muted" style="margin:8px 0 0">Warm-up sets never count.</p>
+    <p class="text-sm text-muted" style="margin:8px 0 0">Directly achieved — not an estimate. Warm-up sets never count.</p>
   </section>`;
 }
 

@@ -32,7 +32,10 @@
 // =============================================================================
 import { mergeShareStudioPrefs } from '../share/studio-prefs.js';
 import { isValidRoutine, isValidRoutineFolder } from './import-validate.js';
-import { isHomePreviewDensity, normalizeHomePreviewPreference, setHomePreviewDensity } from '../ui/customize.js';
+import {
+  isHomePreviewDensity, isProgressStoryMetric, normalizeHomePreviewPreference, normalizeUi,
+  setHomePreviewDensity,
+} from '../ui/customize.js';
 import { isValidWorkingSet } from '../set-utils.js';
 import { hasPerformedIndependentSide } from '../workout/set-calculator.js';
 import { resolveExercise, sanitizeExerciseName } from '../exercises/catalog.js';
@@ -769,6 +772,15 @@ export function mergeStates(current, imported) {
     const importedDensity = imported.settings.ui?.home?.previewDensity;
     if (!isHomePreviewDensity(state.settings.ui?.home?.previewDensity) && isHomePreviewDensity(importedDensity)) {
       setHomePreviewDensity(state.settings, importedDensity);
+      counts.settings.updated += 1;
+    }
+    // The Progress overview metric is another additive explicit choice: a valid
+    // imported value fills an unset local one but never overwrites a local pick.
+    const importedStoryMetric = imported.settings.ui?.progress?.storyMetric;
+    if (!isProgressStoryMetric(state.settings.ui?.progress?.storyMetric) && isProgressStoryMetric(importedStoryMetric)) {
+      const ui = normalizeUi(state.settings.ui);
+      ui.progress.storyMetric = importedStoryMetric;
+      state.settings.ui = ui;
       counts.settings.updated += 1;
     }
   }

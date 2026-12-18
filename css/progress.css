@@ -1461,3 +1461,664 @@ html[data-theme="light"] .se-entry__chevron { color: #475569; }
   .an-tabbar { min-width: 0; }
   .an-tab { min-width: 0; padding-inline: 2px; overflow-wrap: normal; }
 }
+
+/* ==========================================================================
+   PROGRESS 2.0 — MOMENTUM OVERVIEW
+   --------------------------------------------------------------------------
+   The landing's editorial overview (momentum hero, record book, training map).
+   Tokens only; light/dark/palettes inherit the semantic layer. All controls
+   meet the 44px touch target. New classes are `pg2-*` so the existing band
+   system keeps its own tests and geometry; a small set of `#analytics-hub`
+   overrides refreshes the header, range control and period summary row.
+   ========================================================================== */
+
+#analytics-hub .hub-title {
+  font-size: 2.1rem;
+  font-weight: 780;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  margin: 0;
+  color: var(--text);
+}
+#analytics-hub .hub-sub {
+  margin: 7px 0 0;
+  font-size: 0.87rem;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+#analytics-hub .hub-head { margin-bottom: 14px; }
+#analytics-hub .pg-controls { margin: 0 0 16px; }
+
+#analytics-hub .pg-range {
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+  padding: 4px;
+  gap: 4px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 4%, transparent);
+}
+#analytics-hub .pg-range__chip {
+  border-radius: 10px;
+  font-weight: 660;
+  font-size: 0.78rem;
+  color: var(--text-2);
+  transition: background var(--duration-fast, .15s) var(--ease-out, ease), color var(--duration-fast, .15s) var(--ease-out, ease);
+}
+#analytics-hub .pg-range__chip.is-selected,
+#analytics-hub .pg-range__chip.is-selected:hover {
+  background: var(--surface-1);
+  color: var(--accent-text);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 12%, transparent);
+}
+#analytics-hub .pg-focus { margin: 6px 2px 0; gap: 4px 16px; }
+#analytics-hub .pg-focus__chip {
+  color: var(--text-2);
+  font-weight: 650;
+  font-size: 0.75rem;
+  border-bottom-width: 2px;
+}
+#analytics-hub .pg-focus__chip.is-selected { color: var(--text); border-bottom-color: var(--accent); }
+
+#analytics-hub .pg2-overview { margin: 0 0 4px; }
+
+.pg2-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 18px 16px 14px;
+  background:
+    linear-gradient(155deg,
+      color-mix(in srgb, var(--surface-1) 94%, var(--accent) 6%),
+      var(--surface-1) 58%);
+  border: 1px solid var(--divider);
+  box-shadow: var(--elevation-2);
+}
+.pg2-hero__glow {
+  position: absolute;
+  inset: -70px 0 auto auto;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 68%);
+  pointer-events: none;
+}
+.pg2-hero__head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.pg2-eyebrow {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.pg2-hero__period {
+  font-size: 0.66rem;
+  font-weight: 650;
+  color: var(--text-2);
+  letter-spacing: 0.01em;
+}
+.pg2-hero__figure {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 9px;
+  margin-top: 8px;
+  min-width: 0;
+}
+.pg2-hero__figure strong {
+  font-size: clamp(2.2rem, 11vw, 3.35rem);
+  line-height: 0.94;
+  font-weight: 790;
+  letter-spacing: -0.065em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pg2-hero__figure span {
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+}
+.pg2-delta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 720;
+  line-height: 1.25;
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.pg2-delta.is-down { background: var(--surface-2); color: var(--text-2); }
+.pg2-delta.is-flat { background: var(--surface-2); color: var(--text-2); }
+
+.pg2-chart { position: relative; margin: 8px -4px 0; }
+.pg2-chart__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 4px 0;
+  font-size: 0.67rem;
+  color: var(--text-2);
+  font-weight: 600;
+}
+.pg2-chart__meta strong { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.pg2-chart__svg { display: block; width: 100%; height: auto; margin-top: 2px; }
+.pg2-chart__grid { stroke: color-mix(in srgb, var(--text) 8%, transparent); stroke-width: 1; }
+.pg2-chart__y, .pg2-chart__x { fill: var(--text-3); font-size: 9.5px; font-weight: 600; }
+.pg2-chart__line { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pg2-chart__area { opacity: 0.9; }
+.pg2-chart__stop-top { stop-color: var(--accent); stop-opacity: 0.28; }
+.pg2-chart__stop-bottom { stop-color: var(--accent); stop-opacity: 0; }
+.pg2-chart__dot { fill: var(--surface-1); stroke: var(--accent); stroke-width: 1.8; }
+.pg2-chart__dot.is-latest { fill: var(--accent); stroke: var(--surface-1); stroke-width: 2.6; }
+.pg2-chart__empty {
+  margin: 12px 0 4px;
+  padding: 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-1) 70%, var(--surface-2));
+  border: 1px dashed var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--text-2);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.pg2-chart__empty strong { color: var(--text); font-size: 0.82rem; font-weight: 700; }
+
+.pg2-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0 2px -6px;
+  position: relative;
+}
+.pg2-metric-chip {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.pg2-metric-chip.is-selected {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.pg2-metric-chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.pg2-data { margin-top: 0; }
+.pg2-data > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 0.7rem;
+  font-weight: 650;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.pg2-data > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 8px; }
+.pg2-data__wrap { overflow-x: auto; max-width: 100%; }
+.pg2-data__table { width: 100%; border-collapse: collapse; font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+.pg2-data__table th, .pg2-data__table td {
+  padding: 6px 4px;
+  text-align: left;
+  border-bottom: 1px solid var(--divider);
+  color: var(--text-2);
+}
+.pg2-data__table td:last-child, .pg2-data__table th:last-child { text-align: right; color: var(--text); font-weight: 650; }
+
+/* Period summary inside the hero: four equal cells, no duplicate outer card. */
+#analytics-hub .pg2-hero .pg-summary {
+  margin: 4px 0 0;
+  padding: 12px 0 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--divider);
+  border-radius: 0;
+  box-shadow: none;
+}
+#analytics-hub .pg2-hero .pg-summary__cell b { font-size: 0.96rem; font-weight: 740; color: var(--text); }
+#analytics-hub .pg2-hero .pg-summary__cell span { font-size: 0.66rem; font-weight: 600; color: var(--text-2); letter-spacing: 0; text-transform: none; }
+#analytics-hub .pg2-hero .pg-summary__cell--action:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+#analytics-hub .pg2-hero .pg-summary__note { margin: 2px 0 0; font-size: 0.64rem; color: var(--text-3); text-align: center; }
+
+/* Record book ------------------------------------------------------------- */
+.pg2-records, .pg2-map { margin-top: 22px; }
+.pg2-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin: 0 2px;
+}
+.pg2-section-head h2 {
+  margin: 3px 0 0;
+  font-size: 1.1rem;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  font-weight: 740;
+  color: var(--text);
+}
+.pg2-link {
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 660;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pg2-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 8px; }
+.pg2-section-sub {
+  margin: 6px 2px 10px;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.pg2-records__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr));
+  gap: 10px;
+}
+.pg2-record {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 112px;
+  padding: 13px 13px 12px;
+  text-align: left;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--divider));
+  background:
+    linear-gradient(152deg,
+      color-mix(in srgb, var(--accent) 11%, var(--surface-1)),
+      var(--surface-1) 68%);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  box-shadow: var(--elevation-1);
+}
+.pg2-record:active { opacity: 0.9; }
+.pg2-record:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.pg2-record__kind {
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.pg2-record__lift {
+  margin-top: 6px;
+  font-size: 0.94rem;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.pg2-record__value {
+  margin-top: 4px;
+  font-size: 1.45rem;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  font-weight: 780;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pg2-record__meta {
+  margin-top: 6px;
+  font-size: 0.67rem;
+  line-height: 1.35;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+/* Training map ------------------------------------------------------------ */
+.pg2-map__card {
+  display: grid;
+  grid-template-columns: minmax(96px, 118px) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  margin-top: 9px;
+  padding: 14px;
+  border-radius: 22px;
+  background: var(--surface-1);
+  border: 1px solid var(--divider);
+  box-shadow: var(--elevation-1);
+}
+.pg2-map__card--text { grid-template-columns: minmax(0, 1fr); }
+.pg2-map__body { min-width: 0; }
+.pg2-map__body .session-map { margin: 0; }
+.pg2-map__body .session-map__views {
+  max-width: 118px;
+  margin-inline: auto;
+  gap: 6px;
+}
+.pg2-map__body .session-map__view svg { width: auto; height: 146px; max-height: 146px; }
+.pg2-map__body .session-map__label { font-size: 0.5rem; }
+.pg2-map__body .session-map__legend { gap: 4px 7px; font-size: 0.5rem; max-width: 118px; margin: 7px auto 0; }
+.pg2-muscles { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; min-width: 0; }
+.pg2-muscle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.pg2-muscle__name { font-size: 0.78rem; font-weight: 680; color: var(--text); overflow-wrap: anywhere; }
+.pg2-muscle__value { font-size: 0.74rem; font-weight: 660; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pg2-muscle__value small { font-size: 0.62rem; font-weight: 600; color: var(--text-3); }
+.pg2-muscle__track {
+  grid-column: 1 / -1;
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.pg2-muscle__track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--warning), var(--accent));
+}
+.pg2-map__note {
+  margin: 8px 2px 0;
+  font-size: 0.67rem;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+/* Light mode refinements: the hero gets paper depth, records keep strong ink. */
+html[data-theme="light"] .pg2-hero {
+  background: linear-gradient(155deg, var(--surface-1) 0%, color-mix(in srgb, var(--surface-1) 94%, var(--accent) 6%) 100%);
+  border-color: var(--divider);
+  box-shadow: var(--elevation-2);
+}
+html[data-theme="light"] .pg2-hero__glow {
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 15%, transparent) 0%, transparent 68%);
+}
+html[data-theme="light"] .pg2-map__card,
+html[data-theme="light"] .pg2-record {
+  box-shadow: var(--elevation-1);
+}
+html[data-theme="light"] .pg2-record {
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--divider));
+  background: linear-gradient(152deg, color-mix(in srgb, var(--accent) 9%, var(--surface-1)) 0%, var(--surface-1) 72%);
+}
+
+@media (max-width: 360px) {
+  .pg2-hero { padding: 16px 13px 12px; border-radius: 22px; }
+  .pg2-map__card { grid-template-columns: minmax(0, 1fr); }
+  .pg2-map__body .session-map__views { max-width: 160px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #analytics-hub .pg-range__chip { transition: none; }
+}
+
+/* ==========================================================================
+   RECORD BOOK SHEET (Progress 2.0)
+   The shared bottom-sheet shell stays; the statistics hero, section labels and
+   rows get the themed record-book treatment. Values already arrive converted
+   to the athlete's display unit from records-sheet.js.
+   ========================================================================== */
+.records-sheet .all-lifts__head {
+  padding-bottom: 4px;
+}
+.records-sheet .all-lifts__eyebrow { color: var(--accent-text); letter-spacing: 0.12em; }
+.records-sheet .all-lifts__title { font-size: 1.5rem; font-weight: 780; letter-spacing: -0.04em; }
+.records-hero {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 10px;
+}
+.records-hero__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 10px;
+  border-radius: 16px;
+  background: linear-gradient(150deg,
+    color-mix(in srgb, var(--accent) 11%, var(--surface-1)),
+    var(--surface-1) 78%);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--divider));
+}
+.records-hero__stat span { font-size: 0.6rem; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.records-hero__stat strong { font-size: 1.2rem; line-height: 1.1; font-weight: 780; letter-spacing: -0.03em; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.records-hero__stat small { font-size: 0.62rem; color: var(--text-3); }
+.records-method {
+  margin: 0 0 12px;
+  font-size: 0.69rem;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.records-sheet .records__section-label {
+  margin: 14px 0 6px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.records-sheet .records-table {
+  border: 1px solid var(--divider);
+  border-radius: 16px;
+  background: var(--surface-1);
+  overflow: hidden;
+}
+.records-sheet .records-table__head {
+  font-size: 0.62rem;
+  color: var(--text-3);
+  background: color-mix(in srgb, var(--surface-1) 80%, var(--surface-2));
+}
+.records-sheet .records-table__row { min-height: 56px; }
+.records-sheet .records-table__row:focus-visible,
+.records-sheet .records-feed__hit:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 10px; }
+.records-sheet .records-table__best { color: var(--accent-text); }
+.records-sheet .records-feed__hit { min-height: 56px; padding: 10px 4px; }
+.records-sheet .records-feed__value { color: var(--text); }
+.records-sheet .records-feed__prev { color: var(--text-3); }
+@media (max-width: 340px) {
+  .records-hero { grid-template-columns: minmax(0, 1fr); }
+  .records-hero__stat { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; padding: 10px 12px; }
+  .records-hero__stat small { display: none; }
+}
+
+/* ==========================================================================
+   EXERCISE ANALYTICS — Progress 2.0 polish
+   The drilldown's hooks and models are unchanged; this applies the momentum
+   visual language to the hero, range/metric segments, chart, stat grid,
+   direct records and session evidence.
+   ========================================================================== */
+#analytics-strength-entity .an-detail-head h2 {
+  font-size: 2rem;
+  font-weight: 780;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  color: var(--text);
+}
+#analytics-strength-entity .an-detail-head {
+  margin: 4px 0 8px;
+}
+#analytics-strength-entity .an-detail-kicker {
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  color: var(--accent-text);
+}
+#analytics-strength-entity .an-segment {
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+  padding: 4px;
+  gap: 3px;
+  margin: 10px 0 12px;
+}
+#analytics-strength-entity .an-segment__button {
+  border-radius: 10px;
+  color: var(--text-2);
+  font-weight: 650;
+  font-size: 0.72rem;
+}
+#analytics-strength-entity .an-segment__button.is-active {
+  background: var(--surface-1);
+  color: var(--accent-text);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 12%, transparent);
+}
+#analytics-strength-entity .an-ex-hero {
+  border-radius: 22px;
+  padding: 17px 16px;
+  margin-bottom: 12px;
+  background:
+    linear-gradient(150deg,
+      color-mix(in srgb, var(--accent) 10%, var(--surface-1)),
+      var(--surface-1) 64%);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--divider));
+  box-shadow: var(--elevation-2);
+}
+#analytics-strength-entity .an-ex-hero__k {
+  color: var(--accent-text);
+  font-size: 0.64rem;
+  letter-spacing: 0.11em;
+}
+#analytics-strength-entity .an-ex-hero__v {
+  font-size: 1.85rem;
+  font-weight: 790;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  margin: 7px 0 5px;
+  color: var(--text);
+}
+#analytics-strength-entity .an-ex-hero__sub { font-size: 0.76rem; color: var(--text-2); }
+#analytics-strength-entity .an-ex-hero__sub b.is-up { color: var(--success-text); }
+#analytics-strength-entity .an-ex-hero__sub b.is-down { color: var(--danger-text); }
+#analytics-strength-entity .an-ex-relative { font-size: 0.77rem; color: var(--text-2); margin: 9px 2px 12px; }
+#analytics-strength-entity .an-ex-relative b { color: var(--text); }
+#analytics-strength-entity .an-ex-summary { gap: 8px; margin-bottom: 12px; }
+#analytics-strength-entity .an-ex-summary article {
+  background: var(--surface-1);
+  border: 1px solid var(--divider);
+  border-radius: 15px;
+  padding: 11px 12px;
+  box-shadow: var(--elevation-1);
+}
+#analytics-strength-entity .an-ex-summary span { font-size: 0.66rem; color: var(--text-2); }
+#analytics-strength-entity .an-ex-summary strong { font-size: 1.14rem; font-weight: 760; color: var(--text); letter-spacing: -0.025em; }
+#analytics-strength-entity .an-volume-panel {
+  background: var(--surface-1);
+  border: 1px solid var(--divider);
+  border-radius: 20px;
+  padding: 14px;
+  margin: 12px 0;
+  box-shadow: var(--elevation-1);
+}
+#analytics-strength-entity .an-volume-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 10px;
+  margin-bottom: 6px;
+}
+#analytics-strength-entity .an-volume-panel__head h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+#analytics-strength-entity .an-volume-panel__head span { font-size: 0.66rem; font-weight: 600; color: var(--text-2); }
+#analytics-strength-entity .an-ex-chart-panel { padding-bottom: 10px; }
+#analytics-strength-entity .an-ex-chart__latest { color: var(--accent-text) !important; font-weight: 720 !important; font-variant-numeric: tabular-nums; }
+#analytics-strength-entity .an-ex-chart__caption { margin: 0 0 4px; font-size: 0.67rem; color: var(--text-3); }
+#analytics-strength-entity .an-ex-chart { margin-top: 2px; }
+#analytics-strength-entity .an-ex-chart__grid { stroke: color-mix(in srgb, var(--text) 8%, transparent); }
+#analytics-strength-entity .an-ex-chart__axis { fill: var(--text-3); font-size: 9px; font-weight: 600; }
+#analytics-strength-entity .an-ex-chart__stop-top { stop-color: var(--accent); stop-opacity: 0.26; }
+#analytics-strength-entity .an-ex-chart__stop-bottom { stop-color: var(--accent); stop-opacity: 0; }
+#analytics-strength-entity .an-ex-chart__line { stroke: var(--accent); stroke-width: 2.6; }
+#analytics-strength-entity .an-ex-chart__dot { fill: var(--surface-1); stroke: var(--accent); stroke-width: 2; }
+#analytics-strength-entity .an-ex-chart__dot.is-pr { fill: var(--warning); stroke: var(--surface-1); stroke-width: 2; }
+#analytics-strength-entity .an-ex-chart__jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 660;
+  cursor: pointer;
+}
+#analytics-strength-entity .an-ex-chart__jump:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 8px; }
+#analytics-strength-entity .an-ex-rate {
+  margin: 4px 2px 12px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+#analytics-strength-entity .an-ex-rate > span { color: var(--text); font-weight: 750; }
+#analytics-strength-entity .an-ex-pr {
+  background: var(--warning-subtle);
+  color: var(--warning-text);
+  font-weight: 800;
+  padding: 2px 6px;
+}
+#analytics-strength-entity .an-evidence-list { border-top: 1px solid var(--divider); }
+#analytics-strength-entity .an-evidence-row { min-height: 56px; }
+#analytics-strength-entity .an-evidence-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+#analytics-strength-entity .an-method {
+  margin-top: 14px;
+  border-top: 1px solid var(--divider);
+  padding-top: 4px;
+}
+#analytics-strength-entity .an-method summary { min-height: 44px; display: flex; align-items: center; font-size: 0.75rem; font-weight: 650; color: var(--text-2); cursor: pointer; }
+html[data-theme="light"] #analytics-strength-entity .an-ex-hero {
+  background: linear-gradient(150deg, var(--surface-1) 0%, color-mix(in srgb, var(--surface-1) 94%, var(--accent) 6%) 100%);
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--divider));
+  box-shadow: var(--elevation-2);
+}
+html[data-theme="light"] #analytics-strength-entity .an-volume-panel,
+html[data-theme="light"] #analytics-strength-entity .an-ex-summary article {
+  box-shadow: var(--elevation-1);
+}
+
+/* Progress 2.0 follow-ups from rendered inspection: 44px focus chips; allow
+   long lift names to wrap in the record table instead of truncating them. */
+#analytics-hub .pg-focus__chip { min-width: 44px; padding-inline: 8px; text-align: center; }
+.records-sheet .records-table__name { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }

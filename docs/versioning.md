@@ -5,8 +5,8 @@
 OpenHybrid uses strict public semantic versions (`MAJOR.MINOR.PATCH` or a
 release candidate `MAJOR.MINOR.PATCH-rc.N`). The initial semantic baseline for
 the V3 Settings redesign, mandatory Sex selection and versioning infrastructure
-is **`0.9.0`**. The released baseline is `0.18.1`; the Personalised Training
-Intelligence review candidate targets **`0.19.0`** (a MINOR feature update).
+is **`0.9.0`**. The released baseline is `0.19.0`; the Progress & Analytics 2.0
+review candidate targets **`0.20.0`** (a MINOR feature/design update).
 OpenHybrid stays pre-1.0 until the approved roadmap and release-readiness gates
 are complete — `v1.0.0` is reserved for the first complete, stable public
 GitHub release.

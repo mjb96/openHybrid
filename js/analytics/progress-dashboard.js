@@ -30,6 +30,7 @@ import { buildStallList } from './stall-list.js';
 import { buildEnduranceModel } from './endurance.js';
 import { buildBodyMetricsModel } from './body-metrics.js';
 import { buildFastingBandModel } from './fasting-band.js';
+import { buildProgressOverview } from './progress-overview.js';
 
 /**
  * @typedef {'pulse'|'readiness'|'balance'|'muscles'|'exercises'|'endurance'|'body'|'fasting'|'reviews'} BandId
@@ -209,16 +210,29 @@ export function buildProgressDashboard(state, options = {}) {
 
   const strengthAvailable = STRENGTH_BANDS.some((id) => availability[id]?.hasData);
   const enduranceAvailable = !!availability.endurance?.hasData;
+  const summary = buildRangeSummary(state, { range });
+  // The overview story composes the same band models (muscle map, summary) and
+  // canonical history/record owners; a failure here never blanks the bands.
+  let story = null;
+  try {
+    const models = Object.fromEntries(
+      built.filter((entry) => entry.model).map((entry) => [entry.id, entry.model]),
+    );
+    story = buildProgressOverview(state, { range, previous, summary, todayISO, models });
+  } catch {
+    story = null;
+  }
 
   return {
     range,
     previous,
     focus,
     bands,
+    story,
     availability,
     // The selected period in one row (sessions · time · volume · sets). A
     // separate model so the view never re-derives a total.
-    summary: buildRangeSummary(state, { range }),
+    summary,
     totalCount: BAND_DEFINITIONS.length,
     // Count BANDS the athlete can actually see. `hidden` also carries sub-cards
     // (`bodyPhotos`, `musclesBody`), so subtracting its size made the last

@@ -199,6 +199,7 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
     .map((row) => ({
       date: row.date,
       dateLabel: row.dateLabel,
+      activityId: row.activityId,
       value: valueForChart(row),
       isPr: row.isPr,
     }))

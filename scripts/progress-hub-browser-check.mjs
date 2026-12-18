@@ -450,6 +450,14 @@ try {
         headerHistory: !!section.querySelector('.hub-head [data-action="open-activities"]'),
         summaryCells: section.querySelectorAll('.pg-summary .pg-summary__cell').length,
         summaryVolume: section.querySelector('.pg-summary [data-context="strength-volume"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        overviewHero: !!section.querySelector('.pg2-hero'),
+        overviewSummaryInside: !!section.querySelector('.pg2-hero .pg-summary'),
+        overviewSummaryCount: section.querySelectorAll('.pg2-hero .pg-summary').length + section.querySelectorAll(':scope > .pg-summary').length,
+        storyCharts: section.querySelectorAll('.pg2-chart__svg').length,
+        storyMetrics: [...section.querySelectorAll('[data-pg-story-metric]')].map((node) => `${node.getAttribute('data-pg-story-metric')}:${node.getAttribute('aria-pressed')}`).join(','),
+        recordCards: section.querySelectorAll('.pg2-record').length,
+        mapMounted: !!section.querySelector('.pg2-map .session-map'),
+        mapMuscles: section.querySelectorAll('.pg2-map .pg2-muscle').length,
         previousRunBars: section.querySelectorAll('[data-band="endurance"] .pg-stack__col--prev').length,
         muscleGhostNote: !!section.querySelector('[data-band="muscles"] .pg-stack__ghost-note'),
         detailHeads: [...section.querySelectorAll('.pg-band__head--detail')].map((node) => node.getAttribute('data-context')),
@@ -507,6 +515,14 @@ try {
     // is the one number that opens the screen owning tonnage.
     if (seen.summaryCells !== 4) failures.push(`${width}px: the period summary has ${seen.summaryCells} cells, not 4`);
     if (!seen.summaryVolume || !/Volume/.test(seen.summaryVolume)) failures.push(`${width}px: the summary Volume cell is missing (${seen.summaryVolume})`);
+    // Progress 2.0 overview: one momentum hero owns the summary strip, the
+    // interactive metric chips, the record book and the anatomical training map.
+    if (!seen.overviewHero) failures.push(`${width}px: missing the Progress 2.0 momentum hero`);
+    if (!seen.overviewSummaryInside || seen.overviewSummaryCount !== 1) failures.push(`${width}px: the period summary is not uniquely inside the hero (${seen.overviewSummaryCount})`);
+    if (seen.storyCharts !== 1) failures.push(`${width}px: expected one momentum chart (${seen.storyCharts})`);
+    if (seen.storyMetrics !== 'volume:true,sets:false,sessions:false') failures.push(`${width}px: overview metric chips wrong (${seen.storyMetrics})`);
+    if (seen.recordCards < 1) failures.push(`${width}px: the record book rendered no record cards`);
+    if (!seen.mapMounted || seen.mapMuscles < 1) failures.push(`${width}px: the training map is missing its body diagram or muscle rows`);
     // The equal-length previous period is a shape, not only a sentence.
     if (!seen.previousRunBars) failures.push(`${width}px: the Endurance band has no previous-period ghost`);
     if (!seen.muscleGhostNote) failures.push(`${width}px: the Muscles band has no previous-period reference line`);
@@ -676,6 +692,27 @@ try {
       if (effortFocus !== 'hub') failures.push(`${width}px: Back from Set effort did not restore focus (${effortFocus || 'none'})`);
       console.log(`  ${width}px Set effort coverage="${effort.hero}" share="${effort.share}" rows=${effort.rows.length} trend=${effort.trend}`);
     }
+
+    // The momentum metric chips are interactive, persist the preference and
+    // keep keyboard focus on the control after the hub re-renders.
+    await page.click('#analytics-hub [data-pg-story-metric="sets"]');
+    await page.waitForTimeout(250);
+    const setsView = await page.evaluate(() => ({
+      pressed: document.querySelector('#analytics-hub [data-pg-story-metric="sets"]')?.getAttribute('aria-pressed') || '',
+      caption: document.querySelector('#analytics-hub .pg2-hero__figure span')?.textContent?.trim() || '',
+      chartMeta: document.querySelector('#analytics-hub .pg2-chart__meta')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      focus: document.activeElement?.getAttribute('data-pg-story-metric') || '',
+      stored: JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.settings?.ui?.progress?.storyMetric || '',
+      announced: document.getElementById('analyticsAnnouncer')?.textContent || '',
+    }));
+    if (setsView.pressed !== 'true' || setsView.caption !== 'working sets' || !/Working sets/.test(setsView.chartMeta)) {
+      failures.push(`${width}px: overview Sets metric did not switch (${JSON.stringify(setsView)})`);
+    }
+    if (setsView.focus !== 'sets') failures.push(`${width}px: focus left the overview metric chip (${setsView.focus || 'none'})`);
+    if (setsView.stored !== 'sets') failures.push(`${width}px: overview metric preference did not persist (${setsView.stored})`);
+    if (!/working sets/i.test(setsView.announced)) failures.push(`${width}px: overview metric change was not announced (${setsView.announced})`);
+    await page.click('#analytics-hub [data-pg-story-metric="volume"]');
+    await page.waitForTimeout(200);
 
     // Changing the range must change what the bands report.
     const beforeRange = await page.$eval('#analytics-hub [data-band="endurance"]', (el) => el.textContent.trim())
@@ -886,6 +923,10 @@ try {
         points: el.querySelectorAll('[data-exercise-point]').length,
         rows: el.querySelectorAll('.an-evidence-row').length,
         chartTitle: el.querySelector('.an-ex-chart-panel h3')?.textContent?.trim() || '',
+        chartGradient: el.querySelector('.an-ex-chart__area')?.getAttribute('style') || '',
+        chartJump: !!el.querySelector('.an-ex-chart__jump[data-action="open-activity-detail"]'),
+        directRecords: [...el.querySelectorAll('.an-volume-panel__head h3')].some((node) => /Direct set records/.test(node.textContent || '')),
+        rawIsoDates: [...el.querySelectorAll('.an-evidence-row__date')].filter((node) => /\d{4}-\d{2}-\d{2}/.test(node.textContent || '')).length,
         // Name the offender: a bare "horizontal overflow" costs a whole run to
         // diagnose, and the culprit is usually one wide element.
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
@@ -908,6 +949,10 @@ try {
       if (detail.points < 1) failures.push(`${width}px: exercise detail has no trend points`);
       if (detail.rows < 1) failures.push(`${width}px: exercise detail has no session evidence`);
       if (!detail.chartTitle) failures.push(`${width}px: exercise chart has no title`);
+      if (!/url\(#anExGradient\)/.test(detail.chartGradient)) failures.push(`${width}px: exercise chart has no gradient area (${detail.chartGradient})`);
+      if (!detail.chartJump) failures.push(`${width}px: exercise chart has no direct link to the latest session`);
+      if (!detail.directRecords) failures.push(`${width}px: exercise detail does not distinguish direct set records`);
+      if (detail.rawIsoDates) failures.push(`${width}px: exercise evidence shows ${detail.rawIsoDates} raw ISO date(s)`);
       if (detail.overflow) failures.push(`${width}px: exercise detail overflows horizontally`);
       await page.click('#analytics-strength-entity [data-exercise-range="all"]');
       await page.waitForTimeout(250);

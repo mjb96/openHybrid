@@ -49,6 +49,7 @@ import { buildMeasurementExplorer, DEFAULT_EXPLORER_RANGE_ID } from './analytics
 import { isRangeId, resolveRange } from './analytics/ranges.js';
 import { confirmModal } from './ui/confirm-modal.js';
 import { displayWeightString, toCanonicalWeight } from './metrics/weight-unit.js';
+import { progressStoryMetric, setProgressStoryMetric } from './ui/customize.js';
 
 let _getState;
 let _getDays;
@@ -425,7 +426,7 @@ async function importProgressPhotos(file) {
  * and Delete photo — none of which carries a data-pg-* attribute.
  *
  * @param {any} el
- * @returns {'photo-view'|'delete-photo'|'export-photos'|'import-photos'|'share-progress'|'measures-mode'|'measures-delete'|'measure-range'|'expand-band'|'grouping'|'focus'|'range'|null}
+ * @returns {'photo-view'|'delete-photo'|'export-photos'|'import-photos'|'share-progress'|'measures-mode'|'measures-delete'|'measure-range'|'expand-band'|'story-metric'|'grouping'|'focus'|'range'|null}
  */
 export function progressControlTarget(el) {
   if (!el || typeof el.closest !== 'function') return null;
@@ -442,6 +443,7 @@ export function progressControlTarget(el) {
   // A collapsed band row carries data-action="expand-band" and no data-pg-*
   // marker, so it must also be resolved here.
   if (el.closest('[data-action="expand-band"]')) return 'expand-band';
+  if (el.closest('[data-pg-story-metric]')) return 'story-metric';
   if (el.closest('[data-pg-grouping]')) return 'grouping';
   if (el.closest('[data-pg-focus]')) return 'focus';
   if (el.closest('[data-pg-range]')) return 'range';
@@ -514,6 +516,21 @@ function onProgressControlClick(event) {
     renderAnalytics();
     document.querySelector('#analytics-hub [data-pg-focus="all"]')?.focus?.();
     announceProgress('Showing all training');
+    return;
+  }
+  if (action === 'story-metric') {
+    const raw = el.closest('[data-pg-story-metric]')?.getAttribute('data-pg-story-metric');
+    const next = raw === 'sets' || raw === 'sessions' ? raw : 'volume';
+    const st = _getState?.();
+    if (st && progressStoryMetric(st.settings) === next) return;
+    if (st) {
+      setProgressStoryMetric(st.settings, next);
+      saveStateToLocalStorage(true);
+    }
+    renderAnalytics();
+    document.querySelector(`#analytics-hub [data-pg-story-metric="${next}"]`)?.focus?.();
+    const label = next === 'sets' ? 'working sets' : next === 'sessions' ? 'strength sessions' : 'volume lifted';
+    announceProgress(`Overview shows ${label}`);
     return;
   }
 
@@ -1014,6 +1031,8 @@ export function renderAnalytics() {
       renderProgressHub(hubEl, buildProgressLanding(st), st.settings?.ui?.progress?.hidden || [], {
         bands: progressDashboard.bands,
         summary: progressDashboard.summary,
+        story: progressDashboard.story,
+        storyMetric: progressStoryMetric(st.settings),
         rangeId: progressDashboard.range?.id || _progressRangeId,
         focus: progressDashboard.focus,
         focusAvailable: progressDashboard.focusAvailable,

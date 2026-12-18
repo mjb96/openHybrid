@@ -1,0 +1,184 @@
+[
+  {
+    "mode": {
+      "key": "390-light",
+      "theme": "light",
+      "width": 390,
+      "scale": 1
+    },
+    "geometry": {
+      "vw": 390,
+      "overflow": 0,
+      "heroHeight": 442,
+      "recordCount": 6,
+      "mapMounted": true,
+      "recordHeight": 112,
+      "mapHeight": 286,
+      "smallButtons": []
+    },
+    "records": {
+      "hero": 3,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "errors": []
+  },
+  {
+    "mode": {
+      "key": "390-dark",
+      "theme": "dark",
+      "width": 390,
+      "scale": 1
+    },
+    "geometry": {
+      "vw": 390,
+      "overflow": 0,
+      "heroHeight": 442,
+      "recordCount": 6,
+      "mapMounted": true,
+      "recordHeight": 112,
+      "mapHeight": 286,
+      "smallButtons": []
+    },
+    "records": {
+      "hero": 3,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "errors": []
+  },
+  {
+    "mode": {
+      "key": "320-light",
+      "theme": "light",
+      "width": 320,
+      "scale": 1
+    },
+    "geometry": {
+      "vw": 320,
+      "overflow": 0,
+      "heroHeight": 444,
+      "recordCount": 6,
+      "mapMounted": true,
+      "recordHeight": 112,
+      "mapHeight": 438,
+      "smallButtons": []
+    },
+    "records": {
+      "hero": 3,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "errors": []
+  },
+  {
+    "mode": {
+      "key": "412-light",
+      "theme": "light",
+      "width": 412,
+      "scale": 1
+    },
+    "geometry": {
+      "vw": 412,
+      "overflow": 0,
+      "heroHeight": 453,
+      "recordCount": 6,
+      "mapMounted": true,
+      "recordHeight": 112,
+      "mapHeight": 286,
+      "smallButtons": []
+    },
+    "records": {
+      "hero": 3,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "errors": []
+  },
+  {
+    "mode": {
+      "key": "412-dark",
+      "theme": "dark",
+      "width": 412,
+      "scale": 1
+    },
+    "geometry": {
+      "vw": 412,
+      "overflow": 0,
+      "heroHeight": 453,
+      "recordCount": 6,
+      "mapMounted": true,
+      "recordHeight": 112,
+      "mapHeight": 286,
+      "smallButtons": []
+    },
+    "records": {
+      "hero": 3,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "errors": []
+  },
+  {
+    "mode": {
+      "key": "390-light-200",
+      "theme": "light",
+      "width": 390,
+      "scale": 2
+    },
+    "geometry": {
+      "vw": 390,
+      "overflow": 0,
+      "heroHeight": 721,
+      "recordCount": 6,
+      "mapMounted": true,
+      "recordHeight": 313,
+      "mapHeight": 422,
+      "smallButtons": []
+    },
+    "records": {
+      "hero": 3,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "errors": []
+  },
+  {
+    "mode": {
+      "key": "320-dark-200",
+      "theme": "dark",
+      "width": 320,
+      "scale": 2
+    },
+    "geometry": {
+      "vw": 320,
+      "overflow": 0,
+      "heroHeight": 844,
+      "recordCount": 6,
+      "mapMounted": true,
+      "recordHeight": 178,
+      "mapHeight": 577,
+      "smallButtons": []
+    },
+    "records": {
+      "hero": 3,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "errors": []
+  }
+]

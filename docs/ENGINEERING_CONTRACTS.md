@@ -1182,6 +1182,34 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   counted as zero. `strength-volume` is now a declared (non-toggle) destination of
   the Main exercises band so the registry guard accepts it, and the Volume
   contexts hide the inherited range chip (they own Week | Trends).
+- Progress & Analytics 2.0 overview (0.20.0 review candidate):
+  `js/analytics/progress-overview.js` is the pure landing story composer and
+  `views/view-progress-overview.js` is its presentation. It composes
+  `buildRangeSummary` (current + equal-length previous range),
+  `collectStrengthHistory` for the bounded series (5 equal buckets for 30D,
+  6 for 3M, calendar months for 1Y, bounded months/years for All),
+  `buildRecordIndex` for recent estimated-1RM PR cards, and the existing Muscles
+  band model/body map for the anatomical training map. It adds no state mutation,
+  no second e1RM/PR/muscle rule and no interpreted recovery score. The hub places
+  the existing four-cell `.pg-summary` inside the Momentum hero (exactly once),
+  then Record book and Training map above the unchanged `[data-band]` list; the
+  `musclesBody` hide preference suppresses the map but keeps ranked muscles.
+  Overview metric chips (`Volume|Sets|Sessions`) persist an additive optional
+  `settings.ui.progress.storyMetric` via `js/ui/customize.js` (absent on legacy
+  data, invalid imports repaired, merge fills an unset/local choice wins),
+  restore focus and announce the change. `[data-action]` scanners must declare
+  `story-metric` in `MUTATE_ACTIONS` (`js/navigation/destinations.js`);
+  band detail headers carry explicit `data-band-origin` so origin-aware Back
+  focus remains unambiguous when another control shares a context.
+  `records-sheet.js` converts canonical e1RM values to the display unit
+  (`displayWeightString`), labels all-time/feed sections as estimated 1RM,
+  separates the method from directly achieved set records (owned by exercise
+  analytics `set-records.js`) and shows summary stats while retaining table/feed/
+  search contracts. Exercise analytics charts carry
+  `activityId`-linked latest-session navigation, gradient fills, friendly
+  evidence dates and a “Direct set records” heading; estimated e1RM remains
+  labelled everywhere. Design, evidence review, before/after gallery, methods
+  and acceptance matrix: `docs/design/progress-analytics-2/README.md`.
 - Exercise drilldown (PG13): the chart has a **metric switcher** (`e1RM · Top
   load · Volume · Reps`, or `Time`/`Weight` for holds and `Distance`/`Weight` for
   carries) that only selects a field the model already holds — no second

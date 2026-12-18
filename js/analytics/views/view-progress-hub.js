@@ -28,6 +28,7 @@ import { RANGE_PRESETS } from '../ranges.js';
 import { formatRunDistance } from '../../workout/run-units.js';
 import { fromCanonicalWeight } from '../../metrics/weight-unit.js';
 import { formatVolume } from '../utils.js';
+import { overviewHTML } from './view-progress-overview.js';
 
 const BAND_VIEWS = Object.freeze({
   pulse: renderPulse, readiness: renderReadiness, balance: renderBalance, muscles: renderMuscles, exercises: renderExercises,
@@ -220,6 +221,8 @@ function headerActions(extras) {
  *   renderableCount?: number,
  *   hasAnyData?: boolean,
  *   hidden?: string[],
+ *   story?: any,
+ *   storyMetric?: 'volume'|'sets'|'sessions',
  *   weightUnit?: string,
  *   distanceUnit?: string,
  *   selectedMuscle?: string,
@@ -231,6 +234,14 @@ export function renderProgressHub(container, model, hidden = [], extras = {}) {
   const visibleCount = Number.isFinite(Number(extras.visibleCount))
     ? Number(extras.visibleCount)
     : Number(extras.bands?.length || 0);
+  const summaryHtml = summaryHTML(extras.summary, extras);
+  const hiddenIds = Array.isArray(extras.hidden) ? extras.hidden : hidden;
+  const overview = overviewHTML(extras.story, {
+    metric: extras.storyMetric || 'volume',
+    unit: extras.weightUnit || 'kg',
+    summaryHtml,
+    hidden: hiddenIds,
+  });
 
   // "Nothing is logged yet" is only true when NO band has any data. A weigh-in
   // or a check-in is real data, and saying otherwise above a filled Body or
@@ -246,7 +257,7 @@ export function renderProgressHub(container, model, hidden = [], extras = {}) {
     <div class="hub-head">
       <div>
         <h2 class="hub-title">Progress</h2>
-        <p class="hub-sub">What changed, and why.</p>
+        <p class="hub-sub">Your training, in motion.</p>
       </div>
       ${headerActions(extras)}
     </div>
@@ -254,7 +265,7 @@ export function renderProgressHub(container, model, hidden = [], extras = {}) {
       ${rangeBar(RANGE_PRESETS, extras.rangeId || '30d')}
       ${focusHTML(extras)}
     </div>
-    ${summaryHTML(extras.summary, extras)}
+    ${overview || summaryHtml}
     ${intro}
     ${visibleCount === 0
       ? `<div class="ph-empty">

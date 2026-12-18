@@ -3,6 +3,93 @@
 *Snapshot: 2026-12-18, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## Progress & Analytics 2.0 — review candidate (0.20.0) · 18 December 2026
+
+Branch `opencode/progress-analytics-2` is based on merged `main`
+`9cb721837b318449f12350708d6350eba43c4427` (released `0.19.0`) and targets
+`0.20.0` MINOR (internal build `b738e113abf8e`). It is a design-led
+transformation of Progress, Record book and exercise analytics while preserving
+the existing Training Intelligence, logger, schema v20, local-first storage and
+all existing band routes/owners. Draft PR carries the exact head; exact-head CI
+is authoritative and merge, deployment, tag or publication require explicit
+owner approval. Physical Android acceptance remains **NOT RUN**.
+
+**Audit and design.** Phase 1 audit found the data layer complete but the
+landing visually flat: no above-fold momentum story, plain period row, records
+as a utility sheet, buried anatomy and a flat single-colour exercise chart.
+Two real defects were fixed: records-sheet estimated 1RM values printed
+canonical kg with a `lbs` label, and direct set records showed raw ISO dates.
+The audit also caught a focus-restoration ambiguity when two controls shared a
+navigation context; band headers now carry explicit `data-band-origin` and
+record cards `data-date`. Phase 2 reviewed publicly documented Hevy, Strong,
+FitNotes, JEFIT, Alpha Progression, Boostcamp, StrengthLog, MacroFactor
+Workouts, GymBook and exercise-science evidence (ACSM 2009 progression stand,
+Plotkin 2022 load-vs-rep progression, Schoenfeld 2017 volume dose-response,
+2025 volume/frequency meta-regressions, RIR accuracy/limits, ACWR criticism),
+separating measured performance, estimates and product heuristics. Three
+overview directions were rendered from realistic synthetic data and inspected:
+A **Momentum** (chosen/refined), B Performance Console (rejected: generic
+telemetry tile density) and C Training Atlas (rejected: longer narrative);
+the ledger and gallery record the critique.
+
+**Delivered (Slice 1).** `js/analytics/progress-overview.js` composes existing
+owners (`buildRangeSummary`, `collectStrengthHistory`, `buildRecordIndex`,
+`comparePeriodValues`, existing Muscles/body map) into a bounded overview story;
+`views/view-progress-overview.js` renders the **Momentum hero** (oversized
+period figure, previous-period comparison, interactive Volume/Sets/Sessions
+chips with persisted `settings.ui.progress.storyMetric`, gradient chart with
+labelled equal-length periods, accessible chart data table, one four-cell
+period summary inside the hero), **Record book** (recent estimated-1RM PR cards
+with fallback to all-time bests, `All records →`) and **Training map**
+(anatomical front/back map with existing heat ramp, top-five ranked estimated
+weighted sets, transparent method note; honours `musclesBody` hide). The
+redesigned `records-sheet.js` adds summary stats, estimate/direct methodology,
+unit conversion and wrapped names while keeping table/feed/search hooks. Exercise
+analytics (`view-strength-entity.js`, `exercise-detail.js`) gets gradient chart
+fills, latest-session direct navigation via `activityId`, friendly dates and
+“Direct set records” separated from estimates. Hub header/range/focus/summary
+use the new Studio `pg2-*` layer in `css/progress.css` (tokens only, 44px
+controls, Light/Studio dark, 320/390/412 and 200% text). No new dependency,
+backend, account, network call or schema migration; `story-metric` is declared
+in the mutation intent registry (397 intents) and AGENTS count updated.
+
+**Evidence (local reviewed tree).** `npm run verify` passed typecheck,
+`0.20.0` version mirrors, build-id `b738e113abf8e`/precache checks,
+workflow/theme/light-override guards, **3,915 Node tests** and smoke. New
+`tests/progress_overview.test.js` (13 tests) covers bucket planning, previous
+comparisons, baselines vs PR, escaping, focus collapse, import/merge
+personalisation, lb conversion and 12-month/3-year mixed histories; updated
+`progress-hub-browser-check` (107.6 s) and `records-browser-check` (5.0 s)
+assert the new real-DOM/interaction contracts. Full local `npm run preflight`
+passed **75/75 required browser checks in 819.7 s** (`concurrency 3;
+plans-active-banner-browser-check timed out once and passed on its allowed
+retry`). Android: local Gradle `testDebugUnitTest lintDebug assembleDebug`
+completed `BUILD SUCCESSFUL in 31s` (52 tasks executed) with Temurin JDK 17,
+cached Gradle 9.1.0 and Android SDK 36; merged debug manifest
+`versionName="0.20.0"`, APK assets `APP_VERSION="0.20.0"` and build id
+`b738e113abf8e`, 8.1 MB debug APK built. Inspected 3 rendered directions, 10
+before captures and 27 after captures at 390 Light/Studio dark, 320/412 and
+200% text (zero overflow, no undersized hub buttons; geometry in
+`docs/screenshots/progress-analytics-2/after/geometry.json`). Performance probe:
+3-year history composition 13.8–16.8 ms median across ranges; Chromium Progress
+open within two frames 27.7–62 ms, metric toggle 32.7–34.1 ms, ~21.5–24.3 MB JS
+heap. Design/audit/research/methodology/acceptance ledger:
+[Progress & Analytics 2.0 ledger](docs/design/progress-analytics-2/README.md);
+before/after + directions gallery:
+[Progress 2.0 gallery](docs/screenshots/progress-analytics-2/README.md). No
+concurrent Codex WLC worktree was modified; `openHybrid-wlc10-clean` and other
+worktrees remain untouched.
+
+**Pending / limitations.** Physical Android acceptance (gesture/three-button
+Back, IME, touch, upgrade/restore, hardware gates) is **NOT RUN**. Exact-head
+GitHub CI must be green on the PR head before owner-authorised merge. Deferred
+to later slices: richer per-muscle direct/assisting filters and drilldowns,
+favourite-exercise pins, block/photo comparisons and external import richness.
+Muscle credits remain labelled heuristics; e1RM remains an estimate with
+existing eligibility limits; the overview chart is strength-focused while runs
+stay in the period summary/Endurance bands; direct achievement records live in
+exercise analytics rather than duplicating the estimated PR feed.
+
 ## Personalised Training Intelligence — final review candidate (0.19.0) · 18 December 2026
 
 Branch `opencode/personalised-training-intelligence` is based on released
