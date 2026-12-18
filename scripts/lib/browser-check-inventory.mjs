@@ -113,6 +113,9 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   // WLC-05 inline RIR/RPE cell, picker, settings UI, auto-complete and Off/RPE
   // row geometry at 390/412/320 (200% text). Measured 34.7 s locally.
   { script: 'scripts/wlc05-effort-browser-check.mjs', seconds: 35.0 },
+  // Personalised Training Intelligence: per-exercise style/effort inheritance,
+  // setup profiles, setup-aware stamps/switching and 320/390 200% layouts.
+  { script: 'scripts/personalised-training-browser-check.mjs', seconds: 45.0 },
   // C1 performed-set identity: completed work blocks substitution, Add
   // alternative keeps the original key, and a swapped carry cannot inherit a
   // rep target. The review corrections add stale-context, persistence-failure,

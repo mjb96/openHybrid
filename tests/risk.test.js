@@ -60,6 +60,39 @@ test('stale sleep nights are not treated as current sleep debt', () => {
   ] } };
   const a = assessOvertrainingRisk(model(), state, DAYS);
   assert.ok(!a.signals.some((signal) => signal.key === 'sleepDebt'));
+
+  // Three short nights ending 3+ days ago are stale even though they sit inside
+  // the 6-day window: readiness excludes readings older than two local days.
+  const recentlyStale = { currentWeek: '2', weeks: {}, healthConnect: { sleep: [
+    { date: iso(3), totalHours: 5.2 },
+    { date: iso(4), totalHours: 5.4 },
+    { date: iso(5), totalHours: 5.6 },
+  ] } };
+  const b = assessOvertrainingRisk(model(), recentlyStale, DAYS);
+  assert.ok(!b.signals.some((signal) => signal.key === 'sleepDebt'));
+
+  // The optional date option pins the freshness window for deterministic use.
+  const fixed = { currentWeek: '2', weeks: {}, healthConnect: { sleep: [
+    { date: '2026-01-15', totalHours: 5.2 },
+    { date: '2026-01-14', totalHours: 5.4 },
+    { date: '2026-01-13', totalHours: 5.6 },
+  ] } };
+  assert.ok(assessOvertrainingRisk(model(), fixed, DAYS, { todayISO: '2026-01-15' })
+    .signals.some((signal) => signal.key === 'sleepDebt'));
+  assert.ok(!assessOvertrainingRisk(model(), fixed, DAYS, { todayISO: '2026-01-18' })
+    .signals.some((signal) => signal.key === 'sleepDebt'));
+});
+
+test('optional ignoreSignals evaluates the remaining risk signals through the same thresholds', () => {
+  const state = { currentWeek: '2', weeks: { '2': { gymRpe: { mon: '9', wed: '8', fri: '8' }, runs: {} } } };
+  const full = assessOvertrainingRisk(model({ load: { hasData: true, acwr: 1.0, tsb: 0 } }), state, DAYS);
+  assert.equal(full.level, 'watch');
+  assert.ok(full.signals.some((signal) => signal.key === 'highRpeStreak'));
+  const filtered = assessOvertrainingRisk(
+    model({ load: { hasData: true, acwr: 1.0, tsb: 0 } }), state, DAYS, { ignoreSignals: ['highRpeStreak'] },
+  );
+  assert.equal(filtered.level, 'none');
+  assert.deepEqual(filtered.signals, []);
 });
 
 test('sleep debt read from health log', () => {

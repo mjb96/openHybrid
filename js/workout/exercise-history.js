@@ -13,6 +13,7 @@ import { strengthActivityId } from '../activities/model.js';
 import { isValidWorkingSet } from '../set-utils.js';
 import { canonicalExerciseId, exerciseStatForName } from '../exercises/catalog.js';
 import { estimatedE1rmForSet, isE1rmExercise } from '../strength/e1rm.js';
+import { uniformSetupIdForSets } from './setup-id.js';
 
 export const EXERCISE_HISTORY_SCOPE = Object.freeze({
   ALL: 'all',
@@ -91,7 +92,11 @@ function inScope(state, week, scope, activationId, programId) {
  *   beforeDate?: string|Date,
  *   afterDate?: string|Date,
  *   days?: string[],
+ *   setupId?: string|null,
  * }} [options]
+ *   `setupId` filters to one exact comparable setup bucket: a string requires
+ *   every working set in that session to carry that setup stamp; `null` matches
+ *   legacy/unstamped sessions only; omitted leaves all histories included.
  */
 export function exercisePerformanceHistory(state, exerciseName, options = {}) {
   if (typeof exerciseName !== 'string' || exerciseName === '') return [];
@@ -103,6 +108,10 @@ export function exercisePerformanceHistory(state, exerciseName, options = {}) {
   const afterDate = options.afterDate ? localDayKey(options.afterDate) : null;
   const excludedWeek = options.exclude?.weekKey == null ? null : String(options.exclude.weekKey);
   const excludedDay = options.exclude?.day;
+  const hasSetupFilter = Object.prototype.hasOwnProperty.call(options, 'setupId') && options.setupId !== undefined;
+  const setupFilter = hasSetupFilter
+    ? (typeof options.setupId === 'string' && options.setupId.trim() ? options.setupId.trim() : null)
+    : undefined;
   const dayFilter = Array.isArray(options.days) && options.days.length
     ? new Set(options.days)
     : null;
@@ -132,11 +141,15 @@ export function exercisePerformanceHistory(state, exerciseName, options = {}) {
       const sets = matchingEntries.flatMap(([, values]) => values);
       const workingSets = sets.filter(isValidWorkingSet);
       if (!workingSets.length) continue;
+      const rowSetup = uniformSetupIdForSets(workingSets);
+      if (hasSetupFilter && (!rowSetup.ok || rowSetup.setupId !== setupFilter)) continue;
       const best = bestSet(exerciseName, workingSets);
       rows.push({
         exerciseName,
         canonicalExerciseId: requestedId,
         storedExerciseNames: matchingEntries.map(([storedName]) => storedName),
+        setupId: rowSetup.ok ? rowSetup.setupId : null,
+        setupComparable: rowSetup.ok,
         weekKey,
         day,
         date,
@@ -175,6 +188,7 @@ export function latestExercisePerformance(state, exerciseName, options = {}) {
  *   day?:string,
  *   beforeDate?:string|Date,
  *   scope?:'all'|'activation'|'program',
+ *   setupId?:string|null,
  * }} [options]
  */
 export function exerciseLoggerHistory(state, exerciseName, options = {}) {
@@ -188,6 +202,7 @@ export function exerciseLoggerHistory(state, exerciseName, options = {}) {
       ? undefined
       : { weekKey: options.weekKey, day: options.day },
     beforeDate: options.beforeDate,
+    ...(Object.prototype.hasOwnProperty.call(options, 'setupId') ? { setupId: options.setupId } : {}),
   });
   const latest = performances[0] || null;
   const aggregate = exerciseStatForName(state?.exerciseStats, exerciseName);

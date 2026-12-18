@@ -8,20 +8,23 @@
 //
 //   double        — chase the rep target, then add load (the conservative default)
 //   linear        — straight progression: a clean session adds load; a miss holds
-//   rep-first     — build two reps past the target at the same load, then add load
+//   rep-first     — build two reps past a fixed target at the same load, then
+//                   add load; an explicit rep range caps the build at its top
 //   autoregulated — optional prescribed effort + recorded ratings steer load/reps;
 //                   when ratings are absent it falls back to Double's completed-work rule
 //
 // Precedence (highest first):
 //   1. Specialised authored progression models (J&T / Shed PPLUL) own their lifts
 //      and are never replaced by the generic strategy.
-//   2. An explicit exercise prescription target (sets / reps / effort range)
-//      overrides the week-wide target for that exercise.
-//   3. An explicit programme strategy (`program.progressionStyle`) overrides the
-//      athlete's global default setting.
-//   4. The global Settings default (`settings.progressionStrategy`) applies when
-//      the programme has not chosen a style.
-//   5. Double progression is the last-resort default.
+//   2. Explicit exercise/plan prescription fields (sets/reps/effort range, or an
+//      explicit caller override style) outrank broader defaults.
+//   3. An explicit programme strategy (`program.progressionStyle`) overrides
+//      individual exercise preferences and the global default.
+//   4. An athlete's per-exercise preference (`exercisePrefs[key].progressionStyle`)
+//      overrides the global default when the plan has not chosen a style.
+//   5. The global Settings default (`settings.progressionStrategy`) applies when
+//      neither the plan nor the exercise has chosen a style.
+//   6. Double progression is the last-resort default.
 // Loading-model rules (assisted work progresses by reducing assistance, timed
 // holds add seconds, carries add metres, bodyweight/banded work adds reps)
 // always shape the physical step after the strategy chooses the direction.
@@ -45,14 +48,14 @@ export const PROGRESSION_STYLES = Object.freeze([
   {
     id: 'rep-first',
     label: 'Rep-first',
-    blurb: 'Build two reps past the target before adding load.',
-    detail: 'Keep the load and add reps until every working set reaches the target + 2, then add one equipment-feasible step and reset to the range floor.',
+    blurb: 'Build two reps past a fixed target before adding load.',
+    detail: 'At a fixed rep target, keep the load and add reps until every working set reaches the target + 2, then add one equipment-feasible step and reset. An explicit rep range is never exceeded: reach its prescribed top first, then add load.',
   },
   {
     id: 'autoregulated',
     label: 'Autoregulated (RIR/RPE)',
     blurb: 'Let recorded effort and an optional prescribed effort range steer the step.',
-    detail: 'With enough valid ratings, effort clearly easier than the prescribed range can add load once the range floor is met; in-range effort adds load once the target is met; harder effort holds. Missing, invalid or conflicting ratings are neutral and fall back to the completed-work rule.',
+    detail: 'With enough valid, sufficiently rated sets, effort clearly easier than the prescribed range can add load once the range floor is met; in-range effort adds load once the target is met; harder effort holds. Missing, invalid or conflicting ratings are neutral and fall back to the completed-work rule.',
   },
 ]);
 
@@ -74,22 +77,51 @@ export function normalizeProgressionStyle(value) {
 }
 
 /**
- * Resolve the effective strategy with explicit precedence. Empty/invalid
- * values are treated as "not chosen" rather than silently counting as Double,
- * so a global Settings default still applies when a plan has no explicit style.
+ * Resolve the effective strategy and where it came from. Empty/invalid values
+ * are treated as "not chosen" rather than silently counting as Double, so a
+ * lower-precedence default can still apply.
+ *
+ * `override` is an explicit prescription/call override; `programStyle` is the
+ * plan-wide choice; `exerciseStyle` is the athlete's per-exercise preference;
+ * `globalStyle` is the app default.
  *
  * @param {{
  *   override?: unknown,
  *   programStyle?: unknown,
+ *   exerciseStyle?: unknown,
+ *   globalStyle?: unknown,
+ * }} [input]
+ * @returns {{ value: 'double'|'linear'|'rep-first'|'autoregulated', source: 'override'|'program'|'exercise'|'global'|'default' }}
+ */
+export function resolveProgressionStrategySource(input = {}) {
+  if (isProgressionStyle(input.override)) {
+    return { value: /** @type {any} */ (String(input.override)), source: 'override' };
+  }
+  if (isProgressionStyle(input.programStyle)) {
+    return { value: /** @type {any} */ (String(input.programStyle)), source: 'program' };
+  }
+  if (isProgressionStyle(input.exerciseStyle)) {
+    return { value: /** @type {any} */ (String(input.exerciseStyle)), source: 'exercise' };
+  }
+  if (isProgressionStyle(input.globalStyle)) {
+    return { value: /** @type {any} */ (String(input.globalStyle)), source: 'global' };
+  }
+  return { value: /** @type {any} */ (DEFAULT_PROGRESSION_STYLE), source: 'default' };
+}
+
+/**
+ * Resolve the effective strategy with explicit precedence. See
+ * resolveProgressionStrategySource for the source labels.
+ * @param {{
+ *   override?: unknown,
+ *   programStyle?: unknown,
+ *   exerciseStyle?: unknown,
  *   globalStyle?: unknown,
  * }} [input]
  * @returns {'double'|'linear'|'rep-first'|'autoregulated'}
  */
 export function resolveProgressionStrategy(input = {}) {
-  if (isProgressionStyle(input.override)) return /** @type {any} */ (String(input.override));
-  if (isProgressionStyle(input.programStyle)) return /** @type {any} */ (String(input.programStyle));
-  if (isProgressionStyle(input.globalStyle)) return /** @type {any} */ (String(input.globalStyle));
-  return DEFAULT_PROGRESSION_STYLE;
+  return resolveProgressionStrategySource(input).value;
 }
 
 /**

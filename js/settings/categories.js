@@ -168,7 +168,7 @@ export const SETTINGS_CONTROL_ICONS = Object.freeze({
   notifStreak: 'flame', notifMissedWorkout: 'calendar', streakAlertTime: 'clock',
   notifFastingStage: 'flame', weightUnit: 'scale', distanceUnit: 'run', measurementUnit: 'scale',
   thresholdPaceSeconds: 'run', theme: 'sparkle', palette: 'sparkle', reducedMotion: 'activity',
-  hybridTraining: 'activity', fastingDefault: 'flame',
+  hybridTraining: 'activity', fastingDefault: 'flame', recoveryAwareProgression: 'activity',
 });
 
 /** Per-setting control tones (shared by leaf controls and search results). */
@@ -182,7 +182,7 @@ export const SETTINGS_CONTROL_TONES = Object.freeze({
   notifStreak: 'orange', notifMissedWorkout: 'red', streakAlertTime: 'orange',
   notifFastingStage: 'orange', weightUnit: 'teal', distanceUnit: 'blue', measurementUnit: 'teal',
   thresholdPaceSeconds: 'blue', theme: 'blue', palette: 'purple', reducedMotion: 'green',
-  hybridTraining: 'green', fastingDefault: 'orange',
+  hybridTraining: 'green', fastingDefault: 'orange', recoveryAwareProgression: 'green',
 });
 
 /** @param {string} id */

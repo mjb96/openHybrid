@@ -357,7 +357,7 @@ function genericGroups(pageId, state, store) {
   if (pageId === 'training.workout') {
     add('Workout logging', ['effortTrackingMode', 'rateWarmupEffort', 'completeSetOnEffort']);
     add('Logging', ['previousValuesScope', 'progressionIncrement', 'showPlateHints', 'keepAwake', 'livePR']);
-    add('Progression', ['progressionStrategy', 'progressionGoal']);
+    add('Progression', ['progressionStrategy', 'progressionGoal', 'recoveryAwareProgression']);
     add('Warm-up', ['autoWarmupRamp']);
     add('Rest timer', ['restTimerEnabled']);
     const rest = state?.settings?.restPeriods || DEFAULT_REST_TIERS;
@@ -388,7 +388,7 @@ function genericGroups(pageId, state, store) {
     groups.push(settingsGroup({
       label: 'Exercise options',
       rows: [
-        settingsRow({ label: 'Exercise options', icon: 'dumbbell', tone: 'blue', summary: `${Object.keys(state?.settings?.exercisePrefs || {}).length} custom`, footnote: 'Shape, load default and notes are edited from the exercise card.' }),
+        settingsRow({ label: 'Exercise options', icon: 'dumbbell', tone: 'blue', summary: `${Object.keys(state?.settings?.exercisePrefs || {}).length} custom`, footnote: 'Shape, load default, progression, setups and notes are edited from the exercise card.' }),
       ],
     }));
   } else if (pageId === 'training.schedule') {

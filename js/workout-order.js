@@ -268,6 +268,7 @@ export function applyExerciseSwap(weekData, day, oldName, newName, blueprint, op
     delete next.bw;
     delete next.band;
     delete next.basis;
+    delete next.setupId;
     delete next.isPR;
     delete next.prKind;
     // Role stamps and special targets belong to the old exercise's plan. A new

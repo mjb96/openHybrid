@@ -11,6 +11,24 @@ slices: [WLC ledger](../workout-logging-calculation/README.md),
 [TI1–TI5 review](../training-intelligence-review.md) and the shared [training
 intelligence contract](../training-intelligence-contract.md).
 
+**Follow-on review candidate (0.19.0; independent review corrections
+integrated 18 December 2026).** ASC-07a per-exercise progression/effort
+preferences, ASC-08a setup profiles, the targeted consistency review and the
+production wiring of the recovery caution are implemented on branch
+`opencode/personalised-training-intelligence` (based on released `0.18.1`) and
+documented in the [Personalised Training Intelligence
+ledger](../personalised-training-intelligence/README.md). The independent
+acceptance review added owned-ladder proportionality (ACSM/NASM anchors,
+surplus-evidence band, bounded safety ceiling and absolute/relative rationale),
+corrected the recovery bridge so hard-effort streaks and Hybrid Score slides no
+longer hold progression (stale sleep freshness matched to readiness; new
+`Recovery-aware progression` opt-out), made setup ids collision-resistant with
+restore and separate active/stored bounds, cleared stale setup stamps on
+exercise swap, and reverted an improper UX1 fixture RPE clearing. Exact final
+verification evidence and review findings are in PTI ledger §8 and `HANDOFF.md`.
+Merge/deployment remain pending exact-head verification and owner-authorised
+merge; physical Android remains **NOT RUN**.
+
 ## 1. Audit of existing intelligence
 
 | Area | Existing owner and strength | Gap corrected in this slice |
@@ -19,7 +37,7 @@ intelligence contract](../training-intelligence-contract.md).
 | RIR/RPE and failure | `effortForSet`/`isFailedSet` own stored ratings, RPE-only conversion and failure flags; WLC-05 owns recording/shared state; C4 owns rest-dock rating. | Recorded invalid values and contradictory pairs were not neutralised consistently, and an unrated failure’s internal `rir: 0` could look like a rated zero RIR. No plan field could prescribe an optional effort range. |
 | Adaptive strategy and focus | Program-level Double / Linear / Rep-first choices and per-lift progression style. | No genuine Autoregulated policy; plan/global precedence combined with defaulting in a way that could mask the global setting; no configurable Strength/Hypertrophy/Endurance rep-buffer focus. |
 | Prescriptions and routines | `liftTarget` resolves structured per-exercise targets first, then specialized J&T/Shed models, inline descriptions and weekly modifiers; program JSON/routine copies preserve targets. | Effort targets needed bounded additive storage, editor inputs, JSON import normalization (including RPE-only input), routine copy/source seeding and import validation without touching legacy records. |
-| Equipment profiles | `getActiveDumbbells` / `getActiveMachineStack` expose owned ladders; TI1 plates are bounded by the active inventory. | Ladder snapping picked the *next* rung even when it was disproportionately larger than the configured step; reductions did not snap to an owned lower rung. |
+| Equipment profiles | `getActiveDumbbells` / `getActiveMachineStack` expose owned ladders; TI1 plates are bounded by the active inventory. | Ladder snapping picked the *next* rung even when it was disproportionately larger than the configured step; reductions did not snap to an owned lower rung. The `0.19.0` review also bounds upward owned-ladder jumps by exercise class and surplus evidence (ACSM/NASM-anchored reference bands, twice-reference safety ceiling, keep/consolidate or smaller-step copy). |
 | Recovery and fatigue | `training-load.js` owns dated sRPE/ATL/CTL; `readiness.js` owns readiness snapshots; `brain/risk.js` owns multi-signal fatigue warning escalation. | Adaptive guidance consumes an optional recovery/fatigue caution supplied by those owners and never invents a new score or medical claim. |
 | Historical integrity | `exercisePerformanceHistory`, v2 calculation snapshots, canonical weight units and authored J&T/Shed models preserve conventions/history. | Legacy/adaptive stall checks now require comparable loads, prescriptions, loading conventions, identities and finished sessions, and treat rising reps within a range as progress. |
 
@@ -221,24 +239,39 @@ physical step after strategy direction is chosen.
   product heuristics, not individually proven prescriptions. They are kept
   visible in rationale copy and bounded so an athlete's logged work, not a
   hidden model, drives the next step.
-- **Fatigue/recovery signals are not diagnoses.** The pure evaluator accepts an
-  optional `recoverySignal` (`high`/`watch`) from existing owners and tests its
-  guardrails, but no production surface currently supplies that signal; the
-  existing Home risk/readiness warnings remain the live owners and are not
-  duplicated here. The evaluator does not invent a fatigue score or claim
-  physiological precision. ACWR has known conceptual/statistical criticisms
-  (Impellizzeri et al., *Int J Sports Physiol Perform* 2020) alongside practical
-  use (Gabbett, *Br J Sports Med* 2016); the deload consensus Delphi study
+- **Fatigue/recovery signals are not diagnoses.** In `0.18.0` the pure evaluator
+  accepted an optional `recoverySignal` (`high`/`watch`) from existing owners
+  and tested its guardrails without a production caller. The `0.19.0` review
+  candidate now wires `js/workout/recovery-context.js` — a read-only bridge
+  over `buildReadinessSnapshot` and `assessOvertrainingRisk` — into the logger,
+  Home and Progress; it adds no score/state mutation, leaves Home's existing
+  readiness/risk warnings as the live owners, and never auto-mutates the plan.
+  After independent adversarial review the bridge excludes `highRpeStreak` and
+  `scoreSlide` from *progression* caution (they remain on Home's broad risk
+  card), matches sleep freshness to the readiness owner (latest reading ≤2
+  local days), and honours the `Recovery-aware progression` setting
+  (default On; Off leaves ordinary readiness/risk information untouched).
+  See the [Personalised Training Intelligence ledger](../personalised-training-intelligence/README.md#35-recovery-integration-assessment).
+  The evaluator does not invent a fatigue score or claim physiological
+  precision. ACWR has known conceptual/statistical criticisms (Impellizzeri et
+  al., *Int J Sports Physiol Perform* 2020) alongside practical use (Gabbett,
+  *Br J Sports Med* 2016); the deload consensus Delphi study
   (doi:10.1186/s40798-023-00633-0) reflects expert consensus amid limited
   intervention evidence. Where recovery wording appears it carries:
   “Readiness, sleep and training load are separate signals. This coaching
   guidance is not a medical diagnosis.”
 - **Comparable history:** the evaluator does not diagnose undocumented
-  technique/equipment changes beyond stored conventions/identity; future work
-  (ASC-08) can add an explicit fingerprint. Program edits made after historical
-  sessions remain bounded by stored `tr` stamps and available plan metadata.
-  Placeholder or malformed identities, unfinished sessions and mixed set
-  conventions fail closed rather than guessing.
+  technique/equipment changes beyond stored conventions/identity. The `0.19.0`
+  review candidate adds explicit optional setup profiles/stamps (ASC-08a):
+  legacy/unstamped sets remain the `null` bucket, mixed-setup sessions fail
+  closed, and switching setup never transfers load recommendations. Setup ids
+  are collision-resistant (`exs_<base36-time>_<random>`), removed setups remain
+  restorable with their exact history context, 8 active setups are kept
+  separately from 32 stored definitions, and swapping an exercise clears the
+  old `setupId`. Program edits made after historical sessions remain bounded by
+  stored `tr` stamps and available plan metadata. Placeholder or malformed
+  identities, unfinished sessions and mixed set conventions fail closed rather
+  than guessing.
 
 ## 6. Prioritized milestone ledger
 
@@ -248,10 +281,10 @@ physical step after strategy direction is chosen.
 | **ASC-02** | Optional RIR/RPE prescription targets | Plan prescriptions, Program Editor target sheet, routine copies/source seeding, plan JSON and training context preserve bounded optional ranges; RPE-only input normalizes; invalid edits do not overwrite valid targets; clearing removes fields; legacy files unchanged. | ASC-01, plan/routine owners | **DELIVERED candidate** |
 | **ASC-03** | Distinct strategies, focus and precedence | Double/Linear/Rep-first/Autoregulated and Strength/Hypertrophy/Endurance have documented behaviour, Settings controls, Program Editor effective-style display, shared precedence helper and tests. | ASC-01, progression-style, settings registry | **DELIVERED (0.18.0)** |
 | **ASC-04** | Surface integration and explanations | Logger focus, saved recap, Progress stall list and Home repeated-miss action use the same engine decision; concise target + reason; no dead apply action for non-load summaries; no duplicate metrics/banners. | ASC-01, existing focus/recap/Home/Progress owners | **DELIVERED (0.18.0)** — follow-up fixes cover archived receipts, reps-only apply, source evidence and Home prescribed-effort conflict |
-| **ASC-05** | Recovery/fatigue guardrails and literature | Optional recovery caution uses existing signals only; missing/invalid/contradictory ratings neutral; no precision/medical claims; rationale/limitations documented and tested. | TI contract, recovery owners | **DELIVERED (0.18.0)** — pure optional hook tested; not yet wired as a production input, documented as a limit |
+| **ASC-05** | Recovery/fatigue guardrails and literature | Optional recovery caution uses existing signals only; missing/invalid/contradictory ratings neutral; no precision/medical claims; rationale/limitations documented and tested. | TI contract, recovery owners | **DELIVERED (0.18.0)** — pure optional hook tested; **production wiring delivered in 0.19.0 review candidate (acceptance review corrections integrated)** (`js/workout/recovery-context.js`, feedback-signal exclusions, stale-sleep freshness, `Recovery-aware progression` opt-out, logger/Home/Progress) |
 | **ASC-06** | Regression evidence and rendered UX | Targeted regression tests for all ten review points, updated rendered captures, full local `verify` + preflight browser suite and green exact-head CI; physical Android recorded NOT RUN. | ASC-01–05 | **DELIVERED (0.18.0)** — local `verify` (3,869 tests), full preflight (74/74, 906.1 s) and exact-head CI green; merged `2662ec82`, production verified; physical Android NOT RUN |
-| **ASC-07** | Set-specific/role effort targets and per-exercise preferences | UI for per-set effort targets (top set vs back-off), per-exercise preferred progression style/effort target and scope labels; no retroactive rewrite. | ASC-02, WLC-02/WLC-09 worktrees | **PROPOSED — assessed in §8; split into ASC-07a preference (recommended first) and ASC-07b role targets (defer)** |
-| **ASC-08** | Technique/equipment fingerprint and richer volume guidance | Explicit comparable-setup fingerprint separating technique/equipment changes from strength trends; richer program volume review with preview/Undo; CSV/backup full round-trip and physical Android verification. | ASC-01/07, WLC-02/03/11/13 | **PROPOSED — assessed in §8; ASC-08a setup fingerprint second, ASC-08b volume/transfer after WLC worktrees** |
+| **ASC-07** | Set-specific/role effort targets and per-exercise preferences | UI for per-set effort targets (top set vs back-off), per-exercise preferred progression style/effort target and scope labels; no retroactive rewrite. | ASC-02, WLC-02/WLC-09 worktrees | **SPLIT — ASC-07a delivered in 0.19.0 review candidate (acceptance review corrections integrated)** (per-exercise style + preferred effort range, source copy/reset, tests/browser/renders in [PTI ledger](../personalised-training-intelligence/README.md)); **ASC-07b role targets remain deferred** |
+| **ASC-08** | Technique/equipment fingerprint and richer volume guidance | Explicit comparable-setup fingerprint separating technique/equipment changes from strength trends; richer program volume review with preview/Undo; CSV/backup full round-trip and physical Android verification. | ASC-01/07, WLC-02/03/11/13 | **SPLIT — ASC-08a delivered in 0.19.0 review candidate (acceptance review corrections integrated)** (optional setup profiles, collision-resistant ids, restore, stamps, isolated history, setup increments/ladders, import/merge round-trip; see [PTI ledger](../personalised-training-intelligence/README.md)); **ASC-08b volume/transfer remains deferred** |
 
 ## 7. Verification and residual limits
 
@@ -294,9 +327,12 @@ physical step after strategy direction is chosen.
   active worker, cached adaptive module and offline canonical/legacy reloads.
   No signed Android build or release tag was created.
 - Physical Android acceptance remains **NOT RUN** (human/device gate).
-  The optional `recoverySignal` hook is tested but not yet wired into a
-  production surface; ASC-07a is the recommended next adaptive milestone. The
-  follow-on Home disclosure consistency release (`0.18.1`) is documented in the
+  The 0.18.0 evidence above recorded that the optional `recoverySignal` hook
+  was not yet wired into a production surface; the 0.19.0 review candidate now
+  wires it through `js/workout/recovery-context.js` and delivers ASC-07a/ASC-08a
+  as described in the [Personalised Training Intelligence
+  ledger](../personalised-training-intelligence/README.md). The follow-on Home
+  disclosure consistency release (`0.18.1`) is documented in the
   [Home disclosure gallery](../../screenshots/home-disclosure-consistency/README.md)
   and Handoff.
 
@@ -313,6 +349,18 @@ real decision.
 | **ASC-07b — Set-role effort targets (top set vs back-off)** | J&T/Shed authored role/set-plan metadata is already owned by those models; generic role sets are explicitly refused for comparable progression; optional per-exercise effort range is delivered. | Narrow: advanced top-set/back-off or AMRAP templates could prescribe different RIR per role; most athletes already get the appropriate model from authored programs. | High: prescription schema/editor per set/role, history evidence grouping, role-specific progression policy, J&T/Shed boundary, routine/plan-json/import validation and UI density. Overlaps WLC-02/WLC-09 and risks making the logger/prescription editor heavy for a small audience. | **Defer; only if owner requests role-specific effort programming.** Do not expand generic schema without a concrete content need. |
 | **ASC-08a — Explicit comparable setup / equipment fingerprint** | Per-set frozen calc conventions, load modes, basis, exercise identity, role/origin suppression, uniform-load checks and equipment-aware step ladders already make mixed or changed records fail closed. | Honest stalls/PRs when an athlete changes gym, machine brand, bench angle or equipment setup at the same logged weight; an explicit comparable-setup label/reset can prevent comparing unlike setups and can explain why history is not comparable without deleting it. | Medium: additive optional exercise/setup metadata on the existing exercise preference/prescription owners, export/import/routine validation and backup round-trip, applying to adaptive/TI1/legacy comparable-history checks, a small Exercise options control, and preserving legacy records. Depends on ASC-01 and WLC-02/WLC-03 identity/equipment work; no retroactive rewriting. | **Second adaptive slice.** Meaningful trust improvement once ASC-07a lands. |
 | **ASC-08b — Richer program volume review and transfer verification** | Volume guide, block review (TI3/TI4), progression-shape preview + single-level Undo, JSON backup/restore, CSV import/export and schema round-trip tests already exist; physical Android remains a human gate. | An integrated preview/Undo for all programme volume edits and verified full CSV/backup round-trip on a physical device would close remaining confidence gaps. | High/cross-cutting: overlaps active WLC-02/WLC-03/WLC-11/WLC-13 worktrees and Android hardware gate; broad UI and data-surface changes risk duplicating existing owners. | **Third / defer until active WLC worktrees land**; keep physical Android acceptance separate rather than treating simulated checks as complete. |
+
+**Delivery note (0.19.0 review candidate, review corrections integrated).**
+Steps 1, 2 and 4 below are implemented together on
+`opencode/personalised-training-intelligence` on top of released `0.18.1`:
+ASC-07a per-exercise style/effort preference with source labels/reset, ASC-08a
+optional setup profiles/stamps with setup-aware history and tuning,
+collision-resistant setup identity/restore, proportional owned-ladder steps,
+and the `recoverySignal` bridge with its feedback-signal exclusions and
+opt-out; see the [Personalised Training Intelligence
+ledger](../personalised-training-intelligence/README.md) for decisions, worked
+examples, independent acceptance review, acceptance matrix and verification.
+ASC-07b and ASC-08b remain deferred as recommended.
 
 **Recommended sequencing and acceptance bar.**
 

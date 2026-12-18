@@ -27,6 +27,8 @@ import { isUnsafeRecordKey, safeExternalHttpUrl } from '../util.js';
 import { sanitizeExerciseName } from '../exercises/catalog.js';
 import { normalizeSex } from '../profile/sex.js';
 import { SET_CALC_VERSION, validCalculationSnapshot, validLoadModelFields } from '../workout/set-conventions.js';
+import { sanitizeExerciseProgressionPrefs } from '../workout/exercise-setups.js';
+import { isSetupId } from '../workout/setup-id.js';
 
 import { isCanonicalShareStudioPrefs, normalizeShareStudioPrefs } from '../share/studio-prefs.js';
 
@@ -109,6 +111,10 @@ export function sanitizeImportedStateDetailed(state) {
       delete s.progressionGoal;
       dropped.push({ kind: 'preference', id: 'progressionGoal', reason: 'invalid progression focus repaired' });
     }
+    if (Object.hasOwn(s, 'recoveryAwareProgression') && typeof s.recoveryAwareProgression !== 'boolean') {
+      delete s.recoveryAwareProgression;
+      dropped.push({ kind: 'preference', id: 'recoveryAwareProgression', reason: 'invalid recovery-aware progression toggle repaired' });
+    }
     if (s.avatarDataUrl != null && !isSafeImageDataUrl(s.avatarDataUrl)) {
       delete s.avatarDataUrl; // drop hostile/oversized avatar rather than import it
     }
@@ -135,7 +141,7 @@ export function sanitizeImportedStateDetailed(state) {
           if (isRecord(entry.loadModel)) entry.loadModel = model;
           else delete entry.loadModel;
         }
-        prefs[key] = entry;
+        prefs[key] = sanitizeExerciseProgressionPrefs(entry, key, dropped);
       }
       s.exercisePrefs = prefs;
     }
@@ -512,9 +518,18 @@ function cleanSide(side) {
 
 function repairSetConventions(set, id, dropped) {
   const hasAssist = Object.hasOwn(set, 'assistKg');
-  if (!hasAssist && !['loadModel', 'calcVersion', 'calc', 'sides', 'tempo'].some((key) => Object.hasOwn(set, key))) return set;
+  if (!hasAssist && !['setupId', 'loadModel', 'calcVersion', 'calc', 'sides', 'tempo'].some((key) => Object.hasOwn(set, key))) return set;
   const next = { ...set };
   const report = (reason) => dropped.push({ kind: 'set', id, reason });
+  if (Object.hasOwn(set, 'setupId')) {
+    if (isSetupId(set.setupId)) {
+      const clean = String(set.setupId).trim();
+      if (clean !== set.setupId) next.setupId = clean;
+    } else {
+      delete next.setupId;
+      report('invalid setup identity');
+    }
+  }
   if (hasAssist) {
     const assistance = set.assistKg;
     const valid = assistance === ''

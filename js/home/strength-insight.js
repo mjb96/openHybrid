@@ -16,7 +16,11 @@ import { getWeekModifier } from '../schema.js';
 import {
   computeDiagnosticForLift, liftTarget, repGoalFromTarget, progressionEffortReading,
 } from '../engine.js';
-import { evaluateEffortTarget, normalizeEffortTarget } from '../workout/adaptive-progression.js';
+import {
+  evaluateEffortTarget, normalizeEffortTarget, progressionReturnStage,
+} from '../workout/adaptive-progression.js';
+import { resolveExerciseSetupContext } from '../workout/exercise-setups.js';
+import { recoverySignalForState } from '../workout/recovery-context.js';
 import {
   EXERCISE_HISTORY_SCOPE, exercisePerformanceHistory,
 } from '../workout/exercise-history.js';
@@ -32,7 +36,6 @@ import { isValidWorkingSet } from '../set-utils.js';
 import { plural } from '../util.js';
 
 const MISSED_WINDOW_DAYS = 14;
-const RETURN_DAYS = 21;
 const EFFORT_WINDOW_DAYS = 21;
 const WEEK_HORIZON_DAYS = 7;
 const EFFORT_MIN_RATED = 2;
@@ -241,7 +244,7 @@ function hasInterveningPlannedLift(state, program, afterDate, beforeDate, lift) 
 }
 
 /** @param {any} state @param {any} program @param {string} day @param {string|number} weekNumber @param {string} lift @param {string} destinationDate @param {any[]} activities */
-function repMissForLift(state, program, day, weekNumber, lift, destinationDate, activities) {
+function repMissForLift(state, program, day, weekNumber, lift, destinationDate, activities, recoverySignal = null) {
   const weekKey = String(weekNumber);
   const modifier = getWeekModifier(program, weekNumber);
   const target = liftTarget(program?.days?.[day]?.desc, lift, modifier, {
@@ -253,7 +256,7 @@ function repMissForLift(state, program, day, weekNumber, lift, destinationDate, 
   const repTarget = Number(repGoalFromTarget(target?.reps)) || 0;
   try {
     const diagnostic = computeDiagnosticForLift(weekKey, day, lift, repTarget, {
-      program, target, date: destinationDate, progressionStyle: program?.progressionStyle,
+      program, target, date: destinationDate, recoverySignal,
     });
     const decision = diagnostic?.ti1Decision || diagnostic?.adaptiveDecision;
     const repeated = decision?.reasonCode === 'repeated-miss'
@@ -319,6 +322,7 @@ export function selectCoachingAction(state, input = /** @type {any} */ ({})) {
       && weekIdentityConflict(state, currentWeekNumber, activationId, programId)) return null;
     if (weekIdentityConflict(state, weekNumber, activationId, programId)) return null;
     const activities = strengthActivityRows(state, activationId, programId);
+    const recoverySignal = recoverySignalForState(state, { todayISO: today });
 
     // 1. Authored planned deload. A conditional "Deload if…" is not evidence.
     if (isDeloadWeek(getWeekModifier(program, weekNumber)?.intensityLabel)) {
@@ -332,20 +336,26 @@ export function selectCoachingAction(state, input = /** @type {any} */ ({})) {
       };
     }
 
-    // 2. Return after more than 21 local days without a completed working set.
+    // 2. Graduated return after 14+ days without a completed working set:
+    // ease back into the plan for 14–41 days, then choose a starting load.
+    // No cliff between adjacent days (for example 21 vs 22).
     const previous = activities
       .filter((row) => row.localDate < date && row.localDate <= today)
       .sort((a, b) => b.localDate.localeCompare(a.localDate))[0];
     if (previous) {
       const age = daysBetween(previous.localDate, date);
-      if (age != null && age > RETURN_DAYS && activityExists(activities, previous.id)) {
+      const returnStage = age != null && age > 0 ? progressionReturnStage(age) : 'normal';
+      if (returnStage !== 'normal' && activityExists(activities, previous.id)) {
         return {
           kind: 'return',
-          action: 'Choose a starting load when you warm up.',
+          action: returnStage === 'restart'
+            ? 'Choose a starting load when you warm up.'
+            : 'Ease back into this plan.',
           evidence: `Last strength workout in this plan was ${age} days ago.`,
           linkLabel: 'View last workout',
           link: { action: 'open-activity-detail', activityId: previous.id },
           tone: 'coaching',
+          returnStage,
         };
       }
     }
@@ -421,6 +431,7 @@ export function selectCoachingAction(state, input = /** @type {any} */ ({})) {
           scope: EXERCISE_HISTORY_SCOPE.ACTIVATION,
           activationId,
           days: [day],
+          setupId: resolveExerciseSetupContext(state, lift).id,
           beforeDate: date,
           exclude: { weekKey: weekNumber, day },
         });
@@ -481,7 +492,7 @@ export function selectCoachingAction(state, input = /** @type {any} */ ({})) {
 
     // 5. Repeated rep misses from TI1's bounded engine evidence.
     for (const lift of lifts) {
-      const miss = repMissForLift(state, program, day, weekNumber, lift, date, activities);
+      const miss = repMissForLift(state, program, day, weekNumber, lift, date, activities, recoverySignal);
       if (miss) return miss;
     }
     return null;

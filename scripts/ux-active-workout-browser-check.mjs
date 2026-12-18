@@ -1128,8 +1128,9 @@ async function runRestLayoutPass(browser, { width, theme, zoom = false, safeBott
 }
 
 // TI1 — the cockpit consumes the same recorded evidence as the receipt:
-// incomplete work and a 28-day return suppress the increase; a hard-effort
-// completed prescription maintains the target; the disclosure explains it.
+// incomplete work suppresses the increase; a graduated 28-day return eases
+// back to a hold instead of adding load; a hard-effort completed prescription
+// maintains the target; the disclosure explains it.
 async function runTi1EvidencePass(browser) {
   const readFocus = (page) => page.evaluate(() => {
     const card = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
@@ -1193,9 +1194,11 @@ async function runTi1EvidencePass(browser) {
       await enterCockpit(page);
       await startOrResume(page);
       const seen = await readFocus(page);
-      check(seen.kind !== 'suggestion', `TI1 return: stale history still produced a suggestion (${seen.kind})`);
-      check(/28 days ago.*Choose your starting load/.test(seen.text),
-        `TI1 return: the 28-day return copy is missing (${seen.text})`);
+      check(seen.kind === 'suggestion', `TI1 return: the 28-day ease-back hold lost its target (${seen.kind})`);
+      check(seen.text.includes('Easing back after 28 days') && /keep 80 kg and rebuild from 5 reps before adding weight/.test(seen.text),
+        `TI1 return: the 28-day ease-back copy is missing (${seen.text})`);
+      check(!/82\.5 kg/.test(seen.text + seen.use), 'TI1 return: ease-back must not add load');
+      check(/Use 80 kg/.test(seen.use), `TI1 return: the ease-back hold should keep the prior load (${seen.use})`);
       check(errors.length === 0, `TI1 return browser errors: ${errors.join(' | ')}`);
     } finally {
       await context.close();

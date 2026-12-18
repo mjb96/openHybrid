@@ -545,6 +545,7 @@ export const MUTATE_ACTIONS = Object.freeze([
   'b-prog-mode',
   'b-prog-shape',
   'b-prog-style',
+  'b-prog-style-reset',
   'b-program-focus',
   'b-program-name',
   'b-program-weeks',

@@ -18,9 +18,9 @@ test('empty workout gets an independent non-program storage slot', () => {
   assert.deepEqual(oneOffBlueprint(state).lifts, []);
 });
 
-test('copy workout preserves editable values but clears completion and PR flags', () => {
+test('copy workout preserves editable values but clears completion, PR and setup stamps', () => {
   const sourceWeek = {
-    lifts: { mon: { Bench: [{ w: '80', r: '8', c: true, isPR: true, type: '' }] } },
+    lifts: { mon: { Bench: [{ w: '80', r: '8', c: true, isPR: true, type: '', setupId: 'exs_home' }] } },
     liftOrder: { mon: ['Bench'] },
   };
   const state = { currentWeek: '1', weeks: {} };
@@ -30,6 +30,7 @@ test('copy workout preserves editable values but clears completion and PR flags'
     tz: 'Australia/Sydney',
   });
   assert.deepEqual(session.week.lifts.thu.Bench, [{ w: '80', r: '8', c: false, type: '' }]);
+  assert.equal('setupId' in session.week.lifts.thu.Bench[0], false, 'a blank copy must not inherit a completed set setup stamp');
   assert.deepEqual(session.week.liftOrder.thu, ['Bench']);
   assert.equal(oneOffBlueprint(state).title, 'Copy of Upper');
   clearActiveOneOffSession(state);

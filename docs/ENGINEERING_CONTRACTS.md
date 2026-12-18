@@ -259,15 +259,18 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   (`runs[].notes`). Exercise notes and reference links live in
   `settings.exercisePrefs`, keyed by `exerciseConfigKey` (canonical id; aliases
   share one entry): `note` (140 chars) and `link` (only via
-  `safeExternalHttpUrl` — http(s), no credentials/control chars). They are
-  shown in the cockpit, the program-builder row (which opens the exercise
-  options sheet) and the Train/plan previews read-only; they never enter
-  History, share cards or CSV. A routine note is `routine.note` (≤500, absent
-  when empty). Starting a routine stores only `week.sourceRoutineId`; the
-  cockpit banner calls `routineNoteForSession` → `findRoutine` on every render,
-  so edits are live and deleting the routine removes it. Import clones
-  `exercisePrefs` on a null prototype, repairs links, and truncates routine
-  notes instead of dropping them.
+  `safeExternalHttpUrl` — http(s), no credentials/control chars), plus the
+  optional progression style/preferred RIR range and setup profiles described
+  under logger progression below. Notes/links are shown in the cockpit, the
+  program-builder row (which opens the exercise options sheet) and the
+  Train/plan previews read-only; they never enter History, share cards or CSV.
+  A routine note is `routine.note` (≤500, absent when empty). Starting a
+  routine stores only `week.sourceRoutineId`; the cockpit banner calls
+  `routineNoteForSession` → `findRoutine` on every render, so edits are live
+  and deleting the routine removes it. Import clones `exercisePrefs` on a null
+  prototype, repairs links, progression/effort/setup fields and setup stamps
+  with honest reports, merges preference fields additively (existing local
+  choices win), and truncates routine notes instead of dropping them.
 - History (formerly Activities): `js/activities.js` + `js/activities/model.js` +
   `js/activities/calendar.js` own the record/action destination — Calendar | List,
   search, month headers, provenance, source filter (Logged in app / Imported),
@@ -594,11 +597,30 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   when a session beats EVERY earlier one — the visible range filters the chart
   and evidence list, never the PR baseline. The view leads with the latest set
   and its change, then summary cards, an SVG trend and exact session evidence.
-- Progression styles: `js/programs/progression-style.js` defines `double`
-  (default), `linear` and `rep-first`. Custom programs store `progressionStyle`;
-  `computeDiagnosticForLift(..., { progressionStyle })` forwards it to
-  `suggestProgression`, and the program editor's Progression tab exposes the
-  choice. RPE/fatigue/cut/stall holds still take precedence in every style.
+- Progression styles and preferences: `js/programs/progression-style.js` defines
+  `double` (default), `linear`, `rep-first` and `autoregulated`, plus the
+  source-aware precedence owner `resolveProgressionStrategySource`.
+  `js/workout/exercise-progression.js` resolves the athlete's per-exercise
+  `settings.exercisePrefs[key].progressionStyle` and preferred effort range
+  (stored canonically as `targetRirMin`/`targetRirMax`, independent of style);
+  `resolveExerciseEffortTarget` gives an explicit plan prescription priority
+  without mutating stored targets. Precedence is specialised authored J&T/Shed
+  model → explicit prescription/call override → explicit
+  `program.progressionStyle` → exercise preference → global
+  `settings.progressionStrategy` → Double. `computeDiagnosticForLift(...,
+  { progressionStyle })` still forwards an explicit override; resolved slots
+  carry `styleSource`/`styleResolved`. The Program Editor Progression tab
+  exposes the plan choice with scope copy and `Use app default instead` reset
+  (`b-prog-style-reset`); the exercise sheet offers `Inherit default` plus the
+  four styles, effective source copy and reset. Extra Rep-first (+2) and focus
+  bonus reps apply only to fixed rep targets; explicit ranges cap at their
+  prescribed top. RPE/fatigue/cut/stall holds still take precedence in every
+  style, and the adaptive/TI1 evaluators also return source-labelled evidence
+  (`effortSource`, `targetEffort`) with only validated output.
+  `settings.recoveryAwareProgression` (default `true`; non-boolean imports
+  repaired) is the simple opt-out for recovery-informed progression holds
+  while ordinary Home readiness/risk information remains; see the logger
+  progression contract below.
 - Chrome iconography: `js/ui/icons.js` is the ONE stroke set; chrome surfaces
   (History rows, Home quick actions, quick start, onboarding choices, plan week
   days, the run card) use `icon()`/`data-icon` and never emoji. Programme cover
@@ -1935,8 +1957,68 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   explicit **Use previous values** action. Settings → Training → Logging owns the
   rest tiers/presets, progression step and `settings.previousValuesScope`; the
   scope limits the Last performed panel and Use previous values, never PR
-  detection. Tick, quick-log and log-all share the PR + per-set comparison
-  (`↑`/`=`/`↓` vs the same set index last session). `set.failure` is an
+  detection. `js/workout/exercise-setups.js` owns optional per-exercise setup
+  profiles (`setups: [{ id, name, incrementKg?, ladder?: { kg, lb }, archived? }]`
+  plus `activeSetupId`, max 8 active / 32 stored including archived, bounded
+  ids/names/increments) in `settings.exercisePrefs[key]`. New setup ids are
+  opaque collision-resistant `exs_<base36-time>_<random>` values from
+  `newExerciseSetupId`/`secureRandomSuffix` rather than reusable sequential
+  numbers, so a completed stamp cannot resolve to different equipment after
+  removal or a two-device merge. Removing a setup soft-archives it (historical
+  labels resolve; archived definitions do not consume active slots and stay
+  restorable through `restoreExerciseSetup`/`Removed setups`, which reuses the
+  exact id/tuning and makes it active again). Completed sets receive top-level
+  `setupId` at completion (never overwriting an existing stamp;
+  un-ticking/invalid correction/shape un-completion/copied workout rows
+  withdraw or omit it; `applyExerciseSwap` clears an unstarted swapped row's
+  `setupId` along with load mode/basis/role stamps); legacy sets stay unstamped
+  in the `null` bucket and mixed-setup sessions fail closed.
+  `exercisePerformanceHistory(..., { setupId })` filters exact buckets; the
+  logger, engine, saved recap, Home and Progress compare only the resolved
+  setup, while recap PR baselines remain all-time. A setup increment overrides
+  `settings.progressionIncrement`, a setup ladder overrides the equipment
+  profile ladder for the display unit, owned ladders are authoritative for
+  upward feasibility, and switching/returning/restoring recovers the active
+  setup without transferring a load recommendation. Shared routines, plan JSON
+  and training-context exports never contain personal setup definitions or
+  stamps.
+  **Owned-ladder proportionality:** when a weighted load-up would use an owned
+  ladder rung (equipment profile or setup ladder), `assessEquipmentLoadStep` /
+  `EQUIPMENT_STEP_POLICY` in `js/workout/adaptive-progression.js` evaluates the
+  absolute delta and relative percentage using catalog `compound` metadata
+  (unknown/custom treated as isolation): normal reference bands up to 10%
+  compound / 5% isolation, bounded single-session ceilings 20% compound / 10%
+  isolation. Above reference but within the ceiling needs session surplus
+  evidence (every set above target top, or easier-than-prescribed effort);
+  above the ceiling always holds with `outcome: 'equipment-step'`, current
+  load/reps, copy naming the absolute and relative jump plus keep/consolidate
+  or add-a-smaller-step alternatives, and `evidence.equipmentStep`. A
+  configured step with no ladder is unchanged; assisted/bodyweight/banded and
+  strict TI1 plate snapping are not subjected to the ratio. The same policy is
+  applied in the legacy ladder-snapping path in `js/engine.js`. The bands are
+  ACSM/NASM-anchored coaching heuristics, not universal physiological
+  thresholds (see PTI ledger §3.4.1).
+  `js/workout/recovery-context.js` is the read-only bridge from the existing
+  `buildReadinessSnapshot` + `assessOvertrainingRisk` owners to the
+  evaluator's `recoverySignal` (`high`/`watch`/`null`); logger, Home and
+  Progress pass it so met targets hold under caution (`consider-recovery` on a
+  high-risk miss) with the coaching note, no new score/state mutation/automatic
+  plan change, and historical saved receipts remain historical. The bridge
+  ignores `highRpeStreak` and `scoreSlide` (`RECOVERY_PROGRESSION_IGNORED_SIGNALS`)
+  for progression caution because they are effort/composite feedback signals;
+  they remain on Home's broad risk card. `recentSleepAvg`/sleep debt freshness
+  excludes readings whose latest night is older than two local days (using
+  optional `assessOvertrainingRisk(..., { todayISO })`, matching readiness),
+  and `assessOvertrainingRisk` accepts optional `ignoreSignals` so reduced
+  assessments run through the same owner thresholds. Settings → Training →
+  Workout → Progression exposes `recoveryAwareProgression` (default `true`;
+  non-boolean imports repaired); when false the bridge returns `null` while
+  ordinary Home readiness/risk information is unchanged. Graded return stages
+  (`progressionReturnStage`, ≤14 normal / 15–41 ease-back / 42+ restart)
+  replace the old 21→22-day cliff and outrank recovery caution. Tick,
+  quick-log and log-all share the PR +
+  per-set comparison (`↑`/`=`/`↓` vs the same set index last session).
+  `set.failure` is an
   independent flag — `type:'F'` stays AMRAP — and the draft/prescription
   predicates recognise it. Per-set effort is RIR 0–4 in half steps
   (`js/workout/effort.js`; the canonical idempotent `setSetEffort` and legacy

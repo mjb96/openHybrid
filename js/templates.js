@@ -259,7 +259,7 @@ function exerciseFocusHTML({ focus, safeLiftName }) {
   </div>`;
 }
 
-export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, positionLabel = '', weightUnit = 'kg', weightColumnLabel = 'Reps', loadColumnLabel = 'Weight', focus, hasTechnique = false, progress = null, showSetRowsHint = false, showWeightColumn = true, effortMode = 'off' }) {
+export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, positionLabel = '', weightUnit = 'kg', weightColumnLabel = 'Reps', loadColumnLabel = 'Weight', focus, hasTechnique = false, progress = null, showSetRowsHint = false, showWeightColumn = true, effortMode = 'off', setupLabel = '' }) {
   const foldedIntoFocus = diagnostic?.reasonInFocus === true;
   const stalledBadge = diagnostic.isStalled && !foldedIntoFocus ? `<span class="badge-stall-indicator">PROGRESS CHECK</span>` : '';
   const targetStyle  = diagnostic.isStalled && !foldedIntoFocus ? 'color: var(--color-amber); font-weight: 800;' : '';
@@ -310,6 +310,7 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
           <span class="cockpit-ex-name">${displaySafeName}</span>
           ${stalledBadge}
         </div>
+        ${setupLabel ? `<div class="cockpit-ex-setup" data-exercise-setup>${escapeHtml(setupLabel)}</div>` : ''}
         <div class="cockpit-ex-target" style="${targetStyle}" data-target-label="${escapeHtml(String(targetLabel || blueprintLabel))}">${escapeHtml(blueprintLabel)}</div>
         ${diagnostic?.message && !foldedIntoFocus ? `<div class="cockpit-ex-diagnostic" data-diagnostic-note>${escapeHtml(diagnostic.message)}</div>` : ''}
         ${whyLine ? `<div class="cockpit-ex-diagnostic" data-target-why>${escapeHtml(whyLine)}</div>` : ''}

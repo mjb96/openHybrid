@@ -10,6 +10,7 @@
 import { computeDiagnosticForLift, liftTarget, repGoalFromTarget } from '../engine.js';
 import { getWeekModifier } from '../schema.js';
 import { resolveExercise } from '../exercises/catalog.js';
+import { recoverySignalForState } from '../workout/recovery-context.js';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
@@ -26,6 +27,7 @@ export function buildStallList(state, program) {
   // not turn that planned lighter work into stall/progression advice.
   const label = String(modifier?.intensityLabel || '').trim();
   if (/^deload\b/i.test(label) && !/^deload\s+if\b/i.test(label)) return [];
+  const recoverySignal = recoverySignalForState(state);
   /** @type {Array<any>} */
   const out = [];
   for (const day of DAYS) {
@@ -37,17 +39,17 @@ export function buildStallList(state, program) {
         const target = liftTarget(program.days?.[day]?.desc, lift, modifier, {
           program, week, dayKey: day,
         });
-        const barbell = resolveExercise(lift)?.equipment?.includes('barbell') === true;
+        // Same engine route as the logger and Home, including strict TI1 for
+        // barbell prescriptions, adaptive decisions for other lifts, setup
+        // comparisons and the active programme's progression precedence.
         const diagnostic = computeDiagnosticForLift(
           week, day, lift, Number(repGoalFromTarget(target?.reps)) || 0,
-          barbell
-            ? { progressionStyle: program.progressionStyle }
-            : {
-              progressionStyle: program.progressionStyle,
-              program,
-              target,
-              date: state.weeks?.[String(week)]?.dates?.[day] || undefined,
-            },
+          {
+            program,
+            target,
+            date: state.weeks?.[String(week)]?.dates?.[day] || undefined,
+            recoverySignal,
+          },
         );
         if (!diagnostic?.isStalled) continue;
         out.push({
