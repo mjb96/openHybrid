@@ -3,42 +3,106 @@
 *Snapshot: 2026-12-18, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
-## Home planned-workout disclosure consistency — review candidate · 18 December 2026
+## Home planned-workout disclosure consistency — release candidate (0.18.1) · 18 December 2026
 
-Branch `opencode/home-disclosure-consistency` is cut from merged `main`
-`2f5dc09a` (`0.17.1`) and targets `0.17.2` PATCH (internal build
-`bc89951ece5db`). It is a bounded presentation fix only: the planned-workout
-card's `Show all / Show fewer exercises` row and `Workout options` row now use
-one shared full-width `today-card__disclosure` pattern — identical 48px
-minimum height (48px both collapsed and expanded at default text), `10px 4px
-10px 0` padding, 14px/1.3 type, 16px chevrons right-aligned on the same vertical
-axis, matching expanded/collapsed colour and 180° chevron rotation, and the
-whole row as a tap target. At 200% text both rows share padding, minimum height
-and chevron axis while longer labels wrap naturally without overflow. The Train
-Today card uses the same `todayCardHTML()` component and inherits the fix. The
-related disclosure audit (Plan detail day rows, previous-session summary,
-analytics `<details>` rows) found no paired chevron misalignment requiring
-redesign; notes are in the gallery.
+Branch `opencode/home-disclosure-consistency` is reconciled onto merged `main`
+`2662ec82d73f90514d21b820c2e78b518763b807` (`0.18.0`, after merged #535–#538) and
+targets `0.18.1` PATCH (internal build `bcc2673f73a79`), preserving all
+Training Intelligence 2.0 functionality. Exact-head verification is
+authoritative; merge follows the owner release instruction for the verified
+final head.
 
-**Evidence.** `npm run verify` passed typecheck, `0.17.2` version mirrors,
-build-id/precache checks, workflow/theme guards, **3,839 Node tests** and smoke.
-Focused `home-today-browser-check` passed the full matrix with new assertions
-for shared geometry/padding/height/chevron axis, matching expanded/collapsed
-states and whole-row edge taps; `v7-home-train-browser-check` passed. Rendered
-before/after captures at 390 Light, 412 Studio dark and 320 dark 200% were
-opened and visually inspected: [Home disclosure gallery](docs/screenshots/home-disclosure-consistency/README.md).
-Exact-head CI and owner approval are still required before merge; physical
-Android acceptance remains **NOT RUN**.
+The planned-workout card's `Show all / Show fewer exercises` row and
+`Workout options` row share one full-width `today-card__disclosure` pattern:
+identical 48px minimum height at default text, `10px 4px 10px 0` padding,
+14px/1.3 type, 16px chevrons right-aligned on the same vertical axis, matching
+expanded/collapsed colour and 180° rotation, and the whole row as a tap target.
+At 200% text both rows share padding, minimum height and chevron axis while
+longer labels wrap naturally without overflow. The Train Today card uses the
+same `todayCardHTML()` component and inherits the fix. Related disclosures
+(Plan detail day rows, previous-session summary, analytics `<details>` rows)
+were audited; no paired chevron misalignment needed unrelated redesign, and the
+remaining gallery documents the audit.
+
+**Evidence.** Reconciled `0.18.1` head: `npm run verify` passed typecheck,
+`0.18.1` version mirrors, build-id `bcc2673f73a79` / precache checks,
+workflow/theme guards, **3,869 Node tests** and smoke. Full local
+`npm run preflight` passed **74/74 required browser checks in 732.5 s**
+(concurrency 3; `contrast-audit` timed out once and passed on its allowed
+retry), including the reconciled `home-today-browser-check` (92.4 s; shared
+geometry/padding/typography/height/16px chevron axis, independent and combined
+expanded states, full-row edge taps, Android Back and scroll stability) and
+`v7-home-train-browser-check` (106.9 s). Before/after renders were inspected at
+390 Light, 412 Studio dark, 320 Studio dark 200% and the matching Train Today
+card rows: [Home disclosure gallery](docs/screenshots/home-disclosure-consistency/README.md).
+Exact-head CI is authoritative; merge follows the owner release instruction
+once that exact head is green. Physical Android remains **NOT RUN**.
+
+## Adaptive Strength Coaching (Training Intelligence 2.0) — merged (0.18.0) · 18 December 2026
+
+[PR #538](https://github.com/mjb96/openHybrid/pull/538) merged as
+`2662ec82d73f90514d21b820c2e78b518763b807` from the owner-verified final head
+`f2c4c3e0e8fefe2815a50689ed67d76d969274a6`; the merged tree matches the approved
+tree. Production `https://openhybrid.app` serves all **439** staged files
+byte-for-byte with cache `openhybrid-v122-hd37d0d7d5048`, version `0.18.0` and
+build `bd882a977698a`; a Chromium production smoke verified the active worker,
+cached adaptive module and offline canonical/legacy reloads. Earlier
+review-candidate notes remain below as delivered evidence.
+
+
+The unified read-only evaluator in `js/workout/adaptive-progression.js` builds
+on the existing effort, set-shape, load-mode, unit and equipment owners. After
+the ten review corrections and the independent release review it now:
+integrates prescribed RIR/RPE ranges into strict TI1 barbell progression while
+preserving J&T/Shed models; validates every completed working set individually
+(mixed modes/shapes, invalid loads/band tiers, conventions, identities,
+incomplete/extra sets); compares only genuinely comparable history for stall
+detection (rising reps inside a range are progress); enforces equipment-aware
+increases within the configured step and owned-rung reductions; implements
+distinct Double/Linear/Rep-first/Autoregulated strategies with documented
+precedence (specialized model → exercise prescription → programme style →
+global default → Double); neutralises invalid/contradictory/unrated effort
+without treating unrated as zero RIR; suppresses planned deloads, warm-ups and
+incomplete/unfinished workouts; and gives loading-model-specific advice for
+weighted, bodyweight, banded, timed, distance, assisted (numeric/band tiers)
+and unilateral/independent-side work. Logger focus, saved recap, Progress
+stall list and Home repeated-miss action consume the same decision; existing
+Program Editor target sheet, plan/routine persistence and Settings controls
+carry the optional fields/preferences without new banners or mutation. The
+release review also fixed archived adaptive receipts, duplicated
+autoregulated effort copy, non-weighted evidence sources, reps-only apply for
+bodyweight/band/assisted rep increases, Home's prescribed-effort conflict and
+timed/distance evidence units, lb display formatting, backup import
+sanitisation and unfinished J&T/Shed receipt projection. Strict TI1 barbell
+and authored J&T/Shed progression remain intact; schema v20 and legacy records
+are unchanged.
+
+**Evidence (final candidate head).** `npm run verify` passed typecheck, `0.18.0` version mirrors,
+build-id `bd882a977698a` / precache checks, workflow/theme guards, **3,869 Node
+tests** and smoke. Full local `npm run preflight` passed **74/74 required
+browser checks in 906.1 s** (concurrency 3; `contrast-audit` and
+`performance-baseline` each timed out once and passed on their allowed
+retry). Rendered captures inspected at 390 Light, 390 Studio dark 200%,
+320 Light Settings, bodyweight logger with reps-only apply and source
+evidence, Home coaching line, Program Editor target sheet/styles, saved recap
+next line and Progress progress check:
+[gallery](docs/screenshots/adaptive-strength-coaching/README.md). Ledger,
+literature limits, independent review corrections and ASC-01..08 (ASC-07/08
+proposed): [adaptive coaching ledger](docs/design/adaptive-strength-coaching/README.md).
+Physical Android acceptance remains **NOT RUN**; the optional recovery-signal
+hook is tested but not yet wired into a production surface; ASC-07/08
+(set-specific effort roles/exercise style preferences and technique/equipment
+fingerprint) remain intentionally deferred.
 
 ## Home Workout options inline action group — merged (0.17.1) · 18 December 2026
 
-Branch `opencode/home-workout-options-fix` reconciled the Home Workout options
-fix onto `main` `f373082b` (`0.17.0`, after merged #535/#536) and targeted
+Branch `opencode/home-workout-options-fix` reconciles the Home Workout options
+fix onto `main` `f373082b` (`0.17.0`, after merged #535/#536) and targets
 `0.17.1` (PATCH, internal build `be56092e6d16b`). [PR #537](https://github.com/mjb96/openHybrid/pull/537)
 was squash-merged at owner-approved exact head `282b0eaa` as
-`2f5dc09aad7e0cf35d1c52150202bd60447fa3cf`; the merged tree matched the
-approved tree (438 staged files served byte-for-byte from production, cache
-`openhybrid-v122-h72f37a3e2b8a`).
+`2f5dc09aad7e0cf35d1c52150202bd60447fa3cf`; the merged tree matches the approved
+tree and preserves both the WLC-10/WLC-05 combined implementation and this Home
+fix.
 
 The Home Today card's `Workout options` control now toggles an inline Studio
 action group inside the card instead of opening the shared floating
@@ -68,7 +132,9 @@ Refreshed before/after captures were inspected at 412/390, both themes and
 
 **Pending.** Physical Android device acceptance (Pixel 8 Pro gesture/three-button
 Back, large text and real WebView touch) is **NOT RUN** (human/device gate).
-Merge remains unauthorized pending explicit owner approval of the exact PR head.
+Production deployment verification: all **438** staged files matched byte-for-byte at
+`https://openhybrid.app` with cache `openhybrid-v122-h72f37a3e2b8a`, `0.17.1` and
+build `be56092e6d16b` (`/tmp/prod-verify-537.log`).
 ## WLC-05 inline effort and Workout logging settings — review candidate · 17 December 2026
 
 Draft [#536](https://github.com/mjb96/openHybrid/pull/536) on branch

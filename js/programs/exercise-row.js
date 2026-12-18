@@ -52,7 +52,7 @@ export function exerciseRowMenuItems({ day, index, count }) {
  * @param {number} index
  * @param {number} count
  * @param {any} state
- * @param {{ target?: {sets:number|string, reps:string, own:boolean}|null }} [opts]
+ * @param {{ target?: {sets:number|string, reps:string, own:boolean, effort?:string}|null }} [opts]
  *   `own` = the athlete set this lift's own target; otherwise it is the week's
  *   default, which the target sheet can replace.
  * @returns {string}
@@ -63,11 +63,13 @@ export function buildExerciseRowHTML(day, name, index, count, state, opts = {}) 
   const target = opts.target || null;
   const targetText = target ? `${target.sets} × ${target.reps}` : 'Set target';
   const targetHint = target ? (target.own ? 'This plan' : 'Week default') : 'No target';
+  const effortText = target?.effort ? ` · ${target.effort}` : '';
+  const effortLine = target?.effort ? `<small class="program-editor__target-effort">${escapeHtml(target.effort)}</small>` : '';
   return `
     <div class="program-editor__exercise-row" data-editor-row>
       <button type="button" class="program-editor__exercise-name" data-action="b-open-picker" data-day="${escapeHtml(day)}" data-i="${index}"><strong>${safeName}</strong><span>Tap to replace</span></button>
-      <button type="button" class="program-editor__target${target?.own ? ' is-own' : ''}" data-action="b-lift-target" data-day="${escapeHtml(day)}" data-i="${index}" aria-label="Target for ${safeName}: ${escapeHtml(targetText)}">
-        <strong>${escapeHtml(targetText)}</strong><span>${escapeHtml(targetHint)}</span>
+      <button type="button" class="program-editor__target${target?.own ? ' is-own' : ''}" data-action="b-lift-target" data-day="${escapeHtml(day)}" data-i="${index}" aria-label="Target for ${safeName}: ${escapeHtml(targetText + effortText)}">
+        <strong>${escapeHtml(targetText)}</strong><span>${escapeHtml(targetHint)}</span>${effortLine}
       </button>
       <button type="button" class="program-editor__row-menu" data-action="b-row-menu" data-day="${escapeHtml(day)}" data-i="${index}" aria-label="Actions for ${safeName}" aria-haspopup="menu" aria-expanded="false">•••</button>
       ${note ? `<p class="program-editor__exercise-note">${escapeHtml(note)}</p>` : ''}

@@ -75,7 +75,13 @@ try {
     { width: 412, height: 1100, theme: 'dark', scale: 1, exercises: true, options: true, file: 'both-expanded-412-dark.png' },
     { width: 320, height: 1300, theme: 'dark', scale: 2, exercises: false, options: false, file: 'collapsed-320-dark-200.png' },
     { width: 320, height: 1400, theme: 'dark', scale: 2, exercises: true, options: true, file: 'both-expanded-320-dark-200.png' },
+    { width: 390, height: 1000, theme: 'light', scale: 1, surface: 'train', exercises: false, options: false, file: 'train-collapsed-390-light.png' },
+    { width: 390, height: 1000, theme: 'light', scale: 1, surface: 'train', exercises: true, options: false, file: 'train-expanded-390-light.png' },
+    { width: 412, height: 1100, theme: 'dark', scale: 1, surface: 'train', exercises: true, options: false, file: 'train-expanded-412-dark.png' },
+    { width: 320, height: 1300, theme: 'dark', scale: 2, surface: 'train', exercises: true, options: false, file: 'train-expanded-320-dark-200.png' },
   ]) {
+    const surface = cfg.surface === 'train' ? 'train' : 'home';
+    const rootSelector = surface === 'train' ? '#trainLanding' : '#homeTodayCard';
     const context = await createBrowserContext(browser, {
       viewport: { width: cfg.width, height: cfg.height }, timezoneId: 'Australia/Sydney', colorScheme: cfg.theme,
     });
@@ -87,25 +93,30 @@ try {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(BASE, { waitUntil: 'networkidle' });
     await page.waitForSelector('#homeTodayCard .today-card', { timeout: 15000 });
+    if (surface === 'train') {
+      await page.locator('.nav-item[data-target="workout"]').click();
+      await page.waitForSelector('#trainLanding .today-card', { timeout: 15000 });
+      await page.waitForTimeout(300);
+    }
     if (cfg.scale !== 1) await page.addStyleTag({ content: `html { font-size: ${cfg.scale * 100}% !important; }` });
     await page.waitForTimeout(300);
     if (cfg.exercises) {
-      await page.click('#homeTodayCard [data-action="toggle-today-card"]');
+      await page.click(`${rootSelector} [data-action="toggle-today-card"]`);
       await page.waitForTimeout(280);
     }
     if (cfg.options) {
-      const options = page.locator('#homeTodayCard [data-action="workout-options"]');
+      const options = page.locator(`${rootSelector} [data-action="workout-options"]`);
       await options.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await page.waitForTimeout(80);
       await options.click();
       await page.waitForTimeout(280);
     }
     if (cfg.scale !== 1 && !cfg.options) {
-      await page.locator('#homeTodayCard [data-action="toggle-today-card"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await page.locator(`${rootSelector} [data-action="toggle-today-card"]`).evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await page.waitForTimeout(100);
     }
-    const metrics = await page.evaluate(() => {
-      const card = document.querySelector('#homeTodayCard');
+    const metrics = await page.evaluate((rootSel) => {
+      const card = document.querySelector(rootSel);
       const show = card?.querySelector('[data-action="toggle-today-card"]');
       const options = card?.querySelector('[data-action="workout-options"]');
       const showSvg = show?.querySelector('svg');
@@ -114,8 +125,8 @@ try {
       const rShow = rect(show); const rOptions = rect(options);
       const rShowSvg = rect(showSvg); const rOptionsSvg = rect(optionsSvg);
       const style = (el) => { if (!el) return null; const cs = getComputedStyle(el); return { paddingTop: cs.paddingTop, paddingRight: cs.paddingRight, paddingBottom: cs.paddingBottom, paddingLeft: cs.paddingLeft, fontSize: cs.fontSize, fontWeight: cs.fontWeight, minHeight: cs.minBlockSize || cs.minHeight }; };
-      const optionsExpanded = options?.getAttribute('aria-expanded');
-      const exerciseExpanded = show?.getAttribute('aria-expanded');
+      const optionsExpanded = options?.getAttribute('aria-expanded') ?? null;
+      const exerciseExpanded = show?.getAttribute('aria-expanded') ?? null;
       const expandedChevron = (svg) => svg ? getComputedStyle(svg).transform : '';
       return {
         exercises: rShow,
@@ -131,11 +142,11 @@ try {
         optionsExpanded,
         exerciseTransform: expandedChevron(showSvg),
         optionsTransform: expandedChevron(optionsSvg),
-        exercisePanelVisible: card?.querySelectorAll('#homeTodayWorkoutList .today-card__preview-row').length,
-        optionsPanelHidden: !!document.getElementById('homeWorkoutOptions')?.hidden,
+        exercisePanelVisible: card?.querySelectorAll('.today-card__preview-row').length || 0,
+        optionsPanelHidden: options ? !!document.getElementById('homeWorkoutOptions')?.hidden : null,
         pageOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
       };
-    });
+    }, rootSelector);
     console.log(`${cfg.file}:`, JSON.stringify(metrics), errors.length ? `ERRORS=${errors.join(' | ')}` : '');
     await page.screenshot({ path: path.join(OUT, `${prefix}-${cfg.file}`) });
     await context.close();

@@ -96,6 +96,19 @@ export function sanitizeImportedStateDetailed(state) {
         dropped.push({ kind: 'preference', id: key, reason: 'invalid workout logging toggle repaired' });
       }
     }
+    // Training Intelligence 2.0 progression preferences are additive with
+    // registry defaults. Unknown imported ids are dropped so a backup can never
+    // put a bogus value in front of the settings control or progression engine.
+    if (Object.hasOwn(s, 'progressionStrategy')
+      && !['double', 'linear', 'rep-first', 'autoregulated'].includes(s.progressionStrategy)) {
+      delete s.progressionStrategy;
+      dropped.push({ kind: 'preference', id: 'progressionStrategy', reason: 'invalid progression strategy repaired' });
+    }
+    if (Object.hasOwn(s, 'progressionGoal')
+      && !['strength', 'hypertrophy', 'endurance'].includes(s.progressionGoal)) {
+      delete s.progressionGoal;
+      dropped.push({ kind: 'preference', id: 'progressionGoal', reason: 'invalid progression focus repaired' });
+    }
     if (s.avatarDataUrl != null && !isSafeImageDataUrl(s.avatarDataUrl)) {
       delete s.avatarDataUrl; // drop hostile/oversized avatar rather than import it
     }
@@ -325,6 +338,22 @@ function isValidRoutinePrescription(prescription) {
   if (prescription.assistKg != null && prescription.assistKg !== ''
     && !(Number.isFinite(Number(prescription.assistKg))
       && Number(prescription.assistKg) >= 0 && Number(prescription.assistKg) <= 10000)) return false;
+  for (const field of ['targetRirMin', 'targetRirMax']) {
+    if (prescription[field] != null && prescription[field] !== ''
+      && !(Number.isFinite(Number(prescription[field]))
+        && Number(prescription[field]) >= 0 && Number(prescription[field]) <= 4)) return false;
+  }
+  for (const field of ['targetRpeMin', 'targetRpeMax']) {
+    if (prescription[field] != null && prescription[field] !== ''
+      && !(Number.isFinite(Number(prescription[field]))
+        && Number(prescription[field]) >= 6 && Number(prescription[field]) <= 10)) return false;
+  }
+  if (prescription.targetRirMin != null && prescription.targetRirMax != null
+    && prescription.targetRirMin !== '' && prescription.targetRirMax !== ''
+    && Number(prescription.targetRirMin) > Number(prescription.targetRirMax)) return false;
+  if (prescription.targetRpeMin != null && prescription.targetRpeMax != null
+    && prescription.targetRpeMin !== '' && prescription.targetRpeMax !== ''
+    && Number(prescription.targetRpeMin) > Number(prescription.targetRpeMax)) return false;
   if (prescription.mode != null && !ROUTINE_MODES.includes(prescription.mode)) return false;
   if (prescription.basis != null && !ROUTINE_BASES.includes(prescription.basis)) return false;
   if (prescription.loadMode != null && !LOAD_MODES.includes(prescription.loadMode)) return false;

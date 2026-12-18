@@ -22,6 +22,10 @@ export function buildStallList(state, program) {
   if (!state || !program?.days) return [];
   const week = state.currentWeek;
   const modifier = getWeekModifier(program, week);
+  // A planned deload deliberately lowers volume; a progress-check list must
+  // not turn that planned lighter work into stall/progression advice.
+  const label = String(modifier?.intensityLabel || '').trim();
+  if (/^deload\b/i.test(label) && !/^deload\s+if\b/i.test(label)) return [];
   /** @type {Array<any>} */
   const out = [];
   for (const day of DAYS) {
@@ -33,9 +37,17 @@ export function buildStallList(state, program) {
         const target = liftTarget(program.days?.[day]?.desc, lift, modifier, {
           program, week, dayKey: day,
         });
+        const barbell = resolveExercise(lift)?.equipment?.includes('barbell') === true;
         const diagnostic = computeDiagnosticForLift(
           week, day, lift, Number(repGoalFromTarget(target?.reps)) || 0,
-          { progressionStyle: program.progressionStyle },
+          barbell
+            ? { progressionStyle: program.progressionStyle }
+            : {
+              progressionStyle: program.progressionStyle,
+              program,
+              target,
+              date: state.weeks?.[String(week)]?.dates?.[day] || undefined,
+            },
         );
         if (!diagnostic?.isStalled) continue;
         out.push({

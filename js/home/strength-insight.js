@@ -16,6 +16,7 @@ import { getWeekModifier } from '../schema.js';
 import {
   computeDiagnosticForLift, liftTarget, repGoalFromTarget, progressionEffortReading,
 } from '../engine.js';
+import { evaluateEffortTarget, normalizeEffortTarget } from '../workout/adaptive-progression.js';
 import {
   EXERCISE_HISTORY_SCOPE, exercisePerformanceHistory,
 } from '../workout/exercise-history.js';
@@ -246,20 +247,30 @@ function repMissForLift(state, program, day, weekNumber, lift, destinationDate, 
   const target = liftTarget(program?.days?.[day]?.desc, lift, modifier, {
     program, week: weekNumber, dayKey: day,
   });
+  // `repTarget` is the legacy/TI1 rep-goal input. Adaptive timed/distance
+  // targets (for example "45", "1:00" or "40 m") are parsed by their own owner,
+  // so do not fail closed here before the engine has read the prescription.
   const repTarget = Number(repGoalFromTarget(target?.reps)) || 0;
-  if (!repTarget) return null;
   try {
     const diagnostic = computeDiagnosticForLift(weekKey, day, lift, repTarget, {
       program, target, date: destinationDate, progressionStyle: program?.progressionStyle,
     });
-    const decision = diagnostic?.ti1Decision;
-    if (!diagnostic?.isStalled || decision?.reasonCode !== 'repeated-miss') return null;
-    const evidence = decision.evidence;
+    const decision = diagnostic?.ti1Decision || diagnostic?.adaptiveDecision;
+    const repeated = decision?.reasonCode === 'repeated-miss'
+      || ['review-volume', 'reduce-load'].includes(diagnostic?.adaptiveDecision?.outcome);
+    if (!diagnostic?.isStalled || !repeated) return null;
+    const evidence = decision?.evidence;
     if (!evidence?.activityId || !activityExists(activities, evidence.activityId)) return null;
+    // The decision owns the resolved shape (timed holds and carries are not
+    // rep misses); fall back to an explicit target mode only for legacy callers.
+    const decisionMode = decision?.mode
+      || (target?.mode === 'time' || (Number(target?.sec) || 0) > 0 ? 'time'
+        : target?.mode === 'distance' || (Number(target?.dist) || 0) > 0 ? 'distance' : 'reps');
+    const targetUnit = decisionMode === 'time' ? 'sec' : decisionMode === 'distance' ? 'm' : 'reps';
     return {
       kind: 'miss',
       action: 'Review the sets that missed your target.',
-      evidence: `${lift} missed ${evidence.threshold} reps in ${evidence.sessions || 3} comparable workouts.`,
+      evidence: `${lift} missed ${evidence.threshold ?? repTarget} ${targetUnit} in ${evidence.sessions || 3} comparable workouts.`,
       linkLabel: 'View latest workout',
       link: { action: 'open-activity-detail', activityId: evidence.activityId },
       tone: 'coaching',
@@ -433,6 +444,24 @@ export function selectCoachingAction(state, input = /** @type {any} */ ({})) {
       if (!first || !second) continue;
       if (!activityExists(activities, newer.activityId)) continue;
       if (hasInterveningPlannedLift(state, program, newer.date, date, lift)) continue;
+      // A prescribed effort range changes what "near failure" means. If the
+      // plan explicitly asks for RIR 0–1, rating those sets 0–1 is adherence,
+      // not a reason to hold; only raise the review prompt when both latest
+      // performances are actually harder than the prescribed range. Without a
+      // prescribed range the existing repeated near-failure rule applies.
+      const prescribedTarget = normalizeEffortTarget(liftTarget(
+        program?.days?.[day]?.desc,
+        lift,
+        getWeekModifier(program, weekNumber),
+        { program, week: weekNumber, dayKey: day },
+      ));
+      if (prescribedTarget) {
+        const isHarderThanPrescribed = (performance) => {
+          const effort = evaluateEffortTarget(performance.workingSets, prescribedTarget);
+          return effort.failures > 0 || effort.status === 'harder' || effort.status === 'mixed';
+        };
+        if (!isHarderThanPrescribed(newer) || !isHarderThanPrescribed(older)) continue;
+      }
       const near = first.low + second.low;
       const rated = first.rated + second.rated;
       effortCandidates.push({

@@ -133,6 +133,7 @@ function contextPlan(state, program) {
           reps: target.reps,
           ...(target.weight != null ? { weight: target.weight } : {}),
           ...(target.restSec != null ? { restSec: target.restSec } : {}),
+          ...(target.targetRirMin != null ? { targetRirMin: target.targetRirMin, targetRirMax: target.targetRirMax } : {}),
           ...(target.mode ? { mode: target.mode } : {}),
         };
       }),

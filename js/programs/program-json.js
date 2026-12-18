@@ -10,6 +10,8 @@
 
 import { secureRandomSuffix } from '../util/secure-id.js';
 import { isUnsafeRecordKey } from '../util.js';
+import { normalizeEffortTarget } from '../workout/adaptive-progression.js';
+import { isProgressionStyle } from './progression-style.js';
 
 export const PLAN_FILE_FORMAT = 'openhybrid-plan';
 export const PLAN_FILE_VERSION = 1;
@@ -62,6 +64,11 @@ function normalizePrescriptions(source, days) {
       if (rest > 0) item.restSec = rest;
       const weight = Number(target.weight);
       if (Number.isFinite(weight) && weight > 0) item.weight = Math.min(500, Math.round(weight * 100) / 100);
+      const effort = normalizeEffortTarget(target);
+      if (effort) {
+        item.targetRirMin = effort.rirMin;
+        item.targetRirMax = effort.rirMax;
+      }
       entry[name] = item;
     }
     if (Object.keys(entry).length) out[day] = entry;
@@ -106,7 +113,7 @@ function planContent(plan) {
       ? { prescriptions: normalizePrescriptions(plan?.prescriptions, days) }
       : {}),
     weeklyVolModifiers: normalizeWeeks(plan?.weeklyVolModifiers, totalWeeks),
-    progressionStyle: str(plan?.progressionStyle, 'double'),
+    ...(isProgressionStyle(plan?.progressionStyle) ? { progressionStyle: plan.progressionStyle } : {}),
     progressionModel: str(plan?.progressionModel),
     dossier: {
       creator: str(plan?.dossier?.creator, 'Imported'),

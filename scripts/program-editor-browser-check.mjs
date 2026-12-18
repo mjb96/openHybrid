@@ -523,7 +523,7 @@ for (const width of [320, 390]) {
   console.log(`  4C simple  shapes=${initial.shapes} weekRows=${initial.weekRows} preview="${initial.preview}"`);
   check(initial.simpleActive, 'the progression tab must open on Simple');
   check(initial.shapes === 3, `expected three progression shapes, got ${initial.shapes}`);
-  check(initial.styles === 3, `expected three coach progression styles, got ${initial.styles}`);
+  check(initial.styles === 4, `expected four coach progression styles, got ${initial.styles}`);
   check(initial.styleActive === 'double', `default coach style must be double, got ${initial.styleActive}`);
   check(initial.weekRows === 0, 'the per-week grid belongs to Advanced, not Simple');
   check(/sets/.test(initial.preview), `the shape must describe the block it would produce, got "${initial.preview}"`);

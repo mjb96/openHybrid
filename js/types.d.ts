@@ -74,6 +74,10 @@ export interface RoutinePrescription {
   dist?: number;
   basis?: 'total' | 'each' | 'per-side';
   loadMode?: 'weighted' | 'bodyweight' | 'assisted' | 'banded';
+  targetRirMin?: number;
+  targetRirMax?: number;
+  targetRpeMin?: number;
+  targetRpeMax?: number;
   /** Bodyweight identity: the load comes from the athlete, never a stored number. */
   bw?: boolean;
   /** Band size for assisted/banded work; the effective weight is derived. */
@@ -135,6 +139,8 @@ export interface AppSettings {
   restOverrides?: Record<string, number>;
   exercisePrefs?: Record<string, { warmup?: 'inherit' | 'auto' | 'off'; note?: string; link?: string; mode?: 'reps' | 'time' | 'distance'; loadMode?: 'weighted' | 'bodyweight' | 'assisted' | 'banded'; basis?: 'total' | 'each' | 'per-side' }>;
   progressionIncrement?: number;
+  progressionStrategy?: 'double' | 'linear' | 'rep-first' | 'autoregulated';
+  progressionGoal?: 'strength' | 'hypertrophy' | 'endurance';
   fitnessGoal?: string;
   weightGoal?: 'cut' | 'maintain' | 'bulk';
   fitnessLevel?: string;
