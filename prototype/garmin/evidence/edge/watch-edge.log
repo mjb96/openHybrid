@@ -1,0 +1,124 @@
+OH|init|phase=waiting
+OH|comm-registered
+OH|resume|phase=waiting|sid=-|planRev=0|rev=0|ex=1|set=0|exName=-|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|plan-accepted-phone|phase=ready|sid=str_edge_lb|planRev=1|rev=0|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|edge-plan-lb|phase=ready|sid=str_edge_lb|planRev=1|rev=0|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|before=ready|mode=none
+OHCTRL|handleSelect|mode=none|phase=ready
+OH|workout-started|phase=active|sid=str_edge_lb|planRev=1|rev=1|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=active|mode=none
+OH|edge-active-lb|phase=active|sid=str_edge_lb|planRev=1|rev=1|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|up
+OH|weight-up|phase=active|sid=str_edge_lb|planRev=1|rev=2|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|edge-weight-up|phase=active|sid=str_edge_lb|planRev=1|rev=2|ex=1|set=1|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|before=active|mode=none
+OHCTRL|handleSelect|mode=none|phase=active
+OH|set-logged|phase=resting|sid=str_edge_lb|planRev=1|rev=3|ex=1|set=2|exName=Bench Press|rest=30|hr=80|stale=no|acked=no|mode=none
+OH|logged-set|id=0|ex=Bench Press|r=8|w=140.000000|unit=lb
+OH|progress-tx|phase=resting|sid=str_edge_lb|planRev=1|rev=3|ex=1|set=2|exName=Bench Press|rest=30|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=resting|mode=none
+OH|edge-log-first|phase=resting|sid=str_edge_lb|planRev=1|rev=3|ex=1|set=2|exName=Bench Press|rest=30|hr=80|stale=no|acked=no|mode=none
+OH|key|select|before=resting|mode=none
+OHCTRL|handleSelect|mode=none|phase=resting
+OH|rest-skipped|phase=active|sid=str_edge_lb|planRev=1|rev=3|ex=1|set=2|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=active|mode=none
+OH|tx-err|progress
+OH|key|menu
+OH|menu-open|phase=active|sid=str_edge_lb|planRev=1|rev=3|ex=1|set=2|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=menu
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|select|before=active|mode=menu
+OHCTRL|handleSelect|mode=menu|phase=active
+OH|logged-open|phase=active|sid=str_edge_lb|planRev=1|rev=3|ex=1|set=2|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=logged
+OH|key|select|after=active|mode=logged
+OH|edge-logged-list|phase=active|sid=str_edge_lb|planRev=1|rev=3|ex=1|set=2|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=logged
+OH|key|select|before=active|mode=logged
+OHCTRL|handleSelect|mode=logged|phase=active
+OH|edit-open|phase=active|sid=str_edge_lb|planRev=1|rev=3|ex=1|set=2|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=edit
+OH|key|select|after=active|mode=edit
+OH|edge-correct-open|phase=active|sid=str_edge_lb|planRev=1|rev=3|ex=1|set=2|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=edit
+OH|key|up
+OH|key|select|before=active|mode=edit
+OHCTRL|handleSelect|mode=edit|phase=active
+OH|key|select|after=active|mode=edit
+OH|key|up
+OH|key|select|before=active|mode=edit
+OHCTRL|handleSelect|mode=edit|phase=active
+OH|set-corrected|phase=active|sid=str_edge_lb|planRev=1|rev=4|ex=1|set=2|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|corrected-set|id=0|ex=Bench Press|r=9|w=145.000000|unit=lb
+OH|progress-tx|phase=active|sid=str_edge_lb|planRev=1|rev=4|ex=1|set=2|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=active|mode=none
+OH|edge-corrected|phase=active|sid=str_edge_lb|planRev=1|rev=4|ex=1|set=2|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|menu
+OH|menu-open|phase=active|sid=str_edge_lb|planRev=1|rev=4|ex=1|set=2|exName=Bench Press|rest=0|hr=80|stale=no|acked=no|mode=menu
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|select|before=active|mode=menu
+OHCTRL|handleSelect|mode=menu|phase=active
+OH|set-skipped|phase=active|sid=str_edge_lb|planRev=1|rev=5|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=active|mode=none
+OH|edge-skipped|phase=active|sid=str_edge_lb|planRev=1|rev=5|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|tx-err|progress
+OH|key|menu
+OH|menu-open|phase=active|sid=str_edge_lb|planRev=1|rev=5|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=menu
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|select|before=active|mode=menu
+OHCTRL|handleSelect|mode=menu|phase=active
+OH|set-added|phase=active|sid=str_edge_lb|planRev=1|rev=6|ex=2|set=3|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=active|mode=none
+OH|edge-added|phase=active|sid=str_edge_lb|planRev=1|rev=6|ex=2|set=3|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|before=active|mode=none
+OHCTRL|handleSelect|mode=none|phase=active
+OH|set-logged|phase=resting|sid=str_edge_lb|planRev=1|rev=7|ex=2|set=1|exName=Dumbbell Row|rest=20|hr=80|stale=no|acked=no|mode=none
+OH|logged-set|id=4|ex=Dumbbell Row|r=10|w=60.000000|unit=lb
+OH|progress-tx|phase=resting|sid=str_edge_lb|planRev=1|rev=7|ex=2|set=1|exName=Dumbbell Row|rest=20|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=resting|mode=none
+OH|edge-log-added|phase=resting|sid=str_edge_lb|planRev=1|rev=7|ex=2|set=1|exName=Dumbbell Row|rest=20|hr=80|stale=no|acked=no|mode=none
+OH|key|select|before=resting|mode=none
+OHCTRL|handleSelect|mode=none|phase=resting
+OH|rest-skipped|phase=active|sid=str_edge_lb|planRev=1|rev=7|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=active|mode=none
+OH|tx-err|progress
+OH|key|menu
+OH|menu-open|phase=active|sid=str_edge_lb|planRev=1|rev=7|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=menu
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|down
+OH|key|select|before=active|mode=menu
+OHCTRL|handleSelect|mode=menu|phase=active
+OH|review|phase=review|sid=str_edge_lb|planRev=1|rev=7|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=review|mode=none
+OH|edge-review|phase=review|sid=str_edge_lb|planRev=1|rev=7|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|before=review|mode=none
+OHCTRL|handleSelect|mode=none|phase=review
+OH|workout-finished|phase=finished|sid=str_edge_lb|planRev=1|rev=8|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|done-payload|sid=str_edge_lb|rev=8|unit=lb|exercises=2|sets=2|endedAt=1797483277
+OH|done-tx|phase=finished|sid=str_edge_lb|planRev=1|rev=8|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|key|select|after=finished|mode=none
+OH|edge-finished|phase=finished|sid=str_edge_lb|planRev=1|rev=8|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|tx-err|done
+OH|done-payload|sid=str_edge_lb|rev=8|unit=lb|exercises=2|sets=2|endedAt=1797483277
+OH|done-tx|phase=finished|sid=str_edge_lb|planRev=1|rev=8|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|tx-err|done
+OH|done-payload|sid=str_edge_lb|rev=8|unit=lb|exercises=2|sets=2|endedAt=1797483277
+OH|done-tx|phase=finished|sid=str_edge_lb|planRev=1|rev=8|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|tx-err|done
+OH|done-payload|sid=str_edge_lb|rev=8|unit=lb|exercises=2|sets=2|endedAt=1797483277
+OH|done-tx|phase=finished|sid=str_edge_lb|planRev=1|rev=8|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none
+OH|tx-err|done
+OH|done-payload|sid=str_edge_lb|rev=8|unit=lb|exercises=2|sets=2|endedAt=1797483277
+OH|done-tx|phase=finished|sid=str_edge_lb|planRev=1|rev=8|ex=2|set=1|exName=Dumbbell Row|rest=0|hr=80|stale=no|acked=no|mode=none

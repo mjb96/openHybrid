@@ -1,0 +1,21 @@
+[
+  {
+    "sid": "str_mxr2qcsq_5293f1",
+    "rev": 7,
+    "fingerprint": "{\"v\":1,\"t\":\"done\",\"sid\":\"str_mxr2qcsq_5293f1\",\"rev\":7,\"unit\":\"kg\",\"title\":\"Upper A\",\"startedAt\":1797482612,\"endedAt\":1797482626,\"ex\":[{\"n\":\"Bench Press\",\"s\":[{\"r\":9,\"w\":62.5}]},{\"n\":\"Dumbbell Row\",\"s\":[{\"r\":10,\"w\":24}]}]}",
+    "historyId": "strength:str_mxr2qcsq_5293f1",
+    "weekKey": "session:str_mxr2qcsq_5293f1",
+    "day": "thu",
+    "savedAt": "2026-12-17T04:44:31.740Z",
+    "summary": {
+      "plannedSets": 4,
+      "completedSets": 2,
+      "skippedSets": 2,
+      "plannedRun": false,
+      "runLogged": false,
+      "adherencePct": 50,
+      "modified": false,
+      "finishedAt": "2026-12-17T04:44:31.740Z"
+    }
+  }
+]
