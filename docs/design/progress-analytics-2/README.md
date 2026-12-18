@@ -1,18 +1,24 @@
 # Progress & Analytics 2.0 — design, research and delivery ledger
 
-**Status: review candidate (`0.20.0`, MINOR) on branch
-`opencode/progress-analytics-2` from merged `main`
-`9cb721837b318449f12350708d6350eba43c4427` (`0.19.0`).** The full refinement is
-on draft PR [#541](https://github.com/mjb96/openHybrid/pull/541), including the
+**Status: merged and production-verified (`0.20.0`, MINOR).** [PR #541](https://github.com/mjb96/openHybrid/pull/541)
+squash-merged as `e9a1a5a9176c132d7c27e2179d82d7e475735914` from owner-approved exact
+head `41e73573f1267c251acb86d00c9a6d41b00aa362`; the merged tree matches the approved
+head and sits above `main` `9cb721837b318449f12350708d6350eba43c4427` (`0.19.0`).
+It delivers the coordinated Progress & Analytics 2.0 refinement including the
 owner-requested final targeted quality and correctness pass (equipment setup
 comparability, unobtrusive chart inspection, refined original anatomy,
 exercise-analytics polish and final analytics correctness review), plus the
 independent source-review correctness corrections (record-book calculation-
 convention isolation, historical record navigation with archived setups,
 activation-membership consistency/full >1-year adherence and documentation
-build identifiers). Physical Android acceptance remains **NOT RUN**
-(human/device gate). Merge, tag and production deployment require owner
-approval of the exact verified PR head.
+build identifiers). Production `https://openhybrid.app` serves all **450** staged
+files byte-for-byte with cache `openhybrid-v122-hcaa439e7840f`, version `0.20.0`
+and build id `bef33ba6394bd`; a production Chromium smoke verified the active
+worker, all 433 required precache entries, Settings → App & support metadata,
+update cleanup of a seeded previous-release cache and offline
+reload/Settings navigation with zero page errors. Physical Android acceptance
+remains **NOT RUN** (human/device gate). No tag, signed APK publication or
+formal release was created.
 
 This milestone is a coordinated, design-led refinement of OpenHybrid’s Progress
 experience: the approved **Momentum** foundation refined into one coherent
@@ -387,13 +393,22 @@ Training Intelligence remain those owners. External strength-import richness
   44px native 19-muscle selector: 2,064 controls with 1 documented geometric
   floor), removed-module doc-link wording, narrow Linux-font Endurance band
   wrapping, and a 320px long keyboard-hint overflow (now wrapping instead of
-  `nowrap`); the final exact-head CI run is authoritative.
+  `nowrap`). Exact-head CI on `41e73573` passed: Required verification
+  [50385532091](https://github.com/mjb96/openHybrid/actions/runs/50385532091)
+  (Web static verification, Browser checks 1/3–3/3, Android verification,
+  required aggregate) and Security scanning
+  [50385531992](https://github.com/mjb96/openHybrid/actions/runs/50385531992)
+  (CodeQL); post-merge Security scanning
+  [50396213834](https://github.com/mjb96/openHybrid/actions/runs/50396213834)
+  and Cloudflare Workers production build
+  [d01e599d](https://dash.cloudflare.com/9b587b2823b7d00089cccb50fb8a7809/workers/services/view/openhybrid/production/builds/d01e599d-f7dd-4d70-a059-ba732daa12b6)
+  passed.
 - **Android build:** local Gradle `testDebugUnitTest lintDebug assembleDebug`
   completed `BUILD SUCCESSFUL` with Temurin JDK 17, cached Gradle 9.1.0 and
   Android SDK 36; merged debug manifest `versionName="0.20.0"` and bundled
   assets carry `APP_VERSION="0.20.0"` and build id `bef33ba6394bd`.
-  Physical Android acceptance remains **NOT RUN** (human/device gate);
-  exact-head GitHub CI is the authoritative remote gate.
+  Physical Android acceptance remains **NOT RUN** (human/device gate); the
+  exact-head GitHub Android verification job and production browser smoke passed.
 - **Rendered evidence and geometry:** `scripts/progress-v2-capture.mjs`
   produced the final after gallery from the deterministic synthetic athlete on
   the pinned clock (no real athlete data), including the real exported
@@ -419,16 +434,16 @@ Training Intelligence remain those owners. External strength-import richness
 
 ## 8. Phase 7 — delivery slices
 
-All four design slices are implemented in this single review candidate PR so
-the Progress experience is coherent; only the owner-scoped external portability
+All four design slices are delivered in PR #541 and merged to `main` so the
+Progress experience is coherent; only the owner-scoped external portability
 slice remains deferred.
 
 | Slice | Status | Scope |
 | --- | --- | --- |
-| 1. Momentum overview, record book, training map, exercise analytics, metric/range preference, conversion/focus fixes | **Delivered in this PR** | Refined landing, interactive chart, 7D/custom ranges, original anatomy map, redesigned records/exercise analytics, persisted metric/range, lb conversion, focus restoration |
-| 2. Muscle analytics depth | **Delivered in this PR** | Direct/assisting credits/filter, per-muscle selection, direct/assist split, prior-period comparison, 8-week trend, contributor exercise and exact workout drilldowns |
-| 3. Favourite exercises and custom dashboard picks | **Delivered in this PR** | Pin/unpin from exercise analytics using existing favourites; Pinned exercises cards on Progress with canonical trend/latest/change and drilldown |
-| 4. Programme block comparisons, photo comparison, consistency/share refinements | **Delivered in this PR** | Compare periods sheet with equal/unequal normalisation, activation adherence, matched strength, muscle shares, PRs; Side-by-side/Split photo viewer; annual strip + quarter tabs year heatmap; exercise share chart canvas |
+| 1. Momentum overview, record book, training map, exercise analytics, metric/range preference, conversion/focus fixes | **Delivered (merged)** | Refined landing, interactive chart, 7D/custom ranges, original anatomy map, redesigned records/exercise analytics, persisted metric/range, lb conversion, focus restoration |
+| 2. Muscle analytics depth | **Delivered (merged)** | Direct/assisting credits/filter, per-muscle selection, direct/assist split, prior-period comparison, 8-week trend, contributor exercise and exact workout drilldowns |
+| 3. Favourite exercises and custom dashboard picks | **Delivered (merged)** | Pin/unpin from exercise analytics using existing favourites; Pinned exercises cards on Progress with canonical trend/latest/change and drilldown |
+| 4. Programme block comparisons, photo comparison, consistency/share refinements | **Delivered (merged)** | Compare periods sheet with equal/unequal normalisation, activation adherence, matched strength, muscle shares, PRs; Side-by-side/Split photo viewer; annual strip + quarter tabs year heatmap; exercise share chart canvas |
 | 5. Strength-metric portability & external import richness | **Deferred** | Owner-scoped portability work; no external service/account is introduced here |
 
 **Residual limitations:** physical Android/device verification not run; muscle
@@ -460,6 +475,6 @@ inputs on mobile; external import richness remains deferred.
 | AC13 | Share Studio includes improved Progress card and exercise progress chart card without new theme colours; exported PNGs match display models/units and include setup context | DONE | `progress_analytics_2` share paint test; `progress_comparability` lbs volume single-conversion/setup test; `progress_share_card`/`progress_share_rows` suites; hub browser Share chart control assertion; inspected `after/export-*.png` |
 | AC14 | Unit/shape/model integrity (kg/lbs, warm-ups, shapes, legacy dates, boundaries, sparse histories) | DONE | `progress_analytics_2` + `progress_overview` mixed fixtures; existing analytics/data suites; records-sheet lb conversion fix |
 | AC15 | Accessibility, mobile geometry and themes: 320/390/412, Light/Studio dark, 200% text, 44px, focus/Back, no horizontal overflow, reduced motion | DONE | Hub/records/measures/all-lifts browser checks; capture geometry zero overflow/undersized buttons at all seven modes; inspected captures |
-| AC16 | Regression and delivery gates: typecheck, unit suite, `verify`, full `preflight`, Android build, regenerated build-id/precache, docs/handoff/gallery updated, exact-head PR CI green | DONE locally; exact-head CI checked on the pushed PR head; physical Android NOT RUN | `npm test` 3,951/3,951; `npm run verify`; `npm run preflight` 75/75 in 795.8 s; Android `BUILD SUCCESSFUL`; build `bef33ba6394bd`; `HANDOFF.md`; draft PR #541 updated before owner-authorised merge |
+| AC16 | Regression and delivery gates: typecheck, unit suite, `verify`, full `preflight`, Android build, regenerated build-id/precache, docs/handoff/gallery updated, exact-head PR CI green | DONE — merged and production-verified; physical Android NOT RUN | `npm test` 3,951/3,951; `npm run verify`; `npm run preflight` 75/75 in 795.8 s; Android `BUILD SUCCESSFUL`; build `bef33ba6394bd`; exact-head Required verification 50385532091 and Security scanning 50385531992 passed; merged as `e9a1a5a9`; production 450/450 staged files, cache `openhybrid-v122-hcaa439e7840f`, worker/offline smoke; `HANDOFF.md` |
 | AC17 | Release-blocker equipment setup comparability: only genuinely comparable strength evidence (canonical exercise + exact setup bucket + convention, ≥2 sessions per period, mixed/malformed fail closed, legacy separate, archived/restored labels, insufficient/substitutions excluded) and setup context on pinned/PR/record/exercise/Main-exercise/share surfaces | DONE | New 11-test `tests/progress_comparability.test.js`; `progress_analytics_2` chart CSS test; refreshed `progress-hub-browser-check`; `js/analytics/comparability.js` shared adapter |
 | AC18 | Independent source-review final correctness corrections: record book convention-isolated rows/bests/PR counts with legacy compatibility; historical navigation retains exact setup+convention including archived setups with no active-preference mutation; activation comparison adherence has no 370-day cap and activation membership is consistent across slots/adherence/PRs including legacy weeks, overlapping dates and >1-year runs; PR description build identifiers current | DONE | New 7-test `tests/progress_final_pass.test.js`; extended `scripts/records-browser-check.mjs` rendered Home ↔ archived Commercial gym navigation (table, Progress card, PR feed, out-of-range full bucket, localStorage active setup unchanged); `docs/ENGINEERING_CONTRACTS.md`; PR #541 body refreshed with final build/cache |
