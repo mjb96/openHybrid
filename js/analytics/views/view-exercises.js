@@ -123,14 +123,15 @@ export function renderExercises(model, options = {}) {
 
   const rows = shown.map((row) => {
     const delta = deltaText(row.deltaPct);
+    const liftLabel = row.setupLabel ? `${row.lift} · ${row.setupLabel}` : row.lift;
     return `<li class="pg-ex">
       <button type="button" class="pg-ex__hit"
         data-action="open-analytics" data-context="exercise"
         data-entity="${esc(row.liftId)}" data-entity-name="${esc(row.lift)}"
-        aria-label="${esc(`${row.lift}: ${row.bestE1rm > 0 ? `best ${row.bestE1rm} ${model.unit} estimated 1RM, ` : ''}${delta.text}, ${row.sessions} sessions. Open exercise detail.`)}">
+        aria-label="${esc(`${liftLabel}: ${row.bestE1rm > 0 ? `best ${row.bestE1rm} ${model.unit} estimated 1RM, ` : ''}${delta.text}, ${row.sessions} sessions. Open exercise detail.`)}">
         <span class="pg-ex__head">
           <span class="pg-ex__title">
-            <span class="pg-ex__name">${esc(row.lift)}</span>
+            <span class="pg-ex__name">${esc(liftLabel)}</span>
             ${row.prFlag ? '<span class="pg-ex__pr">PR</span>' : ''}
           </span>
           ${sparklineHTML(row.series, row.allTimeBest)}

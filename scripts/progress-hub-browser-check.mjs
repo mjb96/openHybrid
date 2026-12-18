@@ -812,15 +812,31 @@ try {
     await chartPlot.focus();
     await page.keyboard.press('ArrowLeft');
     await page.waitForTimeout(120);
-    const keyScrub = await page.evaluate(() => ({
-      index: document.querySelector('#analytics-hub .ichart__plot')?.getAttribute('data-selected-index') || '',
-      tip: document.querySelector('#analytics-hub .ichart__tip')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-    }));
+    const keyScrub = await page.evaluate(() => {
+      const plot = document.querySelector('#analytics-hub .ichart__plot');
+      const tip = document.querySelector('#analytics-hub .ichart__tip');
+      const plotBox = plot?.getBoundingClientRect();
+      const tipBox = tip?.getBoundingClientRect();
+      return {
+        index: plot?.getAttribute('data-selected-index') || '',
+        tip: tip?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        tipInsidePlot: !!plot?.querySelector('.ichart__tip'),
+        tipPosition: tip ? getComputedStyle(tip).position : '',
+        tipBelowPlot: !!plotBox && !!tipBox && tipBox.top >= plotBox.bottom - 1,
+        hintPointer: document.querySelector('#analytics-hub .ichart__hint-pointer')?.textContent?.trim() || '',
+        hintKeys: document.querySelector('#analytics-hub .ichart__hint-keys')?.textContent?.trim() || '',
+      };
+    });
     if (keyScrub.index !== '3' || !keyScrub.tip) failures.push(`${width}px: chart keyboard selection failed (${JSON.stringify(keyScrub)})`);
+    if (keyScrub.tipInsidePlot || keyScrub.tipPosition === 'absolute' || keyScrub.tipPosition === 'fixed') {
+      failures.push(`${width}px: chart inspection readout overlays the plot (${JSON.stringify(keyScrub)})`);
+    }
+    if (!keyScrub.tipBelowPlot) failures.push(`${width}px: chart inspection readout is not below the plot (${JSON.stringify(keyScrub)})`);
+    if (!keyScrub.hintPointer || !keyScrub.hintKeys) failures.push(`${width}px: chart pointer/keyboard hints are not separated (${JSON.stringify(keyScrub)})`);
     const plotBox = await chartPlot.boundingBox();
     if (plotBox) {
-      // Drag across the top-left of the plot, above the floating tooltip and
-      // clear of the full-screen expand button in the top-right corner.
+      // Drag across the top-left of the plot, clear of the full-screen expand
+      // button in the top-right corner; no floating tooltip obstructs it.
       const dragY = plotBox.y + Math.min(24, plotBox.height * 0.12);
       await page.mouse.move(plotBox.x + plotBox.width * 0.45, dragY);
       await page.mouse.down();
@@ -1101,7 +1117,9 @@ try {
         rows: el.querySelectorAll('.an-evidence-row').length,
         chartTitle: el.querySelector('.an-ex-chart-panel h3')?.textContent?.trim() || '',
         chartGradient: el.querySelector('.an-ex-chart__area')?.getAttribute('style') || '',
-        chartJump: !!el.querySelector('.an-ex-chart__jump[data-action="open-activity-detail"]'),
+        chartJump: !!el.querySelector('.an-ex-chart__jump'),
+        readoutAction: !!el.querySelector('.ichart__tip .ichart__action[data-action="open-activity-detail"]'),
+        summaryClipped: [...el.querySelectorAll('.an-ex-summary strong')].filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.textContent),
         directRecords: [...el.querySelectorAll('.an-volume-panel__head h3')].some((node) => /Direct set records/.test(node.textContent || '')),
         rawIsoDates: [...el.querySelectorAll('.an-evidence-row__date')].filter((node) => /\d{4}-\d{2}-\d{2}/.test(node.textContent || '')).length,
         // Name the offender: a bare "horizontal overflow" costs a whole run to
@@ -1127,10 +1145,12 @@ try {
       if (detail.rows < 1) failures.push(`${width}px: exercise detail has no session evidence`);
       if (!detail.chartTitle) failures.push(`${width}px: exercise chart has no title`);
       if (!/url\(#anExGradient\)/.test(detail.chartGradient)) failures.push(`${width}px: exercise chart has no gradient area (${detail.chartGradient})`);
-      if (!detail.chartJump) failures.push(`${width}px: exercise chart has no direct link to the latest session`);
+      if (detail.chartJump) failures.push(`${width}px: exercise chart still has the redundant latest-session jump link`);
+      if (!detail.readoutAction) failures.push(`${width}px: exercise chart readout has no direct session action`);
+      if (detail.summaryClipped.length) failures.push(`${width}px: exercise summary clips values (${detail.summaryClipped.join(', ')})`);
       if (!detail.directRecords) failures.push(`${width}px: exercise detail does not distinguish direct set records`);
       if (detail.rawIsoDates) failures.push(`${width}px: exercise evidence shows ${detail.rawIsoDates} raw ISO date(s)`);
-      if (detail.overflow) failures.push(`${width}px: exercise detail overflows horizontally`);
+      if (detail.overflow) failures.push(`${width}px: exercise detail overflows horizontally by ${detail.overflowBy}px (${detail.overflowers.join(', ')})`);
       await page.click('#analytics-strength-entity [data-exercise-range="all"]');
       await page.waitForTimeout(250);
       const allPressed = await page.$eval('#analytics-strength-entity [data-exercise-range="all"]', (el) => el.getAttribute('aria-pressed'));

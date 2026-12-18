@@ -22,7 +22,11 @@ import { isRepSet, isValidWorkingSet, setVolume } from '../set-utils.js';
 import { parseStrengthDurationSeconds } from '../strength/duration.js';
 import { parseDurationSeconds } from '../state/run-sessions.js';
 import { estimatedE1rmForSet } from '../strength/e1rm.js';
-import { muscleCreditsForExercise, resolveExercise } from '../exercises/catalog.js';
+import { setCalculationCohort } from '../workout/set-calculator.js';
+import {
+  comparableStrengthKey, setupLabelFor, slotComparableExerciseGroups,
+} from './comparability.js';
+import { muscleCreditsForExercise } from '../exercises/catalog.js';
 import { MUSCLE_LABELS } from './calculations/volume-landmarks.js';
 import { allocatePercentages } from './percent.js';
 import { buildRecordIndex } from '../strength/pr-index.js';
@@ -271,6 +275,10 @@ function collectPeriod(state, window, ctx) {
   /** @type {Record<string, number>} */
   const muscleTotals = {};
   let totalCredits = 0;
+  /** @type {Map<string, { key: string, id: string, exerciseId: string, name: string, setupId: string|null, setupLabel: string, cohort: string, byDate: Map<string, { estimate: number, activityId: string }> }>} */
+  const comparableExercises = new Map();
+  /** @type {Set<string>} */
+  const excludedMixedSessions = new Set();
 
   for (const { slot, dateISO } of rows) {
     const workingSets = Number(slot.stats?.workingSets) || 0;
@@ -313,6 +321,48 @@ function collectPeriod(state, window, ctx) {
           0,
         );
         totalCredits += valid.length * perSetCredits;
+      }
+
+      // Comparable strength evidence: only genuinely comparable performance
+      // enters a bucket. Each session groups canonical aliases; mixed or
+      // malformed setup stamps fail closed, and calculation cohorts (legacy vs
+      // frozen loading conventions) never merge with each other.
+      for (const group of slotComparableExerciseGroups(slot)) {
+        if (!group.setup.ok) {
+          excludedMixedSessions.add(`${dateISO}:${marker}:${group.identity}`);
+          continue;
+        }
+        const setupId = group.setup.setupId;
+        /** @type {Map<string, number>} */
+        const cohortBest = new Map();
+        for (const set of group.workingSets) {
+          if (!isRepSet(set)) continue;
+          const estimate = estimatedE1rmForSet(group.name, set);
+          if (!(estimate > 0)) continue;
+          const cohort = setCalculationCohort(set);
+          if (estimate > (cohortBest.get(cohort) || 0)) cohortBest.set(cohort, estimate);
+        }
+        for (const [cohort, best] of cohortBest) {
+          const key = comparableStrengthKey(group.identity, setupId, cohort);
+          let entry = comparableExercises.get(key);
+          if (!entry) {
+            entry = {
+              key,
+              id: group.identity,
+              exerciseId: group.identity,
+              name: group.name,
+              setupId,
+              setupLabel: setupLabelFor(state, group.name, setupId),
+              cohort,
+              byDate: new Map(),
+            };
+            comparableExercises.set(key, entry);
+          }
+          const previous = entry.byDate.get(dateISO);
+          if (!previous || best > previous.estimate) {
+            entry.byDate.set(dateISO, { estimate: round1(best), activityId: activityIdFor(slot) });
+          }
+        }
       }
     }
     const runs = Array.isArray(slot.runSessions) ? slot.runSessions : [];
@@ -361,44 +411,18 @@ function collectPeriod(state, window, ctx) {
     ? Math.round(durationValues.reduce((sum, value) => sum + value, 0) / durationValues.length)
     : null;
 
-  // Comparable strength evidence: per canonical exercise, best estimated 1RM
-  // per dated session from valid rep working sets.
-  /** @type {Map<string, { name: string, byDate: Map<string, { estimate: number, activityId: string }> }>} */
-  const exercises = new Map();
-  for (const session of strengthSessions.values()) {
-    for (const [liftName, sets] of Object.entries(session.lifts)) {
-      const canonical = resolveExercise(liftName);
-      const id = canonical?.id || `custom:${liftName}`;
-      const name = canonical?.name || liftName;
-      let entry = exercises.get(id);
-      if (!entry) {
-        entry = { name, byDate: new Map() };
-        exercises.set(id, entry);
-      }
-      let best = 0;
-      let eligible = false;
-      for (const set of sets) {
-        if (!isRepSet(set)) continue;
-        const estimate = estimatedE1rmForSet(liftName, set);
-        if (estimate > best) {
-          best = estimate;
-          eligible = true;
-        }
-      }
-      if (!eligible || !(best > 0)) continue;
-      const previous = entry.byDate.get(session.date);
-      if (!previous || best > previous.estimate) {
-        entry.byDate.set(session.date, { estimate: Math.round(best * 10) / 10, activityId: session.activityId });
-      }
-    }
-  }
-  const comparableLifts = [...exercises.entries()].map(([id, entry]) => {
+  const comparableLifts = [...comparableExercises.values()].map((entry) => {
     const events = [...entry.byDate.entries()]
       .map(([date, value]) => ({ date, ...value }))
       .sort((a, b) => a.date.localeCompare(b.date));
     return {
-      id,
+      key: entry.key,
+      id: entry.id,
+      exerciseId: entry.exerciseId,
       name: entry.name,
+      setupId: entry.setupId,
+      setupLabel: entry.setupLabel,
+      cohort: entry.cohort,
       dates: events.length,
       median: median(events.map((event) => event.estimate)),
       best: events.length ? Math.max(...events.map((event) => event.estimate)) : null,
@@ -407,7 +431,7 @@ function collectPeriod(state, window, ctx) {
   }).filter((entry) => entry.dates > 0);
 
   // PR events from the shared index, dated inside this window.
-  const prs = (ctx.recordIndex?.feed || [])
+  const prs = (ctx.recordIndex?.allEvents ?? ctx.recordIndex?.feed ?? [])
     .filter((event) => event.date >= window.startISO && event.date <= window.endISO)
     .slice()
     .sort((a, b) => b.date.localeCompare(a.date) || b.e1rm - a.e1rm);
@@ -476,6 +500,7 @@ function collectPeriod(state, window, ctx) {
     avgSessionDurationSec,
     adherence,
     exercises: comparableLifts,
+    mixedSetupExcluded: excludedMixedSessions.size,
     muscleDistribution,
     muscleTotalCredits: round1(totalCredits),
     prs,
@@ -519,30 +544,63 @@ export function buildPeriodComparison(state, options) {
   const left = collectPeriod(state, a, { index, recordIndex, todayISO: today, program: programFor(a) });
   const right = collectPeriod(state, b, { index, recordIndex, todayISO: today, program: programFor(b) });
 
-  // Matched strength comparisons: same canonical exercise, >=2 dated sessions
-  // in each period, compared with the median session estimate in each window.
-  const leftMap = new Map(left.exercises.map((entry) => [entry.id, entry]));
-  const rightMap = new Map(right.exercises.map((entry) => [entry.id, entry]));
+  // Matched strength comparisons: exact same canonical exercise, equipment
+  // setup bucket and calculation convention; >=2 dated sessions in each period;
+  // compared with the median session estimate in each window.
+  const allComparable = [...left.exercises, ...right.exercises];
+  const cohortsByBase = new Map();
+  const setupKeysByExercise = new Map();
+  for (const entry of allComparable) {
+    const base = JSON.stringify([entry.exerciseId, entry.setupId ?? null]);
+    if (!cohortsByBase.has(base)) cohortsByBase.set(base, new Set());
+    cohortsByBase.get(base).add(entry.cohort);
+    if (!setupKeysByExercise.has(entry.exerciseId)) setupKeysByExercise.set(entry.exerciseId, new Set());
+    setupKeysByExercise.get(entry.exerciseId).add(entry.setupId ?? null);
+  }
+  const comparableDisplayName = (entry) => {
+    const parts = [entry.name];
+    if (entry.setupId != null) {
+      parts.push(entry.setupLabel || 'Saved setup');
+    } else if ((setupKeysByExercise.get(entry.exerciseId)?.size || 0) > 1) {
+      parts.push('No setup');
+    }
+    if ((cohortsByBase.get(JSON.stringify([entry.exerciseId, entry.setupId ?? null]))?.size || 0) > 1) {
+      parts.push(entry.cohort === 'legacy' ? 'legacy convention' : 'current convention');
+    }
+    return parts.join(' · ');
+  };
+  const leftMap = new Map(left.exercises.map((entry) => [entry.key, entry]));
+  const rightMap = new Map(right.exercises.map((entry) => [entry.key, entry]));
   const strengthComparisons = [];
   for (const entry of left.exercises) {
-    const other = rightMap.get(entry.id);
+    const other = rightMap.get(entry.key);
     if (!other) continue;
     if (entry.dates < 2 || other.dates < 2) continue;
-    if (entry.median == null || other.median == null || !(entry.median > 0)) continue;
+    if (entry.median == null || other.median == null || !(entry.median > 0) || !(other.median > 0)) continue;
     const deltaPct = round1(((other.median - entry.median) / entry.median) * 100);
     strengthComparisons.push({
-      id: entry.id,
+      key: entry.key,
+      id: entry.exerciseId,
+      exerciseId: entry.exerciseId,
       name: entry.name,
+      displayName: comparableDisplayName(entry),
+      setupId: entry.setupId,
+      setupLabel: entry.setupLabel,
+      cohort: entry.cohort,
       a: { median: round1(entry.median), dates: entry.dates, best: entry.best, events: entry.events },
       b: { median: round1(other.median), dates: other.dates, best: other.best, events: other.events },
       deltaPct,
       direction: directionLabel(deltaPct),
     });
   }
-  strengthComparisons.sort((a, b) => b.a.median - a.a.median || a.name.localeCompare(b.name));
+  strengthComparisons.sort((a, b) => b.a.median - a.a.median || a.displayName.localeCompare(b.displayName));
   const unmatched = {
-    a: left.exercises.filter((entry) => !rightMap.has(entry.id) || (entry.dates < 2 || (rightMap.get(entry.id)?.dates || 0) < 2)).map((entry) => entry.name),
-    b: right.exercises.filter((entry) => !leftMap.has(entry.id) || (entry.dates < 2 || (leftMap.get(entry.id)?.dates || 0) < 2)).map((entry) => entry.name),
+    a: left.exercises
+      .filter((entry) => !rightMap.has(entry.key) || (entry.dates < 2 || (rightMap.get(entry.key)?.dates || 0) < 2))
+      .map(comparableDisplayName),
+    b: right.exercises
+      .filter((entry) => !leftMap.has(entry.key) || (entry.dates < 2 || (leftMap.get(entry.key)?.dates || 0) < 2))
+      .map(comparableDisplayName),
   };
 
   const muscleKeys = [...new Set([
@@ -582,12 +640,14 @@ export function buildPeriodComparison(state, options) {
     },
     strengthComparisons,
     unmatched,
+    mixedSetupExcluded: left.mixedSetupExcluded + right.mixedSetupExcluded,
     muscleComparison,
     notes: [
-      'Estimated 1RM is projected from eligible rep working sets, not a tested single. Strength comparisons include only the same canonical exercise with at least two dated sessions in each period.',
+      'Estimated 1RM is projected from eligible rep working sets, not a tested single. Strength comparisons include only the same canonical exercise, exact equipment setup bucket and calculation convention with at least two dated sessions in each period.',
+      'Mixed-setup sessions and malformed setup stamps fail closed and never enter a comparable strength bucket. Legacy unstamped sets stay separate from setup-stamped sets, and removed-setup history remains isolated under its original setup id.',
       'Muscle shares are estimated credit-weighted set percentages (1.0 primary, 0.5/0.25 supporting). They describe distribution, not an optimal-volume target or muscle growth.',
-      'Programme adherence is shown only for a programme activation with a resolvable schedule; it is the current schedule projected over the activation dates.',
-      'PR counts come from the shared estimated-1RM PR index and are dated inside each period. Different equipment or prescriptions are not normalised.',
+      'Programme adherence is shown only for a programme activation with a resolvable schedule; it is the current schedule projected over the activation dates, not the historical schedule that may have been edited since.',
+      'PR counts come from the shared estimated-1RM PR index (scoped to the same equipment setup and calculation convention) and are dated inside each period.',
     ],
   };
 }

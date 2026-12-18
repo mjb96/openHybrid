@@ -24,6 +24,7 @@ import {
 import { displayWeightString, fromCanonicalWeight } from '../metrics/weight-unit.js';
 import { comparePeriodValues } from './period-comparison.js';
 import { validateCustomRange } from './ranges.js';
+import { activeSetupContext } from './comparability.js';
 
 // New Progress vocabulary is 7D / 30D / 3M / 1Y / All. The old 4w/12w/6m ids
 // stay accepted so saved drilldowns, tests and deep links keep resolving.
@@ -101,6 +102,27 @@ function resolveWindow(rawRange, today, opts = {}) {
   return { id, startISO: addDaysISO(today, -(days - 1)), endISO: today, days };
 }
 
+function displayRecordWeight(weight, unit) {
+  const display = Number(displayWeightString(weight, unit));
+  if (Number.isFinite(display)) return display;
+  return fromCanonicalWeight(weight, unit) || 0;
+}
+
+function convertSetRecordWeights(records, unit) {
+  if (!records || typeof records !== 'object') return records;
+  const convert = (row) => (row && typeof row === 'object'
+    ? { ...row, weight: displayRecordWeight(row.weight, unit) }
+    : row);
+  return {
+    ...records,
+    repTargets: Array.isArray(records.repTargets) ? records.repTargets.map(convert) : records.repTargets,
+    bestRepsInSet: convert(records.bestRepsInSet),
+    bestRepsInSession: records.bestRepsInSession,
+    bestTimeSec: convert(records.bestTimeSec),
+    bestDistanceM: convert(records.bestDistanceM),
+  };
+}
+
 /**
  * Build the exercise-detail model.
  *
@@ -115,8 +137,12 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
   const startISO = window.startISO;
   const endISO = window.endISO;
   const unit = state?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg';
-
-  const history = exercisePerformanceHistory(state, exerciseName)
+  // Compare only the exercise's active equipment setup bucket (legacy null
+  // when no setups are configured). Mixed/malformed setup sessions fail closed
+  // in the canonical history query, so every trend, PR and record below is
+  // genuinely comparable evidence.
+  const setupContext = activeSetupContext(state, exerciseName);
+  const history = exercisePerformanceHistory(state, exerciseName, { setupId: setupContext.setupId })
     .slice()
     .reverse(); // oldest → newest for PR baselines
 
@@ -326,6 +352,12 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
     unit,
     range,
     rangeWindow: window,
+    setupContext: {
+      setupId: setupContext.setupId,
+      label: setupContext.label,
+      displayLabel: setupContext.displayLabel,
+      configured: setupContext.configured,
+    },
     hasData: visible.length > 0,
     sessions: visible,
     series,
@@ -340,10 +372,9 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
     relative,
     totals,
     // Set records come from the canonical records model; the drilldown prints
-    // their loads in the athlete's unit.
-    setRecords: Array.isArray(setRecords)
-      ? setRecords.map((record) => ({ ...record, weight: fromCanonicalWeight(record.weight, unit) }))
-      : setRecords,
+    // their loads in the athlete's unit. Round through the same display
+    // formatter as top sets so pounds never leak a long floating-point tail.
+    setRecords: convertSetRecordWeights(setRecords, unit),
     chart: {
       kind: chartKind,
       unit: chartKind === 'time' ? 'seconds'

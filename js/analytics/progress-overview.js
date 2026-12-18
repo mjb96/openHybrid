@@ -277,6 +277,7 @@ function buildPinnedExercises(state, range) {
       out.push({
         id: canonical?.id || `custom:${name}`,
         name,
+        setupLabel: model.setupContext?.displayLabel || '',
         hasData: !!model.hasData,
         latestText: model.latest?.top?.text || '',
         latestDate: model.latest?.dateLabel || '',
@@ -303,6 +304,7 @@ function buildPinnedExercises(state, range) {
       out.push({
         id: canonical?.id || `custom:${name}`,
         name,
+        setupLabel: '',
         hasData: false,
         latestText: '',
         latestDate: '',
@@ -360,13 +362,15 @@ export function buildProgressOverview(state, options) {
   series = attachPreviousSeries(series, history.records, range, options.previous, buckets);
 
   const bucketForDate = (date) => series.find((point) => date >= point.startISO && date <= point.endISO);
-  const inRangePrEvents = (recordIndex?.feed || []).filter((event) => inRange(event.date, range));
+  const inRangePrEvents = (recordIndex?.allEvents ?? recordIndex?.feed ?? []).filter((event) => inRange(event.date, range));
   for (const event of inRangePrEvents) {
     const point = bucketForDate(event.date);
     if (!point) continue;
     point.prEvents.push({
       lift: event.lift,
       liftId: resolveExercise(event.lift)?.id || `custom:${event.lift}`,
+      setupId: event.setupId || null,
+      setupLabel: event.setupLabel || '',
       e1rm: event.e1rm,
       previousBest: event.previousBest,
       date: event.date,
@@ -400,6 +404,8 @@ export function buildProgressOverview(state, options) {
         isEstimate: true,
         lift: event.lift,
         liftId: canonical?.id || `custom:${event.lift}`,
+        setupId: event.setupId || null,
+        setupLabel: event.setupLabel || '',
         e1rm: event.e1rm,
         previousBest,
         deltaKg,
@@ -415,6 +421,8 @@ export function buildProgressOverview(state, options) {
       isEstimate: true,
       lift: row.lift,
       liftId: resolveExercise(row.lift)?.id || `custom:${row.lift}`,
+      setupId: row.setupId || null,
+      setupLabel: row.setupLabel || '',
       e1rm: row.bestE1rm,
       previousBest: null,
       deltaKg: null,

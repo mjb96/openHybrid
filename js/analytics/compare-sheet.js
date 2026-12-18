@@ -112,8 +112,8 @@ function strengthHTML(model, unit) {
   }
   const rowsHTML = rows.map((row) => `<article class="pc-lift">
     <div class="pc-lift__head">
-      <strong>${escapeHtml(row.name)}</strong>
-      <span class="pc-lift__change">${row.deltaPct > 0 ? '↑' : row.deltaPct < 0 ? '↓' : '→'} ${escapeHtml(pctText(row.deltaPct))} · ${escapeHtml(row.direction)}</span>
+      <strong>${escapeHtml(row.displayName || row.name)}</strong>
+      <span class="pc-lift__change">${escapeHtml(pctText(row.deltaPct))} · ${escapeHtml(row.direction)}</span>
     </div>
     <p class="pc-lift__values"><span>A</span> ${escapeHtml(weightEstimateText(row.a.median, unit))} <small>median · ${row.a.dates} sessions</small> <b aria-hidden="true">→</b> <span>B</span> ${escapeHtml(weightEstimateText(row.b.median, unit))} <small>median · ${row.b.dates} sessions</small></p>
     <details class="pc-lift__details">
@@ -161,8 +161,9 @@ function prsHTML(model, unit) {
       <p class="pc-prs__kicker">Period ${letter} · ${period.prCount} estimated PR${period.prCount === 1 ? '' : 's'}</p>
       ${prs.length ? prs.map((event) => {
         const entity = resolveExercise(event.lift)?.id || event.lift;
+        const eventLift = event.setupLabel ? `${event.lift} · ${event.setupLabel}` : event.lift;
         return `<button type="button" class="pc-pr" data-action="open-analytics" data-context="exercise" data-entity="${escapeHtml(entity)}" data-entity-name="${escapeHtml(event.lift)}" data-pc-close-nav>
-          <span class="pc-pr__lift">${escapeHtml(event.lift)}</span>
+          <span class="pc-pr__lift">${escapeHtml(eventLift)}</span>
           <span class="pc-pr__meta">${escapeHtml(formatDayMonthShort(event.date))} · ${escapeHtml(weightEstimateText(event.e1rm, unit))}</span>
         </button>`;
       }).join('') : '<p class="pc-empty">No estimated e1RM PRs dated in this period.</p>'}
@@ -193,11 +194,12 @@ export function compareResultsHTML(model, unit = 'kg') {
     metricRow('Active days / week', String(a.perWeek.activeDays), String(b.perWeek.activeDays)),
     metricRow('Lifted', a.totals.volumeKg > 0 ? formatVolume(a.totals.volumeKg, unit) : '—', b.totals.volumeKg > 0 ? formatVolume(b.totals.volumeKg, unit) : '—', 'working sets only'),
     metricRow('Run distance', `${a.totals.runKm.toFixed(1)} km`, `${b.totals.runKm.toFixed(1)} km`),
-    metricRow('Programme adherence', adherence(a), adherence(b), 'activation periods only'),
+    metricRow('Programme adherence', adherence(a), adherence(b), 'activation periods only · current schedule projected'),
   ].join('');
   return `<div class="pc-results__inner">
     <div class="pc-periods">${periodSummary(a, 'A')}${periodSummary(b, 'B')}</div>
     <p class="pc-note">${escapeHtml(model.normalization.note)}</p>
+    ${model.mixedSetupExcluded > 0 ? `<p class="pc-note">${escapeHtml(`${model.mixedSetupExcluded} lift entr${model.mixedSetupExcluded === 1 ? 'y' : 'ies'} with mixed or malformed equipment setup stamps ${model.mixedSetupExcluded === 1 ? 'was' : 'were'} excluded from comparable strength.`)}</p>` : ''}
     <section class="pc-section" aria-labelledby="pcMetricsTitle">
       <div class="pc-section__head"><h3 id="pcMetricsTitle">Training load</h3><span>Totals and per-week rates</span></div>
       <div class="pc-table__wrap">

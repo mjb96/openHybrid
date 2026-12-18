@@ -42,10 +42,12 @@ History/Units/method/Share/Customize actions and adds a five-chip range bar
 row gains a quiet **Compare periods** action. The Momentum hero is a rounded
 warm-paper/charcoal card with a teal data glow, full-width metric chips
 (Volume/Sets/Sessions), oversized tabular figure, honest comparison pill or
-unavailable sentence, an interactive chart with tooltip/expand/data table, and
-a four-cell summary strip inside the hero that omits the active headline metric
-(Volume detail remains a 44px link/action). All bands below now use matching
-elevated cards with divider-separated content, so the hub reads as one system.
+unavailable sentence (signed percentage without a redundant direction arrow),
+an unobstructed interactive chart with a compact inspection readout below the
+plot/expand/data table, and a four-cell summary strip inside the hero that
+omits the active headline metric (Volume detail remains a 44px link/action). All
+bands below now use matching elevated cards with divider-separated content, so
+the hub reads as one system.
 
 ## 7D range, custom dates and pinned exercises
 
@@ -61,7 +63,12 @@ weekday labels (`Tue–Mon` in the pinned-clock capture). Custom dates validate
 inclusive local start/end order and future limits inline, persist additively
 and compare against the preceding equal window. Pinned exercises read the
 existing favourites setting and canonical exercise detail model, so no new
-store is introduced.
+store is introduced. When equipment setup profiles are configured, pinned
+cards and session actions carry the active setup label; the 7D chart remains
+fully readable before interaction because the selected-day value, comparison
+and history action live in a compact readout below the plot (no floating
+overlay covers the line, and keyboard-only guidance is hidden on touch-only
+interfaces).
 
 ## Before → after: Record book
 
@@ -73,12 +80,15 @@ store is introduced.
 | Progress Record book section, 390px Studio dark | — | ![After hub records dark](after/hub-records-390-dark.png) |
 
 **What changed visually:** the hub Record book gives one featured latest
-estimated-1RM achievement (trophy, lift, value, `+kg/+%` gain pill, previous
-best and date, Open lift) followed by supporting rows with distinct kind labels
-and improvement pills. The Records sheet adds three summary stats (Estimated
-PRs, Lifts tracked, Latest record), the featured latest achievement, a collapsed
-“How records are estimated” method, estimated-1RM labels, converted display
-units and wrapped lift names while preserving search/table/feed hooks.
+estimated-1RM achievement (trophy, lift plus setup label when configured,
+value, `+kg/+%` gain pill, previous best and date, Open lift) followed by
+supporting rows with distinct kind labels and improvement pills. The Records
+sheet adds three summary stats (Estimated PRs, Lifts tracked, Latest record),
+the featured latest achievement, a collapsed “How records are estimated” method
+(setup/convention separation explained), estimated-1RM labels, converted
+display units, wrapped lift names, one table row per lift + setup bucket and a
+setup-labelled PR feed sourced from the complete event index while preserving
+search/table/feed hooks.
 
 ## Before → after: Exercise analytics
 
@@ -89,14 +99,33 @@ units and wrapped lift names while preserving search/table/feed hooks.
 | Exercise analytics, 390px Studio dark | ![Before exercise dark](before/exercise-analytics-390-dark.png) | ![After exercise dark](after/exercise-analytics-390-dark.png) |
 | Exercise chart, 390px Studio dark | — | ![After chart dark](after/exercise-chart-390-dark.png) |
 
-**What changed visually:** exercise analytics is now chart-led: Pin to Progress
-and Share chart actions, five range chips (`7D 30D 3M 1Y All`), a hero
-latest-session card with estimated-PR badge, e1RM change and relative-strength
-estimate, the four-cell summary strip, an interactive metric-switch chart with
-previous-best line/PR markers/tooltip/fullscreen/data table and Open latest
-session jump, a coaching **Performance read** (best, weekly trend, previous
-period, consistency, estimated PR context), then **Direct set records** and
-dated session evidence.
+**What changed visually (final quality pass):** exercise analytics is
+chart-led: Pin to Progress and Share chart actions, range chips
+(`7D 30D 3M 1Y All`), a hero latest-session card with estimated-PR badge, e1RM
+change (no duplicate arrow), relative-strength estimate and setup-context line
+when profiles exist; a responsive 2×2 summary strip keeps values such as
+`102.5kg × 5` on one line at 390px dark, 320px and enlarged text; an
+interactive metric-switch chart with previous-best line/PR markers/fullscreen/
+data table and a compact static inspection readout below the plot (previous
+session delta and an **Open this session** action, replacing the large floating
+tooltip and redundant bottom latest-session jump). The coaching **Performance
+read** (best, weekly trend, previous period, consistency, estimated PR context)
+is followed by **Direct set records** and dated session evidence. Share chart
+paints the model's already-display-unit volume once (7,850 kg on screen and in
+the exported image) and labels the range + active setup.
+
+## Exported share cards (actual PNG bytes)
+
+| Progress summary card, 390px Studio dark | Exercise progress card, 390px Studio dark |
+| --- | --- |
+| ![Exported progress card](after/export-progress-card-390-dark.png) | ![Exported exercise card](after/export-exercise-card-390-dark.png) |
+
+Both PNGs were exported through the app's real Share controls (download path,
+1080×1350) from the same synthetic athlete and opened for visual inspection.
+They agree with the on-screen models on every value and unit; the Progress card
+includes the Main exercises row with setup context when present, and the
+exercise card shows the hero `102.5kg × 5`, performance trend, `7,850 kg` total
+volume (no double conversion), sessions, best set and estimated PR count.
 
 ## Training map (original anatomy)
 
@@ -106,14 +135,17 @@ dated session evidence.
 | **320px Light** | **390px Light 200% text** | **412px Studio dark** |
 | ![Map 320 light](after/hub-map-320-light.png) | ![Map 390 light 200](after/hub-map-390-light-200.png) | ![Map 412 dark](after/hub-map-412-dark.png) |
 
-The anatomical figures are original inline SVG front/back artwork (200×420
-coordinate space, 19 canonical muscle keys across front and back, mirrored
-left-side paths, pointer-addressable regions with hover titles and selected
-state, and decorative mode elsewhere). The map SVG is labelled as an image;
-the 44px native 19-option muscle select and filter chips are the accessible
-keyboard/screen-reader equivalent. The overview map is large and interactive: All /
-Direct / Assisting filter, 19-option muscle select, heat legend, selected-muscle
-detail with direct vs assisting split, previous-period sentence, 8-week trend,
+The anatomical figures are refined original inline SVG front/back artwork
+(200×420 coordinate space, natural silhouette/proportions with
+shoulder/torso/limb transitions and muscle contours, 19 canonical muscle keys
+across front and back, mirrored left-side paths, pointer-addressable regions
+with hover titles and selected state, readable inactive muscles on the dark
+surface, accent-stroke/soft-glow selected highlighting, and decorative mode
+elsewhere). The map SVG is labelled as an image; the 44px native 19-option
+muscle select and filter chips are the accessible keyboard/screen-reader
+equivalent. The overview map is large and interactive: All / Direct /
+Assisting filter, 19-option muscle select, heat legend, selected-muscle detail
+with direct vs assisting split, previous-period sentence, 8-week trend,
 contributing exercises and exact contributing workouts with links. Ranked
 top-five muscle bars remain below the detail, and the existing `musclesBody`
 hide preference suppresses the figure while keeping ranked muscles. The earlier
@@ -132,9 +164,15 @@ The managed sheet compares Period A/B from a native select (`Selected range`,
 `Previous period`, presets, programme activation entries, `Custom dates…`).
 Results include period summary cards, a normalisation sentence (equal window or
 per-week rates), a fixed-layout Training load table with both A and B visible at
-mobile widths, Comparable strength only for exercises with ≥2 dated sessions in
-both periods, Muscle distribution shares, Personal records and a collapsed
-calculation-method list. Custom dates are validated inline with a visible alert.
+mobile widths, Comparable strength only for the same canonical exercise +
+exact equipment setup bucket + calculation convention with ≥2 dated sessions in
+both periods (mixed/malformed setup lift entries excluded and noted, archived
+and unrecognised setup labels retained, legacy unstamped sets never merged with
+stamped setups), signed percentage/direction without a duplicate arrow, Muscle
+distribution shares, Personal records from the complete event index, programme
+adherence labelled as the current schedule projected over activation dates, and
+a collapsed calculation-method list. Custom dates are validated inline with a
+visible alert.
 
 ## Year heatmap and Progress detail cohesion
 
@@ -175,13 +213,13 @@ records sheet, exercise detail, year view, photo split, browser errors) are in
 
 | Mode | Document overflow | Hub buttons <44px | Hero height | Map card height | Record cards | Compare table fits | Custom panel overflow | Errors |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 390 Light | 0 px | 0 | 551 px | 1129 px | 5 | yes | 0 px | 0 |
-| 390 Studio dark | 0 px | 0 | 551 px | 1129 px | 5 | yes | 0 px | 0 |
-| 320 Light | 0 px | 0 | 544 px | 1131 px | 5 | yes | 0 px | 0 |
-| 412 Light | 0 px | 0 | 566 px | 1129 px | 5 | yes | 0 px | 0 |
-| 412 Studio dark | 0 px | 0 | 566 px | 1129 px | 5 | yes | 0 px | 0 |
-| 390 Light 200% | 0 px | 0 | 875 px | 1618 px | 5 | yes | 0 px | 0 |
-| 320 dark 200% | 0 px | 0 | 1053 px | 1627 px | 5 | yes | 0 px | 0 |
+| 390 Light | 0 px | 0 | 621 px | 1129 px | 5 | yes | 0 px | 0 |
+| 390 Studio dark | 0 px | 0 | 621 px | 1129 px | 5 | yes | 0 px | 0 |
+| 320 Light | 0 px | 0 | 633 px | 1131 px | 5 | yes | 0 px | 0 |
+| 412 Light | 0 px | 0 | 636 px | 1129 px | 5 | yes | 0 px | 0 |
+| 412 Studio dark | 0 px | 0 | 636 px | 1129 px | 5 | yes | 0 px | 0 |
+| 390 Light 200% | 0 px | 0 | 982 px | 1618 px | 5 | yes | 0 px | 0 |
+| 320 dark 200% | 0 px | 0 | 1215 px | 1627 px | 5 | yes | 0 px | 0 |
 
 Additional measured facts across the seven modes: five range chips with 30D
 selected by default; four summary cells inside the hero; seven 7D chart rows
@@ -189,10 +227,13 @@ with weekday labels `Tue Wed Thu Fri Sat Sun Mon` and eyebrow
 `Last 7 days · Momentum`; 19 unique addressable anatomy keys; 12 compare metric
 rows with `tableFits: true` and two periods; records sheet with 3 hero stats,
 featured achievement, collapsed method, 8 visible table rows and 18 feed rows;
-exercise detail with 5 range chips, interactive chart points, Pin and Share
-controls; year view with 53 strip weeks, 4 quarter tabs and 3 visible of 12
-months; photo split capture at 390 Light, 390 dark and 320 dark 200% reports two
-images, two modes, Split view active at `72%`, 44px range and zero overflow.
+exercise detail with 5 range chips, interactive chart points, compact readout
+session action, no redundant latest-session jump, unclipped summary strip, Pin
+and Share controls and zero overflow; year view with 53 strip weeks, 4 quarter
+tabs and 3 visible of 12 months; photo split capture at 390 Light, 390 dark and
+320 dark 200% reports two images, two modes, Split view active at `72%`, 44px
+range and zero overflow. The two exported share-card PNGs at 390 dark were
+opened and matched the on-screen models/units.
 
 ## How to reproduce
 

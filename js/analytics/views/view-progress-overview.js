@@ -74,12 +74,17 @@ function chartTitle(metric) {
   return 'Strength sessions by period';
 }
 
+function liftWithSetup(lift, setupLabel = '') {
+  const name = String(lift || '');
+  return setupLabel ? `${name} · ${setupLabel}` : name;
+}
+
 function prText(point, unit) {
   const events = Array.isArray(point.prEvents) ? point.prEvents : [];
   if (!events.length) return '';
   const first = events[0];
   const more = events.length > 1 ? ` +${events.length - 1} more` : '';
-  return `PR · ${first.lift} · ${displayWeightString(first.e1rm, unit)} ${unit}${more}`;
+  return `PR · ${liftWithSetup(first.lift, first.setupLabel)} · ${displayWeightString(first.e1rm, unit)} ${unit}${more}`;
 }
 
 /**
@@ -155,7 +160,8 @@ function storyChart(story, options) {
     dataColumns: ['Period', label],
     dataRows: tableRows,
     initialIndex: points.length - 1,
-    hint: 'Tap or drag across the chart to inspect a period · ← → arrow keys move the selection.',
+    hint: 'Tap or drag across the chart to inspect a period.',
+    keyboardHint: '← → arrow keys move the selection.',
   });
   return `<div class="pg2-chart__meta"><span>${esc(title)}</span><span>${hasPreviousOverlay
     ? 'Dashed line · previous period'
@@ -184,7 +190,7 @@ function comparisonPresentation(comparison, story, metric) {
   if (comparison.isComparable && comparison.percentageChange != null) {
     const pct = comparison.percentageChange;
     return {
-      text: `${pct > 0 ? '↑' : pct < 0 ? '↓' : '→'} ${pct > 0 ? '+' : ''}${pct}% vs previous period`,
+      text: `${pct > 0 ? '+' : ''}${pct}% vs previous period`,
       tone: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat',
     };
   }
@@ -255,7 +261,8 @@ function recordsHTML(story, unit) {
   const featureValue = recordValueText(featured, unit);
   const featureMeta = recordMeta(featured, unit);
   const gain = improvementText(featured, unit);
-  const featureAria = `${featured.lift}: ${kindLabel}, ${featureValue} estimated 1RM${featureMeta.previous ? `, ${featureMeta.previous}` : ''}${featureMeta.dateText ? `, ${featureMeta.dateText}` : ''}. Open exercise analytics.`;
+  const featureLift = liftWithSetup(featured.lift, featured.setupLabel);
+  const featureAria = `${featureLift}: ${kindLabel}, ${featureValue} estimated 1RM${featureMeta.previous ? `, ${featureMeta.previous}` : ''}${featureMeta.dateText ? `, ${featureMeta.dateText}` : ''}. Open exercise analytics.`;
   const feature = `<button type="button" class="pg2-record pg2-record--featured" data-action="open-analytics" data-context="exercise"
       data-entity="${esc(featured.liftId)}" data-entity-name="${esc(featured.lift)}"
       data-band-origin="overview"${featured.date ? ` data-date="${esc(featured.date)}"` : ''}
@@ -263,7 +270,7 @@ function recordsHTML(story, unit) {
       <span class="pg2-record__badge" aria-hidden="true">${trophyIcon()}</span>
       <span class="pg2-record__body">
         <span class="pg2-record__kind">${esc(kindLabel)}</span>
-        <span class="pg2-record__lift">${esc(featured.lift)}</span>
+        <span class="pg2-record__lift">${esc(featureLift)}</span>
         <strong class="pg2-record__value num">${esc(featureValue)}</strong>
         <span class="pg2-record__meta">
           ${gain ? `<span class="pg2-record__gain">${esc(gain)}</span>` : ''}
@@ -280,14 +287,15 @@ function recordsHTML(story, unit) {
       const value = recordValueText(card, unit);
       const meta = recordMeta(card, unit);
       const cardGain = improvementText(card, unit);
-      const aria = `${card.lift}: ${card.kind === 'pr' ? 'estimated 1RM PR' : 'all-time best'}, ${value} estimated 1RM${cardGain ? `, ${cardGain}` : ''}${meta.dateText ? `, ${meta.dateText}` : ''}. Open exercise analytics.`;
+      const cardLift = liftWithSetup(card.lift, card.setupLabel);
+      const aria = `${cardLift}: ${card.kind === 'pr' ? 'estimated 1RM PR' : 'all-time best'}, ${value} estimated 1RM${cardGain ? `, ${cardGain}` : ''}${meta.dateText ? `, ${meta.dateText}` : ''}. Open exercise analytics.`;
       return `<button type="button" class="pg2-record pg2-record--row" data-action="open-analytics" data-context="exercise"
           data-entity="${esc(card.liftId)}" data-entity-name="${esc(card.lift)}"
           data-band-origin="overview"${card.date ? ` data-date="${esc(card.date)}"` : ''}
           aria-label="${esc(aria)}">
           <span class="pg2-record__row-icon" aria-hidden="true">${medalIcon()}</span>
           <span class="pg2-record__row-copy">
-            <span class="pg2-record__row-lift">${esc(card.lift)}</span>
+            <span class="pg2-record__row-lift">${esc(cardLift)}</span>
             <span class="pg2-record__meta">${esc([meta.dateText, meta.previous].filter(Boolean).join(' · '))}</span>
           </span>
           <span class="pg2-record__row-side">
@@ -337,17 +345,19 @@ function pinnedHTML(story, unit) {
   const cards = pinned.map((item) => {
     const changeTone = item.changeDirection === 'up' ? 'is-up' : item.changeDirection === 'down' ? 'is-down' : '';
     const change = item.changeText
-      ? `<span class="pg2-pin__change ${changeTone}">${item.changeDirection === 'up' ? '↑' : item.changeDirection === 'down' ? '↓' : '→'} ${esc(item.changeText)}</span>`
+      ? `<span class="pg2-pin__change ${changeTone}">${esc(item.changeText)}</span>`
       : '';
+    const setupPrefix = item.setupLabel ? `${esc(item.setupLabel)} · ` : '';
     const meta = item.hasData
-      ? `${esc(item.latestDate)}${change ? ` · ${change}` : ''}`
+      ? `${setupPrefix}${esc(item.latestDate)}${change ? ` · ${change}` : ''}`
       : item.lastOutside
-        ? `No sessions in range · last ${esc(item.lastOutside.dateLabel)}`
+        ? `${setupPrefix}No sessions in range · last ${esc(item.lastOutside.dateLabel)}`
         : 'No sessions yet';
-    const aria = `${item.name}${item.hasData ? `: latest ${item.latestText}, ${item.latestDate}` : ', no sessions in this range'}. Open exercise analytics.`;
+    const pinLabel = liftWithSetup(item.name, item.setupLabel);
+    const aria = `${pinLabel}${item.hasData ? `: latest ${item.latestText}, ${item.latestDate}` : ', no sessions in this range'}. Open exercise analytics.`;
     return `<button type="button" class="pg2-pin" data-action="open-analytics" data-context="exercise" data-entity="${esc(item.id)}" data-entity-name="${esc(item.name)}" data-band-origin="overview"
         ${item.latestDateISO ? `data-date="${esc(item.latestDateISO)}"` : ''} aria-label="${esc(aria)}">
-        <span class="pg2-pin__head"><span class="pg2-pin__name">${esc(item.name)}</span><span class="pg2-pin__star" aria-hidden="true">★</span></span>
+        <span class="pg2-pin__head"><span class="pg2-pin__name">${esc(pinLabel)}</span><span class="pg2-pin__star" aria-hidden="true">★</span></span>
         <span class="pg2-pin__value">${item.hasData ? esc(item.latestText) : '—'}</span>
         <span class="pg2-pin__meta">${meta}</span>
         <span class="pg2-pin__spark" aria-hidden="true">

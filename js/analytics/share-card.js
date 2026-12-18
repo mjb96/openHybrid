@@ -68,7 +68,12 @@ export function progressShareRows(dashboard, state) {
     } else if (band.id === 'muscles') {
       rows.push({ bandId: 'muscles', value: `${model.totalSets} ${plural(model.totalSets, 'set')}`, note: `${model.muscles?.length || 0} ${plural(model.muscles?.length || 0, 'muscle')}` });
     } else if (band.id === 'exercises') {
-      rows.push({ bandId: 'exercises', value: `${model.rows?.length || 0} exercises`, note: model.rows?.[0]?.lift || '' });
+      const first = model.rows?.[0];
+      rows.push({
+        bandId: 'exercises',
+        value: `${model.rows?.length || 0} exercises`,
+        note: first ? `${first.lift}${first.setupLabel ? ` · ${first.setupLabel}` : ''}` : '',
+      });
     } else if (band.id === 'endurance') {
       rows.push({
         bandId: 'endurance',
@@ -166,7 +171,7 @@ export function drawProgressCard(rows, options = {}) {
  * athlete's display unit from `buildExerciseDetailModel`; this function only
  * paints the model it is handed.
  * @param {any} model
- * @param {{ name?: string, rangeLabel?: string }} [options]
+ * @param {{ name?: string, rangeLabel?: string, setupLabel?: string }} [options]
  * @returns {HTMLCanvasElement}
  */
 export function drawExerciseProgressCard(model, options = {}) {
@@ -196,10 +201,14 @@ export function drawExerciseProgressCard(model, options = {}) {
   const title = String(name).length > 30 ? `${String(name).slice(0, 29)}…` : String(name);
   ctx.fillText(title, 64, 192);
 
-  if (options.rangeLabel) {
+  const subtitle = [
+    options.rangeLabel,
+    options.setupLabel ? `Setup · ${options.setupLabel}` : '',
+  ].filter(Boolean).join(' · ');
+  if (subtitle) {
     ctx.fillStyle = muted;
     ctx.font = `600 28px ${FONT_STACK}`;
-    ctx.fillText(options.rangeLabel, 64, 240);
+    ctx.fillText(subtitle, 64, 240);
   }
 
   if (model?.latest) {
@@ -275,10 +284,13 @@ export function drawExerciseProgressCard(model, options = {}) {
     ctx.fillText('No sessions in this range.', 96, 720);
   }
 
+  const exerciseVolume = Number(model?.totals?.volume) > 0
+    ? `${Math.round(Number(model.totals.volume)).toLocaleString('en-AU')} ${model?.unit === 'lbs' ? 'lbs' : 'kg'}`
+    : '—';
   const stats = [
     ['SESSIONS', String(model?.totals?.sessions ?? 0)],
     ['BEST SET', String(model?.bestText || '—')],
-    ['TOTAL VOLUME', model?.totals?.volume > 0 ? formatVolume(model.totals.volume, model.unit || 'kg') : '—'],
+    ['TOTAL VOLUME', exerciseVolume],
     ['EST. PRs', String(model?.prCount ?? 0)],
   ];
   stats.forEach(([label, value], index) => {
@@ -303,7 +315,7 @@ export function drawExerciseProgressCard(model, options = {}) {
 /**
  * Share one exercise's performance chart as a privacy-conscious PNG.
  * @param {any} model
- * @param {{ name?: string, rangeLabel?: string, toast?: (message: string) => void }} [options]
+ * @param {{ name?: string, rangeLabel?: string, setupLabel?: string, toast?: (message: string) => void }} [options]
  */
 export function shareExerciseProgress(model, options = {}) {
   const canvas = drawExerciseProgressCard(model, options);

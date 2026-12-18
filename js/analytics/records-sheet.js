@@ -35,6 +35,11 @@ function estimateText(canonicalKg, unit) {
   return value > 0 ? `${displayWeightString(value, unit)} ${unit}` : `— ${unit}`;
 }
 
+function liftDisplay(lift, setupLabel = '') {
+  const name = String(lift || '');
+  return setupLabel ? `${name} · ${setupLabel}` : name;
+}
+
 function gainText(previousBest, e1rm, unit) {
   const previous = Number(previousBest) || 0;
   const current = Number(e1rm) || 0;
@@ -51,13 +56,13 @@ function featuredHTML(feed, unit) {
   const gain = gainText(event.previousBest, event.e1rm, unit);
   return `<button type="button" class="records-featured" data-action="open-analytics" data-context="exercise"
       data-entity="${escapeHtml(id)}" data-entity-name="${escapeHtml(event.lift)}" data-record-row
-      aria-label="${escapeHtml(`Latest achievement: ${event.lift}, ${estimateText(event.e1rm, unit)} estimated 1RM${gain ? `, ${gain}` : ''}, ${formatDayMonthShort(event.date)}. Open exercise analytics.`)}">
+      aria-label="${escapeHtml(`Latest achievement: ${liftDisplay(event.lift, event.setupLabel)}, ${estimateText(event.e1rm, unit)} estimated 1RM${gain ? `, ${gain}` : ''}, ${formatDayMonthShort(event.date)}. Open exercise analytics.`)}">
       <span class="records-featured__icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="22" height="22" focusable="false"><path d="M7 4h10v3a5 5 0 0 1-10 0V4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 6H4.5v1.5A3.5 3.5 0 0 0 8 11M17 6h2.5v1.5A3.5 3.5 0 0 1 16 11M12 12v4M8.5 20h7M10 16h4l1 4H9l1-4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </span>
       <span class="records-featured__body">
         <span class="records-featured__kicker">Latest achievement · estimated 1RM</span>
-        <span class="records-featured__lift">${escapeHtml(event.lift)}</span>
+        <span class="records-featured__lift">${escapeHtml(liftDisplay(event.lift, event.setupLabel))}</span>
         <strong class="records-featured__value num">${escapeHtml(estimateText(event.e1rm, unit))}</strong>
         <span class="records-featured__meta">${escapeHtml(formatDayMonthShort(event.date))}${gain ? ` · ${escapeHtml(gain)}` : event.previousBest > 0 ? ` · from ${escapeHtml(estimateText(event.previousBest, unit))}` : ' · baseline'}</span>
       </span>
@@ -80,7 +85,7 @@ export function recordsHTML(model, unit, query = '') {
         ${rows.map((row) => {
           const id = resolveExercise(row.lift)?.id || row.lift;
           return `<button type="button" class="records-table__row" role="row" data-action="open-analytics" data-context="exercise" data-entity="${escapeHtml(id)}" data-entity-name="${escapeHtml(row.lift)}" data-record-row>
-            <span role="cell" class="records-table__name">${escapeHtml(row.lift)}</span>
+            <span role="cell" class="records-table__name">${escapeHtml(liftDisplay(row.lift, row.setupLabel))}</span>
             <span role="cell" class="records-table__best">${escapeHtml(estimateText(row.bestE1rm, unit))}</span>
             <span role="cell">${row.bestDate ? escapeHtml(formatDayMonthShort(row.bestDate)) : '—'}</span>
             <span role="cell" class="records-table__prs">${row.prCount > 0 ? `<span class="records-table__pr" aria-label="${row.prCount} estimated PR${row.prCount === 1 ? '' : 's'}">★ ${row.prCount}</span>` : '—'}</span>
@@ -97,7 +102,7 @@ export function recordsHTML(model, unit, query = '') {
         <button type="button" class="records-feed__hit" data-action="open-analytics" data-context="exercise"
           data-entity="${escapeHtml(id)}" data-entity-name="${escapeHtml(event.lift)}" data-record-row>
           <span class="records-feed__date">${escapeHtml(formatDayMonthShort(event.date))}</span>
-          <span class="records-feed__lift">${escapeHtml(event.lift)}</span>
+          <span class="records-feed__lift">${escapeHtml(liftDisplay(event.lift, event.setupLabel))}</span>
           <span class="records-feed__value">${escapeHtml(estimateText(event.e1rm, unit))}</span>
           <span class="records-feed__prev">${event.previousBest > 0 ? `from ${escapeHtml(estimateText(event.previousBest, unit))}` : 'baseline'}${gain ? ` · ${escapeHtml(gain)}` : ''}</span>
         </button>
@@ -116,7 +121,7 @@ export function recordsHTML(model, unit, query = '') {
     ${featured}
     <details class="records-method">
       <summary>How records are estimated</summary>
-      <p>Estimated 1RM is projected from your best working sets — it is not a tested single. First-ever lifts are baselines and ties never set a PR. Direct achievement records (heaviest working set at each rep target) live in each exercise’s analytics.</p>
+      <p>Estimated 1RM is projected from your best working sets — it is not a tested single. First-ever lifts are baselines and ties never set a PR. Comparisons stay within the same equipment setup and calculation convention: legacy unstamped sets stay separate from setup-stamped sets, and mixed-setup sessions are not counted as records. Direct achievement records (heaviest working set at each rep target) live in each exercise’s analytics.</p>
     </details>
     <p class="records__section-label">All-time bests · estimated 1RM</p>
     ${table}

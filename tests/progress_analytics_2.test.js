@@ -246,14 +246,34 @@ test('interactive chart supports keyboard selection, data alternatives and expan
     assert.match(html, /Show chart data/);
     assert.match(html, /data-ichart-expand/);
     assert.match(html, /Open day/);
+    // The inspection readout is a sibling below the plot, never an absolute
+    // overlay that can cover the chart; pointer and keyboard hints are separate.
+    assert.equal(html.includes('style="left:'), false, 'no inline overlay positioning remains');
+    assert.match(html, /<span class="ichart__hint-pointer">/);
+    assert.match(html, /<span class="ichart__hint-keys">/);
     initInteractiveCharts(host);
     const plot = host.querySelector('.ichart__plot');
     assert.equal(plot.dataset.selectedIndex, '2');
+    assert.equal(plot.querySelector('.ichart__tip'), null, 'readout is outside the plot');
     const event = new dom.window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true });
     plot.dispatchEvent(event);
     assert.equal(plot.dataset.selectedIndex, '1');
     assert.match(host.querySelector('.ichart__live').textContent, /Tue 24 Nov.*5 sets.*PR/);
-    assert.match(host.querySelector('.ichart__tip').textContent, /5 sets/);
+    const readout = host.querySelector('.ichart__tip');
+    const readoutText = () => readout.textContent.replace(/\s+/g, ' ');
+    assert.match(readoutText(), /5 sets/);
+    assert.ok(plot.compareDocumentPosition(readout) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, 'readout follows the plot in reading order');
+    assert.match(readoutText(), /Open day/);
+    // Pointer scrubbing also updates the readout and keeps the action button
+    // outside the draggable plot.
+    const svg = plot.querySelector('svg');
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 360, height: 210, right: 360, bottom: 210 });
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, width: 360, height: 210, right: 360, bottom: 210 });
+    const pointer = new dom.window.Event('pointerdown', { bubbles: true });
+    Object.assign(pointer, { pointerType: 'mouse', button: 0, pointerId: 1, clientX: 5 });
+    plot.dispatchEvent(pointer);
+    assert.equal(plot.dataset.selectedIndex, '0');
+    assert.match(readoutText(), /Mon 23 Nov.*2 sets/);
     const wrapper = host.querySelector('.ichart');
     host.querySelector('[data-ichart-expand]').click();
     assert.equal(wrapper.classList.contains('is-expanded'), true);

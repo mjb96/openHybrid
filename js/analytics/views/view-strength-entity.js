@@ -11,7 +11,6 @@ import { buildWeeklyStrengthVolumeDetail } from '../strength-volume-detail.js';
 import { comparePeriodValues } from '../period-comparison.js';
 import { VOLUME_LANDMARKS, zoneLabel, classifyVolume } from '../calculations/volume-landmarks.js';
 import { esc } from './screen-kit.js';
-import { formatVolume } from '../utils.js';
 import { buildVolumeGuideModel, musclePriorityLabel, muscleVolumeCorridor } from '../volume-guide.js';
 import { resolveProgramForState, showToast } from '../../state.js';
 import { formatDayMonthShort, formatWeekRange } from '../../dates.js';
@@ -90,7 +89,12 @@ const fmtDate = (iso) => {
   if (Number.isNaN(parsed.getTime())) return 'Date unavailable';
   return parsed.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 };
-const fmtVolume = (value, unit) => formatVolume(value, unit);
+function fmtVolume(value, unit) {
+  const number = Number(value) || 0;
+  const label = unit === 'lbs' ? 'lbs' : 'kg';
+  if (!(number > 0)) return `0 ${unit === 'lbs' ? 'lb' : label}`;
+  return `${Math.round(number).toLocaleString('en-AU')} ${label}`;
+}
 
 function chartValueLabel(model, value) {
   if (model.chart.kind === 'time') return formatDuration(value);
@@ -200,7 +204,8 @@ function exerciseChartHTML(model, metricBar) {
     dataColumns: ['Session', title],
     dataRows: points.map((point) => [point.dateLabel || point.date, chartValueLabel(model, point.value)]),
     initialIndex: points.length - 1,
-    hint: 'Tap or drag across a session to inspect its value · ← → keys move the selection. Selected sessions open directly.',
+    hint: 'Tap or drag across a session to inspect a value.',
+    keyboardHint: '← → keys move the selection. Enter or Space opens the selected session.',
   });
   return `<section class="an-volume-panel an-ex-chart-panel">
     <div class="an-volume-panel__head">
@@ -211,7 +216,6 @@ function exerciseChartHTML(model, metricBar) {
       ? ` · dashed line · previous period best ${esc(chartValueLabel(model, model.previousBest))}` : ''}</p>
     ${metricBar}
     ${chart}
-    ${last.activityId ? `<button type="button" class="an-ex-chart__jump" data-action="open-activity-detail" data-activity-id="${esc(last.activityId)}">Open latest session <span aria-hidden="true">→</span></button>` : ''}
   </section>`;
 }
 
@@ -345,7 +349,8 @@ export function renderExerciseDetail(state, entity = {}) {
     </div>
   </header>`;
   const rangeNav = `<nav class="an-segment an-segment--five ex-range" aria-label="Exercise history range">${EXERCISE_RANGES.map(rangeButton).join('')}</nav>
-    ${_exerciseCustomRange ? `<p class="ex-custom-range">Custom · ${esc(customLabel)}</p>` : ''}`;
+    ${_exerciseCustomRange ? `<p class="ex-custom-range">Custom · ${esc(customLabel)}</p>` : ''}
+    ${model.setupContext?.configured ? `<p class="ex-setup-context"><b>Setup · ${esc(model.setupContext.label || 'No setup')}</b><span>Only matching setup sessions are compared; mixed-setup sessions are excluded.</span></p>` : ''}`;
 
   const body = !model.hasData ? `
     <div class="an-empty-state ex-empty">
@@ -359,9 +364,9 @@ export function renderExerciseDetail(state, entity = {}) {
         ${model.latest.isPr ? '<span class="an-ex-hero__pr">Estimated PR</span>' : ''}
       </div>
       <strong class="an-ex-hero__v">${esc(model.latest.top.text)}</strong>
-      <span class="an-ex-hero__sub">${model.change ? `<b class="${comparisonTone}">${model.change.direction === 'up' ? '↑' : model.change.direction === 'down' ? '↓' : '='} ${esc(model.change.text)}</b>` : 'First session in this range'} · ${model.latest.sets} working set${model.latest.sets === 1 ? '' : 's'}</span>
+      <span class="an-ex-hero__sub">${model.change ? `<b class="${comparisonTone}">${esc(model.change.text)}</b>` : 'First session in this range'} · ${model.latest.sets} working set${model.latest.sets === 1 ? '' : 's'}</span>
       ${model.comparison ? `<p class="ex-hero-compare"><span>${model.comparison.percentageChange != null
-        ? `${model.comparison.percentageChange > 0 ? '↑' : model.comparison.percentageChange < 0 ? '↓' : '→'} ${model.comparison.percentageChange > 0 ? '+' : ''}${model.comparison.percentageChange}% vs previous period`
+        ? `${model.comparison.percentageChange > 0 ? '+' : ''}${model.comparison.percentageChange}% vs previous period`
         : esc(model.comparison.message || 'No previous-period comparison')}</span><small>best ${esc(chartValueLabel(model, model.rangeBestValue ?? model.best?.e1rm ?? 0))} in this range</small></p>` : ''}
       ${model.relative ? `<p class="an-ex-relative">Relative strength <b>${model.relative.ratio.toFixed(2)}× bodyweight</b> <small>(est. · ${model.relative.weight} ${esc(model.unit)} on ${esc(formatDayMonthShort(model.relative.date))})</small></p>` : ''}
     </article>
@@ -382,7 +387,7 @@ export function renderExerciseDetail(state, entity = {}) {
         <span class="an-evidence-row__arrow" aria-hidden="true">›</span>
       </button>`).join('')}</div>
     </section>
-    <details class="an-method"><summary>How is this calculated?</summary><p>History follows this exercise across programs and merges only explicit catalogue aliases. A rep set reports its best estimated 1RM when eligible, a hold its longest time and a carry its longest distance. PRs compare against every earlier session; the chart is limited to the selected range. Volume is weight × reps for completed working sets, never invented for holds or carries. Previous-period comparison uses the immediately preceding equal-length window.</p></details>`;
+    <details class="an-method"><summary>How is this calculated?</summary><p>History follows this exercise across programs and merges only explicit catalogue aliases. When setups are configured, the page compares only the active equipment setup bucket; legacy unstamped sets stay separate from stamped setups and mixed-setup sessions are excluded, matching the logger and progression history. A rep set reports its best estimated 1RM when eligible, a hold its longest time and a carry its longest distance. PRs compare against every earlier session in that comparable bucket; the chart is limited to the selected range. Volume is weight × reps for completed working sets, never invented for holds or carries. Previous-period comparison uses the immediately preceding equal-length window.</p></details>`;
 
   root.innerHTML = `${header}${rangeNav}${body}`;
   initInteractiveCharts(root);
@@ -405,8 +410,9 @@ export function renderExerciseDetail(state, entity = {}) {
       const rangeLabel = model.rangeWindow?.startISO
         ? formatWeekRange(model.rangeWindow.startISO, model.rangeWindow.endISO) || 'Selected range'
         : 'All time';
+      const setupLabel = model.setupContext?.configured ? (model.setupContext.label || 'No setup') : '';
       try {
-        await shareExerciseProgress(model, { name, rangeLabel, toast: showToast });
+        await shareExerciseProgress(model, { name, rangeLabel, setupLabel, toast: showToast });
       } catch {
         showToast('Sharing unavailable on this device', true);
       }

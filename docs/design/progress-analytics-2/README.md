@@ -3,7 +3,10 @@
 **Status: review candidate (`0.20.0`, MINOR) on branch
 `opencode/progress-analytics-2` from merged `main`
 `9cb721837b318449f12350708d6350eba43c4427` (`0.19.0`).** The full refinement is
-on draft PR [#541](https://github.com/mjb96/openHybrid/pull/541). Physical
+on draft PR [#541](https://github.com/mjb96/openHybrid/pull/541), including the
+owner-requested final targeted quality and correctness pass (equipment setup
+comparability, unobtrusive chart inspection, refined original anatomy,
+exercise-analytics polish and final analytics correctness review). Physical
 Android acceptance remains **NOT RUN** (human/device gate). Merge, tag and
 production deployment require owner approval of the exact verified PR head.
 
@@ -21,20 +24,21 @@ schema migration (schema v20 is unchanged).
 | Requirement | Delivery | Evidence |
 | --- | --- | --- |
 | **Momentum foundation refined, not replaced:** landing spacing, duplication, equal-period axis, comparisons, interactivity and relationship between sections | Hub layout tightened (`css/brand-consistency.css` card bands match the Momentum hero); summary strip inside the hero never repeats the selected headline metric; equal-length buckets, honest unavailable comparisons, previous-period overlay, pinned lifts, record book and map now read as one editorial sequence before the existing bands; 7D first, 30D default | `js/analytics/progress-overview.js`, `views/view-progress-overview.js`, `view-progress-hub.js`, `tests/progress_overview.test.js`, `progress-hub-browser-check.mjs`; after captures `hub-overview-*`, `hub-7d-*` |
-| **Anatomical figures completely replaced:** large original front/back, addressable regions, direct/assisting breakdowns, weekly trends, exercise/workout drilldowns, accessible alternatives, Light/dark | Original inline SVG artwork authored for OpenHybrid in `js/analytics/anatomy.js` (200×420 per view, 19 canonical muscle keys across front/back, mirrored left-side paths, pointer-addressable `<g>` regions with hover titles and selected state, plus decorative mode for Home/Pulse/canvas surfaces; the SVG is `role="img"` and the 44px native 19-muscle select + filter chips provide the keyboard/screen-reader equivalent instead of tiny sub-44px focusable SVG controls); large interactive map in the overview and `body-heatmap.js` rewrite; All / Direct / Assisting filter, 19-muscle select, direct vs assisting split bar, previous-period sentence, 8-week mini trend, contributing exercises with exact drilldowns and contributing workouts with activity ids; heat ramp + legend + relative-to-hardest note; `musclesBody` hide preference preserved | `js/analytics/anatomy.js`, `js/home/body-heatmap.js`, `js/analytics/muscles.js`, `views/view-progress-overview.js`, `css/progress.css`; `tests/progress_analytics_2.test.js` (artwork, credits, map rendering); hub browser check (region tap, filter, select, focus, live announcement, 44px targets); `NOTICE.md` records that the earlier vendored geometry was replaced and Apache attribution retained |
-| **Record book + sheet redesigned:** featured achievement, supporting records, improvement indicators, less repetitive labels, contextual methodology | Overview book shows one featured latest estimated-1RM achievement (trophy, lift, value, `+kg/+%` and previous best/date, Open lift) followed by supporting rows with per-kind labels and gain pills; Records sheet adds three summary stats, featured latest achievement, collapsed `<details>` methodology, estimated-1RM labelling, converted display units and wrapped lift names | `js/analytics/records-sheet.js`, `views/view-progress-overview.js`, `tests/progress_analytics_2.test.js`; `records-browser-check.mjs` (featured/gain/method assertions); captures `hub-records-*`, `records-sheet-*` |
-| **Exercise analytics substantially redesigned:** chart-led, prominent current/change, scrub, direct historical workout access, metric switch, PR markers, comparisons, less stat-tile reliance, coaching integration | Chart-led detail with hero latest-session card and relative-strength estimate, range chips `7D / 30D / 3M / 1Y / All` plus custom label, metric switch (`e1RM`, Top load, Volume, Reps / shape-specific), interactive scrub/tooltip/previous-best line/PR markers/data table/fullscreen, 44px jump to the latest session, Performance read (best, trend per week, previous period, consistency, estimated PR context), four-cell summary retained below hero, Direct set records and evidence rows, Pin to Progress and Share chart controls | `js/analytics/exercise-detail.js`, `views/view-strength-entity.js`, `charts/interactive-chart.js`, `share-card.js`; `tests/exercise_range_handoff.test.js`, `tests/progress_analytics_2.test.js`; `all-lifts-browser-check.mjs`, `progress-hub-browser-check.mjs`; captures `exercise-analytics-*`, `exercise-chart-*` |
+| **Anatomical figures completely replaced:** large original front/back, addressable regions, direct/assisting breakdowns, weekly trends, exercise/workout drilldowns, accessible alternatives, Light/dark | Refined original inline SVG artwork authored for OpenHybrid in `js/analytics/anatomy.js` (200×420 per view; natural silhouette/proportions with shoulder/torso/limb transitions and muscle contours, 19 canonical muscle keys across front/back, mirrored left-side paths, pointer-addressable `<g>` regions with hover titles and selected state, plus decorative mode for Home/Pulse/canvas surfaces; the SVG is `role="img"` and the 44px native 19-muscle select + filter chips provide the keyboard/screen-reader equivalent instead of tiny sub-44px focusable SVG controls; dark-mode inactive muscles remain clearly legible while selected regions keep the accent outline and soft glow); large interactive map in the overview and `body-heatmap.js` rewrite; All / Direct / Assisting filter, 19-muscle select, direct vs assisting split bar, previous-period sentence, 8-week mini trend, contributing exercises with exact drilldowns and contributing workouts with activity ids; heat ramp + legend + relative-to-hardest note; `musclesBody` hide preference preserved | `js/analytics/anatomy.js`, `js/home/body-heatmap.js`, `js/analytics/muscles.js`, `views/view-progress-overview.js`, `css/progress.css`; `tests/progress_analytics_2.test.js` (artwork, credits, map rendering); hub browser check (region tap, filter, select, focus, live announcement, 44px targets); `NOTICE.md` records that the earlier vendored geometry was replaced and Apache attribution retained |
+| **Record book + sheet redesigned:** featured achievement, supporting records, improvement indicators, less repetitive labels, contextual methodology | Overview book shows one featured latest estimated-1RM achievement (trophy, lift plus setup label when configured, value, `+kg/+%` and previous best/date, Open lift) followed by supporting rows with per-kind labels and gain pills; Records sheet adds three summary stats, featured latest achievement, collapsed `<details>` methodology, estimated-1RM labelling, converted display units, wrapped lift names and one row per lift + equipment setup bucket; PR feed/table copy explains setup/convention isolation | `js/analytics/records-sheet.js`, `views/view-progress-overview.js`, `tests/progress_analytics_2.test.js`; `records-browser-check.mjs` (featured/gain/method assertions); captures `hub-records-*`, `records-sheet-*` |
+| **Exercise analytics substantially redesigned:** chart-led, prominent current/change, scrub, direct historical workout access, metric switch, PR markers, comparisons, less stat-tile reliance, coaching integration | Chart-led detail with hero latest-session card and relative-strength estimate, range chips `7D / 30D / 3M / 1Y / All` plus custom label, metric switch (`e1RM`, Top load, Volume, Reps / shape-specific), interactive scrub with a compact static inspection readout below the plot / previous-best line / PR markers / data table / fullscreen and a direct session action in that readout, setup context line when profiles are configured, Performance read (best, trend per week, previous period, consistency, estimated PR context), responsive 2×2 summary strip that keeps values such as `102.5kg × 5` unbroken, Direct set records and evidence rows, Pin to Progress and Share chart controls; no redundant bottom latest-session jump and no permanently floating tooltip | `js/analytics/exercise-detail.js`, `views/view-strength-entity.js`, `charts/interactive-chart.js`, `share-card.js`; `tests/exercise_range_handoff.test.js`, `tests/progress_analytics_2.test.js`; `all-lifts-browser-check.mjs`, `progress-hub-browser-check.mjs`; captures `exercise-analytics-*`, `exercise-chart-*` |
 | **New visual language across every Progress section/detail screen** | Token-only studio cohesion layer: elevated divider bands with compact editorial eyebrows/values, shared detail headers/tabs/stat strips, reworked Muscle load, Measures, Bodyweight, Running, Week/Month/Year reviews and Block review headings, card radii/dividers; no new stylesheet, font, animation library or competing palette; theme literal guard unchanged | `css/brand-consistency.css`, appended `css/progress.css` sections, `tests/light_override_guard.test.js`, `tests/theme_contrast.test.js`, `tests/type_scale.test.js`; hub/detail captures |
-| **Reusable interactive charting:** scrub tooltips, selected point, previous overlay, PR markers, full-screen, workout navigation, accessible data table, reduced motion, no scroll hijack | `chart-geometry.js` (nice axis ceiling, zero-baseline support, equal x labels) and `interactive-chart.js` (pointer/touch scrub on `touch-action: pan-y` without `preventDefault`, keyboard Left/Right/Home/End/Enter, floating tooltip positioned by `ResizeObserver`, previous-period overlay path, PR marker shapes, `<details>` data table, DOM full-screen dialog with Escape/focus return/backdrop); transitions disabled under `prefers-reduced-motion`; bound in hub and exercise detail | `js/analytics/charts/chart-geometry.js`, `js/analytics/charts/interactive-chart.js`, `css/progress.css`; unit tests (geometry, keyboard selection, data alternatives, expansion); hub browser checks (keyboard scrub, real pointer drag, Escape collapse/focus, data table); captures |
+| **Reusable interactive charting:** scrub readout, selected point, previous overlay, PR markers, full-screen, workout navigation, accessible data table, reduced motion, no scroll hijack | `chart-geometry.js` (nice axis ceiling, zero-baseline support, equal x labels) and `interactive-chart.js` (pointer/touch scrub on `touch-action: pan-y` without `preventDefault`, keyboard Left/Right/Home/End/Enter, compact static inspection readout rendered below the plot so charts stay fully readable before interaction and large floating tooltips never obscure 7D/series data, pointer vs keyboard hint spans with the keyboard-only guidance hidden on coarse touch-only interfaces, previous-period overlay path, PR marker shapes, `<details>` data table, DOM full-screen dialog with Escape/focus return/backdrop); transitions disabled under `prefers-reduced-motion`; bound in hub and exercise detail | `js/analytics/charts/chart-geometry.js`, `js/analytics/charts/interactive-chart.js`, `css/progress.css`; unit tests (geometry, keyboard selection, data alternatives, expansion); hub browser checks (keyboard scrub, real pointer drag, Escape collapse/focus, data table); captures |
 | **7D range:** rolling 7 calendar days including today, previous 7 days, daily weekday buckets, rest/missing days, propagation to every consumer, sparse histories, five mobile controls fit | `RANGE_PRESETS` order `7D, 30D, 3M, 1Y, All`, `DEFAULT_RANGE_ID = '30d'`; 7D resolves to inclusive today-6..today, previous equal 7-day window; overview uses seven daily weekday buckets with honest zero/rest points and aligned previous-series values; dashboard, hub, Set effort, Muscle load, Strength exercise drilldown inherit the range; 5 chips fit at 320px | `js/analytics/ranges.js`, `progress-overview.js`, `progress-dashboard.js`, `analytics.js`; `tests/progress_analytics_2.test.js` (DST/local boundaries, daily weekday buckets, rest days, previous series, sparse history, drilldown range); hub browser check (pressed/persisted/7 rows/weekday labels/eyebrow/announcement); captures `hub-7d-390-light/dark.png` |
 | **Custom date range:** discreet calendar control, inclusive local start/end, validation, previous equivalent window, persistence | Discreet calendar summary control in the range row opens a native-date panel (Inclusive local dates, Start/End capped at today, Apply/Cancel). Reversed or future dates are rejected inline with focus; valid ranges persist additively as `{id:'custom',startISO,endISO}`, produce daily buckets for short spans and compare against the preceding equal period. Active custom state is flagged and announced | `views/view-progress-hub.js`, `js/analytics.js`, `ranges.js`, `tests/progress_analytics_2.test.js`, hub browser check (open, invalid rejection, persistence, six-day daily buckets, focus return, no preset selected); captures `hub-custom-390-light/dark.png`; geometry confirms panel stays inside the viewport at 320/390/412 and 200% text |
 | **Remembered last range** | Additive optional `settings.ui.progress.range` stores the last preset id or validated custom `{startISO,endISO}`; absent legacy data defaults to 30D; invalid imports are repaired; import merge keeps local choice and fills an unset local preference only | `js/ui/customize.js`, `js/state/import-validate.js`, `js/state/import-merge.js`, `tests/progress_analytics_2.test.js`; hub browser check: 7D preset survives a real reload; capture `selectedRange: 30d`, `rangeChips: 5` |
 | **Personalised dashboard, pins, visibility, order, metrics** | Existing Customize visibility/order remains; persisted story metric (`volume|sets|sessions`); pin/unpin from exercise analytics writes only the existing `settings.favouriteExercises` (`setFavourite`, no new store); overview renders Pinned exercises cards with sparkline, latest set, date and e1RM change, clicking opens the same drilldown; duplicate metadata removed | `js/analytics.js`, `js/ui/customize.js`, `progress-overview.js`, `views/view-progress-overview.js`; unit tests pin model/persistence; hub browser check pin→Progress card→unpin flow, focus retention, announcement, duplicate-meta assertion; captures `hub-pinned-390-*` |
 | **Consistency analytics:** annual heatmap, adherence, frequency, streaks, history, respect rest/deload/breaks | Year view rebuilt as a compact “Year at a glance” annual strip (53 week columns) with active-weeks / longest-streak facts over the true 12-month model; quarter tabs show the active quarter (3 months) while all 12 monthly grids and every day button stay in the DOM for contracts/accessibility; shading is by measured training time only, rest days stay unshaded and no adherence is inferred from missing days; existing Pulse/Review consistency owners remain authoritative | `views/view-year-heatmap.js`, `tests/progress_analytics_2.test.js`, `tests/year_heatmap_view.test.js`, existing year-review browser blocks; captures `year-heatmap-390-light/dark.png`; capture geometry reports 53 strip weeks, 4 tabs, 3 visible of 12 months |
 | **Muscle-volume analytics:** weekly trends, contributors, direct/assist, period comparisons, no universal optimal-volume/red-green claims | `muscles.js` adds direct/assisting credit fields, contributor exercises with credits/sessions, exact workout activity ids, aligned 8-week weekly history and previous-period set deltas; overview map exposes All/Direct/Assisting filter, selected muscle detail, direct/assist split, previous-period change, 8-week trend and drilldowns. Volume colour remains the heat ramp/teal accent (no success/danger “optimal volume” coding) and copy states credits are estimates, not muscle growth or a biological limit | `js/analytics/muscles.js`, `views/view-progress-overview.js`, `views/view-muscle-load.js`, `css/progress.css`; `tests/progress_analytics_2.test.js` (credits, contributors, exact workouts, weekly history, map markup); hub browser checks (filter, map select, selected detail, contributors/workouts/8 trend columns) |
-| **Training block comparisons:** strength, sets, frequency, duration, muscles, adherence, PRs, normalise unequal durations, avoid misleading comparisons | Pure `period-compare.js` builds period options (selected range, previous period, presets, programme activation groups, custom dates), validates custom windows and compares totals plus per-week rates, average session duration, active days/week, volume, run distance, programme adherence for activations (projected schedule over activation dates with explicit reason when unavailable), same-exercise median e1RM deltas only when both periods have ≥2 dated sessions, muscle distribution share/credit deltas, PRs dated inside each period and methodology notes. Managed Compare periods sheet (`sheet/progress-compare`) repaints only results, preserves focus and closes on Escape/backdrop/button; normalises unequal durations and refuses strength claims on unmatched data | `js/analytics/period-compare.js`, `js/analytics/compare-sheet.js`, `js/analytics.js`, `js/app.js`, `js/navigation/destinations.js`; `tests/progress_analytics_2.test.js` (equal/unequal windows, constraints, activation adherence); hub browser check (trigger 44px, focus, options, period switch, activation context, custom reversed rejection, valid custom render, close focus return, 320–412 + 200% table fit); captures `compare-sheet-*` |
+| **Training block comparisons:** strength, sets, frequency, duration, muscles, adherence, PRs, normalise unequal durations, avoid misleading comparisons | Pure `period-compare.js` builds period options (selected range, previous period, presets, programme activation groups, custom dates), validates custom windows and compares totals plus per-week rates, average session duration, active days/week, volume, run distance, programme adherence for activations (current schedule projected over activation dates with explicit reason when unavailable), strength comparisons only within the exact canonical exercise + equipment setup bucket + calculation convention with ≥2 dated sessions in both periods, mixed/malformed setup entries excluded and counted, archived/unrecognised setup labels retained/distinct, muscle distribution share/credit deltas, PRs dated inside each period from the complete all-events index and methodology notes. Managed Compare periods sheet (`sheet/progress-compare`) repaints only results, preserves focus and closes on Escape/backdrop/button; normalises unequal durations and refuses strength claims on unmatched data | `js/analytics/period-compare.js`, `js/analytics/compare-sheet.js`, `js/analytics.js`, `js/app.js`, `js/navigation/destinations.js`; `tests/progress_analytics_2.test.js` (equal/unequal windows, constraints, activation adherence); hub browser check (trigger 44px, focus, options, period switch, activation context, custom reversed rejection, valid custom render, close focus return, 320–412 + 200% table fit); captures `compare-sheet-*` |
 | **Photo comparison upgrades** | Photo viewer adds a Side by side / Split view segmented toggle (pressed states/ARIA); Split view renders the dated images in a clipped reveal with a draggable 44px range (`--pv-split`), date badges and the existing edit/replace/delete controls; picker, library, backup and local IndexedDB ownership unchanged | `js/ui/photo-viewer.js`, `css/progress.css`; `measures-browser-check.mjs` split-view assertions (both images decode, split follows range, mode pressed, side-by-side restored, 44px range); captures `photo-split-390-light/dark.png`, `photo-split-320-dark-200.png`; geometry reports split `72%`, 2 modes, 44px range, 0 overflow |
-| **Share Studio exports** | Existing Progress summary card improved and a new exercise progress card paints the canonical model (hero metric, range, PR/change, deterministic canvas rows) reusing the existing `CARD_*` colour constants (no new theme literals); exercise analytics has a 44px Share chart control with toast/download behaviour | `js/analytics/share-card.js`, `views/view-strength-entity.js`; `tests/progress_analytics_2.test.js` share card paint, existing share card/row suites; hub browser check asserts Share chart and Pin controls; share destination registered (`share-exercise-progress`) |
+| **Share Studio exports** | Existing Progress summary card improved and a new exercise progress card paints the canonical model (hero metric, range plus setup label when configured, PR/change, deterministic canvas rows) reusing the existing `CARD_*` colour constants (no new theme literals); exercise volume is already in display units and is never converted twice (kg/lbs tested), set-record loads round through the display formatter, the Progress exercises row includes its setup label, and exported PNGs were opened and inspected; exercise analytics has a 44px Share chart control with toast/download behaviour | `js/analytics/share-card.js`, `views/view-strength-entity.js`; `tests/progress_analytics_2.test.js` share card paint, existing share card/row suites; hub browser check asserts Share chart and Pin controls; share destination registered (`share-exercise-progress`) |
+| **Final targeted quality and correctness pass (owner-requested release blocker)** | (1) **Equipment setup comparability:** shared `js/analytics/comparability.js` adapter defines exact setup buckets and historical labels; strength comparisons require the same canonical exercise + exact setup bucket + calculation convention, mixed/malformed setup entries fail closed, legacy unstamped history never merges with stamped setups, archived setups keep labelled history while restored setups recover the same bucket, and insufficient/substituted/different-convention evidence never claims an improvement. Period compare, PR index/record book/feed, pinned exercises, exercise analytics, Main exercises/All lifts and share cards surface setup context and separate rows/labels; v0.19 logger/engine/recap PR baseline behaviour remains untouched. (2) **Interactive chart refinement:** compact static inspection readout below the plot replaces the large floating overlay; pointer/keyboard hints are separate spans with keyboard-only copy hidden on touch-only interfaces; redundant direction arrows next to signed percentages removed; scrub, keyboard, history/session actions, fullscreen and data tables retained; expanded layout orders plot → readout → hint → data table. (3) **Anatomical artwork refinement:** refined original SVG silhouette/proportions, shoulder/torso/limb transitions and muscle contours; inactive dark-mode muscles are legible; selected highlight keeps accent stroke/glow; interactive regions, owners and accessible alternatives unchanged. (4) **Exercise analytics polish:** responsive 2×2 summary keeps `102.5kg × 5`, three-digit/decimal/long-name/lbs values unbroken; removed redundant latest-session jump (readout action opens any selected session); volume unit conversion fixed once; metrics/units/alignment reviewed; no duplicate headline/comparison claims. (5) **Final correctness review:** 7D/custom boundaries, zero vs missing, percentages against zero, warm-ups, edits/deletes, muscle totals, e1RM vs direct records, current-schedule adherence projection, unit consistency, PR events beyond the 60-row presentation feed and exported PNGs verified | `js/analytics/comparability.js`, `period-compare.js`, `compare-sheet.js`, `strength/pr-index.js`, `records-sheet.js`, `progress-overview.js`, `views/view-progress-overview.js`, `exercise-detail.js`, `views/view-strength-entity.js`, `exercises-summary.js`, `views/view-exercises.js`, `all-lifts-sheet.js`, `share-card.js`, `charts/interactive-chart.js`, `anatomy.js`, `css/progress.css`; new `tests/progress_comparability.test.js` (11 tests covering setup/cohort isolation, archived/restored labels, mixed fail-closed, insufficient evidence, substitutions, zero denominators, long-history PR events, edits/deletes, adherence projection, share unit round-trip and static chart readout CSS) plus updated `tests/progress_analytics_2.test.js`; `progress-hub-browser-check` asserts readout below plot/no overlay, split hints, readout session action, no redundant jump, unclipped summary and zero 320–412/200% overflow; refreshed gallery + exported card PNGs |
 | **Cohesive premium design with progressive disclosure** | Elevated card bands, warm-paper/charcoal surfaces, teal primary accent, typography-led values, flat divider rows inside cards; method text, chart data tables, record methodology, comparison notes and muscle detail are collapsed behind native `<details>` or select controls; existing nine band routes/drilldowns preserved below overview in Customize order | `css/brand-consistency.css`, `css/progress.css`; settings/theme/light-override guards; before/after gallery |
 | **Accessibility, mobile geometry, themes** | Real Chromium assertions at 320/390/412 Light/Studio dark and 200% text; 44px controls (hub buttons, sheet controls, split range, chart action/expand, compare select/close); focus restoration and origin-aware Back; live announcements for range/metric/map/pin changes; keyboard chart exploration and accessible data table; reduced motion; no page-level horizontal overflow; compare table fixed-layout fits without horizontal scroll | `scripts/progress-hub-browser-check.mjs`, `records-browser-check.mjs`, `measures-browser-check.mjs`, `all-lifts-browser-check.mjs`, `tests/progress_analytics_2.test.js`; `docs/screenshots/progress-analytics-2/after/geometry.json` |
 | **Data integrity, local-first and licensing** | No schema migration (v20), no new store, dependency, backend or network call; range persistence is additive/validated/merged; gender/health/logger/Training Intelligence owners untouched; earlier `body-paths.js` file removed from runtime and precache (NOTICE retains historical Apache-2.0 attribution for earlier releases while recording the new original artwork) | `js/state/import-validate.js`, `js/state/import-merge.js`, `NOTICE.md`, `tests/progress_analytics_2.test.js`, `tests/license.test.js`, `tests/runtime_graph_hygiene.test.js`, `npm run precache:gen` |
@@ -158,17 +162,23 @@ Refinements after rendered review of both iterations:
    hero and omit whichever metric the story is currently showing (Volume, Sets
    or Sessions); Volume detail remains a 44px action in the strip.
 3. **One interactive chart engine.** The hero chart and exercise chart share
-   geometry, tooltip, keyboard/touch scrubbing, previous overlay, PR markers,
-   data table and full-screen dialog; the tooltip sits above the plot edge and
-   is pointer-transparent except for its action control so it does not block
-   scrubbing.
+   geometry, compact inspection readout, keyboard/touch scrubbing, previous
+   overlay, PR markers, data table and full-screen dialog. Final-pass review
+   replaced the floating overlay with a static compact readout below the plot
+   (date/value/PR, previous/delta context and the selected-session action) so
+   charts stay completely readable before interaction, especially 7D, while
+   pointer/keyboard guidance is split and touch-only interfaces hide keyboard
+   copy.
 4. **Original anatomy, not a reused diagram.** The earlier vendored path file
-   was removed; the new front/back figures are original inline SVG with
+   was removed; the new front/back figures are original inline SVG with refined
+   silhouette/proportions, shoulder/torso/limb transitions and muscle contours,
    addressable muscle regions (tap/click with hover titles and selected state),
    mirrored geometry and a decorative mode for surfaces that only need the heat
-   shape. The map's SVG is labelled `role="img"`; the 44px native muscle select
-   and filter chips are the keyboard/screen-reader equivalent, so every muscle
-   is reachable without sub-44px focusable polygons.
+   shape. Inactive muscles stay readable on the dark surface while the selected
+   region keeps an accent stroke/soft glow. The map's SVG is labelled
+   `role="img"`; the 44px native muscle select and filter chips are the
+   keyboard/screen-reader equivalent, so every muscle is reachable without
+   sub-44px focusable polygons.
 5. **Mobile geometry.** 44px minimum on every control, five range chips fit at
    320px, custom date panel and compare table stay inside the viewport (fixed
    table layout with wrapping cells rather than hidden horizontal columns),
@@ -184,8 +194,9 @@ Refinements after rendered review of both iterations:
   (`7D 30D 3M 1Y All` + discreet calendar control) and focus chips
   (`All Strength Endurance` + `Compare periods`). **Momentum hero:** eyebrow
   “Last 30 days · Momentum”, date range, metric chips, oversized tabular
-  figure, previous-period pill or honest unavailable sentence, interactive
-  chart with labelled axes/previous overlay/PR markers/expand/data table/
+  figure, previous-period pill or honest unavailable sentence (signed percentage
+  only, no redundant direction arrow), interactive chart with labelled axes/
+  previous overlay/PR markers/compact readout below the plot/expand/data table/
   training-history link, then the four-cell period summary strip.
   **Pinned exercises:** favourite-lift cards with latest set, date, change and
   sparkline. **Record book:** featured latest estimated-1RM achievement with
@@ -202,23 +213,31 @@ Refinements after rendered review of both iterations:
   dates show validated Start/End fields; results show period summary cards,
   normalisation note (equal window or per-week rates for unequal windows),
   Training load table (totals + per-week rates, average session, active days,
-  volume, run distance, activation adherence), Comparable strength (same
-  exercise only, ≥2 dated sessions in both periods), Muscle distribution share
-  deltas, Personal records and a collapsed calculation-notes `<details>`.
+  volume, run distance, activation adherence projected from the current
+  schedule), Comparable strength (same canonical exercise + exact equipment
+  setup bucket + calculation convention only, ≥2 dated sessions in both
+  periods; mixed/malformed entries excluded and counted; removed/unrecognised
+  setup labels retained), Muscle distribution share deltas, Personal records
+  (complete events index) and a collapsed calculation-notes `<details>`.
   Invalid custom ranges announce an inline alert without losing input/focus.
 - **Record book sheet:** header “Record book · Records”, search, three summary
   stats (Estimated PRs, Lifts tracked, Latest record), featured latest
-  achievement, collapsed “How records are estimated” method, All-time bests
-  table and dated PR feed; estimated values are converted to the athlete’s
-  display unit and labelled estimated, while direct set records stay in
-  exercise analytics.
+  achievement, collapsed “How records are estimated” method (setup/convention
+  isolation explained), All-time bests table one row per lift + setup bucket
+  and dated PR feed with setup labels; estimated values are converted to the
+  athlete’s display unit and labelled estimated, while direct set records stay
+  in exercise analytics.
 - **Exercise analytics:** back to Progress, range context pill, editorial title,
-  Pin to Progress and Share chart buttons, `7D/30D/3M/1Y/All` range chips,
-  latest-session hero (weight × reps, estimated PR badge, e1RM change,
-  relative-strength estimate), four-cell summary strip, chart panel with
-  metric switch, previous-period line/PR markers, interactive scrub, expand,
-  data table and Open latest session jump, Performance read coaching context,
-  Direct set records and dated evidence rows.
+  Pin to Progress and Share chart buttons, `7D/30D/3M/1Y/All` range chips plus
+  setup-context line when profiles are configured, latest-session hero
+  (weight × reps, estimated PR badge, e1RM change without duplicate arrow,
+  relative-strength estimate), responsive 2×2 summary strip that keeps
+  `102.5kg × 5` unbroken, chart panel with metric switch, previous-period
+  line/PR markers, interactive scrub with compact static readout below the
+  plot (selected-session action opens that session; no separate latest-session
+  jump), fullscreen, data table, Performance read coaching context, Direct set
+  records and dated evidence rows; share card sublabels range + setup and
+  paints display-unit volume once.
 - **Year heatmap:** “Year at a glance” card with 12-month range label, time
   trained/days, active weeks/longest streak, compact 53-week annual strip, four
   quarter tabs (active quarter default, 3 months visible, all 12 in the DOM),
@@ -241,16 +260,17 @@ Refinements after rendered review of both iterations:
 | Overview model | `js/analytics/progress-overview.js` | Pure composition of range summary, strength history, PR index, previous-period comparison and muscle model; 7D/custom daily weekday buckets, aligned previous series, featured/supporting records with gain indicators, pinned-exercise summaries and training-map data. |
 | Overview presentation | `js/analytics/views/view-progress-overview.js`, `view-progress-hub.js` | Escaped HTML builders; hero/summary/chart/pins/record book/training map; range bar with custom date `<details>`; compare-periods trigger; chart controller init; custom state separation for the Muscles band focus vs overview map inspection. |
 | Ranges & persistence | `js/analytics/ranges.js`, `js/ui/customize.js`, `js/state/import-validate.js`, `js/state/import-merge.js` | `7d` preset first + default `30d`, custom validation/normalisation, previous window identity, add-on persistence/repair/merge for range selection. |
-| Interactive charting | `js/analytics/charts/chart-geometry.js`, `js/analytics/charts/interactive-chart.js` | Pure geometry + DOM controller: scrub, tooltip, previous overlay, PR markers, keyboard, data table, full-screen dialog with focus trap/restore/Escape/backdrop, `ResizeObserver` tooltip clamp, no scroll hijack, reduced-motion CSS. |
-| Original anatomy & muscle depth | `js/analytics/anatomy.js`, `js/home/body-heatmap.js`, `js/analytics/muscles.js` | Original SVG figures and mirroring; heat-map renderer; direct/assisting credits, contributors, exact activity ids, 8-week history and previous deltas; decorative/interactive modes. |
-| Records | `js/analytics/records-sheet.js` | Summary stats, featured achievement, gain indicators, collapsed method, estimated/direct distinction, display-unit conversion, preserved table/feed/search hooks. |
-| Exercise analytics | `js/analytics/exercise-detail.js`, `views/view-strength-entity.js`, `js/analytics/share-card.js` | Range vocabulary/custom windows, previous/best/PR metadata, chart-led view with Performance read, pin/share actions, interactive chart, Direct set records and exercise share canvas. |
-| Block comparisons | `js/analytics/period-compare.js`, `js/analytics/compare-sheet.js`, `js/analytics.js`, `js/app.js`, `js/navigation/destinations.js` | Pure comparison model and managed sheet (`sheet/progress-compare`), activation adherence projection, matched-exercise strength constraints, muscle shares, PRs, normalisation notes; registered open/close/share/pin actions. |
+| Interactive charting | `js/analytics/charts/chart-geometry.js`, `js/analytics/charts/interactive-chart.js` | Pure geometry + DOM controller: scrub, compact static inspection readout below the plot (no floating overlay/ResizeObserver), split pointer/keyboard hints hidden appropriately on touch-only, previous overlay, PR markers, keyboard, data table, full-screen dialog with focus trap/restore/Escape/backdrop, no scroll hijack, reduced-motion CSS. |
+| Original anatomy & muscle depth | `js/analytics/anatomy.js`, `js/home/body-heatmap.js`, `js/analytics/muscles.js` | Refined original SVG figures and mirroring (natural silhouette/limb transitions/contours, readable inactive dark muscles, accent selected outline); heat-map renderer; direct/assisting credits, contributors, exact activity ids, 8-week history and previous deltas; decorative/interactive modes. |
+| Records | `js/analytics/records-sheet.js` | Summary stats, featured achievement, gain indicators, collapsed method explaining setup/convention isolation, estimated/direct distinction, display-unit conversion, setup-labelled lift rows and PR feed, preserved table/feed/search hooks. |
+| Exercise analytics | `js/analytics/exercise-detail.js`, `views/view-strength-entity.js`, `js/analytics/share-card.js` | Active-setup-scoped history and mixed fail-closed handling, range vocabulary/custom windows, previous/best/PR metadata, chart-led view with compact readout/Performance read/pin/share actions, responsive 2×2 summary and no redundant jump, display-unit volume painted once and setup-labeled share canvas. |
+| Block comparisons | `js/analytics/period-compare.js`, `js/analytics/compare-sheet.js`, `js/analytics/comparability.js`, `js/analytics.js`, `js/app.js`, `js/navigation/destinations.js` | Pure comparison model and managed sheet (`sheet/progress-compare`), activation adherence projection, exact exercise + setup bucket + calculation-convention strength matching, mixed-entry exclusion/count, setup/convention labels, all-events PRs, muscle shares, normalisation notes; registered open/close/share/pin actions. |
+| Equipment comparability | `js/analytics/comparability.js`, `js/strength/pr-index.js`, `js/analytics/exercises-summary.js`, `views/view-exercises.js`, `all-lifts-sheet.js` | Shared setup bucket keys/historical labels/active context and alias-combined uniformity check; setup + convention-aware PR events/rows with complete all-events list; Main exercises/All lifts scoped to active setup and latest convention with setup labels; v0.19 logger/engine/recap owners unchanged. |
 | Consistency / reviews | `js/analytics/views/view-year-heatmap.js` | Annual strip, active-weeks/longest-streak facts, quarter tabs while retaining all monthly grids/day buttons; token-only styling. |
 | Photos | `js/ui/photo-viewer.js` | Side-by-side / Split comparison toggle and reveal range while preserving picker, library, backup and edit/delete flows. |
 | Visual system | `css/brand-consistency.css`, `css/progress.css` | Momentum card bands and shared hub/detail cohesion, token-only new components, fixed-layout compare table, reduced-motion chart transitions; no new stylesheet/font/dependency and no added raw colour literals. |
 | Licensing / cleanup | `NOTICE.md`, deleted `js/home/body-paths.js`, regenerated `sw.js` | Original artwork replaces the earlier vendored path file; historical Apache-2.0 attribution retained in NOTICE/LICENSES while noting the file is no longer shipped. |
-| Evidence + tests | `tests/progress_analytics_2.test.js`, updated `tests/exercise_range_handoff.test.js`, browser checks (`progress-hub`, `records`, `measures`, `all-lifts`), `scripts/progress-v2-capture.mjs`, docs/galleries | New unit, real-browser and rendered geometry coverage; 17-test `progress_analytics_2` suite; captures reproducible from the synthetic athlete. |
+| Evidence + tests | `tests/progress_analytics_2.test.js`, `tests/progress_comparability.test.js`, updated `tests/exercise_range_handoff.test.js`, browser checks (`progress-hub`, `records`, `measures`, `all-lifts`), `scripts/progress-v2-capture.mjs`, docs/galleries | New unit, real-browser and rendered geometry coverage; 17-test `progress_analytics_2` suite plus 11-test setup/correctness comparability suite; captures (including exported Progress/exercise share PNGs) reproducible from the synthetic athlete. |
 
 **Non-goals / preserved boundaries:** no schema migration (schema v20
 unchanged), no new metric family or recovery score, no rewrite of Training
@@ -271,93 +291,112 @@ Training Intelligence remain those owners. External strength-import richness
 | Timed and distance work | Excluded from rep/tonnage charts rather than treated as zero-rep lifts; counted in the summary and existing band/detail models. |
 | Warm-ups/failed/incomplete sets | Warm-ups excluded by `isValidWorkingSet` / canonical history; failure flags follow existing owner rules; un-ticked/incomplete rows never contribute. |
 | RIR/RPE | No new effort chart; existing Set effort view remains. Overview does not infer failure or effort from raw values. |
-| Equipment setup identities | Strength history/PRs remain compatible with setup-isolated history (setup ids are local, never exported); no cross-setup merge by the overview. |
+| Equipment setup identities | Shared `comparability.js` adapter groups canonical aliases per session then requires one exact setup bucket (null = legacy/no setup; malformed or mixed stamps fail closed). Period compare matches only exercise + setup bucket + calculation convention with ≥2 dated sessions each, labels archived/unrecognised setups and reports excluded mixed entries; PR index/record book/feed are setup+cohort aware and keep the complete event list beyond the 60-row feed slice; pinned exercises/exercise analytics/Main exercises scope to the active setup (Main exercises also to the latest convention); legacy results never merge with stamped setups, archived history stays labelled/isolated, restored setups reuse the same bucket, and different loading conventions never claim an improvement. v0.19 logger/engine/recap PR baseline stays untouched. |
 | Legacy/imported records | Date-strict canonical index; archived `arch:*` dates count in their real period; missing dates remain excluded and counted/reported by existing owners; no fabricated dates. |
-| Edited/deleted sessions/exercise substitutions | Overview recomputes from current canonical history and the shared PR index; no cached shadow copy. Substitutions remain separate exercises unless an explicit catalogue alias exists. |
+| Edited/deleted sessions/exercise substitutions | Overview, exercise analytics, period compare and PR index recompute from current canonical history with no cached shadow copy (tested by deleting/editing a set and checking totals/PRs/records update); explicit catalogue aliases merge, unrelated exercises never substitute, single-session/insufficient evidence makes no change claim. |
 | Programme changes and activations | Real local dates, not programme week counters; archived activations still appear in their historical window. Compare periods exposes activation adherence as the current schedule projected over activation dates, with an explicit unavailable reason when no schedule/activation applies. |
-| kg/lb conversion | Overview and record cards convert canonical e1RM once at display; records sheet now converts instead of printing canonical numbers with a `lbs` label. Charts/period summaries use `formatVolume` and existing unit formatting. |
+| kg/lb conversion | Overview and record cards convert canonical e1RM once at display; records sheet converts instead of printing canonical numbers with a `lbs` label. Charts/period summaries use `formatVolume` and existing unit formatting. Exercise detail stores visible session/total volume in display units and the view/share canvas paint it once (no double lbs conversion), set-record weights round through the display formatter, and exported PNGs were inspected. |
 | 7D / custom ranges and DST | Inclusive local calendar keys: 7D is today-6..today, previous is the preceding 7 days; custom start/end are validated calendar keys, inclusive, previous window is the preceding equal day count. Daily 7D buckets use local weekday labels; DST transitions are covered by `tests/progress_analytics_2.test.js` using local-key arithmetic, not UTC slicing. |
 | Month/quarter/year boundaries and sparse history | Bucket plans are bounded (max 48 overview buckets; 7D/custom daily; equal periods otherwise); days with no sessions stay zero/rest and are described honestly; previous values align by bucket position from the end. Year heatmap uses local dates/time trained and keeps future days inert. |
-| Compare-period strength claims | Comparable strength requires the same exercise to have ≥2 dated e1RM sessions in both periods; otherwise the sheet states no strength change is claimed and lists unmatched lifts separately. Unequal windows are compared by per-week rates with normalisation copy; total rows remain labelled as totals. |
+| Compare-period strength claims | Comparable strength requires the same canonical exercise, exact setup bucket and calculation convention to have ≥2 dated e1RM sessions in both periods; otherwise no strength change is claimed and unmatched entries are listed with setup/convention labels. Mixed/malformed setup entries never enter a bucket, percentages are never divided by zero (median >0 and denominator guards), and unequal windows use per-week rates with normalisation copy while total rows remain labelled totals. |
+| Zero vs missing, partial/unequal periods and muscle totals | Rest/missing days stay real zero/rest buckets (no fabricated deficit), partial weeks/unequal windows normalise per week, missing previous data yields unavailable copy rather than 0% or NaN, denominator-zero comparisons return `percentageChange: null`, and credited muscle shares allocate to 100 while direct + assisting equals each muscle's total; warm-ups never enter sets, volume, muscle credits, PRs or charts. |
 | Muscle volume and direct/assist | Credits are product heuristics (primary 1, assisting 0.5/0.25) shown as estimated weighted sets; direct/assist split comes from those credits, never a fabricated recovery percentage. No universal optimal-volume target or red-green pass/fail claim is presented. |
 | Favourite pins | Pin toggles only the existing `settings.favouriteExercises` value via the existing `setFavourite` owner; the overview reads canonical `buildExerciseDetailModel` data for sparkline/latest/change, so it cannot drift from analytics. No new store. |
-| Records & estimated PRs | Estimated-1RM PR events use the shared e1rm index and are labelled estimated; direct set records remain separate in exercise analytics. Record book gain indicators compare canonical current vs previous best and format in the display unit. |
+| Records & estimated PRs | Estimated-1RM PR events use the shared e1rm index (setup+cohort aware, full events list not capped by the presentation feed) and are labelled estimated; direct set records remain separate in exercise analytics and are never conflated with e1RM. Record book gain indicators compare canonical current vs previous best within comparable evidence and format in the display unit. |
 | Photo comparison | Images remain IndexedDB blobs owned by the existing library; Split/Side comparison only changes presentation of the two chosen dated images, never copies/rewrites blobs or dates. |
 | Share canvases | Progress and exercise share cards paint canonical models with existing card colour constants and no new theme colours; range/metric/PR context comes from the same view model. |
 
 ## 7. Phase 6 — verification and performance evidence
 
 - **Unit coverage:** `tests/progress_analytics_2.test.js` (17 tests) covers 7D
-  DST/cross-boundary windows, custom validation/equal previous windows,
-  range persistence/import/merge, 7D daily weekday/rest-day/previous-series/PR
+  DST/cross-boundary windows, custom validation/equal previous windows, range
+  persistence/import/merge, 7D daily weekday/rest-day/previous-series/PR
   markers, custom short-span daily buckets, dashboard/drilldown range
   propagation, chart geometry/rest baseline/previous overlay, interactive chart
-  markup/keyboard/data-alternatives/expansion, original anatomy addressing all
-  19 canonical keys and accessible selection, muscle direct/assisting credits
-  + contributors + exact workouts + 8-week history, overview map filters/select/
-  detail, favourite pin model/persistence, record book featured/gain/method,
-  period comparison equal/unequal normalisation + activation adherence +
-  strength constraints, exercise share card paint and year heatmap annual strip/
-  tabs/all 12 months. Updated `tests/exercise_range_handoff.test.js` covers the
-  `7d/30d/3m/1y/all` vocabulary and custom label handoff. Existing
-  `progress_overview`, `ranges`, `progress_dashboard`, `exercise_detail`,
-  `exercise_detail_records`, `progress_share_card`, `progress_share_rows`,
-  `year_heatmap`, `year_heatmap_view`, `light_override_guard`, `theme_contrast`,
-  `type_scale`, `brand_visual_system` and registry/license suites remain green.
+  markup/keyboard/pointer selection/data alternatives/expansion with the
+  static readout outside the plot, original anatomy addressing all 19
+  canonical keys and accessible selection, muscle direct/assisting credits +
+  contributors + exact workouts + 8-week history, overview map
+  filters/select/detail, favourite pin model/persistence, record book
+  featured/gain/method, period comparison equal/unequal normalisation +
+  activation adherence + strength constraints, exercise share card paint and
+  year heatmap annual strip/tabs/all 12 months. New
+  `tests/progress_comparability.test.js` (11 tests) covers every owner
+  comparability case: setup bucket keys/archived+restored+unrecognised labels,
+  legacy vs explicit no-setup context, alias-combined mixed fail-closed,
+  active-setup-scoped exercise analytics/pinned/Main exercises, setup +
+  calculation-convention PR events/record book/feed, period comparisons across
+  setups/conventions/mixed entries/legacy/subsets/insufficient evidence/aliases/
+  substitutions/zero-bodyweight denominators, all-events PR index beyond the
+  60-row feed limit, current-schedule adherence projection, edits/deletes
+  recalculation, exercise share-card lbs volume single conversion and set-record
+  rounding, and the static readout/coarse-pointer CSS contract. Updated
+  `tests/exercise_range_handoff.test.js` covers the `7d/30d/3m/1y/all`
+  vocabulary and custom label handoff. Existing `progress_overview`, `ranges`,
+  `progress_dashboard`, `exercise_detail`, `exercise_detail_records`,
+  `progress_share_card`, `progress_share_rows`, `year_heatmap`,
+  `year_heatmap_view`, `light_override_guard`, `theme_contrast`, `type_scale`,
+  `brand_visual_system` and registry/license suites remain green.
 - **Real Chromium contracts (all required and in the 75-check inventory):**
-  `scripts/progress-hub-browser-check.mjs` now also asserts 7D selection/
-  persistence/reload/7 weekday rows/announcement/focus, custom panel
-  open/invalid-rejection/six-day daily buckets/persistence/focus, interactive
-  chart keyboard + real pointer drag + Escape/full-screen/focus return, record
-  book featured/supporting/gain/distinct labels, training-map 19 keys across
-  figures/3 filters/19 options/region tap/filter/select/focus/contributors/
-  workouts/8 trend columns, pin→Pinned card→unpin persistence/focus/announcement
-  and no duplicate card metadata, compare-sheet trigger height/options/live
-  repaint/activation adherence/custom invalid+valid/close focus return/320–412
-  fit. `scripts/records-browser-check.mjs` asserts featured achievement/gain
-  pill/collapsed method; `scripts/measures-browser-check.mjs` asserts five range
-  chips in the explorer and Side-by-side → Split photo comparison/range/mode
-  restoration; `scripts/all-lifts-browser-check.mjs` asserts the new exercise
-  range list and Performance read weekly trend. All four passed directly on the
-  reviewed tree.
+  `scripts/progress-hub-browser-check.mjs` asserts 7D selection/persistence/
+  reload/7 weekday rows/announcement/focus, custom panel open/invalid-rejection/
+  six-day daily buckets/persistence/focus, interactive chart keyboard + real
+  pointer drag + Escape/full-screen/focus return, inspection readout sibling
+  below the plot with position static (no overlay), split pointer/keyboard hint
+  spans, record book featured/supporting/gain/distinct labels, training-map 19
+  keys across figures/3 filters/19 options/region tap/filter/select/focus/
+  contributors/workouts/8 trend columns, pin→Pinned card→unpin persistence/
+  focus/announcement and no duplicate card metadata, compare-sheet trigger
+  height/options/live repaint/activation adherence/custom invalid+valid/close
+  focus return/320–412 fit, and exercise-detail readout session action, absent
+  redundant jump, unclipped 2×2 summary and zero horizontal overflow at
+  320/390/412 and 200% text. `scripts/records-browser-check.mjs` asserts
+  featured achievement/gain pill/collapsed method; `scripts/
+  measures-browser-check.mjs` asserts five range chips in the explorer and
+  Side-by-side → Split photo comparison/range/mode restoration;
+  `scripts/all-lifts-browser-check.mjs` asserts the new exercise range list and
+  Performance read weekly trend.
 - **Typecheck, unit suite and static gates:** `npm run typecheck` passed.
-  `npm test` passed the full Node suite (**3,933 tests, 3,933 pass, 0 fail** on
-  the reviewed tree). `npm run build-id:gen` / `npm run precache:gen` report the
-  tree up to date at internal build `b078542ad4564` (version `0.20.0`, all
-  version mirrors synced via `npm run version:check`). `npm run verify` passed
-  typecheck, version mirrors, build-id/precache checks, workflow/theme/
-  light-override guards, the complete Node suite and smoke. Full local
-  `npm run preflight` passed **75/75 required browser checks in 721.7 s**
-  (concurrency 3, no timeout retries; progress-hub 131.1 s, touch-target
-  20.6 s, navigation-origins 49.9 s). An earlier full-preflight run exposed one touch-target failure on sub-44px SVG muscle polygons — fixed by making the SVG `role="img"` with pointer-addressable regions and the 44px native 19-muscle selector as the keyboard/screen-reader equivalent, so `touch-target-browser-check` now measures 2,064 controls with 1 documented geometric floor — and a transient navigation-origins timeout that passed standalone in 50.6 s before the final green run. After that green local run, exact-head CI surfaced two portability issues — missing-file doc links and Linux-font wrapping of the 320px Endurance band actions (487px tall vs the 470px budget) — fixed with backtick-free removed-module wording in entry docs and narrow-band padding/action compaction in `css/progress.css`; the affected `progress-hub-browser-check`, `doc_links` and `doc_facts` suites passed locally on the follow-up tree, and the final exact-head CI run is authoritative.
+  `npm test` passed the full Node suite (**3,944 tests, 3,944 pass, 0 fail** on the reviewed tree).
+  `npm run build-id:gen` / `npm run precache:gen` report the tree up to date at
+  internal build `b465cf7ba7b6f` / cache `openhybrid-v122-h6b3120c9ca37`
+  (version `0.20.0`, all version mirrors synced via `npm run version:check`).
+  `npm run verify` passed typecheck, version mirrors, build-id/precache checks,
+  workflow/theme/light-override guards, the complete Node suite and smoke. Full
+  local `npm run preflight` passed **75/75 required browser checks in
+  951.9 s** (concurrency 3, two timeout retries passed on retry). Earlier preflight/CI rounds
+  caught and fixed sub-44px SVG muscle polygons (now pointer regions plus the
+  44px native 19-muscle selector: 2,064 controls with 1 documented geometric
+  floor), removed-module doc-link wording, narrow Linux-font Endurance band
+  wrapping, and a 320px long keyboard-hint overflow (now wrapping instead of
+  `nowrap`); the final exact-head CI run is authoritative.
 - **Android build:** local Gradle `testDebugUnitTest lintDebug assembleDebug`
   completed `BUILD SUCCESSFUL` with Temurin JDK 17, cached Gradle 9.1.0 and
-  Android SDK 36 (52 tasks, 8 executed/44 up-to-date); merged debug manifest
-  `versionName="0.20.0"` and bundled assets carry `APP_VERSION="0.20.0"` and
-  build id `b078542ad4564`. Physical Android acceptance remains **NOT RUN**
-  (human/device gate); exact-head GitHub CI is the authoritative remote gate.
+  Android SDK 36; merged debug manifest `versionName="0.20.0"` and bundled
+  assets carry `APP_VERSION="0.20.0"` and build id `b465cf7ba7b6f`.
+  Physical Android acceptance remains **NOT RUN** (human/device gate);
+  exact-head GitHub CI is the authoritative remote gate.
 - **Rendered evidence and geometry:** `scripts/progress-v2-capture.mjs`
   produced the final after gallery from the deterministic synthetic athlete on
-  the pinned clock (no real athlete data). Seven modes were captured and
-  inspected across hub overview, 7D, custom range, pinned exercises, record
-  book, training map, compare-periods sheet (top + scrolled detail), records
-  sheet, exercise analytics/chart and year heatmap: `390-light`, `390-dark`,
-  `320-light`, `412-light`, `412-dark`, `390-light-200`, `320-dark-200`; photo
-  Side-by-side → Split view was captured at `390-light`, `390-dark` and
-  `320-dark-200`. Across all seven hub modes `geometry.json` reports
-  `overflow: 0`, zero undersized hub buttons, five range chips (30D default),
-  four summary cells, five record cards (one featured + four supporting), one
-  pinned card, 19 unique addressable anatomy keys across front/back figures,
-  chart data rows matching the bucket plan (5 for 30D, 7 for 7D), custom panel
-  inside the viewport, compare sheet 12 metric rows with `tableFits: true`, and
-  zero page errors. 7D shows seven weekday labels `Tue–Mon` with
-  `Last 7 days · Momentum`.
-  The year view reports 53 annual strip weeks, 4 quarter tabs, 3 visible of 12
-  months. Photo capture reports 2 comparison images, 2 modes, Split view active
-  at `72%`, 44px range and zero overflow.
+  the pinned clock (no real athlete data), including the real exported
+  Progress and exercise share-card PNGs (390 dark, 1080×1350) which were opened
+  and inspected. Seven modes were captured and inspected across hub overview,
+  7D, custom range, pinned exercises, record book, training map,
+  compare-periods sheet (top + scrolled detail), records sheet, exercise
+  analytics/chart and year heatmap: `390-light`, `390-dark`, `320-light`,
+  `412-light`, `412-dark`, `390-light-200`, `320-dark-200`; photo Side-by-side
+  → Split view was captured at `390-light`, `390-dark` and `320-dark-200`.
+  Across all seven hub modes `geometry.json` reports zero document overflow, zero undersized hub buttons, five range chips (30D default), four hero summary cells, five record cards (one featured + four supporting), one pinned card, 19 unique addressable anatomy keys, chart data rows matching the bucket plan (5 for 30D, 7 for 7D), custom panel inside the viewport, compare sheet 12 metric rows with `tableFits: true`, hero height 621/633/636 px at 390 Light+dark/320 Light/412 Light+dark and 982/1215 px at 200% text, and zero exercise/photo overflow, zero
+  page errors, 7D seven weekday labels `Tue–Mon` with `Last 7 days · Momentum`,
+  year view 53 annual strip weeks/4 quarter tabs/3 visible of 12 months, and
+  photo split 2 images/2 modes/Split active at `72%`/44px range. Inspector
+  review of `hub-7d`, `exercise-chart`, `hub-map` (Light/dark/200%), and the
+  exported cards confirmed the chart readout no longer overlays the plot, the
+  exercise summary stays on one line, inactive dark muscles read clearly, and
+  exported values match the models.
 - **Performance/cost:** no new dependency or network call; chart geometry/
-  interaction is dependency-free SVG + DOM listeners with `ResizeObserver`
-  repositioning and a single bound controller per rendered chart. Existing
+  interaction is dependency-free SVG + DOM listeners with no resize observer or
+  overlay positioning and a single bound controller per rendered chart. Existing
   performance and offline PWA checks are part of `npm run preflight`.
 
 ## 8. Phase 7 — delivery slices
@@ -389,18 +428,19 @@ inputs on mobile; external import richness remains deferred.
 | AC | Criterion | Status | Evidence |
 | --- | --- | --- | --- |
 | AC1 | Momentum landing visibly refined with premium hierarchy, one summary, honest equal-period comparison, 7D first and 30D default | DONE | Before/after gallery; `progress_overview` + `progress_analytics_2` tests; hub browser check; capture geometry |
-| AC2 | Overview chart responds to Volume/Sets/Sessions, persists preference, announces and retains focus; interactive scrub/keyboard/fullscreen/data table/navigation work and respect reduced motion/no scroll hijack | DONE | Unit geometry/interaction tests; hub browser chart assertions (keyboard, drag, Escape, focus); CSS `touch-action: pan-y` + reduced-motion; captures |
+| AC2 | Overview chart responds to Volume/Sets/Sessions, persists preference, announces and retains focus; interactive scrub/keyboard/fullscreen/data table/navigation work with an unobstructed compact readout below the plot, touch-only keyboard hint hiding and no redundant direction arrows, respecting reduced motion/no scroll hijack | DONE | Unit geometry/interaction tests (readout outside plot, pointer/keyboard); hub browser chart assertions (keyboard, drag, Escape, focus, static readout below plot, split hints); CSS `touch-action: pan-y` + coarse-pointer hint hide + reduced-motion; captures |
 | AC3 | 7D range uses rolling 7 calendar days incl today, previous 7 days, daily weekday buckets, rest/missing days, propagates across consumers, survives reload | DONE | `progress_analytics_2` DST/bucket/propagation tests; hub browser 7D assertions + persisted reload block; `hub-7d-390-light/dark.png` |
 | AC4 | Custom date range uses discreet calendar control, validates inclusive local dates, compares equal previous window, persists and restores focus | DONE | Unit validation/persistence/import-merge tests; hub browser custom block; `hub-custom-390-*`; geometry panel bounds |
 | AC5 | Record book gives engaging recent PR/all-time experience with featured achievement, supporting records, improvement indicators, contextual method, estimated vs direct labels and unit conversion | DONE | `recordsHTML` tests; `records-browser-check`; `hub-records-*`, `records-sheet-*` captures |
-| AC6 | Exercise analytics is chart-led with prominent current/change, metric switch, PR markers, previous comparison, scrub/fullscreen, direct workout access, coaching performance read, pin and share | DONE | `progress_analytics_2`, `exercise_detail*`, `exercise_range_handoff` tests; `all-lifts` + hub browser checks; `exercise-*` captures |
-| AC7 | Original anatomical training map replaces prior artwork; addressable 19 muscle keys, front/back, filters, direct/assist split, 8-week trend, exercise/workout drilldowns, accessible alternatives, Light/dark, decorative mode | DONE | `anatomy.js`/`body-heatmap.js`/`muscles.js` tests; hub browser map assertions; `NOTICE.md`; map captures |
+| AC6 | Exercise analytics is chart-led with prominent current/change, metric switch, PR markers, previous comparison, compact readout/fullscreen, direct workout access without redundant jump, coaching performance read, unclipped 2×2 summary (102.5kg × 5), setup context, pin and share | DONE | `progress_analytics_2`, `progress_comparability`, `exercise_detail*`, `exercise_range_handoff` tests; `all-lifts` + hub browser checks (readout action, no jump, summary unclipped); `exercise-*` captures + exported card PNG |
+| AC7 | Refined original anatomical artwork: natural silhouette/proportions and contours, readable dark inactive muscles, accent selected highlight, addressable 19 muscle keys, front/back, filters, direct/assist split, 8-week trend, exercise/workout drilldowns, accessible alternatives, Light/dark, decorative mode | DONE | `anatomy.js`/`body-heatmap.js`/`muscles.js` tests; hub browser map assertions; `NOTICE.md`; refined map captures |
 | AC8 | Muscle-volume depth provides direct/assisting filter/detail, period comparison, weekly trend and contributor/workout drilldowns without universal optimal-volume or red-green claims | DONE | `progress_analytics_2` credits/contributors/history tests; hub browser map assertions; method/legend copy |
 | AC9 | Favourite pin flow uses existing store, shows Pinned exercises with trend/latest/change and no duplicate metadata, opens the same drilldown and unpins with focus/announcement | DONE | Unit pin tests; hub browser pin→Progress→unpin and no-duplicate-meta assertions; `hub-pinned-*` captures |
-| AC10 | Compare periods sheet compares blocks with normalisation for unequal durations, matched same-exercise strength only, muscle shares, PRs, activation adherence, validation and focus return | DONE | `progress_analytics_2` equal/unequal/adherence tests; hub browser compare-sheet block; `compare-sheet-*` captures |
+| AC10 | Compare periods sheet compares blocks with normalisation for unequal durations, strength only within same exercise + setup bucket + calculation convention (mixed excluded/counted; archived/unrecognised labels; legacy separate), muscle shares, complete-index PRs, current-schedule adherence, validation and focus return | DONE | `progress_analytics_2` + `progress_comparability` equal/unequal/adherence/setup/convention/mixed/zero tests; hub browser compare-sheet block; `compare-sheet-*` captures |
 | AC11 | Consistency/year heatmap presents annual strip + active weeks/longest streak + quarter tabs while keeping all 12 months/day buttons and respecting rest days | DONE | `progress_analytics_2` + `year_heatmap*` tests; existing year-review browser blocks; geometry 53 weeks/4 tabs/3 visible months; `year-heatmap-*` captures |
 | AC12 | Photo comparison supports Side-by-side and Split view with accessible reveal control and local-first photo ownership | DONE | `measures-browser-check` split assertions; `photo-split-*` captures and geometry; existing photo browser check |
-| AC13 | Share Studio includes improved Progress card and exercise progress chart card without new theme colours | DONE | `progress_analytics_2` share paint test; `progress_share_card`/`progress_share_rows` suites; hub browser Share chart control assertion |
+| AC13 | Share Studio includes improved Progress card and exercise progress chart card without new theme colours; exported PNGs match display models/units and include setup context | DONE | `progress_analytics_2` share paint test; `progress_comparability` lbs volume single-conversion/setup test; `progress_share_card`/`progress_share_rows` suites; hub browser Share chart control assertion; inspected `after/export-*.png` |
 | AC14 | Unit/shape/model integrity (kg/lbs, warm-ups, shapes, legacy dates, boundaries, sparse histories) | DONE | `progress_analytics_2` + `progress_overview` mixed fixtures; existing analytics/data suites; records-sheet lb conversion fix |
 | AC15 | Accessibility, mobile geometry and themes: 320/390/412, Light/Studio dark, 200% text, 44px, focus/Back, no horizontal overflow, reduced motion | DONE | Hub/records/measures/all-lifts browser checks; capture geometry zero overflow/undersized buttons at all seven modes; inspected captures |
-| AC16 | Regression and delivery gates: typecheck, unit suite, `verify`, full `preflight`, Android build, regenerated build-id/precache, docs/handoff/gallery updated, exact-head PR CI green | DONE locally; exact-head CI checked on the pushed PR head; physical Android NOT RUN | `npm test` 3,933/3,933; `npm run verify`; `npm run preflight` result; Android `BUILD SUCCESSFUL`; build `b078542ad4564`; full preflight 75/75 in 721.7 s; `HANDOFF.md`; draft PR #541 updated before owner-authorised merge |
+| AC16 | Regression and delivery gates: typecheck, unit suite, `verify`, full `preflight`, Android build, regenerated build-id/precache, docs/handoff/gallery updated, exact-head PR CI green | DONE locally; exact-head CI checked on the pushed PR head; physical Android NOT RUN | `npm test` 3,944/3,944; `npm run verify`; `npm run preflight` 75/75 in 951.9 s; Android `BUILD SUCCESSFUL`; build `b465cf7ba7b6f`; `HANDOFF.md`; draft PR #541 updated before owner-authorised merge |
+| AC17 | Release-blocker equipment setup comparability: only genuinely comparable strength evidence (canonical exercise + exact setup bucket + convention, ≥2 sessions per period, mixed/malformed fail closed, legacy separate, archived/restored labels, insufficient/substitutions excluded) and setup context on pinned/PR/record/exercise/Main-exercise/share surfaces | DONE | New 11-test `tests/progress_comparability.test.js`; `progress_analytics_2` chart CSS test; refreshed `progress-hub-browser-check`; `js/analytics/comparability.js` shared adapter |

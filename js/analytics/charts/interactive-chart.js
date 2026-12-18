@@ -8,9 +8,9 @@
 //
 // Builders call `interactiveChartHTML(config)` to get markup and then
 // `initInteractiveCharts(container)` after inserting it into the DOM. Static
-// markup already contains the latest point's tooltip, so tests and no-script
-// inspection still see real evidence; the controller adds pointer/keyboard
-// interaction and repositions the tooltip.
+// markup already contains the latest point's compact inspection readout below
+// the plot, so the chart itself stays unobstructed before interaction and
+// tests/no-script inspection still see real evidence.
 //
 // Vertical scrolling is never hijacked: `touch-action: pan-y` lets the page pan
 // and only horizontal/tap exploration selects a point (pointercancel ends a
@@ -44,14 +44,16 @@ function actionHTML(action) {
   return `<button type="button" class="ichart__action" ${attrs.join(' ')}${aria}>${esc(label)} <span aria-hidden="true">→</span></button>`;
 }
 
-/** Tooltip markup for one point. Every field is escaped at build time. */
+/** Compact inspection readout for one selected point (rendered below the plot). */
 function tooltipHTML(point) {
   const meta = [point.previousText, point.deltaText].filter(Boolean)
     .map((line) => `<span class="ichart__tip-line">${esc(line)}</span>`).join('');
-  return `<span class="ichart__tip-title">${esc(point.fullLabel || point.label || '')}</span>
-    <strong class="ichart__tip-value">${esc(point.valueText || '')}</strong>
-    ${point.pr ? `<span class="ichart__tip-pr">${esc(point.pr)}</span>` : ''}
-    ${meta ? `<span class="ichart__tip-meta">${meta}</span>` : ''}
+  return `<div class="ichart__inspect-main">
+      <span class="ichart__tip-title">${esc(point.fullLabel || point.label || '')}</span>
+      <strong class="ichart__tip-value">${esc(point.valueText || '')}</strong>
+      ${point.pr ? `<span class="ichart__tip-pr">${esc(point.pr)}</span>` : ''}
+    </div>
+    ${meta ? `<div class="ichart__tip-meta">${meta}</div>` : ''}
     ${actionHTML(point.action)}`;
 }
 
@@ -99,6 +101,7 @@ function liveText(point) {
  *   showExpand?: boolean,
  *   hideTitle?: boolean,
  *   hint?: string,
+ *   keyboardHint?: string,
  *   emptyText?: string,
  * }} config
  * @returns {string}
@@ -125,7 +128,6 @@ export function interactiveChartHTML(config) {
   const initialIndex = clamp(requestedInitial, 0, Math.max(0, points.length - 1));
   const initialPoint = points[initialIndex] || { label: '', valueText: '' };
   const initialCoord = geometry.points[initialIndex] || { x: width / 2, y: height / 2 };
-  const initialPct = clamp((initialCoord.x / width) * 100, 24, 76);
 
   const yTicks = geometry.yTicks.map((tick) => `
     <line x1="${geometry.plotLeft}" y1="${tick.y.toFixed(1)}" x2="${geometry.plotRight}" y2="${tick.y.toFixed(1)}" class="ichart__grid"></line>
@@ -203,7 +205,7 @@ export function interactiveChartHTML(config) {
       </button>` : ''}
     </div>
     <div class="ichart__plot ${config.plotClass || ''}" role="group" tabindex="0"
-      aria-label="${esc(`${label}. ${config.hint || 'Use left and right arrow keys to inspect points; the data table below lists every value.'}`)}"
+      aria-label="${esc(`${label}. ${config.hint || 'Interactive chart'}. Use left and right arrow keys to inspect points; the data table below lists every value.`)}"
       data-selected-index="${initialIndex}">
       <svg class="${svgClass}" viewBox="0 0 ${width} ${height}" ${config.svgClass === 'pg2-chart__svg' ? 'role="img" aria-label="' + esc(label) + '"' : 'aria-hidden="true"'} focusable="false">
         <defs>
@@ -220,11 +222,14 @@ export function interactiveChartHTML(config) {
         ${cursorMarkup}
         ${xLabels}
       </svg>
-      <div class="ichart__tip" style="left:${initialPct.toFixed(1)}%;transform:translateX(-50%)">${tooltipHTML(initialPoint)}</div>
       ${wrapped ? '' : empty}
     </div>
+    <div class="ichart__tip" aria-label="Selected chart point">${tooltipHTML(initialPoint)}</div>
     <p class="ichart__live sr-only" aria-live="polite"></p>
-    <p class="ichart__hint">${esc(config.hint || 'Tap or drag across the chart to inspect a period · arrow keys move the selection.')}</p>
+    <p class="ichart__hint">
+      <span class="ichart__hint-pointer">${esc(config.hint || 'Tap or drag across the chart to inspect a period.')}</span>
+      ${config.keyboardHint === '' ? '' : `<span class="ichart__hint-keys">${esc(config.keyboardHint || '← → arrow keys move the selection.')}</span>`}
+    </p>
     ${dataTable}
     <button type="button" class="ichart__close" data-ichart-close aria-label="Close expanded chart">Close chart</button>
   </div>`;
@@ -252,25 +257,6 @@ function bindChart(wrapper, cfg) {
     placeholder: null,
     savedParent: null,
     savedNext: null,
-    resizeObserver: null,
-  };
-
-  const placeTip = () => {
-    const coord = cfg.geometry.points[state.index];
-    if (!coord) return;
-    const plotRect = plot.getBoundingClientRect();
-    const tipRect = tip.getBoundingClientRect();
-    if (plotRect.width > 0 && tipRect.width > 0) {
-      const desired = (coord.x / cfg.width) * plotRect.width;
-      const half = Math.min(tipRect.width / 2, plotRect.width / 2);
-      const left = clamp(desired, half, Math.max(half, plotRect.width - half));
-      tip.style.left = `${left.toFixed(1)}px`;
-      tip.style.transform = 'translateX(-50%)';
-    } else {
-      const pct = clamp((coord.x / cfg.width) * 100, 24, 76);
-      tip.style.left = `${pct.toFixed(1)}%`;
-      tip.style.transform = 'translateX(-50%)';
-    }
   };
 
   const select = (index, { announce = true } = {}) => {
@@ -292,7 +278,6 @@ function bindChart(wrapper, cfg) {
     });
     tip.innerHTML = cfg.tooltipHTML[next] || '';
     if (live && announce) live.textContent = cfg.liveText[next] || '';
-    placeTip();
   };
 
   const selectFromClientX = (clientX) => {
@@ -310,7 +295,7 @@ function bindChart(wrapper, cfg) {
 
   plot.addEventListener('pointerdown', (event) => {
     const target = /** @type {Element} */ (event.target);
-    if (target.closest('.ichart__tip') || target.closest('button') || target.closest('a')) return;
+    if (target.closest('button') || target.closest('a')) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     state.dragging = true;
     state.pointerId = event.pointerId;
@@ -375,14 +360,9 @@ function bindChart(wrapper, cfg) {
     state.placeholder = null;
     state.savedParent = null;
     state.savedNext = null;
-    if (state.resizeObserver) {
-      try { state.resizeObserver.disconnect(); } catch { /* ignore */ }
-      state.resizeObserver = null;
-    }
     if (expandBtn) {
       try { expandBtn.focus({ preventScroll: true }); } catch { /* ignore */ }
     }
-    placeTip();
   };
 
   const onExpandedKeyDown = (event) => {
@@ -432,13 +412,6 @@ function bindChart(wrapper, cfg) {
     if (closeBtn) {
       try { closeBtn.focus({ preventScroll: true }); } catch { /* ignore */ }
     }
-    if (typeof ResizeObserver !== 'undefined') {
-      try {
-        state.resizeObserver = new ResizeObserver(() => placeTip());
-        state.resizeObserver.observe(plot);
-      } catch { /* ignore */ }
-    }
-    placeTip();
   };
 
   expandBtn?.addEventListener('click', () => {
@@ -446,21 +419,13 @@ function bindChart(wrapper, cfg) {
   });
   closeBtn?.addEventListener('click', collapse);
 
-  // Any navigation action from the floating tooltip or table collapses the
+  // Any navigation action from the inspection readout or table collapses the
   // full-screen layer before the app router moves to another screen.
   wrapper.addEventListener('click', (event) => {
     const target = /** @type {Element} */ (event.target);
     if (target.closest('[data-action]') && state.expanded) collapse();
   }, true);
 
-  win?.addEventListener('resize', placeTip);
-  if (typeof ResizeObserver !== 'undefined') {
-    try {
-      const observer = new ResizeObserver(() => placeTip());
-      observer.observe(wrapper);
-      state.boundObserver = observer;
-    } catch { /* ignore */ }
-  }
   select(state.index, { announce: false });
   BOUND.set(wrapper, { select, collapse, state });
 }

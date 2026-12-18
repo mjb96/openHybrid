@@ -5,9 +5,9 @@
 //
 // Uses the deterministic synthetic athlete on a pinned clock. Captures the
 // redesigned hub, 7D/custom ranges, interactive chart, record book, training
-// map, compare-periods sheet, records sheet, exercise analytics, year heatmap
-// and photo comparison at 320/390/412 in Light/Studio dark and 200% text. No
-// real athlete data is used.
+// map, compare-periods sheet, records sheet, exercise analytics, year heatmap,
+// photo comparison at 320/390/412 in Light/Studio dark and 200% text, plus the
+// real exported Progress/exercise share-card PNGs. No real athlete data is used.
 // =============================================================================
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -75,6 +75,25 @@ const openHub = async (page) => {
   await page.waitForTimeout(350);
 };
 
+const disableWebShare = async (page) => {
+  // Capture the download path so the exported PNG is the same bytes the app
+  // saves on desktop; headless Chromium on macOS otherwise exposes Web Share.
+  await page.evaluate(() => {
+    try {
+      Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+      Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true });
+    } catch { /* ignore */ }
+  });
+};
+
+const downloadCard = async (page, selector, name) => {
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout: 20000 }),
+    page.click(selector),
+  ]);
+  await download.saveAs(path.join(OUT, name));
+};
+
 const dismissOverlay = async (page) => {
   await page.evaluate(() => document.querySelector('.celebration-overlay')?.click());
   await page.waitForTimeout(180);
@@ -129,6 +148,7 @@ try {
       viewport: { width: mode.width, height: 900 },
       timezoneId: SYNTHETIC_TIMEZONE,
       colorScheme: mode.theme,
+      acceptDownloads: true,
     });
     await context.addInitScript(pinClock, SYNTHETIC_CLOCK_MS);
     await context.addInitScript(([key, value]) => {
@@ -139,6 +159,7 @@ try {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(base, { waitUntil: 'networkidle' });
     await page.waitForTimeout(500);
+    await disableWebShare(page);
     await dismissOverlay(page);
     if (mode.scale === 2) {
       await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
@@ -313,6 +334,17 @@ try {
     }));
     if (FOCUSED.has(mode.key)) await shot(page, `year-heatmap-${mode.key}`);
 
+    // Real exported share-card PNGs (after all screenshots so the download
+    // toast never appears in a captured surface).
+    if (mode.key === '390-dark') {
+      await openHub(page);
+      await page.waitForSelector('#analytics-hub.active .pg2-overview', { timeout: 15000 });
+      await downloadCard(page, '#analytics-hub [data-action="share-progress"]', 'export-progress-card-390-dark.png');
+      await page.locator('#analytics-hub .pg2-record').first().click();
+      await page.waitForSelector('#analytics-strength-entity.active', { timeout: 6000 });
+      await downloadCard(page, '#analytics-strength-entity [data-action="share-exercise-progress"]', 'export-exercise-card-390-dark.png');
+    }
+
     evidence.push({ mode, geometry, sevenDay, customPanel, compareBtnHeight, compare, records, exercise, year, errors });
     await context.close();
   }
@@ -330,6 +362,7 @@ for (const mode of PHOTO_MODES) {
     viewport: { width: mode.width, height: 900 },
     timezoneId: SYNTHETIC_TIMEZONE,
     colorScheme: mode.theme,
+    acceptDownloads: true,
   });
   await context.addInitScript(pinClock, SYNTHETIC_CLOCK_MS);
   await context.addInitScript(([key, value]) => {
