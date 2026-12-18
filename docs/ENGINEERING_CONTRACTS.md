@@ -1269,11 +1269,23 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   `js/analytics/period-compare.js` + `compare-sheet.js` own the managed
   `sheet/progress-compare` bottom sheet: equal/unequal window normalisation,
   totals/per-week rates, activation adherence projected from the current
-  schedule, comparable strength only for the exact canonical exercise + setup
-  bucket + calculation convention with ≥2 dated sessions in each period
-  (mixed/malformed entries excluded and counted; archived/unrecognised setup
-  labels retained; zero denominators never claimed), muscle share deltas, PRs
-  from `allEvents` and method notes;
+  schedule over the complete activation date span (no silent 370-day cap;
+  programmes longer than one year are counted fully), comparable strength only
+  for the exact canonical exercise + setup bucket + calculation convention with
+  ≥2 dated sessions in each period (mixed/malformed entries excluded and
+  counted; archived/unrecognised setup labels retained; zero denominators never
+  claimed), muscle share deltas, PRs from `allEvents` and method notes.
+  `js/state/activation-identity.js` exports `effectiveWeekActivationId` /
+  `slotActivationId`: stored activation ids win; legacy unstamped weeks belong
+  to the active activation when their programme matches (otherwise the
+  historical `current` bucket). The activation list, slot filtering
+  (`indexSlotsByDate` dedup now keeps legacy and another stamped activation's
+  overlapping same-date sessions distinct while still collapsing legacy copies),
+  adherence logged-date set and PR event attribution all use this one rule; an
+  activation window counts only its own slots and PR events, and an empty
+  stamped scaffold preserves its date window without manufacturing a logged
+  strength session. Adherence always states it projects the current schedule
+  over the activation dates and never reconstructs a historical schedule;
   `view-year-heatmap.js` adds the annual strip, active-weeks/longest-streak facts
   and quarter tabs while retaining all 12 monthly grids and day buttons;
   `js/ui/photo-viewer.js` adds Side-by-side / Split comparison with a 44px

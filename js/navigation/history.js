@@ -116,6 +116,7 @@ const FOCUS_IDENTITY = [
   'data-context', 'data-target', 'data-entity', 'data-activity-id',
   'data-date', 'data-week', 'data-day', 'data-program-id', 'data-routine-id',
   'data-exname', 'data-setting-key', 'data-anchor', 'data-page', 'data-band-origin', 'data-action',
+  'data-record-setup-key', 'data-record-cohort', 'data-record-convention-label', 'data-record-date',
 ];
 
 /** @param {Element|null} root @param {Element|null} trigger @param {Window|HTMLElement} scroller */

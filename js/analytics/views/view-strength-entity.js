@@ -310,7 +310,18 @@ function setRecordsHTML(model) {
   </section>`;
 }
 
-/** @param {any} state @param {{id?:string,name?:string}} entity */
+/**
+ * @param {any} state
+ * @param {{
+ *   id?: string,
+ *   name?: string,
+ *   setupId?: string|null,
+ *   cohort?: string,
+ *   conventionLabel?: string,
+ *   recordDate?: string,
+ *   historicalRecord?: boolean,
+ * }} entity
+ */
 export function renderExerciseDetail(state, entity = {}) {
   const root = document.getElementById('strengthEntityDetail');
   if (!root) return;
@@ -321,6 +332,9 @@ export function renderExerciseDetail(state, entity = {}) {
     startISO: _exerciseCustomRange?.startISO,
     endISO: _exerciseCustomRange?.endISO,
     metric: _exerciseMetric,
+    setupId: entity.setupId,
+    cohort: entity.cohort,
+    conventionLabel: entity.conventionLabel,
   });
   const pinned = isFavourite(state, name);
   const rangeButton = (id) => `<button type="button" class="an-segment__button ${!_exerciseCustomRange && _exerciseRange === id ? 'is-active' : ''}" data-exercise-range="${id}" aria-pressed="${!_exerciseCustomRange && _exerciseRange === id}">${EXERCISE_RANGE_LABELS[id] || id}</button>`;
@@ -348,9 +362,16 @@ export function renderExerciseDetail(state, entity = {}) {
       </button>
     </div>
   </header>`;
+  const setupLabelText = model.setupContext?.label || model.setupContext?.displayLabel || 'No setup';
+  const archivedText = model.setupContext?.archived ? ' (archived)' : '';
+  const setupContextLine = model.historicalRecord && model.recordContextDiffers
+    ? `<p class="ex-setup-context"><b>Record context · ${esc(setupLabelText)}${esc(archivedText)}${model.cohortLabel ? ` · ${esc(model.cohortLabel)}` : ''}</b><span>Showing this record’s own equipment setup and calculation convention. Your active setup was not changed.</span></p>`
+    : model.setupContext?.configured
+      ? `<p class="ex-setup-context"><b>Setup · ${esc(model.setupContext.label || 'No setup')}</b><span>Only matching setup sessions are compared; mixed-setup sessions are excluded.</span></p>`
+      : '';
   const rangeNav = `<nav class="an-segment an-segment--five ex-range" aria-label="Exercise history range">${EXERCISE_RANGES.map(rangeButton).join('')}</nav>
     ${_exerciseCustomRange ? `<p class="ex-custom-range">Custom · ${esc(customLabel)}</p>` : ''}
-    ${model.setupContext?.configured ? `<p class="ex-setup-context"><b>Setup · ${esc(model.setupContext.label || 'No setup')}</b><span>Only matching setup sessions are compared; mixed-setup sessions are excluded.</span></p>` : ''}`;
+    ${setupContextLine}`;
 
   const body = !model.hasData ? `
     <div class="an-empty-state ex-empty">
@@ -410,7 +431,7 @@ export function renderExerciseDetail(state, entity = {}) {
       const rangeLabel = model.rangeWindow?.startISO
         ? formatWeekRange(model.rangeWindow.startISO, model.rangeWindow.endISO) || 'Selected range'
         : 'All time';
-      const setupLabel = model.setupContext?.configured ? (model.setupContext.label || 'No setup') : '';
+      const setupLabel = model.setupContext?.configured ? (model.setupContext.label || model.setupContext.displayLabel || 'No setup') : '';
       try {
         await shareExerciseProgress(model, { name, rangeLabel, setupLabel, toast: showToast });
       } catch {

@@ -56,6 +56,51 @@ export function activeSetupContext(state, exerciseName) {
 }
 
 /**
+ * Resolve one exact setup bucket for historical analytics navigation without
+ * reading or mutating the athlete's active selection. `setupId === undefined`
+ * keeps ordinary active-context behaviour; `null` is the legacy/no-setup
+ * bucket; a string resolves archived/removed definitions by their stored id
+ * and keeps unknown ids visibly distinct.
+ */
+export function setupContextFor(state, exerciseName, setupId = undefined) {
+  if (setupId === undefined) return activeSetupContext(state, exerciseName);
+  const read = readExerciseSetupState(state, exerciseName);
+  const context = resolveExerciseSetupContext(state, exerciseName, setupId);
+  const setup = context.setup || null;
+  const label = setup?.name || (setupId != null && !context.known ? 'Unrecognised setup' : '');
+  const configured = read.setups.length > 0 || setupId != null;
+  return {
+    setupId: context.id ?? null,
+    setup,
+    label,
+    configured,
+    displayLabel: label || 'No setup',
+    historical: true,
+    archived: setup?.archived === true,
+    known: context.known !== false,
+  };
+}
+
+/** Parse a serialized setup bucket key (used by record navigation links). */
+export function setupIdFromBucketKey(value) {
+  if (value == null) return undefined;
+  const text = String(value);
+  if (text === 'legacy') return null;
+  if (text.startsWith('setup:')) return text.slice('setup:'.length) || null;
+  return undefined;
+}
+
+/** Human label for one calculation convention bucket. */
+export function conventionLabelFor(cohort, cohorts = null) {
+  if (cohort === 'legacy') return 'legacy convention';
+  const list = cohorts == null
+    ? [String(cohort)]
+    : [...new Set([...cohorts].filter((entry) => entry !== 'legacy'))].sort();
+  if (list.length <= 1) return 'current convention';
+  return cohort === list[0] ? 'current convention' : 'saved convention';
+}
+
+/**
  * Group one stored session slot's lift entries by canonical exercise identity
  * and combine the working sets before checking setup uniformity.
  *
@@ -86,6 +131,21 @@ export function slotComparableExerciseGroups(slot) {
     ...group,
     setup: uniformSetupIdForSets(group.workingSets),
   }));
+}
+
+/**
+ * Navigation payload for one historical record row/event. The setup bucket is
+ * serialized with the same key used by analytics so null (legacy/no setup) is
+ * distinguishable from an absent attribute.
+ */
+export function recordNavigationData(record, fallbackDate = '') {
+  const setupId = record?.setupId ?? null;
+  return {
+    setupKey: setupBucketKey(setupId),
+    cohort: record?.cohort ?? 'legacy',
+    conventionLabel: record?.conventionLabel || '',
+    date: record?.date || record?.bestDate || fallbackDate || '',
+  };
 }
 
 /** Key for one comparable strength bucket (exercise + setup + convention). */

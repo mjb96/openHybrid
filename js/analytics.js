@@ -29,6 +29,7 @@ import {
   applyExerciseProgressRange,
   renderExerciseDetail,
   renderMuscleDetail,
+  setExerciseRange,
 } from './analytics/views/view-strength-entity.js';
 import { renderRunningMetricDetail } from './analytics/views/view-running-metric.js';
 import { renderStrengthMetricDetail } from './analytics/views/view-strength-metric.js';
@@ -160,7 +161,19 @@ export function setAnalyticsContext(ctx, options = {}) {
     _analyticsBandOrigin = options.bandOrigin || null;
   }
   if (options.origin) _analyticsOrigin = options.origin === 'home' ? 'home' : 'insights';
-  _analyticsEntity = options.entity ? { id: options.entity, name: options.entityName || '' } : null;
+  const entityContext = options.entity ? { id: options.entity, name: options.entityName || '' } : null;
+  if (entityContext) {
+    if (Object.prototype.hasOwnProperty.call(options, 'setupId') && options.setupId !== undefined) {
+      entityContext.setupId = options.setupId;
+    }
+    if (options.cohort !== undefined && options.cohort !== null && options.cohort !== '') {
+      entityContext.cohort = String(options.cohort);
+    }
+    if (options.conventionLabel) entityContext.conventionLabel = String(options.conventionLabel);
+    if (options.recordDate) entityContext.recordDate = String(options.recordDate);
+    if (options.historicalRecord === true) entityContext.historicalRecord = true;
+  }
+  _analyticsEntity = entityContext;
   // Entering the leaf resets its local controls; the site deep link (the Body
   // band's tap) selects the field it names.
   _measuresMode = 'list';
@@ -1273,9 +1286,23 @@ export function renderAnalytics() {
     case 'exercise': {
       // A9: the window the athlete chose in Progress carries into the lift, so
       // a 1-year question is not answered with a 12-week chart; custom windows
-      // travel with their exact local dates.
+      // travel with their exact local dates. A historical record whose date is
+      // outside that window opens the full comparable bucket so the referenced
+      // achievement is actually visible; in-range records keep the chosen range.
       if (_analyticsOrigin === 'insights') {
-        applyExerciseProgressRange(activeProgressRangeSpec());
+        if (_analyticsEntity?.historicalRecord) {
+          const active = activeProgressRange();
+          const date = _analyticsEntity.recordDate || '';
+          const included = !!date
+            && (!active?.startISO || date >= active.startISO)
+            && date <= (active?.endISO || '');
+          if (included) applyExerciseProgressRange(activeProgressRangeSpec());
+          else setExerciseRange('all');
+        } else {
+          applyExerciseProgressRange(activeProgressRangeSpec());
+        }
+      } else if (_analyticsEntity?.historicalRecord) {
+        setExerciseRange('all');
       }
       document.getElementById('analytics-strength-entity').classList.add('active');
       renderExerciseDetail(_getState(), _analyticsEntity || {});

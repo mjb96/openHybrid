@@ -257,6 +257,41 @@ export function priorActivationSummaries(state) {
  * @param {any} state
  * @returns {string} the active activation id
  */
+/**
+ * Effective activation membership of one stored week. An explicit stored
+ * `activationId` always wins. Legacy/unstamped weeks belong to the active
+ * activation when their programme matches the active programme (including
+ * weeks without a programme id); otherwise they keep the historical
+ * `'current'` bucket. This is the one rule used by activation lists, slot
+ * filtering, adherence and PR attribution.
+ * @param {any} state
+ * @param {any} week
+ */
+export function effectiveWeekActivationId(state, week) {
+  const stored = typeof week?.activationId === 'string' ? week.activationId.trim() : '';
+  if (stored) return stored;
+  const activeProgramId = state?.activeProgramId || '';
+  const programId = week?.programId || activeProgramId;
+  if (programId && programId === activeProgramId) return state?.activeActivationId || 'current';
+  return 'current';
+}
+
+/**
+ * Effective activation membership of one dated slot from `indexSlotsByDate`.
+ * Raw week data is preferred when present so legacy fallback matches
+ * `effectiveWeekActivationId` exactly.
+ * @param {any} state
+ * @param {any} slot
+ */
+export function slotActivationId(state, slot) {
+  const raw = slot?.weekKey != null ? state?.weeks?.[slot.weekKey] : null;
+  if (raw && typeof raw === 'object') return effectiveWeekActivationId(state, raw);
+  return effectiveWeekActivationId(state, {
+    activationId: slot?.activationId,
+    programId: slot?.programId,
+  });
+}
+
 export function ensureActivation(state) {
   if (!state.activeActivationId) {
     beginActivation(state, state.activeProgramId, parseInt(state.currentWeek, 10) || 1);

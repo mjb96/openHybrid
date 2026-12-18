@@ -14,6 +14,7 @@ import { formatDayMonthShort } from '../../dates.js';
 import { interactiveChartHTML } from '../charts/interactive-chart.js';
 import { anatomyFigureHTML, ANATOMY_MUSCLE_KEYS } from '../anatomy.js';
 import { MUSCLE_LABELS } from '../calculations/volume-landmarks.js';
+import { recordNavigationData } from '../comparability.js';
 
 const METRIC_OPTIONS = Object.freeze([
   { id: 'volume', label: 'Volume' },
@@ -74,9 +75,15 @@ function chartTitle(metric) {
   return 'Strength sessions by period';
 }
 
-function liftWithSetup(lift, setupLabel = '') {
-  const name = String(lift || '');
-  return setupLabel ? `${name} · ${setupLabel}` : name;
+function liftWithSetup(lift, setupLabel = '', conventionLabel = '') {
+  return [String(lift || ''), setupLabel, conventionLabel].filter(Boolean).join(' · ');
+}
+
+function recordContextAttrs(record, fallbackDate = '') {
+  const nav = recordNavigationData(record, fallbackDate);
+  return ` data-record-setup-key="${esc(nav.setupKey)}" data-record-cohort="${esc(nav.cohort)}"`
+    + (nav.conventionLabel ? ` data-record-convention-label="${esc(nav.conventionLabel)}"` : '')
+    + (nav.date ? ` data-record-date="${esc(nav.date)}"` : '');
 }
 
 function prText(point, unit) {
@@ -84,7 +91,7 @@ function prText(point, unit) {
   if (!events.length) return '';
   const first = events[0];
   const more = events.length > 1 ? ` +${events.length - 1} more` : '';
-  return `PR · ${liftWithSetup(first.lift, first.setupLabel)} · ${displayWeightString(first.e1rm, unit)} ${unit}${more}`;
+  return `PR · ${liftWithSetup(first.lift, first.setupLabel, first.conventionLabel)} · ${displayWeightString(first.e1rm, unit)} ${unit}${more}`;
 }
 
 /**
@@ -261,11 +268,11 @@ function recordsHTML(story, unit) {
   const featureValue = recordValueText(featured, unit);
   const featureMeta = recordMeta(featured, unit);
   const gain = improvementText(featured, unit);
-  const featureLift = liftWithSetup(featured.lift, featured.setupLabel);
+  const featureLift = liftWithSetup(featured.lift, featured.setupLabel, featured.conventionLabel);
   const featureAria = `${featureLift}: ${kindLabel}, ${featureValue} estimated 1RM${featureMeta.previous ? `, ${featureMeta.previous}` : ''}${featureMeta.dateText ? `, ${featureMeta.dateText}` : ''}. Open exercise analytics.`;
   const feature = `<button type="button" class="pg2-record pg2-record--featured" data-action="open-analytics" data-context="exercise"
       data-entity="${esc(featured.liftId)}" data-entity-name="${esc(featured.lift)}"
-      data-band-origin="overview"${featured.date ? ` data-date="${esc(featured.date)}"` : ''}
+      data-band-origin="overview"${featured.date ? ` data-date="${esc(featured.date)}"` : ''}${recordContextAttrs(featured, featured.date)}
       aria-label="${esc(featureAria)}">
       <span class="pg2-record__badge" aria-hidden="true">${trophyIcon()}</span>
       <span class="pg2-record__body">
@@ -287,11 +294,11 @@ function recordsHTML(story, unit) {
       const value = recordValueText(card, unit);
       const meta = recordMeta(card, unit);
       const cardGain = improvementText(card, unit);
-      const cardLift = liftWithSetup(card.lift, card.setupLabel);
+      const cardLift = liftWithSetup(card.lift, card.setupLabel, card.conventionLabel);
       const aria = `${cardLift}: ${card.kind === 'pr' ? 'estimated 1RM PR' : 'all-time best'}, ${value} estimated 1RM${cardGain ? `, ${cardGain}` : ''}${meta.dateText ? `, ${meta.dateText}` : ''}. Open exercise analytics.`;
       return `<button type="button" class="pg2-record pg2-record--row" data-action="open-analytics" data-context="exercise"
           data-entity="${esc(card.liftId)}" data-entity-name="${esc(card.lift)}"
-          data-band-origin="overview"${card.date ? ` data-date="${esc(card.date)}"` : ''}
+          data-band-origin="overview"${card.date ? ` data-date="${esc(card.date)}"` : ''}${recordContextAttrs(card, card.date)}
           aria-label="${esc(aria)}">
           <span class="pg2-record__row-icon" aria-hidden="true">${medalIcon()}</span>
           <span class="pg2-record__row-copy">

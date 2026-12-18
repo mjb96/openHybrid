@@ -12,6 +12,7 @@ import { formatDayMonthShort, localDayKey } from '../dates.js';
 import { displayWeightString } from '../metrics/weight-unit.js';
 import { resolveExercise } from '../exercises/catalog.js';
 import { formatVolume } from './utils.js';
+import { recordNavigationData } from './comparability.js';
 import {
   buildPeriodComparison, listComparePeriods, resolveCompareWindow,
 } from './period-compare.js';
@@ -161,8 +162,12 @@ function prsHTML(model, unit) {
       <p class="pc-prs__kicker">Period ${letter} · ${period.prCount} estimated PR${period.prCount === 1 ? '' : 's'}</p>
       ${prs.length ? prs.map((event) => {
         const entity = resolveExercise(event.lift)?.id || event.lift;
-        const eventLift = event.setupLabel ? `${event.lift} · ${event.setupLabel}` : event.lift;
-        return `<button type="button" class="pc-pr" data-action="open-analytics" data-context="exercise" data-entity="${escapeHtml(entity)}" data-entity-name="${escapeHtml(event.lift)}" data-pc-close-nav>
+        const eventLift = [event.lift, event.setupLabel, event.conventionLabel].filter(Boolean).join(' · ');
+        const nav = recordNavigationData(event, event.date);
+        const recordAttrs = ` data-record-setup-key="${escapeHtml(nav.setupKey)}" data-record-cohort="${escapeHtml(nav.cohort)}"`
+          + (nav.conventionLabel ? ` data-record-convention-label="${escapeHtml(nav.conventionLabel)}"` : '')
+          + (nav.date ? ` data-record-date="${escapeHtml(nav.date)}"` : '');
+        return `<button type="button" class="pc-pr" data-action="open-analytics" data-context="exercise" data-entity="${escapeHtml(entity)}" data-entity-name="${escapeHtml(event.lift)}"${recordAttrs} data-pc-close-nav>
           <span class="pc-pr__lift">${escapeHtml(eventLift)}</span>
           <span class="pc-pr__meta">${escapeHtml(formatDayMonthShort(event.date))} · ${escapeHtml(weightEstimateText(event.e1rm, unit))}</span>
         </button>`;

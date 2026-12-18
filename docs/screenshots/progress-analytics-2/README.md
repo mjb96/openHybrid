@@ -86,9 +86,16 @@ supporting rows with distinct kind labels and improvement pills. The Records
 sheet adds three summary stats (Estimated PRs, Lifts tracked, Latest record),
 the featured latest achievement, a collapsed “How records are estimated” method
 (setup/convention separation explained), estimated-1RM labels, converted
-display units, wrapped lift names, one table row per lift + setup bucket and a
+display units, wrapped lift names, one table row per lift + setup bucket +
+calculation convention (convention labels appear only on collision), and a
 setup-labelled PR feed sourced from the complete event index while preserving
-search/table/feed hooks.
+search/table/feed hooks. Record links retain their exact setup/cohort/date
+context; opening a historical record resolves archived setups read-only, shows
+the `Record context · … (archived) · legacy convention` line with “Your active
+setup was not changed”, and opens the full comparable bucket when the record is
+outside the active range. The records browser check drives rendered navigation
+between active Home dumbbells and archived Commercial gym records through the
+table, a Progress record card and the PR feed, including 320px/200% overflow.
 
 ## Before → after: Exercise analytics
 

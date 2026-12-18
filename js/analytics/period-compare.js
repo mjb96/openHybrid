@@ -30,6 +30,7 @@ import { muscleCreditsForExercise } from '../exercises/catalog.js';
 import { MUSCLE_LABELS } from './calculations/volume-landmarks.js';
 import { allocatePercentages } from './percent.js';
 import { buildRecordIndex } from '../strength/pr-index.js';
+import { effectiveWeekActivationId, slotActivationId } from '../state/activation-identity.js';
 import { scheduledDayForDate } from '../schedule/week.js';
 import { resolveProgramForState } from '../programs/resolve.js';
 import { previousRange, resolveRange, validateCustomRange } from './ranges.js';
@@ -124,11 +125,10 @@ export function listComparePeriods(state, options = {}) {
   // otherwise to a clearly-labelled current programme group.
   /** @type {Map<string, { id: string, programId: string, dates: string[] }>} */
   const byActivation = new Map();
-  for (const [weekKey, week] of Object.entries(state?.weeks || {})) {
+  for (const week of Object.values(state?.weeks || {})) {
     if (!week || typeof week !== 'object') continue;
     const programId = week.programId || state?.activeProgramId || '';
-    const activationId = week.activationId
-      || (programId && programId === state?.activeProgramId ? state?.activeActivationId || 'current' : 'current');
+    const activationId = effectiveWeekActivationId(state, week);
     let entry = byActivation.get(activationId);
     if (!entry) {
       entry = { id: activationId, programId, dates: [] };
@@ -139,7 +139,6 @@ export function listComparePeriods(state, options = {}) {
       const date = localDayKey(value);
       if (date) entry.dates.push(date);
     }
-    void weekKey;
   }
   let activationCount = 0;
   for (const entry of byActivation.values()) {
@@ -218,19 +217,16 @@ export function resolveCompareWindow(state, option, options = {}) {
   };
 }
 
-function slotsInWindow(index, window) {
+function slotsInWindow(index, window, state = null) {
   const out = [];
   const seen = new Set();
   for (const [dateISO, slots] of index.allByDate) {
     if (dateISO < window.startISO || dateISO > window.endISO) continue;
     for (const slot of slots) {
-      if (window.activationId && slot.activationId && slot.activationId !== window.activationId) continue;
-      if (window.activationId && !slot.activationId && window.kind === 'activation') {
-        // Legacy weeks carry no activation id; only include them when they
-        // belong to the active programme and the active activation was matched
-        // to that legacy group.
-        if (!(window.id === `activation:${window.activationId}` && window.activationId === 'current')) continue;
-      }
+      // Activation windows use the same effective membership rule as the
+      // activation list, adherence and PR attribution (including legacy weeks
+      // with no stored activationId and overlapping activation dates).
+      if (window.activationId && slotActivationId(state, slot) !== window.activationId) continue;
       const marker = slotSessionMarker(slot);
       const key = `${dateISO}:${marker}:${slot.stats?.workingSets || 0}`;
       if (seen.has(key)) continue;
@@ -266,7 +262,7 @@ function emptyMetrics() {
  */
 function collectPeriod(state, window, ctx) {
   const index = ctx.index;
-  const rows = slotsInWindow(index, window);
+  const rows = slotsInWindow(index, window, state);
   const totals = emptyMetrics();
   /** @type {Map<string, number>} */
   const sessionsByDate = new Map();
@@ -430,9 +426,12 @@ function collectPeriod(state, window, ctx) {
     };
   }).filter((entry) => entry.dates > 0);
 
-  // PR events from the shared index, dated inside this window.
+  // PR events from the shared index, dated inside this window. Activation
+  // windows additionally require the event's originating session to belong to
+  // the same activation membership as every other metric in the window.
   const prs = (ctx.recordIndex?.allEvents ?? ctx.recordIndex?.feed ?? [])
-    .filter((event) => event.date >= window.startISO && event.date <= window.endISO)
+    .filter((event) => event.date >= window.startISO && event.date <= window.endISO
+      && (!window.activationId || event.activationId === window.activationId))
     .slice()
     .sort((a, b) => b.date.localeCompare(a.date) || b.e1rm - a.e1rm);
 
@@ -450,18 +449,17 @@ function collectPeriod(state, window, ctx) {
       let planned = 0;
       let logged = 0;
       const dateLimit = window.endISO > ctx.todayISO ? ctx.todayISO : window.endISO;
-      let guard = 0;
-      for (let cursor = window.startISO; cursor <= dateLimit && guard < 370; cursor = /** @type {string} */ (addDaysISO(cursor, 1))) {
-        guard += 1;
+      // Logged strength dates come from the same activation-filtered rows as
+      // every other metric, so overlapping activations and legacy weeks cannot
+      // credit another activation's session.
+      const loggedDates = new Set(rows
+        .filter(({ slot }) => Number(slot?.stats?.workingSets) > 0)
+        .map(({ dateISO }) => dateISO));
+      for (let cursor = window.startISO; cursor && cursor <= dateLimit; cursor = /** @type {string} */ (addDaysISO(cursor, 1))) {
         const scheduled = scheduledDayForDate(state, program, cursor);
         if (!scheduled || !programHasStrengthDay(program, scheduled.day)) continue;
         planned += 1;
-        const hasStrength = (index.allByDate.get(cursor) || []).some((slot) => {
-          if (!(Number(slot?.stats?.workingSets) > 0)) return false;
-          if (window.activationId && slot.activationId && slot.activationId !== window.activationId) return false;
-          return true;
-        });
-        if (hasStrength) logged += 1;
+        if (loggedDates.has(cursor)) logged += 1;
       }
       adherence = planned > 0
         ? {
@@ -646,8 +644,8 @@ export function buildPeriodComparison(state, options) {
       'Estimated 1RM is projected from eligible rep working sets, not a tested single. Strength comparisons include only the same canonical exercise, exact equipment setup bucket and calculation convention with at least two dated sessions in each period.',
       'Mixed-setup sessions and malformed setup stamps fail closed and never enter a comparable strength bucket. Legacy unstamped sets stay separate from setup-stamped sets, and removed-setup history remains isolated under its original setup id.',
       'Muscle shares are estimated credit-weighted set percentages (1.0 primary, 0.5/0.25 supporting). They describe distribution, not an optimal-volume target or muscle growth.',
-      'Programme adherence is shown only for a programme activation with a resolvable schedule; it is the current schedule projected over the activation dates, not the historical schedule that may have been edited since.',
-      'PR counts come from the shared estimated-1RM PR index (scoped to the same equipment setup and calculation convention) and are dated inside each period.',
+      'Programme adherence is shown only for a programme activation with a resolvable schedule; it is the current schedule projected over all activation dates (including runs longer than one year), not a reconstructed historical schedule. Logged days use the same activation membership as the other metrics, including legacy weeks and overlapping activation dates.',
+      'PR counts come from the shared estimated-1RM PR index (scoped to the same equipment setup and calculation convention) and are dated inside each period; activation comparisons also require the record event to belong to that activation.',
     ],
   };
 }

@@ -25,7 +25,7 @@ import { displayWeightString, fromCanonicalWeight } from '../metrics/weight-unit
 import { setCalculationCohort } from '../workout/set-calculator.js';
 import { comparePeriodValues } from './period-comparison.js';
 import { validateCustomRange } from './ranges.js';
-import { activeSetupContext } from './comparability.js';
+import { activeSetupContext, setupContextFor } from './comparability.js';
 
 // New Progress vocabulary is 7D / 30D / 3M / 1Y / All. The old 4w/12w/6m ids
 // stay accepted so saved drilldowns, tests and deep links keep resolving.
@@ -129,7 +129,17 @@ function convertSetRecordWeights(records, unit) {
  *
  * @param {any} state
  * @param {string} exerciseName
- * @param {{ range?: string|{id:string,startISO?:string,endISO?:string}, rangeSpec?: any, startISO?: string, endISO?: string, metric?: string, now?: Date }} [opts]
+ * @param {{
+ *   range?: string|{id:string,startISO?:string,endISO?:string},
+ *   rangeSpec?: any,
+ *   startISO?: string,
+ *   endISO?: string,
+ *   metric?: string,
+ *   now?: Date,
+ *   setupId?: string|null,
+ *   cohort?: string,
+ *   conventionLabel?: string,
+ * }} [opts]
  */
 export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
   const today = localDayKey(opts.now || new Date());
@@ -138,13 +148,21 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
   const startISO = window.startISO;
   const endISO = window.endISO;
   const unit = state?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg';
-  // Compare only the exercise's active equipment setup bucket (legacy null
-  // when no setups are configured) and latest calculation convention. Mixed or
-  // malformed setup sessions fail closed in the canonical history query, and
-  // legacy rows vs frozen calculation snapshots are never merged into one
-  // improvement claim: every trend, PR, set record and comparison below comes
-  // from one genuinely comparable bucket.
-  const setupContext = activeSetupContext(state, exerciseName);
+  // Compare only one exact equipment setup bucket and calculation convention.
+  // Ordinary navigation uses the active setup and latest convention; historical
+  // record navigation may pin any stored/archived setup bucket and convention
+  // (including legacy/no setup) without reading or mutating the active choice.
+  // Mixed or malformed setup sessions fail closed in the canonical history
+  // query, and legacy rows vs frozen calculation snapshots are never merged
+  // into one improvement claim: every trend, PR, set record and comparison
+  // below comes from one genuinely comparable bucket.
+  const hasSetupSelection = opts.setupId !== undefined;
+  const hasCohortSelection = opts.cohort !== undefined && opts.cohort !== null && String(opts.cohort) !== '';
+  const historicalRecord = hasSetupSelection || hasCohortSelection;
+  const activeContext = activeSetupContext(state, exerciseName);
+  const setupContext = hasSetupSelection
+    ? setupContextFor(state, exerciseName, opts.setupId)
+    : activeContext;
   const rawHistory = exercisePerformanceHistory(state, exerciseName, { setupId: setupContext.setupId });
   const sessionCohort = (row) => {
     const cohorts = new Set(
@@ -154,11 +172,29 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
   };
   const newestComparable = rawHistory.find((row) => sessionCohort(row) != null);
   const latestCohort = newestComparable ? sessionCohort(newestComparable) : null;
-  const history = (latestCohort == null
+  const selectedCohort = hasCohortSelection ? String(opts.cohort) : latestCohort;
+  const history = (selectedCohort == null
     ? []
-    : rawHistory.filter((row) => sessionCohort(row) === latestCohort))
+    : rawHistory.filter((row) => sessionCohort(row) === selectedCohort))
     .slice()
     .reverse(); // oldest → newest for PR baselines
+
+  // A record's context only needs the special notice when it differs from what
+  // ordinary navigation would show (another setup bucket, archived setup or a
+  // different calculation convention). The exact bucket is still always used.
+  let recordContextDiffers = false;
+  if (historicalRecord) {
+    const activeRaw = setupContext.setupId === activeContext.setupId
+      ? rawHistory
+      : exercisePerformanceHistory(state, exerciseName, { setupId: activeContext.setupId });
+    const activeNewest = activeRaw.find((row) => sessionCohort(row) != null);
+    const activeLatestCohort = activeNewest ? sessionCohort(activeNewest) : null;
+    recordContextDiffers = setupContext.setupId !== activeContext.setupId
+      || (selectedCohort != null && selectedCohort !== activeLatestCohort);
+  }
+  const cohortLabel = selectedCohort
+    ? (opts.conventionLabel || (selectedCohort === 'legacy' ? 'legacy convention' : 'current convention'))
+    : '';
 
   // "Heaviest set at N reps" is a different question from a PR, so it has its
   // own module (§7) rather than a second rule living here.
@@ -371,7 +407,13 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
       label: setupContext.label,
       displayLabel: setupContext.displayLabel,
       configured: setupContext.configured,
+      archived: setupContext.archived === true,
+      historical: historicalRecord,
     },
+    cohort: selectedCohort || null,
+    cohortLabel,
+    historicalRecord,
+    recordContextDiffers,
     hasData: visible.length > 0,
     sessions: visible,
     series,

@@ -7,8 +7,8 @@ session. A handoff records observed facts; it does not authorize scope by itself
 
 Branch `opencode/progress-analytics-2` is based on merged `main`
 `9cb721837b318449f12350708d6350eba43c4427` (released `0.19.0`) and targets
-`0.20.0` MINOR (internal build `b9f9bca756b2b`, precache
-`openhybrid-v122-hbbafdd1430f8`). Draft PR
+`0.20.0` MINOR (internal build `bef33ba6394bd`, precache
+`openhybrid-v122-hcaa439e7840f`). Draft PR
 [#541](https://github.com/mjb96/openHybrid/pull/541) carries the coordinated
 Progress & Analytics 2.0 refinement plus the owner-requested final targeted
 quality and correctness pass, while preserving Training Intelligence, the
@@ -137,6 +137,30 @@ and [before/after gallery](docs/screenshots/progress-analytics-2/README.md).
   to 100; direct+assisting=total), e1RM vs direct set records, current-schedule
   adherence projection, complete PR events beyond the feed limit, and
   exported/displayed unit consistency.
+- **Independent source-review final correctness pass:**
+  record-book all-time rows, best e1RM/date and PR counts are isolated per
+  canonical lift + exact setup bucket + calculation convention (incompatible
+  conventions cannot compete; convention labels appear only on collision so
+  legacy UX/event shape stays compatible; row best/date/value matches the exact
+  detail bucket). Every featured achievement, table row, PR feed item, Progress
+  record card and compare-sheet PR action carries serialized setup bucket,
+  cohort and date; routing/entity state preserves them, exercise detail resolves
+  archived/unrecognised setups read-only and exact cohort, shows `Record context
+  · … (archived) · … convention` + “active setup was not changed” when context
+  differs, opens the full bucket for out-of-range records, and never mutates
+  active equipment preferences (ordinary exercise links keep active-context
+  behaviour). Activation comparisons remove the silent 370-day adherence cap
+  (60-week/413-day run counts all 60 planned weeks) and use one
+  `effectiveWeekActivationId`/`slotActivationId` membership rule for the
+  activation list, slot-index dedup (legacy vs stamped overlapping same-date
+  sessions kept distinct while legacy copies still dedupe), adherence
+  logged-date set and PR event attribution; activation PR counts require event
+  membership and adherence still projects only the current schedule. Covered by
+  new 7-test `tests/progress_final_pass.test.js`; `scripts/records-browser-check.mjs`
+  now drives rendered historical navigation between active Home dumbbells and
+  archived Commercial gym records via table, Progress record card and PR feed,
+  including out-of-range full-bucket evidence and localStorage active-preference
+  invariance. PR description build/cache identifiers refreshed to the final head.
 - **Consistency, photos & cohesion:** `views/view-year-heatmap.js` shows the
   compact 53-week annual strip, active-weeks/longest-streak facts and quarter
   tabs (3 months visible, all 12 grids/day buttons retained) shaded by measured
@@ -146,16 +170,16 @@ and [before/after gallery](docs/screenshots/progress-analytics-2/README.md).
   `CARD_*` colour constants. `css/brand-consistency.css` and appended
   token-only `css/progress.css` rules bring the Momentum language to every
   Progress section/detail screen with no new stylesheet, font, dependency or
-  theme literal; build-id/precache regenerated (`b9f9bca756b2b` /
-  `openhybrid-v122-hbbafdd1430f8` in `sw.js`).
+  theme literal; build-id/precache regenerated (`bef33ba6394bd` /
+  `openhybrid-v122-hcaa439e7840f` in `sw.js`).
 
 **Evidence (reviewed tree).** `npm test` passed the full Node suite
-(3,944 tests, 3,944 pass, 0 fail; including the 17-test `tests/progress_analytics_2.test.js`,
+(3,951 tests, 3,951 pass, 0 fail; including the 17-test `tests/progress_analytics_2.test.js`,
 new 11-test `tests/progress_comparability.test.js`, and updated
 `tests/exercise_range_handoff.test.js`). `npm run typecheck`,
 `npm run version:check` (`0.20.0` mirrors), `npm run build-id:gen` /
 `npm run precache:gen` passed and reported the tree up to date
-(`b9f9bca756b2b`, cache `openhybrid-v122-hbbafdd1430f8`). Extended
+(`bef33ba6394bd`, cache `openhybrid-v122-hcaa439e7840f`). Extended
 real-browser contracts passed directly on the final tree:
 `progress-hub-browser-check.mjs` (7D persistence+reload, custom
 validation/six-day buckets, keyboard + pointer chart scrub/fullscreen,
@@ -167,7 +191,7 @@ summary and zero overflow at 320/390/412 + 200%), `records-browser-check.mjs`,
 `measures-browser-check.mjs` (explorer five ranges + Side-by-side/Split photo
 comparison), and `all-lifts-browser-check.mjs` (range vocabulary + Performance
 read trend). `npm run verify` passed; full local `npm run preflight` passed
-**75/75 required browser checks in 870.0 s** (concurrency 3, one timeout
+**75/75 required browser checks in 795.8 s** (concurrency 3, one timeout
 retry passed on retry). Earlier rounds caught/fixed sub-44px SVG muscle polygons (now pointer
 regions + 44px native 19-muscle selector; 2,064 controls with 1 documented
 geometric floor), removed-module doc-link wording, narrow Linux-font Endurance
@@ -175,7 +199,7 @@ band wrapping, and a 320px long keyboard-hint overflow (wrapping hint copy).
 Android: local Gradle `testDebugUnitTest lintDebug assembleDebug` completed
 `BUILD SUCCESSFUL` with Temurin JDK 17, cached Gradle 9.1.0 and Android SDK 36;
 merged debug manifest `versionName="0.20.0"`, APK assets
-`APP_VERSION="0.20.0"` and build id `b9f9bca756b2b` (8.2 MiB debug APK). Fresh captures:
+`APP_VERSION="0.20.0"` and build id `bef33ba6394bd` (8.3 MiB debug APK). Fresh captures:
 seven modes (`390-light`, `390-dark`, `320-light`, `412-light`, `412-dark`,
 `390-light-200`, `320-dark-200`) plus photo split at
 `390-light`/`390-dark`/`320-dark-200` and real exported Progress/exercise share
