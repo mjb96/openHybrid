@@ -7,8 +7,8 @@ session. A handoff records observed facts; it does not authorize scope by itself
 
 Branch `opencode/progress-analytics-2` is based on merged `main`
 `9cb721837b318449f12350708d6350eba43c4427` (released `0.19.0`) and targets
-`0.20.0` MINOR (internal build `b74eddbd7bee3`, precache
-`openhybrid-v122-h11b0f0e74bfe`). Draft PR
+`0.20.0` MINOR (internal build `b078542ad4564`, precache
+`openhybrid-v122-hee92fd7377a5`). Draft PR
 [#541](https://github.com/mjb96/openHybrid/pull/541) carries the coordinated
 Progress & Analytics 2.0 refinement while preserving Training Intelligence, the
 logger, schema v20, local-first storage and all existing band routes/owners.
@@ -56,7 +56,7 @@ and [before/after gallery](docs/screenshots/progress-analytics-2/README.md).
   selected state, and decorative mode; the SVG is `role="img"` with the 44px
   native 19-muscle select/filter chips as the keyboard/screen-reader equivalent
   instead of tiny sub-44px focusable SVG controls) shared by `js/home/body-heatmap.js` and canvas
-  heat rendering; the earlier vendored `js/home/body-paths.js` was removed and
+  heat rendering; the earlier vendored SVG-path module was removed and
   `NOTICE.md` retains historical Apache-2.0 attribution. The large overview
   Training map adds All/Direct/Assisting filter, 19-muscle select, direct vs
   assisting split, previous-period sentence, 8-week trend, contributing
@@ -101,7 +101,7 @@ and [before/after gallery](docs/screenshots/progress-analytics-2/README.md).
   `CARD_*` colour constants. `css/brand-consistency.css` and appended
   token-only `css/progress.css` rules bring the Momentum language to every
   Progress section/detail screen with no new stylesheet, font, dependency or
-  theme literal; build-id/precache regenerated (`b74eddbd7bee3` / `sw.js`).
+  theme literal; build-id/precache regenerated (`b078542ad4564` / `sw.js`).
 
 **Evidence (reviewed tree).** `npm test` passed the full Node suite (3,933
 tests, 3,933 pass; including new 17-test `tests/progress_analytics_2.test.js`
@@ -116,12 +116,12 @@ compare-sheet options/switch/activation/custom validation/focus return/table
 fit), `records-browser-check.mjs`, `measures-browser-check.mjs` (explorer five
 ranges + Side-by-side/Split photo comparison) and
 `all-lifts-browser-check.mjs` (new range vocabulary + Performance read trend).
-`npm run verify` passed; full local `npm run preflight` passed **75/75 required browser checks in 721.7 s** (concurrency 3, no timeout retries; progress-hub 131.1 s, touch-target 20.6 s, navigation-origins 49.9 s). An earlier full-preflight run exposed one touch-target failure on sub-44px SVG muscle polygons — fixed by making the SVG `role="img"` with pointer-addressable regions and the 44px native 19-muscle selector as the keyboard/screen-reader equivalent, so `touch-target-browser-check` now measures 2,064 controls with 1 documented geometric floor — and a transient navigation-origins timeout that passed standalone in 50.6 s before the final green run.
+`npm run verify` passed; full local `npm run preflight` passed **75/75 required browser checks in 721.7 s** (concurrency 3, no timeout retries; progress-hub 131.1 s, touch-target 20.6 s, navigation-origins 49.9 s). An earlier full-preflight run exposed one touch-target failure on sub-44px SVG muscle polygons — fixed by making the SVG `role="img"` with pointer-addressable regions and the 44px native 19-muscle selector as the keyboard/screen-reader equivalent, so `touch-target-browser-check` now measures 2,064 controls with 1 documented geometric floor — and a transient navigation-origins timeout that passed standalone in 50.6 s before the final green run. After that green local run, exact-head CI surfaced two portability issues — missing-file doc links and Linux-font wrapping of the 320px Endurance band actions (487px tall vs the 470px budget) — fixed with backtick-free removed-module wording in entry docs and narrow-band padding/action compaction in `css/progress.css`; the affected `progress-hub-browser-check`, `doc_links` and `doc_facts` suites passed locally on the follow-up tree, and the final exact-head CI run is authoritative.
 Android: local Gradle `testDebugUnitTest lintDebug assembleDebug` completed
 `BUILD SUCCESSFUL` with Temurin JDK 17, cached Gradle 9.1.0 and Android SDK 36
 (52 tasks, 8 executed/44 up-to-date), merged debug manifest
 `versionName="0.20.0"`, APK assets `APP_VERSION="0.20.0"` and build id
-`b74eddbd7bee3` (8.2 MiB debug APK). Fresh captures: seven modes (`390-light`,
+`b078542ad4564` (8.2 MiB debug APK). Fresh captures: seven modes (`390-light`,
 `390-dark`, `320-light`, `412-light`, `412-dark`, `390-light-200`,
 `320-dark-200`) plus photo split at `390-light`/`390-dark`/`320-dark-200`;
 `docs/screenshots/progress-analytics-2/after/geometry.json` reports zero

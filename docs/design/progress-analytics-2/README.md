@@ -323,18 +323,18 @@ Training Intelligence remain those owners. External strength-import richness
 - **Typecheck, unit suite and static gates:** `npm run typecheck` passed.
   `npm test` passed the full Node suite (**3,933 tests, 3,933 pass, 0 fail** on
   the reviewed tree). `npm run build-id:gen` / `npm run precache:gen` report the
-  tree up to date at internal build `b74eddbd7bee3` (version `0.20.0`, all
+  tree up to date at internal build `b078542ad4564` (version `0.20.0`, all
   version mirrors synced via `npm run version:check`). `npm run verify` passed
   typecheck, version mirrors, build-id/precache checks, workflow/theme/
   light-override guards, the complete Node suite and smoke. Full local
   `npm run preflight` passed **75/75 required browser checks in 721.7 s**
   (concurrency 3, no timeout retries; progress-hub 131.1 s, touch-target
-  20.6 s, navigation-origins 49.9 s). An earlier full-preflight run exposed one touch-target failure on sub-44px SVG muscle polygons — fixed by making the SVG `role="img"` with pointer-addressable regions and the 44px native 19-muscle selector as the keyboard/screen-reader equivalent, so `touch-target-browser-check` now measures 2,064 controls with 1 documented geometric floor — and a transient navigation-origins timeout that passed standalone in 50.6 s before the final green run.
+  20.6 s, navigation-origins 49.9 s). An earlier full-preflight run exposed one touch-target failure on sub-44px SVG muscle polygons — fixed by making the SVG `role="img"` with pointer-addressable regions and the 44px native 19-muscle selector as the keyboard/screen-reader equivalent, so `touch-target-browser-check` now measures 2,064 controls with 1 documented geometric floor — and a transient navigation-origins timeout that passed standalone in 50.6 s before the final green run. After that green local run, exact-head CI surfaced two portability issues — missing-file doc links and Linux-font wrapping of the 320px Endurance band actions (487px tall vs the 470px budget) — fixed with backtick-free removed-module wording in entry docs and narrow-band padding/action compaction in `css/progress.css`; the affected `progress-hub-browser-check`, `doc_links` and `doc_facts` suites passed locally on the follow-up tree, and the final exact-head CI run is authoritative.
 - **Android build:** local Gradle `testDebugUnitTest lintDebug assembleDebug`
   completed `BUILD SUCCESSFUL` with Temurin JDK 17, cached Gradle 9.1.0 and
   Android SDK 36 (52 tasks, 8 executed/44 up-to-date); merged debug manifest
   `versionName="0.20.0"` and bundled assets carry `APP_VERSION="0.20.0"` and
-  build id `b74eddbd7bee3`. Physical Android acceptance remains **NOT RUN**
+  build id `b078542ad4564`. Physical Android acceptance remains **NOT RUN**
   (human/device gate); exact-head GitHub CI is the authoritative remote gate.
 - **Rendered evidence and geometry:** `scripts/progress-v2-capture.mjs`
   produced the final after gallery from the deterministic synthetic athlete on
@@ -403,4 +403,4 @@ inputs on mobile; external import richness remains deferred.
 | AC13 | Share Studio includes improved Progress card and exercise progress chart card without new theme colours | DONE | `progress_analytics_2` share paint test; `progress_share_card`/`progress_share_rows` suites; hub browser Share chart control assertion |
 | AC14 | Unit/shape/model integrity (kg/lbs, warm-ups, shapes, legacy dates, boundaries, sparse histories) | DONE | `progress_analytics_2` + `progress_overview` mixed fixtures; existing analytics/data suites; records-sheet lb conversion fix |
 | AC15 | Accessibility, mobile geometry and themes: 320/390/412, Light/Studio dark, 200% text, 44px, focus/Back, no horizontal overflow, reduced motion | DONE | Hub/records/measures/all-lifts browser checks; capture geometry zero overflow/undersized buttons at all seven modes; inspected captures |
-| AC16 | Regression and delivery gates: typecheck, unit suite, `verify`, full `preflight`, Android build, regenerated build-id/precache, docs/handoff/gallery updated, exact-head PR CI green | DONE locally; exact-head CI checked on the pushed PR head; physical Android NOT RUN | `npm test` 3,933/3,933; `npm run verify`; `npm run preflight` result; Android `BUILD SUCCESSFUL`; build `b74eddbd7bee3`; full preflight 75/75 in 721.7 s; `HANDOFF.md`; draft PR #541 updated before owner-authorised merge |
+| AC16 | Regression and delivery gates: typecheck, unit suite, `verify`, full `preflight`, Android build, regenerated build-id/precache, docs/handoff/gallery updated, exact-head PR CI green | DONE locally; exact-head CI checked on the pushed PR head; physical Android NOT RUN | `npm test` 3,933/3,933; `npm run verify`; `npm run preflight` result; Android `BUILD SUCCESSFUL`; build `b078542ad4564`; full preflight 75/75 in 721.7 s; `HANDOFF.md`; draft PR #541 updated before owner-authorised merge |

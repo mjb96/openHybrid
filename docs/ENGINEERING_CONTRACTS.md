@@ -1223,7 +1223,7 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   pointer-addressable regions with hover titles and selected state; SVG
   `role="img"` with the 44px native muscle select/filter chips as the
   keyboard/screen-reader equivalent, plus decorative mode) shared by `js/home/body-heatmap.js`, the overview
-  and canvas heat rendering; the earlier vendored `js/home/body-paths.js` is
+  and canvas heat rendering; the earlier vendored SVG-path module is
   removed and `NOTICE.md` retains historical Apache-2.0 attribution.
   `js/analytics/muscles.js` adds direct/assisting credits, contributor exercises,
   exact workout activity ids and aligned 8-week history for the map's

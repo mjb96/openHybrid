@@ -3948,3 +3948,12 @@ body.ichart-expanded-lock { overflow: hidden; }
   cursor: pointer;
 }
 #analytics-hub .pg2-hero .pg-summary__detail:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 8px; }
+
+/* Narrow hub bands: keep paired band actions on one 44px row on Linux font
+   metrics (the endurance band budget is ~3 screens) and give the statistic
+   strip enough width to avoid wrapped labels at 320px. */
+@media (max-width: 360px) {
+  #analytics-hub .pg-band { padding-inline: 10px; }
+  #analytics-hub .pg-band__actions { gap: 4px; }
+  #analytics-hub .pg-band__action { padding-inline: 7px; font-size: 0.64rem; }
+}
