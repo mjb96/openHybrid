@@ -3,19 +3,29 @@
 *Snapshot: 2026-12-19, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
-## Progress & Analytics 2.0 — review candidate (0.20.0) · 19 December 2026
+## Progress & Analytics 2.0 — merged and production-verified (0.20.0) · 19 December 2026
 
-Branch `opencode/progress-analytics-2` is based on merged `main`
-`9cb721837b318449f12350708d6350eba43c4427` (released `0.19.0`) and targets
-`0.20.0` MINOR (internal build `bef33ba6394bd`, precache
-`openhybrid-v122-hcaa439e7840f`). Draft PR
-[#541](https://github.com/mjb96/openHybrid/pull/541) carries the coordinated
-Progress & Analytics 2.0 refinement plus the owner-requested final targeted
-quality and correctness pass, while preserving Training Intelligence, the
-logger, schema v20, local-first storage and all existing band routes/owners.
-The exact final head is recorded on draft PR #541; exact-head CI on that head is
-authoritative. Merge, deployment, tag or publication require explicit owner
-approval. Physical Android acceptance remains **NOT RUN**.
+[PR #541](https://github.com/mjb96/openHybrid/pull/541) squash-merged
+Progress & Analytics 2.0 as `e9a1a5a9176c132d7c27e2179d82d7e475735914` from the
+owner-approved exact head `41e73573f1267c251acb86d00c9a6d41b00aa362`; the
+merged tree `9cd5f409adb03c4dea8ecc104417272035bddbcd` matches the approved head
+and sits above merged `main` `9cb721837b318449f12350708d6350eba43c4427`
+(`0.19.0`). The release is **0.20.0** MINOR (internal build `bef33ba6394bd`,
+precache `openhybrid-v122-hcaa439e7840f`). It preserves Training Intelligence,
+the logger, schema v20, local-first storage and all existing band routes/owners.
+Exact-head Required verification [50385532091](https://github.com/mjb96/openHybrid/actions/runs/50385532091)
+and Security scanning [50385531992](https://github.com/mjb96/openHybrid/actions/runs/50385531992)
+passed on `41e73573`; post-merge Security scanning
+[50396213834](https://github.com/mjb96/openHybrid/actions/runs/50396213834)
+(Analyze JavaScript) passed and the Cloudflare Workers production build
+[d01e599d-f7dd-4d70-a059-ba732daa12b6](https://dash.cloudflare.com/9b587b2823b7d00089cccb50fb8a7809/workers/services/view/openhybrid/production/builds/d01e599d-f7dd-4d70-a059-ba732daa12b6)
+succeeded. Production `https://openhybrid.app` serves all **450** staged files
+byte-for-byte at version `0.20.0`, build id `bef33ba6394bd` and worker cache
+`openhybrid-v122-hcaa439e7840f`; a production Chromium smoke verified the
+active worker, all 433 required precache entries, Settings → App & support
+metadata, update cleanup of a seeded previous-release cache and offline
+reload/Settings navigation with zero page errors. No tag, signed APK publication
+or formal release was created. Physical Android acceptance remains **NOT RUN**.
 
 **Audit, research and ledger.** Phase 1 audit found the data layer complete but
 the landing visually flat; two real defects were fixed (records-sheet canonical
@@ -84,8 +94,11 @@ and [before/after gallery](docs/screenshots/progress-analytics-2/README.md).
   `records-sheet.js` adds summary stats, featured latest achievement, gain
   indicators, collapsed methodology explaining setup/convention separation,
   estimated/direct distinction, display-unit conversion, wrapped names, setup
-  labels and one table row per lift + setup bucket while keeping
-  table/feed/search hooks. `exercise-detail.js` +
+  labels, one table row per lift + setup bucket + calculation convention
+  (labels only on collision), and exact setup/cohort/date navigation from
+  featured/table/feed/Progress/compare records while keeping table/feed/search
+  hooks. Historical record navigation resolves archived/unrecognised setups
+  read-only and opens the full bucket when out of range. `exercise-detail.js` +
   `views/view-strength-entity.js` scope history/trends/PRs/set records to the
   active setup bucket (mixed entries fail closed), are chart-led with
   `7D/30D/3M/1Y/All` + custom label, setup-context copy when configured,
@@ -209,14 +222,16 @@ reports zero document overflow, zero undersized hub buttons, five range chips
 unique addressable anatomy keys, chart data rows matching the bucket plan, custom
 panel inside the viewport, compare sheet 12 metric rows with `tableFits: true`,
 hero heights 621/636/982/1215 px across 390/412/200% modes, and zero
-page/error/exercise/photo overflow.  Representative captures, exported
-PNGs and anatomy Light/dark renders were opened and inspected. Exact-head PR CI
-on the final pushed head is authoritative (recorded on draft PR #541); no merge,
-deploy, tag or publish has been performed.
+page/error/exercise/photo overflow. Representative captures, exported
+PNGs and anatomy Light/dark renders were opened and inspected. Exact-head CI on
+`41e73573` passed: Required verification [50385532091](https://github.com/mjb96/openHybrid/actions/runs/50385532091)
+(Web static verification, Browser checks 1/3–3/3, Android verification and the
+required aggregate) and Security scanning [50385531992](https://github.com/mjb96/openHybrid/actions/runs/50385531992)
+(CodeQL). Production verification is recorded in the opening paragraph. No tag,
+signed APK publication or formal release was created.
 
 **Pending / limitations.** Physical Android acceptance (gesture/three-button
-Back, IME, touch, upgrade/restore, hardware gates) is **NOT RUN**. Exact-head
-GitHub CI must be green on the PR head before owner-authorised merge.
+Back, IME, touch, upgrade/restore, hardware gates) is **NOT RUN**.
 Deferred: slice 5 external strength-import richness/portability (owner-scoped).
 Muscle credits remain labelled heuristics; e1RM remains an estimate with
 existing eligibility limits; programme adherence is the current schedule
