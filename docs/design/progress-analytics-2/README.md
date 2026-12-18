@@ -234,16 +234,18 @@ Reviews and History remain those owners.
   heap **~21.5–24.3 MB**. Existing `performance-baseline`/offline checks remain
   in `npm run preflight`.
 - **Local gates passed on the reviewed tree:** `npm run verify` passed typecheck,
-  `0.20.0` version mirrors, build-id `b738e113abf8e`/precache checks,
+  `0.20.0` version mirrors, build-id `bf3cdc3e9471d`/precache checks,
   workflow/theme/light-override guards, **3,915 Node tests** and smoke. Full
-  `npm run preflight` passed **75/75 required browser checks in 819.7 s**
-  (`concurrency 3; plans-active-banner-browser-check timed out once and passed
-  on its allowed retry; progress-hub-browser-check 107.6 s;
-  records-browser-check 5.0 s`). Local Android Gradle
-  `testDebugUnitTest lintDebug assembleDebug` completed `BUILD SUCCESSFUL in
-  31s` (52 tasks executed) with Temurin JDK 17, Gradle 9.1.0 and Android SDK 36;
-  merged debug manifest `versionName="0.20.0"`, bundled `APP_VERSION="0.20.0"`
-  and build id `b738e113abf8e` (8.1 MB debug APK). Exact-head GitHub CI on the
+  `npm run preflight` passed **75/75 required browser checks in 918.8 s**
+  (`concurrency 3; c1-performed-identity-browser-check and
+  hybrid-dashboard-browser-check each timed out once and passed on their
+  allowed retry; progress-hub-browser-check 106.2 s; records-browser-check
+  5.0 s`). Local Android Gradle `testDebugUnitTest lintDebug assembleDebug`
+  completed `BUILD SUCCESSFUL` with Temurin JDK 17, Gradle 9.1.0 and Android
+  SDK 36 (full 52-task build 31s; final asset repackage after the 200%-text
+  title clamp 7s with 8 tasks executed/44 up-to-date); merged debug manifest
+  `versionName="0.20.0"`, bundled `APP_VERSION="0.20.0"` and build id
+  `bf3cdc3e9471d` (8.1 MB debug APK). Exact-head GitHub CI on the
   PR is the authoritative remote gate and is recorded on the draft PR /
   `HANDOFF.md`; no physical Android claim is made from these checks.
 
@@ -281,4 +283,4 @@ analytics set-record list rather than being duplicated into the PR feed.
 | AC6 | Unit/shape/model integrity (kg/lbs, warm-ups, shapes, legacy dates, boundaries) | DONE | `progress_overview` mixed 3-year fixture + lb records test; existing analytics/data suites; fixed records-sheet lb conversion |
 | AC7 | Personalisation is additive, validated and non-cluttering | DONE | `normalizeUi`/setter/import/merge tests; existing Customize tests; persisted metric browser assertion |
 | AC8 | Accessibility, mobile geometry and themes: 320/390/412, Light/Studio dark, 200%, 44px, focus/Back | DONE | `progress-hub-browser-check`, `records-browser-check`, capture geometry (zero overflow, no small buttons, map stacks at 320/200%); screenshots inspected |
-| AC9 | Regression and delivery gates: `verify`, full `preflight`, Android build, exact-head CI; docs/handoff updated | DONE (local); exact-head PR CI authoritative; physical Android NOT RUN | `verify`: 3,915 tests, build `b738e113abf8e`; preflight 75/75 in 819.7 s (1 retry); Android 52 tasks executed, `versionName="0.20.0"`, APK build `b738e113abf8e`; [gallery], [ledger], roadmap session entry and `HANDOFF.md`; draft PR head CI must be green before owner-authorised merge |
+| AC9 | Regression and delivery gates: `verify`, full `preflight`, Android build, exact-head CI; docs/handoff updated | DONE (local); exact-head PR CI authoritative; physical Android NOT RUN | `verify`: 3,915 tests, build `bf3cdc3e9471d`; preflight 75/75 in 918.8 s (2 timeout retries passed); Android 52 tasks executed on the full build; final asset repackage 8 tasks executed/44 up-to-date; merged manifest `versionName="0.20.0"`, APK build `bf3cdc3e9471d`; [gallery], [ledger], roadmap session entry and `HANDOFF.md`; draft PR head CI must be green before owner-authorised merge |

@@ -7,7 +7,7 @@ session. A handoff records observed facts; it does not authorize scope by itself
 
 Branch `opencode/progress-analytics-2` is based on merged `main`
 `9cb721837b318449f12350708d6350eba43c4427` (released `0.19.0`) and targets
-`0.20.0` MINOR (internal build `b738e113abf8e`). It is a design-led
+`0.20.0` MINOR (internal build `bf3cdc3e9471d`). It is a design-led
 transformation of Progress, Record book and exercise analytics while preserving
 the existing Training Intelligence, logger, schema v20, local-first storage and
 all existing band routes/owners. Draft PR carries the exact head; exact-head CI
@@ -54,20 +54,21 @@ backend, account, network call or schema migration; `story-metric` is declared
 in the mutation intent registry (397 intents) and AGENTS count updated.
 
 **Evidence (local reviewed tree).** `npm run verify` passed typecheck,
-`0.20.0` version mirrors, build-id `b738e113abf8e`/precache checks,
+`0.20.0` version mirrors, build-id `bf3cdc3e9471d`/precache checks,
 workflow/theme/light-override guards, **3,915 Node tests** and smoke. New
 `tests/progress_overview.test.js` (13 tests) covers bucket planning, previous
 comparisons, baselines vs PR, escaping, focus collapse, import/merge
 personalisation, lb conversion and 12-month/3-year mixed histories; updated
-`progress-hub-browser-check` (107.6 s) and `records-browser-check` (5.0 s)
+`progress-hub-browser-check` (106.2 s) and `records-browser-check` (5.0 s)
 assert the new real-DOM/interaction contracts. Full local `npm run preflight`
-passed **75/75 required browser checks in 819.7 s** (`concurrency 3;
-plans-active-banner-browser-check timed out once and passed on its allowed
-retry`). Android: local Gradle `testDebugUnitTest lintDebug assembleDebug`
-completed `BUILD SUCCESSFUL in 31s` (52 tasks executed) with Temurin JDK 17,
-cached Gradle 9.1.0 and Android SDK 36; merged debug manifest
-`versionName="0.20.0"`, APK assets `APP_VERSION="0.20.0"` and build id
-`b738e113abf8e`, 8.1 MB debug APK built. Inspected 3 rendered directions, 10
+passed **75/75 required browser checks in 918.8 s** (`concurrency 3;
+c1-performed-identity-browser-check and hybrid-dashboard-browser-check each
+timed out once and passed on their allowed retry`). Android: local Gradle `testDebugUnitTest lintDebug assembleDebug`
+completed `BUILD SUCCESSFUL` with Temurin JDK 17, cached Gradle 9.1.0
+and Android SDK 36 (full 52-task build 31s; final asset repackage after the
+200%-text title clamp 7s with 8 tasks executed/44 up-to-date); merged debug
+manifest `versionName="0.20.0"`, APK assets `APP_VERSION="0.20.0"` and build
+id `bf3cdc3e9471d`, 8.1 MB debug APK built. Inspected 3 rendered directions, 10
 before captures and 27 after captures at 390 Light/Studio dark, 320/412 and
 200% text (zero overflow, no undersized hub buttons; geometry in
 `docs/screenshots/progress-analytics-2/after/geometry.json`). Performance probe:

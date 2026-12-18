@@ -86,8 +86,8 @@ above the ranked rows without overflow.
 | 320 Light | 0 px | 0 | 444 px | 438 px | 6 |
 | 412 Light | 0 px | 0 | 453 px | 286 px | 6 |
 | 412 Studio dark | 0 px | 0 | 453 px | 286 px | 6 |
-| 390 Light 200% | 0 px | 0 | 721 px | 422 px | 6 |
-| 320 dark 200% | 0 px | 0 | 844 px | 577 px | 6 |
+| 390 Light 200% | 0 px | 0 | 676 px | 422 px | 6 |
+| 320 dark 200% | 0 px | 0 | 835 px | 577 px | 6 |
 
 Full per-mode numbers (including records sheet rows/feed/focus and browser
 errors) are in [`after/geometry.json`](after/geometry.json). On the 3-year

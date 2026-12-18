@@ -139,7 +139,7 @@
     "geometry": {
       "vw": 390,
       "overflow": 0,
-      "heroHeight": 721,
+      "heroHeight": 676,
       "recordCount": 6,
       "mapMounted": true,
       "recordHeight": 313,
@@ -165,7 +165,7 @@
     "geometry": {
       "vw": 320,
       "overflow": 0,
-      "heroHeight": 844,
+      "heroHeight": 835,
       "recordCount": 6,
       "mapMounted": true,
       "recordHeight": 178,
