@@ -14,6 +14,7 @@ import {
   nextEquipmentStep, normalizeAdaptiveStrategy, normalizeEffortTarget,
   normalizeTrainingGoal, parseRepTargetRange, previousEquipmentStep, readSetEffort,
 } from '../js/workout/adaptive-progression.js';
+import { toCanonicalWeight } from '../js/metrics/weight-unit.js';
 import { resolveProgressionStrategy } from '../js/programs/progression-style.js';
 import {
   computeDiagnosticForLift, evaluateAdaptiveLift, evaluateProgressionDecision,
@@ -28,6 +29,7 @@ import { buildStallList } from '../js/analytics/stall-list.js';
 import { selectCoachingAction } from '../js/home/strength-insight.js';
 import { renderSettingsPage } from '../js/settings/render.js';
 import { settingsForPage } from '../js/settings/registry.js';
+import { sanitizeImportedStateDetailed } from '../js/state/import-validate.js';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const SET = (w, r, extra = {}) => ({ c: true, w: String(w), r: String(r), ...extra });
@@ -460,6 +462,17 @@ test('every completed working set is validated individually: mixed modes, shapes
     const decision = evaluateAdaptiveProgression({ target, sets: [badLoad, SET(20, 8)], loadMode: 'weighted' });
     assert.equal(decision.action, 'uncomparable', `invalid weighted load ${JSON.stringify(badLoad.w)}`);
   }
+  const invalidBandTier = evaluateAdaptiveProgression({
+    target: { sets: 2, reps: '8' },
+    sets: [
+      { c: true, w: '', r: '8', loadMode: 'assisted', band: 'XL' },
+      { c: true, w: '', r: '8', loadMode: 'assisted', band: 'XL' },
+    ],
+    loadMode: 'assisted',
+  });
+  assert.equal(invalidBandTier.action, 'uncomparable');
+  assert.match(invalidBandTier.rationale, /invalid band tier/);
+
   const invalidAssist = evaluateAdaptiveProgression({
     target, sets: [
       { c: true, w: '', r: '8', loadMode: 'assisted', assistKg: '-5' },
@@ -950,6 +963,48 @@ test('Double, Linear, Rep-first and Autoregulated have distinct, documented beha
   }
 });
 
+test('autoregulated copy states effort evidence once, names band steps, and formats weights in the display unit', () => {
+  const target = { sets: 2, reps: '8–12' };
+  const easy = [SET(20, 8, { rir: 3 }), SET(20, 8, { rir: 3 })];
+  const noTarget = evaluateAdaptiveProgression({
+    target, sets: easy, strategy: 'autoregulated', loadMode: 'weighted', unit: 'kg', incrementKg: 2.5,
+  });
+  assert.equal(noTarget.action, 'load-up');
+  assert.equal((noTarget.rationale.match(/Recorded effort/gi) || []).length, 1, noTarget.rationale);
+  assert.match(noTarget.rationale, /Add load to 22\.5 kg/);
+  const withTarget = evaluateAdaptiveProgression({
+    target: { ...target, targetRirMin: 1, targetRirMax: 2 },
+    sets: easy, strategy: 'autoregulated', loadMode: 'weighted', unit: 'kg', incrementKg: 2.5,
+  });
+  assert.equal((withTarget.rationale.match(/Recorded effort/gi) || []).length, 1, withTarget.rationale);
+  assert.match(withTarget.rationale, /easier than the prescribed 1–2 RIR · 8–9 RPE/);
+  assert.doesNotMatch(withTarget.rationale, /RIR average/);
+
+  const bandAssisted = evaluateAdaptiveProgression({
+    target: { sets: 2, reps: '8' },
+    sets: [
+      { c: true, w: '', r: '8', loadMode: 'assisted', band: 'M', assistKg: '20' },
+      { c: true, w: '', r: '8', loadMode: 'assisted', band: 'M', assistKg: '20' },
+    ],
+    loadMode: 'assisted', unit: 'kg', incrementKg: 2.5, bandWeights: { L: 10, M: 20, H: 30 },
+  });
+  assert.equal(bandAssisted.assistKg, 10);
+  assert.match(bandAssisted.rationale, /light band \(10 kg assistance\)/);
+
+  // A lb athlete sees the same app display precision (one decimal), not
+  // internal 5.51 lb noise, and the displayed number round-trips.
+  const lbStart = toCanonicalWeight(20, 'lbs');
+  const lb = evaluateAdaptiveProgression({
+    target: { sets: 2, reps: '8' },
+    sets: [{ c: true, w: String(lbStart), r: '8' }, { c: true, w: String(lbStart), r: '8' }],
+    strategy: 'double', loadMode: 'weighted', unit: 'lbs', incrementKg: 2.5,
+  });
+  assert.equal(lb.action, 'load-up');
+  assert.equal(lb.summary, '25.5 lbs × 8');
+  assert.equal(lb.displayedWeight, 25.5);
+  assert.match(lb.rationale, /Add load to 25\.5 lbs/);
+});
+
 test('strategy precedence is global setting < programme style < explicit override, and adaptive engine honours it', () => {
   assert.equal(resolveProgressionStrategy({}), 'double');
   assert.equal(resolveProgressionStrategy({ globalStyle: 'linear' }), 'linear');
@@ -1348,6 +1403,122 @@ test('logger, saved recap, Progress and Home share the adaptive decision and set
   assert.match(host.innerHTML, /Resistance training focus/);
   assert.match(host.innerHTML, /data-setting-key="progressionStrategy"/);
   assert.match(host.innerHTML, /data-setting-key="progressionGoal"/);
+});
+
+test('an archived adaptive receipt keeps its projection and later workouts cannot rewrite it', () => {
+  const lift = 'Dumbbell Bench Press';
+  const program = adaptiveProgram({
+    totalWeeks: 5,
+    style: 'double',
+    prescriptions: { mon: { [lift]: { sets: 2, reps: '8' } } },
+    modifiers: Object.fromEntries([1, 2, 3, 4, 5].map((week) => [
+      String(week), { sets: 2, reps: '8' },
+    ])),
+  });
+  const set = (w, r) => SET(w, r, { tr: 8 });
+  const storedWeek = (date, activationId, sets) => ({
+    activationId, programId: program.id, dates: { mon: date }, sessionStatus: { mon: 'finished' },
+    lifts: { mon: { [lift]: sets } }, liftMeta: { mon: {} },
+  });
+  const state = {
+    currentWeek: '3', activeProgramId: program.id, activeActivationId: 'act_new',
+    customPrograms: [program],
+    settings: { weightUnit: 'kg', progressionIncrement: 2.5, progressionGoal: 'strength', equipmentProfiles: [] },
+    weeks: {
+      'arch:act_old:1': storedWeek('2026-01-05', 'act_old', [set(15, 8), set(15, 8)]),
+      'arch:act_old:2': storedWeek('2026-01-12', 'act_old', [set(17.5, 8), set(17.5, 8)]),
+      '3': storedWeek('2026-01-19', 'act_new', []),
+    },
+    activations: [
+      { id: 'act_old', programId: program.id, startWeek: 1, status: 'archived' },
+      { id: 'act_new', programId: program.id, startWeek: 1, status: 'active' },
+    ],
+  };
+  initEngine(() => state, () => DAYS);
+  const receipt = buildSessionRecap(state, 'arch:act_old:1', 'mon');
+  assert.ok(receipt.lifts[0].next, 'the archived adaptive receipt still projects its next slot');
+  assert.equal(receipt.lifts[0].next.summary, '17.5 kg × 8');
+  assert.match(receipt.lifts[0].next.rationale, /All 2 sets reached 8 reps at 15 kg/);
+  // A later workout in the same archived activation cannot move the receipt.
+  state.weeks['arch:act_old:3'] = storedWeek('2026-01-19', 'act_old', [set(25, 8), set(25, 8)]);
+  const again = buildSessionRecap(state, 'arch:act_old:1', 'mon');
+  assert.equal(again.lifts[0].next.summary, '17.5 kg × 8');
+});
+
+test('Home repeated-miss evidence names the resolved timed/distance unit, not reps', () => {
+  const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const coachingFor = ({ lift, targetReps, sets }) => {
+    const program = {
+      id: `asc_home_${lift.replace(/[^a-z]+/gi, '_')}`, name: 'Home check', totalWeeks: 5,
+      progressionStyle: 'double',
+      days: { mon: { title: 'Day', desc: '', runs: 'Rest', lifts: [lift] } },
+      prescriptions: { mon: { [lift]: { sets: 2, reps: targetReps } } },
+      weeklyVolModifiers: Object.fromEntries([1, 2, 3, 4, 5].map((week) => [
+        String(week), { sets: 2, reps: targetReps, intensityLabel: 'Working Sets' },
+      ])),
+    };
+    const makeWeek = (date, status) => ({
+      activationId: 'act', programId: program.id, dates: { mon: date },
+      sessionStatus: status ? { mon: status } : {},
+      lifts: { mon: { [lift]: status ? sets : [] } }, liftMeta: { mon: {} },
+      runs: {}, runSessions: {}, gymStats: {}, notes: {}, gymRpe: {},
+    });
+    const state = {
+      currentWeek: '4', activeProgramId: program.id, activeActivationId: 'act',
+      customPrograms: [program], weekStartedAt: '2026-01-26T09:00:00+11:00',
+      activations: [{ id: 'act', programId: program.id, startWeek: 1, status: 'active', startedAt: '2026-01-05T09:00:00+11:00' }],
+      settings: { weightUnit: 'kg', progressionIncrement: 2.5, progressionGoal: 'strength', equipmentProfiles: [] },
+      weeks: {
+        '1': makeWeek('2026-01-05', 'finished'),
+        '2': makeWeek('2026-01-12', 'finished'),
+        '3': makeWeek('2026-01-19', 'finished'),
+        '4': makeWeek('2026-01-26', null),
+      },
+      loadMetrics: { atl: 0, ctl: 0 }, hybridScore: { history: [], xp: 0 },
+    };
+    initEngine(() => state, () => DAYS);
+    return selectCoachingAction(state, {
+      program,
+      destination: { date: '2026-01-26', day: 'mon', weekKey: '4', weekNumber: 4, activationId: 'act', programId: program.id },
+      today: '2026-01-26', surface: 'home',
+    });
+  };
+  const timed = coachingFor({
+    lift: 'Plank', targetReps: '45',
+    sets: [
+      { c: true, mode: 'time', sec: 30, loadMode: 'bodyweight', bw: true, r: '' },
+      { c: true, mode: 'time', sec: 30, loadMode: 'bodyweight', bw: true, r: '' },
+    ],
+  });
+  assert.equal(timed?.kind, 'miss');
+  assert.match(timed.evidence, /missed 45 sec in 3 comparable workouts/);
+  assert.doesNotMatch(timed.evidence, /45 reps/);
+  const distance = coachingFor({
+    lift: 'Farmer Carry', targetReps: '40 m',
+    sets: [
+      { c: true, mode: 'distance', dist: 30, w: '20', loadMode: 'weighted', r: '' },
+      { c: true, mode: 'distance', dist: 30, w: '20', loadMode: 'weighted', r: '' },
+    ],
+  });
+  assert.equal(distance?.kind, 'miss');
+  assert.match(distance.evidence, /missed 40 m in 3 comparable workouts/);
+  assert.doesNotMatch(distance.evidence, /40 reps/);
+});
+
+test('backup import drops invalid progression preferences and preserves valid ones', () => {
+  const invalid = sanitizeImportedStateDetailed({
+    settings: { progressionStrategy: 'loud', progressionGoal: 'speed', weightUnit: 'kg' },
+  });
+  assert.equal('progressionStrategy' in invalid.state.settings, false);
+  assert.equal('progressionGoal' in invalid.state.settings, false);
+  assert.ok(invalid.dropped.some((entry) => entry.id === 'progressionStrategy'));
+  assert.ok(invalid.dropped.some((entry) => entry.id === 'progressionGoal'));
+  const valid = sanitizeImportedStateDetailed({
+    settings: { progressionStrategy: 'autoregulated', progressionGoal: 'hypertrophy' },
+  });
+  assert.equal(valid.state.settings.progressionStrategy, 'autoregulated');
+  assert.equal(valid.state.settings.progressionGoal, 'hypertrophy');
+  assert.equal(valid.dropped.length, 0);
 });
 
 test('adaptive engine routes programmed non-barbell work and leaves strict barbell and J&T/Shed owners intact', () => {

@@ -42,7 +42,7 @@ import { buildEmptyWorkoutCard, buildSetRow, buildExerciseCard } from './templat
 import { buildSessionOutline, outlineSummaryLine, shortExerciseName } from './workout/session-outline.js';
 import { buildExerciseFocus, suggestionRowPolicy } from './workout/exercise-focus.js';
 import { finalRestNextSetContext, formatRestNextSetContext } from './workout/rest-context.js';
-import { explainTarget } from './workout/target-why.js';
+import { explainTarget, formatProgressionSource } from './workout/target-why.js';
 import { plannedSetsForLift } from './workout/set-plan.js';
 import { addWarmupRamp, rampSetsFor } from './workout/warmup-ramp.js';
 import { buildSessionReview } from './workout/session-review.js';
@@ -509,8 +509,8 @@ function _previousSessionPanel(appState, performance, exerciseName, weightUnit, 
     : '<button type="button" data-action="use-previous-values">Use previous values</button>';
   const whyTarget = options.whyTarget && options.whyTarget.reason
     ? `<div class="previous-session__why"><strong>Why this target?</strong><span>${escapeHtml(options.whyTarget.reason)}${
-      options.whyTarget.date && options.whyTarget.reps?.length
-        ? ` Source: ${escapeHtml(_priorDateLabel(options.whyTarget.date))} · ${escapeHtml(String(options.whyTarget.weight))} ${escapeHtml(weightUnit)} × ${options.whyTarget.reps.map((reps) => escapeHtml(String(reps))).join(', ')}.`
+      options.whyTarget.source
+        ? ` Source: ${escapeHtml(_priorDateLabel(options.whyTarget.date || performance.date))} · ${escapeHtml(options.whyTarget.source)}.`
         : ''
     }</span></div>`
     : '';
@@ -677,12 +677,11 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
       whyTarget: diagnostic.progression?.reason ? {
         reason: diagnostic.progression.reason,
         date: diagnostic.progression.evidence?.date || priorPerformance.date,
-        weight: diagnostic.progression.evidence?.weight != null
-          ? displayWeight(appState, diagnostic.progression.evidence.weight)
-          : displayWeight(appState, priorPerformance.weight),
-        reps: diagnostic.progression.evidence?.reps?.length
-          ? diagnostic.progression.evidence.reps
-          : doneSets.map((set) => parseInt(set?.r, 10) || 0),
+        source: formatProgressionSource({
+          progression: diagnostic.progression,
+          performance: priorPerformance,
+          unit: wUnit,
+        }),
       } : null,
     });
   } else if (loggerHistory.globalBestEstimated1RM > 0) {
@@ -698,9 +697,16 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
   // The ghost is STORED data (the row template converts it once). The engine's
   // suggestion leaves as a display value, so it is converted back here; the
   // prescription is already canonical.
-  const suggestedGhost = (diagnostic.progression && diagnostic.progression.weight)
-    ? { w: toCanonicalWeight(diagnostic.progression.weight, wUnit), r: diagnostic.progression.reps }
-    : (target.weight > 0 ? { w: target.weight, r: target.reps } : null);
+  const progressionSuggestion = diagnostic.progression || null;
+  const progressionWeight = Number(progressionSuggestion?.weight);
+  const progressionReps = Number(progressionSuggestion?.reps);
+  const suggestedGhost = (progressionSuggestion && Number.isFinite(progressionWeight) && progressionWeight > 0)
+    ? { w: toCanonicalWeight(progressionSuggestion.weight, wUnit), r: progressionSuggestion.reps }
+    : (progressionSuggestion?.action === 'rep-up'
+      && (progressionSuggestion.mode == null || progressionSuggestion.mode === 'reps')
+      && Number.isFinite(progressionReps) && progressionReps > 0
+      ? { w: null, r: String(progressionReps) }
+      : (target.weight > 0 ? { w: target.weight, r: target.reps } : null));
   // The day's top-set (T1 rep-max) actual weight drives the Block-2 (weeks 7–11)
   // back-off suggestion. Read it from the STORED rep-max row so it survives edits
   // and reload; recomputed here at render, and live on input (see recalcJtBackoff).
@@ -762,14 +768,19 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     // The exercise-wide suggestion may only shape a row whose role, set type,
     // mode and load basis actually match — a warm-up, AMRAP, drop, hold or
     // role-specific row keeps its own target.
-    const ghostFallback = suggestionRowPolicy({
+    const rowSuggestionPolicy = suggestionRowPolicy({
       type: sData.type || '',
       role: roleTag?.role || sData.role || '',
       mode: setModeOf(sData),
       loadMode: resolvedLoadMode(sData, displayLiftName, appState),
       failure: sData.failure === true,
       completed: sData.c === true,
-    }).weight ? suggestedGhost : null;
+    });
+    const ghostFallback = suggestedGhost
+      && ((rowSuggestionPolicy.weight && suggestedGhost.w != null)
+        || (rowSuggestionPolicy.reps && (suggestedGhost.w == null || rowSuggestionPolicy.weight)))
+      ? suggestedGhost
+      : null;
     const ghostSet = ghostForRow(setsArr, sIdx, ghostFallback);
     // Per-exercise defaults shape a BLANK row only. They are applied to a
     // display copy so opening a workout never writes settings into the program
@@ -1868,9 +1879,12 @@ export function applySuggestedLoad(liftName) {
   if (!card) return;
   const useButton = card.querySelector('.cockpit-focus__use');
   const status = card.querySelector('.cockpit-focus__status');
-  const weight = parseFloat(useButton?.getAttribute('data-suggest-weight') || '');
+  const weightAttr = useButton?.getAttribute('data-suggest-weight');
+  const weight = weightAttr != null && String(weightAttr).trim() !== '' ? parseFloat(weightAttr) : null;
   const reps = parseInt(useButton?.getAttribute('data-suggest-reps') || '', 10);
-  if (!Number.isFinite(weight) || weight <= 0) return;
+  const hasWeight = weight != null && Number.isFinite(weight) && weight > 0;
+  const hasReps = Number.isFinite(reps) && reps > 0;
+  if (!hasWeight && !hasReps) return;
 
   let filled = 0;
   let eligible = 0;
@@ -1884,19 +1898,20 @@ export function applySuggestedLoad(liftName) {
     const failure = row.getAttribute('data-failure') === '1';
     const completed = row.classList.contains('is-complete') || !!row.querySelector('.gym-check')?.checked;
     const policy = suggestionRowPolicy({ type, role, mode, loadMode, failure, completed });
-    if (!policy.weight && !policy.reps) return;
+    const canApplyWeight = hasWeight && policy.weight;
+    const canApplyReps = hasReps && policy.reps && mode === SET_MODE.REPS;
+    if (!canApplyWeight && !canApplyReps) return;
     eligible += 1;
-    if (!firstRow) { firstRow = row; firstWantsWeight = policy.weight; }
+    if (!firstRow) { firstRow = row; firstWantsWeight = canApplyWeight; }
     const weightInput = row.querySelector('.input-weight-node');
     const valueInput = _setValueInput(row);
     let changed = false;
-    if (policy.weight && weightInput && !String(weightInput.value || '').trim()) {
+    if (canApplyWeight && weightInput && !String(weightInput.value || '').trim()) {
       weightInput.value = String(weight);
       weightInput.dispatchEvent(new Event('input', { bubbles: true }));
       changed = true;
     }
-    if (policy.reps && valueInput && mode === SET_MODE.REPS && Number.isFinite(reps) && reps > 0
-      && !String(valueInput.value || '').trim()) {
+    if (canApplyReps && valueInput && !String(valueInput.value || '').trim()) {
       valueInput.value = String(reps);
       valueInput.dispatchEvent(new Event('input', { bubbles: true }));
       changed = true;
@@ -1912,8 +1927,11 @@ export function applySuggestedLoad(liftName) {
   }
   if (status) {
     status.hidden = false;
+    const filledWith = hasWeight
+      ? `${weight}${_getState?.()?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg'}`
+      : `${reps} reps`;
     status.textContent = filled > 0
-      ? `Filled ${filled} ${plural(filled, 'set')} at ${weight}${_getState?.()?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg'}. Adjust anything before ticking.`
+      ? `Filled ${filled} ${plural(filled, 'set')} at ${filledWith}. Adjust anything before ticking.`
       : eligible > 0
         ? 'Those sets already have values.'
         : 'Prescribed warm-ups, drop sets and role-specific sets keep their own targets.';

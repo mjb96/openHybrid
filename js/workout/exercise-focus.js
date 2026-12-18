@@ -32,7 +32,7 @@ import { displayWeightString, normalizeWeightUnit } from '../metrics/weight-unit
 
 /**
  * @param {{
- *   progression?: { weight?: number|string, reps?: number|string, rationale?: string, summary?: string, valueLabel?: string, assistKg?: number|null, durationSec?: number|null, distanceM?: number|null, action?: string }|null,
+ *   progression?: { weight?: number|string, reps?: number|string, rationale?: string, summary?: string, valueLabel?: string, assistKg?: number|null, durationSec?: number|null, distanceM?: number|null, action?: string, mode?: string, loadMode?: string }|null,
  *   previous?: { weight?: number|string, reps?: number|string, sets?: number }|null,
  *   target?: { weight?: number|string, reps?: number|string }|null,
  *   note?: string,
@@ -66,20 +66,27 @@ export function buildExerciseFocus(input = {}) {
       reps: reps > 0 ? reps : null,
     };
   }
-  // Non-weighted suggestions (bodyweight reps, timed holds, distance, reduced
-  // assistance) carry their own display label; never invent a load action that
-  // the row cannot apply.
+  // Non-weighted suggestions (bodyweight/band/assisted reps, timed holds,
+  // distance, reduced assistance) carry their own display label. A pure rep
+  // increase can fill eligible rep rows without touching load identity — the
+  // existing row policy already allows reps-only for those modes — while
+  // timed/distance and assistance changes stay display-only (no fake load
+  // action the row cannot apply).
   if (progression && (progression.valueLabel || progression.summary || progression.assistKg != null
     || progression.durationSec != null || progression.distanceM != null)) {
+    const progressionReps = Number(progression.reps);
+    const repAction = progression.action === 'rep-up'
+      && (progression.mode == null || progression.mode === 'reps')
+      && Number.isFinite(progressionReps) && progressionReps > 0;
     return {
       kind: 'suggestion',
       kicker: 'Suggested next set',
       value: String(progression.valueLabel || progression.summary || ''),
       why: String(progression.rationale || note).trim(),
-      action: '',
-      actionLabel: '',
+      action: repAction ? 'apply-suggested-load' : '',
+      actionLabel: repAction ? `Use ${progressionReps} reps` : '',
       weight: null,
-      reps: Number(progression.reps) > 0 ? Number(progression.reps) : null,
+      reps: Number.isFinite(progressionReps) && progressionReps > 0 ? progressionReps : null,
     };
   }
 

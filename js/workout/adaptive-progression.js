@@ -19,7 +19,7 @@
 // =============================================================================
 import { isCompletedSet, isWarmupSet, setModeOf } from '../set-utils.js';
 import { isFailedSet } from './effort.js';
-import { fromCanonicalWeight, toCanonicalWeight } from '../metrics/weight-unit.js';
+import { displayWeightString, fromCanonicalWeight, toCanonicalWeight } from '../metrics/weight-unit.js';
 import { canonicalExerciseId } from '../exercises/catalog.js';
 import { daysBetween, localDayKey } from '../dates.js';
 import { validCalculationSnapshot } from './set-conventions.js';
@@ -271,7 +271,8 @@ function parseDistanceTarget(target) {
   const text = String(target?.reps ?? '').trim();
   if (!text) return null;
   if (/^\d+(?:\.\d+)?$/.test(text)) return Number(text) > 0 ? Number(text) : null;
-  return null;
+  const metres = text.match(/^(\d+(?:\.\d+)?)\s*m(?:etres?|eters?)?$/i);
+  return metres && Number(metres[1]) > 0 ? Number(metres[1]) : null;
 }
 
 /**
@@ -553,7 +554,9 @@ function readBandField(set) {
   if (!set || set.band == null || set.band === '') return { band: null };
   if (typeof set.band !== 'string') return { error: true };
   const band = set.band.trim();
-  return { band: band || null };
+  if (!band) return { band: null };
+  if (!BAND_ORDER.includes(band)) return { error: true };
+  return { band };
 }
 
 /** @param {any} set @param {'reps'|'time'|'distance'} shape */
@@ -1141,8 +1144,11 @@ export function evaluateAdaptiveProgression(input = {}) {
 
   const displayCurrent = topWeight != null ? round2(fromCanonicalWeight(topWeight, unit) || 0) : 0;
   const stepDisplay = ladderUnitStep;
-  const showWeight = (value) => `${formatNumber(fromCanonicalWeight(value, unit) || 0)} ${unit}`;
-  const showCurrent = () => `${formatNumber(displayCurrent)} ${unit}`;
+  // One display formatter for every weight surface, matching the rest of the
+  // app (lbs shows one decimal; kg keeps practical plate precision).
+  const formatWeight = (valueKg) => displayWeightString(valueKg, unit);
+  const showWeight = (value) => `${formatWeight(value)} ${unit}`;
+  const showCurrent = () => `${formatWeight(topWeight)} ${unit}`;
   const valueText = (patch = {}) => {
     if (shape === 'time') return `${formatNumber(patch.durationSec != null ? patch.durationSec : targetValue)} sec`;
     if (shape === 'distance') return `${formatNumber(patch.distanceM != null ? patch.distanceM : targetValue)} m`;
@@ -1157,10 +1163,10 @@ export function evaluateAdaptiveProgression(input = {}) {
     if (loadMode === 'weighted') {
       const weight = patch.weight != null ? patch.weight : topWeight;
       if (weight != null) {
-        const display = round2(fromCanonicalWeight(weight, unit) || 0);
-        if (shape === 'time') return `${formatNumber(display)} ${unit} × ${formatNumber(patch.durationSec != null ? patch.durationSec : targetValue)} sec`;
-        if (shape === 'distance') return `${formatNumber(display)} ${unit} × ${formatNumber(patch.distanceM != null ? patch.distanceM : targetValue)} m`;
-        return `${formatNumber(display)} ${unit}${patch.reps != null ? ` × ${patch.reps}` : ''}`;
+        const display = formatWeight(weight);
+        if (shape === 'time') return `${display} ${unit} × ${formatNumber(patch.durationSec != null ? patch.durationSec : targetValue)} sec`;
+        if (shape === 'distance') return `${display} ${unit} × ${formatNumber(patch.distanceM != null ? patch.distanceM : targetValue)} m`;
+        return `${display} ${unit}${patch.reps != null ? ` × ${patch.reps}` : ''}`;
       }
     }
     if (loadMode === 'assisted') {
@@ -1168,8 +1174,7 @@ export function evaluateAdaptiveProgression(input = {}) {
       const suffix = shape === 'reps' ? ` × ${reps}` : ` × ${shape === 'time' ? `${formatNumber(patch.durationSec != null ? patch.durationSec : targetValue)} sec` : `${formatNumber(patch.distanceM != null ? patch.distanceM : targetValue)} m`}`;
       if (patch.assistKg != null) {
         if (Number(patch.assistKg) <= 0) return `Unassisted${suffix}`;
-        const display = round2(fromCanonicalWeight(patch.assistKg, unit) || 0);
-        return `Assist ${formatNumber(display)} ${unit}${suffix}`;
+        return `Assist ${formatWeight(patch.assistKg)} ${unit}${suffix}`;
       }
       if (Object.prototype.hasOwnProperty.call(patch, 'band')) {
         if (!patch.band) return `Unassisted${suffix}`;
@@ -1178,8 +1183,7 @@ export function evaluateAdaptiveProgression(input = {}) {
       }
       if (assistKg != null) {
         if (assistKg <= 0) return `Unassisted${suffix}`;
-        const display = round2(fromCanonicalWeight(assistKg, unit) || 0);
-        return `Assist ${formatNumber(display)} ${unit}${suffix}`;
+        return `Assist ${formatWeight(assistKg)} ${unit}${suffix}`;
       }
       if (band) {
         const tier = BAND_TIERS[String(band)] != null ? String(band) : null;
@@ -1193,7 +1197,7 @@ export function evaluateAdaptiveProgression(input = {}) {
     const summary = summaryFor(patch);
     const reason = patch.reason || '';
     const displayedWeight = patch.weight != null
-      ? round2(fromCanonicalWeight(patch.weight, unit) || 0)
+      ? Number(displayWeightString(patch.weight, unit))
       : null;
     return finish({
       ...patch,
@@ -1251,12 +1255,15 @@ export function evaluateAdaptiveProgression(input = {}) {
     if (!Number.isInteger(resetReps) || resetReps < 1 || resetReps > 100) {
       return reject('uncomparable', 'The next rep target is outside the supported set range, so no automatic change is suggested.');
     }
+    // The autoregulated "easier than prescribed" prefixes already state the
+    // effort evidence; appending effortSummary would repeat the same fact.
+    const text = `${prefix} Add load to ${formatWeight(nextKg)} ${unit} and reset to ${resetReps} ${resetReps === 1 ? 'rep' : 'reps'}.`;
     return formatPatch({
       action: 'load-up',
       outcome: 'increase-load',
       weight: /** @type {number} */ (nextKg),
       reps: resetReps,
-      reason: reasonFor(`${prefix} Add load to ${formatNumber(nextDisplay)} ${unit} and reset to ${resetReps} ${resetReps === 1 ? 'rep' : 'reps'}.`),
+      reason: opts.skipEffort ? text : reasonFor(text),
       confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
     });
   };
@@ -1284,7 +1291,7 @@ export function evaluateAdaptiveProgression(input = {}) {
                 outcome: 'reduce-load',
                 weight: /** @type {number} */ (nextKg),
                 reps: targetHigh,
-                reason: reasonFor(`Target was missed in 3 comparable sessions with hard effort or fatigue signals. Consider reducing load by one equipment-feasible step to ${formatNumber(nextDisplay)} ${unit} and rebuilding the prescription.`),
+                reason: reasonFor(`Target was missed in 3 comparable sessions with hard effort or fatigue signals. Consider reducing load by one equipment-feasible step to ${formatWeight(nextKg)} ${unit} and rebuilding the prescription.`),
                 confidence: 'moderate',
                 evidence: baseEvidence,
               });
@@ -1329,7 +1336,7 @@ export function evaluateAdaptiveProgression(input = {}) {
       const easierPrefix = targetEffort
         ? `Recorded effort was easier than the prescribed ${formatEffortTarget({ targetRirMin: targetEffort.rirMin, targetRirMax: targetEffort.rirMax })} and every set reached at least ${targetLow} reps${perSideText} at ${showCurrent()}.`
         : `Recorded effort averaged ${effort.avgRir} RIR and every set reached at least ${targetLow} reps${perSideText} at ${showCurrent()}.`;
-      return loadUp(easierPrefix, { resetReps: targetLow });
+      return loadUp(easierPrefix, { resetReps: targetLow, skipEffort: true });
     }
     if (strategy === 'linear') {
       return holdAtCurrent({
@@ -1424,25 +1431,36 @@ export function evaluateAdaptiveProgression(input = {}) {
         });
       }
       let nextAssist = null;
+      let bandStepNote = '';
       const tier = band && BAND_TIERS[String(band)] != null ? String(band) : null;
       if (tier && isRecord(input.bandWeights)) {
         const index = BAND_TIERS[tier];
         if (index > 0) {
           const lowerTier = BAND_ORDER[index - 1];
           const weight = num(input.bandWeights[lowerTier]);
-          if (weight != null && weight >= 0 && weight < assistKg) nextAssist = round2(weight);
+          if (weight != null && weight >= 0 && weight < assistKg) {
+            nextAssist = round2(weight);
+            bandStepNote = `Reduce to the ${BAND_LABELS[lowerTier]} band (${formatWeight(weight)} ${unit} assistance)`;
+          }
         } else {
           nextAssist = 0;
+          bandStepNote = 'Remove the band';
         }
       }
       if (nextAssist == null) nextAssist = Math.max(0, round2(assistKg - incrementKg));
       if (nextAssist < assistKg) {
+        const assistanceFrom = `All ${rawWorking.length} sets reached ${targetHigh} reps with ${formatWeight(assistKg)} ${unit} assistance.`;
+        const nextStep = nextAssist <= 0
+          ? 'Remove assistance and repeat the target unassisted.'
+          : bandStepNote
+            ? `${bandStepNote} and repeat ${targetHigh} reps.`
+            : `Reduce assistance one step and repeat ${targetHigh} reps.`;
         return formatPatch({
           action: OUTCOME.REDUCE_ASSISTANCE,
           outcome: 'reduce-assistance',
           assistKg: nextAssist,
           reps: targetHigh,
-          reason: reasonFor(`All ${rawWorking.length} sets reached ${targetHigh} reps${assistKg > 0 ? ` with ${formatNumber(fromCanonicalWeight(assistKg, unit) || 0)} ${unit} assistance` : ''}. Reduce assistance one step and repeat ${targetHigh} reps.`),
+          reason: reasonFor(`${assistanceFrom} ${nextStep}`),
           confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
         });
       }
@@ -1497,7 +1515,7 @@ export function evaluateAdaptiveProgression(input = {}) {
     const easierPrefix = targetEffort
       ? `Recorded effort was easier than the prescribed ${formatEffortTarget({ targetRirMin: targetEffort.rirMin, targetRirMax: targetEffort.rirMax })} and every set reached at least ${targetLow} reps${perSideText} at ${showCurrent()}.`
       : `Recorded effort averaged ${effort.avgRir} RIR and every set reached at least ${targetLow} reps${perSideText} at ${showCurrent()}.`;
-    return loadUp(easierPrefix, { resetReps: targetLow });
+    return loadUp(easierPrefix, { resetReps: targetLow, skipEffort: true });
   }
   if (actualMin < threshold) {
     const nextReps = Math.min(threshold, actualMin + 1);

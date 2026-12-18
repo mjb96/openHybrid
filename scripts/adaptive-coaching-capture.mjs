@@ -219,6 +219,78 @@ try {
     await page.screenshot({ path: path.join(OUT, cfg.file) });
     await context.close();
   }
+  // Bodyweight recommendation + expanded previous-session evidence: no fake kg
+  // load and a truthful performed-source line. The single-focus cockpit opens
+  // one exercise card at a time, so switch focus to Reverse Crunch first.
+  {
+    const { context, page, errors } = await open({ width: 390, height: 1300, theme: 'light' });
+    await page.evaluate(() => {
+      const card = [...document.querySelectorAll('.cockpit-exercise')]
+        .find((node) => node.getAttribute('data-liftname') === 'Reverse Crunch');
+      card?.querySelector('[data-action="toggle-accordion"]')?.click();
+    });
+    await page.waitForTimeout(250);
+    const bodyweight = await page.evaluate(() => {
+      const card = [...document.querySelectorAll('.cockpit-exercise')]
+        .find((node) => node.getAttribute('data-liftname') === 'Reverse Crunch');
+      if (!card) return { card: false };
+      const details = card.querySelector('details.previous-session');
+      if (details) details.open = true;
+      card.scrollIntoView({ block: 'start' });
+      const focus = card.querySelector('.cockpit-focus');
+      return {
+        card: true,
+        value: focus?.querySelector('.cockpit-focus__value')?.textContent?.trim() || '',
+        why: focus?.querySelector('.cockpit-focus__why')?.textContent?.trim() || '',
+        actionButton: !!focus?.querySelector('.cockpit-focus__use'),
+        source: card.querySelector('.previous-session__why')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    });
+    console.log('logger-bodyweight', JSON.stringify(bodyweight), errors.length ? errors : '');
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(OUT, 'logger-bodyweight-390-light.png') });
+    const applied = await page.evaluate(async () => {
+      document.querySelector('.cockpit-exercise[data-liftname="Reverse Crunch"] .cockpit-focus__use')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      const card = document.querySelector('.cockpit-exercise[data-liftname="Reverse Crunch"]');
+      return {
+        values: [...(card?.querySelectorAll('.input-reps-node') || [])].map((input) => input.value),
+        completed: [...(card?.querySelectorAll('.gym-check') || [])].some((input) => input.checked),
+        status: card?.querySelector('.cockpit-focus__status')?.textContent?.trim() || '',
+      };
+    });
+    console.log('logger-bodyweight-apply', JSON.stringify(applied), errors.length ? errors : '');
+    await context.close();
+  }
+  // Home coaching line from the shared repeated-miss decision. Keep this plan
+  // Monday-only so the prior-14-day missed-session rule does not own the slot.
+  {
+    const homeState = stallFixture('light');
+    const homeProgram = homeState.customPrograms[0];
+    homeProgram.days = {
+      ...homeProgram.days,
+      wed: { ...homeProgram.days.wed, title: 'Rest', lifts: [] },
+      fri: { ...homeProgram.days.fri, title: 'Rest', lifts: [] },
+    };
+    const { context, page, errors } = await openHome({ width: 390, height: 1000, theme: 'light', state: homeState });
+    await page.waitForTimeout(300);
+    const home = await page.evaluate(() => {
+      const card = document.getElementById('homeInsightCard');
+      if (card) card.scrollIntoView({ block: 'center' });
+      return {
+        hidden: card?.hidden ?? true,
+        text: document.getElementById('homeInsightText')?.textContent?.trim() || '',
+        evidence: document.getElementById('homeInsightEvidence')?.textContent?.trim() || '',
+        action: document.getElementById('homeInsightAction')?.textContent?.trim() || '',
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    });
+    console.log('home-coaching', JSON.stringify(home), errors.length ? errors : '');
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(OUT, 'home-coaching-390-light.png') });
+    await context.close();
+  }
   // Programme builder: target sheet showing optional RIR range + programme style.
   {
     const { context, page } = await open({ width: 390, height: 1000, theme: 'light' });
@@ -264,8 +336,8 @@ try {
     await context.close();
   }
   // Settings → Training → Workout: progression strategy + focus controls.
-  {
-    const { context, page } = await openHome({ width: 390, height: 1000, theme: 'light' });
+  for (const [width, file] of [[390, 'settings-progression-390-light.png'], [320, 'settings-progression-320-light.png']]) {
+    const { context, page } = await openHome({ width, height: 1000, theme: 'light' });
     await page.click('#homeSettingsBtn');
     await page.waitForSelector('#settingsOverlay.active', { timeout: 5000 });
     await page.waitForTimeout(200);
@@ -276,13 +348,46 @@ try {
     await page.waitForTimeout(200);
     await page.locator('#settingsPageHost [data-setting-key="progressionStrategy"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(200);
-    const settingsData = await page.evaluate(() => ({
-      strategy: document.querySelector('#settingsPageHost [data-setting-key="progressionStrategy"] .s-row__value')?.textContent?.trim() || document.querySelector('#settingsPageHost [data-setting-key="progressionStrategy"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      goal: document.querySelector('#settingsPageHost [data-setting-key="progressionGoal"] .s-row__value')?.textContent?.trim() || document.querySelector('#settingsPageHost [data-setting-key="progressionGoal"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
-    }));
-    console.log('settings-progression', JSON.stringify(settingsData));
-    await page.screenshot({ path: path.join(OUT, 'settings-progression-390-light.png') });
+    const settingsData = await page.evaluate(() => {
+      const strategy = document.querySelector('#settingsPageHost [data-setting-key="progressionStrategy"]');
+      const goal = document.querySelector('#settingsPageHost [data-setting-key="progressionGoal"]');
+      const chipTops = (row) => [...(row?.querySelectorAll('.s-segmented__chip') || [])]
+        .map((chip) => Math.round(chip.getBoundingClientRect().top));
+      const sTops = chipTops(strategy);
+      const gTops = chipTops(goal);
+      return {
+        strategy: strategy?.querySelector('.s-row__value')?.textContent?.trim() || strategy?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        goal: goal?.querySelector('.s-row__value')?.textContent?.trim() || goal?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        strategyRows: new Set(sTops).size,
+        goalRows: new Set(gTops).size,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    });
+    console.log('settings-progression', width, JSON.stringify(settingsData));
+    await page.screenshot({ path: path.join(OUT, file) });
+    await context.close();
+  }
+  // Programme builder schedule row: stored RIR target appears beside the
+  // sets×reps target. Also probe 320px dark at 200% text for overflow.
+  {
+    const { context, page } = await openHome({ width: 320, height: 1100, theme: 'dark', scale: 2 });
+    await page.click('.nav-item[data-target="program"]');
+    await page.waitForTimeout(250);
+    await page.evaluate(async () => (await import('./js/program_builder.js')).openBuilder('asc_demo'));
+    await page.waitForSelector('#builderViewContainer [data-action="b-select-day"][data-day="mon"]', { timeout: 8000 });
+    await page.click('#builderViewContainer [data-action="b-select-day"][data-day="mon"]');
+    await page.waitForTimeout(300);
+    const targetRow = await page.evaluate(() => {
+      const row = document.querySelector('.program-editor__exercise-row');
+      const target = row?.querySelector('.program-editor__target');
+      return {
+        text: target?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        aria: target?.getAttribute('aria-label') || '',
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+        clipped: target ? target.scrollWidth > target.clientWidth + 1 : true,
+      };
+    });
+    console.log('builder-target-row-320-dark-200', JSON.stringify(targetRow));
     await context.close();
   }
   // Saved recap: adaptive next-session line from the same engine decision.

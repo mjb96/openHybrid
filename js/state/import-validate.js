@@ -96,6 +96,19 @@ export function sanitizeImportedStateDetailed(state) {
         dropped.push({ kind: 'preference', id: key, reason: 'invalid workout logging toggle repaired' });
       }
     }
+    // Training Intelligence 2.0 progression preferences are additive with
+    // registry defaults. Unknown imported ids are dropped so a backup can never
+    // put a bogus value in front of the settings control or progression engine.
+    if (Object.hasOwn(s, 'progressionStrategy')
+      && !['double', 'linear', 'rep-first', 'autoregulated'].includes(s.progressionStrategy)) {
+      delete s.progressionStrategy;
+      dropped.push({ kind: 'preference', id: 'progressionStrategy', reason: 'invalid progression strategy repaired' });
+    }
+    if (Object.hasOwn(s, 'progressionGoal')
+      && !['strength', 'hypertrophy', 'endurance'].includes(s.progressionGoal)) {
+      delete s.progressionGoal;
+      dropped.push({ kind: 'preference', id: 'progressionGoal', reason: 'invalid progression focus repaired' });
+    }
     if (s.avatarDataUrl != null && !isSafeImageDataUrl(s.avatarDataUrl)) {
       delete s.avatarDataUrl; // drop hostile/oversized avatar rather than import it
     }

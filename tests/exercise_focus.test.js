@@ -60,6 +60,45 @@ test('history is the explicit last resort, with a visible copy action', () => {
   assert.equal(focus?.weight, null, 'copying previous is not a calculated load');
 });
 
+test('a non-weighted rep increase offers a reps-only apply action without inventing a load', () => {
+  for (const loadMode of ['bodyweight', 'banded', 'assisted']) {
+    const focus = buildExerciseFocus({
+      progression: {
+        weight: '', reps: 13, valueLabel: '13 reps', summary: '13 reps',
+        rationale: 'Completed 12 reps on every set. Aim for 13 reps next session.',
+        action: 'rep-up', mode: 'reps', loadMode,
+      },
+      previous: { weight: 0, reps: 12, sets: 3 },
+      unit: 'kg',
+    });
+    assert.equal(focus?.kind, 'suggestion');
+    assert.equal(focus?.value, '13 reps');
+    assert.equal(focus?.action, 'apply-suggested-load');
+    assert.equal(focus?.actionLabel, 'Use 13 reps');
+    assert.equal(focus?.weight, null, loadMode);
+    assert.equal(focus?.reps, 13, loadMode);
+  }
+  const timed = buildExerciseFocus({
+    progression: {
+      weight: '', reps: '', summary: '50 sec', valueLabel: '50 sec',
+      rationale: 'Completed 45 sec on every set. Build toward 50 sec next session.',
+      action: 'rep-up', mode: 'time', loadMode: 'bodyweight', durationSec: 50,
+    },
+    unit: 'kg',
+  });
+  assert.equal(timed?.action, '', 'timed holds are display-only');
+  assert.equal(timed?.weight, null);
+  const assist = buildExerciseFocus({
+    progression: {
+      weight: '', reps: 8, summary: 'Assist 10 kg × 8', valueLabel: 'Assist 10 kg × 8',
+      rationale: 'Reduce assistance one step.', assistKg: 10,
+      action: 'reduce-assistance', mode: 'reps', loadMode: 'assisted',
+    },
+    unit: 'kg',
+  });
+  assert.equal(assist?.action, '', 'assistance changes stay display-only');
+});
+
 test('converts canonical previous and plan weights to the athlete unit', () => {
   const previous = buildExerciseFocus({ previous: { weight: 100, reps: 5, sets: 1 }, unit: 'lbs' });
   assert.equal(previous?.value, '220.5 lbs × 5');

@@ -7,41 +7,52 @@ session. A handoff records observed facts; it does not authorize scope by itself
 
 Draft branch `opencode/training-intelligence-2` reconciles onto merged `main`
 `2f5dc09aad7e0cf35d1c52150202bd60447fa3cf` (`0.17.1`, after merged #535/#536/#537) and targets
-`0.18.0` MINOR (internal build `b5d164801cd42`). Exact-head CI is authoritative;
+`0.18.0` MINOR (internal build `bd882a977698a`). Exact-head CI is authoritative;
 merge/deployment require explicit owner authorization of the exact head.
 
 The unified read-only evaluator in `js/workout/adaptive-progression.js` builds
 on the existing effort, set-shape, load-mode, unit and equipment owners. After
-the ten review corrections it now: integrates prescribed RIR/RPE ranges into
-strict TI1 barbell progression while preserving J&T/Shed models; validates
-every completed working set individually (mixed modes/shapes, invalid loads,
-conventions, identities, incomplete/extra sets); compares only genuinely
-comparable history for stall detection (rising reps inside a range are
-progress); enforces equipment-aware increases within the configured step and
-owned-rung reductions; implements distinct Double/Linear/Rep-first/
-Autoregulated strategies with documented precedence (specialized model →
-exercise prescription → programme style → global default → Double); neutralises
-invalid/contradictory/unrated effort without treating unrated as zero RIR;
-suppresses planned deloads, warm-ups and incomplete/unfinished workouts; and
-gives loading-model-specific advice for weighted, bodyweight, banded, timed,
-distance, assisted (numeric/band tiers) and unilateral/independent-side work.
-Logger focus, saved recap, Progress stall list and Home repeated-miss action
-consume the same decision; existing Program Editor target sheet, plan/routine
-persistence and Settings controls carry the optional fields/preferences without
-new banners or mutation. Strict TI1 barbell and authored J&T/Shed progression
-remain intact; schema v20 and legacy records are unchanged.
+the ten review corrections and the independent release review it now:
+integrates prescribed RIR/RPE ranges into strict TI1 barbell progression while
+preserving J&T/Shed models; validates every completed working set individually
+(mixed modes/shapes, invalid loads/band tiers, conventions, identities,
+incomplete/extra sets); compares only genuinely comparable history for stall
+detection (rising reps inside a range are progress); enforces equipment-aware
+increases within the configured step and owned-rung reductions; implements
+distinct Double/Linear/Rep-first/Autoregulated strategies with documented
+precedence (specialized model → exercise prescription → programme style →
+global default → Double); neutralises invalid/contradictory/unrated effort
+without treating unrated as zero RIR; suppresses planned deloads, warm-ups and
+incomplete/unfinished workouts; and gives loading-model-specific advice for
+weighted, bodyweight, banded, timed, distance, assisted (numeric/band tiers)
+and unilateral/independent-side work. Logger focus, saved recap, Progress
+stall list and Home repeated-miss action consume the same decision; existing
+Program Editor target sheet, plan/routine persistence and Settings controls
+carry the optional fields/preferences without new banners or mutation. The
+release review also fixed archived adaptive receipts, duplicated
+autoregulated effort copy, non-weighted evidence sources, reps-only apply for
+bodyweight/band/assisted rep increases, Home's prescribed-effort conflict and
+timed/distance evidence units, lb display formatting, backup import
+sanitisation and unfinished J&T/Shed receipt projection. Strict TI1 barbell
+and authored J&T/Shed progression remain intact; schema v20 and legacy records
+are unchanged.
 
 **Evidence.** `npm run verify` passed typecheck, `0.18.0` version mirrors,
-build-id/precache checks, workflow/theme guards, **3,862 Node tests** and smoke.
-Targeted `program-editor-browser-check` and `settings-interaction-browser-check`
-passed; rendered captures were inspected at 390 Light, 390 Studio dark 200%,
-Program Editor target sheet/styles, Settings Progression, saved recap next line
-and Progress progress check: [gallery](docs/screenshots/adaptive-strength-coaching/README.md).
-Full local `npm run preflight` passed **74/74 required browser checks in 762.7 s** (concurrency 3; one browser-check timeout retry passed on retry).
-Ledger, literature limits and ASC-01..08 (ASC-07/08 proposed): [adaptive coaching ledger](docs/design/adaptive-strength-coaching/README.md).
-Physical Android acceptance remains **NOT RUN**; ASC-07/08 (set-specific effort
-roles/exercise style preferences and technique/equipment fingerprint) remain
-intentionally deferred.
+build-id `bd882a977698a` / precache checks, workflow/theme guards, **3,869 Node
+tests** and smoke. Full local `npm run preflight` passed **74/74 required
+browser checks in 906.1 s** (concurrency 3; `contrast-audit` and
+`performance-baseline` each timed out once and passed on their allowed
+retry). Rendered captures inspected at 390 Light, 390 Studio dark 200%,
+320 Light Settings, bodyweight logger with reps-only apply and source
+evidence, Home coaching line, Program Editor target sheet/styles, saved recap
+next line and Progress progress check:
+[gallery](docs/screenshots/adaptive-strength-coaching/README.md). Ledger,
+literature limits, independent review corrections and ASC-01..08 (ASC-07/08
+proposed): [adaptive coaching ledger](docs/design/adaptive-strength-coaching/README.md).
+Physical Android acceptance remains **NOT RUN**; the optional recovery-signal
+hook is tested but not yet wired into a production surface; ASC-07/08
+(set-specific effort roles/exercise style preferences and technique/equipment
+fingerprint) remain intentionally deferred.
 
 ## Home Workout options inline action group — merged (0.17.1) · 18 December 2026
 

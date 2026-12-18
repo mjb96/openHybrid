@@ -418,6 +418,40 @@ test('missed: a later logged strength opportunity makes the sequence stale', () 
   assert.equal(select(state, MON_WED_FRI, destination({ weekNumber: 3 })), null);
 });
 
+test('effort: a prescribed effort range prevents Home contradicting the engine', () => {
+  const sessions = {
+    '4': week({
+      dates: { fri: '2026-11-06' },
+      lifts: { fri: { 'Bench Press': [
+        rep(5, { rir: '0', tr: '5' }), rep(5, { rir: '1', tr: '5' }),
+        rep(5, { rir: '0', tr: '5' }), rep(5, { rir: '1', tr: '5' }),
+      ] } },
+      status: { fri: 'finished' },
+    }),
+    '5': week({
+      dates: { fri: '2026-11-13' },
+      lifts: { fri: { 'Bench Press': [
+        rep(5, { rir: '1', tr: '5' }), rep(5, { rir: '0', tr: '5' }),
+        rep(5, { rir: '1', tr: '5' }), rep(5, { rir: '0', tr: '5' }),
+      ] } },
+      status: { fri: 'finished' },
+    }),
+  };
+  const withPrescription = (target) => ({
+    ...FRIDAY_ONLY,
+    prescriptions: { fri: { 'Bench Press': { sets: 4, reps: '5', ...target } } },
+  });
+  const state = makeState({ weeks: sessions });
+  // Prescribed 0–1 RIR: the recorded effort is in range, so it is not a
+  // reason to hold/review before adding weight.
+  assert.equal(select(state, withPrescription({ targetRirMin: 0, targetRirMax: 1 })), null);
+  // Prescribed 2–3 RIR: the same 0–1 RIR ratings are genuinely harder than
+  // the plan, so the review prompt still owns the Home slot.
+  const harder = select(state, withPrescription({ targetRirMin: 2, targetRirMax: 3 }));
+  assert.equal(harder?.kind, 'effort');
+  assert.equal(harder?.action, 'Review your effort before adding weight.');
+});
+
 test('effort: two latest finished performances, each with two low ratings and half coverage', () => {
   const state = makeState({
     weeks: {

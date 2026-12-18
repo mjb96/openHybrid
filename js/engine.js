@@ -950,7 +950,7 @@ function computeTi1Diagnostic(appState, currentWeekString, dayKey, liftName, opt
       globalStyle: appState.settings?.progressionStrategy,
     }),
     effortTarget: normalizeEffortTarget(target),
-    goal: normalizeTrainingGoal(appState.settings?.progressionGoal),
+    goal: normalizeTrainingGoal(opts.goal ?? appState.settings?.progressionGoal),
     unit: currentUnit,
     increment: appState.settings?.progressionIncrement,
     programId,

@@ -256,7 +256,9 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
         if (suggestion && suggestion.action !== 'baseline' && Number(suggestion.weight) > 0) next = suggestion;
       };
       if (specialized) {
-        if (repTarget > 0 && uniformMode) legacySuggestion();
+        // Authored J&T/Shed models keep their legacy next-time copy, but an
+        // unfinished/partially completed receipt must not project a load.
+        if (repTarget > 0 && uniformMode && wd?.sessionStatus?.[day] === 'finished') legacySuggestion();
       } else if (barbell) {
         if (repTarget > 0 && uniformMode && identified && dateISO) {
           // Project only the next verified matching slot under this activation.
@@ -316,6 +318,12 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
               && row.date <= dateISO);
             const diagnostic = evaluateAdaptiveLift(state, {
               program,
+              // The next planned week may not exist in storage yet (or may be
+              // archived with the activation), so carry the receipt's own
+              // activation/programme identity explicitly. Otherwise the evaluator
+              // falls back to the ACTIVE ids and filters out an archived session.
+              programId: wd.programId || nextSlot.programId,
+              activationId: wd.activationId || nextSlot.activationId,
               weekKey: nextSlot.weekKey,
               day,
               liftName: name,
