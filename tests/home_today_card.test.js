@@ -363,14 +363,22 @@ test('a longer workout renders one complete ordered list and a discoverable disc
 });
 
 test('Home Workout options is an inline expandable group inside the ready card', () => {
+  const names = ['Bench Press', 'Incline Dumbbell Press', 'Cable Fly', 'Overhead Press', 'Lateral Raise'];
+  const program = { ...PROGRAM, days: { ...PROGRAM.days, mon: { ...PROGRAM.days.mon, lifts: names } } };
   const card = buildTodayCardModel({
-    state: state(), program: PROGRAM, model, now: MONDAY, tz: DISPLAY_TZ,
+    state: state(), program, model, now: MONDAY, tz: DISPLAY_TZ,
   });
   const collapsed = todayCardHTML(card, {
     expanded: false, canMove: true, moveDay: 'mon', workoutOptionsExpanded: false,
   });
   assert.doesNotMatch(collapsed, /aria-haspopup="menu"/);
   assert.match(collapsed, /data-action="workout-options"[^>]*aria-expanded="false"[^>]*aria-controls="homeWorkoutOptions"/);
+  // Both planned-workout disclosure rows share the same full-row pattern.
+  assert.match(collapsed, /class="today-card__show-all v7-disclosure today-card__disclosure"[^>]*aria-expanded="false"/);
+  assert.match(collapsed, /class="today-card__options today-card__disclosure"[^>]*aria-expanded="false"/);
+  assert.equal((collapsed.match(/today-card__disclosure-label/g) || []).length, 2);
+  assert.equal((collapsed.match(/today-card__disclosure-chevron/g) || []).length, 2);
+  assert.doesNotMatch(collapsed, /v7-quiet today-card__options/);
   assert.match(collapsed, /id="homeWorkoutOptions"[^>]*role="group"[^>]*aria-label="Workout options"[^>]*hidden/);
   assert.match(collapsed, /data-action="open-program-workout-picker"[^>]*><span>Choose another workout<\/span>/);
   assert.match(collapsed, /data-action="move-day" data-day="mon"[^>]*><span>Move this workout…<\/span>/);
@@ -383,6 +391,8 @@ test('Home Workout options is an inline expandable group inside the ready card',
   assert.ok(panel);
   assert.doesNotMatch(panel, /\bhidden\b/);
   assert.match(expanded, /today-card__options-chevron/);
+  assert.equal((expanded.match(/today-card__disclosure-chevron/g) || []).length, 2);
+  assert.match(expanded, /class="today-card__show-all v7-disclosure today-card__disclosure"[^>]*aria-expanded="true"/);
 
   const noMove = todayCardHTML(card, {
     expanded: false, canMove: false, moveDay: 'mon', workoutOptionsExpanded: false,

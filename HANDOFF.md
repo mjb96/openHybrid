@@ -3,12 +3,52 @@
 *Snapshot: 2026-12-18, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
-## Adaptive Strength Coaching (Training Intelligence 2.0) — review candidate · 18 December 2026
+## Home planned-workout disclosure consistency — release candidate (0.18.1) · 18 December 2026
 
-Draft branch `opencode/training-intelligence-2` reconciles onto merged `main`
-`2f5dc09aad7e0cf35d1c52150202bd60447fa3cf` (`0.17.1`, after merged #535/#536/#537) and targets
-`0.18.0` MINOR (internal build `bd882a977698a`). Exact-head CI is authoritative;
-merge/deployment require explicit owner authorization of the exact head.
+Branch `opencode/home-disclosure-consistency` is reconciled onto merged `main`
+`2662ec82d73f90514d21b820c2e78b518763b807` (`0.18.0`, after merged #535–#538) and
+targets `0.18.1` PATCH (internal build `bcc2673f73a79`), preserving all
+Training Intelligence 2.0 functionality. Exact-head verification is
+authoritative; merge follows the owner release instruction for the verified
+final head.
+
+The planned-workout card's `Show all / Show fewer exercises` row and
+`Workout options` row share one full-width `today-card__disclosure` pattern:
+identical 48px minimum height at default text, `10px 4px 10px 0` padding,
+14px/1.3 type, 16px chevrons right-aligned on the same vertical axis, matching
+expanded/collapsed colour and 180° rotation, and the whole row as a tap target.
+At 200% text both rows share padding, minimum height and chevron axis while
+longer labels wrap naturally without overflow. The Train Today card uses the
+same `todayCardHTML()` component and inherits the fix. Related disclosures
+(Plan detail day rows, previous-session summary, analytics `<details>` rows)
+were audited; no paired chevron misalignment needed unrelated redesign, and the
+remaining gallery documents the audit.
+
+**Evidence.** Reconciled `0.18.1` head: `npm run verify` passed typecheck,
+`0.18.1` version mirrors, build-id `bcc2673f73a79` / precache checks,
+workflow/theme guards, **3,869 Node tests** and smoke. Full local
+`npm run preflight` passed **74/74 required browser checks in 732.5 s**
+(concurrency 3; `contrast-audit` timed out once and passed on its allowed
+retry), including the reconciled `home-today-browser-check` (92.4 s; shared
+geometry/padding/typography/height/16px chevron axis, independent and combined
+expanded states, full-row edge taps, Android Back and scroll stability) and
+`v7-home-train-browser-check` (106.9 s). Before/after renders were inspected at
+390 Light, 412 Studio dark, 320 Studio dark 200% and the matching Train Today
+card rows: [Home disclosure gallery](docs/screenshots/home-disclosure-consistency/README.md).
+Exact-head CI is authoritative; merge follows the owner release instruction
+once that exact head is green. Physical Android remains **NOT RUN**.
+
+## Adaptive Strength Coaching (Training Intelligence 2.0) — merged (0.18.0) · 18 December 2026
+
+[PR #538](https://github.com/mjb96/openHybrid/pull/538) merged as
+`2662ec82d73f90514d21b820c2e78b518763b807` from the owner-verified final head
+`f2c4c3e0e8fefe2815a50689ed67d76d969274a6`; the merged tree matches the approved
+tree. Production `https://openhybrid.app` serves all **439** staged files
+byte-for-byte with cache `openhybrid-v122-hd37d0d7d5048`, version `0.18.0` and
+build `bd882a977698a`; a Chromium production smoke verified the active worker,
+cached adaptive module and offline canonical/legacy reloads. Earlier
+review-candidate notes remain below as delivered evidence.
+
 
 The unified read-only evaluator in `js/workout/adaptive-progression.js` builds
 on the existing effort, set-shape, load-mode, unit and equipment owners. After
@@ -37,7 +77,7 @@ sanitisation and unfinished J&T/Shed receipt projection. Strict TI1 barbell
 and authored J&T/Shed progression remain intact; schema v20 and legacy records
 are unchanged.
 
-**Evidence.** `npm run verify` passed typecheck, `0.18.0` version mirrors,
+**Evidence (final candidate head).** `npm run verify` passed typecheck, `0.18.0` version mirrors,
 build-id `bd882a977698a` / precache checks, workflow/theme guards, **3,869 Node
 tests** and smoke. Full local `npm run preflight` passed **74/74 required
 browser checks in 906.1 s** (concurrency 3; `contrast-audit` and

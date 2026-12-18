@@ -723,7 +723,7 @@ export function todayCardHTML(card, options = {}) {
     : '';
   const preview = previewListHTML(card, limit);
   const showAll = collapsible && liftCount > limit
-    ? `<button type="button" class="today-card__show-all v7-disclosure" data-action="toggle-today-card" aria-expanded="${expanded}" aria-controls="${controls}"><span class="today-card__show-all-label">Show all ${liftCount} exercises</span><span class="today-card__show-less-label">Show fewer exercises</span>${icon('chevron-down', { size: 16, cls: 'today-card__chevron' })}</button>`
+    ? `<button type="button" class="today-card__show-all v7-disclosure today-card__disclosure" data-action="toggle-today-card" aria-expanded="${expanded}" aria-controls="${controls}"><span class="today-card__disclosure-label"><span class="today-card__show-all-label">Show all ${liftCount} exercises</span><span class="today-card__show-less-label">Show fewer exercises</span></span>${icon('chevron-down', { size: 16, cls: 'today-card__chevron today-card__disclosure-chevron' })}</button>`
     : '';
   const statusText = card.eyebrow || 'Today';
   const kickerIcon = card.icon ? icon(card.icon, { size: 16 }) : '';
@@ -737,7 +737,7 @@ export function todayCardHTML(card, options = {}) {
   const optionDay = esc(options.moveDay || card.primary?.day || card.day);
   const homeOptions = surface === 'home' && collapsible
     ? `<div class="today-card__options-group">
-      <div class="today-card__more"><button type="button" class="v7-quiet today-card__options" data-action="workout-options" data-day="${esc(card.primary?.day || card.day)}" aria-expanded="${optionsExpanded}" aria-controls="homeWorkoutOptions">Workout options ${icon('chevron-down', { size: 16, cls: 'today-card__options-chevron' })}</button></div>
+      <div class="today-card__more today-card__more--disclosure"><button type="button" class="today-card__options today-card__disclosure" data-action="workout-options" data-day="${esc(card.primary?.day || card.day)}" aria-expanded="${optionsExpanded}" aria-controls="homeWorkoutOptions"><span class="today-card__disclosure-label">Workout options</span>${icon('chevron-down', { size: 16, cls: 'today-card__options-chevron today-card__disclosure-chevron' })}</button></div>
       <div class="today-card__options-panel" id="homeWorkoutOptions" role="group" aria-label="Workout options"${optionsExpanded ? '' : ' hidden'}>
         <button type="button" class="today-card__option" data-action="open-program-workout-picker"><span>Choose another workout</span>${icon('chevron-right', { size: 16 })}</button>
         ${options.canMove ? `<button type="button" class="today-card__option" data-action="move-day" data-day="${optionDay}"><span>Move this workout…</span>${icon('chevron-right', { size: 16 })}</button>` : ''}
