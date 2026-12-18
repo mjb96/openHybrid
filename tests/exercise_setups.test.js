@@ -4,11 +4,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  addExerciseSetup, getActiveExerciseSetup, normalizeExerciseSetup, readExerciseSetupState,
-  removeExerciseSetup, replaceExerciseSetups, resolveExerciseSetupContext, setActiveExerciseSetup,
-  setupIncrementKg, setupLadderForUnit, stampSetExerciseSetup, updateExerciseSetup,
-  sanitizeExerciseProgressionPrefs,
+  addExerciseSetup, getActiveExerciseSetup, MAX_EXERCISE_SETUPS, MAX_STORED_EXERCISE_SETUPS,
+  newExerciseSetupId, normalizeExerciseSetup, readExerciseSetupState,
+  removeExerciseSetup, replaceExerciseSetups, resolveExerciseSetupContext, restoreExerciseSetup,
+  setActiveExerciseSetup, setupIncrementKg, setupLadderForUnit, stampSetExerciseSetup,
+  updateExerciseSetup, sanitizeExerciseProgressionPrefs,
 } from '../js/workout/exercise-setups.js';
+import { applyExerciseSwap } from '../js/workout-order.js';
 import {
   exerciseLoggerHistory, exercisePerformanceHistory,
 } from '../js/workout/exercise-history.js';
@@ -51,14 +53,15 @@ test('setup profiles create, rename, select, remove and recover their context', 
   const home = addExerciseSetup(s, 'Dumbbell Bench Press', {
     name: 'Home dumbbells', incrementKg: 5, ladder: { kg: '10, 15, 20, 25', lb: [10, 20, 30] },
   });
-  assert.equal(home.id, 'exs_1');
+  assert.match(home.id, /^exs_[a-z0-9]+_[a-z0-9]+$/, 'setup ids are opaque and collision-resistant');
+  assert.ok(home.id.length <= 48);
   assert.equal(getActiveExerciseSetup(s, 'Dumbbell Bench Press').name, 'Home dumbbells');
   assert.equal(setupIncrementKg(home), 5);
   assert.deepEqual(setupLadderForUnit(home, 'kg'), [10, 15, 20, 25]);
   assert.deepEqual(setupLadderForUnit(home, 'lbs'), [10, 20, 30]);
 
   const gym = addExerciseSetup(s, 'Dumbbell Bench Press', { name: 'Commercial gym', incrementKg: 2.5 });
-  assert.equal(gym.id, 'exs_2');
+  assert.notEqual(gym.id, home.id);
   assert.equal(getActiveExerciseSetup(s, 'Dumbbell Bench Press').id, gym.id);
 
   assert.equal(updateExerciseSetup(s, 'Dumbbell Bench Press', gym.id, { name: 'Gym dumbbells' }).name, 'Gym dumbbells');
@@ -85,6 +88,19 @@ test('setup profiles create, rename, select, remove and recover their context', 
   assert.equal(read.setups.length, 2);
   assert.equal(read.setups.find((entry) => entry.id === home.id).archived, true);
   assert.deepEqual(read.selectable.map((entry) => entry.id), [gym.id]);
+  const archivedContext = resolveExerciseSetupContext(s, 'Dumbbell Bench Press', home.id);
+  assert.equal(archivedContext.known, true);
+  assert.equal(archivedContext.setup.name, 'Home dumbbells');
+  assert.equal(archivedContext.active, false);
+
+  // Restoring recovers the exact identity, tuning and active context.
+  const restored = restoreExerciseSetup(s, 'Dumbbell Bench Press', home.id);
+  assert.equal(restored.id, home.id);
+  assert.equal(getActiveExerciseSetup(s, 'Dumbbell Bench Press').id, home.id);
+  assert.equal(setupIncrementKg(getActiveExerciseSetup(s, 'Dumbbell Bench Press')), 5);
+  assert.deepEqual(setupLadderForUnit(getActiveExerciseSetup(s, 'Dumbbell Bench Press'), 'kg'), [10, 15, 20, 25]);
+  assert.equal(removeExerciseSetup(s, 'Dumbbell Bench Press', 'exs_missing'), false);
+  assert.equal(restoreExerciseSetup(s, 'Dumbbell Bench Press', gym.id), null, 'a non-archived setup needs no restore');
 });
 
 test('setup normalization bounds names, increments, ladders and count', () => {
@@ -127,13 +143,14 @@ test('stamping applies only to newly completed sets and never overwrites an exis
   stampSetExerciseSetup(set, 'Dumbbell Bench Press', s);
   assert.equal(set.setupId, home.id);
 
-  addExerciseSetup(s, 'Dumbbell Bench Press', { name: 'Commercial' });
+  const commercial = addExerciseSetup(s, 'Dumbbell Bench Press', { name: 'Commercial' });
   stampSetExerciseSetup(set, 'Dumbbell Bench Press', s);
   assert.equal(set.setupId, home.id, 'completed set keeps its original setup stamp');
 
   const next = SET(20, 8);
   stampSetExerciseSetup(next, 'Dumbbell Bench Press', s);
-  assert.equal(next.setupId, 'exs_2');
+  assert.equal(next.setupId, commercial.id);
+  assert.notEqual(commercial.id, home.id);
 
   assert.deepEqual(uniformSetupIdForSets([set, set]), { ok: true, setupId: home.id });
   assert.equal(uniformSetupIdForSets([set, next]).ok, false);
@@ -239,12 +256,17 @@ test('alternating home and commercial setups keep separate history and do not tr
       [2, '2026-01-12', [SET(20, 8, { setupId: 'exs_home' }), SET(20, 8, { setupId: 'exs_home' })]],
     ],
   });
-  // Home uses its own 5 kg ladder rung, not the global 2.5 kg step or the
-  // commercial equipment ladder.
+  // Home's next owned rung is 20→25 kg (+5 kg, 25%): the ladder is used, but
+  // that jump exceeds the compound safety bound, so the engine holds and
+  // explains the equipment limitation rather than transferring a 25% jump.
   const home = computeDiagnosticForLiftFromState(s);
-  assert.equal(home.progression?.action, 'load-up');
-  assert.equal(home.progression?.weight, 25);
+  assert.equal(home.progression?.action, 'hold');
+  assert.equal(home.progression?.weight, 20);
   assert.equal(home.progression?.strategySource, 'global');
+  assert.equal(home.progression?.evidence?.equipmentStep?.relativePct, 25);
+  assert.equal(home.progression?.evidence?.equipmentStep?.nextDisplay, 25);
+  assert.equal(home.progression?.evidence?.equipmentStep?.aboveMax, true);
+  assert.match(home.progression?.rationale || '', /\+5 kg \(25%\) above 20 kg/);
 
   // Switching to the commercial setup with no history yields no transferred
   // Home load recommendation and no previous-value suggestion.
@@ -253,11 +275,15 @@ test('alternating home and commercial setups keep separate history and do not tr
   assert.equal(gym.progression, null);
   assert.equal(exerciseLoggerHistory(s, 'Dumbbell Bench Press', { setupId: 'exs_gym' }).latest, null);
 
-  // A session logged at the commercial setup only affects that setup.
+  // A session logged at the commercial setup only affects that setup. Its
+  // 2.5 kg rung (20→22.5, +12.5%) is above the 10% reference band, so it is
+  // unlocked only when the session shows surplus capacity (here, easier effort).
   s.weeks['4'] = {
     activationId: 'act_setup', programId: 'setup_plan', dates: { mon: '2026-01-19' },
     sessionStatus: { mon: 'finished' },
-    lifts: { mon: { 'Dumbbell Bench Press': [SET(20, 8, { setupId: 'exs_gym' }), SET(20, 8, { setupId: 'exs_gym' })] } },
+    lifts: { mon: { 'Dumbbell Bench Press': [
+      SET(20, 8, { setupId: 'exs_gym', rir: 3 }), SET(20, 8, { setupId: 'exs_gym', rir: 3 }),
+    ] } },
     liftMeta: { mon: {} },
   };
   s.currentWeek = '5';
@@ -278,16 +304,20 @@ test('alternating home and commercial setups keep separate history and do not tr
   assert.equal(gymDiagnostic.progression?.action, 'load-up');
   assert.equal(gymDiagnostic.progression?.weight, 22.5, 'commercial setup uses its 2.5 kg ladder');
   assert.equal(gymDiagnostic.progression?.reps, 8);
+  assert.equal(gymDiagnostic.progression?.evidence?.equipmentStep?.strongEvidence, true);
 
-  // Returning to Home recovers its own history and setup context.
+  // Returning to Home recovers its own history and setup context; its 25% rung
+  // is still held, proving the Home ladder (not Commercial's) resolved.
   setActiveExerciseSetup(s, 'Dumbbell Bench Press', 'exs_home');
   const homeAgain = computeDiagnosticForLift('5', 'mon', 'Dumbbell Bench Press', 8, {
     program: s.customPrograms[0], target: gymTarget, date: '2026-01-26',
   });
-  assert.equal(homeAgain.progression?.action, 'load-up');
-  assert.equal(homeAgain.progression?.weight, 25);
+  assert.equal(homeAgain.progression?.action, 'hold');
+  assert.equal(homeAgain.progression?.weight, 20);
   assert.equal(homeAgain.progression?.reps, 8);
-  assert.equal(homeAgain.progression?.summary, '25 kg × 8');
+  assert.equal(homeAgain.progression?.summary, '20 kg × 8');
+  assert.equal(homeAgain.progression?.evidence?.equipmentStep?.nextDisplay, 25);
+  assert.equal(homeAgain.progression?.evidence?.setupId, 'exs_home');
 });
 
 test('setup-specific increment applies to strict barbell TI1 progression and switching isolates history', () => {
@@ -364,8 +394,10 @@ test('saved recap compares only its recorded setup, keeps all-time PR baselines 
   assert.ok(homeLift, 'recap includes the bench lift');
   assert.deepEqual(homeLift.previous.map((set) => set.w), [20, 20],
     'Last time compares only the recorded Home setup, never the heavier gym session');
-  assert.equal(homeLift.next?.action, 'load-up');
-  assert.equal(homeLift.next?.weight, 25, 'next projection uses the Home setup ladder');
+  assert.equal(homeLift.next?.action, 'hold');
+  assert.equal(homeLift.next?.weight, 20, 'the 25% Home rung is held rather than recommended');
+  assert.equal(homeLift.next?.evidence?.equipmentStep?.nextDisplay, 25, 'the projection consulted the Home ladder');
+  assert.match(homeLift.next?.rationale || '', /\+5 kg \(25%\) above 20 kg/);
   assert.equal(homeLift.pr, false, 'the lighter Home session still competes against the all-time PR baseline');
 
   const mixed = adaptiveState({
@@ -466,6 +498,101 @@ test('setup preferences and completed stamps survive backup import/merge and sha
   assert.equal(parsed.name, 'Setup Plan');
   const context = buildTrainingContext(s, { todayISO: '2026-01-12' });
   assert.equal(JSON.stringify(context).includes('exs_home'), false);
+});
+
+test('archived setups do not block active capacity or lose history, and ids never collide', () => {
+  assert.equal(MAX_EXERCISE_SETUPS, 8);
+  assert.ok(MAX_STORED_EXERCISE_SETUPS > MAX_EXERCISE_SETUPS);
+  const ids = new Set();
+  const cap = state();
+  for (let i = 0; i < MAX_EXERCISE_SETUPS; i += 1) {
+    const added = addExerciseSetup(cap, 'Row', { name: `Setup ${i + 1}` });
+    assert.ok(added);
+    assert.match(added.id, /^exs_[a-z0-9]+_[a-z0-9]+$/);
+    ids.add(added.id);
+    if (i === 0) removeExerciseSetup(cap, 'Row', added.id);
+  }
+  // The archived definition does not consume an active slot: a ninth definition
+  // can be added until there are eight active setups.
+  const extra = addExerciseSetup(cap, 'Row', { name: 'Setup 9' });
+  assert.ok(extra, 'archived setups do not block active capacity');
+  ids.add(extra.id);
+  assert.equal(ids.size, MAX_EXERCISE_SETUPS + 1, 'ids are unique across add/remove cycles');
+  assert.equal(readExerciseSetupState(cap, 'Row').selectable.length, MAX_EXERCISE_SETUPS);
+  assert.equal(readExerciseSetupState(cap, 'Row').setups.length, MAX_EXERCISE_SETUPS + 1);
+  const archivedFirst = readExerciseSetupState(cap, 'Row').setups.find((setup) => setup.archived);
+  assert.ok(archivedFirst);
+  assert.equal(restoreExerciseSetup(cap, 'Row', archivedFirst.id), null,
+    'restoring beyond the active limit is refused rather than truncating another setup');
+
+  // Stored total is bounded independently of the active limit.
+  const stored = state();
+  for (let i = 0; i < MAX_STORED_EXERCISE_SETUPS; i += 1) {
+    const added = addExerciseSetup(stored, 'Row', { name: `Stored ${i + 1}` });
+    assert.ok(added, `setup ${i + 1} fits`);
+    removeExerciseSetup(stored, 'Row', added.id);
+  }
+  assert.equal(addExerciseSetup(stored, 'Row', { name: 'Overflow' }), null);
+  const direct = newExerciseSetupId();
+  assert.match(direct, /^exs_[a-z0-9]+_[a-z0-9]+$/);
+  assert.notEqual(direct, newExerciseSetupId());
+});
+
+test('removing and restoring a setup recovers its history context without rewriting stamps', () => {
+  const s = adaptiveState({
+    setupEntries: {
+      setups: [{ id: 'exs_home', name: 'Home dumbbells', incrementKg: 2.5, ladder: { kg: [10, 20, 21], lb: [] } }],
+      activeSetupId: 'exs_home',
+    },
+    sessions: [
+      [1, '2026-01-05', [SET(20, 8, { setupId: 'exs_home' }), SET(20, 8, { setupId: 'exs_home' })]],
+      [2, '2026-01-12', [SET(20, 8, { setupId: 'exs_home' }), SET(20, 8, { setupId: 'exs_home' })]],
+    ],
+  });
+  const before = computeDiagnosticForLiftFromState(s);
+  assert.equal(before.progression?.action, 'load-up');
+  assert.equal(before.progression?.weight, 21, 'a proportional Home rung is recommended from Home history');
+
+  assert.equal(removeExerciseSetup(s, 'Dumbbell Bench Press', 'exs_home'), true);
+  assert.equal(getActiveExerciseSetup(s, 'Dumbbell Bench Press'), null);
+  const removedDiag = computeDiagnosticForLiftFromState(s);
+  assert.equal(removedDiag.progression, null, 'the archived bucket is not silently treated as the legacy bucket');
+  const preserved = exercisePerformanceHistory(s, 'Dumbbell Bench Press', { setupId: 'exs_home' });
+  assert.equal(preserved.length, 2, 'completed set stamps survive removal');
+  assert.equal(preserved[0].workingSets[0].setupId, 'exs_home');
+  assert.equal(resolveExerciseSetupContext(s, 'Dumbbell Bench Press', 'exs_home').setup.name, 'Home dumbbells');
+
+  const restored = restoreExerciseSetup(s, 'Dumbbell Bench Press', 'exs_home');
+  assert.equal(restored.id, 'exs_home');
+  assert.equal(getActiveExerciseSetup(s, 'Dumbbell Bench Press').id, 'exs_home');
+  const after = computeDiagnosticForLiftFromState(s);
+  assert.equal(after.progression?.action, 'load-up');
+  assert.equal(after.progression?.weight, 21, 'restoring recovers the exact previous-performance context');
+  assert.equal(exercisePerformanceHistory(s, 'Dumbbell Bench Press', { setupId: null }).length, 0,
+    'history is never reassigned to the legacy bucket');
+});
+
+test('swapping an unstarted exercise clears the old setup identity as well as load context', () => {
+  const weekData = {
+    lifts: {
+      mon: {
+        'Dumbbell Bench Press': [{ w: '', r: '8', c: false, setupId: 'exs_old', loadMode: 'weighted', basis: 'each' }],
+      },
+    },
+    liftMeta: { mon: {} },
+    liftOrder: { mon: ['Dumbbell Bench Press'] },
+  };
+  const result = applyExerciseSwap(weekData, 'mon', 'Dumbbell Bench Press', 'Dumbbell Fly', {
+    lifts: ['Dumbbell Bench Press'],
+  });
+  assert.equal(result.ok, true);
+  const next = weekData.lifts.mon['Dumbbell Fly'];
+  assert.equal(next.length, 1);
+  assert.equal('setupId' in next[0], false, 'a swapped-in exercise never inherits the old equipment identity');
+  assert.equal('basis' in next[0], false);
+  assert.equal('loadMode' in next[0], false);
+  assert.equal(next[0].c, false);
+  assert.equal(weekData.liftMeta.mon['Dumbbell Fly'].origin, 'swap');
 });
 
 test('replacement rejects malformed setup lists without leaking objects', () => {

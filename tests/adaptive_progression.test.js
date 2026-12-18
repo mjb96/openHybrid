@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  assessEquipmentLoadStep, EQUIPMENT_STEP_POLICY, equipmentStepHoldReason, equipmentExerciseClass,
   evaluateAdaptiveProgression, evaluateEffortTarget, formatEffortTarget,
   nextEquipmentStep, normalizeAdaptiveStrategy, normalizeEffortTarget,
   normalizeTrainingGoal, parseRepTargetRange, previousEquipmentStep, readSetEffort,
@@ -315,44 +316,39 @@ test('TI1 strategy precedence respects overrides, explicit programme style and t
 
 test('weighted non-barbell progression uses owned ladders and configured steps', () => {
   const target = { sets: 3, reps: '8', targetRirMin: 1, targetRirMax: 2 };
-  const sets = [SET(12.5, 8, { rir: 2 }), SET(12.5, 8, { rir: 2 }), SET(12.5, 8, { rir: 2 })];
+  const sets = [SET(40, 8, { rir: 2 }), SET(40, 8, { rir: 2 }), SET(40, 8, { rir: 2 })];
   const decision = evaluateAdaptiveProgression({
     exerciseName: 'Dumbbell Bench Press', target, sets, loadMode: 'weighted',
-    strategy: 'double', goal: 'strength', unit: 'kg', incrementKg: 2.5, ladder: [10, 12.5, 15],
+    strategy: 'double', goal: 'strength', unit: 'kg', incrementKg: 2.5, ladder: [20, 30, 40, 44],
   });
   assert.equal(decision.action, 'load-up');
-  assert.equal(decision.displayedWeight, 15);
+  assert.equal(decision.displayedWeight, 44);
   assert.equal(decision.reps, 8);
-  assert.equal(decision.summary, '15 kg × 8');
+  assert.equal(decision.summary, '44 kg × 8');
   assert.equal(decision.confidence, 'moderate');
   assert.match(decision.rationale, /All 3 sets reached 8 reps/);
   assert.match(decision.rationale, /1–2 RIR/);
   assert.deepEqual(target, { sets: 3, reps: '8', targetRirMin: 1, targetRirMax: 2 }, 'input target untouched');
-
-  // An owned ladder is the equipment reality: a 5 kg dumbbell rack should not
-  // be blocked forever by the 2.5 kg global default step.
-  const ladderRung = evaluateAdaptiveProgression({
-    target: { sets: 3, reps: '8' }, sets: [SET(20, 8), SET(20, 8), SET(20, 8)],
-    loadMode: 'weighted', unit: 'kg', incrementKg: 2.5, ladder: [10, 15, 20, 25, 30],
-  });
-  assert.equal(ladderRung.action, 'load-up');
-  assert.equal(ladderRung.displayedWeight, 25);
-  assert.equal(ladderRung.reps, 8);
+  assert.equal(decision.evidence.equipmentStep.relativePct, 10, 'a proportional ladder rung records its relative step');
+  assert.equal(decision.evidence.equipmentStep.allowed, true);
 
   const noLadder = evaluateAdaptiveProgression({
     target: { sets: 3, reps: '8' }, sets: [SET(20, 8), SET(20, 8), SET(20, 8)],
     loadMode: 'weighted', unit: 'kg', incrementKg: 2.5,
   });
   assert.equal(noLadder.action, 'load-up');
-  assert.equal(noLadder.displayedWeight, 22.5);
+  assert.equal(noLadder.displayedWeight, 22.5, 'the athlete-configured step is not replaced by ladder policy');
 
   const lbsDecision = evaluateAdaptiveProgression({
-    target: { sets: 2, reps: '8' }, sets: [SET(10, 8), SET(10, 8)],
+    exerciseName: 'Dumbbell Bench Press',
+    target: { sets: 2, reps: '8' }, sets: [SET(10, 8, { rir: 3 }), SET(10, 8, { rir: 3 })],
     loadMode: 'weighted', unit: 'lbs', incrementKg: 2.5, ladder: [10, 15, 20, 25, 30],
   });
   assert.equal(lbsDecision.action, 'load-up');
   assert.equal(lbsDecision.displayedWeight, 25);
   assert.equal(lbsDecision.summary, '25 lbs × 8', 'equipment steps stay in the athlete display unit');
+  assert.equal(lbsDecision.evidence.equipmentStep.aboveReference, true);
+  assert.equal(lbsDecision.evidence.equipmentStep.strongEvidence, true);
 
   assert.equal(nextEquipmentStep(20, 2.5, [10, 22.5, 30]), 22.5);
   assert.equal(nextEquipmentStep(20, 2.5, [10, 25, 30]), 25);
@@ -362,6 +358,138 @@ test('weighted non-barbell progression uses owned ladders and configured steps',
   assert.equal(previousEquipmentStep(20, 2.5, [10, 15, 20]), 15);
   assert.equal(previousEquipmentStep(20, 2.5, [20, 22.5]), null);
   assert.equal(previousEquipmentStep(20, 2.5, []), 17.5);
+});
+
+test('owned ladder steps are proportional to exercise class, target range, performance and effort', () => {
+  assert.deepEqual(EQUIPMENT_STEP_POLICY, {
+    referencePct: { compound: 10, isolation: 5 },
+    maxPct: { compound: 20, isolation: 10 },
+  });
+  assert.equal(equipmentExerciseClass('Dumbbell Bench Press'), 'compound');
+  assert.equal(equipmentExerciseClass('Dumbbell Lateral Raise'), 'isolation');
+  assert.equal(equipmentExerciseClass('Custom Unknown Lift'), 'isolation');
+
+  // Direct guidance: relative jump, absolute delta, class and evidence gate.
+  const compound25 = assessEquipmentLoadStep({
+    currentDisplay: 20, nextDisplay: 25, exerciseName: 'Dumbbell Bench Press', strongEvidence: true,
+  });
+  assert.equal(compound25.relativePct, 25);
+  assert.equal(compound25.deltaDisplay, 5);
+  assert.equal(compound25.aboveReference, true);
+  assert.equal(compound25.aboveMax, true);
+  assert.equal(compound25.allowed, false, 'even strong evidence cannot auto-recommend the 20→25 kg jump');
+  const compound125 = assessEquipmentLoadStep({
+    currentDisplay: 20, nextDisplay: 22.5, exerciseName: 'Dumbbell Bench Press', strongEvidence: false,
+  });
+  assert.equal(compound125.relativePct, 12.5);
+  assert.equal(compound125.aboveReference, true);
+  assert.equal(compound125.aboveMax, false);
+  assert.equal(compound125.allowed, false, 'above the 10% reference needs surplus evidence');
+  assert.equal(assessEquipmentLoadStep({
+    currentDisplay: 20, nextDisplay: 22.5, exerciseName: 'Dumbbell Bench Press', strongEvidence: true,
+  }).allowed, true, 'between 10% and 20% is allowed with surplus evidence');
+  assert.equal(assessEquipmentLoadStep({
+    currentDisplay: 20, nextDisplay: 21, exerciseName: 'Dumbbell Bench Press',
+  }).allowed, true);
+  const isolationStep = assessEquipmentLoadStep({
+    currentDisplay: 20, nextDisplay: 22.5, exerciseName: 'Dumbbell Lateral Raise', strongEvidence: true,
+  });
+  assert.equal(isolationStep.exerciseClass, 'isolation');
+  assert.equal(isolationStep.aboveMax, true);
+  assert.equal(isolationStep.allowed, false, '20→22.5 is above the bounded 10% isolation ceiling');
+  assert.equal(assessEquipmentLoadStep({
+    currentDisplay: 20, nextDisplay: 21, exerciseName: 'Dumbbell Lateral Raise',
+  }).allowed, true, 'a 5% micro-step stays inside the isolation reference band');
+
+  const target = { sets: 2, reps: '8', targetRirMin: 1, targetRirMax: 2 };
+  const at = (weight, reps, extra = {}) => [SET(weight, reps, extra), SET(weight, reps, extra)];
+
+  // Heavy compound within the 10% reference: normal load-up, no surplus needed.
+  const heavy = evaluateAdaptiveProgression({
+    exerciseName: 'Back Squat', target: { sets: 3, reps: '5' },
+    sets: [SET(100, 5), SET(100, 5), SET(100, 5)],
+    loadMode: 'weighted', unit: 'kg', incrementKg: 2.5, ladder: [80, 90, 100, 105],
+  });
+  assert.equal(heavy.action, 'load-up');
+  assert.equal(heavy.displayedWeight, 105);
+  assert.equal(heavy.evidence.equipmentStep.relativePct, 5);
+  assert.equal(heavy.evidence.equipmentStep.exerciseClass, 'compound');
+
+  // Reported example: Home dumbbells 20→25 is +5 kg (25%) — always held even
+  // with extra reps/easier effort, and the rationale explains the limitation.
+  const jumbo = evaluateAdaptiveProgression({
+    exerciseName: 'Dumbbell Bench Press', target: { sets: 2, reps: '8' },
+    sets: at(20, 10, { rir: 3 }), loadMode: 'weighted', strategy: 'double',
+    unit: 'kg', incrementKg: 5, ladder: [10, 15, 20, 25],
+  });
+  assert.equal(jumbo.action, 'hold');
+  assert.equal(jumbo.outcome, 'equipment-step');
+  assert.equal(jumbo.displayedWeight, 20);
+  assert.equal(jumbo.reps, 8);
+  assert.equal(jumbo.summary, '20 kg × 8');
+  assert.match(jumbo.rationale, /\+5 kg \(25%\) above 20 kg/);
+  assert.match(jumbo.rationale, /too large a single-session jump for this compound lift/);
+  assert.match(jumbo.rationale, /Keep 20 kg and repeat 8 reps/);
+  assert.equal(jumbo.evidence.equipmentStep.aboveMax, true);
+  assert.equal(jumbo.evidence.equipmentStep.strongEvidence, true);
+  assert.equal(equipmentStepHoldReason(compound25, {
+    unit: 'kg', shape: 'reps', targetLow: 8, targetHigh: 12,
+  }).includes('8–12 reps'), true);
+
+  // Dumbbell compound 20→22.5 (+12.5%) needs demonstrated surplus: in-range
+  // effort alone holds; extra reps beyond the target or easier effort unlocks it.
+  const mediumHold = evaluateAdaptiveProgression({
+    exerciseName: 'Dumbbell Bench Press', target, sets: at(20, 8, { rir: 2 }),
+    loadMode: 'weighted', strategy: 'double', unit: 'kg', incrementKg: 2.5, ladder: [15, 20, 22.5],
+  });
+  assert.equal(mediumHold.action, 'hold');
+  assert.equal(mediumHold.outcome, 'equipment-step');
+  assert.match(mediumHold.rationale, /\+2\.5 kg \(12\.5%\) above 20 kg/);
+  assert.match(mediumHold.rationale, /above the usual 10% guide for this compound lift/);
+  assert.equal(mediumHold.evidence.equipmentStep.strongEvidence, false);
+
+  const extraRep = evaluateAdaptiveProgression({
+    exerciseName: 'Dumbbell Bench Press', target, sets: at(20, 9),
+    loadMode: 'weighted', strategy: 'double', unit: 'kg', incrementKg: 2.5, ladder: [15, 20, 22.5],
+  });
+  assert.equal(extraRep.action, 'load-up');
+  assert.equal(extraRep.displayedWeight, 22.5);
+  assert.equal(extraRep.evidence.equipmentStep.strongEvidence, true);
+
+  const easierEffort = evaluateAdaptiveProgression({
+    exerciseName: 'Dumbbell Bench Press', target: { sets: 2, reps: '8–12', targetRirMin: 1, targetRirMax: 2 },
+    sets: at(20, 10, { rir: 3 }), loadMode: 'weighted', strategy: 'autoregulated',
+    unit: 'kg', incrementKg: 2.5, ladder: [15, 20, 22.5],
+  });
+  assert.equal(easierEffort.action, 'load-up');
+  assert.equal(easierEffort.displayedWeight, 22.5);
+  assert.equal(easierEffort.evidence.equipmentStep.aboveReference, true);
+
+  // Isolation/small-muscle move: even a 2.5 kg jump at 20 kg is +12.5%, above
+  // the bounded isolation ceiling; easy effort cannot auto-unlock it.
+  const isolationHold = evaluateAdaptiveProgression({
+    exerciseName: 'Dumbbell Lateral Raise', target: { sets: 2, reps: '12' },
+    sets: at(20, 12, { rir: 3 }), loadMode: 'weighted',
+    unit: 'kg', incrementKg: 2.5, ladder: [10, 15, 20, 22.5],
+  });
+  assert.equal(isolationHold.action, 'hold');
+  assert.equal(isolationHold.outcome, 'equipment-step');
+  assert.match(isolationHold.rationale, /isolation exercise/);
+  assert.equal(isolationHold.evidence.equipmentStep.exerciseClass, 'isolation');
+  assert.equal(isolationHold.evidence.equipmentStep.aboveMax, true);
+
+  // Assisted work progresses by reducing assistance, never through weighted ladders.
+  const assisted = evaluateAdaptiveProgression({
+    exerciseName: 'Assisted Pull-Up', target: { sets: 2, reps: '8' },
+    sets: [
+      { c: true, w: '', r: '8', loadMode: 'assisted', assistKg: '20' },
+      { c: true, w: '', r: '8', loadMode: 'assisted', assistKg: '20' },
+    ],
+    loadMode: 'assisted', unit: 'kg', incrementKg: 2.5, ladder: [10, 30, 50],
+  });
+  assert.equal(assisted.action, 'reduce-assistance');
+  assert.equal(assisted.assistKg, 17.5);
+  assert.equal(assisted.evidence.equipmentStep, undefined, 'assisted work uses assistance steps, not ladder ratios');
 });
 
 test('equipment-aware reductions select an owned lower rung and defer when none exists', () => {
@@ -1043,11 +1171,19 @@ test('strategy precedence is global setting < programme style < explicit overrid
   assert.equal(repFirst.progression.reps, 9);
   assert.equal(repFirst.progression.strategy, 'rep-first');
 
+  // Above the 10% reference band, the 20→22.5 kg rung unlocks only when the
+  // session shows surplus capacity: an extra rep above the fixed target.
+  const overrideState = adaptiveState({
+    program: explicitFirst, priorSets: [SET(20, 9), SET(20, 9)], settings: { progressionStrategy: 'linear' },
+  });
+  initEngine(() => overrideState, () => DAYS);
   const override = computeDiagnosticForLift('2', 'mon', 'Dumbbell Bench Press', 8, {
     program: explicitFirst, target: { sets: 2, reps: '8' }, date: '2026-01-12', progressionStyle: 'linear',
   });
   assert.equal(override.progression.action, 'load-up');
+  assert.equal(override.progression.weight, 22.5);
   assert.equal(override.progression.strategy, 'linear');
+  assert.equal(override.progression.evidence.equipmentStep.strongEvidence, true);
 });
 
 // ── 8. Loading-model-specific recommendations ────────────────────────────────
@@ -1177,8 +1313,8 @@ test('bodyweight, banded, timed, distance, assisted, unilateral and added-resist
     repEntry: 'per-side', sideUnit: 'leg', e1rmPolicy: 'per-side-external', sideLogging: 'paired',
   };
   const unilateralSets = [
-    { ...SET(20, 8), basis: 'per-side', calcVersion: 2, calc: unilateralCalc },
-    { ...SET(20, 8), basis: 'per-side', calcVersion: 2, calc: unilateralCalc },
+    { ...SET(20, 8, { rir: 3 }), basis: 'per-side', calcVersion: 2, calc: unilateralCalc },
+    { ...SET(20, 8, { rir: 3 }), basis: 'per-side', calcVersion: 2, calc: unilateralCalc },
   ];
   const unilateral = evaluateAdaptiveProgression({
     exerciseName: 'Dumbbell Bulgarian Split Squat', target: { sets: 2, reps: '8' },
@@ -1395,24 +1531,30 @@ test('logger, saved recap, Progress and Home share the adaptive decision and set
   assert.equal(coaching?.action, 'Review the sets that missed your target.');
   assert.match(coaching?.evidence || '', /3 comparable workouts/);
 
-  // Settings registry + rendered Workout page expose the two progression controls.
+  // Settings registry + rendered Workout page expose the progression controls,
+  // including the recovery-aware progression opt-out.
   const keys = settingsForPage('training.workout').map((entry) => entry.key);
   assert.ok(keys.includes('progressionStrategy'));
   assert.ok(keys.includes('progressionGoal'));
+  assert.ok(keys.includes('recoveryAwareProgression'));
   const host = { innerHTML: '', querySelector: () => null };
   renderSettingsPage(host, 'workout', state, {
     get: (key) => state.settings?.[key] ?? ({
       progressionStrategy: 'double', progressionGoal: 'strength', progressionIncrement: 2.5,
+      recoveryAwareProgression: true,
     }[key]),
     summary: (key) => ({
       progressionStrategy: 'Double', progressionGoal: 'Strength',
+      recoveryAwareProgression: 'On',
     }[key] || ''),
   });
   assert.match(host.innerHTML, /Progression/);
   assert.match(host.innerHTML, /Default progression strategy/);
   assert.match(host.innerHTML, /Resistance training focus/);
+  assert.match(host.innerHTML, /Recovery-aware progression/);
   assert.match(host.innerHTML, /data-setting-key="progressionStrategy"/);
   assert.match(host.innerHTML, /data-setting-key="progressionGoal"/);
+  assert.match(host.innerHTML, /data-setting-key="recoveryAwareProgression"/);
 });
 
 test('an archived adaptive receipt keeps its projection and later workouts cannot rewrite it', () => {
@@ -1517,17 +1659,26 @@ test('Home repeated-miss evidence names the resolved timed/distance unit, not re
 
 test('backup import drops invalid progression preferences and preserves valid ones', () => {
   const invalid = sanitizeImportedStateDetailed({
-    settings: { progressionStrategy: 'loud', progressionGoal: 'speed', weightUnit: 'kg' },
+    settings: {
+      progressionStrategy: 'loud', progressionGoal: 'speed',
+      recoveryAwareProgression: 'sometimes', weightUnit: 'kg',
+    },
   });
   assert.equal('progressionStrategy' in invalid.state.settings, false);
   assert.equal('progressionGoal' in invalid.state.settings, false);
+  assert.equal('recoveryAwareProgression' in invalid.state.settings, false);
   assert.ok(invalid.dropped.some((entry) => entry.id === 'progressionStrategy'));
   assert.ok(invalid.dropped.some((entry) => entry.id === 'progressionGoal'));
+  assert.ok(invalid.dropped.some((entry) => entry.id === 'recoveryAwareProgression'));
   const valid = sanitizeImportedStateDetailed({
-    settings: { progressionStrategy: 'autoregulated', progressionGoal: 'hypertrophy' },
+    settings: {
+      progressionStrategy: 'autoregulated', progressionGoal: 'hypertrophy',
+      recoveryAwareProgression: false,
+    },
   });
   assert.equal(valid.state.settings.progressionStrategy, 'autoregulated');
   assert.equal(valid.state.settings.progressionGoal, 'hypertrophy');
+  assert.equal(valid.state.settings.recoveryAwareProgression, false);
   assert.equal(valid.dropped.length, 0);
 });
 
@@ -1546,7 +1697,7 @@ test('adaptive engine routes programmed non-barbell work and leaves strict barbe
   const state = adaptiveState({
     program,
     priorSets: [
-      SET(15, 8, { rir: 2, tr: 8 }), SET(15, 8, { rir: 2, tr: 8 }),
+      SET(15, 8, { rir: 3, tr: 8 }), SET(15, 8, { rir: 3, tr: 8 }),
     ],
     lift: 'Dumbbell Bench Press',
   });

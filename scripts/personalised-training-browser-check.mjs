@@ -108,13 +108,15 @@ const failures = [];
 const check = (condition, message) => { if (!condition) failures.push(message); };
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 
-async function openCockpit({ width = 390, height = 1000, theme = 'light', scale = 1 } = {}) {
+async function openCockpit({ width = 390, height = 1000, theme = 'light', scale = 1, stateTransform = null } = {}) {
   const context = await createBrowserContext(browser, {
     viewport: { width, height }, timezoneId: 'Australia/Sydney', colorScheme: theme,
   });
+  const seed = fixture(theme);
+  if (typeof stateTransform === 'function') stateTransform(seed);
   await context.addInitScript(([key, value]) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, value);
-  }, [STORAGE_KEY, JSON.stringify(fixture(theme))]);
+  }, [STORAGE_KEY, JSON.stringify(seed)]);
   await context.addInitScript(pinClock, CLOCK);
   const page = await context.newPage();
   const errors = [];
@@ -228,7 +230,8 @@ try {
   const afterSetup = await storedState(page);
   const prefsSetup = afterSetup.settings.exercisePrefs['id:dumbbell_bench_press'];
   const home = prefsSetup.setups?.[0];
-  check(prefsSetup.activeSetupId === 'exs_1', `first setup was not selected: ${JSON.stringify(prefsSetup)}`);
+  check(/^exs_[a-z0-9]+_[a-z0-9]+$/.test(home?.id || ''), `setup id is not collision-resistant: ${home?.id}`);
+  check(prefsSetup.activeSetupId === home?.id, `first setup was not selected: ${JSON.stringify(prefsSetup)}`);
   check(home?.name === 'Home dumbbells' && home?.incrementKg === 5, `setup name/increment wrong: ${JSON.stringify(home)}`);
   check(JSON.stringify(home?.ladder?.kg) === JSON.stringify([15, 20, 25]), `setup ladder wrong: ${JSON.stringify(home?.ladder)}`);
   const setupCard = await cardFocus(page);
@@ -242,7 +245,7 @@ try {
   await page.click('.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="0"] .gym-check');
   await page.waitForTimeout(450);
   const stamped = await storedState(page);
-  check(stamped.weeks['2'].lifts.mon['Dumbbell Bench Press'][0].setupId === 'exs_1',
+  check(stamped.weeks['2'].lifts.mon['Dumbbell Bench Press'][0].setupId === home.id,
     `completed set was not stamped with the active setup: ${JSON.stringify(stamped.weeks['2'].lifts.mon['Dumbbell Bench Press'][0])}`);
 
   // Add a commercial setup, switch to it, log another row, and verify history
@@ -257,7 +260,9 @@ try {
   await saveSettings(page);
   const afterSecond = await storedState(page);
   const secondPrefs = afterSecond.settings.exercisePrefs['id:dumbbell_bench_press'];
-  check(secondPrefs.setups.length === 2 && secondPrefs.activeSetupId === 'exs_2', `second setup did not become active: ${JSON.stringify(secondPrefs)}`);
+  const commercial = secondPrefs.setups.find((entry) => entry.id !== home.id);
+  check(secondPrefs.setups.length === 2 && commercial && secondPrefs.activeSetupId === commercial.id,
+    `second setup did not become active: ${JSON.stringify(secondPrefs)}`);
   const commercialCard = await cardFocus(page);
   check(commercialCard.setup === 'Setup · Commercial gym', `card did not update to commercial setup: "${commercialCard.setup}"`);
   await page.fill('.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="1"] .input-weight-node', '20');
@@ -266,7 +271,7 @@ try {
   await page.waitForTimeout(450);
   const twoStamped = await storedState(page);
   const rows = twoStamped.weeks['2'].lifts.mon['Dumbbell Bench Press'];
-  check(rows[0].setupId === 'exs_1' && rows[1].setupId === 'exs_2', `per-set setup stamps wrong: ${JSON.stringify(rows.map((row) => row.setupId))}`);
+  check(rows[0].setupId === home.id && rows[1].setupId === commercial.id, `per-set setup stamps wrong: ${JSON.stringify(rows.map((row) => row.setupId))}`);
   if (SHOT_DIR) {
     await page.locator('.cockpit-exercise:not(.collapsed)').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await page.waitForTimeout(150);
@@ -278,12 +283,12 @@ try {
   if (!(await page.locator('#exerciseConfigSetupDetails').evaluate((el) => el.open))) {
     await page.click('#exerciseConfigSetupDetails summary');
   }
-  await page.click('.exercise-config [data-setup-select="exs_1"]');
+  await page.click(`.exercise-config [data-setup-select="${home.id}"]`);
   await saveSettings(page);
   const returned = await cardFocus(page);
   check(returned.setup === 'Setup · Home dumbbells', `returning to Home did not recover its context: "${returned.setup}"`);
   const returnedState = await storedState(page);
-  check(returnedState.settings.exercisePrefs['id:dumbbell_bench_press'].activeSetupId === 'exs_1', 'active setup did not persist');
+  check(returnedState.settings.exercisePrefs['id:dumbbell_bench_press'].activeSetupId === home.id, 'active setup did not persist');
 
   // Rename then remove the inactive commercial setup: archived definition keeps
   // historical stamps resolvable while disappearing from new-set selection.
@@ -291,16 +296,61 @@ try {
   if (!(await page.locator('#exerciseConfigSetupDetails').evaluate((el) => el.open))) {
     await page.click('#exerciseConfigSetupDetails summary');
   }
-  await page.click('.exercise-config [data-setup-select="exs_2"]');
+  await page.click(`.exercise-config [data-setup-select="${commercial.id}"]`);
   await page.fill('#exerciseConfigSetupName', 'Commercial rack');
   await page.click('.exercise-config [data-setup-remove]');
   await saveSettings(page);
   const removed = await storedState(page);
   const removedPrefs = removed.settings.exercisePrefs['id:dumbbell_bench_press'];
-  const archived = removedPrefs.setups.find((entry) => entry.id === 'exs_2');
+  const archived = removedPrefs.setups.find((entry) => entry.id === commercial.id);
   check(archived?.name === 'Commercial rack' && archived?.archived === true, `rename/remove did not archive the setup: ${JSON.stringify(removedPrefs)}`);
-  check(removedPrefs.activeSetupId === 'exs_1', `removing the selected setup did not restore the remaining active setup: ${JSON.stringify(removedPrefs)}`);
-  check(removed.weeks['2'].lifts.mon['Dumbbell Bench Press'][1].setupId === 'exs_2', 'history stamp changed after setup removal');
+  check(removedPrefs.activeSetupId === home.id, `removing the selected setup did not restore the remaining active setup: ${JSON.stringify(removedPrefs)}`);
+  check(removed.weeks['2'].lifts.mon['Dumbbell Bench Press'][1].setupId === commercial.id, 'history stamp changed after setup removal');
+
+  // Restore the removed setup: it recovers the exact id, becomes selectable and
+  // active again, and the historical stamp keeps its meaning.
+  await openSettings(page);
+  if (!(await page.locator('#exerciseConfigSetupDetails').evaluate((el) => el.open))) {
+    await page.click('#exerciseConfigSetupDetails summary');
+  }
+  await page.click('#exerciseConfigArchivedSetups summary');
+  await page.waitForSelector(`[data-setup-restore="${commercial.id}"]`);
+  if (SHOT_DIR) {
+    await page.locator('#exerciseConfigSetupDetails').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: path.join(SHOT_DIR, 'exercise-setup-restore-390-light.png') });
+  }
+  await page.click(`[data-setup-restore="${commercial.id}"]`);
+  await saveSettings(page);
+  const restored = await storedState(page);
+  const restoredPrefs = restored.settings.exercisePrefs['id:dumbbell_bench_press'];
+  check(restoredPrefs.setups.some((entry) => entry.id === commercial.id && entry.archived !== true && entry.name === 'Commercial rack'),
+    `restore did not revive the archived setup: ${JSON.stringify(restoredPrefs)}`);
+  check(restoredPrefs.activeSetupId === commercial.id, 'restored setup did not become active');
+  check(restored.weeks['2'].lifts.mon['Dumbbell Bench Press'][1].setupId === commercial.id, 'history stamp changed after setup restoration');
+  const restoredCard = await cardFocus(page);
+  check(restoredCard.setup === 'Setup · Commercial rack', `restored setup did not recover its context: "${restoredCard.setup}"`);
+
+  // Withdrawing a completed set withdraws its setup stamp; re-completing it
+  // records the then-active setup rather than keeping the old stamp.
+  await page.click('.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="1"] .gym-check');
+  await page.waitForTimeout(400);
+  const withdrawn = await storedState(page);
+  check(withdrawn.weeks['2'].lifts.mon['Dumbbell Bench Press'][1].c === false
+    && !('setupId' in withdrawn.weeks['2'].lifts.mon['Dumbbell Bench Press'][1]),
+  `unticking did not withdraw the setup stamp: ${JSON.stringify(withdrawn.weeks['2'].lifts.mon['Dumbbell Bench Press'][1])}`);
+  await openSettings(page);
+  if (!(await page.locator('#exerciseConfigSetupDetails').evaluate((el) => el.open))) {
+    await page.click('#exerciseConfigSetupDetails summary');
+  }
+  await page.click(`.exercise-config [data-setup-select="${home.id}"]`);
+  await saveSettings(page);
+  await page.click('.cockpit-exercise:not(.collapsed) .cockpit-set-row[data-set-index="1"] .gym-check');
+  await page.waitForTimeout(450);
+  const reStamped = await storedState(page);
+  check(reStamped.weeks['2'].lifts.mon['Dumbbell Bench Press'][1].c === true
+    && reStamped.weeks['2'].lifts.mon['Dumbbell Bench Press'][1].setupId === home.id,
+  `re-completing a row kept the old setup stamp: ${JSON.stringify(reStamped.weeks['2'].lifts.mon['Dumbbell Bench Press'][1])}`);
 
   // Reset progression + clear preferred effort; Cancel remains lossless.
   await openSettings(page);
@@ -376,6 +426,104 @@ try {
     }
     check(pageErrors.length === 0, `${cfg.width}px page errors: ${pageErrors.join(' | ')}`);
     await ctx.close();
+  }
+
+  // Owned-ladder disproportion: 20→25 kg (+5 kg, 25%) is held with a plain
+  // explanation in the logger focus instead of being suggested as a jump.
+  {
+    const { context: ctx, page: p, errors: pageErrors } = await openCockpit({
+      width: 390, height: 1000, theme: 'light',
+      stateTransform: (state) => {
+        const home = { id: 'exs_home', name: 'Home dumbbells', incrementKg: 5, ladder: { kg: [15, 20, 25], lb: [] } };
+        state.settings.exercisePrefs = {
+          'id:dumbbell_bench_press': { setups: [home], activeSetupId: home.id },
+        };
+        state.weeks['1'].lifts.mon['Dumbbell Bench Press'] = [8, 8].map(() => ({
+          w: '20', r: '12', c: true, tr: '12', rir: 3, rpe: 7, setupId: home.id,
+        }));
+        state.weeks['2'].lifts.mon['Dumbbell Bench Press'] = [
+          { w: '', r: '', c: false }, { w: '', r: '', c: false },
+        ];
+      },
+    });
+    const limited = await cardFocus(p);
+    check(limited.setup === 'Setup · Home dumbbells', `equipment-limit card lost setup context: "${limited.setup}"`);
+    check(/20 kg × 12/.test(limited.value), `equipment-limit hold did not keep the current load: "${limited.value}"`);
+    check(/\+5 kg \(25%\) above 20 kg/.test(limited.why) && /too large a single-session jump for this compound lift/.test(limited.why),
+      `equipment-limit rationale missing: "${limited.why}"`);
+    check(!/25 kg ×/.test(limited.value), `equipment-limit card still recommended the 25 kg jump: "${limited.value}"`);
+    const layout = await p.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      focusHeight: Math.round(document.querySelector('.cockpit-exercise:not(.collapsed) .cockpit-focus')?.getBoundingClientRect().height || 0),
+    }));
+    check(!layout.overflow, 'equipment-limit logger overflowed at 390 Light');
+    check(layout.focusHeight > 0 && layout.focusHeight < 260, `equipment-limit focus block is unexpectedly tall (${layout.focusHeight}px)`);
+    if (SHOT_DIR) {
+      await p.locator('.cockpit-exercise:not(.collapsed) .cockpit-focus').scrollIntoViewIfNeeded().catch(() => {});
+      await p.waitForTimeout(150);
+      await p.screenshot({ path: path.join(SHOT_DIR, 'logger-equipment-limit-390-light.png') });
+    }
+    check(pageErrors.length === 0, `equipment-limit page errors: ${pageErrors.join(' | ')}`);
+    await ctx.close();
+  }
+
+  // Settings → Training → Workout exposes the recovery-aware progression
+  // opt-out, default On, and persists the explicit Off choice.
+  {
+    const context = await createBrowserContext(browser, {
+      viewport: { width: 390, height: 1000 }, timezoneId: 'Australia/Sydney', colorScheme: 'light',
+    });
+    await context.addInitScript(([key, value]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+    }, [STORAGE_KEY, JSON.stringify(fixture('light'))]);
+    await context.addInitScript(pinClock, CLOCK);
+    const page = await context.newPage();
+    const settingsErrors = [];
+    page.on('pageerror', (error) => settingsErrors.push(error.message));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.click('#homeSettingsBtn');
+    await page.waitForSelector('#settingsOverlay.active', { timeout: 5000 });
+    await page.waitForTimeout(200);
+    await page.click('#settingsPageHost [data-action="open-settings-category"][data-context="training"]');
+    await page.waitForSelector('#settingsPageHost [data-action="open-settings-page"][data-context="training.workout"]', { timeout: 4000 });
+    await page.click('#settingsPageHost [data-action="open-settings-page"][data-context="training.workout"]');
+    await page.waitForSelector('#settingsPageHost .s-row[data-setting-key="recoveryAwareProgression"]', { timeout: 5000 });
+    await page.waitForTimeout(200);
+    const readRecoveryRow = () => page.evaluate(() => {
+      const row = document.querySelector('#settingsPageHost .s-row[data-setting-key="recoveryAwareProgression"]');
+      const input = row?.querySelector('input[type="checkbox"]');
+      return {
+        present: !!row,
+        text: row?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        checked: !!input?.checked,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+        rowWidth: Math.round(row?.getBoundingClientRect().width || 0),
+        rowTop: Math.round(row?.getBoundingClientRect().top || 0),
+      };
+    });
+    const initial = await readRecoveryRow();
+    check(initial.present && /Recovery-aware progression/.test(initial.text) && initial.checked,
+      `recovery progression setting missing or off by default (${JSON.stringify(initial)})`);
+    check(/Home readiness and risk warnings still appear when Off/.test(initial.text),
+      `recovery setting footer copy missing (${initial.text})`);
+    check(!initial.overflow && initial.rowWidth > 250, `recovery setting row overflowed (${JSON.stringify(initial)})`);
+    await page.locator('#settingsPageHost .s-row[data-setting-key="recoveryAwareProgression"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(150);
+    if (SHOT_DIR) {
+      await page.screenshot({ path: path.join(SHOT_DIR, 'settings-recovery-progression-390-light.png') });
+    }
+    await page.locator('#settingsPageHost input[data-setting-key="recoveryAwareProgression"]').evaluate((el) => el.click());
+    await page.waitForTimeout(200);
+    const storedOff = await storedState(page);
+    const offRow = await readRecoveryRow();
+    check(storedOff.settings?.recoveryAwareProgression === false && offRow.checked === false,
+      `recovery progression Off did not persist (${JSON.stringify({ stored: storedOff.settings?.recoveryAwareProgression, row: offRow })} )`);
+    await page.locator('#settingsPageHost input[data-setting-key="recoveryAwareProgression"]').evaluate((el) => el.click());
+    await page.waitForTimeout(200);
+    const restoredOn = await storedState(page);
+    check(restoredOn.settings?.recoveryAwareProgression === true, 'recovery progression toggle did not restore On');
+    check(settingsErrors.length === 0, `recovery setting page errors: ${settingsErrors.join(' | ')}`);
+    await context.close();
   }
 
   // Program Editor: an explicit plan-wide style shows its scope and can be

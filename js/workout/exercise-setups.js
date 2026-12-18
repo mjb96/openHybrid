@@ -20,12 +20,27 @@ import { normalizeWeightList } from '../equipment-profiles.js';
 import { normalizeEffortTarget } from './adaptive-progression.js';
 import { isProgressionStyle } from '../programs/progression-style.js';
 import { getExercisePrefs, setExercisePref } from './exercise-prefs.js';
-import { MAX_SETUP_ID_LENGTH, isSetupId, readSetupId } from './setup-id.js';
+import { isSetupId, readSetupId } from './setup-id.js';
+import { secureRandomSuffix } from '../util/secure-id.js';
 
 export const MAX_EXERCISE_SETUPS = 8;
+// Removed setups are soft-archived so completed-set stamps keep resolving.
+// Archived definitions do not count against the active limit, but storage
+// stays bounded so a repeated add/remove cycle cannot grow a backup forever.
+export const MAX_STORED_EXERCISE_SETUPS = 32;
 export const MAX_EXERCISE_SETUP_NAME = 32;
 export const MIN_SETUP_INCREMENT_KG = 0.25;
 export const MAX_SETUP_INCREMENT_KG = 20;
+
+/**
+ * Collision-resistant setup identity. Sequential ids (exs_1, exs_2, …) could
+ * be reused after a definition was dropped or collide when merging backups from
+ * two devices, which would attach old completed-set stamps to the wrong
+ * equipment. The opaque suffix is bounded by setup-id's allowed characters.
+ */
+export function newExerciseSetupId() {
+  return `exs_${Date.now().toString(36)}_${secureRandomSuffix(8)}`;
+}
 
 const isRecord = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -89,11 +104,14 @@ export function readExerciseSetupState(state, name) {
   const seen = new Set();
   /** @type {Array<{ id:string, name:string, incrementKg:number|null, ladder:{kg:number[],lb:number[]}, archived:boolean }>} */
   const setups = [];
+  let activeCount = 0;
   for (const raw of Array.isArray(prefs.setups) ? prefs.setups : []) {
     const setup = normalizeExerciseSetup(raw);
-    if (!setup || seen.has(setup.id) || setups.length >= MAX_EXERCISE_SETUPS) continue;
+    if (!setup || seen.has(setup.id) || setups.length >= MAX_STORED_EXERCISE_SETUPS) continue;
+    if (!setup.archived && activeCount >= MAX_EXERCISE_SETUPS) continue;
     seen.add(setup.id);
     setups.push(setup);
+    if (!setup.archived) activeCount += 1;
   }
   const activeCandidates = setups.filter((setup) => !setup.archived);
   const activeId = typeof prefs.activeSetupId === 'string' ? prefs.activeSetupId.trim() : '';
@@ -158,14 +176,6 @@ export function setupLadderForUnit(setup, unit = 'kg') {
 }
 
 /** @param {any[]} setups */
-function nextSetupId(setups) {
-  const ids = new Set((Array.isArray(setups) ? setups : []).map((setup) => String(setup?.id || '')));
-  let n = 1;
-  while (ids.has(`exs_${n}`)) n += 1;
-  return `exs_${n}`;
-}
-
-/** @param {any[]} setups */
 function nextSetupName(setups) {
   const names = new Set((Array.isArray(setups) ? setups : [])
     .filter((setup) => !setup?.archived)
@@ -191,9 +201,11 @@ export function replaceExerciseSetups(state, name, setups, activeSetupId) {
   const clean = [];
   /** @type {string[]} */
   const droppedIds = [];
+  let activeCount = 0;
   for (const raw of Array.isArray(setups) ? setups : []) {
     const setup = normalizeExerciseSetup(raw);
-    if (!setup || seen.has(setup.id) || clean.length >= MAX_EXERCISE_SETUPS) {
+    const overActive = setup && !setup.archived && activeCount >= MAX_EXERCISE_SETUPS;
+    if (!setup || seen.has(setup.id) || overActive || clean.length >= MAX_STORED_EXERCISE_SETUPS) {
       if (raw && typeof raw === 'object' && /** @type {any} */ (raw).id != null) {
         droppedIds.push(String(/** @type {any} */ (raw).id));
       }
@@ -201,6 +213,7 @@ export function replaceExerciseSetups(state, name, setups, activeSetupId) {
     }
     seen.add(setup.id);
     clean.push(setup);
+    if (!setup.archived) activeCount += 1;
   }
   const active = clean.find((setup) => !setup.archived && setup.id === activeSetupId) || null;
   if (activeSetupId != null && activeSetupId !== '' && !active) {
@@ -230,9 +243,12 @@ export function replaceExerciseSetups(state, name, setups, activeSetupId) {
 export function addExerciseSetup(state, name, patch = {}) {
   const current = readExerciseSetupState(state, name);
   const all = current.setups.map((setup) => JSON.parse(JSON.stringify(setup)));
-  if (all.filter((setup) => !setup.archived).length >= MAX_EXERCISE_SETUPS) return null;
+  if (current.selectable.length >= MAX_EXERCISE_SETUPS || all.length >= MAX_STORED_EXERCISE_SETUPS) return null;
+  const existingIds = new Set(all.map((setup) => setup.id));
+  let id = newExerciseSetupId();
+  while (existingIds.has(id)) id = newExerciseSetupId();
   const setup = normalizeExerciseSetup({
-    id: nextSetupId(all),
+    id,
     name: cleanSetupName(patch.name) || nextSetupName(all),
     incrementKg: patch.incrementKg,
     ladder: patch.ladder,
@@ -291,6 +307,25 @@ export function removeExerciseSetup(state, name, id) {
     : current.activeId;
   replaceExerciseSetups(state, name, all, nextActive);
   return true;
+}
+
+/**
+ * Restore a soft-removed setup and make it active again so its historical
+ * context is immediately usable. Rejects an active-limit overflow.
+ * @param {any} state @param {string} name @param {string} id
+ */
+export function restoreExerciseSetup(state, name, id) {
+  const current = readExerciseSetupState(state, name);
+  const index = current.setups.findIndex((setup) => setup.id === id);
+  if (index < 0 || !current.setups[index].archived) return null;
+  if (current.selectable.length >= MAX_EXERCISE_SETUPS) return null;
+  const all = current.setups.map((setup) => JSON.parse(JSON.stringify(setup)));
+  all[index].archived = false;
+  const restored = normalizeExerciseSetup(all[index]);
+  if (!restored) return null;
+  all[index] = restored;
+  replaceExerciseSetups(state, name, all, restored.id);
+  return restored;
 }
 
 /**
@@ -365,14 +400,17 @@ export function sanitizeExerciseProgressionPrefs(entry, key, dropped) {
   if (Object.prototype.hasOwnProperty.call(source, 'setups') || Object.prototype.hasOwnProperty.call(source, 'activeSetupId')) {
     const seen = new Set();
     const setups = [];
+    let activeCount = 0;
     for (const raw of Array.isArray(source.setups) ? source.setups : []) {
       const setup = normalizeExerciseSetup(raw);
-      if (!setup || seen.has(setup.id) || setups.length >= MAX_EXERCISE_SETUPS) {
-        dropped.push({ kind: 'preference', id: key, reason: 'invalid or duplicate exercise setup repaired' });
+      const overActive = setup && !setup.archived && activeCount >= MAX_EXERCISE_SETUPS;
+      if (!setup || seen.has(setup.id) || overActive || setups.length >= MAX_STORED_EXERCISE_SETUPS) {
+        dropped.push({ kind: 'preference', id: key, reason: 'invalid, duplicate or over-limit exercise setup repaired' });
         continue;
       }
       seen.add(setup.id);
       setups.push(setup);
+      if (!setup.archived) activeCount += 1;
     }
     const activeRaw = source.activeSetupId;
     delete source.setups;

@@ -450,7 +450,7 @@ test('suggested loads snap to the active profile inventory', () => {
   const profile = {
     id: 'eqp_default', name: 'Gym',
     dumbbells: { kg: [10, 12.5, 15, 17.5], lb: [] },
-    machineStacks: { leg_press: { unit: 'kg', weights: [10, 20, 30, 40] } },
+    machineStacks: { leg_press: { unit: 'kg', weights: [10, 20, 30, 32.5] } },
   };
   const makeState = (liftName, sets) => stampDiagnosticState({
     currentWeek: '2',
@@ -472,12 +472,41 @@ test('suggested loads snap to the active profile inventory', () => {
   assert.equal(dumbbell.progression.weight, 15, 'an owned 2.5 kg rung is used despite a 1.25 kg default step');
   assert.match(dumbbell.progression.rationale, /Nearest available kg dumbbell weight: 15 kg/);
 
-  const stackState = makeState('Leg Press', [{ w: '20', r: '8', c: true, rpe: '7' }]);
+  const stackState = makeState('Leg Press', [{ w: '30', r: '8', c: true, rpe: '7' }]);
   initEngine(() => stackState, () => DAYS);
   const stack = computeDiagnosticForLift('2', 'mon', 'Leg Press', 8);
   assert.equal(stack.progression.action, 'load-up');
-  assert.equal(stack.progression.weight, 30, 'the configured stack ladder governs the next stack weight');
-  assert.match(stack.progression.rationale, /Nearest available kg stack weight: 30 kg/);
+  assert.equal(stack.progression.weight, 32.5, 'the configured stack ladder governs the next stack weight');
+  assert.match(stack.progression.rationale, /Nearest available kg stack weight: 32\.5 kg/);
+
+  // A sparse legacy ladder cannot silently recommend a disproportionate jump
+  // (20→25 kg is +25% on compound work); the hold explains the limitation.
+  const sparseState = stampDiagnosticState({
+    currentWeek: '2',
+    settings: {
+      weightUnit: 'kg', progressionIncrement: 2.5,
+      equipmentProfiles: [{
+        id: 'eqp_default', name: 'Gym',
+        dumbbells: { kg: [10, 15, 20, 25], lb: [] },
+        machineStacks: {},
+      }],
+      activeEquipmentProfileId: 'eqp_default',
+    },
+    weeks: {
+      '1': {
+        lifts: { mon: { 'Dumbbell Bench Press': [{ w: '20', r: '8', c: true, rpe: '7', tr: '8' }] } },
+        dates: { mon: '2026-07-07' }, gymRpe: {}, runs: {}, gymStats: {}, notes: {},
+      },
+      '2': { lifts: { mon: { 'Dumbbell Bench Press': [] } }, dates: {}, gymRpe: {}, runs: {}, gymStats: {}, notes: {} },
+    },
+    streakData: {},
+  });
+  initEngine(() => sparseState, () => DAYS);
+  const sparse = computeDiagnosticForLift('2', 'mon', 'Dumbbell Bench Press', 8);
+  assert.equal(sparse.progression.action, 'hold');
+  assert.equal(sparse.progression.weight, 20);
+  assert.match(sparse.progression.rationale, /\+5 kg \(25%\) above 20 kg/);
+  assert.match(sparse.progression.rationale, /too large a single-session jump for this compound lift/);
 
   // No inventory means the historical increment-based suggestion is untouched.
   const bareState = makeState('Dumbbell Bench Press', [{ w: '12.5', r: '8', c: true, rpe: '7' }]);

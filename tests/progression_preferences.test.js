@@ -132,7 +132,7 @@ test('preferred effort range resolves independently and plan prescriptions win w
   const statePlan = adaptiveState({
     program: programPlanEffort,
     pref: { progressionStyle: 'linear', ...pref },
-    priorSets: [SET(20, 8, { rir: 2 }), SET(20, 8, { rir: 2 })],
+    priorSets: [SET(20, 8, { rir: 3 }), SET(20, 8, { rir: 3 })],
   });
   const planResolution = resolveExerciseEffortTarget(statePlan, 'Dumbbell Bench Press', {
     targetRirMin: 1, targetRirMax: 2,

@@ -14,7 +14,7 @@
 // Score history, logged RPEs).
 // =============================================================================
 import { runSessionsForDay } from '../state/run-sessions.js';
-import { addDaysISO, todayKey } from '../dates.js';
+import { addDaysISO, daysBetween, localDayKey, todayKey } from '../dates.js';
 
 // Signal catalogue: key → { weight, severity, label }. Weight drives the level;
 // severity colours the chip. ACWR ≥1.5 is on its own sufficient (injury-risk
@@ -30,15 +30,20 @@ const SIGNAL_META = {
   highRpeStreak:  { weight: 2, severity: 'watch',   label: 'Hard-effort streak' },
 };
 
-// Average of the most recent `n` nights of sleep (hours), or null.
-function recentSleepAvg(state, n = 3) {
+// Average of the most recent `n` nights of sleep (hours), or null. Sleep
+// freshness matches the readiness owner: readings older than two local days
+// are excluded, so stale Health Connect data cannot keep flagging sleep debt.
+function recentSleepAvg(state, n = 3, todayISO) {
   const log = state?.healthConnect?.sleep;
   if (!Array.isArray(log) || !log.length) return null;
-  const today = todayKey();
+  const today = localDayKey(todayISO || new Date()) || todayKey();
   const cutoff = addDaysISO(today, -6);
   const sorted = [...log]
     .filter((entry) => entry?.date >= cutoff && entry.date <= today)
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  if (!sorted.length) return null;
+  const latestAge = daysBetween(sorted[0].date, today);
+  if (latestAge == null || latestAge > 2) return null;
   const take = sorted.slice(0, n).map(e => e.totalHours).filter(h => h > 0 && h <= 16);
   if (take.length < n) return null;
   return take.reduce((a, b) => a + b, 0) / take.length;
@@ -78,9 +83,14 @@ function highRpeCount(state, days) {
 // Main assessment. Returns:
 //   { level:'none'|'watch'|'high', score, signals:[{key,label,severity}],
 //     headline, advice, deloadPlanned }
-export function assessOvertrainingRisk(model, state, days = ['mon','tue','wed','thu','fri','sat','sun']) {
+// Optional `options.ignoreSignals` lets a consumer evaluate the remaining
+// signals through this same owner without changing Home's default assessment;
+// `options.todayISO` pins the local date used for sleep freshness.
+export function assessOvertrainingRisk(model, state, days = ['mon','tue','wed','thu','fri','sat','sun'], options = {}) {
   const present = [];
-  const add = (k) => present.push(k);
+  const ignored = new Set(Array.isArray(options?.ignoreSignals)
+    ? options.ignoreSignals.map((key) => String(key)) : []);
+  const add = (k) => { if (!ignored.has(k)) present.push(k); };
 
   const L = model?.load;
   const acwr = L?.hasData ? L.acwr : 0;
@@ -95,7 +105,7 @@ export function assessOvertrainingRisk(model, state, days = ['mon','tue','wed','
     else if (r.score < 55) add('readinessDip');
   }
 
-  const sleep3 = recentSleepAvg(state, 3);
+  const sleep3 = recentSleepAvg(state, 3, options?.todayISO);
   if (sleep3 !== null && sleep3 < 6) add('sleepDebt');
 
   if (scoreSliding(state)) add('scoreSlide');

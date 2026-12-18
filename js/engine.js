@@ -26,6 +26,7 @@ import {
 } from './programs/progression-style.js';
 import { effortForSet, isFailedSet } from './workout/effort.js';
 import {
+  assessEquipmentLoadStep, equipmentStepHoldReason,
   evaluateAdaptiveProgression, evaluateEffortTarget, formatEffortTarget, nextEquipmentStep,
   normalizeEffortTarget, normalizeTrainingGoal, progressionReturnStage, readSetEffort,
   RECOVERY_COACHING_NOTE, resolveTargetShape,
@@ -1710,6 +1711,7 @@ export function computeDiagnosticForLift(currentWeekString, dayKey, liftName, re
     override: opts.progressionStyle,
     programStyle: opts.program?.progressionStyle,
   });
+  /** @type {any} */
   let prog = suggestProgression(canRecommendLoad && autoEvidence ? (lastSessionSets || []) : [], repTarget, {
     increment,
     weightGoal: appState.settings?.weightGoal,
@@ -1745,15 +1747,38 @@ export function computeDiagnosticForLift(currentWeekString, dayKey, liftName, re
           rationale: `No available ${ladderUnit} ${equipmentName} step above ${displayWeightString(topLoad, unit)} ${unit}. Keep the load and repeat ${repTarget || prog.reps || ''} reps.`,
         };
       } else {
-        const nextKg = toCanonicalWeight(nextDisplay, unit) || prog.weight;
-        const baseRationale = String(prog.rationale || '')
-          .replace(/add load to [^.]+\\.?/i, '')
-          .trim();
-        prog = {
-          ...prog,
-          weight: nextKg,
-          rationale: `${baseRationale ? `${baseRationale} ` : ''}Nearest available ${ladderUnit} ${equipmentName} weight: ${displayWeightString(nextKg, unit)} ${unit}.`,
-        };
+        const workingLegacySets = (lastSessionSets || []).filter((set) => !isWarmupSet(set));
+        const effortEasier = evaluateEffortTarget(workingLegacySets, null).status === 'easier';
+        const repSurplus = repTarget > 0 && workingLegacySets.length > 0
+          && workingLegacySets.every((set) => (parseInt(set?.r, 10) || 0) > repTarget);
+        const stepAssessment = assessEquipmentLoadStep({
+          currentDisplay,
+          nextDisplay,
+          exerciseName: liftName,
+          strongEvidence: effortEasier || repSurplus,
+        });
+        if (stepAssessment && !stepAssessment.allowed) {
+          prog = {
+            action: 'hold',
+            weight: topLoad,
+            reps: repTarget || prog.reps || '',
+            rationale: equipmentStepHoldReason(stepAssessment, {
+              unit, shape: 'reps', targetLow: repTarget, targetHigh: repTarget,
+            }),
+            equipmentStep: stepAssessment,
+          };
+        } else {
+          const nextKg = toCanonicalWeight(nextDisplay, unit) || prog.weight;
+          const baseRationale = String(prog.rationale || '')
+            .replace(/add load to [^.]+\\.?/i, '')
+            .trim();
+          prog = {
+            ...prog,
+            weight: nextKg,
+            rationale: `${baseRationale ? `${baseRationale} ` : ''}Nearest available ${ladderUnit} ${equipmentName} weight: ${displayWeightString(nextKg, unit)} ${unit}.`,
+            ...(stepAssessment ? { equipmentStep: stepAssessment } : {}),
+          };
+        }
       }
     }
     // The cockpit is a DISPLAY surface: `progression.weight` is what it puts in

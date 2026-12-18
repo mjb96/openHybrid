@@ -617,6 +617,10 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   prescribed top. RPE/fatigue/cut/stall holds still take precedence in every
   style, and the adaptive/TI1 evaluators also return source-labelled evidence
   (`effortSource`, `targetEffort`) with only validated output.
+  `settings.recoveryAwareProgression` (default `true`; non-boolean imports
+  repaired) is the simple opt-out for recovery-informed progression holds
+  while ordinary Home readiness/risk information remains; see the logger
+  progression contract below.
 - Chrome iconography: `js/ui/icons.js` is the ONE stroke set; chrome surfaces
   (History rows, Home quick actions, quick start, onboarding choices, plan week
   days, the run card) use `icon()`/`data-icon` and never emoji. Programme cover
@@ -1955,27 +1959,64 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   scope limits the Last performed panel and Use previous values, never PR
   detection. `js/workout/exercise-setups.js` owns optional per-exercise setup
   profiles (`setups: [{ id, name, incrementKg?, ladder?: { kg, lb }, archived? }]`
-  plus `activeSetupId`, max 8, bounded ids/names/increments) in
-  `settings.exercisePrefs[key]`. Completed sets receive top-level `setupId` at
-  completion (never overwriting an existing stamp; un-ticking/invalid
-  correction/shape un-completion withdraws it; copied workout rows omit it);
-  legacy sets stay unstamped in the `null` bucket and mixed-setup sessions fail
-  closed. `exercisePerformanceHistory(..., { setupId })` filters exact buckets;
-  the logger, engine, saved recap, Home and Progress compare only the resolved
+  plus `activeSetupId`, max 8 active / 32 stored including archived, bounded
+  ids/names/increments) in `settings.exercisePrefs[key]`. New setup ids are
+  opaque collision-resistant `exs_<base36-time>_<random>` values from
+  `newExerciseSetupId`/`secureRandomSuffix` rather than reusable sequential
+  numbers, so a completed stamp cannot resolve to different equipment after
+  removal or a two-device merge. Removing a setup soft-archives it (historical
+  labels resolve; archived definitions do not consume active slots and stay
+  restorable through `restoreExerciseSetup`/`Removed setups`, which reuses the
+  exact id/tuning and makes it active again). Completed sets receive top-level
+  `setupId` at completion (never overwriting an existing stamp;
+  un-ticking/invalid correction/shape un-completion/copied workout rows
+  withdraw or omit it; `applyExerciseSwap` clears an unstarted swapped row's
+  `setupId` along with load mode/basis/role stamps); legacy sets stay unstamped
+  in the `null` bucket and mixed-setup sessions fail closed.
+  `exercisePerformanceHistory(..., { setupId })` filters exact buckets; the
+  logger, engine, saved recap, Home and Progress compare only the resolved
   setup, while recap PR baselines remain all-time. A setup increment overrides
   `settings.progressionIncrement`, a setup ladder overrides the equipment
   profile ladder for the display unit, owned ladders are authoritative for
-  upward steps, and switching/returning recovers the active setup without
-  transferring a load recommendation. Shared routines, plan JSON and
-  training-context exports never contain personal setup definitions or stamps.
+  upward feasibility, and switching/returning/restoring recovers the active
+  setup without transferring a load recommendation. Shared routines, plan JSON
+  and training-context exports never contain personal setup definitions or
+  stamps.
+  **Owned-ladder proportionality:** when a weighted load-up would use an owned
+  ladder rung (equipment profile or setup ladder), `assessEquipmentLoadStep` /
+  `EQUIPMENT_STEP_POLICY` in `js/workout/adaptive-progression.js` evaluates the
+  absolute delta and relative percentage using catalog `compound` metadata
+  (unknown/custom treated as isolation): normal reference bands up to 10%
+  compound / 5% isolation, bounded single-session ceilings 20% compound / 10%
+  isolation. Above reference but within the ceiling needs session surplus
+  evidence (every set above target top, or easier-than-prescribed effort);
+  above the ceiling always holds with `outcome: 'equipment-step'`, current
+  load/reps, copy naming the absolute and relative jump plus keep/consolidate
+  or add-a-smaller-step alternatives, and `evidence.equipmentStep`. A
+  configured step with no ladder is unchanged; assisted/bodyweight/banded and
+  strict TI1 plate snapping are not subjected to the ratio. The same policy is
+  applied in the legacy ladder-snapping path in `js/engine.js`. The bands are
+  ACSM/NASM-anchored coaching heuristics, not universal physiological
+  thresholds (see PTI ledger §3.4.1).
   `js/workout/recovery-context.js` is the read-only bridge from the existing
   `buildReadinessSnapshot` + `assessOvertrainingRisk` owners to the
   evaluator's `recoverySignal` (`high`/`watch`/`null`); logger, Home and
   Progress pass it so met targets hold under caution (`consider-recovery` on a
   high-risk miss) with the coaching note, no new score/state mutation/automatic
-  plan change, and historical saved receipts remain historical. Graded return
-  stages (`progressionReturnStage`, ≤14 normal / 15–41 ease-back / 42+ restart)
-  replace the old 21→22-day cliff. Tick, quick-log and log-all share the PR +
+  plan change, and historical saved receipts remain historical. The bridge
+  ignores `highRpeStreak` and `scoreSlide` (`RECOVERY_PROGRESSION_IGNORED_SIGNALS`)
+  for progression caution because they are effort/composite feedback signals;
+  they remain on Home's broad risk card. `recentSleepAvg`/sleep debt freshness
+  excludes readings whose latest night is older than two local days (using
+  optional `assessOvertrainingRisk(..., { todayISO })`, matching readiness),
+  and `assessOvertrainingRisk` accepts optional `ignoreSignals` so reduced
+  assessments run through the same owner thresholds. Settings → Training →
+  Workout → Progression exposes `recoveryAwareProgression` (default `true`;
+  non-boolean imports repaired); when false the bridge returns `null` while
+  ordinary Home readiness/risk information is unchanged. Graded return stages
+  (`progressionReturnStage`, ≤14 normal / 15–41 ease-back / 42+ restart)
+  replace the old 21→22-day cliff and outrank recovery caution. Tick,
+  quick-log and log-all share the PR +
   per-set comparison (`↑`/`=`/`↓` vs the same set index last session).
   `set.failure` is an
   independent flag — `type:'F'` stays AMRAP — and the draft/prescription

@@ -80,14 +80,6 @@ async function newPage(browser, { width = 390, height = 844, theme = 'dark', zoo
     }, safeBottom);
   }
   const state = buildSyntheticAthleteState({ theme, weightUnit });
-  // The shared fixture seeds several RPE-8+ sessions so Home can exercise its
-  // fatigue warning. Under the production recovery bridge that hard-effort
-  // streak is a `watch` signal, which correctly holds progression. UX1 is the
-  // normal progression contract, so clear the seeded session RPEs here; the
-  // recovery hold itself is covered by progression_consistency.test.js.
-  for (const week of Object.values(state.weeks || {})) {
-    if (week && typeof week === 'object' && week.gymRpe) week.gymRpe = {};
-  }
   if (typeof stateTransform === 'function') stateTransform(state);
   await context.addInitScript(([key, value]) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, value);
@@ -1205,6 +1197,7 @@ async function runTi1EvidencePass(browser) {
       check(seen.kind === 'suggestion', `TI1 return: the 28-day ease-back hold lost its target (${seen.kind})`);
       check(seen.text.includes('Easing back after 28 days') && /keep 80 kg and rebuild from 5 reps before adding weight/.test(seen.text),
         `TI1 return: the 28-day ease-back copy is missing (${seen.text})`);
+      check(!/82\.5 kg/.test(seen.text + seen.use), 'TI1 return: ease-back must not add load');
       check(/Use 80 kg/.test(seen.use), `TI1 return: the ease-back hold should keep the prior load (${seen.use})`);
       check(errors.length === 0, `TI1 return browser errors: ${errors.join(' | ')}`);
     } finally {

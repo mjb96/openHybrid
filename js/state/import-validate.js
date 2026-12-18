@@ -111,6 +111,10 @@ export function sanitizeImportedStateDetailed(state) {
       delete s.progressionGoal;
       dropped.push({ kind: 'preference', id: 'progressionGoal', reason: 'invalid progression focus repaired' });
     }
+    if (Object.hasOwn(s, 'recoveryAwareProgression') && typeof s.recoveryAwareProgression !== 'boolean') {
+      delete s.recoveryAwareProgression;
+      dropped.push({ kind: 'preference', id: 'recoveryAwareProgression', reason: 'invalid recovery-aware progression toggle repaired' });
+    }
     if (s.avatarDataUrl != null && !isSafeImageDataUrl(s.avatarDataUrl)) {
       delete s.avatarDataUrl; // drop hostile/oversized avatar rather than import it
     }

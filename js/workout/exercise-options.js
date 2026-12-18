@@ -34,8 +34,8 @@ import {
 } from './adaptive-progression.js';
 import { exerciseProgressionPreference } from './exercise-progression.js';
 import {
-  MAX_EXERCISE_SETUPS, readExerciseSetupState, replaceExerciseSetups,
-  setupLadderUnitKey,
+  MAX_EXERCISE_SETUPS, MAX_STORED_EXERCISE_SETUPS, newExerciseSetupId,
+  readExerciseSetupState, replaceExerciseSetups, setupLadderUnitKey,
 } from './exercise-setups.js';
 import { displayWeightString, normalizeWeightUnit, toCanonicalWeight } from '../metrics/weight-unit.js';
 import { normalizeWeightList } from '../equipment-profiles.js';
@@ -297,7 +297,18 @@ export function openExerciseOptions(name, options = {}) {
   const renderSetupArea = () => {
     if (!setupHost) return;
     const selectable = setupDrafts.filter((setup) => !setup.archived);
+    const removed = setupDrafts.filter((setup) => setup.archived);
     const selected = selectedSetupDraft();
+    const activeFull = selectable.length >= MAX_EXERCISE_SETUPS;
+    const storedFull = setupDrafts.length >= MAX_STORED_EXERCISE_SETUPS;
+    const canAdd = !activeFull && !storedFull;
+    const addLimitHint = activeFull && storedFull
+      ? `You have the maximum of ${MAX_EXERCISE_SETUPS} active setups and ${MAX_STORED_EXERCISE_SETUPS} saved setups.`
+      : activeFull
+        ? `You have the maximum of ${MAX_EXERCISE_SETUPS} active setups. Remove one before adding another.`
+        : storedFull
+          ? `This exercise has reached the limit of ${MAX_STORED_EXERCISE_SETUPS} saved setups. Restore or keep using the current list.`
+          : '';
     const appDefaultStep = state.settings?.progressionIncrement != null
       ? displayWeightString(state.settings.progressionIncrement, unit) : (unit === 'lbs' ? '5.5' : '2.5');
     setupHost.innerHTML = `
@@ -308,14 +319,24 @@ export function openExerciseOptions(name, options = {}) {
           <div class="exercise-config__choices" role="group" aria-label="Active setup">
             ${selectable.length ? `<button type="button" class="exercise-config__choice${activeSetupDraft == null ? ' is-active' : ''}" data-setup-select="" aria-pressed="${activeSetupDraft == null}">None</button>` : ''}
             ${selectable.map((setup) => `<button type="button" class="exercise-config__choice${activeSetupDraft === setup.id ? ' is-active' : ''}" data-setup-select="${esc(setup.id)}" aria-pressed="${activeSetupDraft === setup.id}">${esc(setup.name || 'Setup')}</button>`).join('')}
-            ${selectable.length < MAX_EXERCISE_SETUPS ? '<button type="button" class="exercise-config__choice exercise-config__choice--add" data-setup-add>+ Add setup</button>' : ''}
+            ${canAdd ? '<button type="button" class="exercise-config__choice exercise-config__choice--add" data-setup-add>+ Add setup</button>' : ''}
           </div>
+          ${!canAdd && addLimitHint ? `<p class="exercise-config__hint">${addLimitHint}</p>` : ''}
           ${selected ? `<div class="exercise-config__setup-editor" id="exerciseConfigSetupEditor">
             <label class="exercise-config__field"><span>Setup name</span><input id="exerciseConfigSetupName" class="exercise-config__input" type="text" maxlength="32" value="${esc(selected.name)}" autocomplete="off" spellcheck="false"></label>
             ${supportsSetupTuning ? `<label class="exercise-config__field"><span>Progression step (${unitLabel}) <small>Optional</small></span><input id="exerciseConfigSetupIncrement" class="exercise-config__input" type="number" min="0.25" max="20" step="0.25" inputmode="decimal" value="${esc(selected.incrementDisplay)}" placeholder="Use app default (${esc(appDefaultStep)} ${unitLabel})"></label>` : ''}
             ${supportsSetupLadder ? `<label class="exercise-config__field"><span>Weight ladder (${unitLabel}) <small>Optional</small></span><input id="exerciseConfigSetupLadder" class="exercise-config__input" type="text" value="${esc(selected.ladderDisplay)}" placeholder="Use equipment profile" autocomplete="off" spellcheck="false"><small class="exercise-config__hint">Weights this setup actually has, separated by commas (for example 20, 22.5, 25).</small></label>` : ''}
             <button type="button" class="exercise-config__reset exercise-config__reset--danger" data-setup-remove>Remove setup</button>
           </div>` : `<p class="exercise-config__hint">${selectable.length ? 'Choose a setup to edit it, or add another.' : 'No personal setups yet. The global equipment profile and progression step apply.'}</p>`}
+          ${removed.length ? `<details class="exercise-config__details exercise-config__details--nested" id="exerciseConfigArchivedSetups">
+            <summary>Removed setups <span class="exercise-config__summary-value">${removed.length}</span></summary>
+            <div class="exercise-config__details-body">
+              <p class="exercise-config__hint">Removed setups keep their completed history. Restore one to use it again.</p>
+              <div class="exercise-config__choices" role="group" aria-label="Restore removed setup">
+                ${removed.map((setup) => `<button type="button" class="exercise-config__choice" data-setup-restore="${esc(setup.id)}">Restore ${esc(setup.name || 'Setup')}</button>`).join('')}
+              </div>
+            </div>
+          </details>` : ''}
           <p class="exercise-config__error" id="exerciseConfigSetupError" role="status" aria-live="polite"${setupError ? '' : ' hidden'}>${esc(setupError)}</p>
         </div>
       </details>`;
@@ -518,6 +539,13 @@ export function openExerciseOptions(name, options = {}) {
         archived: draft.archived === true,
       });
     }
+    const activeCount = prepared.filter((setup) => !setup.archived).length;
+    if (activeCount > MAX_EXERCISE_SETUPS) {
+      return { ok: false, error: `Keep at most ${MAX_EXERCISE_SETUPS} active setups, or remove one first.`, focus: '#exerciseConfigSetupDetails summary' };
+    }
+    if (prepared.length > MAX_STORED_EXERCISE_SETUPS) {
+      return { ok: false, error: `This exercise has reached the limit of ${MAX_STORED_EXERCISE_SETUPS} saved setups. Restore an existing setup or keep using the current list.`, focus: '#exerciseConfigSetupDetails summary' };
+    }
     if (activeSetupDraft != null && !prepared.some((setup) => !setup.archived && setup.id === activeSetupDraft)) {
       activeSetupDraft = prepared.find((setup) => !setup.archived)?.id || null;
     }
@@ -625,15 +653,15 @@ export function openExerciseOptions(name, options = {}) {
     if (target.closest('[data-setup-add]')) {
       syncSetupDraftFromInputs();
       const selectable = setupDrafts.filter((setup) => !setup.archived);
-      if (selectable.length < MAX_EXERCISE_SETUPS) {
+      if (selectable.length < MAX_EXERCISE_SETUPS && setupDrafts.length < MAX_STORED_EXERCISE_SETUPS) {
         const ids = new Set(setupDrafts.map((setup) => setup.id));
-        let n = 1;
-        while (ids.has(`exs_${n}`)) n += 1;
+        let id = newExerciseSetupId();
+        while (ids.has(id)) id = newExerciseSetupId();
         const names = new Set(selectable.map((setup) => String(setup.name || '').trim().toLowerCase()));
         let nameN = selectable.length + 1;
         while (names.has(`setup ${nameN}`.toLowerCase())) nameN += 1;
         const setup = {
-          id: `exs_${n}`,
+          id,
           name: `Setup ${nameN}`,
           incrementKg: null,
           incrementDisplay: '',
@@ -651,6 +679,29 @@ export function openExerciseOptions(name, options = {}) {
       }
       return;
     }
+    const setupRestore = target.closest('[data-setup-restore]');
+    if (setupRestore) {
+      syncSetupDraftFromInputs();
+      const id = setupRestore.getAttribute('data-setup-restore') || '';
+      const restored = setupDrafts.find((setup) => setup.id === id && setup.archived);
+      if (restored) {
+        const activeCount = setupDrafts.filter((setup) => !setup.archived).length;
+        if (activeCount >= MAX_EXERCISE_SETUPS) {
+          setupError = `You already have ${MAX_EXERCISE_SETUPS} active setups. Remove one before restoring another.`;
+        } else {
+          restored.archived = false;
+          activeSetupDraft = restored.id;
+          setupError = '';
+        }
+        renderSetupArea();
+        refreshProgressionUI();
+        const refocus = /** @type {HTMLElement|null} */ ([...overlay.querySelectorAll('[data-setup-select]')]
+          .find((node) => (node.getAttribute('data-setup-select') || null) === activeSetupDraft)
+          || overlay.querySelector('#exerciseConfigSetupDetails summary'));
+        refocus?.focus();
+      }
+      return;
+    }
     if (target.closest('[data-setup-remove]')) {
       syncSetupDraftFromInputs();
       const selected = selectedSetupDraft();
@@ -665,7 +716,8 @@ export function openExerciseOptions(name, options = {}) {
         // replacement selection (or the Add control) instead of the body.
         const refocus = /** @type {HTMLElement|null} */ ([...overlay.querySelectorAll('[data-setup-select]')]
           .find((node) => (node.getAttribute('data-setup-select') || null) === activeSetupDraft)
-          || overlay.querySelector('[data-setup-add]'));
+          || overlay.querySelector('[data-setup-add]')
+          || overlay.querySelector('#exerciseConfigSetupDetails summary'));
         refocus?.focus();
       }
       return;

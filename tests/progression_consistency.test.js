@@ -14,8 +14,13 @@ import {
 import { getWeekModifier } from '../js/schema.js';
 import { buildStallList } from '../js/analytics/stall-list.js';
 import { selectCoachingAction } from '../js/home/strength-insight.js';
-import { recoverySignalForState } from '../js/workout/recovery-context.js';
+import {
+  RECOVERY_PROGRESSION_IGNORED_SIGNALS, recoverySignalForState,
+} from '../js/workout/recovery-context.js';
+import { assessOvertrainingRisk } from '../js/brain/risk.js';
 import { addDaysISO, todayKey } from '../js/dates.js';
+import { settingsForPage } from '../js/settings/registry.js';
+import { sanitizeImportedStateDetailed } from '../js/state/import-validate.js';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const SET = (w, r, extra = {}) => ({ c: true, w: String(w), r: String(r), ...extra });
@@ -330,6 +335,161 @@ test('recovery signal maps existing readiness/risk owners without new scores', (
   assert.equal(recoverySignalForState(lowConfidence), null);
 });
 
+test('recovery bridge excludes effort/composite feedback signals, stale data and respects its opt-out', () => {
+  assert.deepEqual(RECOVERY_PROGRESSION_IGNORED_SIGNALS, ['highRpeStreak', 'scoreSlide']);
+  const baseRiskModel = (over = {}) => ({
+    load: { hasData: true, acwr: 1, tsb: 0 },
+    ready: { hasData: true, score: 70, confidence: 'high' },
+    ...over,
+  });
+  const DAYS_ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+  // The synthetic-athlete pattern: three RPE-8+ sessions in the current week
+  // still informs Home's broad fatigue card, but must not hold progression.
+  const hardWeek = {
+    currentWeek: '2',
+    weeks: { '2': { gymRpe: { mon: '9', wed: '8', fri: '8' }, runs: {} } },
+    loadMetrics: { atl: 10, ctl: 10 },
+    healthConnect: { sleep: [] }, wellnessLog: [],
+  };
+  const homeRisk = assessOvertrainingRisk(baseRiskModel(), hardWeek, DAYS_ALL);
+  assert.equal(homeRisk.level, 'watch');
+  assert.ok(homeRisk.signals.some((signal) => signal.key === 'highRpeStreak'));
+  assert.equal(recoverySignalForState(hardWeek), null, 'hard-effort streak alone must not suppress progression');
+  assert.equal(
+    assessOvertrainingRisk(baseRiskModel(), hardWeek, DAYS_ALL, { ignoreSignals: ['highRpeStreak'] }).level,
+    'none',
+    'risk owner computes the reduced assessment without duplicating thresholds',
+  );
+
+  // Hybrid Score trend is a composite signal; it stays on Home but not in
+  // progression caution.
+  const sliding = {
+    currentWeek: '2', weeks: {},
+    loadMetrics: { atl: 10, ctl: 10 },
+    hybridScore: { history: [
+      { date: '2026-11-01', score: 70 }, { date: '2026-11-02', score: 62 },
+      { date: '2026-11-03', score: 54 }, { date: '2026-11-04', score: 48 },
+    ] },
+    healthConnect: { sleep: [] }, wellnessLog: [],
+  };
+  const slideRisk = assessOvertrainingRisk(baseRiskModel(), sliding, DAYS_ALL);
+  assert.equal(slideRisk.level, 'watch');
+  assert.ok(slideRisk.signals.some((signal) => signal.key === 'scoreSlide'));
+  assert.equal(recoverySignalForState(sliding, { todayISO: '2026-11-04' }), null);
+
+  // Fresh sleep debt is direct evidence; stale entries (older than two local
+  // days) are not reused as current sleep debt.
+  const freshSleep = {
+    currentWeek: '2', weeks: {}, loadMetrics: { atl: 10, ctl: 10 },
+    healthConnect: { sleep: [
+      { date: '2026-01-15', totalHours: 5.2 },
+      { date: '2026-01-14', totalHours: 5.4 },
+      { date: '2026-01-13', totalHours: 5.6 },
+    ] },
+    wellnessLog: [],
+  };
+  assert.equal(recoverySignalForState(freshSleep, { todayISO: '2026-01-15' }), 'watch');
+  const staleSleep = {
+    ...freshSleep,
+    healthConnect: { sleep: [
+      { date: '2026-01-11', totalHours: 5.2 },
+      { date: '2026-01-10', totalHours: 5.4 },
+      { date: '2026-01-09', totalHours: 5.6 },
+    ] },
+  };
+  assert.equal(recoverySignalForState(staleSleep, { todayISO: '2026-01-15' }), null);
+  assert.equal(recoverySignalForState(freshSleep, { todayISO: '2026-01-20' }), null);
+  assert.ok(!assessOvertrainingRisk(baseRiskModel(), staleSleep, DAYS_ALL, { todayISO: '2026-01-15' })
+    .signals.some((signal) => signal.key === 'sleepDebt'));
+
+  // Opt-out stops progression caution while the ordinary risk owner still
+  // reports the same warning; missing setting defaults to On.
+  const optedOut = { ...freshSleep, settings: { recoveryAwareProgression: false } };
+  assert.equal(recoverySignalForState(optedOut, { todayISO: '2026-01-15' }), null);
+  assert.equal(assessOvertrainingRisk(baseRiskModel(), optedOut, DAYS_ALL, { todayISO: '2026-01-15' }).level, 'watch');
+  assert.equal(recoverySignalForState({ ...freshSleep, settings: { recoveryAwareProgression: true } }, { todayISO: '2026-01-15' }), 'watch');
+  assert.ok(settingsForPage('training.workout').some((entry) =>
+    entry.key === 'recoveryAwareProgression' && entry.default === true));
+  const repaired = sanitizeImportedStateDetailed({ settings: { recoveryAwareProgression: 'sometimes' } });
+  assert.equal('recoveryAwareProgression' in repaired.state.settings, false);
+  assert.ok(repaired.dropped.some((entry) => entry.id === 'recoveryAwareProgression'));
+  const valid = sanitizeImportedStateDetailed({ settings: { recoveryAwareProgression: false } });
+  assert.equal(valid.state.settings.recoveryAwareProgression, false);
+});
+
+test('recovery caution is proportionate for near-failure plans, conflicts, returns, deloads and repeated holds', () => {
+  // Intentional near-failure prescription: in-range effort is not a hard-effort
+  // hold just because it is close to failure; the hard-RPE streak also no
+  // longer creates a recovery hold.
+  const nearFailure = evaluateAdaptiveProgression({
+    target: { sets: 2, reps: '8', targetRirMin: 0, targetRirMax: 1 },
+    sets: [SET(20, 8, { rir: 0.5 }), SET(20, 8, { rir: 1 })],
+    strategy: 'autoregulated', loadMode: 'weighted', unit: 'kg', incrementKg: 2.5,
+  });
+  assert.equal(nearFailure.action, 'load-up');
+  assert.equal(nearFailure.displayedWeight, 22.5);
+
+  // Conflicting readiness vs performance: advice holds conservatively and says
+  // it is coaching guidance; the opt-out yields the performance-based increase.
+  const goodPerformance = evaluateAdaptiveProgression({
+    target: { sets: 2, reps: '8' }, sets: [SET(20, 8, { rir: 3 }), SET(20, 8, { rir: 3 })],
+    loadMode: 'weighted', unit: 'kg', incrementKg: 2.5, recoverySignal: 'watch',
+  });
+  assert.equal(goodPerformance.action, 'hold');
+  assert.match(goodPerformance.rationale, /Fatigue is building/);
+  assert.ok(goodPerformance.rationale.includes(RECOVERY_COACHING_NOTE));
+  const optedOutPerformance = evaluateAdaptiveProgression({
+    target: { sets: 2, reps: '8' }, sets: [SET(20, 8, { rir: 3 }), SET(20, 8, { rir: 3 })],
+    loadMode: 'weighted', unit: 'kg', incrementKg: 2.5, recoverySignal: null,
+  });
+  assert.equal(optedOutPerformance.action, 'load-up');
+  assert.equal(optedOutPerformance.displayedWeight, 22.5);
+
+  // Returning from an extended absence or planned deload outranks stale
+  // recovery caution and never becomes a recovery hold.
+  const easeBack = evaluateAdaptiveProgression({
+    target: { sets: 2, reps: '8' }, sets: [SET(20, 8), SET(20, 8)],
+    loadMode: 'weighted', unit: 'kg', incrementKg: 2.5,
+    currentDate: '2026-01-01', destinationDate: '2026-01-21', recoverySignal: 'high',
+  });
+  assert.equal(easeBack.action, 'hold');
+  assert.match(easeBack.rationale, /Easing back after 20 days/);
+  assert.doesNotMatch(easeBack.rationale, /Recovery signals/);
+  const restart = evaluateAdaptiveProgression({
+    target: { sets: 2, reps: '8' }, sets: [SET(20, 8), SET(20, 8)],
+    loadMode: 'weighted', unit: 'kg', incrementKg: 2.5,
+    currentDate: '2026-01-01', destinationDate: '2026-02-20', recoverySignal: 'high',
+  });
+  assert.equal(restart.action, 'returning');
+  assert.match(restart.rationale, /Choose your starting load/);
+  const deload = evaluateAdaptiveProgression({
+    target: { sets: 2, reps: '8' }, sets: [SET(20, 8), SET(20, 8)],
+    loadMode: 'weighted', unit: 'kg', incrementKg: 2.5, plannedDeload: true, recoverySignal: 'high',
+  });
+  assert.equal(deload.outcome, 'planned-deload');
+  assert.equal(deload.action, 'hold');
+  assert.match(deload.rationale, /Planned deload/);
+
+  // TI1 ease-back also outranks a high recovery signal, and repeated holds do
+  // not mutate training history.
+  const program = ti1Program({ style: 'double' });
+  const state = ti1State({ program, priorDate: '2025-12-22' });
+  initEngine(() => state, () => DAYS);
+  const snapshot = () => JSON.stringify({
+    weeks: state.weeks,
+    programs: state.customPrograms,
+    prefs: state.settings.exercisePrefs,
+  });
+  const before = snapshot();
+  const tiReturn = computeDiagnosticForLift('2', 'mon', 'Bench Press', 8, {
+    program, target: { sets: 3, reps: '5–8' }, date: '2026-01-12', recoverySignal: 'high',
+  });
+  assert.equal(tiReturn.progression.action, 'hold');
+  assert.match(tiReturn.progression.rationale, /Easing back after 21 days/);
+  assert.equal(snapshot(), before);
+});
+
 test('recovery-aware progression is conservative, explanatory and never mutates state', () => {
   const target = { sets: 2, reps: '8', targetRirMin: 1, targetRirMax: 2 };
   const hit = [SET(20, 8, { rir: 2 }), SET(20, 8, { rir: 2 })];
@@ -377,4 +537,35 @@ test('recovery-aware progression is conservative, explanatory and never mutates 
   assert.equal(JSON.stringify(state.customPrograms), JSON.stringify(JSON.parse(before).customPrograms));
   assert.equal(JSON.stringify(state.weeks), JSON.stringify(JSON.parse(before).weeks));
   assert.equal(JSON.stringify(state.settings.exercisePrefs || {}), JSON.stringify(JSON.parse(before).settings.exercisePrefs || {}));
+});
+
+test('repeated recovery suppression stays stable, does not escalate and resumes when the signal clears', () => {
+  const target = { sets: 2, reps: '8', targetRirMin: 1, targetRirMax: 2 };
+  const hit = [SET(20, 8, { rir: 2 }), SET(20, 8, { rir: 2 })];
+  const input = {
+    target, sets: hit, loadMode: 'weighted', unit: 'kg', incrementKg: 2.5,
+  };
+  const first = evaluateAdaptiveProgression({ ...input, recoverySignal: 'high' });
+  const second = evaluateAdaptiveProgression({ ...input, recoverySignal: 'high' });
+  const third = evaluateAdaptiveProgression({ ...input, recoverySignal: 'watch' });
+  assert.equal(first.action, 'hold');
+  assert.deepEqual(second, first, 'repeated caution is idempotent, never escalates to a deload');
+  assert.equal(third.action, 'hold');
+  assert.match(third.rationale, /Fatigue is building/);
+  assert.notEqual(third.outcome, 'consider-recovery');
+
+  // The bridge itself is read-only across repeated reads, and progression
+  // resumes with the ordinary performance decision once caution clears.
+  const cautionState = {
+    currentWeek: '2', weeks: {}, loadMetrics: { atl: 18, ctl: 10 },
+    healthConnect: { sleep: [] }, wellnessLog: [],
+  };
+  const before = JSON.stringify(cautionState);
+  assert.equal(recoverySignalForState(cautionState), 'high');
+  assert.equal(recoverySignalForState(cautionState), 'high');
+  assert.equal(JSON.stringify(cautionState), before, 'recovery reads never write training history');
+  const cleared = evaluateAdaptiveProgression({ ...input, recoverySignal: null });
+  assert.equal(cleared.action, 'load-up');
+  assert.equal(cleared.displayedWeight, 22.5);
+  assert.equal(cleared.rationale.includes(RECOVERY_COACHING_NOTE), false);
 });

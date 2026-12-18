@@ -20,7 +20,7 @@
 import { isCompletedSet, isWarmupSet, setModeOf } from '../set-utils.js';
 import { isFailedSet } from './effort.js';
 import { displayWeightString, fromCanonicalWeight, toCanonicalWeight } from '../metrics/weight-unit.js';
-import { canonicalExerciseId } from '../exercises/catalog.js';
+import { canonicalExerciseId, resolveExercise } from '../exercises/catalog.js';
 import { daysBetween, localDayKey } from '../dates.js';
 import { validCalculationSnapshot } from './set-conventions.js';
 import { readSetupId } from './setup-id.js';
@@ -47,6 +47,93 @@ export function progressionReturnStage(ageDays) {
   if (age <= PROGRESSION_RETURN.RESTART_AFTER_DAYS) return 'ease-back';
   return 'restart';
 }
+// Equipment-step proportionality guidance. ACSM's 2009 progression position
+// stand recommends a 2–10% load increase once a rep target is achieved, with
+// lower-end increments for small-muscle moves and higher-end increments for
+// large compounds (NASM similarly describes roughly 2–5% upper/small and
+// 5–10% lower/large). Those are guidance bands, not physics: an owned ladder
+// can only offer the next rung it has. We therefore treat the LOW end as the
+// normal single-session recommendation for isolation/small-muscle work and the
+// HIGH end for compounds, and only allow a step in the bounded band above that
+// reference when this session shows surplus capacity (extra reps beyond the
+// target or easier-than-prescribed effort). Beyond the twice-reference safety
+// bound no single session auto-recommends the jump — the athlete gets a
+// transparent hold/consolidation explanation instead.
+export const EQUIPMENT_STEP_POLICY = Object.freeze({
+  referencePct: Object.freeze({ compound: 10, isolation: 5 }),
+  maxPct: Object.freeze({ compound: 20, isolation: 10 }),
+});
+
+/** Resolve the exercise class used for equipment-step guidance. Unknown/custom
+ * exercises take the conservative isolation/small-muscle band. @param {string} exerciseName */
+export function equipmentExerciseClass(exerciseName) {
+  const exercise = resolveExercise(String(exerciseName || ''));
+  return exercise?.compound === true ? 'compound' : 'isolation';
+}
+
+/**
+ * Evaluate one owned-ladder rung relative to the current display load.
+ * `strongEvidence` means the session showed capacity beyond merely meeting the
+ * target (extra reps above the target or effort rated easier than prescribed).
+ * @param {{ currentDisplay?: number, nextDisplay?: number, exerciseName?: string, strongEvidence?: boolean }} [input]
+ */
+export function assessEquipmentLoadStep(input = {}) {
+  const currentDisplay = round2(num(input.currentDisplay));
+  const nextDisplay = round2(num(input.nextDisplay));
+  if (!(currentDisplay > 0) || !(nextDisplay > currentDisplay)) return null;
+  const exerciseClass = equipmentExerciseClass(input.exerciseName || '');
+  const referencePct = EQUIPMENT_STEP_POLICY.referencePct[exerciseClass];
+  const maxPct = EQUIPMENT_STEP_POLICY.maxPct[exerciseClass];
+  const relativeRaw = ((nextDisplay - currentDisplay) / currentDisplay) * 100;
+  const relativePct = Math.round(relativeRaw * 10) / 10;
+  const aboveReference = relativeRaw > referencePct + 1e-9;
+  const aboveMax = relativeRaw > maxPct + 1e-9;
+  const strongEvidence = input.strongEvidence === true;
+  const allowed = !aboveMax && (!aboveReference || strongEvidence);
+  return {
+    allowed,
+    currentDisplay,
+    nextDisplay,
+    deltaDisplay: round2(nextDisplay - currentDisplay),
+    relativePct,
+    exerciseClass,
+    referencePct,
+    maxPct,
+    aboveReference,
+    aboveMax,
+    strongEvidence,
+  };
+}
+
+/**
+ * Plain-language alternative when an owned ladder's next rung is too large for
+ * this exercise/session. Holding/consolidating is advisory; the athlete can
+ * still choose a heavier load manually or add a smaller owned step.
+ * @param {any} assessment
+ * @param {{ unit?: string, shape?: string, targetLow?: number, targetHigh?: number }} [context]
+ */
+export function equipmentStepHoldReason(assessment, context = {}) {
+  if (!assessment) return '';
+  const unit = context.unit === 'lbs' ? 'lbs' : 'kg';
+  const shape = context.shape === 'time' || context.shape === 'distance' ? context.shape : 'reps';
+  const low = num(context.targetLow);
+  const high = num(context.targetHigh);
+  const rangeText = shape === 'time'
+    ? `${formatNumber(high ?? low ?? 0)} sec`
+    : shape === 'distance'
+      ? `${formatNumber(high ?? low ?? 0)} m`
+      : (low != null && high != null && low < high
+        ? `${formatNumber(low)}–${formatNumber(high)} reps`
+        : `${formatNumber(high ?? low ?? 0)} ${(high ?? low) === 1 ? 'rep' : 'reps'}`);
+  const current = formatNumber(assessment.currentDisplay);
+  const next = formatNumber(assessment.nextDisplay);
+  const delta = formatNumber(assessment.deltaDisplay);
+  const classLabel = assessment.exerciseClass === 'compound' ? 'compound lift' : 'isolation exercise';
+  const bandText = assessment.aboveMax
+    ? `too large a single-session jump for this ${classLabel}`
+    : `above the usual ${formatNumber(assessment.referencePct)}% guide for this ${classLabel}`;
+  return `Next ${next} ${unit} is +${delta} ${unit} (${formatNumber(assessment.relativePct)}%) above ${current} ${unit} — ${bandText}. Keep ${current} ${unit} and repeat ${rangeText}, or add a smaller step if you have one.`;
+}
 // Internal recommendation outcomes (not tap intents).
 const OUTCOME = Object.freeze({
   REDUCE_ASSISTANCE: 'reduce-assistance',
@@ -54,6 +141,7 @@ const OUTCOME = Object.freeze({
   REVIEW_VOLUME: 'review-volume',
   CONSIDER_RECOVERY: 'consider-recovery',
   PLANNED_DELOAD: 'planned-deload',
+  EQUIPMENT_STEP: 'equipment-step',
 });
 const WORK_LOAD_MODES = Object.freeze(['weighted', 'bodyweight', 'assisted', 'banded']);
 const BASIS_VALUES = Object.freeze(['total', 'each', 'per-side']);
@@ -1291,6 +1379,8 @@ export function evaluateAdaptiveProgression(input = {}) {
   const easierEffort = effort.status === 'easier';
   const recoveryHigh = input.recoverySignal === 'high';
   const recoveryWatch = input.recoverySignal === 'watch';
+  const strongEquipmentEvidence = effort.status === 'easier'
+    || (shape === 'reps' && actualMin > targetHigh);
   const perSideText = repUnit ? `${repUnit}` : '';
 
   const holdAtCurrent = (patch = {}) => {
@@ -1311,15 +1401,33 @@ export function evaluateAdaptiveProgression(input = {}) {
         confidence: 'moderate',
       });
     }
+    const rungs = normalizeLadder(input.ladder);
     const nextDisplay = nextEquipmentStep(displayCurrent, stepDisplay, input.ladder);
     if (nextDisplay == null) {
-      const rungs = normalizeLadder(input.ladder);
       const why = rungs.length && !rungs.some((rung) => rung > displayCurrent + 1e-6)
         ? `No available equipment step above ${showCurrent()}. Keep the load and repeat ${targetHigh} reps.`
         : `No equipment step within ${formatNumber(stepDisplay)} ${unit} above ${showCurrent()}. Keep the load and repeat ${targetHigh} reps.`;
       return holdAtCurrent({
         reason: reasonFor(why),
         confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+      });
+    }
+    const stepAssessment = rungs.length
+      ? assessEquipmentLoadStep({
+        currentDisplay: displayCurrent,
+        nextDisplay,
+        exerciseName: input.exerciseName || '',
+        strongEvidence: strongEquipmentEvidence,
+      })
+      : null;
+    if (stepAssessment && !stepAssessment.allowed) {
+      return holdAtCurrent({
+        outcome: OUTCOME.EQUIPMENT_STEP,
+        reason: equipmentStepHoldReason(stepAssessment, {
+          unit, shape, targetLow, targetHigh,
+        }),
+        confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+        evidence: { equipmentStep: stepAssessment },
       });
     }
     const nextKg = toCanonicalWeight(nextDisplay, unit);
@@ -1342,6 +1450,7 @@ export function evaluateAdaptiveProgression(input = {}) {
       reps: resetReps,
       reason: opts.skipEffort ? text : reasonFor(text),
       confidence: effort.ratedCount > 0 ? 'moderate' : 'low',
+      ...(stepAssessment ? { evidence: { equipmentStep: stepAssessment } } : {}),
     });
   };
 
