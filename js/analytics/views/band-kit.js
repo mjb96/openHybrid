@@ -68,6 +68,7 @@ export function band({ id, eyebrow, value, valueUnit, title, sub, chip, actions,
   const head = detail
     ? `<button type="button" class="pg-band__head pg-band__head--detail"
         data-action="open-analytics" data-context="${esc(detail.context)}"
+        data-band-origin="${esc(id)}"
         data-parent-context="hub"
         aria-label="${esc(`${heading}: open ${detail.label || 'details'}`)}">
         ${headInner}

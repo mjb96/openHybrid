@@ -115,15 +115,19 @@ try {
 
   // A3: the drilldown offers 4 weeks through all time and states a weekly trend.
   const ranges = await page.evaluate(() => [...document.querySelectorAll('[data-exercise-range]')].map((el) => el.getAttribute('data-exercise-range')));
-  check(ranges.join(',') === '4w,12w,6m,1y,all', `the trend has every range (${ranges.join(',')})`);
+  check(ranges.join(',') === '7d,30d,3m,1y,all', `the trend has every range 7D/30D/3M/1Y/All (${ranges.join(',')})`);
   await page.click('[data-exercise-range="1y"]');
   await page.waitForTimeout(300);
-  const trend = await page.evaluate(() => ({
-    active: document.querySelector('[data-exercise-range].is-active')?.getAttribute('data-exercise-range'),
-    rate: document.querySelector('.an-ex-rate')?.textContent?.replace(/\s+/g, ' ').trim() || '',
-  }));
+  const trend = await page.evaluate(() => {
+    const row = [...document.querySelectorAll('.ex-read__list li')]
+      .find((item) => item.querySelector('span')?.textContent?.trim() === 'Trend');
+    return {
+      active: document.querySelector('[data-exercise-range].is-active')?.getAttribute('data-exercise-range'),
+      rate: row?.querySelector('strong')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+    };
+  });
   check(trend.active === '1y', 'the 1-year range selects');
-  check(/Trend/.test(trend.rate) && /week/.test(trend.rate), `the weekly rate is stated (${trend.rate})`);
+  check(/week/.test(trend.rate), `the weekly rate is stated (${trend.rate})`);
   const relative = await page.evaluate(() => document.querySelector('.an-ex-relative')?.textContent?.replace(/\s+/g, ' ').trim() || '');
   check(/× bodyweight/.test(relative) && /est\./.test(relative), `relative strength is labelled as an estimate (${relative})`);
   check(errors.length === 0, `no page errors (${errors.join('; ') || 'none'})`);

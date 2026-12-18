@@ -18,7 +18,7 @@
 // =============================================================================
 import { addDaysISO, daysBetween, formatDayMonthShort } from '../dates.js';
 import { MUSCLE_LABELS, VOLUME_LANDMARKS, classifyVolume } from './calculations/volume-landmarks.js';
-import { MUSCLE_GROUPS, muscleCreditsForExercise } from '../exercises/catalog.js';
+import { MUSCLE_GROUPS, muscleCreditsForExercise, resolveExercise } from '../exercises/catalog.js';
 import { buildSessionMuscles } from '../home/session-muscles.js';
 import { allocatePercentages } from './percent.js';
 import { isValidWorkingSet, setVolume } from '../set-utils.js';
@@ -100,6 +100,12 @@ export function buildMuscleModel(state, options = /** @type {any} */ ({})) {
 
   /** @type {Record<string, number>} muscle → credited sets */
   const totals = {};
+  /** @type {Record<string, number>} muscle → direct (primary) credits */
+  const directTotals = {};
+  /** @type {Record<string, number>} muscle → assisting credits */
+  const assistingTotals = {};
+  /** @type {Record<string, Map<string, { id: string, name: string, directSets: number, assistingSets: number, sets: number, dates: Set<string> }>>} */
+  const exerciseContrib = {};
   /** @type {Record<string, number>} muscle → credited tonnage */
   const volume = {};
   /** @type {Record<string, number>} */
@@ -143,6 +149,9 @@ export function buildMuscleModel(state, options = /** @type {any} */ ({})) {
       }
       mappedWorkingSets += working.length;
       (liftsForMap[liftName] ||= []).push(...working);
+      const canonical = resolveExercise(liftName);
+      const exerciseId = canonical?.id || `custom:${liftName}`;
+      const exerciseName = canonical?.name || liftName;
 
       for (const set of working) {
         const tonnage = setVolume(set);
@@ -150,10 +159,23 @@ export function buildMuscleModel(state, options = /** @type {any} */ ({})) {
           const credit = Number(rawCredit);
           if (!(credit > 0)) continue;
           totals[muscle] = (totals[muscle] || 0) + credit;
+          if (credit >= 1) directTotals[muscle] = (directTotals[muscle] || 0) + credit;
+          else assistingTotals[muscle] = (assistingTotals[muscle] || 0) + credit;
           volume[muscle] = (volume[muscle] || 0) + tonnage * credit;
           bucket[muscle] = (bucket[muscle] || 0) + credit;
           musclesToday.add(muscle);
           if (!lastTrained[muscle] || dateISO > lastTrained[muscle]) lastTrained[muscle] = dateISO;
+          let byExercise = exerciseContrib[muscle];
+          if (!byExercise) byExercise = exerciseContrib[muscle] = new Map();
+          let entry = byExercise.get(exerciseId);
+          if (!entry) {
+            entry = { id: exerciseId, name: exerciseName, directSets: 0, assistingSets: 0, sets: 0, dates: new Set() };
+            byExercise.set(exerciseId, entry);
+          }
+          if (credit >= 1) entry.directSets += credit;
+          else entry.assistingSets += credit;
+          entry.sets += credit;
+          entry.dates.add(dateISO);
         }
         // The denominator is the sum of ALL credits, so per-muscle shares add
         // up to 100 exactly. A compound set contributes 1 to the prime mover
@@ -172,6 +194,53 @@ export function buildMuscleModel(state, options = /** @type {any} */ ({})) {
 
   const previousShares = options.previous ? sharesFor(state, options.previous) : null;
   const previousSessions = options.previous ? sessionsFor(state, options.previous) : null;
+  const previousTotals = options.previous ? totalsFor(state, options.previous) : null;
+  const workoutsByMuscle = state?.weeks ? workoutContributions(state, range) : {};
+
+  // Historical weekly trend: the eight calendar weeks ending with the selected
+  // period's week, including zero weeks so gaps stay visible.
+  const anchorWeek = /** @type {string} */ (weekStartOf(range.endISO));
+  const weekStarts = anchorWeek
+    ? Array.from({ length: 8 }, (_, index) => /** @type {string} */ (addDaysISO(anchorWeek, -(7 - index) * 7)))
+    : [];
+  /** @type {Record<string, Record<string, { sets: number, directSets: number, assistingSets: number }>>} */
+  const weeklyAcc = {};
+  if (weekStarts.length) {
+    const firstWeek = weekStarts[0];
+    for (const [dateISO, dayLifts] of byDate) {
+      if (dateISO < firstWeek || dateISO > range.endISO) continue;
+      const weekISO = weekStartOf(dateISO);
+      if (!weekISO || !weekStarts.includes(weekISO)) continue;
+      for (const [liftName, sets] of Object.entries(dayLifts)) {
+        if (!Array.isArray(sets)) continue;
+        const credits = muscleCreditsForExercise(liftName);
+        if (!credits) continue;
+        const working = sets.filter(isValidWorkingSet);
+        if (!working.length) continue;
+        for (const set of working) {
+          for (const [muscle, rawCredit] of Object.entries(credits)) {
+            const credit = Number(rawCredit);
+            if (!(credit > 0)) continue;
+            const weeksForMuscle = weeklyAcc[muscle] || (weeklyAcc[muscle] = {});
+            const entry = weeksForMuscle[weekISO] || (weeksForMuscle[weekISO] = { sets: 0, directSets: 0, assistingSets: 0 });
+            entry.sets += credit;
+            if (credit >= 1) entry.directSets += credit;
+            else entry.assistingSets += credit;
+          }
+        }
+      }
+    }
+  }
+  const weeklyFor = (key) => weekStarts.map((weekISO) => {
+    const entry = weeklyAcc[key]?.[weekISO];
+    return {
+      weekISO,
+      label: formatDayMonthShort(weekISO),
+      sets: round1(entry?.sets || 0),
+      directSets: round1(entry?.directSets || 0),
+      assistingSets: round1(entry?.assistingSets || 0),
+    };
+  });
 
   // Rounding each share independently summed to 99.9 for three equal muscles.
   // Largest-remainder keeps the column honest: the parts add up to the whole.
@@ -187,15 +256,35 @@ export function buildMuscleModel(state, options = /** @type {any} */ ({})) {
       // invented rather than measured.
       const previousSharePct = previousShares ? (previousShares[key] ?? 0) : null;
       const deltaPct = previousSharePct == null ? null : round1(sharePct - previousSharePct);
+      const previousSets = previousTotals ? round1(previousTotals[key] ?? 0) : null;
+      const deltaSets = previousSets == null ? null : round1(sets - previousSets);
+      const deltaSetsPct = previousSets != null && previousSets > 0
+        ? round1(((sets - previousSets) / previousSets) * 100)
+        : null;
+      const exercises = [...(exerciseContrib[key]?.values() || [])]
+        .map((entry) => ({
+          id: entry.id,
+          name: entry.name,
+          directSets: round1(entry.directSets),
+          assistingSets: round1(entry.assistingSets),
+          sets: round1(entry.sets),
+          sessions: entry.dates.size,
+        }))
+        .sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name));
       return {
         key,
         label: MUSCLE_LABELS[key] || key,
         group: GROUP_OF[key] || 'core',
         sets: round1(sets),
+        directSets: round1(directTotals[key] || 0),
+        assistingSets: round1(assistingTotals[key] || 0),
         volumeKg: Math.round(volume[key] || 0),
         sharePct,
         previousSharePct,
         deltaPct,
+        previousSets,
+        deltaSets,
+        deltaSetsPct,
         status: deltaPct == null ? 'none' : deltaPct >= 10 ? 'up' : deltaPct <= -10 ? 'down' : 'steady',
         lastTrainedISO: lastTrained[key] || null,
         weeklyAverage: weeksInWindow > 0 ? round1(sets / weeksInWindow) : 0,
@@ -204,6 +293,9 @@ export function buildMuscleModel(state, options = /** @type {any} */ ({})) {
         sessions: sessions[key] || 0,
         previousSessions: previousSessions ? (previousSessions[key] ?? 0) : null,
         sessionsDelta: previousSessions ? (sessions[key] || 0) - (previousSessions[key] ?? 0) : null,
+        weekly: weeklyFor(key),
+        exercises: exercises.slice(0, 8),
+        workouts: (workoutsByMuscle[key] || []).slice(0, 8),
       };
     })
     .sort((a, b) => b.sets - a.sets || a.label.localeCompare(b.label));
@@ -292,6 +384,86 @@ function collectDatedLifts(state) {
     if (Object.keys(merged).length) byDate.set(date, merged);
   }
   return byDate;
+}
+
+/** Muscle → credited set totals for a comparison window (null when empty). */
+function totalsFor(state, window) {
+  const byDate = collectDatedLifts(state);
+  /** @type {Record<string, number>} */
+  const sets = {};
+  let total = 0;
+  for (const [dateISO, dayLifts] of byDate) {
+    if (!inRange(dateISO, window)) continue;
+    for (const [liftName, daySets] of Object.entries(dayLifts)) {
+      const credits = muscleCreditsForExercise(liftName);
+      if (!credits) continue;
+      for (const set of daySets.filter(isValidWorkingSet)) {
+        void set;
+        for (const [muscle, rawCredit] of Object.entries(credits)) {
+          const credit = Number(rawCredit);
+          if (!(credit > 0)) continue;
+          sets[muscle] = (sets[muscle] || 0) + credit;
+        }
+        total += Object.values(credits)
+          .reduce((sum, credit) => sum + (Number(credit) > 0 ? Number(credit) : 0), 0);
+      }
+    }
+  }
+  return total > 0 ? sets : null;
+}
+
+/**
+ * Exact workouts that contributed to each muscle in the selected window, with
+ * the durable activity id the History detail route already uses.
+ * @param {any} state @param {any} range
+ */
+function workoutContributions(state, range) {
+  const index = indexSlotsByDate(state);
+  /** @type {Record<string, Array<{ id: string, date: string, dateLabel: string, title: string, workingSets: number, sets: number }>>} */
+  const out = {};
+  const seen = new Set();
+  for (const [dateISO, slots] of index.allByDate) {
+    if (!inRange(dateISO, range)) continue;
+    for (const slot of slots) {
+      const activityId = slot.sessionId
+        ? `strength:${slot.sessionId}`
+        : `strength:${encodeURIComponent(slot.weekKey)}:${slot.day}`;
+      if (seen.has(activityId)) continue;
+      let workingSets = 0;
+      /** @type {Record<string, number>} */
+      const creditsByMuscle = {};
+      for (const [liftName, sets] of Object.entries(slot.lifts || {})) {
+        if (!Array.isArray(sets)) continue;
+        const credits = muscleCreditsForExercise(liftName);
+        if (!credits) continue;
+        const working = sets.filter(isValidWorkingSet);
+        if (!working.length) continue;
+        workingSets += working.length;
+        for (const [muscle, rawCredit] of Object.entries(credits)) {
+          const credit = Number(rawCredit);
+          if (!(credit > 0)) continue;
+          creditsByMuscle[muscle] = (creditsByMuscle[muscle] || 0) + credit * working.length;
+        }
+      }
+      if (!workingSets) continue;
+      seen.add(activityId);
+      const title = slot.sessionTitle || state?.weeks?.[slot.weekKey]?.sessionTitle || 'Strength Workout';
+      for (const [muscle, credits] of Object.entries(creditsByMuscle)) {
+        (out[muscle] ||= []).push({
+          id: activityId,
+          date: dateISO,
+          dateLabel: formatDayMonthShort(dateISO),
+          title,
+          workingSets,
+          sets: round1(credits),
+        });
+      }
+    }
+  }
+  for (const list of Object.values(out)) {
+    list.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+  }
+  return out;
 }
 
 /** Muscle → share percentage for a comparison window. */

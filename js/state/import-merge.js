@@ -32,7 +32,10 @@
 // =============================================================================
 import { mergeShareStudioPrefs } from '../share/studio-prefs.js';
 import { isValidRoutine, isValidRoutineFolder } from './import-validate.js';
-import { isHomePreviewDensity, normalizeHomePreviewPreference, setHomePreviewDensity } from '../ui/customize.js';
+import {
+  isHomePreviewDensity, isProgressStoryMetric, normalizeHomePreviewPreference, normalizeProgressRangeSelection,
+  normalizeUi, setHomePreviewDensity,
+} from '../ui/customize.js';
 import { isValidWorkingSet } from '../set-utils.js';
 import { hasPerformedIndependentSide } from '../workout/set-calculator.js';
 import { resolveExercise, sanitizeExerciseName } from '../exercises/catalog.js';
@@ -770,6 +773,31 @@ export function mergeStates(current, imported) {
     if (!isHomePreviewDensity(state.settings.ui?.home?.previewDensity) && isHomePreviewDensity(importedDensity)) {
       setHomePreviewDensity(state.settings, importedDensity);
       counts.settings.updated += 1;
+    }
+    // The Progress overview metric is another additive explicit choice: a valid
+    // imported value fills an unset local one but never overwrites a local pick.
+    const importedStoryMetric = imported.settings.ui?.progress?.storyMetric;
+    if (!isProgressStoryMetric(state.settings.ui?.progress?.storyMetric) && isProgressStoryMetric(importedStoryMetric)) {
+      const ui = normalizeUi(state.settings.ui);
+      ui.progress.storyMetric = importedStoryMetric;
+      state.settings.ui = ui;
+      counts.settings.updated += 1;
+    }
+    // The last selected Progress range (standard or custom dates) is additive:
+    // a valid imported choice fills an unset local one; an explicit local pick
+    // wins so merging a backup never rewrites what the athlete is looking at.
+    const rawLocalRange = state.settings.ui?.progress?.range;
+    const localRange = normalizeProgressRangeSelection(rawLocalRange);
+    const importedRange = normalizeProgressRangeSelection(imported.settings.ui?.progress?.range);
+    if (!localRange && importedRange) {
+      const ui = normalizeUi(state.settings.ui);
+      ui.progress.range = importedRange;
+      state.settings.ui = ui;
+      counts.settings.updated += 1;
+    } else if (localRange && JSON.stringify(rawLocalRange) !== JSON.stringify(localRange)) {
+      const ui = normalizeUi(state.settings.ui);
+      ui.progress.range = localRange;
+      state.settings.ui = ui;
     }
   }
   state.prGoals = mergePreferenceMap(current?.prGoals, imported?.prGoals, counts.preferences);

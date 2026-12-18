@@ -1,0 +1,575 @@
+[
+  {
+    "mode": {
+      "key": "390-light",
+      "theme": "light",
+      "width": 390,
+      "scale": 1
+    },
+    "geometry": {
+      "vw": 390,
+      "overflow": 0,
+      "rangeChips": 5,
+      "selectedRange": "30d",
+      "summaryCells": 4,
+      "heroHeight": 621,
+      "recordCount": 5,
+      "pinnedCards": 1,
+      "mapMounted": true,
+      "anatomyGroups": 19,
+      "recordHeight": 148,
+      "mapHeight": 1129,
+      "chartRows": 5,
+      "smallButtons": []
+    },
+    "sevenDay": {
+      "selected": "7d",
+      "rows": 7,
+      "labels": [
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun",
+        "Mon"
+      ],
+      "eyebrow": "Last 7 days · Momentum",
+      "overflow": 0
+    },
+    "customPanel": {
+      "open": true,
+      "left": 66,
+      "right": 374,
+      "vw": 390,
+      "overflow": 0
+    },
+    "compareBtnHeight": 44,
+    "compare": {
+      "overflow": 0,
+      "periods": 2,
+      "metricRows": 12,
+      "tableFits": true,
+      "focus": "a"
+    },
+    "records": {
+      "hero": 3,
+      "featured": 1,
+      "method": true,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "exercise": {
+      "rangeChips": 5,
+      "chartPoints": 4,
+      "pin": true,
+      "share": true,
+      "overflow": 0
+    },
+    "year": {
+      "annualWeeks": 53,
+      "quarterTabs": 4,
+      "visibleMonths": 3,
+      "totalMonths": 12,
+      "overflow": 0
+    },
+    "errors": [],
+    "photo": {
+      "options": 2,
+      "splitVisible": true,
+      "split": "72%",
+      "modes": 2,
+      "rangeHeight": 44,
+      "overflow": 0,
+      "errors": []
+    }
+  },
+  {
+    "mode": {
+      "key": "390-dark",
+      "theme": "dark",
+      "width": 390,
+      "scale": 1
+    },
+    "geometry": {
+      "vw": 390,
+      "overflow": 0,
+      "rangeChips": 5,
+      "selectedRange": "30d",
+      "summaryCells": 4,
+      "heroHeight": 621,
+      "recordCount": 5,
+      "pinnedCards": 1,
+      "mapMounted": true,
+      "anatomyGroups": 19,
+      "recordHeight": 148,
+      "mapHeight": 1129,
+      "chartRows": 5,
+      "smallButtons": []
+    },
+    "sevenDay": {
+      "selected": "7d",
+      "rows": 7,
+      "labels": [
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun",
+        "Mon"
+      ],
+      "eyebrow": "Last 7 days · Momentum",
+      "overflow": 0
+    },
+    "customPanel": {
+      "open": true,
+      "left": 66,
+      "right": 374,
+      "vw": 390,
+      "overflow": 0
+    },
+    "compareBtnHeight": 44,
+    "compare": {
+      "overflow": 0,
+      "periods": 2,
+      "metricRows": 12,
+      "tableFits": true,
+      "focus": "a"
+    },
+    "records": {
+      "hero": 3,
+      "featured": 1,
+      "method": true,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "exercise": {
+      "rangeChips": 5,
+      "chartPoints": 4,
+      "pin": true,
+      "share": true,
+      "overflow": 0
+    },
+    "year": {
+      "annualWeeks": 53,
+      "quarterTabs": 4,
+      "visibleMonths": 3,
+      "totalMonths": 12,
+      "overflow": 0
+    },
+    "errors": [],
+    "photo": {
+      "options": 2,
+      "splitVisible": true,
+      "split": "72%",
+      "modes": 2,
+      "rangeHeight": 44,
+      "overflow": 0,
+      "errors": []
+    }
+  },
+  {
+    "mode": {
+      "key": "320-light",
+      "theme": "light",
+      "width": 320,
+      "scale": 1
+    },
+    "geometry": {
+      "vw": 320,
+      "overflow": 0,
+      "rangeChips": 5,
+      "selectedRange": "30d",
+      "summaryCells": 4,
+      "heroHeight": 633,
+      "recordCount": 5,
+      "pinnedCards": 1,
+      "mapMounted": true,
+      "anatomyGroups": 19,
+      "recordHeight": 157,
+      "mapHeight": 1131,
+      "chartRows": 5,
+      "smallButtons": []
+    },
+    "sevenDay": {
+      "selected": "7d",
+      "rows": 7,
+      "labels": [
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun",
+        "Mon"
+      ],
+      "eyebrow": "Last 7 days · Momentum",
+      "overflow": 0
+    },
+    "customPanel": {
+      "open": true,
+      "left": 16,
+      "right": 304,
+      "vw": 320,
+      "overflow": 0
+    },
+    "compareBtnHeight": 44,
+    "compare": {
+      "overflow": 0,
+      "periods": 2,
+      "metricRows": 12,
+      "tableFits": true,
+      "focus": "a"
+    },
+    "records": {
+      "hero": 3,
+      "featured": 1,
+      "method": true,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "exercise": {
+      "rangeChips": 5,
+      "chartPoints": 4,
+      "pin": true,
+      "share": true,
+      "overflow": 0
+    },
+    "year": {
+      "annualWeeks": 53,
+      "quarterTabs": 4,
+      "visibleMonths": 3,
+      "totalMonths": 12,
+      "overflow": 0
+    },
+    "errors": []
+  },
+  {
+    "mode": {
+      "key": "412-light",
+      "theme": "light",
+      "width": 412,
+      "scale": 1
+    },
+    "geometry": {
+      "vw": 412,
+      "overflow": 0,
+      "rangeChips": 5,
+      "selectedRange": "30d",
+      "summaryCells": 4,
+      "heroHeight": 636,
+      "recordCount": 5,
+      "pinnedCards": 1,
+      "mapMounted": true,
+      "anatomyGroups": 19,
+      "recordHeight": 148,
+      "mapHeight": 1129,
+      "chartRows": 5,
+      "smallButtons": []
+    },
+    "sevenDay": {
+      "selected": "7d",
+      "rows": 7,
+      "labels": [
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun",
+        "Mon"
+      ],
+      "eyebrow": "Last 7 days · Momentum",
+      "overflow": 0
+    },
+    "customPanel": {
+      "open": true,
+      "left": 88,
+      "right": 396,
+      "vw": 412,
+      "overflow": 0
+    },
+    "compareBtnHeight": 44,
+    "compare": {
+      "overflow": 0,
+      "periods": 2,
+      "metricRows": 12,
+      "tableFits": true,
+      "focus": "a"
+    },
+    "records": {
+      "hero": 3,
+      "featured": 1,
+      "method": true,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "exercise": {
+      "rangeChips": 5,
+      "chartPoints": 4,
+      "pin": true,
+      "share": true,
+      "overflow": 0
+    },
+    "year": {
+      "annualWeeks": 53,
+      "quarterTabs": 4,
+      "visibleMonths": 3,
+      "totalMonths": 12,
+      "overflow": 0
+    },
+    "errors": []
+  },
+  {
+    "mode": {
+      "key": "412-dark",
+      "theme": "dark",
+      "width": 412,
+      "scale": 1
+    },
+    "geometry": {
+      "vw": 412,
+      "overflow": 0,
+      "rangeChips": 5,
+      "selectedRange": "30d",
+      "summaryCells": 4,
+      "heroHeight": 636,
+      "recordCount": 5,
+      "pinnedCards": 1,
+      "mapMounted": true,
+      "anatomyGroups": 19,
+      "recordHeight": 148,
+      "mapHeight": 1129,
+      "chartRows": 5,
+      "smallButtons": []
+    },
+    "sevenDay": {
+      "selected": "7d",
+      "rows": 7,
+      "labels": [
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun",
+        "Mon"
+      ],
+      "eyebrow": "Last 7 days · Momentum",
+      "overflow": 0
+    },
+    "customPanel": {
+      "open": true,
+      "left": 88,
+      "right": 396,
+      "vw": 412,
+      "overflow": 0
+    },
+    "compareBtnHeight": 44,
+    "compare": {
+      "overflow": 0,
+      "periods": 2,
+      "metricRows": 12,
+      "tableFits": true,
+      "focus": "a"
+    },
+    "records": {
+      "hero": 3,
+      "featured": 1,
+      "method": true,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "exercise": {
+      "rangeChips": 5,
+      "chartPoints": 4,
+      "pin": true,
+      "share": true,
+      "overflow": 0
+    },
+    "year": {
+      "annualWeeks": 53,
+      "quarterTabs": 4,
+      "visibleMonths": 3,
+      "totalMonths": 12,
+      "overflow": 0
+    },
+    "errors": []
+  },
+  {
+    "mode": {
+      "key": "390-light-200",
+      "theme": "light",
+      "width": 390,
+      "scale": 2
+    },
+    "geometry": {
+      "vw": 390,
+      "overflow": 0,
+      "rangeChips": 5,
+      "selectedRange": "30d",
+      "summaryCells": 4,
+      "heroHeight": 982,
+      "recordCount": 5,
+      "pinnedCards": 1,
+      "mapMounted": true,
+      "anatomyGroups": 19,
+      "recordHeight": 268,
+      "mapHeight": 1618,
+      "chartRows": 5,
+      "smallButtons": []
+    },
+    "sevenDay": {
+      "selected": "7d",
+      "rows": 7,
+      "labels": [
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun",
+        "Mon"
+      ],
+      "eyebrow": "Last 7 days · Momentum",
+      "overflow": 0
+    },
+    "customPanel": {
+      "open": true,
+      "left": 66,
+      "right": 374,
+      "vw": 390,
+      "overflow": 0
+    },
+    "compareBtnHeight": 44,
+    "compare": {
+      "overflow": 0,
+      "periods": 2,
+      "metricRows": 12,
+      "tableFits": true,
+      "focus": "a"
+    },
+    "records": {
+      "hero": 3,
+      "featured": 1,
+      "method": true,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "exercise": {
+      "rangeChips": 5,
+      "chartPoints": 4,
+      "pin": true,
+      "share": true,
+      "overflow": 0
+    },
+    "year": {
+      "annualWeeks": 53,
+      "quarterTabs": 4,
+      "visibleMonths": 3,
+      "totalMonths": 12,
+      "overflow": 0
+    },
+    "errors": []
+  },
+  {
+    "mode": {
+      "key": "320-dark-200",
+      "theme": "dark",
+      "width": 320,
+      "scale": 2
+    },
+    "geometry": {
+      "vw": 320,
+      "overflow": 0,
+      "rangeChips": 5,
+      "selectedRange": "30d",
+      "summaryCells": 4,
+      "heroHeight": 1215,
+      "recordCount": 5,
+      "pinnedCards": 1,
+      "mapMounted": true,
+      "anatomyGroups": 19,
+      "recordHeight": 277,
+      "mapHeight": 1627,
+      "chartRows": 5,
+      "smallButtons": []
+    },
+    "sevenDay": {
+      "selected": "7d",
+      "rows": 7,
+      "labels": [
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun",
+        "Mon"
+      ],
+      "eyebrow": "Last 7 days · Momentum",
+      "overflow": 0
+    },
+    "customPanel": {
+      "open": true,
+      "left": 16,
+      "right": 304,
+      "vw": 320,
+      "overflow": 0
+    },
+    "compareBtnHeight": 44,
+    "compare": {
+      "overflow": 0,
+      "periods": 2,
+      "metricRows": 12,
+      "tableFits": true,
+      "focus": "a"
+    },
+    "records": {
+      "hero": 3,
+      "featured": 1,
+      "method": true,
+      "rows": 8,
+      "feed": 18,
+      "overflow": 0,
+      "focus": "recordsSearch"
+    },
+    "exercise": {
+      "rangeChips": 5,
+      "chartPoints": 4,
+      "pin": true,
+      "share": true,
+      "overflow": 0
+    },
+    "year": {
+      "annualWeeks": 53,
+      "quarterTabs": 4,
+      "visibleMonths": 3,
+      "totalMonths": 12,
+      "overflow": 0
+    },
+    "errors": [],
+    "photo": {
+      "options": 2,
+      "splitVisible": true,
+      "split": "72%",
+      "modes": 2,
+      "rangeHeight": 44,
+      "overflow": 0,
+      "errors": []
+    }
+  }
+]

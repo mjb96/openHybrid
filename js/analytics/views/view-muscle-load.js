@@ -81,7 +81,7 @@ function weekGuideHTML(week) {
   </details>`;
 }
 
-/** @param {any} state @param {{rangeId?:string, todayISO?:string}} [options] */
+/** @param {any} state @param {{rangeId?:string, rangeSpec?:any, startISO?:string, endISO?:string, todayISO?:string}} [options] */
 export function renderMuscleLoad(state, options = {}) {
   const root = document.getElementById('muscleLoadDetail');
   if (!root) return;
@@ -89,7 +89,10 @@ export function renderMuscleLoad(state, options = {}) {
   let range = null;
   let period = null;
   try {
-    range = resolveRange(options.rangeId || '30d', today);
+    range = resolveRange(options.rangeSpec ?? options.rangeId ?? '30d', today, {
+      startISO: options.startISO,
+      endISO: options.endISO,
+    });
     if (range) period = buildMuscleModel(state, { range });
   } catch (error) {
     console.error('Muscle volume calculation failed:', error);

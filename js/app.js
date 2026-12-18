@@ -70,6 +70,8 @@ import {
 import { backdatedNoon } from './workout/backdated-session.js';
 import { renderBlockReview } from './analytics/views/view-block-review.js';
 import { openRecordsSheet } from './analytics/records-sheet.js';
+import { openProgressCompareSheet } from './analytics/compare-sheet.js';
+import { setupIdFromBucketKey } from './analytics/comparability.js';
 import { showMeasurementTrend } from './analytics/views/view-bodyweight.js';
 import { initBodyweightSheet, openBodyweightSheet, closeBodyweightSheet, stepBodyweight, useLastBodyweight, saveBodyweightSheet, deleteBodyweightEntry } from './bodyweight-sheet.js';
 import {
@@ -2041,19 +2043,35 @@ document.addEventListener('click', (e) => {
   }
   else if (action === 'open-all-lifts') openAllLiftsSheet();
   else if (action === 'open-records') openRecordsSheet(appState);
-  else if (action === 'open-analytics') openAnalyticsView(target.getAttribute('data-context'), target.getAttribute('data-scroll-target'), {
-    trigger: target,
-    entity: target.getAttribute('data-entity'),
-    entityName: target.getAttribute('data-entity-name'),
-    parentContext: target.getAttribute('data-parent-context'),
-    origin: target.getAttribute('data-origin') || undefined,
-    preserveWeek: target.getAttribute('data-preserve-week') === 'true' || !!target.getAttribute('data-parent-context'),
-    // A control inside a band is a drilldown from that band: Back returns here
-    // and scrolls to it (roadmap §16.6).
-    bandOrigin: target.getAttribute('data-band-origin')
-      || target.closest('#analytics-hub [data-band]')?.getAttribute('data-band')
-      || undefined,
-  });
+  else if (action === 'open-progress-compare') openProgressCompareSheet(appState);
+  else if (action === 'open-analytics') {
+    const recordSetupKey = target.getAttribute('data-record-setup-key');
+    const recordCohort = target.getAttribute('data-record-cohort');
+    const recordConvention = target.getAttribute('data-record-convention-label');
+    const recordDate = target.getAttribute('data-record-date');
+    const historicalRecord = recordSetupKey != null || recordCohort != null;
+    openAnalyticsView(target.getAttribute('data-context'), target.getAttribute('data-scroll-target'), {
+      trigger: target,
+      entity: target.getAttribute('data-entity'),
+      entityName: target.getAttribute('data-entity-name'),
+      parentContext: target.getAttribute('data-parent-context'),
+      origin: target.getAttribute('data-origin') || undefined,
+      preserveWeek: target.getAttribute('data-preserve-week') === 'true' || !!target.getAttribute('data-parent-context'),
+      // Historical record navigation keeps its exact setup bucket and
+      // calculation convention; ordinary exercise links omit these attrs and
+      // keep the active-context behaviour.
+      ...(recordSetupKey != null ? { setupId: setupIdFromBucketKey(recordSetupKey) } : {}),
+      ...(recordCohort != null ? { cohort: recordCohort } : {}),
+      ...(recordConvention ? { conventionLabel: recordConvention } : {}),
+      ...(recordDate ? { recordDate } : {}),
+      ...(historicalRecord ? { historicalRecord: true } : {}),
+      // A control inside a band is a drilldown from that band: Back returns here
+      // and scrolls to it (roadmap §16.6).
+      bandOrigin: target.getAttribute('data-band-origin')
+        || target.closest('#analytics-hub [data-band]')?.getAttribute('data-band')
+        || undefined,
+    });
+  }
   else if (action === 'open-wellness-checkin') {
     // Inside the Progress hub this is a drilldown from the Readiness band, so
     // Back returns to that band; from Home it stays a Home-origin screen.

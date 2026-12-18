@@ -57,12 +57,13 @@ export function allLiftsListHTML(rows, unit) {
       row.bestE1rm > 0 ? `${Math.round(fromCanonicalWeight(row.bestE1rm, unit) ?? 0)} ${unit} best` : '',
       row.lastPerformedISO ? `last ${formatDayMonthShort(row.lastPerformedISO)}` : '',
     ].filter(Boolean).join(' · ');
+    const liftLabel = row.setupLabel ? `${row.lift} · ${row.setupLabel}` : row.lift;
     return `<li class="all-lifts__row">
       <button type="button" class="all-lifts__hit" data-action="open-analytics" data-context="exercise"
         data-entity="${escapeHtml(row.liftId)}" data-entity-name="${escapeHtml(row.lift)}" data-lift-row
-        aria-label="${escapeHtml(`${row.lift}: ${meta}. ${row.flat ? 'Flat trend. ' : ''}Open exercise detail.`)}">
+        aria-label="${escapeHtml(`${liftLabel}: ${meta}. ${row.flat ? 'Flat trend. ' : ''}Open exercise detail.`)}">
         <span class="all-lifts__head">
-          <span class="all-lifts__name">${escapeHtml(row.lift)}${badges}</span>
+          <span class="all-lifts__name">${escapeHtml(liftLabel)}${badges}</span>
           <span class="all-lifts__delta">${escapeHtml(delta)}</span>
         </span>
         <span class="all-lifts__meta">${escapeHtml(meta)}</span>

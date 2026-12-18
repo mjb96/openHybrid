@@ -25,6 +25,7 @@ import { isValidWorkingSet, setVolume } from '../set-utils.js';
 import { addDaysISO, calendarWeekStart, localDayKey } from '../dates.js';
 import { runDaySummary, runSessionsForDay } from '../state/run-sessions.js';
 import { parseStrengthDurationSeconds } from '../strength/duration.js';
+import { slotActivationId } from '../state/activation-identity.js';
 
 // Compatibility re-export: calendar consumers historically imported these from
 // weekly-aggregate. The implementation now lives in the one canonical date API.
@@ -215,13 +216,18 @@ export function indexSlotsByDate(state, opts = {}) {
 
       const dateSlots = allByDate.get(slot.dateISO) || [];
       // Distinct stored sessions can share a calendar date. Keep explicit
-      // program and activation boundaries, while still deduplicating legacy
-      // copies of the same slot whose activation was never stored.
-      const sameIdentityIndex = dateSlots.findIndex((candidate) => slot.sessionId
-        ? candidate.sessionId === slot.sessionId
-        : !candidate.sessionId && candidate.day === slot.day
+      // program and effective activation boundaries (a legacy unstamped week
+      // belongs to the active activation and must not be swallowed by another
+      // activation's stamped session on the same date), while still
+      // deduplicating legacy copies of the same slot.
+      const slotActivation = slotActivationId(state, slot);
+      const sameIdentityIndex = dateSlots.findIndex((candidate) => {
+        if (slot.sessionId) return candidate.sessionId === slot.sessionId;
+        if (candidate.sessionId) return false;
+        return candidate.day === slot.day
           && candidate.programId === slot.programId
-          && (!candidate.activationId || !slot.activationId || candidate.activationId === slot.activationId));
+          && slotActivationId(state, candidate) === slotActivation;
+      });
       if (sameIdentityIndex < 0) {
         dateSlots.push(slot);
       } else {

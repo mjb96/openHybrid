@@ -450,6 +450,14 @@ try {
         headerHistory: !!section.querySelector('.hub-head [data-action="open-activities"]'),
         summaryCells: section.querySelectorAll('.pg-summary .pg-summary__cell').length,
         summaryVolume: section.querySelector('.pg-summary [data-context="strength-volume"]')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        overviewHero: !!section.querySelector('.pg2-hero'),
+        overviewSummaryInside: !!section.querySelector('.pg2-hero .pg-summary'),
+        overviewSummaryCount: section.querySelectorAll('.pg2-hero .pg-summary').length + section.querySelectorAll(':scope > .pg-summary').length,
+        storyCharts: section.querySelectorAll('.pg2-chart__svg').length,
+        storyMetrics: [...section.querySelectorAll('[data-pg-story-metric]')].map((node) => `${node.getAttribute('data-pg-story-metric')}:${node.getAttribute('aria-pressed')}`).join(','),
+        recordCards: section.querySelectorAll('.pg2-record').length,
+        mapMounted: !!section.querySelector('.pg2-map .session-map'),
+        mapMuscles: section.querySelectorAll('.pg2-map .pg2-muscle').length,
         previousRunBars: section.querySelectorAll('[data-band="endurance"] .pg-stack__col--prev').length,
         muscleGhostNote: !!section.querySelector('[data-band="muscles"] .pg-stack__ghost-note'),
         detailHeads: [...section.querySelectorAll('.pg-band__head--detail')].map((node) => node.getAttribute('data-context')),
@@ -494,7 +502,7 @@ try {
     if (!seen.bands.includes('muscles')) failures.push(`${width}px: no Muscles band despite logged working sets`);
     if (seen.bands.length > 9) failures.push(`${width}px: more bands than the catalogue allows`);
     if (seen.values.some((value) => !value)) failures.push(`${width}px: a band rendered without a headline value`);
-    if (seen.rangeChips !== 4) failures.push(`${width}px: expected four range chips (got ${seen.rangeChips})`);
+    if (seen.rangeChips !== 5) failures.push(`${width}px: expected five range chips 7D/30D/3M/1Y/All (got ${seen.rangeChips})`);
     if (seen.selectedRange !== '30d') failures.push(`${width}px: expected 30d selected (got ${seen.selectedRange})`);
     // One home per destination: the generic footer must not exist in any form.
     if (seen.footerLinks) failures.push(`${width}px: a footer/"More detail" destination survived (${seen.footerLinks})`);
@@ -507,6 +515,14 @@ try {
     // is the one number that opens the screen owning tonnage.
     if (seen.summaryCells !== 4) failures.push(`${width}px: the period summary has ${seen.summaryCells} cells, not 4`);
     if (!seen.summaryVolume || !/Volume/.test(seen.summaryVolume)) failures.push(`${width}px: the summary Volume cell is missing (${seen.summaryVolume})`);
+    // Progress 2.0 overview: one momentum hero owns the summary strip, the
+    // interactive metric chips, the record book and the anatomical training map.
+    if (!seen.overviewHero) failures.push(`${width}px: missing the Progress 2.0 momentum hero`);
+    if (!seen.overviewSummaryInside || seen.overviewSummaryCount !== 1) failures.push(`${width}px: the period summary is not uniquely inside the hero (${seen.overviewSummaryCount})`);
+    if (seen.storyCharts !== 1) failures.push(`${width}px: expected one momentum chart (${seen.storyCharts})`);
+    if (seen.storyMetrics !== 'volume:true,sets:false,sessions:false') failures.push(`${width}px: overview metric chips wrong (${seen.storyMetrics})`);
+    if (seen.recordCards < 1) failures.push(`${width}px: the record book rendered no record cards`);
+    if (!seen.mapMounted || seen.mapMuscles < 1) failures.push(`${width}px: the training map is missing its body diagram or muscle rows`);
     // The equal-length previous period is a shape, not only a sentence.
     if (!seen.previousRunBars) failures.push(`${width}px: the Endurance band has no previous-period ghost`);
     if (!seen.muscleGhostNote) failures.push(`${width}px: the Muscles band has no previous-period reference line`);
@@ -677,6 +693,27 @@ try {
       console.log(`  ${width}px Set effort coverage="${effort.hero}" share="${effort.share}" rows=${effort.rows.length} trend=${effort.trend}`);
     }
 
+    // The momentum metric chips are interactive, persist the preference and
+    // keep keyboard focus on the control after the hub re-renders.
+    await page.click('#analytics-hub [data-pg-story-metric="sets"]');
+    await page.waitForTimeout(250);
+    const setsView = await page.evaluate(() => ({
+      pressed: document.querySelector('#analytics-hub [data-pg-story-metric="sets"]')?.getAttribute('aria-pressed') || '',
+      caption: document.querySelector('#analytics-hub .pg2-hero__figure span')?.textContent?.trim() || '',
+      chartMeta: document.querySelector('#analytics-hub .pg2-chart__meta')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      focus: document.activeElement?.getAttribute('data-pg-story-metric') || '',
+      stored: JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.settings?.ui?.progress?.storyMetric || '',
+      announced: document.getElementById('analyticsAnnouncer')?.textContent || '',
+    }));
+    if (setsView.pressed !== 'true' || setsView.caption !== 'working sets' || !/Working sets/.test(setsView.chartMeta)) {
+      failures.push(`${width}px: overview Sets metric did not switch (${JSON.stringify(setsView)})`);
+    }
+    if (setsView.focus !== 'sets') failures.push(`${width}px: focus left the overview metric chip (${setsView.focus || 'none'})`);
+    if (setsView.stored !== 'sets') failures.push(`${width}px: overview metric preference did not persist (${setsView.stored})`);
+    if (!/working sets/i.test(setsView.announced)) failures.push(`${width}px: overview metric change was not announced (${setsView.announced})`);
+    await page.click('#analytics-hub [data-pg-story-metric="volume"]');
+    await page.waitForTimeout(200);
+
     // Changing the range must change what the bands report.
     const beforeRange = await page.$eval('#analytics-hub [data-band="endurance"]', (el) => el.textContent.trim())
       .catch(() => '');
@@ -704,6 +741,199 @@ try {
     if (!/1 year/i.test(rangeFocus.announced)) failures.push(`${width}px: the range change was not announced (${rangeFocus.announced})`);
     await page.click('[data-pg-range="30d"]', { timeout: 2000 });
     await page.waitForTimeout(250);
+
+    // 7D: rolling daily buckets, weekday labels, persistence, and comparison
+    // boundaries ending on today.
+    await page.click('[data-pg-range="7d"]', { timeout: 2000 });
+    await page.waitForTimeout(320);
+    const sevenDay = await page.evaluate(() => ({
+      selected: document.querySelector('#analytics-hub [data-pg-range][aria-pressed="true"]')?.getAttribute('data-pg-range') || '',
+      stored: JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.settings?.ui?.progress?.range?.id || '',
+      rows: document.querySelectorAll('#analytics-hub .pg2-chart .chart-data tbody tr').length,
+      xLabels: [...document.querySelectorAll('#analytics-hub .pg2-chart .ichart__x')].map((node) => node.textContent.trim()),
+      eyebrow: document.querySelector('#analytics-hub .pg2-overview .pg2-eyebrow')?.textContent?.trim() || '',
+      focus: document.activeElement?.getAttribute('data-pg-range') || '',
+      announced: document.getElementById('analyticsAnnouncer')?.textContent || '',
+    }));
+    if (sevenDay.selected !== '7d' || sevenDay.stored !== '7d') failures.push(`${width}px: 7D range did not select/persist (${JSON.stringify(sevenDay)})`);
+    if (sevenDay.rows !== 7) failures.push(`${width}px: 7D chart should have seven daily buckets (${sevenDay.rows})`);
+    if (sevenDay.xLabels.length !== 7 || sevenDay.xLabels.some((label) => !/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/.test(label))) {
+      failures.push(`${width}px: 7D chart x-axis is not weekday labels (${sevenDay.xLabels.join(',')})`);
+    }
+    if (!/Last 7 days/.test(sevenDay.eyebrow)) failures.push(`${width}px: 7D eyebrow is "${sevenDay.eyebrow}"`);
+    if (sevenDay.focus !== '7d') failures.push(`${width}px: focus left the 7D chip (${sevenDay.focus || 'none'})`);
+    if (!/7 days/i.test(sevenDay.announced)) failures.push(`${width}px: 7D change was not announced (${sevenDay.announced})`);
+
+    // Custom dates: invalid order is rejected inline and does not persist; a
+    // valid inclusive local range applies and renders daily buckets for short spans.
+    await page.click('#analytics-hub [data-pg-custom-toggle]');
+    await page.waitForTimeout(150);
+    const customOpen = await page.$eval('#analytics-hub .pg-custom', (el) => el.open);
+    if (!customOpen) failures.push(`${width}px: the custom date control did not open`);
+    await page.fill('#pgCustomStart', today);
+    await page.fill('#pgCustomEnd', addDays(MON, -2));
+    await page.click('#analytics-hub [data-pg-custom-apply]');
+    await page.waitForTimeout(180);
+    const invalidCustom = await page.evaluate(() => ({
+      hidden: document.querySelector('#analytics-hub .pg-custom__error')?.hidden ?? true,
+      text: document.querySelector('#analytics-hub .pg-custom__error')?.textContent?.trim() || '',
+      stored: JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.settings?.ui?.progress?.range?.id || '',
+      open: document.querySelector('#analytics-hub .pg-custom')?.open ?? false,
+    }));
+    if (invalidCustom.hidden || !/Start date/.test(invalidCustom.text)) failures.push(`${width}px: reversed custom dates were not rejected inline (${JSON.stringify(invalidCustom)})`);
+    if (invalidCustom.stored !== '7d') failures.push(`${width}px: an invalid custom range overwrote the stored range (${invalidCustom.stored})`);
+    const customStart = addDays(MON, -4);
+    const customEnd = addDays(MON, 1);
+    await page.fill('#pgCustomStart', customStart);
+    await page.fill('#pgCustomEnd', customEnd);
+    await page.click('#analytics-hub [data-pg-custom-apply]');
+    await page.waitForTimeout(320);
+    const customView = await page.evaluate(() => ({
+      pressedPresets: [...document.querySelectorAll('#analytics-hub [data-pg-range][aria-pressed="true"]')].length,
+      stored: JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.settings?.ui?.progress?.range || null,
+      rows: document.querySelectorAll('#analytics-hub .pg2-chart .chart-data tbody tr').length,
+      active: !!document.querySelector('#analytics-hub .pg-custom.is-active'),
+      eyebrow: document.querySelector('#analytics-hub .pg2-overview .pg2-eyebrow')?.textContent?.trim() || '',
+      focus: document.activeElement?.hasAttribute('data-pg-custom-toggle') || false,
+    }));
+    if (customView.pressedPresets !== 0) failures.push(`${width}px: a preset chip stayed selected in custom mode`);
+    if (customView.stored?.id !== 'custom' || customView.stored?.startISO !== customStart || customView.stored?.endISO !== customEnd) {
+      failures.push(`${width}px: custom range did not persist (${JSON.stringify(customView.stored)})`);
+    }
+    if (customView.rows !== 6) failures.push(`${width}px: six-day custom range should render six daily buckets (${customView.rows})`);
+    if (!customView.active || !/Custom range/.test(customView.eyebrow)) failures.push(`${width}px: custom range is not flagged on the overview (${customView.eyebrow})`);
+    if (!customView.focus) failures.push(`${width}px: focus did not return to the calendar control`);
+    await page.click('[data-pg-range="30d"]', { timeout: 2000 });
+    await page.waitForTimeout(280);
+
+    // Interactive chart: keyboard and mouse scrubbing select points, tooltip
+    // updates, and the full-screen chart opens and closes with Escape.
+    const chartPlot = page.locator('#analytics-hub .pg2-chart .ichart__plot');
+    await chartPlot.focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(120);
+    const keyScrub = await page.evaluate(() => {
+      const plot = document.querySelector('#analytics-hub .ichart__plot');
+      const tip = document.querySelector('#analytics-hub .ichart__tip');
+      const plotBox = plot?.getBoundingClientRect();
+      const tipBox = tip?.getBoundingClientRect();
+      return {
+        index: plot?.getAttribute('data-selected-index') || '',
+        tip: tip?.textContent?.replace(/\s+/g, ' ').trim() || '',
+        tipInsidePlot: !!plot?.querySelector('.ichart__tip'),
+        tipPosition: tip ? getComputedStyle(tip).position : '',
+        tipBelowPlot: !!plotBox && !!tipBox && tipBox.top >= plotBox.bottom - 1,
+        hintPointer: document.querySelector('#analytics-hub .ichart__hint-pointer')?.textContent?.trim() || '',
+        hintKeys: document.querySelector('#analytics-hub .ichart__hint-keys')?.textContent?.trim() || '',
+      };
+    });
+    if (keyScrub.index !== '3' || !keyScrub.tip) failures.push(`${width}px: chart keyboard selection failed (${JSON.stringify(keyScrub)})`);
+    if (keyScrub.tipInsidePlot || keyScrub.tipPosition === 'absolute' || keyScrub.tipPosition === 'fixed') {
+      failures.push(`${width}px: chart inspection readout overlays the plot (${JSON.stringify(keyScrub)})`);
+    }
+    if (!keyScrub.tipBelowPlot) failures.push(`${width}px: chart inspection readout is not below the plot (${JSON.stringify(keyScrub)})`);
+    if (!keyScrub.hintPointer || !keyScrub.hintKeys) failures.push(`${width}px: chart pointer/keyboard hints are not separated (${JSON.stringify(keyScrub)})`);
+    const plotBox = await chartPlot.boundingBox();
+    if (plotBox) {
+      // Drag across the top-left of the plot, clear of the full-screen expand
+      // button in the top-right corner; no floating tooltip obstructs it.
+      const dragY = plotBox.y + Math.min(24, plotBox.height * 0.12);
+      await page.mouse.move(plotBox.x + plotBox.width * 0.45, dragY);
+      await page.mouse.down();
+      await page.mouse.move(plotBox.x + plotBox.width * 0.05, dragY, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForTimeout(120);
+      const dragIndex = await page.$eval('#analytics-hub .ichart__plot', (el) => el.getAttribute('data-selected-index'));
+      if (dragIndex !== '0') failures.push(`${width}px: chart drag did not select the first point (${dragIndex})`);
+    } else {
+      failures.push(`${width}px: chart plot has no geometry to drag`);
+    }
+    await page.click('#analytics-hub .pg2-chart [data-ichart-expand]');
+    await page.waitForTimeout(180);
+    const expanded = await page.evaluate(() => ({
+      open: !!document.querySelector('.ichart.is-expanded'),
+      backdrop: !!document.querySelector('.ichart-backdrop'),
+      role: document.querySelector('.ichart.is-expanded')?.getAttribute('role') || '',
+      focus: document.activeElement?.hasAttribute('data-ichart-close') || false,
+    }));
+    if (!expanded.open || !expanded.backdrop || expanded.role !== 'dialog' || !expanded.focus) {
+      failures.push(`${width}px: chart expand did not create a focused full-screen chart (${JSON.stringify(expanded)})`);
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(160);
+    const collapsed = await page.evaluate(() => ({
+      open: !!document.querySelector('.ichart.is-expanded'),
+      backdrop: !!document.querySelector('.ichart-backdrop'),
+      focus: document.activeElement?.hasAttribute('data-ichart-expand') || false,
+    }));
+    if (collapsed.open || collapsed.backdrop || !collapsed.focus) failures.push(`${width}px: Escape did not close the expanded chart/restore focus (${JSON.stringify(collapsed)})`);
+
+    // Record book hierarchy and the interactive anatomical training map.
+    const visual = await page.evaluate(() => ({
+      featured: document.querySelectorAll('#analytics-hub .pg2-record--featured').length,
+      supporting: document.querySelectorAll('#analytics-hub .pg2-record--row').length,
+      gain: document.querySelector('#analytics-hub .pg2-record--featured .pg2-record__gain')?.textContent?.trim() || '',
+      kinds: [...document.querySelectorAll('#analytics-hub .pg2-record__kind')].map((node) => node.textContent.trim()),
+      mapGroups: document.querySelectorAll('#analytics-hub .pg2-map [data-pg-anatomy-muscle]').length,
+      mapOptions: document.querySelectorAll('#analytics-hub [data-pg-map-muscle] option').length,
+      mapFilters: document.querySelectorAll('#analytics-hub [data-pg-muscle-filter]').length,
+      mapHeight: Math.round(document.querySelector('#analytics-hub .pg2-map .anatomy-svg')?.getBoundingClientRect().height || 0),
+      detail: document.querySelector('#analytics-hub .pg2-map__muscle')?.textContent?.trim() || '',
+      contributors: document.querySelectorAll('#analytics-hub .pg2-contrib[data-action="open-analytics"][data-context="exercise"]').length,
+      workouts: document.querySelectorAll('#analytics-hub .pg2-contrib[data-action="open-activity-detail"]').length,
+      trend: document.querySelectorAll('#analytics-hub .pg2-trend__col').length,
+    }));
+    if (visual.featured !== 1) failures.push(`${width}px: record book has ${visual.featured} featured cards`);
+    if (visual.supporting < 1) failures.push(`${width}px: record book has no supporting records`);
+    if (!/^\+\d/.test(visual.gain)) failures.push(`${width}px: featured record has no improvement indicator (${visual.gain})`);
+    if (new Set(visual.kinds).size !== visual.kinds.length) failures.push(`${width}px: record book repeats the same kind heading (${visual.kinds.join(' | ')})`);
+    if (visual.mapGroups < 19 || visual.mapOptions !== 19 || visual.mapFilters !== 3) {
+      failures.push(`${width}px: training map controls incomplete (${JSON.stringify(visual)})`);
+    }
+    if (visual.mapHeight < 180) failures.push(`${width}px: anatomical map is too small (${visual.mapHeight}px)`);
+    if (!visual.detail || visual.contributors < 1 || visual.workouts < 1 || visual.trend !== 8) {
+      failures.push(`${width}px: training map detail incomplete (${JSON.stringify(visual)})`);
+    }
+    // Tap the painted glute region itself — the group's bounding-box centre is
+    // the spine gap between the mirrored halves and belongs to the base figure.
+    await page.locator('#analytics-hub .pg2-map [data-pg-anatomy-muscle="glutes"] .an-region').first().click();
+    await page.waitForTimeout(320);
+    const mapTap = await page.evaluate(() => ({
+      detail: document.querySelector('#analytics-hub .pg2-map__muscle')?.textContent?.trim() || '',
+      select: document.querySelector('#analytics-hub [data-pg-map-muscle]')?.value || '',
+      focus: document.activeElement?.hasAttribute('data-pg-map-muscle') || false,
+      selected: [...document.querySelectorAll('#analytics-hub .pg2-map [data-pg-anatomy-muscle="glutes"]')].every((node) => node.classList.contains('is-selected')),
+      announced: document.getElementById('analyticsAnnouncer')?.textContent || '',
+    }));
+    if (mapTap.detail !== 'Glutes' || mapTap.select !== 'glutes' || !mapTap.focus || !/Inspecting Glutes/i.test(mapTap.announced)) {
+      failures.push(`${width}px: tapping a muscle region did not select it (${JSON.stringify(mapTap)})`);
+    }
+    if (!mapTap.selected) failures.push(`${width}px: selected muscle region was not marked selected`);
+    await page.click('#analytics-hub [data-pg-muscle-filter="direct"]');
+    await page.waitForTimeout(280);
+    const filtered = await page.evaluate(() => ({
+      selected: document.querySelector('#analytics-hub [data-pg-muscle-filter="direct"]')?.getAttribute('aria-pressed') || '',
+      focus: document.activeElement?.getAttribute('data-pg-muscle-filter') || '',
+      detail: document.querySelector('#analytics-hub .pg2-map__muscle')?.textContent?.trim() || '',
+      announced: document.getElementById('analyticsAnnouncer')?.textContent || '',
+      value: document.querySelector('#analytics-hub .pg2-map__total')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+    }));
+    if (filtered.selected !== 'true' || filtered.focus !== 'direct' || !/direct/i.test(filtered.announced)) {
+      failures.push(`${width}px: direct muscle filter did not apply (${JSON.stringify(filtered)})`);
+    }
+    if (filtered.detail !== 'Glutes') failures.push(`${width}px: filtering changed the selected muscle (${filtered.detail})`);
+    await page.selectOption('#analytics-hub [data-pg-map-muscle]', 'quads');
+    await page.waitForTimeout(280);
+    const mapSelect = await page.evaluate(() => ({
+      detail: document.querySelector('#analytics-hub .pg2-map__muscle')?.textContent?.trim() || '',
+      selected: document.querySelector('#analytics-hub [data-pg-map-muscle]')?.value || '',
+      focus: document.activeElement?.hasAttribute('data-pg-map-muscle') || false,
+    }));
+    if (mapSelect.detail !== 'Quads' || mapSelect.selected !== 'quads' || !mapSelect.focus) {
+      failures.push(`${width}px: accessible muscle select did not update/retain focus (${JSON.stringify(mapSelect)})`);
+    }
+    await page.click('#analytics-hub [data-pg-muscle-filter="all"]');
+    await page.waitForTimeout(220);
 
     // The modality filter must change the surface: Strength collapses Endurance
     // to one 44px row that still states its headline, and the row expands back.
@@ -886,6 +1116,12 @@ try {
         points: el.querySelectorAll('[data-exercise-point]').length,
         rows: el.querySelectorAll('.an-evidence-row').length,
         chartTitle: el.querySelector('.an-ex-chart-panel h3')?.textContent?.trim() || '',
+        chartGradient: el.querySelector('.an-ex-chart__area')?.getAttribute('style') || '',
+        chartJump: !!el.querySelector('.an-ex-chart__jump'),
+        readoutAction: !!el.querySelector('.ichart__tip .ichart__action[data-action="open-activity-detail"]'),
+        summaryClipped: [...el.querySelectorAll('.an-ex-summary strong')].filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.textContent),
+        directRecords: [...el.querySelectorAll('.an-volume-panel__head h3')].some((node) => /Direct set records/.test(node.textContent || '')),
+        rawIsoDates: [...el.querySelectorAll('.an-evidence-row__date')].filter((node) => /\d{4}-\d{2}-\d{2}/.test(node.textContent || '')).length,
         // Name the offender: a bare "horizontal overflow" costs a whole run to
         // diagnose, and the culprit is usually one wide element.
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
@@ -908,7 +1144,13 @@ try {
       if (detail.points < 1) failures.push(`${width}px: exercise detail has no trend points`);
       if (detail.rows < 1) failures.push(`${width}px: exercise detail has no session evidence`);
       if (!detail.chartTitle) failures.push(`${width}px: exercise chart has no title`);
-      if (detail.overflow) failures.push(`${width}px: exercise detail overflows horizontally`);
+      if (!/url\(#anExGradient\)/.test(detail.chartGradient)) failures.push(`${width}px: exercise chart has no gradient area (${detail.chartGradient})`);
+      if (detail.chartJump) failures.push(`${width}px: exercise chart still has the redundant latest-session jump link`);
+      if (!detail.readoutAction) failures.push(`${width}px: exercise chart readout has no direct session action`);
+      if (detail.summaryClipped.length) failures.push(`${width}px: exercise summary clips values (${detail.summaryClipped.join(', ')})`);
+      if (!detail.directRecords) failures.push(`${width}px: exercise detail does not distinguish direct set records`);
+      if (detail.rawIsoDates) failures.push(`${width}px: exercise evidence shows ${detail.rawIsoDates} raw ISO date(s)`);
+      if (detail.overflow) failures.push(`${width}px: exercise detail overflows horizontally by ${detail.overflowBy}px (${detail.overflowers.join(', ')})`);
       await page.click('#analytics-strength-entity [data-exercise-range="all"]');
       await page.waitForTimeout(250);
       const allPressed = await page.$eval('#analytics-strength-entity [data-exercise-range="all"]', (el) => el.getAttribute('aria-pressed'));
@@ -1027,6 +1269,194 @@ try {
     }
 
     if (errors.length) failures.push(`${width}px: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // The last selected range is remembered across a real reload (7D here; the
+  // default remains 30D when no explicit preference exists).
+  {
+    const persisted = fixture('dark');
+    persisted.settings.ui = { progress: { range: '7d' } };
+    const context = await mainContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'dark' });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(persisted)]);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await openHub(page);
+    await page.waitForSelector('#analytics-hub.active .pg2-overview');
+    const remembered = await page.evaluate(() => ({
+      selected: document.querySelector('#analytics-hub [data-pg-range][aria-pressed="true"]')?.getAttribute('data-pg-range') || '',
+      rows: document.querySelectorAll('#analytics-hub .pg2-chart .chart-data tbody tr').length,
+      eyebrow: document.querySelector('#analytics-hub .pg2-overview .pg2-eyebrow')?.textContent?.trim() || '',
+    }));
+    if (remembered.selected !== '7d' || remembered.rows !== 7 || !/Last 7 days/.test(remembered.eyebrow)) {
+      failures.push(`persisted range: 7D did not restore after reload (${JSON.stringify(remembered)})`);
+    }
+    if (errors.length) failures.push(`persisted range: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // Pinning an exercise from analytics shows its trend on Progress, and the
+  // pinned card opens the same drilldown where it can be unpinned.
+  {
+    const context = await mainContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(fixture('light'))]);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await openHub(page);
+    await page.waitForSelector('#analytics-hub.active .pg2-record--featured');
+    const liftName = await page.getAttribute('#analytics-hub .pg2-record--featured', 'data-entity-name');
+    await page.click('#analytics-hub .pg2-record--featured');
+    await page.waitForSelector('#analytics-strength-entity.active', { timeout: 5000 });
+    await page.waitForSelector('#analytics-strength-entity [data-action="progress-pin-exercise"]');
+    const pinBefore = await page.evaluate(() => ({
+      pressed: document.querySelector('#analytics-strength-entity [data-action="progress-pin-exercise"]')?.getAttribute('aria-pressed') || '',
+      label: document.querySelector('#analytics-strength-entity [data-action="progress-pin-exercise"]')?.textContent?.trim() || '',
+      share: !!document.querySelector('#analytics-strength-entity [data-action="share-exercise-progress"]'),
+    }));
+    if (pinBefore.pressed !== 'false') failures.push(`pin flow: un-favourited lift starts pressed (${pinBefore.pressed})`);
+    if (!pinBefore.share) failures.push('pin flow: exercise analytics has no Share chart control');
+    await page.click('#analytics-strength-entity [data-action="progress-pin-exercise"]');
+    await page.waitForTimeout(380);
+    const pinned = await page.evaluate(() => ({
+      pressed: document.querySelector('#analytics-strength-entity [data-action="progress-pin-exercise"]')?.getAttribute('aria-pressed') || '',
+      label: document.querySelector('#analytics-strength-entity [data-action="progress-pin-exercise"]')?.textContent?.trim() || '',
+      focus: document.activeElement?.getAttribute('data-action') || '',
+      stored: Object.keys(JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.settings?.favouriteExercises || {}).length,
+      announced: document.getElementById('analyticsAnnouncer')?.textContent || '',
+    }));
+    if (pinned.pressed !== 'true' || !/Pinned/.test(pinned.label) || pinned.stored !== 1) {
+      failures.push(`pin flow: pin did not persist (${JSON.stringify(pinned)})`);
+    }
+    if (pinned.focus !== 'progress-pin-exercise') failures.push(`pin flow: focus left the pin control (${pinned.focus || 'none'})`);
+    if (!/Pinned .*Progress/i.test(pinned.announced)) failures.push(`pin flow: pin change was not announced (${pinned.announced})`);
+    await page.click('#view-analytics .subview-back-btn');
+    await page.waitForSelector('#analytics-hub.active', { timeout: 5000 });
+    await page.waitForTimeout(350);
+    const hubPinned = await page.evaluate(() => ({
+      cards: [...document.querySelectorAll('#analytics-hub .pg2-pin__name')].map((node) => node.textContent.trim()),
+      meta: document.querySelector('#analytics-hub .pg2-pin__meta')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      value: document.querySelector('#analytics-hub .pg2-pin__value')?.textContent?.trim() || '',
+    }));
+    if (!hubPinned.cards.includes(liftName)) failures.push(`pin flow: Progress did not show pinned ${liftName} (${hubPinned.cards.join(',')})`);
+    if (hubPinned.value && hubPinned.meta.startsWith(hubPinned.value)) failures.push(`pin flow: pinned card repeats the main value (${hubPinned.meta})`);
+    await page.click('#analytics-hub .pg2-pin');
+    await page.waitForSelector('#analytics-strength-entity.active', { timeout: 5000 });
+    await page.click('#analytics-strength-entity [data-action="progress-pin-exercise"]');
+    await page.waitForTimeout(380);
+    const unpinned = await page.evaluate(() => ({
+      pressed: document.querySelector('#analytics-strength-entity [data-action="progress-pin-exercise"]')?.getAttribute('aria-pressed') || '',
+      stored: Object.keys(JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}')?.settings?.favouriteExercises || {}).length,
+    }));
+    if (unpinned.pressed !== 'false' || unpinned.stored !== 0) failures.push(`pin flow: unpin did not clear the favourite (${JSON.stringify(unpinned)})`);
+    if (errors.length) failures.push(`pin flow: browser errors: ${errors.join(' | ')}`);
+    await context.close();
+  }
+
+  // Compare periods sheet: period/activation/custom controls, live repaint,
+  // validation, accessible result sections and focus return.
+  {
+    const context = await mainContext(browser, { viewport: { width: 390, height: 844 }, timezoneId: TZ, colorScheme: 'light' });
+    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(fixture('light'))]);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await openHub(page);
+    await page.waitForSelector('#analytics-hub.active .pg2-overview');
+    const compareBtn = await page.$eval('#analytics-hub [data-action="open-progress-compare"]', (el) => ({
+      height: Math.round(el.getBoundingClientRect().height),
+      label: el.getAttribute('aria-label') || '',
+    }));
+    if (compareBtn.height < 44) failures.push(`compare sheet: trigger is ${compareBtn.height}px tall`);
+    await page.click('#analytics-hub [data-action="open-progress-compare"]');
+    await page.waitForSelector('#progressCompareSheet.active', { timeout: 5000 });
+    await page.waitForTimeout(300);
+    const compareOpened = await page.evaluate(() => ({
+      title: document.querySelector('#progressCompareTitle')?.textContent?.trim() || '',
+      selects: document.querySelectorAll('#progressCompareSheet [data-pc-select]').length,
+      optionsA: [...document.querySelectorAll('#progressCompareSheet [data-pc-select="a"] option')].map((node) => node.value),
+      periods: document.querySelectorAll('#progressCompareSheet .pc-period').length,
+      metrics: document.querySelectorAll('#progressCompareSheet .pc-table tbody tr').length,
+      sections: [...document.querySelectorAll('#progressCompareSheet .pc-section__head h3')].map((node) => node.textContent.trim()),
+      focus: document.activeElement?.getAttribute('data-pc-select') || '',
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      text: document.querySelector('#pcResults')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+    }));
+    if (compareOpened.title !== 'Compare periods') failures.push(`compare sheet: title is "${compareOpened.title}"`);
+    if (compareOpened.selects !== 2 || compareOpened.periods !== 2 || compareOpened.metrics < 10) {
+      failures.push(`compare sheet: controls/results incomplete (${JSON.stringify(compareOpened)})`);
+    }
+    for (const heading of ['Comparable strength', 'Muscle distribution', 'Personal records']) {
+      if (!compareOpened.sections.includes(heading)) failures.push(`compare sheet: missing ${heading}`);
+    }
+    if (compareOpened.focus !== 'a') failures.push(`compare sheet: focus did not start on Period A (${compareOpened.focus || 'none'})`);
+    if (compareOpened.overflow) failures.push('compare sheet: 390px has horizontal overflow');
+    if (!compareOpened.optionsA.includes('selected') || !compareOpened.optionsA.includes('previous')) {
+      failures.push(`compare sheet: default period options missing (${compareOpened.optionsA.join(',')})`);
+    }
+    const labelsBefore = await page.$$eval('#progressCompareSheet .pc-period__copy strong', (nodes) => nodes.map((node) => node.textContent.trim()));
+    const altB = compareOpened.optionsA.find((value) => !['selected', 'previous'].includes(value) && value !== 'custom') || 'previous';
+    await page.selectOption('#progressCompareSheet [data-pc-select="b"]', altB);
+    await page.waitForTimeout(300);
+    const switched = await page.evaluate(() => ({
+      labels: [...document.querySelectorAll('#progressCompareSheet .pc-period__copy strong')].map((node) => node.textContent.trim()),
+      errorHidden: document.querySelector('#pcError')?.hidden ?? true,
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    }));
+    if (switched.labels.length !== 2 || switched.labels[1] === labelsBefore[1]) {
+      failures.push(`compare sheet: changing Period B did not repaint results (${switched.labels.join(' | ')})`);
+    }
+    if (!switched.errorHidden || switched.overflow) failures.push('compare sheet: switched comparison errored or overflowed');
+    const activationOption = compareOpened.optionsA.find((value) => value.startsWith('activation:'));
+    if (activationOption) {
+      await page.selectOption('#progressCompareSheet [data-pc-select="b"]', activationOption);
+      await page.waitForTimeout(300);
+      const activation = await page.evaluate(() => ({
+        errorHidden: document.querySelector('#pcError')?.hidden ?? true,
+        text: document.querySelector('#pcResults')?.textContent || '',
+      }));
+      if (!activation.errorHidden || !/Programme adherence/.test(activation.text)) {
+        failures.push('compare sheet: activation comparison did not render adherence context');
+      }
+    }
+    await page.selectOption('#progressCompareSheet [data-pc-select="a"]', 'custom');
+    await page.waitForTimeout(140);
+    const customShown = await page.$eval('#progressCompareSheet [data-pc-dates="a"]', (el) => !el.hidden);
+    if (!customShown) failures.push('compare sheet: custom dates did not appear');
+    await page.fill('#progressCompareSheet [data-pc-start="a"]', addDays(MON, 2));
+    await page.fill('#progressCompareSheet [data-pc-end="a"]', addDays(MON, -4));
+    await page.waitForTimeout(280);
+    const invalidCompare = await page.evaluate(() => ({
+      hidden: document.querySelector('#pcError')?.hidden ?? true,
+      text: document.querySelector('#pcError')?.textContent?.trim() || '',
+    }));
+    if (invalidCompare.hidden || !/Start date/.test(invalidCompare.text)) {
+      failures.push(`compare sheet: reversed custom dates were not rejected (${JSON.stringify(invalidCompare)})`);
+    }
+    await page.fill('#progressCompareSheet [data-pc-start="a"]', addDays(MON, -14));
+    await page.fill('#progressCompareSheet [data-pc-end="a"]', addDays(MON, 2));
+    await page.waitForTimeout(300);
+    const validCompare = await page.evaluate(() => ({
+      hidden: document.querySelector('#pcError')?.hidden ?? true,
+      text: document.querySelector('#pcResults')?.textContent?.replace(/\s+/g, ' ').trim() || '',
+      periods: document.querySelectorAll('#progressCompareSheet .pc-period').length,
+    }));
+    if (!validCompare.hidden || validCompare.periods !== 2 || !/Training load/.test(validCompare.text)) {
+      failures.push(`compare sheet: valid custom comparison did not render (${JSON.stringify({ hidden: validCompare.hidden, periods: validCompare.periods })})`);
+    }
+    await page.click('#progressCompareSheet [data-action="close-progress-compare"]');
+    await page.waitForTimeout(300);
+    const closedCompare = await page.evaluate(() => ({
+      sheet: !!document.querySelector('#progressCompareSheet'),
+      focus: document.activeElement?.getAttribute('data-action') || '',
+    }));
+    if (closedCompare.sheet) failures.push('compare sheet: close did not remove the sheet');
+    if (closedCompare.focus !== 'open-progress-compare') failures.push(`compare sheet: close did not return focus (${closedCompare.focus || 'none'})`);
+    if (errors.length) failures.push(`compare sheet: browser errors: ${errors.join(' | ')}`);
     await context.close();
   }
 

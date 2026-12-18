@@ -1,7 +1,229 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-18, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-19, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
+
+## Progress & Analytics 2.0 — review candidate (0.20.0) · 19 December 2026
+
+Branch `opencode/progress-analytics-2` is based on merged `main`
+`9cb721837b318449f12350708d6350eba43c4427` (released `0.19.0`) and targets
+`0.20.0` MINOR (internal build `bef33ba6394bd`, precache
+`openhybrid-v122-hcaa439e7840f`). Draft PR
+[#541](https://github.com/mjb96/openHybrid/pull/541) carries the coordinated
+Progress & Analytics 2.0 refinement plus the owner-requested final targeted
+quality and correctness pass, while preserving Training Intelligence, the
+logger, schema v20, local-first storage and all existing band routes/owners.
+The exact final head is recorded on draft PR #541; exact-head CI on that head is
+authoritative. Merge, deployment, tag or publication require explicit owner
+approval. Physical Android acceptance remains **NOT RUN**.
+
+**Audit, research and ledger.** Phase 1 audit found the data layer complete but
+the landing visually flat; two real defects were fixed (records-sheet canonical
+kg e1RM printed with a `lbs` label; direct set records showing raw ISO dates)
+and focus restoration ambiguity was removed via explicit `data-band-origin` /
+`data-date`. Phase 2 reviewed publicly documented apps and exercise-science
+evidence (ACSM 2009 progression, Plotkin 2022 volume-vs-load, Schoenfeld 2017
+and 2025 volume/frequency dose-response, RIR accuracy, ACWR criticism),
+separating measured values, estimates and heuristics. Three directions were
+rendered and inspected; Momentum was chosen and refined. The complete owner
+feedback + supplementary requirements ledger, research, calculation matrix,
+implementation ownership, gallery and acceptance matrix live in
+[Progress & Analytics 2.0 ledger](docs/design/progress-analytics-2/README.md)
+and [before/after gallery](docs/screenshots/progress-analytics-2/README.md).
+
+**Delivered (all four design slices in this PR; slice 5 deferred).**
+- **Ranges & persistence:** `js/analytics/ranges.js` orders `7D 30D 3M 1Y All`
+  with 30D default; 7D resolves to rolling today−6..today and previous 7 days,
+  custom inclusive local start/end dates validate inline (Start/End capped at
+  today) and compare with the preceding equal window. Additive optional
+  `settings.ui.progress.range` persists presets/custom via `customize.js`,
+  repairs/normalises imports and merges additively; dashboard, hub, Set effort,
+  Muscle load and Strength drilldown inherit the range. Daily weekday buckets
+  cover 7D/short custom windows; sparse/rest days stay honest.
+- **Momentum hub & interaction:** `progress-overview.js` +
+  `views/view-progress-overview.js` refine the approved Momentum hero; the
+  four-cell period summary lives inside the hero exactly once and omits the
+  active headline metric (Volume detail remains a 44px action); metric chips
+  (`Volume|Sets|Sessions`) persist `settings.ui.progress.storyMetric`. Featured
+  latest achievement plus supporting rows with gain pills, collapsed method and
+  no repeated kind labels replace the old record grid. Pinned exercises read
+  the existing `settings.favouriteExercises` (no new store) via the canonical
+  `buildExerciseDetailModel`, showing sparkline/latest/change and opening the
+  same drilldown; Pin to Progress is in exercise analytics with focus and live
+  announcement.
+- **Original anatomy & muscle depth (final pass refined):**
+  `js/analytics/anatomy.js` is refined original inline SVG front/back artwork
+  (200×420 per view; natural silhouette/proportions with shoulder/torso/limb
+  transitions and muscle contours, 19 canonical muscle keys, mirrored left-side
+  paths, pointer-addressable regions with hover titles and selected state,
+  readable inactive muscles on dark surfaces, accent-stroke/soft-glow selected
+  state, and decorative mode; the SVG is `role="img"` with the 44px native
+  19-muscle select/filter chips as the keyboard/screen-reader equivalent
+  instead of tiny sub-44px focusable SVG controls) shared by
+  `js/home/body-heatmap.js` and canvas heat rendering; the earlier vendored
+  SVG-path module was removed and `NOTICE.md` retains historical Apache-2.0
+  attribution. The large overview
+  Training map adds All/Direct/Assisting filter, 19-muscle select, direct vs
+  assisting split, previous-period sentence, 8-week trend, contributing
+  exercises and exact contributing workouts; `muscles.js` adds those credits,
+  contributors, activity ids and aligned weekly history. Credit weights remain
+  labelled heuristics; no optimal-volume red/green claim is shown.
+- **Reusable interactive charting (final pass refined):**
+  `charts/chart-geometry.js` and `charts/interactive-chart.js` provide nice
+  axis geometry, zero-baseline/rest support, previous-period overlay, PR
+  markers, pointer/touch scrub (`touch-action: pan-y`, no scroll hijack),
+  keyboard arrows/Home/End/Enter, a compact static inspection readout below the
+  plot (date/value/PR, previous/delta context and action; no floating overlay
+  or ResizeObserver; expanded order plot → readout → hint → data table), split
+  pointer/keyboard hint spans with keyboard-only copy hidden on touch-only
+  interfaces, `<details>` data table and a full-screen DOM dialog with
+  Escape/focus restore/backdrop. Bound in the hub and exercise analytics;
+  reduced motion disables dot transitions. Redundant direction arrows beside
+  signed percentages were removed from new Progress surfaces.
+- **Records & exercise analytics (final pass refined):**
+  `records-sheet.js` adds summary stats, featured latest achievement, gain
+  indicators, collapsed methodology explaining setup/convention separation,
+  estimated/direct distinction, display-unit conversion, wrapped names, setup
+  labels and one table row per lift + setup bucket while keeping
+  table/feed/search hooks. `exercise-detail.js` +
+  `views/view-strength-entity.js` scope history/trends/PRs/set records to the
+  active setup bucket (mixed entries fail closed), are chart-led with
+  `7D/30D/3M/1Y/All` + custom label, setup-context copy when configured,
+  prominent latest session/e1RM change (no duplicate arrow)/relative-strength
+  estimate, metric switch, previous-best line/PR markers,
+  scrub/compact readout/fullscreen/data table, responsive 2×2 summary strip
+  keeping `102.5kg × 5` unbroken, Performance read coaching context, Direct set
+  records, Pin to Progress and Share chart (`drawExerciseProgressCard` paints
+  already-display-unit volume once, rounds set-record weights through the
+  display formatter and labels range + setup). The redundant bottom
+  Open-latest-session jump was removed; the readout action opens any selected
+  session.
+- **Compare periods (final pass refined):** pure `period-compare.js` + managed
+  `compare-sheet.js` (`sheet/progress-compare`) compare selected/previous/preset
+  periods, programme activations and custom dates: equal-window or per-week
+  normalisation, totals/rates/average session/active days/volume/run distance,
+  activation adherence projected from the current schedule (explicit reason
+  when unavailable), Comparable strength restricted to the exact canonical
+  exercise + equipment setup bucket + calculation convention with ≥2 dated
+  sessions in both periods (mixed/malformed setup lift entries excluded and
+  noted, archived/unrecognised setup labels retained, legacy unstamped sets
+  separate), muscle share deltas, PRs from the complete `allEvents` index
+  (never truncated to the 60-row feed) and method notes. Selection changes
+  repaint results without losing focus; custom dates validate inline;
+  Escape/backdrop/Close restore focus. Destinations
+  `open/close-progress-compare`, `share-exercise-progress`, `pin-exercise`,
+  `custom-range-*`, `map-muscle`, `muscle-filter`, `grouping`, `focus`,
+  `range` are declared in `js/navigation/destinations.js` (intent registry now
+  **406**; AGENTS updated).
+- **Final targeted quality & correctness pass (equipment comparability
+  release blocker + review):** new shared `js/analytics/comparability.js`
+  adapter exposes setup bucket keys, archived/restored/unrecognised historical
+  labels, active setup context, alias-combined uniform-setup grouping
+  (mixed/malformed entries fail closed) and exercise+setup+convention strength
+  keys. `strength/pr-index.js` emits PR events/rows per canonical lift + setup
+  bucket + calculation cohort, skips mixed entries, preserves legacy event
+  shape and adds `allEvents` so range/period consumers are not limited by the
+  presentation feed. Pinned exercises, exercise analytics, Main exercises/All lifts,
+  Record book/feed and compare-period results are setup-aware and labelled;
+  pinned trends, exercise analytics and Main exercises scope to the active setup
+  and latest calculation convention so charts/PRs/set records/change claims never
+  cross legacy vs frozen loading conventions.
+  v0.19 logger/engine/saved-recap PR baseline behaviour is untouched.
+  `exercise-detail.js` fixes set-record lbs rounding; the exercise share-card
+  volume double-conversion bug (and 0.00-style conversion drift) is fixed and
+  tested, with exported PNGs inspected. Correctness review added regression
+  coverage for 7D/custom boundaries, zero vs missing, denominators zero,
+  partial/unequal windows, warm-ups, edits/deletes, muscle totals (shares sum
+  to 100; direct+assisting=total), e1RM vs direct set records, current-schedule
+  adherence projection, complete PR events beyond the feed limit, and
+  exported/displayed unit consistency.
+- **Independent source-review final correctness pass:**
+  record-book all-time rows, best e1RM/date and PR counts are isolated per
+  canonical lift + exact setup bucket + calculation convention (incompatible
+  conventions cannot compete; convention labels appear only on collision so
+  legacy UX/event shape stays compatible; row best/date/value matches the exact
+  detail bucket). Every featured achievement, table row, PR feed item, Progress
+  record card and compare-sheet PR action carries serialized setup bucket,
+  cohort and date; routing/entity state preserves them, exercise detail resolves
+  archived/unrecognised setups read-only and exact cohort, shows `Record context
+  · … (archived) · … convention` + “active setup was not changed” when context
+  differs, opens the full bucket for out-of-range records, and never mutates
+  active equipment preferences (ordinary exercise links keep active-context
+  behaviour). Activation comparisons remove the silent 370-day adherence cap
+  (60-week/413-day run counts all 60 planned weeks) and use one
+  `effectiveWeekActivationId`/`slotActivationId` membership rule for the
+  activation list, slot-index dedup (legacy vs stamped overlapping same-date
+  sessions kept distinct while legacy copies still dedupe), adherence
+  logged-date set and PR event attribution; activation PR counts require event
+  membership and adherence still projects only the current schedule. Covered by
+  new 7-test `tests/progress_final_pass.test.js`; `scripts/records-browser-check.mjs`
+  now drives rendered historical navigation between active Home dumbbells and
+  archived Commercial gym records via table, Progress record card and PR feed,
+  including out-of-range full-bucket evidence and localStorage active-preference
+  invariance. PR description build/cache identifiers refreshed to the final head.
+- **Consistency, photos & cohesion:** `views/view-year-heatmap.js` shows the
+  compact 53-week annual strip, active-weeks/longest-streak facts and quarter
+  tabs (3 months visible, all 12 grids/day buttons retained) shaded by measured
+  time trained only. `js/ui/photo-viewer.js` adds Side by side / Split view with
+  a 44px reveal range and dated badges while keeping local IndexedDB ownership
+  and edit/delete flows. Progress and exercise share canvases reuse existing
+  `CARD_*` colour constants. `css/brand-consistency.css` and appended
+  token-only `css/progress.css` rules bring the Momentum language to every
+  Progress section/detail screen with no new stylesheet, font, dependency or
+  theme literal; build-id/precache regenerated (`bef33ba6394bd` /
+  `openhybrid-v122-hcaa439e7840f` in `sw.js`).
+
+**Evidence (reviewed tree).** `npm test` passed the full Node suite
+(3,951 tests, 3,951 pass, 0 fail; including the 17-test `tests/progress_analytics_2.test.js`,
+new 11-test `tests/progress_comparability.test.js`, and updated
+`tests/exercise_range_handoff.test.js`). `npm run typecheck`,
+`npm run version:check` (`0.20.0` mirrors), `npm run build-id:gen` /
+`npm run precache:gen` passed and reported the tree up to date
+(`bef33ba6394bd`, cache `openhybrid-v122-hcaa439e7840f`). Extended
+real-browser contracts passed directly on the final tree:
+`progress-hub-browser-check.mjs` (7D persistence+reload, custom
+validation/six-day buckets, keyboard + pointer chart scrub/fullscreen,
+inspection readout below plot/no overlay, split pointer/keyboard hints, records,
+19-key anatomy map tap/filter/select, pin→Progress→unpin flow, compare-sheet
+options/switch/activation/custom validation/focus return/table fit, exercise
+detail readout session action, no redundant latest-session jump, unclipped 2×2
+summary and zero overflow at 320/390/412 + 200%), `records-browser-check.mjs`,
+`measures-browser-check.mjs` (explorer five ranges + Side-by-side/Split photo
+comparison), and `all-lifts-browser-check.mjs` (range vocabulary + Performance
+read trend). `npm run verify` passed; full local `npm run preflight` passed
+**75/75 required browser checks in 795.8 s** (concurrency 3, one timeout
+retry passed on retry). Earlier rounds caught/fixed sub-44px SVG muscle polygons (now pointer
+regions + 44px native 19-muscle selector; 2,064 controls with 1 documented
+geometric floor), removed-module doc-link wording, narrow Linux-font Endurance
+band wrapping, and a 320px long keyboard-hint overflow (wrapping hint copy).
+Android: local Gradle `testDebugUnitTest lintDebug assembleDebug` completed
+`BUILD SUCCESSFUL` with Temurin JDK 17, cached Gradle 9.1.0 and Android SDK 36;
+merged debug manifest `versionName="0.20.0"`, APK assets
+`APP_VERSION="0.20.0"` and build id `bef33ba6394bd` (8.3 MiB debug APK). Fresh captures:
+seven modes (`390-light`, `390-dark`, `320-light`, `412-light`, `412-dark`,
+`390-light-200`, `320-dark-200`) plus photo split at
+`390-light`/`390-dark`/`320-dark-200` and real exported Progress/exercise share
+PNGs at 390 dark; `docs/screenshots/progress-analytics-2/after/geometry.json`
+reports zero document overflow, zero undersized hub buttons, five range chips
+(30D default), four hero summary cells, five record cards, one pinned card, 19
+unique addressable anatomy keys, chart data rows matching the bucket plan, custom
+panel inside the viewport, compare sheet 12 metric rows with `tableFits: true`,
+hero heights 621/636/982/1215 px across 390/412/200% modes, and zero
+page/error/exercise/photo overflow.  Representative captures, exported
+PNGs and anatomy Light/dark renders were opened and inspected. Exact-head PR CI
+on the final pushed head is authoritative (recorded on draft PR #541); no merge,
+deploy, tag or publish has been performed.
+
+**Pending / limitations.** Physical Android acceptance (gesture/three-button
+Back, IME, touch, upgrade/restore, hardware gates) is **NOT RUN**. Exact-head
+GitHub CI must be green on the PR head before owner-authorised merge.
+Deferred: slice 5 external strength-import richness/portability (owner-scoped).
+Muscle credits remain labelled heuristics; e1RM remains an estimate with
+existing eligibility limits; programme adherence is the current schedule
+projected over activation dates; the Momentum chart is strength-focused while
+runs remain in the period summary/Endurance band/compare sheet; direct
+achievement records stay in exercise analytics rather than duplicating the
+estimated PR feed. No concurrent Codex WLC worktree was modified.
 
 ## Personalised Training Intelligence — final review candidate (0.19.0) · 18 December 2026
 

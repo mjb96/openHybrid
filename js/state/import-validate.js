@@ -31,6 +31,7 @@ import { sanitizeExerciseProgressionPrefs } from '../workout/exercise-setups.js'
 import { isSetupId } from '../workout/setup-id.js';
 
 import { isCanonicalShareStudioPrefs, normalizeShareStudioPrefs } from '../share/studio-prefs.js';
+import { normalizeProgressRangeSelection } from '../ui/customize.js';
 
 // A whole-file guard: a backup is read into memory as one string, so the limit
 // is a memory contract, not a product tier. 60 MB covers a heavy athlete's
@@ -114,6 +115,26 @@ export function sanitizeImportedStateDetailed(state) {
     if (Object.hasOwn(s, 'recoveryAwareProgression') && typeof s.recoveryAwareProgression !== 'boolean') {
       delete s.recoveryAwareProgression;
       dropped.push({ kind: 'preference', id: 'recoveryAwareProgression', reason: 'invalid recovery-aware progression toggle repaired' });
+    }
+    if (isRecord(s.ui) && isRecord(s.ui.progress) && Object.hasOwn(s.ui.progress, 'storyMetric')) {
+      const metric = s.ui.progress.storyMetric;
+      if (metric !== 'volume' && metric !== 'sets' && metric !== 'sessions') {
+        const progress = { ...s.ui.progress };
+        delete progress.storyMetric;
+        s.ui = { ...s.ui, progress };
+        dropped.push({ kind: 'preference', id: 'storyMetric', reason: 'invalid Progress overview metric repaired' });
+      }
+    }
+    if (isRecord(s.ui) && isRecord(s.ui.progress) && Object.hasOwn(s.ui.progress, 'range')) {
+      const normalized = normalizeProgressRangeSelection(s.ui.progress.range);
+      const progress = { ...s.ui.progress };
+      if (!normalized) {
+        delete progress.range;
+        dropped.push({ kind: 'preference', id: 'range', reason: 'invalid Progress range repaired' });
+      } else if (JSON.stringify(progress.range) !== JSON.stringify(normalized)) {
+        progress.range = normalized;
+      }
+      s.ui = { ...s.ui, progress };
     }
     if (s.avatarDataUrl != null && !isSafeImageDataUrl(s.avatarDataUrl)) {
       delete s.avatarDataUrl; // drop hostile/oversized avatar rather than import it

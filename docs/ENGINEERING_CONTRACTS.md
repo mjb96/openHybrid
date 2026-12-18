@@ -1182,6 +1182,118 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   counted as zero. `strength-volume` is now a declared (non-toggle) destination of
   the Main exercises band so the registry guard accepts it, and the Volume
   contexts hide the inherited range chip (they own Week | Trends).
+- Progress & Analytics 2.0 (0.20.0 review candidate):
+  `js/analytics/progress-overview.js` is the pure landing story composer and
+  `views/view-progress-overview.js` is its presentation. It composes
+  `buildRangeSummary` (current + equal-length previous range),
+  `collectStrengthHistory` for the bounded series (daily weekday buckets for 7D
+  and short custom windows, 5 equal buckets for 30D, 6 for 3M, calendar months
+  for 1Y, bounded months/years for All, max 48 buckets),
+  `buildRecordIndex` for featured/supporting estimated-1RM cards with gain
+  indicators, favourite-exercise summaries from the canonical
+  `buildExerciseDetailModel`, and the Muscles band model for the original
+  anatomical Training map. It adds no state mutation, no second e1RM/PR/muscle
+  rule and no interpreted recovery score. The hub places the existing four-cell
+  `.pg-summary` inside the Momentum hero (exactly once, omitting the selected
+  headline metric), then Pinned exercises, Record book and Training map above the
+  unchanged `[data-band]` list; the `musclesBody` hide preference suppresses the
+  figure but keeps ranked muscles. Overview metric chips (`Volume|Sets|Sessions`)
+  and the selected range (`7d|30d|3m|1y|all|custom`) persist additive optional
+  `settings.ui.progress.storyMetric` / `settings.ui.progress.range` via
+  `js/ui/customize.js` (absent on legacy data, invalid imports repaired, merge
+  fills an unset/local choice wins; absent range defaults to 30D). Range presets
+  are ordered `7D, 30D, 3M, 1Y, All`, with 7D resolving to today−6..today and
+  custom `{id:'custom',startISO,endISO}` validated as inclusive local dates
+  capped at today; both compare against the immediately preceding equal window.
+  Custom and existing range interactions restore focus and announce changes;
+  `[data-action]` scanners must keep their mutation/action intents declared in
+  `js/navigation/destinations.js` (`story-metric`, `range`, `map-muscle`,
+  `muscle-filter`, `grouping`, `focus`, `custom-range-*`, `pin-exercise`, plus
+  `sheet/progress-compare`, `open/close-progress-compare`, `share-exercise-progress`;
+  the brief's registry count is checked by `doc_facts`). Band detail headers
+  carry explicit `data-band-origin` so origin-aware Back focus remains
+  unambiguous when another control shares a context.
+  `js/analytics/charts/chart-geometry.js` + `interactive-chart.js` own the
+  reusable accessible chart: pointer/touch scrubbing (`touch-action: pan-y`, no
+  scroll hijack), keyboard arrows/Home/End/Enter, a compact static inspection
+  readout below the plot (never an absolute overlay; selected date/value/PR,
+  previous/delta context and action button; expanded order plot → readout →
+  hint → data table), split pointer/keyboard hint spans with keyboard-only copy
+  hidden under `@media (hover:none) and (pointer:coarse)`, previous-period
+  overlay, PR markers, `<details>` data table and a full-screen DOM dialog with
+  Escape/focus restore; reduced-motion CSS disables dot transitions. New
+  Progress surfaces show signed percentages without redundant direction arrows.
+  `js/analytics/anatomy.js` is refined original inline SVG front/back artwork
+  (natural silhouette/proportions, shoulder/torso/limb transitions and muscle
+  contours, 19 canonical muscle keys, mirrored left-side paths,
+  pointer-addressable regions with hover titles and selected state, readable
+  inactive muscles on dark surfaces and accent-stroke/glow selected state; SVG
+  `role="img"` with the 44px native muscle select/filter chips as the
+  keyboard/screen-reader equivalent, plus decorative mode) shared by `js/home/body-heatmap.js`, the overview
+  and canvas heat rendering; the earlier vendored SVG-path module is
+  removed and `NOTICE.md` retains historical Apache-2.0 attribution.
+  `js/analytics/muscles.js` adds direct/assisting credits, contributor exercises,
+  exact workout activity ids and aligned 8-week history for the map's
+  All/Direct/Assisting filter, 19-option select, direct/assist split, previous
+  comparison, contributors and exact workout links (credit weights remain
+  descriptive heuristics; no optimal-volume red/green claim).
+  `js/analytics/comparability.js` is the shared analytics adapter over
+  `setup-id.js`/`exercise-setups.js`/catalogue identity: it exposes setup
+  bucket keys and historical labels (including archived/unrecognised setups),
+  resolves the active setup context, combines canonical aliases within one
+  session before requiring setup uniformity (mixed/malformed entries fail
+  closed) and keys comparable strength buckets by `(exercise, setupId,
+  calculation cohort)`. `js/strength/pr-index.js` emits PR events/rows per
+  canonical lift + setup bucket + convention cohort, skips mixed/malformed
+  entries, exposes the complete `allEvents` list in addition to the bounded
+  `feed` presentation slice (range/period consumers must use `allEvents`), and
+  preserves legacy unstamped event shape. `records-sheet.js` converts canonical
+  e1RM values to the display unit (`displayWeightString`), labels all-time/feed
+  sections as estimated 1RM, features the latest achievement, collapses the
+  method behind `<details>` (explaining setup/convention separation), labels
+  lift rows/feed with setup context, separates directly achieved set records
+  (owned by exercise analytics `set-records.js`) and retains table/feed/search
+  contracts. Exercise analytics (`exercise-detail.js`,
+  `views/view-strength-entity.js`) scopes history/trends/PRs/set records to the
+  active setup bucket (mixed entries fail closed), is chart-led with the
+  `7D/30D/3M/1Y/All` + custom vocabulary, setup-context copy when configured,
+  metric switcher, previous-period best line/PR markers, compact chart readout
+  whose action opens the selected session, responsive 2×2 summary strip that
+  keeps real values such as `102.5kg × 5` unbroken, Performance read, Direct
+  set records, Pin to Progress (existing `settings.favouriteExercises` only, no
+  new store) and Share chart (`drawExerciseProgressCard`; total volume is
+  already display-unit and painted once, set-record weights round through the
+  display formatter, subtitle includes range + setup when configured). The
+  Main exercises summary scopes to active setup and latest calculation
+  convention with setup labels carried into the band and All lifts sheet.
+  `js/analytics/period-compare.js` + `compare-sheet.js` own the managed
+  `sheet/progress-compare` bottom sheet: equal/unequal window normalisation,
+  totals/per-week rates, activation adherence projected from the current
+  schedule over the complete activation date span (no silent 370-day cap;
+  programmes longer than one year are counted fully), comparable strength only
+  for the exact canonical exercise + setup bucket + calculation convention with
+  ≥2 dated sessions in each period (mixed/malformed entries excluded and
+  counted; archived/unrecognised setup labels retained; zero denominators never
+  claimed), muscle share deltas, PRs from `allEvents` and method notes.
+  `js/state/activation-identity.js` exports `effectiveWeekActivationId` /
+  `slotActivationId`: stored activation ids win; legacy unstamped weeks belong
+  to the active activation when their programme matches (otherwise the
+  historical `current` bucket). The activation list, slot filtering
+  (`indexSlotsByDate` dedup now keeps legacy and another stamped activation's
+  overlapping same-date sessions distinct while still collapsing legacy copies),
+  adherence logged-date set and PR event attribution all use this one rule; an
+  activation window counts only its own slots and PR events, and an empty
+  stamped scaffold preserves its date window without manufacturing a logged
+  strength session. Adherence always states it projects the current schedule
+  over the activation dates and never reconstructs a historical schedule;
+  `view-year-heatmap.js` adds the annual strip, active-weeks/longest-streak facts
+  and quarter tabs while retaining all 12 monthly grids and day buttons;
+  `js/ui/photo-viewer.js` adds Side-by-side / Split comparison with a 44px
+  reveal range; Progress/Exercise share canvases reuse existing `CARD_*` colour
+  constants. All new visual rules are token-only in `css/brand-consistency.css`
+  and `css/progress.css` (no new theme literals). Design, requirements ledger,
+  calculation matrix, evidence review, before/after gallery and acceptance
+  matrix: `docs/design/progress-analytics-2/README.md`.
 - Exercise drilldown (PG13): the chart has a **metric switcher** (`e1RM · Top
   load · Volume · Reps`, or `Time`/`Weight` for holds and `Distance`/`Weight` for
   carries) that only selects a field the model already holds — no second
@@ -1974,8 +2086,15 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   `setupId` along with load mode/basis/role stamps); legacy sets stay unstamped
   in the `null` bucket and mixed-setup sessions fail closed.
   `exercisePerformanceHistory(..., { setupId })` filters exact buckets; the
-  logger, engine, saved recap, Home and Progress compare only the resolved
-  setup, while recap PR baselines remain all-time. A setup increment overrides
+  logger, engine, saved recap and Home history use only the resolved setup,
+  while recap PR baselines remain all-time. Progress analytics use the shared
+  `js/analytics/comparability.js` adapter: pinned trends, exercise analytics and
+  Main exercises scope to the active setup and latest calculation convention,
+  while period comparison and the PR index/record book keep setup buckets as
+  separately labelled checks/rows; none
+  merge setup buckets or mixed/malformed entries, resolve archived setup labels
+  while keeping removed/restored ids isolated, and never compare different
+  calculation conventions as an improvement claim. A setup increment overrides
   `settings.progressionIncrement`, a setup ladder overrides the equipment
   profile ladder for the display unit, owned ladders are authoritative for
   upward feasibility, and switching/returning/restoring recovers the active

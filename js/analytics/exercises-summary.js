@@ -12,10 +12,10 @@
 // exercise, which is why the scan covers every date and only then filters.
 // =============================================================================
 import { estimatedE1rmForSet } from '../strength/e1rm.js';
-import { resolveExercise } from '../exercises/catalog.js';
-import { isValidWorkingSet } from '../set-utils.js';
+import { setCalculationCohort } from '../workout/set-calculator.js';
 import { inRange } from './ranges.js';
 import { indexSlotsByDate, weekStartOf } from './weekly-aggregate.js';
+import { activeSetupContext, slotComparableExerciseGroups } from './comparability.js';
 
 const MIN_ROWS = 3;
 
@@ -34,26 +34,65 @@ export function buildExerciseSummaryModel(state, options = /** @type {any} */ ({
   const index = indexSlotsByDate(state);
   /** @type {Map<string, any>} */
   const stats = new Map();
+  /** @type {Map<string, { setupId: string|null, displayLabel: string }>} */
+  const activeSetups = new Map();
+  const activeFor = (id, name) => {
+    let active = activeSetups.get(id);
+    if (!active) {
+      const context = activeSetupContext(state, name);
+      active = { setupId: context.setupId, displayLabel: context.displayLabel };
+      activeSetups.set(id, active);
+    }
+    return active;
+  };
+  /** @returns {string|null} one uniform calculation convention, else null */
+  const sessionCohort = (sets) => {
+    const cohorts = new Set(sets.map((set) => setCalculationCohort(set)));
+    return cohorts.size === 1 ? [...cohorts][0] : null;
+  };
+  const orderedDates = [...index.allByDate.keys()].sort();
 
-  // CHRONOLOGICAL, not insertion order: the PR flag asks whether a session beat
-  // everything BEFORE it, which is meaningless unless dates are sorted.
-  for (const dateISO of [...index.allByDate.keys()].sort()) {
+  // The most recent comparable session fixes the calculation convention this
+  // row reports. Legacy sets and frozen v2 snapshots (for example assisted vs
+  // weighted, or per-side changes) are never merged into one improvement claim.
+  /** @type {Map<string, string>} */
+  const latestCohort = new Map();
+  for (const dateISO of orderedDates) {
     const slots = index.allByDate.get(dateISO) || [];
     for (const slot of slots) {
-      for (const [liftName, sets] of Object.entries(slot.lifts || {})) {
-        if (!Array.isArray(sets)) continue;
-        const working = sets.filter(isValidWorkingSet);
-        if (!working.length) continue;
+      for (const group of slotComparableExerciseGroups(slot)) {
+        const active = activeFor(group.identity, group.name);
+        if (!group.setup.ok || group.setup.setupId !== active.setupId) continue;
+        const cohort = sessionCohort(group.workingSets);
+        if (cohort != null) latestCohort.set(group.identity, cohort);
+      }
+    }
+  }
 
-        const canonical = resolveExercise(liftName);
-        const id = canonical?.id || `custom:${liftName}`;
-        const name = canonical?.name || liftName;
+  // CHRONOLOGICAL, not insertion order: the PR flag asks whether a session beat
+  // everything BEFORE it, which is meaningless unless dates are sorted. Only
+  // the exercise's active equipment setup bucket and latest calculation
+  // convention enter these comparisons; mixed/malformed setup sessions fail
+  // closed and legacy unstamped history is never merged with stamped setups.
+  for (const dateISO of orderedDates) {
+    const slots = index.allByDate.get(dateISO) || [];
+    for (const slot of slots) {
+      for (const group of slotComparableExerciseGroups(slot)) {
+        const id = group.identity;
+        const name = group.name;
+        const active = activeFor(id, name);
+        if (!group.setup.ok || group.setup.setupId !== active.setupId) continue;
+        const working = group.workingSets;
+        if (!working.length) continue;
+        const cohort = sessionCohort(working);
+        if (cohort == null || latestCohort.get(id) !== cohort) continue;
 
         let entry = stats.get(id);
         if (!entry) {
           entry = {
             liftId: id,
             lift: name,
+            setupLabel: active.displayLabel || '',
             allTimeBest: 0,
             runningBest: 0,
             hadRecordInWindow: false,
@@ -71,7 +110,7 @@ export function buildExerciseSummaryModel(state, options = /** @type {any} */ ({
 
         let sessionBest = 0;
         for (const set of working) {
-          const estimate = estimatedE1rmForSet(liftName, set);
+          const estimate = estimatedE1rmForSet(name, set);
           if (estimate > sessionBest) sessionBest = estimate;
         }
         // A PR is "a session that beats every earlier comparable session", so it
@@ -120,6 +159,7 @@ export function buildExerciseSummaryModel(state, options = /** @type {any} */ ({
       return {
         lift: entry.lift,
         liftId: entry.liftId,
+        setupLabel: entry.setupLabel || '',
         sessions: entry.sessionDates.size,
         sets: entry.sets,
         bestE1rm: Math.round(entry.best * 10) / 10,

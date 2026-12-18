@@ -211,14 +211,17 @@ function methodHTML(model) {
 /**
  * Mount the Set effort detail into #setEffortDetail.
  * @param {any} state
- * @param {{ rangeId?: string, todayISO?: string }} [options]
+ * @param {{ rangeId?: string, rangeSpec?: any, startISO?: string, endISO?: string, todayISO?: string }} [options]
  */
 export function renderSetEffort(state, options = {}) {
   const root = document.getElementById('setEffortDetail');
   if (!root) return;
   let range = null;
   try {
-    range = resolveRange(options.rangeId || '30d', options.todayISO || localDayKey(new Date()));
+    range = resolveRange(options.rangeSpec ?? options.rangeId ?? '30d', options.todayISO || localDayKey(new Date()), {
+      startISO: options.startISO,
+      endISO: options.endISO,
+    });
   } catch { /* render the error below */ }
   if (!range) {
     root.innerHTML = `${headHTML(null)}${stateBlock('error', {

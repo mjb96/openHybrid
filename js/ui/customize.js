@@ -19,6 +19,7 @@
 // =============================================================================
 
 import { PROGRESS_SECTIONS, PROGRESS_SECTION_CHILDREN } from '../analytics/progress-sections.js';
+import { DEFAULT_RANGE_ID, isRangeId, validateCustomRange } from '../analytics/ranges.js';
 
 export const HOME_CARDS = Object.freeze([
   { id: 'weekStrip', label: 'This week', note: 'Seven-day rail with four weeks of recaps' },
@@ -82,6 +83,67 @@ export const PROGRESS_ORDER_ALIASES = Object.freeze({ reports: 'reviews' });
 
 /** Progress must keep at least one BAND so the destination never renders bare. */
 export const MIN_VISIBLE_PROGRESS_CARDS = 1;
+
+/** The overview hero's default metric. Stored only when the athlete changes it. */
+export const PROGRESS_STORY_METRICS = Object.freeze(['volume', 'sets', 'sessions']);
+
+/** @param {unknown} value @returns {value is 'volume'|'sets'|'sessions'} */
+export function isProgressStoryMetric(value) {
+  return value === 'volume' || value === 'sets' || value === 'sessions';
+}
+
+/** @param {unknown} value @returns {'volume'|'sets'|'sessions'} */
+export function normalizeProgressStoryMetric(value) {
+  return isProgressStoryMetric(value) ? value : 'volume';
+}
+
+/** @param {any} settings @returns {'volume'|'sets'|'sessions'} */
+export function progressStoryMetric(settings) {
+  return normalizeProgressStoryMetric(settings?.ui?.progress?.storyMetric);
+}
+
+/** Persist the athlete's preferred overview metric (additive optional pref). */
+export function setProgressStoryMetric(settings, value) {
+  if (!settings || !isProgressStoryMetric(value)) return settings?.ui;
+  const ui = normalizeUi(settings.ui);
+  ui.progress.storyMetric = value;
+  settings.ui = ui;
+  return settings.ui;
+}
+
+/**
+ * Progress range preference: the last selected standard range or custom
+ * inclusive dates. `30d` remains the initial default when nothing explicit was
+ * stored, so legacy profiles behave exactly as before.
+ * @param {unknown} value
+ * @returns {{ id: '7d'|'30d'|'3m'|'1y'|'all' } | { id: 'custom', startISO: string, endISO: string } | null}
+ */
+export function normalizeProgressRangeSelection(value) {
+  if (typeof value === 'string') return isRangeId(value) ? { id: /** @type {any} */ (value) } : null;
+  if (!value || typeof value !== 'object') return null;
+  const raw = /** @type {any} */ (value);
+  if (isRangeId(raw.id)) return { id: raw.id };
+  if (raw.id === 'custom') {
+    const custom = validateCustomRange(raw.startISO, raw.endISO);
+    if (custom.ok) return { id: 'custom', startISO: custom.startISO, endISO: custom.endISO };
+  }
+  return null;
+}
+
+/** @param {any} settings */
+export function progressRangeSelection(settings) {
+  return normalizeProgressRangeSelection(settings?.ui?.progress?.range) || { id: DEFAULT_RANGE_ID };
+}
+
+/** Persist the athlete's last selected range (additive optional pref). */
+export function setProgressRangeSelection(settings, selection) {
+  const normalized = normalizeProgressRangeSelection(selection);
+  if (!settings || !normalized) return settings?.ui;
+  const ui = normalizeUi(settings.ui);
+  ui.progress.range = normalized;
+  settings.ui = ui;
+  return settings.ui;
+}
 
 const CARDS = Object.freeze({ home: HOME_CARDS, progress: PROGRESS_CARDS });
 
@@ -175,6 +237,16 @@ export function normalizeUi(value) {
     if (!order.includes(id)) order.push(id);
   }
   out.progress.order = order;
+
+  // Carry an explicit overview-metric preference only when valid; absent stays
+  // absent so legacy data and Merge cannot inherit a stored default.
+  if (isProgressStoryMetric(input?.progress?.storyMetric)) {
+    out.progress.storyMetric = input.progress.storyMetric;
+  }
+  // The last selected range is additive too, but unlike the metric its default
+  // is `30d`, so absence simply means default rather than a stored value.
+  const range = normalizeProgressRangeSelection(input?.progress?.range);
+  if (range) out.progress.range = range;
 
   return out;
 }

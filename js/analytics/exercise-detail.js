@@ -22,8 +22,19 @@ import {
   SET_MODE, formatDistance, formatDuration, isRepSet, setModeOf, setVolume,
 } from '../set-utils.js';
 import { displayWeightString, fromCanonicalWeight } from '../metrics/weight-unit.js';
+import { setCalculationCohort } from '../workout/set-calculator.js';
+import { comparePeriodValues } from './period-comparison.js';
+import { validateCustomRange } from './ranges.js';
+import { activeSetupContext, setupContextFor } from './comparability.js';
 
-const RANGE_DAYS = { '4w': 28, '12w': 84, '6m': 183, '1y': 365, all: null };
+// New Progress vocabulary is 7D / 30D / 3M / 1Y / All. The old 4w/12w/6m ids
+// stay accepted so saved drilldowns, tests and deep links keep resolving.
+const RANGE_DAYS = {
+  '7d': 7, '30d': 30, '3m': 90, '1y': 365,
+  '4w': 28, '12w': 84, '6m': 183,
+  all: null,
+};
+const KNOWN_RANGES = Object.keys(RANGE_DAYS);
 const fmtd = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 function shapeOfSets(sets) {
@@ -65,22 +76,125 @@ function topForShape(shape, sets, exerciseName, unit) {
 }
 
 /**
+ * Resolve the model's visible window. Standard presets are trailing inclusive
+ * calendar days ending today; a custom window uses its inclusive local dates.
+ * @param {any} rawRange
+ * @param {string} today
+ * @param {{ startISO?: string, endISO?: string, rangeSpec?: any }} opts
+ */
+function resolveWindow(rawRange, today, opts = {}) {
+  if (rawRange && typeof rawRange === 'object') {
+    if (rawRange.id === 'custom') {
+      const custom = validateCustomRange(rawRange.startISO ?? opts.startISO, rawRange.endISO ?? opts.endISO);
+      if (custom.ok) return { id: 'custom', startISO: custom.startISO, endISO: custom.endISO, days: custom.days };
+    } else if (KNOWN_RANGES.includes(String(rawRange.id))) {
+      rawRange = rawRange.id;
+    }
+  }
+  if (rawRange === 'custom' || opts.rangeSpec?.id === 'custom') {
+    const source = opts.rangeSpec?.id === 'custom' ? opts.rangeSpec : opts;
+    const custom = validateCustomRange(source.startISO, source.endISO);
+    if (custom.ok) return { id: 'custom', startISO: custom.startISO, endISO: custom.endISO, days: custom.days };
+    return resolveWindow('12w', today, {});
+  }
+  const id = KNOWN_RANGES.includes(String(rawRange)) ? String(rawRange) : '12w';
+  if (id === 'all') return { id, startISO: null, endISO: today, days: null };
+  const days = /** @type {number} */ (RANGE_DAYS[/** @type {keyof typeof RANGE_DAYS} */ (id)]);
+  return { id, startISO: addDaysISO(today, -(days - 1)), endISO: today, days };
+}
+
+function displayRecordWeight(weight, unit) {
+  const display = Number(displayWeightString(weight, unit));
+  if (Number.isFinite(display)) return display;
+  return fromCanonicalWeight(weight, unit) || 0;
+}
+
+function convertSetRecordWeights(records, unit) {
+  if (!records || typeof records !== 'object') return records;
+  const convert = (row) => (row && typeof row === 'object'
+    ? { ...row, weight: displayRecordWeight(row.weight, unit) }
+    : row);
+  return {
+    ...records,
+    repTargets: Array.isArray(records.repTargets) ? records.repTargets.map(convert) : records.repTargets,
+    bestRepsInSet: convert(records.bestRepsInSet),
+    bestRepsInSession: records.bestRepsInSession,
+    bestTimeSec: convert(records.bestTimeSec),
+    bestDistanceM: convert(records.bestDistanceM),
+  };
+}
+
+/**
  * Build the exercise-detail model.
  *
  * @param {any} state
  * @param {string} exerciseName
- * @param {{ range?: '4w'|'12w'|'6m'|'1y'|'all', metric?: string, now?: Date }} [opts]
+ * @param {{
+ *   range?: string|{id:string,startISO?:string,endISO?:string},
+ *   rangeSpec?: any,
+ *   startISO?: string,
+ *   endISO?: string,
+ *   metric?: string,
+ *   now?: Date,
+ *   setupId?: string|null,
+ *   cohort?: string,
+ *   conventionLabel?: string,
+ * }} [opts]
  */
 export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
-  const range = ['4w', '12w', '6m', '1y', 'all'].includes(String(opts.range)) ? opts.range : '12w';
   const today = localDayKey(opts.now || new Date());
-  const span = RANGE_DAYS[range];
-  const cutoff = span ? addDaysISO(today, -span) : null;
+  const window = resolveWindow(opts.rangeSpec ?? opts.range, today, opts);
+  const range = window.id;
+  const startISO = window.startISO;
+  const endISO = window.endISO;
   const unit = state?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg';
-
-  const history = exercisePerformanceHistory(state, exerciseName)
+  // Compare only one exact equipment setup bucket and calculation convention.
+  // Ordinary navigation uses the active setup and latest convention; historical
+  // record navigation may pin any stored/archived setup bucket and convention
+  // (including legacy/no setup) without reading or mutating the active choice.
+  // Mixed or malformed setup sessions fail closed in the canonical history
+  // query, and legacy rows vs frozen calculation snapshots are never merged
+  // into one improvement claim: every trend, PR, set record and comparison
+  // below comes from one genuinely comparable bucket.
+  const hasSetupSelection = opts.setupId !== undefined;
+  const hasCohortSelection = opts.cohort !== undefined && opts.cohort !== null && String(opts.cohort) !== '';
+  const historicalRecord = hasSetupSelection || hasCohortSelection;
+  const activeContext = activeSetupContext(state, exerciseName);
+  const setupContext = hasSetupSelection
+    ? setupContextFor(state, exerciseName, opts.setupId)
+    : activeContext;
+  const rawHistory = exercisePerformanceHistory(state, exerciseName, { setupId: setupContext.setupId });
+  const sessionCohort = (row) => {
+    const cohorts = new Set(
+      (Array.isArray(row?.workingSets) ? row.workingSets : []).map((set) => setCalculationCohort(set)),
+    );
+    return cohorts.size === 1 ? [...cohorts][0] : null;
+  };
+  const newestComparable = rawHistory.find((row) => sessionCohort(row) != null);
+  const latestCohort = newestComparable ? sessionCohort(newestComparable) : null;
+  const selectedCohort = hasCohortSelection ? String(opts.cohort) : latestCohort;
+  const history = (selectedCohort == null
+    ? []
+    : rawHistory.filter((row) => sessionCohort(row) === selectedCohort))
     .slice()
     .reverse(); // oldest → newest for PR baselines
+
+  // A record's context only needs the special notice when it differs from what
+  // ordinary navigation would show (another setup bucket, archived setup or a
+  // different calculation convention). The exact bucket is still always used.
+  let recordContextDiffers = false;
+  if (historicalRecord) {
+    const activeRaw = setupContext.setupId === activeContext.setupId
+      ? rawHistory
+      : exercisePerformanceHistory(state, exerciseName, { setupId: activeContext.setupId });
+    const activeNewest = activeRaw.find((row) => sessionCohort(row) != null);
+    const activeLatestCohort = activeNewest ? sessionCohort(activeNewest) : null;
+    recordContextDiffers = setupContext.setupId !== activeContext.setupId
+      || (selectedCohort != null && selectedCohort !== activeLatestCohort);
+  }
+  const cohortLabel = selectedCohort
+    ? (opts.conventionLabel || (selectedCohort === 'legacy' ? 'legacy convention' : 'current convention'))
+    : '';
 
   // "Heaviest set at N reps" is a different question from a PR, so it has its
   // own module (§7) rather than a second rule living here.
@@ -132,16 +246,29 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
   }
 
   const latestShape = all.length ? all[all.length - 1].shape : SET_MODE.REPS;
-  const visible = all
-    .filter((row) => !cutoff || row.date >= cutoff)
-    .slice()
-    .reverse(); // newest first for the evidence list
+  const visibleAsc = all.filter((row) => row.date <= endISO && (!startISO || row.date >= startISO));
+  const visible = visibleAsc.slice().reverse(); // newest first for the evidence list
+
+  // Previous equivalent calendar window, same length, ending before this one.
+  let previousRange = null;
+  let previousRows = [];
+  if (startISO && window.days) {
+    const prevEnd = addDaysISO(startISO, -1);
+    const prevStart = addDaysISO(prevEnd, -(window.days - 1));
+    if (prevStart && prevEnd) {
+      previousRange = { startISO: prevStart, endISO: prevEnd, days: window.days };
+      previousRows = all.filter((row) => row.date >= prevStart && row.date <= prevEnd);
+    }
+  }
 
   const best = all
     .filter((row) => row.shape === latestShape)
     .reduce((winner, row) => (!winner || row.top.value > winner.top.value ? row : winner), null);
   const latest = visible[0] || null;
   const previous = visible[1] || null;
+  const outsideRange = !visible.length && all.length
+    ? { latest: all[all.length - 1], best }
+    : null;
 
   const totals = visible.reduce((sum, row) => ({
     sessions: sum.sessions + 1,
@@ -193,16 +320,30 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
         : chartKind === 'volume' ? row.volume
           : chartKind === 'reps' ? row.reps
             : row.e1rm;
-  const series = visible
-    .slice()
-    .reverse()
+  const series = visibleAsc
     .map((row) => ({
       date: row.date,
       dateLabel: row.dateLabel,
+      activityId: row.activityId,
       value: valueForChart(row),
       isPr: row.isPr,
+      topText: row.top.text,
+      sets: row.sets,
+      e1rm: row.e1rm,
     }))
     .filter((point) => Number(point.value) > 0);
+
+  // Previous-period comparison for the selected chart metric: best value in
+  // this range vs the best in the immediately preceding equal-length window.
+  // Never fabricated for an unbounded/custom range with no prior window.
+  const sameShapePrevious = previousRows.filter((row) => row.shape === latestShape);
+  const previousValues = sameShapePrevious.map(valueForChart).filter((value) => value > 0);
+  const currentValues = visibleAsc.map(valueForChart).filter((value) => value > 0);
+  const previousBest = previousValues.length ? Math.max(...previousValues) : null;
+  const currentBest = currentValues.length ? Math.max(...currentValues) : null;
+  const previousComparison = previousRange && previousBest != null && currentBest != null
+    ? comparePeriodValues({ currentValue: currentBest, previousValue: previousBest, isCurrentWeek: false })
+    : null;
 
   // A3: rate of change for the e1RM trend. First→latest over the selected span,
   // reported per week; never fabricated for a single point or for holds/carries.
@@ -250,15 +391,36 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
       : best.top.text
     : '—';
 
+  const rangeBest = visibleAsc
+    .filter((row) => row.shape === latestShape)
+    .reduce((winner, row) => (!winner || valueForChart(row) > valueForChart(winner) ? row : winner), null);
+  const prSessions = visibleAsc.filter((row) => row.isPr);
+
   return {
     name: exerciseName,
     shape: latestShape,
     unit,
+    range,
+    rangeWindow: window,
+    setupContext: {
+      setupId: setupContext.setupId,
+      label: setupContext.label,
+      displayLabel: setupContext.displayLabel,
+      configured: setupContext.configured,
+      archived: setupContext.archived === true,
+      historical: historicalRecord,
+    },
+    cohort: selectedCohort || null,
+    cohortLabel,
+    historicalRecord,
+    recordContextDiffers,
     hasData: visible.length > 0,
     sessions: visible,
     series,
     best,
     bestText,
+    rangeBest,
+    rangeBestValue: rangeBest ? valueForChart(rangeBest) : null,
     latest,
     previous,
     change,
@@ -266,10 +428,9 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
     relative,
     totals,
     // Set records come from the canonical records model; the drilldown prints
-    // their loads in the athlete's unit.
-    setRecords: Array.isArray(setRecords)
-      ? setRecords.map((record) => ({ ...record, weight: fromCanonicalWeight(record.weight, unit) }))
-      : setRecords,
+    // their loads in the athlete's unit. Round through the same display
+    // formatter as top sets so pounds never leak a long floating-point tail.
+    setRecords: convertSetRecordWeights(setRecords, unit),
     chart: {
       kind: chartKind,
       unit: chartKind === 'time' ? 'seconds'
@@ -278,5 +439,12 @@ export function buildExerciseDetailModel(state, exerciseName, opts = {}) {
             : unit,
       available,
     },
+    previousRange,
+    previousBest,
+    comparison: previousComparison,
+    outsideRange,
+    prCount: prSessions.length,
+    prSessions,
+    previousRows: previousRows.length,
   };
 }
