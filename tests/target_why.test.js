@@ -3,7 +3,7 @@
 // =============================================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { explainTarget } from '../js/workout/target-why.js';
+import { explainTarget, formatProgressionSource } from '../js/workout/target-why.js';
 import { buildExerciseCard } from '../js/templates.js';
 
 test('a documented message (stall/fatigue) is the why', () => {
@@ -52,4 +52,52 @@ test('a stall message is not duplicated by the why line', () => {
   });
   assert.equal((html.match(/Squat has not improved/g) || []).length, 1);
   assert.doesNotMatch(html, /data-target-why/);
+});
+
+test('the progression source summarises the performed evidence for every loading model without a fake 0 kg', () => {
+  const weighted = formatProgressionSource({
+    progression: { mode: 'reps', loadMode: 'weighted', evidence: { weight: 20 } },
+    performance: { workingSets: [{ r: '8' }, { r: '8' }] },
+    unit: 'kg',
+  });
+  assert.equal(weighted, '20 kg × 8, 8');
+  const lbWeighted = formatProgressionSource({
+    progression: { mode: 'reps', loadMode: 'weighted', evidence: { weight: 20 } },
+    performance: { workingSets: [{ r: '8' }] },
+    unit: 'lbs',
+  });
+  assert.equal(lbWeighted, '44.1 lbs × 8');
+  const bodyweight = formatProgressionSource({
+    progression: { mode: 'reps', loadMode: 'bodyweight' },
+    performance: { workingSets: [
+      { w: '', r: '12', loadMode: 'bodyweight', bw: true },
+      { w: '', r: '12', loadMode: 'bodyweight', bw: true },
+    ] },
+  });
+  assert.equal(bodyweight, '12, 12 reps');
+  assert.doesNotMatch(bodyweight, /0 kg/);
+  const timed = formatProgressionSource({
+    progression: { mode: 'time', loadMode: 'bodyweight' },
+    performance: { workingSets: [
+      { mode: 'time', sec: 45, w: '' },
+      { mode: 'time', sec: 45, w: '' },
+    ] },
+  });
+  assert.equal(timed, '45, 45 sec');
+  const carry = formatProgressionSource({
+    progression: { mode: 'distance', loadMode: 'weighted', evidence: { topWeight: 20 } },
+    performance: { weight: 20, workingSets: [
+      { mode: 'distance', dist: 40, w: '20' },
+      { mode: 'distance', dist: 40, w: '20' },
+    ] },
+  });
+  assert.equal(carry, '20 kg × 40, 40 m');
+  const assisted = formatProgressionSource({
+    progression: { mode: 'reps', loadMode: 'assisted', evidence: { assistKg: 20 } },
+    performance: { workingSets: [
+      { w: '', r: '8', loadMode: 'assisted', assistKg: '20', band: 'M' },
+      { w: '', r: '8', loadMode: 'assisted', assistKg: '20', band: 'M' },
+    ] },
+  });
+  assert.equal(assisted, 'Assist 20 kg × 8, 8');
 });

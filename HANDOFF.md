@@ -3,15 +3,66 @@
 *Snapshot: 2026-12-18, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
-## Home Workout options inline action group — bug-fix candidate · 18 December 2026
+## Adaptive Strength Coaching (Training Intelligence 2.0) — review candidate · 18 December 2026
+
+Draft branch `opencode/training-intelligence-2` reconciles onto merged `main`
+`2f5dc09aad7e0cf35d1c52150202bd60447fa3cf` (`0.17.1`, after merged #535/#536/#537) and targets
+`0.18.0` MINOR (internal build `bd882a977698a`). Exact-head CI is authoritative;
+merge/deployment require explicit owner authorization of the exact head.
+
+The unified read-only evaluator in `js/workout/adaptive-progression.js` builds
+on the existing effort, set-shape, load-mode, unit and equipment owners. After
+the ten review corrections and the independent release review it now:
+integrates prescribed RIR/RPE ranges into strict TI1 barbell progression while
+preserving J&T/Shed models; validates every completed working set individually
+(mixed modes/shapes, invalid loads/band tiers, conventions, identities,
+incomplete/extra sets); compares only genuinely comparable history for stall
+detection (rising reps inside a range are progress); enforces equipment-aware
+increases within the configured step and owned-rung reductions; implements
+distinct Double/Linear/Rep-first/Autoregulated strategies with documented
+precedence (specialized model → exercise prescription → programme style →
+global default → Double); neutralises invalid/contradictory/unrated effort
+without treating unrated as zero RIR; suppresses planned deloads, warm-ups and
+incomplete/unfinished workouts; and gives loading-model-specific advice for
+weighted, bodyweight, banded, timed, distance, assisted (numeric/band tiers)
+and unilateral/independent-side work. Logger focus, saved recap, Progress
+stall list and Home repeated-miss action consume the same decision; existing
+Program Editor target sheet, plan/routine persistence and Settings controls
+carry the optional fields/preferences without new banners or mutation. The
+release review also fixed archived adaptive receipts, duplicated
+autoregulated effort copy, non-weighted evidence sources, reps-only apply for
+bodyweight/band/assisted rep increases, Home's prescribed-effort conflict and
+timed/distance evidence units, lb display formatting, backup import
+sanitisation and unfinished J&T/Shed receipt projection. Strict TI1 barbell
+and authored J&T/Shed progression remain intact; schema v20 and legacy records
+are unchanged.
+
+**Evidence.** `npm run verify` passed typecheck, `0.18.0` version mirrors,
+build-id `bd882a977698a` / precache checks, workflow/theme guards, **3,869 Node
+tests** and smoke. Full local `npm run preflight` passed **74/74 required
+browser checks in 906.1 s** (concurrency 3; `contrast-audit` and
+`performance-baseline` each timed out once and passed on their allowed
+retry). Rendered captures inspected at 390 Light, 390 Studio dark 200%,
+320 Light Settings, bodyweight logger with reps-only apply and source
+evidence, Home coaching line, Program Editor target sheet/styles, saved recap
+next line and Progress progress check:
+[gallery](docs/screenshots/adaptive-strength-coaching/README.md). Ledger,
+literature limits, independent review corrections and ASC-01..08 (ASC-07/08
+proposed): [adaptive coaching ledger](docs/design/adaptive-strength-coaching/README.md).
+Physical Android acceptance remains **NOT RUN**; the optional recovery-signal
+hook is tested but not yet wired into a production surface; ASC-07/08
+(set-specific effort roles/exercise style preferences and technique/equipment
+fingerprint) remain intentionally deferred.
+
+## Home Workout options inline action group — merged (0.17.1) · 18 December 2026
 
 Branch `opencode/home-workout-options-fix` reconciles the Home Workout options
 fix onto `main` `f373082b` (`0.17.0`, after merged #535/#536) and targets
-`0.17.1` (PATCH, internal build `be56092e6d16b`). Draft
-[PR #537](https://github.com/mjb96/openHybrid/pull/537) is updated from the
-verified head; exact-head CI is authoritative and merge/deployment require
-explicit owner authorization of the new exact head. The reconciled tree
-preserves both the WLC-10/WLC-05 combined implementation and this Home fix.
+`0.17.1` (PATCH, internal build `be56092e6d16b`). [PR #537](https://github.com/mjb96/openHybrid/pull/537)
+was squash-merged at owner-approved exact head `282b0eaa` as
+`2f5dc09aad7e0cf35d1c52150202bd60447fa3cf`; the merged tree matches the approved
+tree and preserves both the WLC-10/WLC-05 combined implementation and this Home
+fix.
 
 The Home Today card's `Workout options` control now toggles an inline Studio
 action group inside the card instead of opening the shared floating
@@ -41,7 +92,9 @@ Refreshed before/after captures were inspected at 412/390, both themes and
 
 **Pending.** Physical Android device acceptance (Pixel 8 Pro gesture/three-button
 Back, large text and real WebView touch) is **NOT RUN** (human/device gate).
-Merge remains unauthorized pending explicit owner approval of the exact PR head.
+Production deployment verification: all **438** staged files matched byte-for-byte at
+`https://openhybrid.app` with cache `openhybrid-v122-h72f37a3e2b8a`, `0.17.1` and
+build `be56092e6d16b` (`/tmp/prod-verify-537.log`).
 ## WLC-05 inline effort and Workout logging settings — review candidate · 17 December 2026
 
 Draft [#536](https://github.com/mjb96/openHybrid/pull/536) on branch

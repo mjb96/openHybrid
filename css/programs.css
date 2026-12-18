@@ -3053,6 +3053,7 @@ html[data-theme="dark"] .active-prog-continue-btn:not(.active-prog-continue-btn-
   background: var(--bg-input); color: var(--text-primary); font-size: .95rem;
 }
 .program-editor__target-hint { margin: 12px 0 14px; font-size: .72rem; line-height: 1.5; color: var(--text-muted); }
+.program-editor__target-effort { display: block; margin-top: 2px; color: var(--accent-text, var(--accent)); font-size: .64rem; font-weight: 650; line-height: 1.25; }
 .program-editor__target-actions { display: flex; gap: 10px; }
 .program-editor__target-clear {
   flex: 1; min-height: var(--touch-target);

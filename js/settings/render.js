@@ -280,6 +280,9 @@ function controlRow(key, state, store, meta = {}) {
     const optionLabel = (choice) => {
       if (entry.key === 'palette') return choice === 'midnight' ? 'Studio dark' : titleCase(String(choice).replace(/_/g, ' '));
       if (entry.key === 'effortTrackingMode') return ({ off: 'Off', rir: 'RIR', rpe: 'RPE' }[String(choice)] || titleCase(String(choice)));
+      // Keep the four-option strategy selector on one line at 320px while the
+      // full "Autoregulated (RIR)" name stays in the Program Editor and summary.
+      if (entry.key === 'progressionStrategy') return ({ double: 'Double', linear: 'Linear', 'rep-first': 'Rep-first', autoregulated: 'Auto' }[String(choice)] || titleCase(String(choice)));
       return titleCase(String(choice).replace(/_/g, ' '));
     };
     control = segmentedControl({ key, label, value, disabled: !enabled.ok, options: (entry.choices || []).map((choice) => ({ value: choice, label: optionLabel(choice) })) });
@@ -354,6 +357,7 @@ function genericGroups(pageId, state, store) {
   if (pageId === 'training.workout') {
     add('Workout logging', ['effortTrackingMode', 'rateWarmupEffort', 'completeSetOnEffort']);
     add('Logging', ['previousValuesScope', 'progressionIncrement', 'showPlateHints', 'keepAwake', 'livePR']);
+    add('Progression', ['progressionStrategy', 'progressionGoal']);
     add('Warm-up', ['autoWarmupRamp']);
     add('Rest timer', ['restTimerEnabled']);
     const rest = state?.settings?.restPeriods || DEFAULT_REST_TIERS;

@@ -30,6 +30,7 @@ import { normaliseGroupId, pruneSingleMemberGroups } from '../workout/superset.j
 import { MAX_ROUTINE_LIFTS, MAX_ROUTINE_SETS, newRoutineId } from './store.js';
 import { liftTarget } from '../engine.js';
 import { getWeekModifier } from '../schema.js';
+import { normalizeEffortTarget } from '../workout/adaptive-progression.js';
 
 const ROUTINE_BADGE = 'Routine';
 const ROUTINE_COLOR = 'var(--accent-blue)';
@@ -186,6 +187,11 @@ export function prescriptionForSets(state, name, sets) {
   const storedBasis = LOAD_BASES.includes(anchor?.basis) ? anchor.basis : null;
   const basis = storedBasis || (supportsLoadBasis(name) ? 'total' : null);
   if (basis) prescription.basis = basis;
+  const effort = normalizeEffortTarget(anchor);
+  if (effort) {
+    prescription.targetRirMin = effort.rirMin;
+    prescription.targetRirMax = effort.rirMax;
+  }
   return prescription;
 }
 
@@ -291,6 +297,11 @@ export function buildRoutineFromPlanDay(program, dayKey, options = {}) {
       weight: Number.isFinite(Number(stored?.weight)) && Number(stored.weight) > 0 ? Number(stored.weight) : null,
       restSec: Number.isFinite(Number(stored?.restSec)) && Number(stored.restSec) > 0 ? Number(stored.restSec) : null,
     };
+    const effort = normalizeEffortTarget(stored ? stored : target);
+    if (effort) {
+      prescription.targetRirMin = effort.rirMin;
+      prescription.targetRirMax = effort.rirMax;
+    }
     const groupId = normaliseGroupId(stored?.groupId);
     if (groupId) prescription.groupId = groupId;
     prescriptions[name] = prescription;
@@ -364,6 +375,11 @@ function routineSet(prescription) {
   if (prescription?.assistKg != null) set.assistKg = String(prescription.assistKg);
   if (prescription?.loadMode && prescription.loadMode !== 'weighted') set.loadMode = prescription.loadMode;
   if (prescription?.basis) set.basis = prescription.basis;
+  const effort = normalizeEffortTarget(prescription);
+  if (effort) {
+    set.targetRirMin = effort.rirMin;
+    set.targetRirMax = effort.rirMax;
+  }
   return set;
 }
 
