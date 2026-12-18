@@ -68,7 +68,8 @@ program mutation.
    ratings are neutral it falls back to completed-work rules). Precedence is:
    authored J&T/Shed model → explicit per-exercise prescription target →
    explicit programme style → global Settings default → Double. Settings →
-   Training → Workout renders the two new controls (`progressionStrategy`,
+   Training → Workout renders the two new controls (`progressionStrategy`
+   with a compact `Auto` chip so all four options stay on one line at 320px, and
    `progressionGoal`); the Program Editor shows the effective style and marks
    when it is using the app default.
 6. **Strict effort handling.** `normalizeEffortTarget` accepts canonical RIR or
@@ -191,7 +192,7 @@ physical step after strategy direction is chosen.
   version/build-id/precache checks, workflow/theme guards, **3,862 Node tests**
   and smoke; targeted real-browser `program-editor` and
   `settings-interaction` checks passed; full local `npm run preflight` passed
-  **74/74 required browser checks in 824.8 s** (concurrency 3; one
+  **74/74 required browser checks in 762.7 s** (concurrency 3; one
   `history-browser-check` timeout retry passed on retry). Rendered captures were
   produced by `node scripts/adaptive-coaching-capture.mjs` and inspected.
 - New `tests/adaptive_progression.test.js` (23 test groups with nested

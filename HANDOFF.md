@@ -7,7 +7,7 @@ session. A handoff records observed facts; it does not authorize scope by itself
 
 Draft branch `opencode/training-intelligence-2` reconciles onto merged `main`
 `2f5dc09aad7e0cf35d1c52150202bd60447fa3cf` (`0.17.1`, after merged #535/#536/#537) and targets
-`0.18.0` MINOR (internal build `b777abacf3c4f`). Exact-head CI is authoritative;
+`0.18.0` MINOR (internal build `b5d164801cd42`). Exact-head CI is authoritative;
 merge/deployment require explicit owner authorization of the exact head.
 
 The unified read-only evaluator in `js/workout/adaptive-progression.js` builds
@@ -37,7 +37,7 @@ Targeted `program-editor-browser-check` and `settings-interaction-browser-check`
 passed; rendered captures were inspected at 390 Light, 390 Studio dark 200%,
 Program Editor target sheet/styles, Settings Progression, saved recap next line
 and Progress progress check: [gallery](docs/screenshots/adaptive-strength-coaching/README.md).
-Full local `npm run preflight` passed **74/74 required browser checks in 824.8 s** (concurrency 3; one `history-browser-check` timeout retry passed on retry).
+Full local `npm run preflight` passed **74/74 required browser checks in 762.7 s** (concurrency 3; one browser-check timeout retry passed on retry).
 Ledger, literature limits and ASC-01..08 (ASC-07/08 proposed): [adaptive coaching ledger](docs/design/adaptive-strength-coaching/README.md).
 Physical Android acceptance remains **NOT RUN**; ASC-07/08 (set-specific effort
 roles/exercise style preferences and technique/equipment fingerprint) remain
