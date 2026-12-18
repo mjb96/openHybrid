@@ -1182,34 +1182,77 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   counted as zero. `strength-volume` is now a declared (non-toggle) destination of
   the Main exercises band so the registry guard accepts it, and the Volume
   contexts hide the inherited range chip (they own Week | Trends).
-- Progress & Analytics 2.0 overview (0.20.0 review candidate):
+- Progress & Analytics 2.0 (0.20.0 review candidate):
   `js/analytics/progress-overview.js` is the pure landing story composer and
   `views/view-progress-overview.js` is its presentation. It composes
   `buildRangeSummary` (current + equal-length previous range),
-  `collectStrengthHistory` for the bounded series (5 equal buckets for 30D,
-  6 for 3M, calendar months for 1Y, bounded months/years for All),
-  `buildRecordIndex` for recent estimated-1RM PR cards, and the existing Muscles
-  band model/body map for the anatomical training map. It adds no state mutation,
-  no second e1RM/PR/muscle rule and no interpreted recovery score. The hub places
-  the existing four-cell `.pg-summary` inside the Momentum hero (exactly once),
-  then Record book and Training map above the unchanged `[data-band]` list; the
-  `musclesBody` hide preference suppresses the map but keeps ranked muscles.
-  Overview metric chips (`Volume|Sets|Sessions`) persist an additive optional
-  `settings.ui.progress.storyMetric` via `js/ui/customize.js` (absent on legacy
-  data, invalid imports repaired, merge fills an unset/local choice wins),
-  restore focus and announce the change. `[data-action]` scanners must declare
-  `story-metric` in `MUTATE_ACTIONS` (`js/navigation/destinations.js`);
-  band detail headers carry explicit `data-band-origin` so origin-aware Back
-  focus remains unambiguous when another control shares a context.
+  `collectStrengthHistory` for the bounded series (daily weekday buckets for 7D
+  and short custom windows, 5 equal buckets for 30D, 6 for 3M, calendar months
+  for 1Y, bounded months/years for All, max 48 buckets),
+  `buildRecordIndex` for featured/supporting estimated-1RM cards with gain
+  indicators, favourite-exercise summaries from the canonical
+  `buildExerciseDetailModel`, and the Muscles band model for the original
+  anatomical Training map. It adds no state mutation, no second e1RM/PR/muscle
+  rule and no interpreted recovery score. The hub places the existing four-cell
+  `.pg-summary` inside the Momentum hero (exactly once, omitting the selected
+  headline metric), then Pinned exercises, Record book and Training map above the
+  unchanged `[data-band]` list; the `musclesBody` hide preference suppresses the
+  figure but keeps ranked muscles. Overview metric chips (`Volume|Sets|Sessions`)
+  and the selected range (`7d|30d|3m|1y|all|custom`) persist additive optional
+  `settings.ui.progress.storyMetric` / `settings.ui.progress.range` via
+  `js/ui/customize.js` (absent on legacy data, invalid imports repaired, merge
+  fills an unset/local choice wins; absent range defaults to 30D). Range presets
+  are ordered `7D, 30D, 3M, 1Y, All`, with 7D resolving to today−6..today and
+  custom `{id:'custom',startISO,endISO}` validated as inclusive local dates
+  capped at today; both compare against the immediately preceding equal window.
+  Custom and existing range interactions restore focus and announce changes;
+  `[data-action]` scanners must keep their mutation/action intents declared in
+  `js/navigation/destinations.js` (`story-metric`, `range`, `map-muscle`,
+  `muscle-filter`, `grouping`, `focus`, `custom-range-*`, `pin-exercise`, plus
+  `sheet/progress-compare`, `open/close-progress-compare`, `share-exercise-progress`;
+  the brief's registry count is checked by `doc_facts`). Band detail headers
+  carry explicit `data-band-origin` so origin-aware Back focus remains
+  unambiguous when another control shares a context.
+  `js/analytics/charts/chart-geometry.js` + `interactive-chart.js` own the
+  reusable accessible chart: pointer/touch scrubbing (`touch-action: pan-y`, no
+  scroll hijack), keyboard arrows/Home/End/Enter, floating tooltip clamped by
+  `ResizeObserver`, previous-period overlay, PR markers, `<details>` data table
+  and a full-screen DOM dialog with Escape/focus restore; reduced-motion CSS
+  disables dot transitions. `js/analytics/anatomy.js` is original inline SVG
+  front/back artwork (19 canonical muscle keys, mirrored left-side paths,
+  pointer-addressable regions with hover titles and selected state; SVG
+  `role="img"` with the 44px native muscle select/filter chips as the
+  keyboard/screen-reader equivalent, plus decorative mode) shared by `js/home/body-heatmap.js`, the overview
+  and canvas heat rendering; the earlier vendored `js/home/body-paths.js` is
+  removed and `NOTICE.md` retains historical Apache-2.0 attribution.
+  `js/analytics/muscles.js` adds direct/assisting credits, contributor exercises,
+  exact workout activity ids and aligned 8-week history for the map's
+  All/Direct/Assisting filter, 19-option select, direct/assist split, previous
+  comparison, contributors and exact workout links (credit weights remain
+  descriptive heuristics; no optimal-volume red/green claim).
   `records-sheet.js` converts canonical e1RM values to the display unit
   (`displayWeightString`), labels all-time/feed sections as estimated 1RM,
-  separates the method from directly achieved set records (owned by exercise
-  analytics `set-records.js`) and shows summary stats while retaining table/feed/
-  search contracts. Exercise analytics charts carry
-  `activityId`-linked latest-session navigation, gradient fills, friendly
-  evidence dates and a “Direct set records” heading; estimated e1RM remains
-  labelled everywhere. Design, evidence review, before/after gallery, methods
-  and acceptance matrix: `docs/design/progress-analytics-2/README.md`.
+  features the latest achievement, collapses the method behind `<details>`,
+  separates directly achieved set records (owned by exercise analytics
+  `set-records.js`) and retains table/feed/search contracts. Exercise analytics
+  (`exercise-detail.js`, `views/view-strength-entity.js`) is chart-led with the
+  `7D/30D/3M/1Y/All` + custom vocabulary, metric switcher, previous-period best
+  line/PR markers, Performance read, Direct set records, `activityId`-linked
+  latest-session navigation, Pin to Progress (existing `settings.favouriteExercises`
+  only, no new store) and Share chart (`drawExerciseProgressCard`).
+  `js/analytics/period-compare.js` + `compare-sheet.js` own the managed
+  `sheet/progress-compare` bottom sheet: equal/unequal window normalisation,
+  totals/per-week rates, activation adherence projected from the current
+  schedule, matched same-exercise median e1RM comparisons only with ≥2 dated
+  sessions in both periods, muscle share deltas, PRs and method notes;
+  `view-year-heatmap.js` adds the annual strip, active-weeks/longest-streak facts
+  and quarter tabs while retaining all 12 monthly grids and day buttons;
+  `js/ui/photo-viewer.js` adds Side-by-side / Split comparison with a 44px
+  reveal range; Progress/Exercise share canvases reuse existing `CARD_*` colour
+  constants. All new visual rules are token-only in `css/brand-consistency.css`
+  and `css/progress.css` (no new theme literals). Design, requirements ledger,
+  calculation matrix, evidence review, before/after gallery and acceptance
+  matrix: `docs/design/progress-analytics-2/README.md`.
 - Exercise drilldown (PG13): the chart has a **metric switcher** (`e1RM · Top
   load · Volume · Reps`, or `Time`/`Weight` for holds and `Distance`/`Weight` for
   carries) that only selects a field the model already holds — no second

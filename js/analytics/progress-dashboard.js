@@ -105,6 +105,9 @@ const STRENGTH_BANDS = ['muscles', 'exercises'];
  * @param {{
  *   todayISO?: string,
  *   rangeId?: string,
+ *   rangeSpec?: any,
+ *   startISO?: string,
+ *   endISO?: string,
  *   earliestISO?: string|null,
  *   program?: any,
  *   days?: string[],
@@ -120,8 +123,10 @@ export function buildProgressDashboard(state, options = {}) {
   const todayISO = localDayKey(options.todayISO || new Date());
   if (!todayISO) throw new Error('buildProgressDashboard: invalid todayISO');
 
-  const range = /** @type {any} */ (resolveRange(options.rangeId, todayISO, {
+  const range = /** @type {any} */ (resolveRange(options.rangeSpec ?? options.rangeId, todayISO, {
     earliestISO: options.earliestISO || null,
+    startISO: options.startISO,
+    endISO: options.endISO,
   }));
   const previous = previousRange(range);
   const focus = normalizeFocus(options.focus);

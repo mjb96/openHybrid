@@ -20,6 +20,14 @@ const H = 1350; // portrait 4:5, the shape social feeds crop least
 
 // Canvas cannot inherit the CSS stack, so the share card names it explicitly.
 const FONT_STACK = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+// Share images are always painted in the OpenHybrid dark card palette. These
+// constants live here once (the canvas cannot inherit CSS custom properties).
+const CARD_BG = '#020408';
+const CARD_ACCENT = '#22d3ee';
+const CARD_TEXT = '#f8fafc';
+const CARD_MUTED = '#94a3b8';
+const CARD_ROW = 'rgba(255,255,255,0.05)';
+const CARD_DIM = '#475569';
 
 const LABEL = {
   pulse: 'This week', balance: 'Training mix', muscles: 'Muscle volume',
@@ -97,52 +105,219 @@ export function drawProgressCard(rows, options = {}) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
 
-  ctx.fillStyle = '#020408';
+  ctx.fillStyle = CARD_BG;
   ctx.fillRect(0, 0, W, H);
+  // Brand accent rail and a quiet header rule make the card feel designed
+  // without adding a second palette.
+  ctx.fillStyle = CARD_ACCENT;
+  ctx.fillRect(64, 56, 64, 6);
+  ctx.fillStyle = CARD_ROW;
+  ctx.fillRect(64, 300, W - 128, 2);
 
   const items = (rows || []).filter((row) => row && row.value).slice(0, 7);
 
-  ctx.fillStyle = '#22d3ee';
+  ctx.fillStyle = CARD_ACCENT;
   ctx.font = `800 26px ${FONT_STACK}`;
-  ctx.fillText('OPENHYBRID · PROGRESS', 64, 110);
+  ctx.fillText('OPENHYBRID · PROGRESS', 64, 108);
 
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = CARD_TEXT;
   ctx.font = `800 76px ${FONT_STACK}`;
-  ctx.fillText(options.title || 'Your training', 64, 200);
+  ctx.fillText(options.title || 'Your training', 64, 194);
 
   if (options.subtitle) {
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = CARD_MUTED;
     ctx.font = `600 30px ${FONT_STACK}`;
-    ctx.fillText(options.subtitle, 64, 250);
+    ctx.fillText(options.subtitle, 64, 246);
   }
 
-  let y = 350;
+  let y = 362;
   for (const row of items) {
-    ctx.fillStyle = 'rgba(255,255,255,0.05)';
-    ctx.fillRect(64, y - 46, W - 128, 132);
+    ctx.fillStyle = CARD_ROW;
+    ctx.fillRect(64, y - 46, W - 128, 122);
+    ctx.fillStyle = CARD_ACCENT;
+    ctx.fillRect(64, y - 46, 5, 122);
 
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = CARD_MUTED;
     ctx.font = `800 24px ${FONT_STACK}`;
     ctx.fillText(String(row.label || LABEL[row.bandId] || row.bandId || '').toUpperCase(), 96, y - 6);
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = `800 48px ${FONT_STACK}`;
-    ctx.fillText(String(row.value), 96, y + 50);
+    ctx.fillStyle = CARD_TEXT;
+    ctx.font = `800 46px ${FONT_STACK}`;
+    ctx.fillText(String(row.value), 96, y + 46);
 
     if (row.note) {
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = CARD_MUTED;
       ctx.font = `600 24px ${FONT_STACK}`;
       const width = ctx.measureText(String(row.note)).width;
-      ctx.fillText(String(row.note), W - 96 - width, y + 50);
+      ctx.fillText(String(row.note), W - 96 - width, y + 46);
     }
-    y += 148;
+    y += 138;
   }
 
-  ctx.fillStyle = '#475569';
+  ctx.fillStyle = CARD_DIM;
   ctx.font = `600 22px ${FONT_STACK}`;
   ctx.fillText('Logged locally · no account, no sync', 64, H - 60);
 
   return canvas;
+}
+
+/**
+ * Draw an exercise-performance chart share card. Values arrive already in the
+ * athlete's display unit from `buildExerciseDetailModel`; this function only
+ * paints the model it is handed.
+ * @param {any} model
+ * @param {{ name?: string, rangeLabel?: string }} [options]
+ * @returns {HTMLCanvasElement}
+ */
+export function drawExerciseProgressCard(model, options = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  const name = options.name || model?.name || 'Exercise';
+  const points = Array.isArray(model?.series) ? model.series : [];
+  const accent = CARD_ACCENT;
+  const text = CARD_TEXT;
+  const muted = CARD_MUTED;
+
+  ctx.fillStyle = CARD_BG;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = accent;
+  ctx.fillRect(64, 56, 64, 6);
+
+  ctx.fillStyle = accent;
+  ctx.font = `800 26px ${FONT_STACK}`;
+  ctx.fillText('OPENHYBRID · EXERCISE PROGRESS', 64, 108);
+
+  ctx.fillStyle = text;
+  ctx.font = `800 68px ${FONT_STACK}`;
+  const title = String(name).length > 30 ? `${String(name).slice(0, 29)}…` : String(name);
+  ctx.fillText(title, 64, 192);
+
+  if (options.rangeLabel) {
+    ctx.fillStyle = muted;
+    ctx.font = `600 28px ${FONT_STACK}`;
+    ctx.fillText(options.rangeLabel, 64, 240);
+  }
+
+  if (model?.latest) {
+    ctx.fillStyle = muted;
+    ctx.font = `800 24px ${FONT_STACK}`;
+    ctx.fillText(`LATEST · ${String(model.latest.dateLabel || '').toUpperCase()}`, 64, 318);
+    ctx.fillStyle = text;
+    ctx.font = `800 72px ${FONT_STACK}`;
+    ctx.fillText(String(model.latest.top?.text || '—'), 64, 394);
+    ctx.fillStyle = muted;
+    ctx.font = `600 28px ${FONT_STACK}`;
+    const change = model.change ? `${model.change.text} · ${model.latest.sets} working sets` : `${model.latest.sets} working sets`;
+    ctx.fillText(change, 64, 440);
+  }
+
+  // Chart card.
+  ctx.fillStyle = CARD_ROW;
+  ctx.fillRect(64, 502, W - 128, 500);
+  ctx.fillStyle = accent;
+  ctx.fillRect(64, 502, 5, 500);
+
+  ctx.fillStyle = muted;
+  ctx.font = `800 24px ${FONT_STACK}`;
+  ctx.fillText('PERFORMANCE TREND', 96, 552);
+
+  if (points.length) {
+    const values = points.map((point) => Number(point.value) || 0);
+    const max = Math.max(...values, 1);
+    const min = Math.min(...values, max);
+    const top = max + (max - min || max * 0.1) * 0.12;
+    const bottom = Math.max(0, min - (max - min || max * 0.1) * 0.18);
+    const left = 112;
+    const right = W - 112;
+    const topY = 604;
+    const bottomY = 904;
+    const toX = (index) => left + (points.length === 1 ? (right - left) / 2 : (index / (points.length - 1)) * (right - left));
+    const toY = (value) => bottomY - ((value - bottom) / ((top - bottom) || 1)) * (bottomY - topY);
+
+    ctx.strokeStyle = CARD_ROW;
+    ctx.lineWidth = 2;
+    for (const fraction of [0, 0.5, 1]) {
+      const gy = bottomY - fraction * (bottomY - topY);
+      ctx.beginPath();
+      ctx.moveTo(left, gy);
+      ctx.lineTo(right, gy);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    points.forEach((point, index) => {
+      const x = toX(index);
+      const y = toY(Number(point.value) || 0);
+      if (index === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    points.forEach((point, index) => {
+      const x = toX(index);
+      const y = toY(Number(point.value) || 0);
+      ctx.fillStyle = point.isPr ? CARD_TEXT : accent;
+      ctx.beginPath();
+      ctx.arc(x, y, point.isPr ? 10 : 7, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.fillStyle = muted;
+    ctx.font = `600 22px ${FONT_STACK}`;
+    ctx.fillText(String(points[0].dateLabel || ''), left, 950);
+    ctx.fillText(String(points[points.length - 1].dateLabel || ''), right - 150, 950);
+  } else {
+    ctx.fillStyle = muted;
+    ctx.font = `600 28px ${FONT_STACK}`;
+    ctx.fillText('No sessions in this range.', 96, 720);
+  }
+
+  const stats = [
+    ['SESSIONS', String(model?.totals?.sessions ?? 0)],
+    ['BEST SET', String(model?.bestText || '—')],
+    ['TOTAL VOLUME', model?.totals?.volume > 0 ? formatVolume(model.totals.volume, model.unit || 'kg') : '—'],
+    ['EST. PRs', String(model?.prCount ?? 0)],
+  ];
+  stats.forEach(([label, value], index) => {
+    const col = index % 2;
+    const row = Math.floor(index / 2);
+    const x = 64 + col * 500;
+    const y = 1074 + row * 110;
+    ctx.fillStyle = muted;
+    ctx.font = `800 22px ${FONT_STACK}`;
+    ctx.fillText(label, x, y);
+    ctx.fillStyle = text;
+    ctx.font = `700 38px ${FONT_STACK}`;
+    ctx.fillText(String(value), x, y + 46);
+  });
+
+  ctx.fillStyle = CARD_DIM;
+  ctx.font = `600 22px ${FONT_STACK}`;
+  ctx.fillText('Logged locally · no account, no sync', 64, H - 60);
+  return canvas;
+}
+
+/**
+ * Share one exercise's performance chart as a privacy-conscious PNG.
+ * @param {any} model
+ * @param {{ name?: string, rangeLabel?: string, toast?: (message: string) => void }} [options]
+ */
+export function shareExerciseProgress(model, options = {}) {
+  const canvas = drawExerciseProgressCard(model, options);
+  const slug = String(options.name || model?.name || 'exercise').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'exercise';
+  const caption = model?.latest
+    ? `My ${options.name || model?.name || 'exercise'} progress on openHybrid: ${model.latest.top.text}${model.change ? `, ${model.change.text}` : ''}.`
+    : `My exercise progress on openHybrid.`;
+  return shareImageCanvas(canvas, {
+    filename: `openhybrid-exercise-${slug}.png`,
+    title: `${options.name || model?.name || 'Exercise'} progress`,
+    caption,
+    toast: options.toast || (() => {}),
+    savedMessage: 'Exercise card saved',
+  });
 }
 
 /**

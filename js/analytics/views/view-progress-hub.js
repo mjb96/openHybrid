@@ -29,6 +29,8 @@ import { formatRunDistance } from '../../workout/run-units.js';
 import { fromCanonicalWeight } from '../../metrics/weight-unit.js';
 import { formatVolume } from '../utils.js';
 import { overviewHTML } from './view-progress-overview.js';
+import { initInteractiveCharts } from '../charts/interactive-chart.js';
+import { addDaysISO, localDayKey } from '../../dates.js';
 
 const BAND_VIEWS = Object.freeze({
   pulse: renderPulse, readiness: renderReadiness, balance: renderBalance, muscles: renderMuscles, exercises: renderExercises,
@@ -158,13 +160,14 @@ function durationLabel(seconds) {
 }
 
 /**
- * The selected period in one row. It is informational except the Volume cell,
- * which opens the screen that owns tonnage; nothing here duplicates a band's
- * headline (Pulse is the current week, Readiness is today).
+ * The selected period's supporting metrics, kept to four cells and never
+ * repeating the headline figure: the metric chosen in the overview is omitted
+ * from the strip. Volume detail remains a 44px destination inside the strip.
  */
 function summaryHTML(summary, extras) {
   if (!summary?.hasData) return '';
   const unit = extras.weightUnit === 'lbs' ? 'lbs' : 'kg';
+  const metric = extras.storyMetric === 'sets' || extras.storyMetric === 'sessions' ? extras.storyMetric : 'volume';
   const timeText = durationLabel(summary.durationSec);
   const volumeText = summary.volumeKg > 0 ? formatVolume(summary.volumeKg, unit) : '—';
   const breakdown = [
@@ -172,17 +175,74 @@ function summaryHTML(summary, extras) {
     `${summary.runSessions} run${summary.runSessions === 1 ? '' : 's'}`,
     summary.walkSessions ? `${summary.walkSessions} walk${summary.walkSessions === 1 ? '' : 's'}` : '',
   ].filter(Boolean).join(', ');
-  const aria = `${summary.range?.spanLabel || 'Selected period'}: ${summary.sessions} sessions (${breakdown}), ${timeText} training time, ${volumeText} lifted, ${summary.workingSets} working sets`;
+  const aria = `${summary.range?.spanLabel || 'Selected period'}: ${summary.sessions} sessions (${breakdown}), ${timeText} training time, ${volumeText} lifted, ${summary.workingSets} working sets, ${summary.activeDays} active days`;
   const cell = (value, label) => `<div class="pg-summary__cell"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
+  const volumeCell = summary.volumeKg > 0
+    ? `<button type="button" class="pg-summary__cell pg-summary__cell--action" data-action="open-analytics" data-context="strength-volume" data-parent-context="hub" aria-label="${esc(`${volumeText} lifted — open volume detail`)}"><b>${esc(volumeText)}</b><span>Volume</span></button>`
+    : cell('—', 'Volume');
+  /** @type {Record<string, string>} */
+  const cells = {
+    sessions: cell(String(summary.sessions), summary.sessions === 1 ? 'Session' : 'Sessions'),
+    time: cell(timeText, 'Time'),
+    volume: volumeCell,
+    sets: cell(String(summary.workingSets), summary.workingSets === 1 ? 'Set' : 'Sets'),
+    active: cell(String(summary.activeDays), summary.activeDays === 1 ? 'Active day' : 'Active days'),
+  };
+  const order = metric === 'volume'
+    ? ['sessions', 'time', 'sets', 'active']
+    : metric === 'sets'
+      ? ['sessions', 'time', 'volume', 'active']
+      : ['time', 'volume', 'sets', 'active'];
+  const detail = metric === 'volume'
+    ? `<button type="button" class="pg-summary__detail" data-action="open-analytics" data-context="strength-volume" data-parent-context="hub" aria-label="Open volume detail">Volume detail <span aria-hidden="true">→</span></button>`
+    : '';
   return `<div class="pg-summary" role="group" aria-label="${esc(aria)}">
-      ${cell(String(summary.sessions), summary.sessions === 1 ? 'Session' : 'Sessions')}
-      ${cell(timeText, 'Time')}
-      <button type="button" class="pg-summary__cell pg-summary__cell--action" data-action="open-analytics" data-context="strength-volume" data-parent-context="hub" aria-label="${esc(`${volumeText} lifted — open volume detail`)}">
-        <b>${esc(volumeText)}</b><span>Volume</span>
-      </button>
-      ${cell(String(summary.workingSets), summary.workingSets === 1 ? 'Set' : 'Sets')}
+      ${order.map((id) => cells[id]).join('')}
+      ${detail}
     </div>
     ${summary.durationMissing > 0 ? `<p class="pg-summary__note">Time recorded for ${summary.sessions - summary.durationMissing} of ${summary.sessions} sessions.</p>` : ''}`;
+}
+
+function calendarIcon() {
+  return `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+    <rect x="3.5" y="5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    <path d="M3.5 9.5h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  </svg>`;
+}
+
+/**
+ * The standard range chips plus a discreet calendar control for a custom
+ * inclusive range. Applying validates local calendar keys and the inclusive
+ * order before persisting.
+ */
+function rangeControlsHTML(extras) {
+  const range = extras.range || null;
+  const rangeId = range?.id || extras.rangeId || '30d';
+  const today = localDayKey(new Date());
+  const customActive = rangeId === 'custom';
+  const fallbackStart = /** @type {string} */ (addDaysISO(today, -29));
+  const startValue = range?.startISO || fallbackStart;
+  const endValue = range?.endISO || today;
+  return `<div class="pg-range-row">
+      ${rangeBar(RANGE_PRESETS, rangeId)}
+      <details class="pg-custom${customActive ? ' is-active' : ''}" data-pg-custom>
+        <summary class="pg-custom__toggle" data-pg-custom-toggle aria-label="${esc(customActive && range?.spanLabel ? `Custom date range: ${range.spanLabel}` : 'Choose custom date range')}" title="Custom date range">${calendarIcon()}</summary>
+        <div class="pg-custom__panel">
+          <div class="pg-custom__head"><strong>Custom range</strong><span>Inclusive local dates</span></div>
+          <label class="pg-custom__field"><span>Start</span>
+            <input type="date" id="pgCustomStart" data-pg-custom-start value="${esc(startValue)}" max="${esc(today)}" aria-label="Custom range start date">
+          </label>
+          <label class="pg-custom__field"><span>End</span>
+            <input type="date" id="pgCustomEnd" data-pg-custom-end value="${esc(endValue)}" max="${esc(today)}" aria-label="Custom range end date">
+          </label>
+          <p class="pg-custom__error" role="alert" hidden></p>
+          <div class="pg-custom__actions">
+            <button type="button" class="pg-custom__apply" data-pg-custom-apply>Apply</button>
+            <button type="button" class="pg-custom__cancel" data-pg-custom-cancel>Cancel</button>
+          </div>
+        </div>
+      </details>
+    </div>`;
 }
 
 /** The two header icons are destinations, not decoration. */
@@ -223,9 +283,12 @@ function headerActions(extras) {
  *   hidden?: string[],
  *   story?: any,
  *   storyMetric?: 'volume'|'sets'|'sessions',
+ *   range?: any,
  *   weightUnit?: string,
  *   distanceUnit?: string,
  *   selectedMuscle?: string,
+ *   mapMuscle?: string,
+ *   muscleFilter?: string,
  * }} [extras]
  */
 export function renderProgressHub(container, model, hidden = [], extras = {}) {
@@ -241,6 +304,8 @@ export function renderProgressHub(container, model, hidden = [], extras = {}) {
     unit: extras.weightUnit || 'kg',
     summaryHtml,
     hidden: hiddenIds,
+    selectedMuscle: extras.mapMuscle,
+    muscleFilter: extras.muscleFilter,
   });
 
   // "Nothing is logged yet" is only true when NO band has any data. A weigh-in
@@ -262,8 +327,11 @@ export function renderProgressHub(container, model, hidden = [], extras = {}) {
       ${headerActions(extras)}
     </div>
     <div class="pg-controls">
-      ${rangeBar(RANGE_PRESETS, extras.rangeId || '30d')}
-      ${focusHTML(extras)}
+      ${rangeControlsHTML(extras)}
+      <div class="pg-control-row">
+        ${focusHTML(extras)}
+        <button type="button" class="pg-compare-btn" data-action="open-progress-compare" aria-label="Compare training periods">Compare periods</button>
+      </div>
     </div>
     ${overview || summaryHtml}
     ${intro}
@@ -279,6 +347,8 @@ export function renderProgressHub(container, model, hidden = [], extras = {}) {
           </div>`
         : bands)}`;
 
-  // Thumbnails read a blob, which is async; the band must not wait on the disk.
+  // Charts bind pointer/keyboard exploration once; thumbnails read a blob,
+  // which is async, so the band must not wait on the disk.
+  initInteractiveCharts(container);
   hydratePhotoThumbs(container);
 }

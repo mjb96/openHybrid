@@ -392,22 +392,46 @@ html[data-theme="light"] .cockpit-body { background: var(--surface-1) !important
   color: var(--accent-text) !important; background: transparent !important; border-color: var(--divider) !important;
 }
 
-/* Progress: editorial sections separated by rules; charts retain the same
-   semantic series, axes, data and interactions. */
-.pg-band { background: transparent; border: 0; border-top: 1px solid var(--divider); border-radius: 0; padding: 14px 0; margin-bottom: 0; box-shadow: none; }
-.pg-band__eyebrow, html[data-theme="light"] .pg-band__eyebrow { font-size: 1rem; color: var(--text-primary); }
-.pg-band__value { font-size: 1.65rem; font-weight: 700; letter-spacing: -0.035em; }
-.pg-band__chip { border-radius: var(--radius-sm); text-transform: none; letter-spacing: 0; }
-.pg-band__action { color: var(--accent-text); font-weight: 600; }
-.pg-state--empty { margin-top: 7px; padding-block: 0; }
-.hub-head { gap: 6px; margin-bottom: 10px; }
+/* Progress: the approved Progress & Analytics 2.0 Momentum language. Bands are
+   quiet elevated cards matching the overview hero; charts retain the same
+   semantic series, axes and interactions. */
+.pg-band {
+  background: var(--surface-1);
+  border: 1px solid var(--divider);
+  border-radius: 20px;
+  padding: 12px 13px;
+  margin-bottom: 9px;
+  box-shadow: var(--elevation-1);
+}
+.pg-band__eyebrow,
+html[data-theme="light"] .pg-band__eyebrow {
+  font-size: 0.75rem;
+  color: var(--accent-text);
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.pg-band__value { font-size: 1.55rem; font-weight: 790; letter-spacing: -0.045em; line-height: 1.02; }
+.pg-band__sub { font-size: 0.8125rem; color: var(--text-2); }
+.pg-band__chip { border-radius: 999px; background: var(--accent-subtle); color: var(--accent-text); text-transform: none; letter-spacing: 0; }
+.pg-band__action { color: var(--accent-text); font-weight: 750; }
+.pg-state--empty {
+  margin-top: 8px;
+  padding: 10px 11px;
+  border: 1px dashed var(--divider);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--surface-2) 62%, transparent);
+}
+.hub-head { gap: 6px; margin-bottom: 8px; }
 .hub-head__actions { gap: 2px; }
 .hub-icon-btn, .hub-customize-btn { border-color: transparent; background: transparent; color: var(--text-2); border-radius: var(--radius-sm); }
-.pg-range, html[data-theme="light"] .pg-range { background: var(--surface-2); border: 0; border-radius: var(--radius-md); }
-.pg-range__chip { border-radius: var(--radius-sm); font-weight: 600; }
-.pg-range__chip.is-selected, html[data-theme="light"] .pg-range__chip.is-selected { background: var(--surface-1); color: var(--accent-text); box-shadow: none; }
-.pg-focus { margin-top: 4px; }
-.pg-focus__chip { font-size: 0.75rem; font-weight: 600; }
+.pg-range,
+html[data-theme="light"] .pg-range { background: var(--surface-2); border: 1px solid var(--divider); border-radius: 13px; }
+.pg-range__chip { border-radius: 10px; font-weight: 660; }
+.pg-range__chip.is-selected,
+html[data-theme="light"] .pg-range__chip.is-selected { background: var(--surface-1); color: var(--accent-text); box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 12%, transparent); }
+.pg-focus { margin-top: 2px; }
+.pg-focus__chip { font-size: 0.75rem; font-weight: 650; }
 .pg-summary { background: transparent; border: 0; border-block: 1px solid var(--divider); border-radius: 0; padding: 12px 0; }
 .pg-summary__cell b { font-size: 0.92rem; font-weight: 700; }
 .pg-summary__cell span { text-transform: none; letter-spacing: 0; font-weight: 550; font-size: 0.75rem; }

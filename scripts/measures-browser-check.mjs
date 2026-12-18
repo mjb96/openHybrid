@@ -309,7 +309,7 @@ try {
     ok(trend.options.includes('waist') && trend.options.includes('bodyFat'), `${width}px: explorer sites are incomplete (${trend.options.join(',')})`);
     ok(trend.chart, `${width}px: the explorer has no chart with two waist readings`);
     ok(trend.range === 'all', `${width}px: the explorer did not default to All (${trend.range})`);
-    ok(trend.chips === 4, `${width}px: expected four explorer range chips (${trend.chips})`);
+    ok(trend.chips === 5, `${width}px: expected five explorer range chips 7D/30D/3M/1Y/All (${trend.chips})`);
     ok(/82\.0/.test(trend.value), `${width}px: explorer latest is ${trend.value}`);
     ok(/-2\.0 cm since 12 Nov 2026/.test(trend.delta), `${width}px: explorer delta is ${trend.delta}`);
 
@@ -428,6 +428,32 @@ try {
           return compare && !compare.hidden && a?.naturalWidth > 0 && b?.naturalWidth > 0;
         }, { timeout: 8000 }).then(() => true).catch(() => false);
         ok(compared, `${width}px: comparing two photos did not load both images`);
+        // Split view is the same comparison with a draggable reveal divider.
+        await page.click('#photoViewerCompareModes [data-pv-compare-mode="split"]');
+        const split = await page.waitForFunction(() => {
+          const split = document.getElementById('photoViewerSplit');
+          const a = document.getElementById('photoViewerSplitA');
+          const b = document.getElementById('photoViewerSplitB');
+          const controls = document.getElementById('photoViewerSplitControls');
+          return split && !split.hidden && controls && !controls.hidden && a?.naturalWidth > 0 && b?.naturalWidth > 0;
+        }, { timeout: 8000 }).then(() => true).catch(() => false);
+        ok(split, `${width}px: split photo comparison did not load both images`);
+        if (split) {
+          await page.locator('#photoViewerSplitRange').fill('72');
+          const splitState = await page.$eval('#photoViewerSplit', (el) => ({
+            split: el.style.getPropertyValue('--pv-split'),
+            compareHidden: document.getElementById('photoViewerCompare')?.hidden,
+            rangeHeight: Math.round(document.getElementById('photoViewerSplitRange')?.getBoundingClientRect().height || 0),
+            modePressed: document.querySelector('[data-pv-compare-mode="split"]')?.getAttribute('aria-pressed'),
+          }));
+          ok(splitState.split === '72%', `${width}px: split reveal did not follow the range (${splitState.split})`);
+          ok(splitState.compareHidden === true, `${width}px: split view left the side-by-side panel visible`);
+          ok(splitState.rangeHeight >= 44, `${width}px: split reveal control is ${splitState.rangeHeight}px tall`);
+          ok(splitState.modePressed === 'true', `${width}px: split mode did not press its toggle`);
+          await page.click('#photoViewerCompareModes [data-pv-compare-mode="side"]');
+          const sideBack = await page.$eval('#photoViewerCompare', (el) => !el.hidden).catch(() => false);
+          ok(sideBack, `${width}px: side-by-side mode did not return`);
+        }
         if (wantScreenshots) {
           await page.screenshot({ path: path.join(ROOT, 'docs/mockups', `measures-compare-${width}.png`) });
         }

@@ -16,7 +16,7 @@
 // (a node --test), so a newly-added, offline-reachable module can never again
 // be silently omitted from the cache.
 // ==========================================
-const CACHE_NAME = 'openhybrid-v122-hd97fc1b42d3d';
+const CACHE_NAME = 'openhybrid-v122-h11b0f0e74bfe';
 
 // GENERATED — do not hand-edit. Run: node scripts/gen-precache.mjs
 const REQUIRED_ASSETS = [
@@ -43,6 +43,7 @@ const REQUIRED_ASSETS = [
   "./js/activities/mutations.js",
   "./js/analytics.js",
   "./js/analytics/all-lifts-sheet.js",
+  "./js/analytics/anatomy.js",
   "./js/analytics/balance.js",
   "./js/analytics/best-efforts.js",
   "./js/analytics/block-deload.js",
@@ -57,10 +58,13 @@ const REQUIRED_ASSETS = [
   "./js/analytics/calculations/strength-calcs.js",
   "./js/analytics/calculations/volume-landmarks.js",
   "./js/analytics/charts.js",
+  "./js/analytics/charts/chart-geometry.js",
   "./js/analytics/charts/chart-primitives.js",
   "./js/analytics/charts/fasting-charts.js",
+  "./js/analytics/charts/interactive-chart.js",
   "./js/analytics/charts/recovery-charts.js",
   "./js/analytics/charts/strength-charts.js",
+  "./js/analytics/compare-sheet.js",
   "./js/analytics/comparison.js",
   "./js/analytics/endurance.js",
   "./js/analytics/exercise-detail.js",
@@ -79,6 +83,7 @@ const REQUIRED_ASSETS = [
   "./js/analytics/muscles.js",
   "./js/analytics/navigation.js",
   "./js/analytics/percent.js",
+  "./js/analytics/period-compare.js",
   "./js/analytics/period-comparison.js",
   "./js/analytics/period-totals.js",
   "./js/analytics/plan-progress.js",
@@ -214,7 +219,6 @@ const REQUIRED_ASSETS = [
   "./js/health/health-fields.js",
   "./js/home.js",
   "./js/home/body-heatmap.js",
-  "./js/home/body-paths.js",
   "./js/home/bodyweight-card.js",
   "./js/home/dashboard-model.js",
   "./js/home/fasting-card.js",

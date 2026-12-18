@@ -33,8 +33,8 @@
 import { mergeShareStudioPrefs } from '../share/studio-prefs.js';
 import { isValidRoutine, isValidRoutineFolder } from './import-validate.js';
 import {
-  isHomePreviewDensity, isProgressStoryMetric, normalizeHomePreviewPreference, normalizeUi,
-  setHomePreviewDensity,
+  isHomePreviewDensity, isProgressStoryMetric, normalizeHomePreviewPreference, normalizeProgressRangeSelection,
+  normalizeUi, setHomePreviewDensity,
 } from '../ui/customize.js';
 import { isValidWorkingSet } from '../set-utils.js';
 import { hasPerformedIndependentSide } from '../workout/set-calculator.js';
@@ -782,6 +782,22 @@ export function mergeStates(current, imported) {
       ui.progress.storyMetric = importedStoryMetric;
       state.settings.ui = ui;
       counts.settings.updated += 1;
+    }
+    // The last selected Progress range (standard or custom dates) is additive:
+    // a valid imported choice fills an unset local one; an explicit local pick
+    // wins so merging a backup never rewrites what the athlete is looking at.
+    const rawLocalRange = state.settings.ui?.progress?.range;
+    const localRange = normalizeProgressRangeSelection(rawLocalRange);
+    const importedRange = normalizeProgressRangeSelection(imported.settings.ui?.progress?.range);
+    if (!localRange && importedRange) {
+      const ui = normalizeUi(state.settings.ui);
+      ui.progress.range = importedRange;
+      state.settings.ui = ui;
+      counts.settings.updated += 1;
+    } else if (localRange && JSON.stringify(rawLocalRange) !== JSON.stringify(localRange)) {
+      const ui = normalizeUi(state.settings.ui);
+      ui.progress.range = localRange;
+      state.settings.ui = ui;
     }
   }
   state.prGoals = mergePreferenceMap(current?.prGoals, imported?.prGoals, counts.preferences);

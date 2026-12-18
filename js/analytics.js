@@ -24,13 +24,11 @@ import { renderProjections } from './analytics/views/view-projections.js';
 import { runDaySummary, runSessionsForDay } from './state/run-sessions.js';
 import { analyticsBackDestination } from './analytics/navigation.js';
 import { estimatedE1rmForSet } from './strength/e1rm.js';
-import { resolveExercise } from './exercises/catalog.js';
 import { renderStrengthVolume, setStrengthVolumeTab, getStrengthVolumeTab } from './analytics/views/view-strength-volume.js';
 import {
-  exerciseRangeForProgress,
+  applyExerciseProgressRange,
   renderExerciseDetail,
   renderMuscleDetail,
-  setExerciseRange,
 } from './analytics/views/view-strength-entity.js';
 import { renderRunningMetricDetail } from './analytics/views/view-running-metric.js';
 import { renderStrengthMetricDetail } from './analytics/views/view-strength-metric.js';
@@ -46,10 +44,14 @@ import { buildProgressDashboard } from './analytics/progress-dashboard.js';
 import { renderMeasures } from './analytics/views/view-measures.js';
 import { buildMeasuresModel } from './metrics/measures.js';
 import { buildMeasurementExplorer, DEFAULT_EXPLORER_RANGE_ID } from './analytics/measurement-explorer.js';
-import { isRangeId, resolveRange } from './analytics/ranges.js';
+import { isRangeId, resolveRange, validateCustomRange } from './analytics/ranges.js';
 import { confirmModal } from './ui/confirm-modal.js';
 import { displayWeightString, toCanonicalWeight } from './metrics/weight-unit.js';
-import { progressStoryMetric, setProgressStoryMetric } from './ui/customize.js';
+import {
+  progressRangeSelection, progressStoryMetric, setProgressRangeSelection, setProgressStoryMetric,
+} from './ui/customize.js';
+import { resolveExercise } from './exercises/catalog.js';
+import { setFavourite } from './exercises/favourites.js';
 
 let _getState;
 let _getDays;
@@ -63,14 +65,36 @@ let _analyticsGrandparentContext = null;
 let _analyticsBandOrigin = null;
 let _pendingBandReturn = null;
 let _lastScoreResult = null;   // most recent Score-detail result, for the Share card
-// Progress controls. Ephemeral on purpose: remembering "you were in Endurance
-// mode last week" silently hides half the dashboard, which reads as a bug.
-let _progressRangeId = '30d';
+// Progress controls. The last selected range (standard or custom dates) is a
+// persisted additive preference (`settings.ui.progress.range`) with 30D as the
+// initial default. Focus and grouping stay ephemeral: remembering "you were in
+// Endurance mode last week" silently hides half the dashboard.
+/** @type {null | { id: string, startISO?: string, endISO?: string }} */
+let _progressRangeSpec = null;
 let _progressFocus = 'all';
 let _progressGrouping = 'week';
-// The Muscles band's one-muscle focus. Ephemeral like the range: entering the
-// hub again must not hide 18 muscles because of a choice made last week.
+// The Muscles band one-muscle focus, the overview Training map's inspected
+// muscle and the credit filter are separate ephemeral controls: opening the
+// hub resets both selections, and the map defaults to the hardest-trained
+// muscle while the band starts on All muscles.
 let _progressMuscle = 'all';
+let _progressMapMuscle = '';
+let _progressMuscleFilter = 'all';
+
+/** The active range selector: an explicit pick this session, else persisted. */
+function activeProgressRangeSpec() {
+  if (_progressRangeSpec) return _progressRangeSpec;
+  return progressRangeSelection(_getState?.()?.settings);
+}
+
+/** Standard preset id or `custom`, for labels and range-bar rendering. */
+function activeProgressRangeId() {
+  return activeProgressRangeSpec().id || '30d';
+}
+
+function activeProgressRange() {
+  return resolveRange(activeProgressRangeSpec(), localDayKey(new Date()));
+}
 // Measures is a two-faced screen (entry list | photo library). Ephemeral like
 // the Progress controls: returning to it from elsewhere starts on the list.
 let _measuresMode = 'list';
@@ -101,8 +125,8 @@ export function captureAnalyticsPosition() {
   const position = [
     _analyticsContext, _analyticsOrigin, _analyticsEntity, _analyticsParentContext,
     _analyticsParentOrigin, _analyticsGrandparentContext, _analyticsBandOrigin,
-    _progressRangeId, _progressFocus, _progressGrouping, _progressMuscle,
-    _measuresMode, _measuresSite, _measuresRange,
+    _progressRangeSpec ? { ..._progressRangeSpec } : null, _progressFocus, _progressGrouping, _progressMuscle,
+    _progressMapMuscle, _progressMuscleFilter, _measuresMode, _measuresSite, _measuresRange,
   ];
   const week = getCalendarWeekOffset();
   const tabs = [getReviewTab(), getStrengthTab(), getRunningTab(), getRecoveryTab(), getStrengthVolumeTab()];
@@ -110,8 +134,8 @@ export function captureAnalyticsPosition() {
     [
       _analyticsContext, _analyticsOrigin, _analyticsEntity, _analyticsParentContext,
       _analyticsParentOrigin, _analyticsGrandparentContext, _analyticsBandOrigin,
-      _progressRangeId, _progressFocus, _progressGrouping, _progressMuscle,
-      _measuresMode, _measuresSite, _measuresRange,
+      _progressRangeSpec, _progressFocus, _progressGrouping, _progressMuscle,
+      _progressMapMuscle, _progressMuscleFilter, _measuresMode, _measuresSite, _measuresRange,
     ] = position;
     _pendingBandReturn = null;
     restoreCalendarWeekOffset(week);
@@ -129,6 +153,7 @@ export function setAnalyticsContext(ctx, options = {}) {
   _analyticsContext = ctx || 'weekly-summary';
   if (_analyticsContext === 'hub') {
     _progressMuscle = 'all';
+    _progressMapMuscle = '';
     if (options.bandOrigin) _pendingBandReturn = options.bandOrigin;
     _analyticsBandOrigin = null;
   } else {
@@ -332,7 +357,7 @@ async function shareProgressSummary() {
     // renders. The hub does not pass it (Pulse is the current week), so a share
     // triggered after stepping the navigator on some other screen would have
     // disagreed with the page it was launched from.
-    rangeId: _progressRangeId,
+    rangeSpec: activeProgressRangeSpec(),
     focus: _progressFocus,
     grouping: _progressGrouping,
     program,
@@ -426,7 +451,7 @@ async function importProgressPhotos(file) {
  * and Delete photo — none of which carries a data-pg-* attribute.
  *
  * @param {any} el
- * @returns {'photo-view'|'delete-photo'|'export-photos'|'import-photos'|'share-progress'|'measures-mode'|'measures-delete'|'measure-range'|'expand-band'|'story-metric'|'grouping'|'focus'|'range'|null}
+ * @returns {'photo-view'|'delete-photo'|'export-photos'|'import-photos'|'share-progress'|'measures-mode'|'measures-delete'|'measure-range'|'expand-band'|'story-metric'|'custom-range-apply'|'custom-range-cancel'|'map-muscle'|'muscle-filter'|'pin-exercise'|'grouping'|'focus'|'range'|null}
  */
 export function progressControlTarget(el) {
   if (!el || typeof el.closest !== 'function') return null;
@@ -444,6 +469,11 @@ export function progressControlTarget(el) {
   // marker, so it must also be resolved here.
   if (el.closest('[data-action="expand-band"]')) return 'expand-band';
   if (el.closest('[data-pg-story-metric]')) return 'story-metric';
+  if (el.closest('[data-pg-custom-apply]')) return 'custom-range-apply';
+  if (el.closest('[data-pg-custom-cancel]')) return 'custom-range-cancel';
+  if (el.closest('[data-pg-anatomy-muscle]')) return 'map-muscle';
+  if (el.closest('[data-pg-muscle-filter]')) return 'muscle-filter';
+  if (el.closest('[data-action="progress-pin-exercise"]')) return 'pin-exercise';
   if (el.closest('[data-pg-grouping]')) return 'grouping';
   if (el.closest('[data-pg-focus]')) return 'focus';
   if (el.closest('[data-pg-range]')) return 'range';
@@ -518,6 +548,86 @@ function onProgressControlClick(event) {
     announceProgress('Showing all training');
     return;
   }
+  if (action === 'custom-range-apply') {
+    const hub = document.getElementById('analytics-hub');
+    const startInput = /** @type {HTMLInputElement|null} */ (hub?.querySelector('[data-pg-custom-start]'));
+    const endInput = /** @type {HTMLInputElement|null} */ (hub?.querySelector('[data-pg-custom-end]'));
+    const errorEl = /** @type {HTMLElement|null} */ (hub?.querySelector('.pg-custom__error'));
+    const start = startInput?.value || '';
+    const end = endInput?.value || '';
+    const validation = validateCustomRange(start, end);
+    const today = localDayKey(new Date());
+    let message = '';
+    if (!validation.ok) {
+      if (validation.reason === 'start-after-end') message = 'Start date must be on or before the end date.';
+      else if (validation.reason === 'invalid-start') message = 'Choose a valid start date.';
+      else message = 'Choose a valid end date.';
+    } else if (validation.endISO > today) {
+      message = 'End date can’t be after today.';
+    }
+    if (message) {
+      if (errorEl) {
+        errorEl.textContent = message;
+        errorEl.hidden = false;
+      }
+      (validation.ok || validation.reason === 'start-after-end' ? endInput : startInput)?.focus?.();
+      return;
+    }
+    const next = { id: 'custom', startISO: validation.startISO, endISO: validation.endISO };
+    _progressRangeSpec = next;
+    const st = _getState?.();
+    if (st) {
+      setProgressRangeSelection(st.settings, next);
+      saveStateToLocalStorage(true);
+    }
+    renderAnalytics();
+    const resolved = resolveRange(next, today);
+    document.querySelector('#analytics-hub [data-pg-custom-toggle]')?.focus?.();
+    announceProgress(`Showing ${resolved?.spanLabel || 'custom range'}`);
+    return;
+  }
+  if (action === 'custom-range-cancel') {
+    const details = el.closest('.pg-custom');
+    if (details instanceof HTMLDetailsElement) details.open = false;
+    details?.querySelector('[data-pg-custom-toggle]')?.focus?.();
+    return;
+  }
+  if (action === 'map-muscle') {
+    const group = el.closest('[data-pg-anatomy-muscle]');
+    const next = group?.getAttribute('data-pg-anatomy-muscle') || '';
+    if (!next || next === _progressMapMuscle) return;
+    const label = (group?.getAttribute('aria-label') || '').split(':')[0] || next;
+    _progressMapMuscle = next;
+    renderAnalytics();
+    document.querySelector('#analytics-hub [data-pg-map-muscle]')?.focus?.();
+    announceProgress(`Inspecting ${label} on the training map`);
+    return;
+  }
+  if (action === 'muscle-filter') {
+    const raw = el.closest('[data-pg-muscle-filter]')?.getAttribute('data-pg-muscle-filter');
+    const next = raw === 'direct' || raw === 'assisting' ? raw : 'all';
+    if (next === _progressMuscleFilter) return;
+    _progressMuscleFilter = next;
+    renderAnalytics();
+    document.querySelector(`#analytics-hub [data-pg-muscle-filter="${next}"]`)?.focus?.();
+    announceProgress(next === 'all' ? 'Showing all muscle credits' : `Showing ${next} muscle credits`);
+    return;
+  }
+  if (action === 'pin-exercise') {
+    const button = el.closest('[data-action="progress-pin-exercise"]');
+    const rawName = button?.getAttribute('data-pin-exercise') || '';
+    const canonical = resolveExercise(rawName);
+    const name = canonical?.name || rawName;
+    const st = _getState?.();
+    if (!st || !name) return;
+    const next = button?.getAttribute('aria-pressed') !== 'true';
+    setFavourite(st, name, next);
+    saveStateToLocalStorage(true);
+    renderAnalytics();
+    document.querySelector('#analytics-strength-entity [data-action="progress-pin-exercise"]')?.focus?.();
+    announceProgress(next ? `Pinned ${name} to Progress` : `Removed ${name} from pinned exercises`);
+    return;
+  }
   if (action === 'story-metric') {
     const raw = el.closest('[data-pg-story-metric]')?.getAttribute('data-pg-story-metric');
     const next = raw === 'sets' || raw === 'sessions' ? raw : 'volume';
@@ -548,11 +658,18 @@ function onProgressControlClick(event) {
     nextValue = next;
     announce = `Grouped by ${next}`;
   } else if (range) {
-    if (!isRangeId(range) || range === _progressRangeId) return;
-    _progressRangeId = range;
+    if (!isRangeId(range)) return;
+    const current = activeProgressRangeSpec();
+    if (current.id === range) return;
+    _progressRangeSpec = { id: /** @type {any} */ (range) };
+    const st = _getState?.();
+    if (st) {
+      setProgressRangeSelection(st.settings, _progressRangeSpec);
+      saveStateToLocalStorage(true);
+    }
     nextValue = range;
-    const labels = { '30d': '30 days', '3m': '3 months', '1y': '1 year', all: 'all time' };
-    announce = `Showing ${labels[/** @type {'30d'|'3m'|'1y'|'all'} */ (range)] || range}`;
+    const labels = { '7d': '7 days', '30d': '30 days', '3m': '3 months', '1y': '1 year', all: 'all time' };
+    announce = `Showing ${labels[/** @type {'7d'|'30d'|'3m'|'1y'|'all'} */ (range)] || range}`;
   } else if (focus) {
     if (focus === _progressFocus) return;
     _progressFocus = focus === 'strength' || focus === 'endurance' ? focus : 'all';
@@ -580,6 +697,16 @@ function onProgressControlChange(event) {
   const el = event.target;
   if (!el || /** @type {any} */ (el).tagName !== 'SELECT' || typeof (/** @type {any} */ (el).matches) !== 'function') return;
   const select = /** @type {HTMLSelectElement} */ (el);
+  if (select.matches('[data-pg-map-muscle]')) {
+    const next = select.value || '';
+    if (!next || next === _progressMapMuscle) return;
+    const label = select.options?.[select.selectedIndex]?.textContent?.trim() || next;
+    _progressMapMuscle = next;
+    renderAnalytics();
+    document.querySelector('#analytics-hub [data-pg-map-muscle]')?.focus?.();
+    announceProgress(`Inspecting ${label} on the training map`);
+    return;
+  }
   if (select.matches('[data-pg-muscle]')) {
     const next = select.value || 'all';
     if (next === _progressMuscle) return;
@@ -596,6 +723,15 @@ function onProgressControlChange(event) {
   document.querySelector('#analytics-measures [data-ms-site]')?.focus?.();
 }
 
+function onProgressControlKeyDown(event) {
+  if (!(event.target instanceof Element)) return;
+  const group = event.target.closest('[data-pg-anatomy-muscle]');
+  if (!group) return;
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  group.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+}
+
 export function initAnalytics(getStateFn, getDaysFn) {
   _getState = getStateFn;
   _getDays  = getDaysFn;
@@ -603,13 +739,14 @@ export function initAnalytics(getStateFn, getDaysFn) {
   if (typeof document !== 'undefined') {
     document.addEventListener('click', onProgressControlClick);
     document.addEventListener('change', onProgressControlChange);
+    document.addEventListener('keydown', onProgressControlKeyDown);
   }
 }
 
 /** Tests and deep links can set the Progress range without a click. */
 export function setProgressRange(rangeId) {
   if (!isRangeId(rangeId)) return;
-  _progressRangeId = rangeId;
+  _progressRangeSpec = { id: rangeId };
 }
 
 export function setProgressFocus(focus) {
@@ -951,8 +1088,8 @@ function renderRangeChip() {
     chip.textContent = 'Progress · Today';
     return;
   }
-  const range = resolveRange(_progressRangeId, localDayKey(new Date()));
-  chip.textContent = `Progress · ${range.label}${range.spanLabel ? ` · ${range.spanLabel}` : ''}`;
+  const range = activeProgressRange();
+  chip.textContent = `Progress · ${range?.label || '30D'}${range?.spanLabel ? ` · ${range.spanLabel}` : ''}`;
 }
 
 export function renderAnalytics() {
@@ -1022,7 +1159,7 @@ export function renderAnalytics() {
       // throwing band into an error band instead of blanking the tab.
       const progressDashboard = buildProgressDashboard(st, {
         todayISO: today,
-        rangeId: _progressRangeId,
+        rangeSpec: activeProgressRangeSpec(),
         focus: _progressFocus,
         grouping: _progressGrouping,
         program,
@@ -1033,7 +1170,8 @@ export function renderAnalytics() {
         summary: progressDashboard.summary,
         story: progressDashboard.story,
         storyMetric: progressStoryMetric(st.settings),
-        rangeId: progressDashboard.range?.id || _progressRangeId,
+        range: progressDashboard.range,
+        rangeId: progressDashboard.range?.id || activeProgressRangeId(),
         focus: progressDashboard.focus,
         focusAvailable: progressDashboard.focusAvailable,
         visibleCount: progressDashboard.visibleCount,
@@ -1041,6 +1179,8 @@ export function renderAnalytics() {
         hasAnyData: progressDashboard.hasAnyData,
         hidden: st.settings?.ui?.progress?.hidden || [],
         selectedMuscle: _progressMuscle,
+        mapMuscle: _progressMapMuscle,
+        muscleFilter: _progressMuscleFilter,
         weightUnit: st.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg',
         distanceUnit: st.settings?.distanceUnit === 'mi' ? 'mi' : 'km',
       });
@@ -1092,11 +1232,11 @@ export function renderAnalytics() {
     }
     case 'strength':
       document.getElementById('analytics-strength').classList.add('active');
-      renderStrengthAnalytics(analyticsData(), _getState, _getDays, { rangeId: _progressRangeId });
+      renderStrengthAnalytics(analyticsData(), _getState, _getDays, { rangeId: activeProgressRangeId(), rangeSpec: activeProgressRangeSpec() });
       break;
     case 'strength_pr':
       document.getElementById('analytics-strength').classList.add('active');
-      renderStrengthAnalytics(analyticsData(), _getState, _getDays, { rangeId: _progressRangeId });
+      renderStrengthAnalytics(analyticsData(), _getState, _getDays, { rangeId: activeProgressRangeId(), rangeSpec: activeProgressRangeSpec() });
       break;
     // Phase 3B: one Strength Volume destination. The legacy contexts choose
     // the opening tab so every existing entry point still lands correctly.
@@ -1132,10 +1272,10 @@ export function renderAnalytics() {
       break;
     case 'exercise': {
       // A9: the window the athlete chose in Progress carries into the lift, so
-      // a 1-year question is not answered with a 12-week chart.
+      // a 1-year question is not answered with a 12-week chart; custom windows
+      // travel with their exact local dates.
       if (_analyticsOrigin === 'insights') {
-        const inherited = exerciseRangeForProgress(_progressRangeId);
-        if (inherited) setExerciseRange(inherited);
+        applyExerciseProgressRange(activeProgressRangeSpec());
       }
       document.getElementById('analytics-strength-entity').classList.add('active');
       renderExerciseDetail(_getState(), _analyticsEntity || {});
@@ -1143,7 +1283,7 @@ export function renderAnalytics() {
     }
     case 'muscle':
       document.getElementById('analytics-strength-entity').classList.add('active');
-      renderMuscleDetail(_getState(), _analyticsEntity || {}, getSelectedWeekStart(), { rangeId: _progressRangeId });
+      renderMuscleDetail(_getState(), _analyticsEntity || {}, getSelectedWeekStart(), { rangeSpec: activeProgressRangeSpec() });
       break;
     case 'strength-metric':
       document.getElementById('analytics-strength-metric').classList.add('active');
@@ -1200,11 +1340,11 @@ export function renderAnalytics() {
     }
     case 'muscle-load':
       document.getElementById('analytics-muscle-load').classList.add('active');
-      renderMuscleLoad(_getState(), { rangeId: _progressRangeId });
+      renderMuscleLoad(_getState(), { rangeId: activeProgressRangeId(), rangeSpec: activeProgressRangeSpec() });
       break;
     case 'set-effort':
       document.getElementById('analytics-set-effort').classList.add('active');
-      renderSetEffort(_getState(), { rangeId: _progressRangeId });
+      renderSetEffort(_getState(), { rangeId: activeProgressRangeId(), rangeSpec: activeProgressRangeSpec() });
       break;
     // V2 (S2): progress, streak and goal-progress are folded into the Review
     // screen's Week tab (streak + goal live there) — redirect so deep links

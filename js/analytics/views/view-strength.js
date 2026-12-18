@@ -64,10 +64,10 @@ export function intensityMixHTML(mix) {
 }
 
 /** Mount the rep section and its Set effort drilldown for the inherited range. */
-function renderStrengthMix(appState, rangeId) {
+function renderStrengthMix(appState, rangeSelector) {
   const host = qs('strengthMixSection');
   if (!host) return;
-  const range = resolveRange(rangeId || '30d', localDayKey(new Date()));
+  const range = resolveRange(rangeSelector || '30d', localDayKey(new Date()));
   if (!range) { host.innerHTML = ''; return; }
   const mix = buildIntensityMix(appState, { range, goal: appState?.settings?.fitnessGoal || 'hybrid' });
   const body = intensityMixHTML(mix);
@@ -615,7 +615,7 @@ function _renderStrengthStats(body, data, sa, la, appState, options = {}) {
   renderStrengthProgression(sa, data.weekLabels, appState);
   renderMuscleGroupAnalysis(sa, appState);
   renderStrengthHeatmap(data);
-  renderStrengthMix(appState, options.rangeId);
+  renderStrengthMix(appState, options.rangeSpec ?? options.rangeId);
   // Calendar-week per-lift maxes for the selected week + its predecessor, plus the
   // set of lifts at a new calendar-week PR — so "this week / vs last week / PR" in
   // the list are all real-date based (same-exercise), never program-week buckets.

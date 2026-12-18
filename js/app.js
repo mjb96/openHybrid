@@ -70,6 +70,7 @@ import {
 import { backdatedNoon } from './workout/backdated-session.js';
 import { renderBlockReview } from './analytics/views/view-block-review.js';
 import { openRecordsSheet } from './analytics/records-sheet.js';
+import { openProgressCompareSheet } from './analytics/compare-sheet.js';
 import { showMeasurementTrend } from './analytics/views/view-bodyweight.js';
 import { initBodyweightSheet, openBodyweightSheet, closeBodyweightSheet, stepBodyweight, useLastBodyweight, saveBodyweightSheet, deleteBodyweightEntry } from './bodyweight-sheet.js';
 import {
@@ -2041,6 +2042,7 @@ document.addEventListener('click', (e) => {
   }
   else if (action === 'open-all-lifts') openAllLiftsSheet();
   else if (action === 'open-records') openRecordsSheet(appState);
+  else if (action === 'open-progress-compare') openProgressCompareSheet(appState);
   else if (action === 'open-analytics') openAnalyticsView(target.getAttribute('data-context'), target.getAttribute('data-scroll-target'), {
     trigger: target,
     entity: target.getAttribute('data-entity'),

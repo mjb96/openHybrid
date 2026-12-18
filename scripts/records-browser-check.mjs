@@ -66,6 +66,9 @@ try {
     hero: document.querySelectorAll('.records-hero__stat').length,
     estimated: [...document.querySelectorAll('.records__section-label')].every((node) => /estimated/i.test(node.textContent || '')),
     directCopy: /Direct achievement records/.test(document.querySelector('.records-method')?.textContent || ''),
+    featured: document.querySelectorAll('.records-featured').length,
+    featuredGain: document.querySelector('.records-featured__meta')?.textContent?.trim() || '',
+    methodOpen: document.querySelector('.records-method')?.open ?? null,
     focus: document.activeElement?.id,
   }));
   check(opened.open, 'the records sheet opens');
@@ -74,7 +77,12 @@ try {
   check(opened.hero === 3, `record book hero metrics are missing (${opened.hero})`);
   check(opened.estimated, 'record sections do not label estimated 1RM');
   check(opened.directCopy, 'record book does not distinguish direct achievement records');
+  check(opened.featured === 1, 'the latest achievement is not featured');
+  check(/\+.*kg/.test(opened.featuredGain), `the featured record lacks an improvement indicator (${opened.featuredGain})`);
+  check(opened.methodOpen === false, 'the estimation method should start collapsed below the data');
   check(opened.focus === 'recordsSearch', 'search is focused on open');
+  await page.click('.records-method > summary');
+  check(await page.$eval('.records-method', (el) => el.open), 'the estimation method disclosure did not open');
 
   await page.fill('#recordsSearch', 'bench');
   await page.waitForTimeout(250);
