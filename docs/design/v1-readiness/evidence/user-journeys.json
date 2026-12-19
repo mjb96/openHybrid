@@ -1,0 +1,437 @@
+{
+  "reviewedAt": "2026-12-19T05:00:35.590Z",
+  "baseline": "merged main d58d3463 (0.21.0)",
+  "origin": "locally staged allowlisted production root",
+  "browser": "159.0.8154.6",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "profiles": {
+    "A": {
+      "profile": "A",
+      "description": "Profile A — consistent strength trainee: 12 weeks, stable gradual progress; no false escalation.",
+      "checks": [
+        {
+          "ok": true,
+          "name": "Today opens the planned Full Body A session",
+          "detail": "Full Body A"
+        },
+        {
+          "ok": true,
+          "name": "planned card names Week 12 of 12",
+          "detail": "Today’s planned workout Full Body A Synthetic Hybrid Build · Week 12 of 12 · Build · 2 exercises · 6 sets Start workout "
+        },
+        {
+          "ok": true,
+          "name": "no overtraining warning on stable 12-week history",
+          "detail": "🚨 Overtraining risk — back off Tap for the signals and what to do › I understand"
+        },
+        {
+          "ok": true,
+          "name": "Progress hub renders pulse and training bands",
+          "detail": "pulse,readiness,exercises,muscles,body,reviews,balance,fasting"
+        },
+        {
+          "ok": true,
+          "name": "Progress shows period sessions and sets",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "Progress hub has no horizontal overflow",
+          "detail": "0"
+        },
+        {
+          "ok": true,
+          "name": "no uncaught page or console errors",
+          "detail": ""
+        }
+      ],
+      "observations": [],
+      "measurements": {
+        "appReadyMs": 636,
+        "progressOpenMs": 742,
+        "progressTaps": 1
+      },
+      "screenshots": [
+        "a/home-390-dark.png",
+        "a/progress-390-dark.png"
+      ]
+    },
+    "B": {
+      "profile": "B",
+      "description": "Profile B — hybrid trainee: strength + running separate in exact History; primary v1.0 active workout journey.",
+      "checks": [
+        {
+          "ok": true,
+          "name": "Today opens planned Upper Strength",
+          "detail": "Upper Strength"
+        },
+        {
+          "ok": true,
+          "name": "planned card names Week 5 of 8",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "active workout gives a suggested next set",
+          "detail": "Suggested next set 82.5 kg × 5 You reached 5 reps on all 4 sets at 80 kg on 23 Nov. Use 82.5 kg"
+        },
+        {
+          "ok": true,
+          "name": "suggestion exposes an explicit Use action",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "cockpit has zero horizontal overflow",
+          "detail": "0"
+        },
+        {
+          "ok": true,
+          "name": "ticking persists one completed set and updates progress",
+          "detail": "{\"firstLift\":\"Barbell Bench Press\",\"completed\":1,\"count\":\"1/4\",\"restActive\":true,\"head\":\"413 kg Volume 1/10 Sets 00:00 Time Finish\"}"
+        },
+        {
+          "ok": true,
+          "name": "completing a working set starts the rest timer",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "finish review separates Finish and Keep training",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "saving persists the programme session status",
+          "detail": "finished"
+        },
+        {
+          "ok": true,
+          "name": "saved receipt shows the performed workout",
+          "detail": "WORKOUT SAVED Upper Strength Monday, 30 Nov · Strength Summary Breakdown Training volume 413 kg Work"
+        },
+        {
+          "ok": true,
+          "name": "saved receipt has zero horizontal overflow",
+          "detail": "0"
+        },
+        {
+          "ok": true,
+          "name": "History adds exactly one row for the saved Today workout",
+          "detail": "Upper Strength Barbell Bench Press Mon, 30 Nov 2026 1 set 413 kg ›"
+        },
+        {
+          "ok": true,
+          "name": "same-date strength session and run stay distinct History rows",
+          "detail": "Push + Easy Run Incline Dumbbell Press, Lateral Raise +1 Thu, 26 Nov 2026 9 sets 2,232 kg 52 min › | Run GPS activity Thu, 26 Nov 2026 6.00 km 29:50 ›"
+        },
+        {
+          "ok": true,
+          "name": "hybrid Progress keeps strength and endurance bands",
+          "detail": "pulse,readiness,exercises,muscles,body,reviews,balance,endurance,fasting"
+        },
+        {
+          "ok": true,
+          "name": "hybrid Progress has zero horizontal overflow",
+          "detail": "0"
+        },
+        {
+          "ok": true,
+          "name": "no uncaught page or console errors",
+          "detail": ""
+        }
+      ],
+      "observations": [
+        {
+          "name": "primary workout flow taps",
+          "detail": "Home Start → cockpit (1 tap), Use suggestion (1), tick (1) = 3 taps to first logged set; Finish review opens from sticky header."
+        }
+      ],
+      "measurements": {
+        "appReadyMs": 548,
+        "tapsToActiveCockpit": 1,
+        "cockpitReadyMs": 461,
+        "tapsToLogFirstSet": 3,
+        "progressOpenMs": 656
+      },
+      "screenshots": [
+        "b/home-before-390-dark.png",
+        "b/active-workout-start-390-dark.png",
+        "b/active-workout-logged-rest-390-dark.png",
+        "b/finish-review-390-dark.png",
+        "b/saved-receipt-390-dark.png",
+        "b/history-after-save-390-dark.png",
+        "b/progress-hybrid-390-dark.png"
+      ]
+    },
+    "C": {
+      "profile": "C",
+      "description": "Profile C — rapid load spike: four modest weeks then four heavy sessions; overtraining escalation appears with evidence.",
+      "checks": [
+        {
+          "ok": true,
+          "name": "Home surfaces the overtraining escalation after a genuine load spike",
+          "detail": "🚨 Overtraining risk — back off Tap for the signals and what to do ›"
+        },
+        {
+          "ok": true,
+          "name": "escalation headline names overtraining risk",
+          "detail": "🚨 Overtraining risk — back off Tap for the signals and what to do ›"
+        },
+        {
+          "ok": true,
+          "name": "expanded escalation names Training load spiking",
+          "detail": "🚨 Overtraining risk — back off Tap for the signals and what to do › Several fatigue signals are stacked (training load spiking + deep fatigue (low freshness)). Consider a deload w"
+        },
+        {
+          "ok": true,
+          "name": "expanded escalation gives evidence and an explicit acknowledgement",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "Progress keeps the readiness band alongside the load state",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "no uncaught page or console errors",
+          "detail": ""
+        }
+      ],
+      "observations": [],
+      "measurements": {
+        "appReadyMs": 483,
+        "progressOpenMs": 679
+      },
+      "screenshots": [
+        "c/home-escalation-390-dark.png",
+        "c/home-escalation-expanded-390-dark.png",
+        "c/progress-spike-390-dark.png"
+      ]
+    },
+    "D": {
+      "profile": "D",
+      "description": "Profile D — sparse recovery data: training load plus two sleep readings; moderate confidence wording, no Primed claim.",
+      "checks": [
+        {
+          "ok": true,
+          "name": "sparse recovery data alone does not raise a high-risk escalation",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "Home labels readiness as an early read",
+          "detail": "Developing read"
+        },
+        {
+          "ok": true,
+          "name": "Progress Readiness band reads Developing read",
+          "detail": "READINESS 68/100 2 signals Details › Today · 30 Nov Developing read · Latest sleep is limiting Load 0.79 · Sleep 6 h Log wellness check-in"
+        },
+        {
+          "ok": true,
+          "name": "Progress Readiness names the two contributing signals",
+          "detail": "READINESS 68/100 2 signals Details › Today · 30 Nov Developing read · Latest sleep is limiting Load 0.79 · Sleep 6 h Log wellness check-in"
+        },
+        {
+          "ok": true,
+          "name": "Recovery hero names moderate confidence and two signals",
+          "detail": "Overview Stats READINESS 68 Developing read moderate confidence · 2 signals · last night + rolling training load Readiness is still developing from two signals. Complete planned work without adding extra intensity. Sleep"
+        },
+        {
+          "ok": true,
+          "name": "Recovery does not claim Primed from sparse signals",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "Recovery explains why the read is early",
+          "detail": "Overview Stats READINESS 68 Developing read moderate confidence · 2 signals · last night + rolling training load Readiness is still developing from two signals."
+        },
+        {
+          "ok": true,
+          "name": "Recovery screen has zero horizontal overflow",
+          "detail": "0"
+        },
+        {
+          "ok": true,
+          "name": "no uncaught page or console errors",
+          "detail": ""
+        }
+      ],
+      "observations": [],
+      "measurements": {
+        "appReadyMs": 512,
+        "progressOpenMs": 687
+      },
+      "screenshots": [
+        "d/home-390-dark.png",
+        "d/recovery-sparse-390-dark.png"
+      ]
+    },
+    "E": {
+      "profile": "E",
+      "description": "Profile E — returning user after a 25-day gap: ease-back guidance, no false spike or peak comparison.",
+      "checks": [
+        {
+          "ok": true,
+          "name": "Home gives ease-back guidance after the gap",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "copy names the real 25-day gap",
+          "detail": "Last strength workout in this plan was 25 days ago."
+        },
+        {
+          "ok": true,
+          "name": "returning after a break does not trigger a high-risk warning",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "Progress renders with historical weeks preserved",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "current period does not invent a comparison against a distant peak",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "no uncaught page or console errors",
+          "detail": ""
+        }
+      ],
+      "observations": [],
+      "measurements": {
+        "appReadyMs": 504,
+        "progressOpenMs": 687
+      },
+      "screenshots": [
+        "e/home-returning-390-dark.png",
+        "e/progress-returning-390-dark.png"
+      ]
+    },
+    "F": {
+      "profile": "F",
+      "description": "Profile F — beginner: one completed first-week session (4 working sets), no established load history.",
+      "checks": [
+        {
+          "ok": true,
+          "name": "Home honestly reflects one planned session completed",
+          "detail": "1 of 4 finished"
+        },
+        {
+          "ok": true,
+          "name": "Home reports the one logged session and its four working sets",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "History contains exactly the one real session and no fabricated rows",
+          "detail": "Upper Strength Barbell Bench Press, Barbell Row Mon, 23 Nov 2026 4 sets 1,320 kg 38 min ›"
+        },
+        {
+          "ok": true,
+          "name": "first-ever strength record is labelled baseline, not a PR",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "first week is not shown as a zero-activity failure",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "no uncaught page or console errors",
+          "detail": ""
+        }
+      ],
+      "observations": [
+        {
+          "name": "finding V1-FIRST-WEEK-ESCALATION",
+          "detail": "After one normal 4-set session in week 1, recomputed loadMetrics produce an acute:chronic ratio above 1.5 and Home displays: \"🚨 Overtraining risk — back off Tap for the signals and what to do ›\". Readiness also drops to 15/100 after one session. Reproduction fixture: docs/design/v1-readiness/tools/review-fixtures.mjs profile F; pinned Wed 25 Nov 2026."
+        }
+      ],
+      "measurements": {
+        "appReadyMs": 511,
+        "progressOpenMs": 658
+      },
+      "screenshots": [
+        "f/home-first-week-390-dark.png",
+        "f/history-first-week-390-dark.png",
+        "f/progress-first-week-390-dark.png"
+      ]
+    },
+    "G": {
+      "profile": "G",
+      "description": "Profile G — missed programme week: planned but unlogged days do not become activity; partial set is not full work.",
+      "checks": [
+        {
+          "ok": true,
+          "name": "Home counts only the 3 logged sessions and 5 completed working sets",
+          "detail": "3 sessions · 5 working sets"
+        },
+        {
+          "ok": true,
+          "name": "week rail counts only planned sessions finished",
+          "detail": "2 of 4 finished"
+        },
+        {
+          "ok": true,
+          "name": "History contains the 3 logged current-week days",
+          "detail": "Rest Barbell Curl Sat, 5 Dec 2026 2 sets 600 kg 20 min › | Pull Barbell Row Tue, 1 Dec 2026 1 set 520 kg 18 min › | Push Barbell Bench Press Mon, 30 Nov 2026 2 sets 900 kg 25 m"
+        },
+        {
+          "ok": true,
+          "name": "planned but unlogged Wednesday/Friday produce no History rows",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "manually added Saturday session remains visible",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "Progress renders after a partially missed week",
+          "detail": ""
+        },
+        {
+          "ok": true,
+          "name": "no uncaught page or console errors",
+          "detail": ""
+        }
+      ],
+      "observations": [],
+      "measurements": {
+        "appReadyMs": 457,
+        "progressOpenMs": 671
+      },
+      "screenshots": [
+        "g/home-missed-week-390-dark.png",
+        "g/history-missed-week-390-dark.png",
+        "g/progress-missed-week-390-dark.png"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "id": "V1-FIRST-WEEK-ESCALATION",
+      "profile": "F",
+      "title": "Home shows the overtraining escalation during a beginner’s first training week",
+      "detail": "After one normal 4-set session in week 1, recomputed loadMetrics produce an acute:chronic ratio above 1.5 and Home displays: \"🚨 Overtraining risk — back off Tap for the signals and what to do ›\". Readiness also drops to 15/100 after one session. Reproduction fixture: docs/design/v1-readiness/tools/review-fixtures.mjs profile F; pinned Wed 25 Nov 2026.",
+      "screenshot": "journeys/f/home-first-week-390-dark.png"
+    }
+  ],
+  "failures": [],
+  "finishedAt": "2026-12-19T05:00:52.337Z",
+  "passed": 57,
+  "failed": 0
+}

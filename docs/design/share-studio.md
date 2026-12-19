@@ -1,7 +1,8 @@
 # Share Studio
 
-*Status: `0.14.0` review candidate, stacked on C4 (#530). This specification
-records the Share Studio requirements and the decisions for owner review.*
+*Status: MERGED via PR #531 as `0.14.0` (`53f6d2c2`), stacked on C4 (#530).
+This document records the original requirements and provisional decisions for
+owner review; the shipped implementation and dated overrides are noted below.*
 
 ## Purpose
 
@@ -108,8 +109,13 @@ is additive and every reader normalizes a missing value to defaults.
 
 - Copy: "Share PNG" / "Download PNG" on a single page, "Share this page" /
   "Download page" when paginated, "Download all pages" for the ZIP.
-- The default design is Summary, Story, Dark, all content on, Summary detail
-  with up to 5 exercises.
+- The original provisional default was Summary, Story, Dark, all content on,
+  Summary detail with up to 5 exercises. **Shipped default (verified
+  `0.21.0`): Summary, Portrait (1080×1350), Dark, all content on, All
+  exercises.** Reopening restores the stored template/aspect. The v1.0
+  readiness review records this doc/runtime drift as `V1-SHARE-DEFAULT-DRIFT`
+  (`docs/design/v1-readiness/FINDINGS.md`); owner must confirm the shipped
+  default and keep spec/runtime aligned (do not silently change stored prefs).
 - Photo template starts with 35% dimming, no blur and a centred crop and stores only the
   latest photo (one local background at a time).
 - Presets are device-local and bounded; importing a full library keeps local
