@@ -29,6 +29,7 @@ import {
   ensureActivityCollections, findImportMatches, applyStandaloneRecording, applyAttachRecording,
   applyLegacyEnrichment, applyRecordingUpdate, getRecording,
 } from '../activities/recordings.js';
+import { compareRecordings, reconcileActivityStreams } from '../activities/recording-reconcile.js';
 import { referencedRecordingIds } from '../state/activity-stream-portability.js';
 import {
   getActivityStream, putActivityStreams, deleteActivityStream, pruneActivityStreams,
@@ -281,10 +282,22 @@ function formatMatchLabel(match) {
   return `${title} (${kind}${date ? ` · ${date}` : ''})`;
 }
 
+function formatAlternateMatchLabel(match) {
+  const date = match?.localDate || '';
+  let shortDate = date;
+  if (date) {
+    const parsed = new Date(`${date}T12:00:00`);
+    if (Number.isFinite(parsed.getTime())) shortDate = parsed.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  }
+  const title = String(match?.title || 'saved recording').trim();
+  return `${title}${shortDate ? ` (${shortDate})` : ''}`;
+}
+
 /**
  * Build the preview model the import modal renders and the plan reads. Duplicate
  * detection is by deterministic recording id; legacy matches are suggestions
- * only — attachment is never auto-selected.
+ * only — attachment is never auto-selected. Alternate exports with a distinct
+ * id default to skip and require an explicit merge/replace/new choice.
  * @param {any} state
  * @param {Array<any>} parsedItems
  */
@@ -303,11 +316,36 @@ export function previewFitItems(state, parsedItems) {
     const recording = item.recording;
     const found = findImportMatches(state, recording);
     const duplicate = found.duplicateRecording === true;
+    const reconciliation = found.reconciliation || null;
+    const alternateMatches = (found.alternateRecordingMatches || []).slice(0, 4);
     const matchOptions = (found.matches || []).filter((match) => match && match.activityId && !match.conflict).slice(0, 6);
     const options = [];
     if (duplicate) {
       options.push({ value: 'skip', label: 'Skip — already imported' });
-      options.push({ value: 'update', label: 'Update saved recording data' });
+      options.push({
+        value: 'update',
+        label: reconciliation?.relation === 'existing-richer'
+          ? 'Update saved recording (keep richer saved data)'
+          : 'Update saved recording data',
+      });
+      if (reconciliation?.conflict) {
+        options.push({ value: 'replace', label: 'Replace saved sensor data (destructive)' });
+      }
+    } else if (alternateMatches.length) {
+      // Alternate exports of a saved workout are potential matches only: never
+      // auto-merge and never silently create a second row.
+      options.push({ value: 'skip', label: 'Skip — matches a saved recording' });
+      alternateMatches.forEach((alt, altIndex) => {
+        options.push({
+          value: `update-match:${altIndex}`,
+          label: `Update ${formatAlternateMatchLabel(alt)} (keep richer data)`,
+        });
+        options.push({
+          value: `replace-match:${altIndex}`,
+          label: `Replace sensor data for ${formatAlternateMatchLabel(alt)} (destructive)`,
+        });
+      });
+      options.push({ value: 'new', label: `Import as separate new ${activityTypeLabel(recording.activityType).toLowerCase()} activity` });
     } else {
       options.push({ value: 'new', label: `Import as new ${activityTypeLabel(recording.activityType).toLowerCase()} activity` });
       matchOptions.forEach((match, matchIndex) => {
@@ -319,15 +357,22 @@ export function previewFitItems(state, parsedItems) {
         });
       });
     }
-    const canEditTitle = !duplicate;
+    const selectedType = normalizeActivityType(
+      duplicate ? (found.existingRecording?.activityType || recording.activityType) : recording.activityType,
+      recording.activityType || 'other',
+    );
+    const canEditTitle = !duplicate && alternateMatches.length === 0;
     items.push({
       key, index, status: 'ready', fileName: item.fileName, fileSize: item.fileSize,
       recording, stream: item.stream,
-      duplicate, existingRecording: found.existingRecording || null,
+      duplicate,
+      existingRecording: found.existingRecording || null,
+      reconciliation,
+      alternateMatches,
       matches: matchOptions,
       options,
-      defaultMode: duplicate ? 'skip' : 'new',
-      selectedType: recording.activityType,
+      defaultMode: duplicate || alternateMatches.length ? 'skip' : 'new',
+      selectedType,
       types: activityTypeOptions(),
       canEditTitle,
       titleValue: recording.originalTitle || recording.title || '',
@@ -380,10 +425,26 @@ export function buildFitImportPlan(previewItems, choices = {}) {
       }
       customTitle = checked.title;
     }
-    if (mode === 'new' || mode === 'update') {
+    if (mode === 'new' || mode === 'update' || mode === 'replace') {
       actions.push({
         kind: mode, recording, stream: item.stream, fileName: item.fileName,
-        fileSize: item.fileSize, customTitle,
+        fileSize: item.fileSize, customTitle: mode === 'new' ? customTitle : null,
+        targetRecordingId: mode === 'new' ? null : recording.id,
+        originalTitle: item.recording?.originalTitle || item.recording?.title || '',
+      });
+      continue;
+    }
+    if (mode.startsWith('update-match:') || mode.startsWith('replace-match:')) {
+      const [kindRaw, altIndexRaw] = mode.split(':');
+      const alternate = (item.alternateMatches || [])[Number(altIndexRaw)];
+      if (!alternate?.recordingId) {
+        actions.push({ kind: 'error', fileName: item.fileName, recordingId: recording.id, error: 'The matched saved recording is no longer available.' });
+        continue;
+      }
+      actions.push({
+        kind: kindRaw === 'replace-match' ? 'replace' : 'update',
+        recording, stream: item.stream, fileName: item.fileName, fileSize: item.fileSize,
+        customTitle: null, targetRecordingId: alternate.recordingId, match: alternate,
         originalTitle: item.recording?.originalTitle || item.recording?.title || '',
       });
       continue;
@@ -447,7 +508,54 @@ export async function commitFitImportActions(state, actions, deps = {}) {
   ensureActivityCollections(working);
   const results = [];
   const streamsToWrite = new Map();
+  const priorStreams = new Map();
+  const baselineLoaded = new Set();
   const replacedIds = new Set();
+
+  const streamWithId = (stream, id) => ({ ...stream, id, recordingId: id });
+  const loadBaselineStream = async (id) => {
+    if (baselineLoaded.has(id)) return { ok: true, prior: priorStreams.get(id) ?? null };
+    try {
+      const prior = await streams.get(id);
+      priorStreams.set(id, prior ?? null);
+      baselineLoaded.add(id);
+      return { ok: true, prior: prior ?? null };
+    } catch {
+      return { ok: false };
+    }
+  };
+  const rollbackStreams = async (list) => {
+    /** @type {Array<{id:string, operation:string, message:string}>} */
+    const errors = [];
+    for (const stream of list) {
+      const prior = priorStreams.get(stream.id);
+      try {
+        if (prior) {
+          const restored = await streams.put([prior]);
+          if (restored && restored.ok === false) {
+            errors.push({ id: stream.id, operation: 'restore', message: 'previous sensor stream could not be restored' });
+          }
+        } else {
+          const removed = await streams.del(stream.id);
+          if (removed === false) {
+            errors.push({ id: stream.id, operation: 'delete', message: 'new sensor stream could not be removed' });
+          }
+        }
+      } catch {
+        errors.push({
+          id: stream.id,
+          operation: prior ? 'restore' : 'delete',
+          message: prior ? 'previous sensor stream could not be restored' : 'new sensor stream could not be removed',
+        });
+      }
+    }
+    return { failed: errors.length > 0, errors };
+  };
+  const rollbackMessage = (base, rollback) => {
+    if (!rollback.failed) return base;
+    const count = rollback.errors.length;
+    return `${base} Sensor data rollback also failed for ${count} recording${count === 1 ? '' : 's'}; check the saved activity data before importing again.`;
+  };
 
   for (const action of actions || []) {
     const fileName = action.fileName || 'activity.fit';
@@ -477,7 +585,7 @@ export async function commitFitImportActions(state, actions, deps = {}) {
           });
           continue;
         }
-        if (action.stream) streamsToWrite.set(recording.id, { ...action.stream, id: recording.id, recordingId: recording.id });
+        if (action.stream) streamsToWrite.set(recording.id, streamWithId(action.stream, recording.id));
         if (action.customTitle) {
           const currentId = res.activityId;
           const checked = validateActivityTitle(action.customTitle);
@@ -490,27 +598,71 @@ export async function commitFitImportActions(state, actions, deps = {}) {
           weekKey: res.weekKey, day: res.day, activityType: recording.activityType,
           title: recording.originalTitle || recording.title || '',
         });
-      } else if (action.kind === 'update') {
-        const existing = getRecording(working, recording.id);
+      } else if (action.kind === 'update' || action.kind === 'replace') {
+        const targetId = action.targetRecordingId || recording.id;
+        const existing = getRecording(working, targetId);
         if (!existing) {
-          results.push({ status: 'failed', fileName, recordingId: recording.id, error: 'The saved recording could not be found.', activityType: recording.activityType });
+          results.push({ status: 'failed', fileName, recordingId: targetId, error: 'The saved recording could not be found.', activityType: recording.activityType });
           continue;
         }
-        const res = applyRecordingUpdate(working, recording, existing, { stream: action.stream });
+        const mode = action.kind === 'replace' ? 'replace' : 'merge';
+        const comparison = compareRecordings(recording, existing);
+        let reconciledStream = null;
+        let streamReport = null;
+        if (action.stream) {
+          const loaded = await loadBaselineStream(targetId);
+          if (!loaded.ok) {
+            return { ok: false, reason: 'stream-read-failed', error: 'Activity sensor data could not be read safely. Nothing was imported.', results };
+          }
+          const baseStream = streamsToWrite.get(targetId) || loaded.prior;
+          const reconciled = reconcileActivityStreams(baseStream, action.stream, { mode, recordingId: targetId });
+          reconciledStream = reconciled.stream;
+          streamReport = reconciled.report;
+        } else if (mode === 'merge' && streamsToWrite.has(targetId)) {
+          reconciledStream = streamsToWrite.get(targetId);
+        }
+        const res = applyRecordingUpdate(working, recording, existing, {
+          mode,
+          stream: action.stream || null,
+          reconciledStream,
+          streamReport,
+          comparison,
+          targetRecordingId: targetId,
+          now: Date.now(),
+        });
         if (!res.ok) {
-          results.push({ status: 'failed', fileName, recordingId: recording.id, error: 'The saved recording could not be updated.', activityType: recording.activityType });
+          results.push({ status: 'failed', fileName, recordingId: targetId, error: 'The saved recording could not be updated.', activityType: recording.activityType });
           continue;
         }
-        if (action.stream) streamsToWrite.set(recording.id, { ...action.stream, id: recording.id, recordingId: recording.id });
+        if (reconciledStream) streamsToWrite.set(targetId, streamWithId(reconciledStream, targetId));
         results.push({
-          status: 'updated', fileName, recordingId: recording.id, activityId: existing.linkedActivityId || existing.standaloneActivityId,
-          weekKey: existing.attachedWeekKey, day: existing.attachedDay, activityType: res.recording.activityType,
+          status: 'updated', fileName, recordingId: targetId, sourceRecordingId: recording.id,
+          activityId: res.activityId, weekKey: existing.attachedWeekKey, day: existing.attachedDay,
+          activityType: res.recording.activityType, mode: action.kind,
+          reconciliation: streamReport,
         });
       } else if (action.kind === 'attach' || action.kind === 'enrich') {
         const match = action.match;
+        const existingForIncoming = getRecording(working, recording.id);
+        let reconciledStream = null;
+        let streamReport = null;
+        if (action.stream) {
+          if (existingForIncoming) {
+            const loaded = await loadBaselineStream(recording.id);
+            if (!loaded.ok) {
+              return { ok: false, reason: 'stream-read-failed', error: 'Activity sensor data could not be read safely. Nothing was imported.', results };
+            }
+            const baseStream = streamsToWrite.get(recording.id) || loaded.prior;
+            const reconciled = reconcileActivityStreams(baseStream, action.stream, { mode: 'merge', recordingId: recording.id });
+            reconciledStream = reconciled.stream;
+            streamReport = reconciled.report;
+          } else {
+            reconciledStream = streamWithId(action.stream, recording.id);
+          }
+        }
         const res = action.kind === 'attach'
-          ? applyAttachRecording(working, recording, match, { stream: action.stream })
-          : applyLegacyEnrichment(working, recording, match, { stream: action.stream });
+          ? applyAttachRecording(working, recording, match, { stream: reconciledStream || action.stream, reconciledStream, streamReport })
+          : applyLegacyEnrichment(working, recording, match, { stream: reconciledStream || action.stream, reconciledStream, streamReport });
         if (!res.ok) {
           results.push({
             status: 'failed', fileName, recordingId: recording.id,
@@ -520,7 +672,7 @@ export async function commitFitImportActions(state, actions, deps = {}) {
           continue;
         }
         if (res.replacedRecordingId) replacedIds.add(res.replacedRecordingId);
-        if (action.stream) streamsToWrite.set(recording.id, { ...action.stream, id: recording.id, recordingId: recording.id });
+        if (reconciledStream) streamsToWrite.set(recording.id, streamWithId(reconciledStream, recording.id));
         if (action.customTitle && res.activityId) {
           const checked = validateActivityTitle(action.customTitle);
           if (checked.ok && checked.title !== (action.originalTitle || '').trim()) {
@@ -530,7 +682,7 @@ export async function commitFitImportActions(state, actions, deps = {}) {
         results.push({
           status: action.kind === 'attach' ? 'attached' : 'enriched', fileName,
           recordingId: recording.id, activityId: res.activityId, weekKey: res.weekKey, day: res.day,
-          activityType: recording.activityType,
+          activityType: recording.activityType, reconciliation: streamReport,
         });
       }
     } catch (error) {
@@ -548,21 +700,25 @@ export async function commitFitImportActions(state, actions, deps = {}) {
         skipped: countStatus(results, 'skipped'), failed: countStatus(results, 'failed'),
       },
       totalChanged: 0, writtenStreams: 0, cleanupFailed: false,
+      cleanupErrors: [], rollbackFailed: false, rollbackErrors: [],
     };
   }
   const keepIds = new Set(referencedRecordingIds(working));
   const writeList = [...streamsToWrite.values()].filter((stream) => keepIds.has(stream.id));
-  const priorStreams = new Map();
-  for (const stream of writeList) {
-    try { priorStreams.set(stream.id, await streams.get(stream.id)); }
-    catch { return { ok: false, reason: 'stream-read-failed', error: 'Activity sensor data could not be read safely. Nothing was imported.', results }; }
-  }
   if (writeList.length) {
     let written;
     try { written = await streams.put(writeList); }
     catch { written = { ok: false }; }
     if (!written?.ok) {
-      return { ok: false, reason: 'stream-save-failed', error: 'Activity sensor data could not be saved on this device. Nothing was imported.', results };
+      const rollback = await rollbackStreams(writeList);
+      return {
+        ok: false,
+        reason: 'stream-save-failed',
+        error: rollbackMessage('Activity sensor data could not be saved on this device. Nothing was imported.', rollback),
+        rollbackFailed: rollback.failed,
+        rollbackErrors: rollback.errors,
+        results,
+      };
     }
   }
 
@@ -576,25 +732,39 @@ export async function commitFitImportActions(state, actions, deps = {}) {
   }
   if (!saved) {
     applyStateInPlace(state, baseline);
-    for (const stream of writeList) {
-      const prior = priorStreams.get(stream.id);
-      try {
-        if (prior) await streams.put([prior]);
-        else await streams.del(stream.id);
-      } catch { /* best-effort rollback after save failure */ }
-    }
-    return { ok: false, reason: 'state-save-failed', error: 'This device could not save the imported activities. Nothing was imported.', results };
+    const rollback = await rollbackStreams(writeList);
+    return {
+      ok: false,
+      reason: 'state-save-failed',
+      error: rollbackMessage('This device could not save the imported activities. Nothing was imported.', rollback),
+      rollbackFailed: rollback.failed,
+      rollbackErrors: rollback.errors,
+      results,
+    };
   }
 
   let cleanupFailed = false;
+  const cleanupErrors = [];
   for (const id of replacedIds) {
     if (writeList.some((stream) => stream.id === id)) continue;
-    try { const ok = await streams.del(id); if (ok === false) cleanupFailed = true; } catch { cleanupFailed = true; }
+    try {
+      const ok = await streams.del(id);
+      if (ok === false) { cleanupFailed = true; cleanupErrors.push({ id, operation: 'delete', message: 'replaced sensor stream could not be removed' }); }
+    } catch {
+      cleanupFailed = true;
+      cleanupErrors.push({ id, operation: 'delete', message: 'replaced sensor stream could not be removed' });
+    }
   }
   try {
     const pruned = await streams.prune(keepIds);
-    if (pruned && pruned.ok === false) cleanupFailed = true;
-  } catch { cleanupFailed = true; }
+    if (pruned && pruned.ok === false) {
+      cleanupFailed = true;
+      cleanupErrors.push({ operation: 'prune', message: 'unreferenced sensor streams could not be pruned' });
+    }
+  } catch {
+    cleanupFailed = true;
+    cleanupErrors.push({ operation: 'prune', message: 'unreferenced sensor streams could not be pruned' });
+  }
 
   const count = (status) => results.filter((result) => result.status === status).length;
   const counts = {
@@ -608,6 +778,9 @@ export async function commitFitImportActions(state, actions, deps = {}) {
     totalChanged: counts.imported + counts.updated + counts.attached + counts.enriched,
     writtenStreams: writeList.length,
     cleanupFailed,
+    cleanupErrors,
+    rollbackFailed: false,
+    rollbackErrors: [],
   };
 }
 

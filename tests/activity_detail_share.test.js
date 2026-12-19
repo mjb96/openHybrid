@@ -48,6 +48,9 @@ test('running detail adapts to GPS/pace/HR/TE/running form with timestamped char
   assert.equal(model.tiles.find((tile) => tile.label === 'Distance').value, '6.00 km');
   assert.equal(model.tiles.find((tile) => tile.label === 'Avg pace').value, '5:00/km');
   assert.equal(model.tiles.find((tile) => tile.label === 'Avg HR').value, '145 bpm');
+  assert.deepEqual(model.primaryMetrics.map((metric) => metric.label), ['Duration', 'Distance', 'Avg pace', 'Avg HR']);
+  assert.ok(model.additionalTiles.some((tile) => tile.label === 'Calories'));
+  assert.equal(model.layoutType, 'running');
   assert.deepEqual(model.formTiles.map((tile) => tile.label), ['Vertical oscillation', 'Ground contact', 'Stance %', 'Stride length']);
   assert.deepEqual(model.chartFields.map((field) => field.field), ['hr', 'pace', 'altitude', 'power', 'cadence', 'temperature']);
   const html = renderActivityDetailHTML(model, { chartField: 'hr' });
@@ -89,11 +92,19 @@ test('motorised, conditioning, strength, cycling and multisport details are genu
   assert.ok(!motoLabels.includes('Avg pace'));
   assert.ok(!motoLabels.includes('Distance'));
   assert.equal(moto.model.chartFields.some((field) => field.field === 'pace'), false);
+  assert.equal(moto.model.chartFields.some((field) => field.field === 'power'), false, 'zero-only power field is not charted');
+  assert.equal(moto.model.chartFields.some((field) => field.field === 'cadence'), false, 'zero-only cadence field is not charted');
+  assert.ok(moto.model.chartFields.some((field) => field.field === 'speed'));
+  assert.deepEqual(moto.model.primaryMetrics.map((metric) => metric.label), ['Duration', 'Recorded distance', 'Avg HR', 'Calories']);
   assert.match(moto.model.linkedNote, /Motorised activity/);
   assert.match(renderActivityDetailHTML(moto.model), /Motorised activity/);
 
   const f45 = await detailFor('f45');
   assert.deepEqual(f45.model.hrZones.zones.map((z) => z.seconds), [180, 300, 420, 540, 300]);
+  assert.deepEqual(f45.model.primaryMetrics.map((metric) => metric.label), ['Duration', 'Calories', 'Avg HR', 'Max HR']);
+  assert.equal(f45.model.primaryMetrics.find((metric) => metric.label === 'Calories').value, '430 kcal');
+  assert.equal(f45.model.primaryMetrics.find((metric) => metric.label === 'Avg HR').value, '146 bpm');
+  assert.equal(f45.model.layoutType, 'hiit');
   const f45Html = renderActivityDetailHTML(f45.model);
   assert.match(f45Html, /Heart-rate zones/);
   assert.match(f45Html, /From FIT session/);
@@ -101,6 +112,41 @@ test('motorised, conditioning, strength, cycling and multisport details are genu
   assert.match(f45Html, /Workout steps \(4\)/);
   assert.match(f45Html, /Aerobic TE/);
   assert.ok(f45.model.tiles.some((tile) => tile.label === 'Aerobic TE' && tile.value === '4.1'));
+  // Conditioning hierarchy: primary 2×2 → large HR chart → zones → TE scales
+  // → intervals/laps → collapsible additional statistics → recording info.
+  assert.doesNotMatch(f45Html, /Real recorded timestamps|timestamp-accurate/i);
+  assert.doesNotMatch(f45Html, /actd-chart-tab/, 'single HR field hides a redundant chart selector');
+  assert.match(f45Html, /actd-primary/);
+  assert.match(f45Html, /actd-te-scale/);
+  assert.match(f45Html, /Additional statistics \(5\)/);
+  assert.match(f45Html, /Recording information/);
+  for (const anchor of ['Duration', 'Calories', 'Avg HR', 'Max HR']) assert.ok(f45Html.includes(anchor));
+  const primaryIdx = f45Html.indexOf('actd-primary');
+  const chartIdx = f45Html.indexOf('data-activity-chart');
+  const zonesIdx = f45Html.indexOf('id="actdZonesTitle"');
+  const teIdx = f45Html.indexOf('id="actdTeTitle"');
+  const lapsIdx = f45Html.indexOf('id="actdLapsTitle"');
+  const additionalIdx = f45Html.indexOf('Additional statistics');
+  const recordingIdx = f45Html.indexOf('Recording information');
+  assert.ok(primaryIdx < chartIdx && chartIdx < zonesIdx && zonesIdx < teIdx && teIdx < lapsIdx && lapsIdx < additionalIdx && additionalIdx < recordingIdx,
+    'conditioning hierarchy order is primary → chart → zones → TE → laps → additional → recording');
+  // Secondary indoor functional data stays available inside additional stats,
+  // not ahead of the HR chart.
+  const additionalMarkup = f45Html.slice(additionalIdx);
+  for (const secondary of ['Elapsed time', 'Paused', 'Avg cadence', 'Elevation gain']) {
+    assert.ok(additionalMarkup.includes(secondary), `${secondary} remains in collapsible additional statistics`);
+  }
+  assert.deepEqual(f45.model.teScales.map((scale) => [scale.label, scale.display]), [['Aerobic TE', '4.1'], ['Anaerobic TE', '3.2']]);
+  assert.equal(f45.model.teScales[0].pct, 82);
+  assert.equal(f45.model.teScales[1].pct, 64);
+
+  const functional = await detailFor('functionalNoDistance');
+  assert.deepEqual(functional.model.primaryMetrics.map((metric) => metric.label), ['Duration', 'Calories', 'Avg HR', 'Max HR']);
+  assert.equal(functional.model.teScales.length, 2);
+  const functionalHtml = renderActivityDetailHTML(functional.model);
+  assert.match(functionalHtml, /data-activity-chart/);
+  assert.doesNotMatch(functionalHtml, /actd-chart-tab/);
+  assert.equal(functional.model.additionalTiles.length, 0);
 
   const strength = await detailFor('strengthSets');
   const strengthHtml = renderActivityDetailHTML(strength.model);
@@ -110,18 +156,23 @@ test('motorised, conditioning, strength, cycling and multisport details are genu
   assert.match(strengthHtml, /32.5 kg/);
   assert.match(strengthHtml, /Garmin category codes are never turned into guessed exercise names/);
   assert.equal(strength.model.sets.length, 3);
+  assert.deepEqual(strength.model.primaryMetrics.map((metric) => metric.label), ['Duration', 'Recorded sets', 'Avg HR', 'Calories']);
+  assert.ok(strengthHtml.indexOf('id="actdSetsTitle"') < strengthHtml.indexOf('data-activity-chart'), 'strength sets precede the HR chart');
 
   const cycle = await detailFor('cycling');
   assert.ok(cycle.model.chartFields.some((field) => field.field === 'speed'));
   assert.ok(!cycle.model.chartFields.some((field) => field.field === 'pace'));
   assert.ok(cycle.model.tiles.some((tile) => tile.label === 'Normalized power' && tile.value === '224 W'));
   assert.ok(cycle.model.tiles.some((tile) => tile.label === 'Avg speed'));
+  assert.deepEqual(cycle.model.primaryMetrics.map((metric) => metric.label), ['Duration', 'Distance', 'Avg speed', 'Avg power']);
+  assert.ok(cycle.model.additionalTiles.some((tile) => tile.label === 'Normalized power'));
 
   const multi = await detailFor('multisport');
   const multiHtml = renderActivityDetailHTML(multi.model);
   assert.match(multiHtml, /Multisport sessions/);
   assert.match(multiHtml, /open water/);
   assert.match(multiHtml, /3 legs/);
+  assert.deepEqual(multi.model.primaryMetrics.map((metric) => metric.label), ['Duration', 'Distance', 'Avg HR', 'Max HR']);
 });
 
 test('missing stream and no-chart cases state facts honestly and developer fields stay labelled', async () => {
@@ -211,10 +262,16 @@ test('attached recording detail keeps the OpenHybrid workout visible alongside s
   assert.equal(model.linkedWorkout.volume, 500);
   assert.equal(model.linkedWorkout.notes, 'Felt strong');
   assert.equal(model.activityId, 'strength:1:tue');
+  // The attached F45 recording uses the conditioning sensor hierarchy while
+  // preserving the History row's logged strength classification.
+  assert.equal(model.typeLabel, 'Strength training');
+  assert.equal(model.layoutType, 'hiit');
+  assert.deepEqual(model.primaryMetrics.map((metric) => metric.label), ['Duration', 'Calories', 'Avg HR', 'Max HR']);
   const html = renderActivityDetailHTML(model);
   assert.match(html, /OpenHybrid workout/);
   assert.match(html, /Squat/);
   assert.match(html, /Sensor data is attached to your logged workout without adding a second History row/);
+  assert.ok(html.indexOf('data-activity-chart') < html.indexOf('OpenHybrid workout'));
   // Share model must still not leak the logged note unless notes are opted in.
   const share = buildActivityShareModel(state, row, state.activityRecordings[result.recording.id], result.stream);
   assert.equal(JSON.stringify(share).includes('Felt strong'), false);
@@ -300,4 +357,74 @@ test('share card canvas drawing paints title/date/metrics/HR/route/notes/footer 
   const minimal = buildActivityShareModel(state, activity, recording, null);
   drawActivityShareCard(canvas, minimal);
   assert.ok(calls.length > 0);
+});
+
+test('realistic interval HR fixture preserves repeated peaks, recoveries and genuine gaps in chart data and downsampling', async () => {
+  const { model } = await detailFor('f45');
+  const data = buildTimestampChartData(model, 'hr', 480);
+  assert.equal(data.rawCount, 343);
+  assert.equal(data.points.length, 343);
+  const gaps = data.gapBefore.map((gap, index) => (gap ? index : -1)).filter((index) => index >= 0);
+  assert.ok(gaps.length >= 3, `HR dropouts and missing-record gap survive as ${gaps.length} chart breaks`);
+  const values = data.points.map((point) => point.value);
+  assert.equal(Math.max(...values), 177);
+  let peaks = 0;
+  let valleys = 0;
+  for (let i = 1; i < values.length - 1; i += 1) {
+    if (values[i] > values[i - 1] && values[i] >= values[i + 1] && values[i] > 160) peaks += 1;
+    if (values[i] < values[i - 1] && values[i] <= values[i + 1] && values[i] < 140) valleys += 1;
+  }
+  assert.ok(peaks >= 5, `repeated peaks (${peaks})`);
+  assert.ok(valleys >= 5, `repeated recoveries (${valleys})`);
+  const config = buildActivityChartConfig(model, 'hr');
+  assert.equal(config.denseSeries, true);
+  assert.equal(config.pointMarkers, 'none');
+  const geometry = computeChartGeometry({
+    values: config.values, xValues: config.xValues, gapBefore: config.gapBefore,
+    linear: true, zeroBaseline: false,
+  });
+  assert.equal(geometry.linePath.split('M ').length - 1, gaps.length + 1, 'the line is split at every genuine gap');
+  assert.equal(geometry.areaPath.split('M ').length - 1, gaps.length + 1, 'area fills also split at gaps');
+  // Peak-preserving downsampling keeps the raw peak and genuine gaps.
+  const sampled = buildTimestampChartData(model, 'hr', 80);
+  assert.ok(sampled.points.length <= 80, `bounded to ${sampled.points.length}`);
+  assert.equal(sampled.rawCount, 343);
+  assert.ok(sampled.points.some((point) => point.value === 177), 'peak preserved');
+  assert.ok(sampled.gapBefore.some(Boolean), 'gaps preserved while downsampling');
+  // The functional circuit fixture also carries repeated peaks/recoveries and
+  // dropouts into the detail chart.
+  const functional = await detailFor('functionalNoDistance');
+  const functionalData = buildTimestampChartData(functional.model, 'hr', 480);
+  assert.equal(functionalData.rawCount, 83);
+  assert.ok(functionalData.gapBefore.filter(Boolean).length >= 2);
+  const functionalValues = functionalData.points.map((point) => point.value);
+  assert.ok(Math.max(...functionalValues) - Math.min(...functionalValues) >= 35);
+});
+
+test('dense activity charts drop persistent point markers while preserving focused inspection and sparse Progress chart defaults', async () => {
+  const { model } = await detailFor('f45');
+  const config = buildActivityChartConfig(model, 'hr');
+  const markup = interactiveChartHTML(config);
+  assert.match(markup, /ichart--dense/);
+  assert.match(markup, /data-chart-metric="hr"/);
+  assert.match(markup, /ichart__active/, 'focused marker exists for inspection');
+  assert.match(markup, /ichart__cursor/);
+  assert.doesNotMatch(markup, /class="ichart__dot/, 'no persistent per-point markers on a dense series');
+  assert.ok(markup.indexOf('ichart__tip') > markup.indexOf('ichart__plot'), 'readout stays below the graph');
+  assert.match(markup, /data-ichart-expand/);
+  assert.match(markup, /Show chart data/);
+  // Metric-specific class/config is carried by the chart wrapper.
+  const metricConfig = buildActivityChartConfig(model, 'hr');
+  assert.equal(metricConfig.metric, 'hr');
+  // Sparse Progress charts keep their existing dots and default styling.
+  const sparse = interactiveChartHTML({
+    width: 360, height: 210, values: [10, 20, 30], xValues: [0, 30, 60], linear: true,
+    points: [0, 1, 2].map((index) => ({
+      x: [0, 30, 60][index], label: `${index}`, fullLabel: `Point ${index}`,
+      value: 10 + index * 10, valueText: `${10 + index * 10}`,
+    })),
+    yFormat: (value) => `${Math.round(value)}`, title: 'Sparse progress',
+  });
+  assert.match(sparse, /class="ichart__dot /);
+  assert.doesNotMatch(sparse, /ichart--dense|data-chart-metric/);
 });

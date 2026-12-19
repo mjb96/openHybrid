@@ -57,14 +57,36 @@ Streams are keyed by recording id (`fit_<hex>`) and hold:
 
 1. Runs the plan against a detached working copy of state; validation/preview
    failures become explicit result rows.
-2. Writes new/updated streams to IndexedDB first, capturing prior stream bytes;
-   a failed write aborts **before** any state mutation.
-3. Replaces live state from the working copy, then calls the save callback.
+2. For `update`/`replace` (including alternate-export targets) it reads the
+   prior saved stream before mutation and reconciles through
+   `js/activities/recording-reconcile.js`: merge mode unions samples by
+   timestamp, keeps existing values/channels/laps/sets/events/route/metadata on
+   overlap or conflict and adds only incoming-only data/channels; replace mode
+   is the explicit destructive sensor-data replacement. Previews detect
+   conflicts/summary richness, alternate exports default to `skip`, and
+   destructive `replace` is only available when offered and explicitly chosen.
+   Titles, notes, classification overrides, attachment/link identity and logged
+   workout/run/exercise evidence are preserved in both modes.
+3. Writes new/updated streams to IndexedDB first, capturing prior stream bytes;
+   a failed write aborts **before** any state mutation and attempts rollback.
+4. Replaces live state from the working copy, then calls the save callback.
    A failed/throwing state save restores the prior state and prior stream bytes
    (or deletes newly created streams).
-4. After successful state save, removes streams for replaced recordings and
-   prunes unreferenced recording streams; cleanup failures are reported, not
-   hidden.
+5. Rollback failures are reported honestly: `rollbackFailed`, `rollbackErrors`
+   (per recording id/operation) and an explicit error message state that sensor
+   data rollback also failed, so a failed import never silently claims complete
+   restoration. `results` still carries per-action failures.
+6. After successful state save, removes streams for replaced recordings and
+   prunes unreferenced recording streams; cleanup failures report
+   `cleanupFailed`/`cleanupErrors`, not hidden.
+
+Classification reconciliation is shared by the editor and reimport paths
+(`reconcileRecordingType`): standalone ids/custom titles move between
+`run:`/`strength:`/`activity:`; owned run-session projections are created,
+updated or removed so run totals cannot keep stale records; strength
+`gymStats` stay consistent without overwriting logged lifts/notes; attached
+recordings preserve their existing workout link and logged evidence. The
+unmodified heatmap files remain outside this migration/import contract.
 
 Standalone activity deletion snapshots the archived week + recording summary +
 custom title; Undo restores state while retaining the stream; only the Undo

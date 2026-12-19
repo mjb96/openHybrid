@@ -392,6 +392,37 @@ function hrRecords(start, seconds, { every = 5, hr = (s) => 120 + Math.floor(s /
   return list;
 }
 
+/**
+ * Physiologically plausible interval HR series: first-order heart-rate response
+ * toward alternating work/recovery targets, deterministic breathing noise,
+ * optional sensor dropouts (null HR) and gaps where records are not written.
+ * Used by the functional/HIIT fixtures so charts exercise repeated peaks,
+ * recoveries and genuine gaps rather than artificial staircases.
+ */
+function intervalHrRecords(start, seconds, {
+  every = 5, initialHr = 110, target = (_s) => 120, responseUpSec = 14, responseDownSec = 18,
+  noise = null, dropouts = [], missingRecordWindows = [], extra = null,
+} = {}) {
+  const rows = [];
+  let hr = initialHr;
+  for (let s = 0; s <= seconds; s += every) {
+    const desired = Number(target(s));
+    const goal = Number.isFinite(desired) ? desired : initialHr;
+    if (s > 0) {
+      const tau = goal >= hr ? responseUpSec : responseDownSec;
+      hr += (goal - hr) * (1 - Math.exp(-every / tau));
+    }
+    if (missingRecordWindows.some(([from, to]) => s >= from && s < to)) continue;
+    const dropped = dropouts.some(([from, to]) => s >= from && s < to);
+    const drift = noise ? Number(noise(s)) : 0;
+    const value = Math.max(30, Math.min(240, Math.round(hr + (Number.isFinite(drift) ? drift : 0))));
+    const row = { timestamp: start + s * 1000 + 1000, hr: dropped ? null : value };
+    if (typeof extra === 'function') Object.assign(row, extra(s));
+    rows.push(row);
+  }
+  return rows;
+}
+
 function makeF45() {
   const start = ms('2026-12-14T18:30:00Z');
   const b = new FitBuilder();
@@ -403,7 +434,24 @@ function makeF45() {
   b.workoutStep({ name: 'Finisher', durationType: 0, durationValue: 600, intensity: 1, messageIndex: 3 });
   for (let z = 1; z <= 5; z += 1) b.hrZone({ highBpm: 100 + z * 15, name: `Z${z}`, messageIndex: z - 1 });
   b.event({ event: EVENT.timer, eventType: EVENT_TYPE.start, timestamp: start });
-  for (const rec of hrRecords(start, 1800, { every: 5, hr: (s) => Math.round(92 + 42 * Math.min(1, s / 240) + 8 * Math.sin(s / 45)) })) b.record(rec);
+  // F45-style repeated 45s work / 45s recovery blocks after a 3-minute warm-up,
+  // with two HR-sensor dropouts and one short missing-record window.
+  const f45Records = intervalHrRecords(start, 1800, {
+    every: 5,
+    initialHr: 92,
+    target: (s) => {
+      if (s < 180) return 100 + (s / 180) * 10;
+      const cycle = (s - 180) % 90;
+      const block = Math.floor((s - 180) / 90);
+      return cycle < 45 ? 173 + (block % 3) * 2 : 120 + (block % 2) * 4;
+    },
+    responseUpSec: 14,
+    responseDownSec: 18,
+    noise: (s) => 1.5 * Math.sin(s / 23),
+    dropouts: [[610, 640], [1240, 1275]],
+    missingRecordWindows: [[1510, 1535]],
+  });
+  for (const rec of f45Records) b.record(rec);
   for (let i = 0; i < 5; i += 1) {
     b.lap({ totalElapsedTime: 360, totalTimerTime: 360, totalCalories: 62, avgHR: 138 + i, maxHR: 156 + i, avgCadence: 24, totalReps: i % 2 ? 40 : 12, timestamp: start + (i + 1) * 360 * 1000 });
   }
@@ -421,8 +469,24 @@ function makeFunctionalNoDistance() {
   const start = ms('2026-12-15T09:00:00Z');
   const b = new FitBuilder();
   baseHeaders(b, { start, sport: SPORT.training, subSport: SUB_SPORT.generic, title: 'Functional circuit', serial: 44025502 });
-  for (const rec of hrRecords(start, 900, { every: 10, hr: (s) => 110 + Math.round(s / 60) })) b.record(rec);
-  b.session({ startTime: start, sport: SPORT.training, subSport: SUB_SPORT.generic, totalElapsedTime: 900, totalTimerTime: 900, totalCalories: 180, avgHR: 126, maxHR: 154, trainingEffect: 2.8, anaerobicTE: 1.2, timestamp: start + 900_000 });
+  // Circuit rounds with 60s work / 60s recovery, an HR dropout and a brief
+  // missing-record gap; no distance so it can never masquerade as a run.
+  for (const rec of intervalHrRecords(start, 900, {
+    every: 10,
+    initialHr: 102,
+    target: (s) => {
+      if (s < 60) return 110 + s * 0.1;
+      const cycle = (s - 60) % 120;
+      const round = Math.floor((s - 60) / 120);
+      return cycle < 60 ? 152 + (round % 2) * 2 : 110 + (round % 2) * 2;
+    },
+    responseUpSec: 14,
+    responseDownSec: 16,
+    noise: (s) => 1.2 * Math.sin(s / 17),
+    dropouts: [[420, 470]],
+    missingRecordWindows: [[760, 790]],
+  })) b.record(rec);
+  b.session({ startTime: start, sport: SPORT.training, subSport: SUB_SPORT.generic, totalElapsedTime: 900, totalTimerTime: 900, totalCalories: 180, avgHR: 130, maxHR: 154, minHR: 102, trainingEffect: 2.8, anaerobicTE: 1.2, timestamp: start + 900_000 });
   return { name: 'functional-no-distance.fit', buffer: b.build(), start, expected: { activityType: 'functional' } };
 }
 

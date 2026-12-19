@@ -910,7 +910,12 @@ export function buildFitRecording(parsed, meta = {}) {
     if (checked.ok) originalTitle = checked.title;
   }
 
-  // Deterministic identity: source identifiers + start/end + sport + sample count.
+  // Deterministic identity: source identifiers + start/end + sport + sessions.
+  // Sample/lap/set counts are deliberately excluded so a re-encoded export of
+  // the same source file with different record/lap/set counts still maps to
+  // the same recording instead of minting a duplicate. Alternate exports that
+  // differ in creation metadata are surfaced as potential matches by
+  // findImportMatches() before anything is merged or duplicated.
   // Hashing serial means it is not exposed in state/UI/share, but distinguishes
   // two devices recording the exact same start/end test.
   const fileId = firstOf(parsed.file_ids) || firstOf(parsed.file_id) || {};
@@ -919,7 +924,6 @@ export function buildFitRecording(parsed, meta = {}) {
   const identitySeed = [
     String(serial), String(created ?? ''), String(aggregate.startTs), String(aggregate.endTs ?? ''),
     String(recordedSport ?? ''), String(recordedSubSport ?? ''), String(sessions.length),
-    String(samples.length), String(parsedLaps.length), String(recordedSets.length),
   ].join('|');
   const recordingId = `fit_${hashString(identitySeed)}`;
   const routeCoordinates = derivedLatLng.map((s) => [s.lat, s.lng]);

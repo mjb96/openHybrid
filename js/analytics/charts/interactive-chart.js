@@ -75,6 +75,9 @@ function liveText(point) {
  *   referenceLines?: Array<{ value: number, label?: string, className?: string }>,
  *   markers?: Array<{ xValue?: number, index?: number, kind?: string }>,
  *   dotRadius?: number,
+ *   pointMarkers?: 'all' | 'none',
+ *   denseSeries?: boolean,
+ *   metric?: string,
  *   values: number[],
  *   previousValues?: number[],
  *   points: Array<{
@@ -173,13 +176,20 @@ export function interactiveChartHTML(config) {
       return `<line x1="${x.toFixed(1)}" y1="${geometry.plotTop}" x2="${x.toFixed(1)}" y2="${geometry.plotBottom}" class="ichart__event-marker ichart__event-marker--${esc(marker.kind || 'lap')}" aria-hidden="true"></line>`;
     }).join('')
     : '';
+  // Dense time-series charts (activity detail) suppress persistent per-point
+  // dots and rely on the clean line, subtle area fill and the focused active
+  // marker during inspection. Existing Progress charts keep their dots because
+  // they are sparse period series and rely on the default `all` behaviour.
+  const showPointMarkers = config.pointMarkers !== 'none';
+  const denseSeries = config.denseSeries === true;
   const dotsMarkup = geometry.points.map((point, index) => {
     const pr = points[index]?.pr;
     const isMissing = point.missing || points[index]?.value == null;
+    if (isMissing) return '';
     const marker = pr && config.markerShape === 'diamond'
       ? `<path d="M ${point.x.toFixed(1)} ${(point.y - 7).toFixed(1)} l 4 4 l -4 4 l -4 -4 Z" class="ichart__marker ${config.markerClass || ''}" aria-hidden="true"></path>`
       : pr ? `<circle cx="${point.x.toFixed(1)}" cy="${(point.y - 6).toFixed(1)}" r="3.2" class="ichart__marker ${config.markerClass || ''}" aria-hidden="true"></circle>` : '';
-    if (isMissing) return '';
+    if (!showPointMarkers) return marker;
     return `<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="${config.dotRadius || 3.2}" class="ichart__dot ${config.dotClass || ''}" data-index="${index}"${config.pointAttr ? ` ${config.pointAttr}` : ''}></circle>${marker}`;
   }).join('');
 
@@ -226,7 +236,9 @@ export function interactiveChartHTML(config) {
         ${subtitle}
       </div>`;
   const svgClass = config.svgClass === undefined ? 'ichart__svg' : config.svgClass;
-  return `<div class="ichart ${config.chartClass || ''}" data-ichart="${id}">
+  const chartClasses = ['ichart', config.chartClass || '', denseSeries ? 'ichart--dense' : ''].filter(Boolean).join(' ');
+  const metricAttr = config.metric ? ` data-chart-metric="${esc(config.metric)}"` : '';
+  return `<div class="${chartClasses}" data-ichart="${id}"${metricAttr}>
     <div class="ichart__head${config.hideTitle ? ' ichart__head--bare' : ''}">
       ${copyHTML}
       ${expandable ? `<button type="button" class="ichart__expand" data-ichart-expand aria-expanded="false" aria-label="Expand chart" title="Expand chart">

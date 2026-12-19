@@ -286,9 +286,13 @@ export function buildActivityHistory(state, options = {}) {
         const custom = getCustomActivityTitle(state, id);
         const title = custom || fallbackBase;
         const rec = supplementary && supplementary.linkedActivityId === id ? supplementary : null;
-        const activityType = rec?.activityType
-          ? normalizeActivityType(rec.activityType)
-          : normalizeActivityType(run.activityType || (run.type === 'walk' ? 'walking' : 'running'));
+        // Only a run-like attached recording refines a logged run/walk row's
+        // type; a non-run sensor classification never turns a logged run into
+        // a different family or leaks stale running totals.
+        const recRunType = rec?.activityType && activityTypeDefinition(rec.activityType).kind === 'run'
+          ? normalizeActivityType(rec.activityType) : null;
+        const activityType = recRunType
+          || normalizeActivityType(run.activityType || (run.type === 'walk' ? 'walking' : 'running'));
         rows.push({
           id, kind: 'run', week: weekKey, day,
           sessionId: run.sessionId || null,

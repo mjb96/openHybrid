@@ -32,7 +32,7 @@ const TZ = 'Australia/Sydney';
 const CLOCK = Date.UTC(2026, 11, 19, 10, 0, 0);
 const STORAGE_KEY = 'hybrid_engine_v2_state';
 const fixtures = requiredFitFixtures();
-const geometry = { screenshots: [], overflow: [] };
+const geometry = { screenshots: [], overflow: [], shareExports: [] };
 
 function activityState() {
   const rest = { title: 'Rest', desc: '', runs: 'Rest', lifts: [] };
@@ -138,6 +138,25 @@ async function uploadFit(page, fixture, { mode = null, title = null } = {}) {
   return page.locator('.fit-imp-dialog');
 }
 
+async function waitToastGone(page) {
+  await page.waitForFunction(() => {
+    const toast = document.getElementById('sysToast');
+    return !toast || !toast.classList.contains('show');
+  }, null, { timeout: 6000 }).catch(() => {});
+}
+
+async function exportSharePng(page, name) {
+  const dataUrl = await page.evaluate(() => document.querySelector('.actd-share-canvas')?.toDataURL('image/png') || '');
+  if (!dataUrl.startsWith('data:image/png;base64,')) throw new Error(`share canvas missing for ${name}`);
+  const bytes = Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
+  await writeFile(path.join(OUT, `${name}.png`), bytes);
+  geometry.shareExports.push({
+    name, file: `${name}.png`, bytes: bytes.length,
+    width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20),
+  });
+  console.log(name);
+}
+
 try {
   // Empty history state first.
   {
@@ -178,6 +197,7 @@ try {
     await page.waitForTimeout(220);
   }
   await page.waitForFunction(() => document.querySelectorAll('.activity-history-row').length >= 7);
+  await waitToastGone(page);
 
   // History list/calendar/filters.
   for (const [name, width, theme, zoom] of [
@@ -248,21 +268,54 @@ try {
   await page.evaluate(() => { document.querySelector('.actd-chart')?.scrollIntoView({ block: 'center' }); });
   await capture(page, 'detail-running-pace-chart-390-dark', { viewport: { width: 390, height: 844 }, theme: 'dark' });
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.locator('.recap-actions [data-action="rename-activity"]').click();
+  await page.locator('.actd-head-more[data-action="toggle-activity-menu"]').click();
+  await page.waitForSelector('#activityActionMenu:not([hidden])');
+  await page.locator('#activityActionMenu [data-action="rename-activity"]').click();
   await page.waitForSelector('.activity-rename-dialog');
   await capture(page, 'rename-dialog-390-dark', { viewport: { width: 390, height: 844 }, checkOverflow: false });
   await capture(page, 'rename-dialog-390-light', { viewport: { width: 390, height: 844 }, theme: 'light', checkOverflow: false });
   await page.locator('[data-rename-cancel]').click();
   await page.waitForSelector('.activity-rename-dialog', { state: 'detached' });
-  await page.locator('.recap-actions [data-action="share-activity"]').click();
+  await page.locator('.actd-head-share[data-action="share-activity"]').click();
   await page.waitForSelector('.actd-share-dialog');
   await capture(page, 'share-sheet-390-dark', { viewport: { width: 390, height: 844 }, checkOverflow: false });
+  await exportSharePng(page, 'share-export-running-default-390-dark');
   await capture(page, 'share-sheet-390-light', { viewport: { width: 390, height: 844 }, theme: 'light', checkOverflow: false });
   await capture(page, 'share-sheet-320-dark-200', { viewport: { width: 320, height: 844 }, theme: 'dark', zoom: true, checkOverflow: false });
   await page.locator('[data-share-option="includeRoute"]').check().catch(() => {});
+  await page.waitForTimeout(160);
+  await exportSharePng(page, 'share-export-running-route-optin-390-light');
   await capture(page, 'share-sheet-route-optin-390-light', { viewport: { width: 390, height: 844 }, theme: 'light', checkOverflow: false });
   await page.locator('.actd-share-close').click();
   await context.close();
+
+  // F45 standalone context (same synthetic fixture imported as a new activity).
+  {
+    const { context: soloContext, page: soloPage } = await openApp(activityState());
+    await soloPage.locator('#homeQuickActions [data-action="open-activities"]').click();
+    await soloPage.waitForSelector('#activitiesScreen', { state: 'visible' });
+    await soloPage.waitForSelector('.activity-history-row');
+    await uploadFit(soloPage, fixtures.f45, { title: 'F45 Hollywood 🏋️' });
+    await soloPage.locator('[data-import-submit]').click();
+    await soloPage.waitForSelector('.fit-imp-dialog', { state: 'detached' });
+    await soloPage.waitForFunction(() => [...document.querySelectorAll('.activity-history-title')].some((node) => (node.textContent || '').includes('F45 Hollywood')));
+    await waitToastGone(soloPage);
+    await soloPage.locator('.activity-history-row', { hasText: 'F45 Hollywood' }).first().click();
+    await soloPage.waitForSelector('.actd-shell .ichart');
+    await soloPage.waitForTimeout(240);
+    for (const [name, width, theme, zoom] of [
+      ['detail-f45-standalone-390-dark', 390, 'dark', false],
+      ['detail-f45-standalone-390-light', 390, 'light', false],
+      ['detail-f45-standalone-320-dark-200', 320, 'dark', true],
+      ['detail-f45-standalone-412-dark', 412, 'dark', false],
+    ]) {
+      await capture(soloPage, name, { viewport: { width, height: 844 }, theme, zoom });
+    }
+    await soloPage.evaluate(() => { document.querySelector('.actd-chart')?.scrollIntoView({ block: 'center' }); });
+    await soloPage.waitForTimeout(150);
+    await capture(soloPage, 'detail-f45-standalone-chart-390-light', { viewport: { width: 390, height: 844 }, theme: 'light' });
+    await soloContext.close();
+  }
 
   await writeFile(path.join(OUT, 'geometry.json'), JSON.stringify(geometry, null, 2) + '\n');
 } finally {

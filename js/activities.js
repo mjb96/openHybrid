@@ -27,18 +27,18 @@ import { openManagedModal, closeManagedModal, modalStackDepth } from './ui/modal
 import { captureReturn, goBack, navigationOrigin, pushNavigation, retireNavigation } from './navigation/history.js';
 import { destinationById, TAB_TARGETS } from './navigation/destinations.js';
 import { icon } from './ui/icons.js';
-import { openActivityRenameModal } from './activities/rename-dialog.js';
+import { openActivityRenameModal, openActivityTypeModal } from './activities/rename-dialog.js';
 import {
   activeWorkoutTitleKey, dayCustomActivityTitle, getCustomActivityTitle, resetActivityTitle,
   resolveActivityTitle, setActivityTitle,
 } from './activities/titles.js';
 import { activeOneOffSession, activeWorkoutDay, activeWorkoutWeekKey } from './workout/one-off-session.js';
-import { activityTypeLabel } from './activities/classification.js';
+import { activityTypeLabel, activityTypeOptions } from './activities/classification.js';
 import { buildActivityDetailModel, renderActivityDetailHTML } from './activities/activity-detail.js';
 import { openActivityShareSheet } from './activities/activity-share.js';
 import { initInteractiveCharts } from './analytics/charts/interactive-chart.js';
 import {
-  getRecording, recordingForActivity, detachRecording,
+  getRecording, recordingForActivity, detachRecording, setRecordingActivityType,
   deleteStandaloneRecordingActivity, restoreStandaloneRecordingActivity,
 } from './activities/recordings.js';
 
@@ -646,10 +646,21 @@ function detailActionButtons(recording) {
 function actionMenuHTML(recording) {
   const attached = !!recording && recording.attachmentKind !== 'standalone';
   const source = `data-activity-id="${esc(_selected.id)}" data-week="${esc(_selected.week)}" data-day="${esc(_selected.day)}"`;
+  if (recording) {
+    const canEdit = _selected.kind === 'run' || _selected.kind === 'strength';
+    const items = [];
+    if (_selected.kind === 'strength') items.push(`<button type="button" data-action="copy-past-workout" ${source}>Repeat workout</button>`);
+    items.push(`<button type="button" data-action="rename-activity" ${source}>Rename workout</button>`);
+    if (canEdit) items.push(`<button type="button" data-action="edit-activity" ${source}>Edit ${_selected.kind === 'run' ? 'run' : 'workout'}</button>`);
+    items.push('<button type="button" data-action="change-activity-type">Change activity type</button>');
+    if (_selected.kind === 'strength') items.push(`<button type="button" data-action="save-as-routine" ${source}>Save as routine</button>`);
+    if (attached) items.push('<button type="button" data-action="detach-recording">Detach sensor recording</button>');
+    items.push(`<button type="button" data-action="delete-activity" class="activity-action-delete">${deleteActivityButtonLabel(_selected)}</button>`);
+    return `<div class="activity-action-menu" id="activityActionMenu" hidden>${items.join('')}</div>`;
+  }
   return `<div class="activity-action-menu" id="activityActionMenu" hidden>
       <button data-action="rename-activity" ${source}>Rename workout</button>
       ${_selected.kind === 'strength' ? `<button data-action="save-as-routine" ${source}>Save as routine</button>` : ''}
-      ${attached ? '<button data-action="detach-recording">Detach sensor recording</button>' : ''}
       <button data-action="delete-activity" class="activity-action-delete">${deleteActivityButtonLabel(_selected)}</button>
     </div>`;
 }
@@ -662,18 +673,29 @@ function recordingDetailShellHTML(state, recording, detail) {
     : model
       ? renderActivityDetailHTML(model, { chartField: _detailChartField })
       : '';
-  return `${actionMenuHTML(recording)}
-    <div class="activity-detail-shell actd-shell">
-      <div class="recap-head recap-head--titled actd-detail-head">
-        <h2 class="recap-title">${esc(_selected.title)}</h2>
-        <div class="recap-date">${esc(_selected.dateLabel || dateHeading(_selected.localDate))}</div>
-        <div class="recap-badges">
-          <span class="actd-badge">${icon(_selected.iconName || 'activity', { size: 14 })} ${esc(_selected.activityTypeLabel || activityTypeLabel(_selected.activityType || 'other'))}</span>
-          <span class="recap-badge actd-badge">${esc(_selected.provenance || 'Activity')}</span>
+  const dateText = _selected.dateLabel || dateHeading(_selected.localDate);
+  const startClock = model?.startClock || '';
+  const typeLabel = model?.typeLabel || _selected.activityTypeLabel || activityTypeLabel(_selected.activityType || 'other');
+  const typeIcon = model?.typeIcon || _selected.iconName || 'activity';
+  const deviceText = model?.deviceLabel || recording.device?.model || recording.device?.productName || recordingOriginText(recording);
+  const metaParts = [];
+  if (dateText) metaParts.push(`<span class="actd-meta-date">${esc(startClock ? `${dateText} · ${startClock}` : dateText)}</span>`);
+  metaParts.push(`<span class="actd-meta-type">${icon(typeIcon, { size: 13 })}${esc(typeLabel)}</span>`);
+  if (deviceText) metaParts.push(`<span class="actd-meta-device">${esc(deviceText)}</span>`);
+  return `<div class="activity-detail-shell actd-shell">
+      <header class="actd-head">
+        <div class="actd-head-top">
+          <h2 class="recap-title actd-title">${esc(_selected.title)}</h2>
+          <div class="actd-head-actions" role="group" aria-label="Activity actions">
+            <button type="button" class="actd-head-share" data-action="share-activity">Share</button>
+            <div class="actd-head-menu">
+              <button type="button" class="activity-menu-btn actd-head-more" data-action="toggle-activity-menu" aria-label="More activity actions" aria-expanded="false">•••</button>
+              ${actionMenuHTML(recording)}
+            </div>
+          </div>
         </div>
-        <div class="activity-detail-source">${esc(recordingOriginText(recording))}${recording.device?.model ? ` · ${esc(recording.device.model)}` : ''}</div>
-      </div>
-      <div class="recap-actions" role="group" aria-label="Workout actions">${detailActionButtons(recording)}</div>
+        <p class="actd-meta">${metaParts.join('')}</p>
+      </header>
       ${body}
     </div>`;
 }
@@ -725,9 +747,12 @@ function paintDetail() {
     back.textContent = '‹';
     back.setAttribute('aria-label', `Back to ${navigationOrigin('history') || 'History'}`);
   }
-  if (actions) actions.innerHTML = `<button class="activity-menu-btn" data-action="toggle-activity-menu" aria-label="Activity actions" aria-expanded="false">•••</button>`;
-
   const recording = resolveSelectedRecording(state, _selected);
+  // Recording detail keeps the sticky destination bar compact and places
+  // Share + overflow in the content header beside the workout title.
+  if (actions) {
+    actions.innerHTML = recording ? '' : `<button class="activity-menu-btn" data-action="toggle-activity-menu" aria-label="Activity actions" aria-expanded="false">•••</button>`;
+  }
   if (recording) {
     paintRecordingDetail(state, recording);
     return;
@@ -1001,6 +1026,39 @@ async function renameActiveWorkout() {
   document.dispatchEvent(new Event('app:storage-loaded'));
 }
 
+async function changeSelectedRecordingType() {
+  const state = _getState?.();
+  const activity = _selected;
+  if (!state || !activity) return;
+  const recording = resolveSelectedRecording(state, activity);
+  if (!recording) return;
+  const selected = await openActivityTypeModal({
+    title: 'Change activity type',
+    value: recording.activityType || activity.activityType || 'other',
+    options: activityTypeOptions(),
+    message: 'Choose what this recording was. The recorded FIT sport stays preserved separately, and your logged sets, notes and dates stay untouched.',
+  });
+  if (!selected) return;
+  let stream = _selectedDetail?.recordingId === recording.id ? _selectedDetail.stream : null;
+  if (!stream) {
+    try { stream = await getActivityStream(recording.id); } catch (_) { stream = null; }
+  }
+  const result = setRecordingActivityType(state, recording.id, selected, { stream });
+  if (!result?.ok) { showToast('The activity type could not be changed.', true); return; }
+  const outcome = /** @type {any} */ (result);
+  await Promise.resolve(_saveState?.(true));
+  const rows = activityRows();
+  const next = rows.find((row) => row.id === outcome.activityId)
+    || rows.find((row) => row.recordingId === recording.id)
+    || findUniqueActivity(rows, outcome.activityId, activity);
+  if (next) _selected = next;
+  _selectedDetail = null;
+  _detailToken += 1;
+  document.dispatchEvent(new Event('app:storage-loaded'));
+  if (isActivitiesOpen()) paintDetail();
+  showToast(`Activity type changed to ${activityTypeLabel(outcome.recording?.activityType || selected)}.`);
+}
+
 export function handleActivityAction(action, element) {
   if (action === 'rename-activity') {
     if (_selected) { closeActivityMenu(); void renameActivityRow(_selected).catch(() => showToast('The workout could not be renamed.', true)); }
@@ -1008,6 +1066,11 @@ export function handleActivityAction(action, element) {
   }
   if (action === 'rename-active-workout') {
     void renameActiveWorkout().catch(() => showToast('The workout could not be renamed.', true));
+    return true;
+  }
+  if (action === 'change-activity-type') {
+    closeActivityMenu();
+    void changeSelectedRecordingType().catch(() => showToast('The activity type could not be changed.', true));
     return true;
   }
   if (action === 'share-activity') {

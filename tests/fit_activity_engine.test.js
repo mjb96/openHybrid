@@ -37,10 +37,37 @@ test('01 F45/functional HIIT binary imports with zones, TE, laps, samples and ti
   assert.equal(r.hrZones.source, 'fit-session');
   assert.equal(r.localDate, '2026-12-15');
   assert.equal(r.timeZoneOffsetMinutes, 600);
-  assert.equal(result.stream.samples.length, 361);
+  assert.equal(result.stream.samples.length, 356, 'three missing-record timestamps kept as a real gap');
+  assert.equal(r.streamSummary.sampleCount, 356);
+  assert.equal(r.streamSummary.hrSampleCount, 343, 'two HR-sensor dropout windows are absent, not zero');
+  assert.equal(result.stream.samples.filter((sample) => sample.hr == null).length, 13, 'two HR-sensor dropout windows stay absent, never fabricated as zero');
   assert.equal(result.stream.workouts[0].name, 'F45 Hollywood');
   assert.equal(result.stream.workoutSteps[0].name, 'Warm-up');
   assert.equal(result.stream.laps.length, 5);
+  // Realistic interval-based HR: repeated work peaks and recovery troughs
+  // (never an ascending staircase) with measured range matching the session.
+  const hrValues = result.stream.samples.map((sample) => sample.hr).filter((value) => value != null);
+  assert.equal(Math.min(...hrValues), 92);
+  assert.equal(Math.max(...hrValues), 177);
+  const observedAvg = Math.round(hrValues.reduce((sum, value) => sum + value, 0) / hrValues.length);
+  assert.ok(observedAvg >= 144 && observedAvg <= 148, `sample average ${observedAvg} is realistic`);
+  const peaks = [];
+  const valleys = [];
+  for (let i = 1; i < result.stream.samples.length - 1; i += 1) {
+    const prev = result.stream.samples[i - 1]?.hr;
+    const value = result.stream.samples[i]?.hr;
+    const next = result.stream.samples[i + 1]?.hr;
+    if (prev == null || value == null || next == null) continue;
+    if (value > prev && value >= next && value > 160) peaks.push(value);
+    if (value < prev && value <= next && value < 140) valleys.push(value);
+  }
+  assert.ok(peaks.length >= 5, `expected repeated interval peaks, got ${peaks.join(',')}`);
+  assert.ok(valleys.length >= 5, `expected repeated recoveries, got ${valleys.join(',')}`);
+  assert.ok(Math.max(...peaks) - Math.min(...valleys) >= 35, 'work/recovery spread is meaningful');
+  // The ascending-staircase artifact would have >90% increasing steps.
+  let increasing = 0;
+  for (let i = 1; i < hrValues.length; i += 1) if (hrValues[i] > hrValues[i - 1]) increasing += 1;
+  assert.ok(increasing / hrValues.length < 0.65, 'HR series is not an artificial ascending staircase');
 });
 
 test('02 functional no-distance recording is functional, never promoted to a run', async () => {
@@ -50,6 +77,15 @@ test('02 functional no-distance recording is functional, never promoted to a run
   assert.equal(result.recording.distanceM, null);
   assert.equal(result.recording.avgPaceSecPerKm, null);
   assert.ok(result.recording.warnings.some((w) => /No personal heart-rate zone/i.test(w)));
+  assert.equal(result.stream.samples.length, 88, 'one short missing-record window');
+  assert.equal(result.recording.streamSummary.hrSampleCount, 83, 'HR dropout window stays missing');
+  assert.equal(result.recording.avgHR, 130);
+  assert.equal(result.recording.maxHR, 154);
+  const hr = result.stream.samples.map((sample) => sample.hr).filter((value) => value != null);
+  const localPeaks = hr.filter((value, index) => index > 0 && index < hr.length - 1 && value > hr[index - 1] && value >= hr[index + 1] && value > 140);
+  const localValleys = hr.filter((value, index) => index > 0 && index < hr.length - 1 && value < hr[index - 1] && value <= hr[index + 1] && value < 125);
+  assert.ok(localPeaks.length >= 3, `functional circuit has repeated peaks (${localPeaks.join(',')})`);
+  assert.ok(localValleys.length >= 3, `functional circuit has repeated recoveries (${localValleys.join(',')})`);
 });
 
 test('03 HIIT intervals keep lap repetitions and classify as HIIT', async () => {

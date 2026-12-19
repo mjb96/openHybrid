@@ -128,17 +128,79 @@ function buildRouteOutline(coords, maxPoints = 360) {
 function chartFieldMeta(def, recording, stream) {
   const samples = stream?.samples || [];
   const has = (key) => samples.some((sample) => sample?.[key] != null && Number.isFinite(Number(sample[key])));
+  const hasPositive = (key) => samples.some((sample) => sample?.[key] != null && Number.isFinite(Number(sample[key])) && Number(sample[key]) > 0);
   const fields = [];
-  if (has('hr')) fields.push({ field: 'hr', label: 'Heart rate', short: 'HR' });
-  const paceEligible = def.kind === 'run' && has('speedMps');
+  if (hasPositive('hr')) fields.push({ field: 'hr', label: 'Heart rate', short: 'HR' });
+  const paceEligible = def.kind === 'run' && hasPositive('speedMps');
   if (paceEligible) fields.push({ field: 'pace', label: 'Pace', short: 'Pace' });
-  else if (has('speedMps') && !def.motorized) fields.push({ field: 'speed', label: 'Speed', short: 'Speed' });
-  else if (has('speedMps') && def.motorized) fields.push({ field: 'speed', label: 'Speed', short: 'Speed' });
+  else if (hasPositive('speedMps')) fields.push({ field: 'speed', label: 'Speed', short: 'Speed' });
   if (has('altitudeM')) fields.push({ field: 'altitude', label: 'Elevation', short: 'Elevation' });
-  if (has('powerW')) fields.push({ field: 'power', label: 'Power', short: 'Power' });
-  if (has('cadence')) fields.push({ field: 'cadence', label: 'Cadence', short: 'Cadence' });
+  // Zero-only power/cadence fields (e.g. a motocross bike with no power
+  // meter) are not meaningful charts; hide them rather than plotting flat 0.
+  if (hasPositive('powerW')) fields.push({ field: 'power', label: 'Power', short: 'Power' });
+  if (hasPositive('cadence')) fields.push({ field: 'cadence', label: 'Cadence', short: 'Cadence' });
   if (has('temperatureC')) fields.push({ field: 'temperature', label: 'Temperature', short: 'Temp' });
   return fields;
+}
+
+const TE_LABELS = new Set(['Aerobic TE', 'Anaerobic TE']);
+const CONDITIONING_TYPES = new Set(['hiit', 'functional', 'cardio', 'circuit', 'cross_training', 'elliptical']);
+
+function primaryMetricPriority(layoutType, def, hasPower) {
+  if (def.kind === 'strength') return ['Duration', 'Recorded sets', 'Avg HR', 'Calories', 'Max HR'];
+  if (def.motorized) return ['Duration', 'Recorded distance', 'Avg HR', 'Calories', 'Max HR', 'Avg speed'];
+  if (def.kind === 'run') return ['Duration', 'Distance', 'Avg pace', 'Avg HR', 'Max HR', 'Calories'];
+  if (layoutType === 'multisport') return ['Duration', 'Distance', 'Avg HR', 'Calories', 'Max HR'];
+  if (['mobility', 'yoga', 'pilates'].includes(layoutType)) return ['Duration', 'Avg HR', 'Calories', 'Max HR'];
+  if (def.conditioning || CONDITIONING_TYPES.has(layoutType)) {
+    return ['Duration', 'Calories', 'Avg HR', 'Max HR'];
+  }
+  if (['cycling', 'indoor_cycling', 'mountain_biking', 'rowing', 'elliptical'].includes(layoutType)) {
+    return hasPower
+      ? ['Duration', 'Distance', 'Avg speed', 'Avg power', 'Avg HR', 'Calories']
+      : ['Duration', 'Distance', 'Avg speed', 'Avg HR', 'Calories', 'Max HR'];
+  }
+  if (layoutType === 'swimming') return ['Duration', 'Distance', 'Avg pace', 'Avg HR', 'Calories'];
+  return ['Duration', 'Distance', 'Avg pace', 'Avg speed', 'Avg HR', 'Calories', 'Max HR'];
+}
+
+function buildTeScales(recording) {
+  const scales = [];
+  const add = (key, label, raw) => {
+    if (raw == null || !Number.isFinite(Number(raw))) return;
+    const value = Math.max(0, Math.min(5, Number(raw)));
+    scales.push({
+      key, label, value,
+      display: formatNumber(value, 1),
+      pct: Math.round((value / 5) * 1000) / 10,
+    });
+  };
+  add('aerobic', 'Aerobic TE', recording?.aerobicTrainingEffect);
+  add('anaerobic', 'Anaerobic TE', recording?.anaerobicTrainingEffect);
+  return scales;
+}
+
+function pickMetrics(tiles, layoutType, def) {
+  const hasPower = tiles.some((tile) => tile.label === 'Avg power');
+  const byLabel = new Map(tiles.map((tile) => [tile.label, tile]));
+  const primary = [];
+  const used = new Set();
+  const take = (label) => {
+    if (primary.length >= 4 || used.has(label)) return;
+    const tile = byLabel.get(label);
+    if (!tile) return;
+    primary.push(tile);
+    used.add(label);
+  };
+  for (const label of primaryMetricPriority(layoutType, def, hasPower)) take(label);
+  // Sparse recordings: fill remaining primary slots only from genuinely
+  // meaningful live metrics, never from elapsed/paused/cadence secondary data.
+  for (const label of ['Duration', 'Distance', 'Avg pace', 'Avg speed', 'Avg HR', 'Calories', 'Max HR', 'Recorded sets', 'Recorded distance', 'Moving time']) {
+    if (primary.length >= 4) break;
+    take(label);
+  }
+  const additional = tiles.filter((tile) => !used.has(tile.label) && !TE_LABELS.has(tile.label));
+  return { primary, additional };
 }
 
 /**
@@ -149,6 +211,16 @@ export function buildActivityDetailModel(state, activity, recording, stream, opt
   if (!activity || !recording) return null;
   const type = normalizeActivityType(activity.activityType || recording.activityType || 'other');
   const def = activityTypeDefinition(type);
+  const recordingType = normalizeActivityType(recording.activityType || type);
+  const recordingDef = activityTypeDefinition(recordingType);
+  const attached = !!recording.attachmentKind && recording.attachmentKind !== 'standalone';
+  // An F45/HIIT/conditioning recording attached to a logged strength workout
+  // keeps the History row's strength classification, but its sensor detail is
+  // still presented with the conditioning hierarchy (HR first).
+  const layoutType = attached && recordingDef.conditioning && !def.conditioning ? recordingType : type;
+  const layoutDef = activityTypeDefinition(layoutType);
+  const isMotorized = def.motorized || layoutDef.motorized;
+  const isRunLayout = layoutDef.kind === 'run';
   const unit = state?.settings?.distanceUnit === 'mi' ? 'mi' : 'km';
   const weightUnit = state?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg';
   const tiles = [];
@@ -162,11 +234,11 @@ export function buildActivityDetailModel(state, activity, recording, stream, opt
   if (recording.elapsedSec != null && recording.elapsedSec > 0 && durationSec != null && Math.abs(recording.elapsedSec - durationSec) >= 2) add('Elapsed time', formatStatDuration(recording.elapsedSec));
   if (recording.pausedSec != null && recording.pausedSec >= 1) add('Paused', formatStatDuration(recording.pausedSec), stream?.pauses?.length ? `${stream.pauses.length} pause${stream.pauses.length === 1 ? '' : 's'}` : '');
   if (recording.distanceM != null && recording.distanceM > 0) {
-    add(def.motorized ? 'Recorded distance' : 'Distance', formatMetersDistance(recording.distanceM, unit), def.motorized ? 'Motorised · not human-powered' : '');
+    add(isMotorized ? 'Recorded distance' : 'Distance', formatMetersDistance(recording.distanceM, unit), isMotorized ? 'Motorised · not human-powered' : '');
   }
-  if (def.kind === 'run' && recording.avgPaceSecPerKm != null) add('Avg pace', formatPaceSeconds(recording.avgPaceSecPerKm, unit));
-  if (def.kind !== 'run' && recording.avgSpeedMps != null && recording.avgSpeedMps > 0) add('Avg speed', formatSpeed(recording.avgSpeedMps, unit));
-  if (def.kind !== 'run' && recording.maxSpeedMps != null && recording.maxSpeedMps > 0) add('Max speed', formatSpeed(recording.maxSpeedMps, unit));
+  if (isRunLayout && recording.avgPaceSecPerKm != null) add('Avg pace', formatPaceSeconds(recording.avgPaceSecPerKm, unit));
+  if (!isRunLayout && recording.avgSpeedMps != null && recording.avgSpeedMps > 0) add('Avg speed', formatSpeed(recording.avgSpeedMps, unit));
+  if (!isRunLayout && recording.maxSpeedMps != null && recording.maxSpeedMps > 0) add('Max speed', formatSpeed(recording.maxSpeedMps, unit));
   if (recording.avgHR != null) add('Avg HR', `${Math.round(recording.avgHR)} bpm`);
   if (recording.maxHR != null) add('Max HR', `${Math.round(recording.maxHR)} bpm`);
   if (recording.calories != null) add('Calories', `${Math.round(recording.calories)} kcal`);
@@ -212,14 +284,16 @@ export function buildActivityDetailModel(state, activity, recording, stream, opt
   const workoutSteps = Array.isArray(stream?.workoutSteps) ? stream.workoutSteps : [];
   const developerFields = Array.isArray(stream?.developerFields) ? stream.developerFields : [];
   const route = buildRouteOutline(stream?.routeCoordinates);
-  const chartFields = chartFieldMeta(def, recording, stream);
+  const chartFields = chartFieldMeta(layoutDef, recording, stream);
   const startClock = formatLocalClock(recording.startTs, recording.timeZoneOffsetMinutes);
+  const { primary: primaryMetrics, additional: additionalTiles } = pickMetrics(tiles, layoutType, layoutDef);
+  const teScales = buildTeScales(recording);
 
   // Linked OpenHybrid workout info for attached recordings (never replaced).
   let linkedWorkout = null;
   const week = state?.weeks?.[activity.week];
   if (week && recording.attachmentKind !== 'standalone') {
-    const logNotes = def.kind === 'run'
+    const logNotes = isRunLayout
       ? String(activity.run?.notes || '').trim()
       : String(week.notes?.[activity.day] || '').trim();
     linkedWorkout = {
@@ -239,9 +313,13 @@ export function buildActivityDetailModel(state, activity, recording, stream, opt
     typeLabel: activityTypeLabel(type),
     typeShortLabel: def.shortLabel || activityTypeLabel(type),
     typeIcon: typeIconName(type),
-    activityClass: def.kind,
-    motorized: def.motorized,
-    conditioning: def.conditioning,
+    layoutType,
+    layoutTypeLabel: activityTypeLabel(layoutType),
+    layoutTypeIcon: typeIconName(layoutType),
+    rowClass: def.kind,
+    activityClass: layoutDef.kind,
+    motorized: isMotorized,
+    conditioning: layoutDef.conditioning || def.conditioning,
     dateISO: activity.localDate || recording.localDate || '',
     startClock,
     originLabel: activityOriginLabel(activity, recording),
@@ -250,6 +328,9 @@ export function buildActivityDetailModel(state, activity, recording, stream, opt
     weightUnit,
     durationSec,
     tiles,
+    primaryMetrics,
+    additionalTiles,
+    teScales,
     formTiles,
     hrZones: recording.hrZones || stream?.hrZones || null,
     hrSummary: { avg: recording.avgHR, max: recording.maxHR, min: recording.minHR },
@@ -271,7 +352,7 @@ export function buildActivityDetailModel(state, activity, recording, stream, opt
     durationFormat: formatStatDuration,
     linkedWorkout,
     recording,
-    linkedNote: def.motorized
+    linkedNote: isMotorized
       ? 'Motorised activity — distance and speed are recorded for this activity and are not counted as human-powered running or cycling.'
       : recording.attachmentKind === 'supplementary' || recording.attachmentKind === 'legacy'
         ? 'Sensor data is attached to your logged workout without adding a second History row.'
@@ -287,6 +368,42 @@ function tileHTML(tile) {
 function tilesHTML(tiles, extraClass = '') {
   if (!tiles?.length) return '';
   return `<div class="actd-tiles ${extraClass}">${tiles.map(tileHTML).join('')}</div>`;
+}
+
+function primaryMetricsHTML(metrics) {
+  if (!metrics?.length) return '';
+  const cells = metrics.map((metric) => `<div class="actd-primary-cell">
+      <span class="actd-primary-label">${esc(metric.label)}</span>
+      <strong class="actd-primary-value">${esc(metric.value)}</strong>
+      ${metric.hint ? `<span class="actd-primary-hint">${esc(metric.hint)}</span>` : ''}
+    </div>`).join('');
+  return `<div class="actd-primary actd-primary--${Math.min(4, metrics.length)}" role="group" aria-label="Key metrics">${cells}</div>`;
+}
+
+function teScalesHTML(scales) {
+  if (!scales?.length) return '';
+  const rows = scales.map((scale) => `<div class="actd-te-row" data-te="${esc(scale.key)}">
+      <div class="actd-te-head">
+        <span class="actd-te-label">${esc(scale.label)}</span>
+        <span class="actd-te-reading"><strong class="actd-te-value">${esc(scale.display)}</strong><span class="actd-te-max">/ 5</span></span>
+      </div>
+      <div class="actd-te-scale" role="img" aria-label="${esc(`${scale.label} ${scale.display} out of 5`)}">
+        <span class="actd-te-fill" style="width:${scale.pct.toFixed(1)}%"></span>
+      </div>
+      <div class="actd-te-bounds" aria-hidden="true"><span>0</span><span>5</span></div>
+    </div>`).join('');
+  return `<section class="actd-section actd-te" aria-labelledby="actdTeTitle">
+    <div class="actd-section-head"><h3 id="actdTeTitle">Training effect</h3><span class="actd-section-meta">0–5 scale</span></div>
+    <div class="actd-te-grid">${rows}</div>
+  </section>`;
+}
+
+function additionalStatsHTML(tiles) {
+  if (!tiles?.length) return '';
+  return `<details class="actd-fold actd-more-stats">
+    <summary>Additional statistics (${tiles.length})</summary>
+    ${tilesHTML(tiles, 'actd-tiles--more')}
+  </details>`;
 }
 
 function hrZonesHTML(zones) {
@@ -491,7 +608,7 @@ function recordingDetailsHTML(model) {
   const provenanceHTML = provenanceEntries.length
     ? `<p class="actd-note"><strong>Value provenance:</strong> ${esc(provenanceEntries.map(([key, source]) => `${key.replace(/([A-Z])/g, ' $1').toLowerCase()} ${source === 'fit-session' ? 'from FIT session' : source === 'fit-records' ? 'derived from records' : source}`).join(' · '))}</p>`
     : '';
-  return `<details class="actd-fold"><summary>Recording details</summary>
+  return `<details class="actd-fold actd-recording-info"><summary>Recording information</summary>
     <dl class="actd-facts">${facts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
     ${provenanceHTML}
     <p class="actd-note">FIT files stay on this device. Device serial numbers, file names and raw parser dumps are never stored in appState or included on share cards.</p>
@@ -597,7 +714,10 @@ export function buildTimestampChartData(model, field, maxPoints = 480) {
   if (raw.length <= maxPoints) {
     selected = raw;
   } else {
-    const buckets = Math.max(1, Math.floor(maxPoints / 2));
+    // Peak-preserving min/max envelope: each bucket keeps the real sample with
+    // the lowest and highest value (ordered by time), plus the true first/last
+    // samples. Genuine gaps, pauses and peaks therefore survive downsampling.
+    const buckets = Math.max(1, Math.floor(maxPoints / 2) - 1);
     const minX = raw[0].x;
     const maxX = raw[raw.length - 1].x;
     const span = Math.max(1e-9, maxX - minX);
@@ -611,13 +731,17 @@ export function buildTimestampChartData(model, field, maxPoints = 480) {
     }
     const seen = new Set();
     selected = [];
+    const addPoint = (point) => {
+      if (!point || seen.has(point.originalIndex)) return;
+      seen.add(point.originalIndex);
+      selected.push(point);
+    };
+    addPoint(raw[0]);
+    addPoint(raw[raw.length - 1]);
     for (const bucket of [...byBucket.keys()].sort((a, b) => a - b)) {
       const entry = byBucket.get(bucket);
-      for (const point of [entry.min, entry.max]) {
-        if (seen.has(point.originalIndex)) continue;
-        seen.add(point.originalIndex);
-        selected.push(point);
-      }
+      const pair = [entry.min, entry.max].sort((a, b) => a.x - b.x || a.originalIndex - b.originalIndex);
+      for (const point of pair) addPoint(point);
     }
     selected.sort((a, b) => a.x - b.x || a.originalIndex - b.originalIndex);
   }
@@ -685,9 +809,10 @@ export function buildActivityChartConfig(model, field, maxPoints = 480) {
     }
   }
   const reference = accessor.reference;
+  const denseSeries = points.length > 24 || series.rawCount > 30;
   const config = {
     width: 360,
-    height: 220,
+    height: 240,
     values,
     xValues,
     gapBefore,
@@ -698,7 +823,7 @@ export function buildActivityChartConfig(model, field, maxPoints = 480) {
     xLabelIndexes: labelIndexes,
     yFormat: accessor.yFormat,
     title: `${meta?.label || accessor.label} over time`,
-    subtitle: `${formatElapsedShort(points[points.length - 1]?.x || 0)} recorded · timestamp-accurate`,
+    subtitle: `${formatElapsedShort(points[points.length - 1]?.x || 0)} elapsed · ${series.rawCount.toLocaleString()} sample${series.rawCount === 1 ? '' : 's'}`,
     ariaLabel: `${meta?.label || accessor.label} activity chart`,
     referenceLines: reference ? [reference] : [],
     markers,
@@ -708,6 +833,9 @@ export function buildActivityChartConfig(model, field, maxPoints = 480) {
     hint: 'Tap or drag across the chart to inspect a timestamp.',
     keyboardHint: '← → arrows inspect · Home/End jump · expand for full screen.',
     chartClass: 'actd-ichart',
+    metric: chosen,
+    denseSeries,
+    pointMarkers: denseSeries ? 'none' : 'all',
     initialIndex: points.length - 1,
   };
   model._chartCache?.set(cacheKey, config);
@@ -726,31 +854,46 @@ export function renderActivityDetailHTML(model, options = {}) {
     chartHTML = '<p class="actd-note">No numeric sensor fields were present in this recording.</p>';
   } else {
     const config = buildActivityChartConfig(model, selectedField);
-    const tabs = fields.map((entry) => `<button type="button" class="actd-chart-tab${entry.field === selectedField ? ' is-active' : ''}" data-action="set-activity-chart" data-chart-field="${esc(entry.field)}" aria-pressed="${entry.field === selectedField}">${esc(entry.short || entry.label)}</button>`).join('');
-    chartHTML = `<div class="actd-chart-tabs" role="group" aria-label="Chart field">${tabs}</div>
+    const tabs = fields.length > 1
+      ? `<div class="actd-chart-tabs" role="group" aria-label="Chart metric">${fields.map((entry) => `<button type="button" class="actd-chart-tab${entry.field === selectedField ? ' is-active' : ''}" data-action="set-activity-chart" data-chart-field="${esc(entry.field)}" aria-pressed="${entry.field === selectedField}">${esc(entry.short || entry.label)}</button>`).join('')}</div>`
+      : '';
+    chartHTML = `${tabs}
       <div class="actd-chart" data-activity-chart>${config ? interactiveChartHTML(config) : '<p class="actd-note">This field has no recorded values.</p>'}</div>`;
   }
-  const tiles = tilesHTML(model.tiles);
-  const linked = linkedWorkoutHTML(model);
-  const warnings = detailWarningsHTML(model);
+  const sections = {
+    chart: `<section class="actd-section actd-chart-section" aria-labelledby="actdChartsTitle">
+      <h3 class="sr-only" id="actdChartsTitle">Activity timeline</h3>
+      ${chartHTML}
+    </section>`,
+    warnings: detailWarningsHTML(model),
+    zones: hrZonesHTML(model.hrZones),
+    te: teScalesHTML(model.teScales),
+    laps: lapsHTML(model),
+    sets: setsHTML(model),
+    linked: linkedWorkoutHTML(model),
+    sessions: sessionsHTML(model),
+    form: formHTML(model),
+    additional: additionalStatsHTML(model.additionalTiles),
+    route: routeHTML(model),
+    steps: workoutStepsHTML(model),
+    developer: developerFieldsHTML(model),
+    recording: recordingDetailsHTML(model),
+  };
+  const conditioningLayout = model.conditioning || CONDITIONING_TYPES.has(model.layoutType);
+  let order;
+  if (model.activityClass === 'strength') {
+    order = ['sets', 'chart', 'warnings', 'zones', 'te', 'laps', 'linked', 'sessions', 'form', 'additional', 'route', 'steps', 'developer', 'recording'];
+  } else if (conditioningLayout) {
+    order = ['chart', 'warnings', 'zones', 'te', 'laps', 'additional', 'linked', 'sessions', 'form', 'route', 'steps', 'developer', 'recording'];
+  } else if (model.activityClass === 'run') {
+    order = ['chart', 'warnings', 'zones', 'te', 'laps', 'form', 'linked', 'sessions', 'additional', 'route', 'steps', 'developer', 'recording'];
+  } else {
+    order = ['chart', 'warnings', 'zones', 'te', 'laps', 'sessions', 'form', 'linked', 'additional', 'route', 'steps', 'developer', 'recording'];
+  }
   return `
     ${model.linkedNote && !model.linkedWorkout ? `<p class="actd-linked-note">${esc(model.linkedNote)}</p>` : ''}
-    ${warnings}
-    ${tiles}
-    <section class="actd-section" aria-labelledby="actdChartsTitle">
-      <div class="actd-section-head"><h3 id="actdChartsTitle">Activity timeline</h3><span class="actd-section-meta">${esc(model.chartFields.length ? 'Real recorded timestamps' : '')}</span></div>
-      ${chartHTML}
-    </section>
-    ${hrZonesHTML(model.hrZones)}
-    ${linked}
-    ${setsHTML(model)}
-    ${lapsHTML(model)}
-    ${sessionsHTML(model)}
-    ${formHTML(model)}
-    ${workoutStepsHTML(model)}
-    ${routeHTML(model)}
-    ${developerFieldsHTML(model)}
-    ${recordingDetailsHTML(model)}
+    ${primaryMetricsHTML(model.primaryMetrics)}
+    ${order.map((key) => sections[key] || '').join('')}
   `;
 }
 

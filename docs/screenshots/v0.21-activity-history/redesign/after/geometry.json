@@ -1,0 +1,428 @@
+{
+  "screenshots": [
+    {
+      "name": "detail-f45-attached-390-dark",
+      "file": "detail-f45-attached-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-390-light",
+      "file": "detail-f45-attached-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-320-dark-200",
+      "file": "detail-f45-attached-320-dark-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "dark",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-412-dark",
+      "file": "detail-f45-attached-412-dark.png",
+      "width": 412,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-chart-390-light",
+      "file": "detail-f45-attached-chart-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-chart-scrub-390-light",
+      "file": "detail-f45-attached-chart-scrub-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-chart-expanded-390-dark",
+      "file": "detail-f45-attached-chart-expanded-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-functional-390-dark",
+      "file": "detail-functional-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-functional-390-light",
+      "file": "detail-functional-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-functional-320-dark-200",
+      "file": "detail-functional-320-dark-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "dark",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "detail-functional-412-dark",
+      "file": "detail-functional-412-dark.png",
+      "width": 412,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-strength-390-dark",
+      "file": "detail-strength-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-strength-390-light",
+      "file": "detail-strength-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-strength-320-dark-200",
+      "file": "detail-strength-320-dark-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "dark",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "detail-strength-412-dark",
+      "file": "detail-strength-412-dark.png",
+      "width": 412,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-390-dark",
+      "file": "detail-running-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-390-light",
+      "file": "detail-running-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-320-dark-200",
+      "file": "detail-running-320-dark-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "dark",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-412-light",
+      "file": "detail-running-412-light.png",
+      "width": 412,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-chart-390-light",
+      "file": "detail-running-chart-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-chart-scrub-390-light",
+      "file": "detail-running-chart-scrub-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-chart-expanded-390-dark",
+      "file": "detail-running-chart-expanded-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-pace-chart-390-dark",
+      "file": "detail-running-pace-chart-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-cycling-390-dark",
+      "file": "detail-cycling-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-cycling-390-light",
+      "file": "detail-cycling-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-cycling-320-dark-200",
+      "file": "detail-cycling-320-dark-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "dark",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "detail-cycling-412-dark",
+      "file": "detail-cycling-412-dark.png",
+      "width": 412,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-motocross-390-dark",
+      "file": "detail-motocross-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-motocross-390-light",
+      "file": "detail-motocross-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-motocross-320-dark-200",
+      "file": "detail-motocross-320-dark-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "dark",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "detail-motocross-412-dark",
+      "file": "detail-motocross-412-dark.png",
+      "width": 412,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-standalone-390-dark",
+      "file": "detail-f45-standalone-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-standalone-390-light",
+      "file": "detail-f45-standalone-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-standalone-320-dark-200",
+      "file": "detail-f45-standalone-320-dark-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "dark",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-standalone-412-dark",
+      "file": "detail-f45-standalone-412-dark.png",
+      "width": 412,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-standalone-chart-390-light",
+      "file": "detail-f45-standalone-chart-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-standalone-chart-scrub-390-light",
+      "file": "detail-f45-standalone-chart-scrub-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-standalone-chart-expanded-390-dark",
+      "file": "detail-f45-standalone-chart-expanded-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    }
+  ],
+  "overflow": [],
+  "chartVisibility": {
+    "detail-f45-attached-390-dark": {
+      "present": true,
+      "plotTop": 387,
+      "plotHeight": 239,
+      "visibleHeight": 239,
+      "visibleRatio": 1,
+      "title": "Lunch F45 🏋️",
+      "shellText": "Lunch F45 🏋️\nShare\n•••\n\nTue, 15 Dec 2026 · 04:30\nStrength training\nForerunner 2"
+    },
+    "detail-functional-390-dark": {
+      "present": true,
+      "plotTop": 387,
+      "plotHeight": 239,
+      "visibleHeight": 239,
+      "visibleRatio": 1,
+      "title": "Functional circuit",
+      "shellText": "Functional circuit\nShare\n•••\n\nTue, 15 Dec 2026 · 20:00\nFunctional training\nForer"
+    },
+    "detail-strength-390-dark": {
+      "present": true,
+      "plotTop": 559,
+      "plotHeight": 239,
+      "visibleHeight": 239,
+      "visibleRatio": 1,
+      "title": "Upper strength",
+      "shellText": "Upper strength\nShare\n•••\n\nSat, 19 Dec 2026 · 04:00\nStrength training\nForerunner "
+    },
+    "detail-running-390-dark": {
+      "present": true,
+      "plotTop": 445,
+      "plotHeight": 239,
+      "visibleHeight": 239,
+      "visibleRatio": 1,
+      "title": "Sunrise tempo 8k 🌅",
+      "shellText": "Sunrise tempo 8k 🌅\nShare\n•••\n\nSat, 12 Dec 2026 · 17:15\nRunning\nForerunner 255 M"
+    },
+    "detail-cycling-390-dark": {
+      "present": true,
+      "plotTop": 445,
+      "plotHeight": 239,
+      "visibleHeight": 239,
+      "visibleRatio": 1,
+      "title": "Hill ride",
+      "shellText": "Hill ride\nShare\n•••\n\nFri, 11 Dec 2026 · 18:00\nCycling\nForerunner 255 Music\n\nDURA"
+    },
+    "detail-motocross-390-dark": {
+      "present": true,
+      "plotTop": 537,
+      "plotHeight": 239,
+      "visibleHeight": 239,
+      "visibleRatio": 1,
+      "title": "Saturday Motocross",
+      "shellText": "Saturday Motocross\nShare\n•••\n\nSat, 19 Dec 2026 · 20:00\nMotocross\nForerunner 255 "
+    },
+    "detail-f45-standalone-390-dark": {
+      "present": true,
+      "plotTop": 367,
+      "plotHeight": 239,
+      "visibleHeight": 239,
+      "visibleRatio": 1,
+      "title": "F45 Hollywood 🏋️",
+      "shellText": "F45 Hollywood 🏋️\nShare\n•••\n\nTue, 15 Dec 2026 · 04:30\nHIIT\nForerunner 255 Music\n"
+    }
+  },
+  "shareExports": [
+    {
+      "name": "share-export-f45-attached",
+      "file": "share-export-f45-attached.png",
+      "bytes": 114440,
+      "width": 1080,
+      "height": 1200
+    },
+    {
+      "name": "share-export-running",
+      "file": "share-export-running.png",
+      "bytes": 119140,
+      "width": 1080,
+      "height": 1200
+    }
+  ]
+}

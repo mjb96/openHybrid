@@ -132,16 +132,61 @@ try {
   const rowsAfter = await page.locator('.activity-history-row').count();
   check(rowsAfter === 2, `two History rows after attach + standalone import (rows=${rowsAfter})`);
 
-  // Open the attached strength detail — premium sensor detail with logged workout.
+  // Re-importing the same running FIT offers skip/update with default skip.
+  await page.locator('#fitUpload').setInputFiles({
+    name: fixtures.running.name, mimeType: 'application/octet-stream', buffer: Buffer.from(fixtures.running.buffer),
+  });
+  await page.waitForSelector('.fit-imp-dialog .fit-imp-item');
+  const duplicatePreviewText = await page.locator('.fit-imp-dialog').innerText();
+  const duplicateModeSelect = page.locator('.fit-imp-item [data-import-mode]').first();
+  check(await duplicateModeSelect.inputValue() === 'skip', 'duplicate FIT re-import defaults to skip');
+  check(!/Replace saved sensor data/.test(duplicatePreviewText) && /Already imported/i.test(duplicatePreviewText), 'identical duplicate preview hides destructive Replace and says already imported');
+  const duplicateOptions = await duplicateModeSelect.locator('option').evaluateAll((options) => options.map((option) => option.value));
+  check(JSON.stringify(duplicateOptions) === JSON.stringify(['skip', 'update']), `identical duplicate options cover skip/update (${duplicateOptions.join(',')})`);
+  await page.locator('[data-import-cancel]').click();
+  await page.waitForSelector('.fit-imp-dialog', { state: 'detached' });
+  check((await page.locator('.activity-history-row').count()) === 2, 'cancelling duplicate preview imports nothing');
+
+  const openActionMenu = async () => {
+    await page.locator('.actd-head-more[data-action="toggle-activity-menu"]').click();
+    await page.waitForSelector('#activityActionMenu:not([hidden])');
+  };
+  const clickMenuAction = async (action) => {
+    await openActionMenu();
+    await page.locator(`#activityActionMenu [data-action="${action}"]`).click();
+  };
+
+  // Open the attached strength detail — premium editorial sensor detail with logged workout.
   await page.locator('.activity-history-row', { hasText: 'F45 Hollywood' }).click();
   await page.waitForSelector('.actd-shell');
   await page.waitForSelector('.actd-chart .ichart');
   const detailText = await page.locator('#activitiesContent').innerText();
   check(detailText.includes('F45 Hollywood'), 'detail shows the renamed imported activity title');
   check(/Heart-rate zones/i.test(detailText), 'detail renders heart-rate zones');
-  check(/Recorded sets/i.test(detailText) && /Aerobic TE/i.test(detailText), 'detail shows strength sets and training effect');
+  check(/Training effect/i.test(detailText) && /Aerobic TE/i.test(detailText) && /Anaerobic TE/i.test(detailText), 'detail shows visual training-effect scales');
   check(/OpenHybrid workout/i.test(detailText) && /Back Squat/i.test(detailText), 'attached logging context stays visible');
   check(/Heart rate over time/i.test(detailText), 'interactive HR chart title is rendered');
+  check(!/Real recorded timestamps|timestamp-accurate/i.test(detailText), 'redundant timestamp labels are removed');
+  check((await page.locator('.actd-head-share[data-action="share-activity"]').count()) === 1, 'Share is in the content header');
+  check((await page.locator('#activitiesHeaderActions').innerText()).trim() === '', 'recording detail keeps the sticky nav bar compact');
+  check((await page.locator('.actd-meta-type').innerText()).includes('Strength training'), 'header classification is visible');
+  check((await page.locator('.actd-meta-device').innerText()).includes('Forerunner 255 Music'), 'header device is visible');
+  const primaryLabels = await page.locator('.actd-primary-label').allTextContents();
+  check(JSON.stringify(primaryLabels.map((label) => label.trim().toUpperCase())) === JSON.stringify(['DURATION', 'CALORIES', 'AVG HR', 'MAX HR']), `F45 primary 2×2 metrics are prioritised (${primaryLabels.join(',')})`);
+  check((await page.locator('.actd-primary-cell').count()) === 4, 'primary metrics render as four editorial cells');
+  check((await page.locator('.actd-chart-tab').count()) === 0, 'single HR chart field hides the redundant metric selector');
+  check((await page.locator('.actd-te-scale').count()) === 2, 'aerobic/anaerobic TE visual scales are rendered');
+  check((await page.locator('.actd-shell .ichart__dot').count()) === 0, 'dense HR chart has no persistent per-point markers');
+  check((await page.locator('.actd-shell .ichart__active').count()) === 1, 'interactive chart keeps one focused inspection marker');
+  check((await page.locator('.actd-shell .ichart').first().getAttribute('data-chart-metric')) === 'hr', 'HR chart carries the HR metric-specific colour class');
+  const f45InitialChart = await page.evaluate(() => {
+    const plot = document.querySelector('.actd-shell .ichart__plot');
+    if (!plot) return { visible: 0, ratio: 0, height: 0, top: 0 };
+    const rect = plot.getBoundingClientRect();
+    const visible = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0));
+    return { visible: Math.round(visible), ratio: visible / Math.max(1, rect.height), height: Math.round(rect.height), top: Math.round(rect.top) };
+  });
+  check(f45InitialChart.visible >= Math.round(f45InitialChart.height * 0.7), `large HR chart is substantially visible in the 390px initial viewport (${f45InitialChart.visible}/${f45InitialChart.height}px)`);
   check((await page.locator('.ichart__ref').count()) >= 1, 'average HR reference line is drawn');
   check((await page.locator('.actd-shell .ichart__expand').count()) >= 1, 'chart exposes fullscreen control');
   check((await page.locator('.actd-shell .chart-data').count()) >= 1, 'chart exposes accessible data table');
@@ -163,8 +208,17 @@ try {
   await page.locator('.actd-shell .chart-data summary').first().click();
   check((await page.locator('.actd-shell .chart-data tbody tr').count()) > 3, 'data table lists chart points');
 
-  // Rename validation / save / reset / save again.
-  await page.locator('.recap-actions [data-action="rename-activity"]').click();
+  // Contextual overflow menu keeps Repeat/Rename/Edit/Change type/Detach discoverable.
+  await openActionMenu();
+  const menuActions = await page.locator('#activityActionMenu button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-action')));
+  for (const action of ['copy-past-workout', 'rename-activity', 'edit-activity', 'change-activity-type', 'save-as-routine', 'detach-recording', 'delete-activity']) {
+    check(menuActions.includes(action), `contextual overflow menu includes ${action}`);
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.getElementById('activityActionMenu')?.hidden === true);
+
+  // Rename validation / save / reset / save again from the contextual menu.
+  await clickMenuAction('rename-activity');
   await page.waitForSelector('.activity-rename-dialog');
   const renameInput = page.locator('[data-rename-input]');
   await renameInput.fill('F45 Hollywood AM');
@@ -172,14 +226,14 @@ try {
   await page.waitForSelector('.activity-rename-dialog', { state: 'detached' });
   await page.waitForFunction(() => document.querySelector('.recap-title')?.textContent === 'F45 Hollywood AM');
   check((await page.locator('.recap-title').textContent()) === 'F45 Hollywood AM', 'renamed title shows in History detail');
-  await page.locator('.recap-actions [data-action="rename-activity"]').click();
+  await clickMenuAction('rename-activity');
   await page.waitForSelector('.activity-rename-dialog');
   await page.locator('[data-rename-reset]').click();
   await page.waitForSelector('.activity-rename-dialog', { state: 'detached' });
   await page.waitForFunction(() => document.querySelector('.recap-title')?.textContent !== 'F45 Hollywood AM');
   const resetTitle = await page.locator('.recap-title').textContent();
   check(resetTitle.length > 0 && resetTitle !== 'F45 Hollywood AM', `reset restores the original/derived title (${resetTitle})`);
-  await page.locator('.recap-actions [data-action="rename-activity"]').click();
+  await clickMenuAction('rename-activity');
   await page.waitForSelector('.activity-rename-dialog');
   await page.locator('[data-rename-input]').fill('Lunch F45 🏋️');
   await page.locator('[data-rename-save]').click();
@@ -187,7 +241,7 @@ try {
   await page.waitForFunction(() => document.querySelector('.recap-title')?.textContent === 'Lunch F45 🏋️');
 
   // Share sheet: privacy defaults + real PNG export bytes.
-  await page.locator('.recap-actions [data-action="share-activity"]').click();
+  await page.locator('.actd-head-share[data-action="share-activity"]').click();
   await page.waitForSelector('.actd-share-dialog');
   check((await page.locator('[data-share-option="includeRoute"]').isChecked()) === false, 'route shape is off by default');
   check((await page.locator('[data-share-option="includeNotes"]').isChecked()) === false, 'notes are off by default');
@@ -219,7 +273,7 @@ try {
   await page.waitForSelector('.actd-share-dialog', { state: 'detached' });
 
   // Detach sensor from the existing strength workout; workout keeps sets. Stream removed.
-  await page.locator('.recap-actions [data-action="detach-recording"]').click();
+  await clickMenuAction('detach-recording');
   await page.waitForSelector('.cmodal-overlay [data-cm="ok"]');
   await page.locator('.cmodal-overlay [data-cm="ok"]').first().click();
   await page.waitForFunction(() => !document.querySelector('.actd-shell') && document.querySelector('.recap-title')?.textContent.includes('Lunch F45'));
@@ -231,17 +285,48 @@ try {
   });
   check(streamCountAfterDetach === 1, `detach removes the attached stream (streams=${streamCountAfterDetach})`);
 
-  // Back to list, open imported running detail, test chart tabs + delete/undo.
+  // Back to list, open imported running detail, test chart tabs + classification editor + delete/undo.
   await page.locator('#activitiesBack').click();
   await page.waitForSelector('.activity-history-row');
   await page.locator('.activity-history-row', { hasText: 'Morning run' }).click();
   await page.waitForSelector('.actd-shell .ichart');
+  const runningPrimary = await page.locator('.actd-primary-label').allTextContents();
+  check(JSON.stringify(runningPrimary.map((label) => label.trim().toUpperCase())) === JSON.stringify(['DURATION', 'DISTANCE', 'AVG PACE', 'AVG HR']), `running primary metrics prioritise distance/pace/HR (${runningPrimary.join(',')})`);
   const tabs = await page.locator('.actd-chart-tab').allTextContents();
   check(tabs.includes('HR') && tabs.includes('Pace') && tabs.includes('Elevation'), `running charts expose adaptive fields (${tabs.join(',')})`);
   await page.locator('.actd-chart-tab', { hasText: 'Pace' }).click();
   await page.waitForFunction(() => document.querySelector('.actd-chart .ichart__title')?.textContent.startsWith('Pace'));
   check((await page.locator('.actd-chart .ichart__title').innerText()).startsWith('Pace'), 'chart tab switches field');
-  check((await page.locator('.recap-actions [data-action="detach-recording"]').count()) === 0, 'standalone recording does not offer detach');
+  check((await page.locator('.actd-chart .ichart').first().getAttribute('data-chart-metric')) === 'pace', 'chart metric colour class follows the selected field');
+  await openActionMenu();
+  check((await page.locator('#activityActionMenu [data-action="detach-recording"]').count()) === 0, 'standalone recording does not offer detach');
+  check((await page.locator('#activityActionMenu [data-action="change-activity-type"]').count()) === 1, 'standalone detail menu exposes Change activity type');
+  await page.locator('#activityActionMenu [data-action="change-activity-type"]').click();
+  await page.waitForSelector('.activity-rename-dialog');
+  await page.locator('[data-activity-type-select]').selectOption('cycling');
+  await page.locator('[data-type-save]').click();
+  await page.waitForSelector('.activity-rename-dialog', { state: 'detached' });
+  await page.waitForFunction(() => document.querySelector('.actd-meta-type')?.textContent?.includes('Cycling'));
+  const afterCycle = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+    const rec = Object.values(s.activityRecordings || {})[0] || {};
+    const runs = Object.values(s.weeks || {}).reduce((total, week) => total + Object.values(week.runSessions || {}).reduce((n, list) => n + (Array.isArray(list) ? list.length : 0), 0), 0);
+    return { type: rec.activityType, source: rec.activityTypeSource, runs, recordings: Object.keys(s.activityRecordings || {}).length, title: document.querySelector('.recap-title')?.textContent || '' };
+  });
+  check(afterCycle.type === 'cycling' && afterCycle.source === 'user' && afterCycle.runs === 0 && afterCycle.recordings === 1 && afterCycle.title === 'Morning run', `editor classification reconciliation moved the run cleanly (${JSON.stringify(afterCycle)})`);
+  await clickMenuAction('change-activity-type');
+  await page.waitForSelector('.activity-rename-dialog');
+  await page.locator('[data-activity-type-select]').selectOption('running');
+  await page.locator('[data-type-save]').click();
+  await page.waitForSelector('.activity-rename-dialog', { state: 'detached' });
+  await page.waitForFunction(() => document.querySelector('.actd-meta-type')?.textContent?.includes('Running'));
+  const afterRun = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+    const runs = Object.values(s.weeks || {}).reduce((total, week) => total + Object.values(week.runSessions || {}).reduce((n, list) => n + (Array.isArray(list) ? list.length : 0), 0), 0);
+    const rec = Object.values(s.activityRecordings || {})[0] || {};
+    return { type: rec.activityType, source: rec.activityTypeSource, runs, title: document.querySelector('.recap-title')?.textContent || '' };
+  });
+  check(afterRun.type === 'running' && afterRun.source === 'user' && afterRun.runs === 1 && afterRun.title === 'Morning run', `changing back to running restores the single run-session projection (${JSON.stringify(afterRun)})`);
 
   // Responsive / 200% text / light theme check on the detail and share sheet.
   for (const width of [320, 412]) {

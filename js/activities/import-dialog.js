@@ -60,6 +60,7 @@ function ensureStyles() {
   }
   .fit-imp-input:focus, .fit-imp-select:focus { outline: 2px solid var(--focus-ring); outline-offset: 1px; border-color: var(--accent); }
   .fit-imp-hint { margin: 0; color: var(--text-3); font-size: .7rem; line-height: 1.45; overflow-wrap: anywhere; }
+  .fit-imp-compare-hint { color: var(--warning-text); }
   .fit-imp-warn-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--warning-text); font-size: .69rem; line-height: 1.4; }
   .fit-imp-foot { padding: 12px 20px 18px; display: flex; gap: 10px; align-items: center; justify-content: flex-end; border-top: 1px solid var(--divider); }
   .fit-imp-privacy { margin: 0 auto 0 0; color: var(--text-3); font-size: .67rem; line-height: 1.35; max-width: 260px; }
@@ -109,7 +110,23 @@ function previewMetricsHTML(recording) {
 }
 
 function matchHintText(item, mode) {
-  if (!mode || !mode.includes(':')) return '';
+  if (!mode) return '';
+  if (mode.startsWith('update-match:') || mode.startsWith('replace-match:')) {
+    const alternate = (item.alternateMatches || [])[Number(mode.split(':')[1])];
+    if (!alternate) return '';
+    const reasons = {
+      same_start_time: 'same start time', nearby_start_time: 'nearby start time',
+      matching_duration: 'matching duration', similar_duration: 'similar duration',
+      same_activity_type: 'same activity type', compatible_activity_type: 'compatible activity type',
+      same_device_model: 'same device model',
+    };
+    const reasonText = (alternate.reasons || []).map((reason) => reasons[reason] || reason).join(' · ');
+    const verb = mode.startsWith('replace-match:')
+      ? 'Replacing overwrites the saved sensor stream with this file (destructive) while keeping titles, notes, logs and links.'
+      : 'Updating keeps richer saved fields/channels and adds data this file supplies; saved evidence is never erased.';
+    return `Match confidence: ${alternate.confidence || 'low'}${reasonText ? ` — ${reasonText}` : ''}. ${verb}`;
+  }
+  if (!mode.startsWith('attach:') && !mode.startsWith('enrich:')) return '';
   const match = item.matches[Number(mode.split(':')[1])];
   if (!match) return '';
   const reasons = {
@@ -118,6 +135,31 @@ function matchHintText(item, mode) {
   };
   const reasonText = (match.reasons || []).map((reason) => reasons[reason] || reason).join(' · ');
   return `Match confidence: ${match.confidence || 'low'}${reasonText ? ` — ${reasonText}` : ''}. This keeps one History row and never adds the recording twice.`;
+}
+
+function comparisonHintText(item) {
+  if (item.duplicate) {
+    const comparison = item.reconciliation;
+    if (!comparison) return '';
+    if (comparison.conflict) {
+      return 'This file conflicts with the saved recording data. Updating keeps the existing saved values and only fills gaps; replacing is destructive and requires explicitly choosing Replace. Nothing changes until you import.';
+    }
+    if (comparison.relation === 'existing-richer') {
+      return 'The saved recording has more data (for example richer sensor channels or metrics). Updating keeps the saved evidence and never downgrades it.';
+    }
+    if (comparison.relation === 'incoming-richer') {
+      return 'This file adds data the saved recording lacked. Updating adds it without removing existing evidence.';
+    }
+    if (comparison.relation === 'mixed') {
+      return 'This file adds some fields but lacks others already saved. Updating keeps every existing field/channel and only adds what is new.';
+    }
+    return '';
+  }
+  const alternates = item.alternateMatches || [];
+  if (alternates.length) {
+    return `Possible alternate export of ${alternates.length === 1 ? 'a saved recording' : `${alternates.length} saved recordings`} from the same workout window. Nothing is merged or duplicated automatically — choose skip, update, replace or import as new.`;
+  }
+  return '';
 }
 
 function itemHTML(item) {
@@ -131,7 +173,12 @@ function itemHTML(item) {
     </section>`;
   }
   const rec = item.recording;
-  const badges = item.duplicate ? '<span class="fit-imp-badge fit-imp-badge--warn">Already imported</span>' : '';
+  const conflict = item.duplicate && item.reconciliation?.conflict === true;
+  const badges = item.duplicate
+    ? `<span class="fit-imp-badge fit-imp-badge--warn">${conflict ? 'Conflict with saved data' : 'Already imported'}</span>`
+    : '';
+  const alternateBadge = !item.duplicate && item.alternateMatches?.length
+    ? `<span class="fit-imp-badge fit-imp-badge--warn">Possible alternate export</span>` : '';
   const matchBadge = !item.duplicate && item.matches.length
     ? `<span class="fit-imp-badge fit-imp-badge--type">${item.matches.length} possible match${item.matches.length === 1 ? '' : 'es'}</span>` : '';
   const selectedMode = item.defaultMode;
@@ -144,10 +191,11 @@ function itemHTML(item) {
       </label>` : '';
   const warnings = item.warnings.length
     ? `<ul class="fit-imp-warn-list">${item.warnings.slice(0, 4).map((warning) => `<li>${esc(warning)}</li>`).join('')}</ul>` : '';
+  const comparisonHint = comparisonHintText(item);
   const hint = matchHintText(item, selectedMode);
   return `<section class="fit-imp-item" data-import-item="${esc(item.key)}">
     ${top}
-    <div class="fit-imp-item-top">${badges}${matchBadge}</div>
+    <div class="fit-imp-item-top">${badges}${alternateBadge}${matchBadge}</div>
     <p class="fit-imp-metrics">${previewMetricsHTML(rec)}</p>
     ${item.canEditTitle && item.titleValue ? `<p class="fit-imp-hint">Recorded name: ${esc(item.titleValue)}</p>` : ''}
     <div class="fit-imp-grid">
@@ -161,6 +209,7 @@ function itemHTML(item) {
       </label>
       ${titleField}
     </div>
+    ${comparisonHint ? `<p class="fit-imp-hint fit-imp-compare-hint" data-import-compare-hint>${esc(comparisonHint)}</p>` : ''}
     <p class="fit-imp-hint" data-import-hint${hint ? '' : ' hidden'}>${esc(hint)}</p>
     ${warnings}
   </section>`;
