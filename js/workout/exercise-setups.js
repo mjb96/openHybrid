@@ -22,6 +22,7 @@ import { isProgressionStyle } from '../programs/progression-style.js';
 import { getExercisePrefs, setExercisePref } from './exercise-prefs.js';
 import { isSetupId, readSetupId } from './setup-id.js';
 import { secureRandomSuffix } from '../util/secure-id.js';
+import { validLoadModelFields } from './set-conventions.js';
 
 export const MAX_EXERCISE_SETUPS = 8;
 // Removed setups are soft-archived so completed-set stamps keep resolving.
@@ -75,7 +76,7 @@ export function setupLadderUnitKey(unit) {
  * Normalize one setup record for reads/mutations. Invalid ids/names return
  * null so a caller never adopts a nameless or malformed context.
  * @param {unknown} raw
- * @returns {{ id:string, name:string, incrementKg:number|null, ladder:{kg:number[],lb:number[]}, archived:boolean }|null}
+ * @returns {{ id:string, name:string, incrementKg:number|null, ladder:{kg:number[],lb:number[]}, loadModel?:Record<string,any>, archived:boolean }|null}
  */
 export function normalizeExerciseSetup(raw) {
   if (!isRecord(raw)) return null;
@@ -84,13 +85,24 @@ export function normalizeExerciseSetup(raw) {
   const name = cleanSetupName(source.name);
   if (!id || !name) return null;
   const ladder = normalizeLadder(source.ladder);
+  const loadModel = normalizeSetupLoadModel(source.loadModel);
   return {
     id,
     name,
     incrementKg: cleanIncrementKg(source.incrementKg),
     ladder,
+    ...(loadModel ? { loadModel } : {}),
     archived: source.archived === true,
   };
+}
+
+/** Keep only valid additive convention overrides for an equipment setup. */
+export function normalizeSetupLoadModel(raw) {
+  if (!isRecord(raw)) return undefined;
+  const clean = validLoadModelFields(raw);
+  // weightEntry/repEntry are accepted by validLoadModelFields and converted to
+  // defaults by mergeLoadModel; keep them as explicit overrides.
+  return Object.keys(clean).length ? clean : undefined;
 }
 
 /**
@@ -102,7 +114,7 @@ export function normalizeExerciseSetup(raw) {
 export function readExerciseSetupState(state, name) {
   const prefs = getExercisePrefs(state, name);
   const seen = new Set();
-  /** @type {Array<{ id:string, name:string, incrementKg:number|null, ladder:{kg:number[],lb:number[]}, archived:boolean }>} */
+  /** @type {Array<{ id:string, name:string, incrementKg:number|null, ladder:{kg:number[],lb:number[]}, loadModel?:Record<string,any>, archived:boolean }>} */
   const setups = [];
   let activeCount = 0;
   for (const raw of Array.isArray(prefs.setups) ? prefs.setups : []) {
@@ -238,7 +250,7 @@ export function replaceExerciseSetups(state, name, setups, activeSetupId) {
  * inherit the app/equipment defaults.
  * @param {any} state
  * @param {string} name
- * @param {{ name?: string, incrementKg?: unknown, ladder?: unknown }} [patch]
+ * @param {{ name?: string, incrementKg?: unknown, ladder?: unknown, loadModel?: unknown }} [patch]
  */
 export function addExerciseSetup(state, name, patch = {}) {
   const current = readExerciseSetupState(state, name);
@@ -252,6 +264,7 @@ export function addExerciseSetup(state, name, patch = {}) {
     name: cleanSetupName(patch.name) || nextSetupName(all),
     incrementKg: patch.incrementKg,
     ladder: patch.ladder,
+    ...(patch.loadModel ? { loadModel: patch.loadModel } : {}),
     archived: false,
   });
   if (!setup) return null;
@@ -266,7 +279,7 @@ export function addExerciseSetup(state, name, patch = {}) {
  * @param {any} state
  * @param {string} name
  * @param {string} id
- * @param {{ name?: string, incrementKg?: unknown, ladder?: unknown }} [patch]
+ * @param {{ name?: string, incrementKg?: unknown, ladder?: unknown, loadModel?: unknown }} [patch]
  */
 export function updateExerciseSetup(state, name, id, patch = {}) {
   const current = readExerciseSetupState(state, name);
@@ -282,6 +295,7 @@ export function updateExerciseSetup(state, name, id, patch = {}) {
     name: nextName,
     ...(Object.prototype.hasOwnProperty.call(patch, 'incrementKg') ? { incrementKg: patch.incrementKg } : {}),
     ...(Object.prototype.hasOwnProperty.call(patch, 'ladder') ? { ladder: patch.ladder } : {}),
+    ...(Object.prototype.hasOwnProperty.call(patch, 'loadModel') ? { loadModel: patch.loadModel } : {}),
   });
   if (!candidate) return null;
   all[index] = candidate;

@@ -1634,6 +1634,93 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
     Cloudflare edge-injected beacon.min.js blocked by strict CSP is a host
     configuration observation; never relax `script-src`, add telemetry or
     modify the allowlist to silence it.
+- **M3 Workout Logging and Portability contracts (`0.23.0`, additive; no schema migration beyond v21):**
+  - **Loading conventions and frozen snapshots (WLC-02/09):**
+    `js/workout/convention-summary.js` owns coherent convention view/labels/
+    plain-language explanations and draft normalization;
+    `exerciseLoadModelForState` merges catalogue metadata, saved
+    `settings.exercisePrefs[key].loadModel` and the active setup's optional
+    `loadModel` override. Generated metadata-only entries start with
+    `requiresConfirmation: true` and calculate `implementsMovedPerRep: 0` until
+    the athlete confirms/saves a convention; custom/unknown exercises use the
+    same editable path. Completion calls `stampCompletedSet` (all newly
+    completed rows, including bilateral and partial independent-side sets) to
+    write `calcVersion: 2` + `calc`; stamped rows are never restamped by later
+    preference/catalogue/setup changes. `conventionModelView`/
+    `coherentConventionDraft` keep bilateral `repEntry: 'standard'` and derive
+    valid snapshots for external/bodyweight/added/assisted/banded classes.
+  - **Independent L/R sides (WLC-03/05/11):**
+    `js/workout/independent-sides.js` gates expansion to paired
+    unilateral/alternating exercises and provides pure seeding/evidence/side
+    helpers. `setSetSideLogging` seeds both sides without inventing completion,
+    clears/restamps the frozen snapshot transactionally and refuses collapsing
+    back while side values/completion exist. `templates.js` renders the compact
+    paired row by default and the expanded independent row with 44px L/R
+    weight/value, side effort picker (`setSetEffort(..., {side})`,
+    `toggleSetFailure(..., {side})`), independent completion checks, hidden
+    swipe-delete action and convention-aware aria labels; partial rows are
+    marked and never display a misleading `total reps` hint. Only completed
+    sides add volume/reps/effort; a one-sided set is partial/non-working for
+    automatic progression and PR/record logic while recap/History/Share keep
+    completed side work (`setSummary` shows only completed sides, recap carries
+    any partial-side rows and snapshots, Share formats only completed sides).
+  - **Set options and rest precedence (WLC-06/08):**
+    `set-sheet.js` groups type/value/load/convention/side/rest/effort/note/
+    tempo/duplicate/insert-above/insert-below/custom-rest/plate/remove controls,
+    hides irrelevant controls (plate calculator only weighted barbell; L/R only
+    capable exercises), exposes tempo state and states the resolved effective
+    rest + source while the control remains the remembered per-exercise override
+    (`per-set restSec > warm-up > AMRAP > plan rest > exercise override > tier`).
+    `duplicateSetRow`/`insertSetRow` use `saveSetChange` storage-first rollback;
+    duplicates keep entered load/reps/type/note/tempo but clear completion,
+    PR/effort/failure, setup stamp, calc snapshot and side completion. Tempo is
+    validated as `d-d-d` and cleared when blank. Rapid note/tempo/rest/effort
+    edits never interrupt an active rest timer.
+  - **Historical corrections (WLC-12):** `edit-saved.js` keeps the draft/cancel
+    zero-write contract and adds weight/reps/time/distance/RIR/RPE/set type/side
+    inputs plus per-exercise convention and setup-attribution corrections.
+    `previewSavedWorkoutCorrection` runs `commitSavedWorkoutDraft` +
+    `applySavedWorkoutCorrections` + record restamp on a detached copy and
+    reports before/after volume/sets/exercises/PRs, material and
+    convention/comparability flags; `applySavedWorkoutCorrections` seals only
+    affected performed rows (preserving legacy provenance fields) or clears/sets
+    `setupId`. Failed saves retain the draft and rely on the M1 rollback/reconcile
+    owner; cancel is byte-identical.
+  - **CSV v2 exchange (WLC-13):** `csv-export.js` keeps all legacy columns in
+    place and appends `LoadMode, LoadClass, ImplementsPerRep, WeightEntry,
+    RepEntry, Laterality, SideStructure, SideLogging, SideUnit, AssistKg, Band,
+    Tempo, SetupId, CalcVersion, CalcSnapshot, SetLoadModel, TargetRirMin/Max,
+    Left*/Right*` fields before run columns; formula guard/CRLF/order preserved.
+    `import-workout-csv.js` keeps legacy clean-room mappings, accepts compact
+    L/R columns and legacy linked `side` rows, applies convention/calc fields,
+    stamps convention-bearing sets, exposes `previewWorkoutCsvImport` mapped
+    fields/duplicates/units/skipped, and `settings.js` previews those counts then
+    rolls back added archive keys/custom exercises/body logs if persistence
+    fails; cancel writes nothing. CSV is not a backup.
+  - **Plan JSON v2 and Routine JSON v1:** `program-json.js` bumps
+    `PLAN_FILE_VERSION` to 2, preserves legacy v1 import, refuses newer versions,
+    adds optional `notes`, structured prescription fields (`mode`, `sec`, `dist`,
+    `loadMode`, `bw`, `band`, `assistKg`, `basis`, `groupId`, filtered
+    `loadModel`) and bounded weekly modifiers with original→used+reason
+    adjustments. `js/routines/routine-json.js` defines
+    `openhybrid-routine` v1 (template content only, never history/folders/
+    identity/setup definitions), adjustment/duplicate preview, fresh-id import
+    and export; Plans create menu adds routine import and paste-plan sheet
+    (`plan-paste-sheet.js`) routing pasted text through the same preview/
+    confirm/storage-first rollback flow (never activates/executes).
+  - **Training context v2 and programme exchange:** `training-context.js`
+    exports `openhybrid-training-context` version 2 with compact/detailed modes,
+    4/8/12/26-week or inclusive custom range (≤366 days), 13 inclusion groups,
+    explicit convention/workload facts and privacy flags; defaults exclude
+    name/notes/GPS/photos/health/setup ids, notes are opt-in. Compact set shape
+    remains v1-readable; detailed mode adds calc/convention/sides/estimate.
+    `programme-exchange.js` owns instructions, deterministic prompt, JSON Schema
+    draft 2020-12 and a zero-adjustment example built from plan v2 constants.
+    `training-context-sheet.js` is a self-contained themed managed modal
+    (download JSON/Markdown/schema/example, copy brief/prompt/schema/example,
+    inline range validation); the existing one-click compact JSON download is
+    unchanged. `training-context` v2 data remains offline-only; no network/API.
+
 - Crash reporting: none. There is no third-party crash reporter or analytics
   SDK. `js/monitoring/report-error.js` logs handled errors to the console and
   exposes a test hook; nothing about training, health or location leaves the

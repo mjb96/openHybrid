@@ -407,9 +407,6 @@ try {
       });
       if (launch.start !== `${BASE}/`) fail(`installed manifest launches ${launch.start} instead of the root`);
       if (!launch.legacyRedirected) fail('the installed-launch fixture did not reproduce the host redirect in Cache Storage');
-      const cdp = await ctx.newCDPSession(page);
-      const { appId } = await cdp.send('Page.getAppId');
-      if (appId !== `${BASE}/index.html`) fail(`installed identity changed (${appId})`);
       const before = await page.evaluate(k => JSON.stringify(JSON.parse(localStorage.getItem(k)).weeks), STORAGE_KEY);
 
       const steps = [
@@ -439,6 +436,14 @@ try {
           else console.log(`  ok · ${label} hydrates with both markers`);
         } catch (error) { fail(`${label}: ${error.message}`); break; }
       }
+      // Ask Chromium for the installed identity only AFTER the repeated offline
+      // launches. Attaching Page.getAppId to this page beforehand makes
+      // Chromium 159 cancel a cached ES-module fetch on a later legacy launch
+      // (net::ERR_ABORTED after the worker returned the cached response), even
+      // though the identity assertion itself is unrelated to navigation.
+      const cdp = await ctx.newCDPSession(page);
+      const { appId } = await cdp.send('Page.getAppId');
+      if (appId !== `${BASE}/index.html`) fail(`installed identity changed (${appId})`);
     } finally { await ctx.close(); }
   }
 

@@ -27,7 +27,14 @@ function importedCockpitTargetHtml(reps) {
     },
   }));
   const program = createImportedProgram(plan);
-  const target = liftTarget(plan.days.mon.desc, 'Squat', getWeekModifier(program, '1'), {
+  if (typeof reps === 'string') {
+    assert.equal(program.weeklyVolModifiers['1'].reps, 10,
+      'a hostile non-numeric reps value is bounded by the parser');
+  }
+  // The parser bounds numeric week reps; also force a hostile legacy modifier
+  // through the same resolver/renderer path so escaping is still proven.
+  const modifier = { ...getWeekModifier(program, '1'), reps };
+  const target = liftTarget(plan.days.mon.desc, 'Squat', modifier, {
     program, week: '1', dayKey: 'mon',
   });
   assert.equal(target.sets, 3);

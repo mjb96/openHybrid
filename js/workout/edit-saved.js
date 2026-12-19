@@ -24,6 +24,11 @@ import { defaultSetModeForExercise } from './set-shape.js';
 import { openManagedModal, closeManagedModal } from '../ui/modal-stack.js';
 import { restampSessionRecords } from '../strength/records.js';
 import { computeExercisePRs } from '../engine.js';
+import { stampCompletedSet } from '../exercises/load-model.js';
+import { readExerciseSetupState } from './exercise-setups.js';
+import { hasSetCalculation, hasPerformedIndependentSide } from './set-calculator.js';
+import { setVolume } from '../set-utils.js';
+import { displayWeightString } from '../metrics/weight-unit.js';
 
 const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -33,7 +38,7 @@ const clone = (value) => (value == null ? value : JSON.parse(JSON.stringify(valu
 const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object || {}, key);
 
 let _ctx = null;
-/** @type {{day:string,lifts:Record<string,any[]>,liftOrder:string[],notes:string}|null} */
+/** @type {{day:string,lifts:Record<string,any[]>,liftOrder:string[],notes:string,conventions:Record<string,string>,setups:Record<string,string>}|null} */
 let _draft = null;
 
 /** Update one stored strength set. Returns false when the target is gone. */
@@ -93,7 +98,100 @@ export function buildSavedWorkoutDraft(week, day) {
   for (const name of Object.keys(lifts)) {
     if (!order.includes(name) && (lifts[name] || []).some(visibleSet)) order.push(name);
   }
-  return { day, lifts, liftOrder: order, notes: String(week?.notes?.[day] || '') };
+  return { day, lifts, liftOrder: order, notes: String(week?.notes?.[day] || ''), conventions: {}, setups: {} };
+}
+
+/**
+ * Apply explicit historical correction choices to the draft's committed day.
+ * Convention corrections are sealed as a new frozen snapshot on the affected
+ * completed sets only; untouched rows keep their original provenance.
+ */
+export function applySavedWorkoutCorrections(week, day, draft, state) {
+  const lifts = week?.lifts?.[day];
+  if (!lifts || typeof lifts !== 'object') return { changed: 0 };
+  let changed = 0;
+  for (const liftName of draft?.liftOrder || []) {
+    const sets = lifts[liftName];
+    if (!Array.isArray(sets)) continue;
+    const choice = draft?.conventions?.[liftName] || 'keep';
+    const setupChoice = draft?.setups?.[liftName] || 'keep';
+    for (const set of sets) {
+      if (!set || typeof set !== 'object') continue;
+      if (choice && choice !== 'keep') {
+        const override = choice === 'each'
+          ? { implementsMovedPerRep: 2, weightEntry: 'per-implement' }
+          : choice === 'combined'
+            ? { implementsMovedPerRep: 1, weightEntry: 'combined' }
+            : choice === 'per-side-reps'
+              ? { repEntry: 'per-side', laterality: 'unilateral', sideStructure: 'paired', sideUnit: set?.loadModel?.sideUnit || 'side', e1rmPolicy: 'per-side-external' }
+              : null;
+        if (override) {
+          set.loadModel = { ...(set.loadModel || {}), ...override };
+          const performed = isCompletedSet(set) || hasPerformedIndependentSide(set);
+          if (performed) {
+            delete set.calcVersion;
+            delete set.calc;
+            Object.assign(set, stampCompletedSet(set, liftName, state));
+          } else {
+            delete set.calcVersion;
+            delete set.calc;
+          }
+          changed += 1;
+        }
+      }
+      if (setupChoice === 'none') {
+        if (set.setupId !== undefined) { delete set.setupId; changed += 1; }
+      } else if (setupChoice && setupChoice !== 'keep' && set.setupId !== setupChoice) {
+        set.setupId = setupChoice;
+        changed += 1;
+      }
+    }
+  }
+  return { changed };
+}
+
+function _daySummary(week, day) {
+  const lifts = week?.lifts?.[day] || {};
+  let volumeKg = 0, sets = 0, prs = 0, exercises = 0;
+  for (const list of Object.values(lifts)) {
+    if (!Array.isArray(list)) continue;
+    let liftWork = false;
+    for (const set of list) {
+      if (!set || typeof set !== 'object') continue;
+      if (set.isPR) prs += 1;
+      const performed = isCompletedSet(set) || (hasSetCalculation(set) && hasPerformedIndependentSide(set));
+      if (!performed) continue;
+      liftWork = true;
+      if (!isWarmupSet(set)) {
+        sets += 1;
+        volumeKg += setVolume(set);
+      }
+    }
+    if (liftWork) exercises += 1;
+  }
+  return { volumeKg, sets, exercises, prs };
+}
+
+/** Understandable before/after preview for explicit historical corrections. */
+export function previewSavedWorkoutCorrection(state, weekKey, day, draft) {
+  const originalWeek = state?.weeks?.[weekKey];
+  if (!originalWeek || !draft) return null;
+  const before = _daySummary(originalWeek, day);
+  const tempWeek = JSON.parse(JSON.stringify(originalWeek));
+  commitSavedWorkoutDraft(tempWeek, day, draft);
+  applySavedWorkoutCorrections(tempWeek, day, draft, state);
+  const tempState = { ...state, weeks: { ...state.weeks, [weekKey]: tempWeek } };
+  try { restampSessionRecords(tempState, weekKey, day); } catch { /* preview remains arithmetic-only */ }
+  const after = _daySummary(tempWeek, day);
+  const conventionChanged = Object.values(draft.conventions || {}).some((value) => value && value !== 'keep');
+  const setupChanged = Object.values(draft.setups || {}).some((value) => value && value !== 'keep');
+  const sidesChanged = Object.values(draft.lifts || {}).some((list) => Array.isArray(list) && list.some((set) => set?.sides));
+  const material = before.volumeKg !== after.volumeKg || before.sets !== after.sets
+    || before.exercises !== after.exercises || before.prs !== after.prs || conventionChanged || setupChanged;
+  return {
+    before, after, material, conventionChanged, setupChanged, sidesChanged,
+    comparabilityChanged: conventionChanged || sidesChanged,
+  };
 }
 
 /** Add an exercise with one editable set in the exercise's natural shape. */
@@ -211,21 +309,62 @@ function visibleSet(set) {
 }
 
 function strengthBody(draft, unit) {
+  const state = _ctx?.state || null;
   const groups = (draft?.liftOrder || []).map((lift) => {
     const visible = (draft.lifts[lift] || []).map((set, index) => ({ set, index })).filter(({ set }) => visibleSet(set));
+    const setupState = state ? readExerciseSetupState(state, lift) : { setups: [] };
+    const conventionChoice = draft?.conventions?.[lift] || 'keep';
+    const setupChoice = draft?.setups?.[lift] || 'keep';
     return `<section class="edit-saved-group" data-edit-group="${esc(lift)}">
       <h4><span>${esc(lift)}</span><button type="button" class="edit-saved-remove" data-edit-remove-lift="${esc(lift)}" aria-label="Remove ${esc(lift)}">Remove</button></h4>
+      <div class="edit-saved-exercise-meta">
+        <label class="edit-saved-correction"><span>Convention correction</span><select data-edit-convention="${esc(lift)}" aria-label="Loading convention correction for ${esc(lift)}">
+          <option value="keep"${conventionChoice === 'keep' ? ' selected' : ''}>Keep recorded convention</option>
+          <option value="each"${conventionChoice === 'each' ? ' selected' : ''}>Correct: weight is per hand/implement (×2 pair)</option>
+          <option value="combined"${conventionChoice === 'combined' ? ' selected' : ''}>Correct: entered weight is the single total</option>
+          <option value="per-side-reps"${conventionChoice === 'per-side-reps' ? ' selected' : ''}>Correct: reps are per side</option>
+        </select></label>
+        ${setupState.setups.length ? `<label class="edit-saved-correction"><span>Equipment setup</span><select data-edit-setup="${esc(lift)}" aria-label="Equipment setup attribution for ${esc(lift)}">
+          <option value="keep"${setupChoice === 'keep' ? ' selected' : ''}>Keep recorded setup</option>
+          <option value="none"${setupChoice === 'none' ? ' selected' : ''}>No setup</option>
+          ${setupState.setups.map((setup) => `<option value="${esc(setup.id)}"${setupChoice === setup.id ? ' selected' : ''}>${esc(setup.name)}${setup.archived ? ' (removed)' : ''}</option>`).join('')}
+        </select></label>` : ''}
+      </div>
       ${visible.map(({ set, index }) => {
         const mode = setModeOf(set);
         const valueField = mode === SET_MODE.TIME ? 'sec' : mode === SET_MODE.DISTANCE ? 'dist' : 'r';
         const valueLabel = mode === SET_MODE.TIME ? 'Time (M:SS)' : mode === SET_MODE.DISTANCE ? 'Distance (m)' : 'Reps';
+        const rirValue = set.rir != null ? set.rir : (set.rpe != null ? 10 - Number(set.rpe) : '');
         const value = mode === SET_MODE.TIME ? (set.sec ? formatDuration(set.sec) : '')
           : mode === SET_MODE.DISTANCE ? (set.dist ?? '') : (set.r ?? '');
+        const independent = !!(set?.sides && typeof set.sides === 'object' && (set.sides.left || set.sides.right));
         const shownWeight = displayWeight(_ctx?.state, set.w);
+        const sideMarkup = independent ? `<div class="edit-saved-sides">
+          ${['left', 'right'].map((key) => {
+            const side = set.sides?.[key] || {};
+            const sideValue = mode === SET_MODE.TIME
+              ? (side.sec ? formatDuration(side.sec) : '')
+              : mode === SET_MODE.DISTANCE ? (side.dist ?? '') : (side.r ?? '');
+            const sideWeight = displayWeight(_ctx?.state, side.w);
+            return `<div class="edit-saved-side-row" data-edit-side-row="${key}">
+              <span>${key === 'left' ? 'L' : 'R'}</span>
+              <label><span>Weight (${esc(unit)})</span><input type="number" inputmode="decimal" step="0.5" min="0" data-edit-lift="${esc(lift)}" data-edit-index="${index}" data-edit-side="${key}" data-edit-field="w" data-display-value="${esc(sideWeight)}" value="${esc(sideWeight)}"></label>
+              <label><span>${valueLabel}</span><input type="${mode === SET_MODE.TIME ? 'text' : 'number'}" ${mode === SET_MODE.TIME ? 'inputmode="text" autocapitalize="off" spellcheck="false"' : 'inputmode="decimal" step="0.01" min="0"'} data-edit-lift="${esc(lift)}" data-edit-index="${index}" data-edit-side="${key}" data-edit-field="${valueField}" value="${esc(sideValue)}"></label>
+              <label class="edit-saved-side-done"><span>Done</span><input type="checkbox" data-edit-lift="${esc(lift)}" data-edit-index="${index}" data-edit-side="${key}" data-edit-side-check ${side.c === true || side.c === 'true' || side.c === 1 ? 'checked' : ''}></label>
+            </div>`;
+          }).join('')}
+        </div>` : '';
         return `<div class="edit-saved-set" data-edit-set>
           <span class="edit-saved-set__n">${index + 1}${set.type ? ` · ${esc(set.type)}` : ''}</span>
-          <label><span>Weight (${esc(unit)})</span><input type="number" inputmode="decimal" step="0.5" min="0" data-edit-lift="${esc(lift)}" data-edit-index="${index}" data-edit-field="w" data-display-value="${esc(shownWeight)}" value="${esc(shownWeight)}"></label>
-          <label><span>${valueLabel}</span><input type="${mode === SET_MODE.TIME ? 'text' : 'number'}" ${mode === SET_MODE.TIME ? 'inputmode="text" autocapitalize="off" spellcheck="false"' : 'inputmode="decimal" step="0.01" min="0"'} data-edit-lift="${esc(lift)}" data-edit-index="${index}" data-edit-field="${valueField}" value="${esc(value)}"></label>
+          <label class="edit-saved-type"><span>Type</span><select data-edit-lift="${esc(lift)}" data-edit-index="${index}" data-edit-field="type" aria-label="Set type">
+            <option value=""${!set.type ? ' selected' : ''}>Working</option>
+            <option value="W"${set.type === 'W' ? ' selected' : ''}>Warm-up</option>
+            <option value="D"${set.type === 'D' ? ' selected' : ''}>Drop</option>
+            <option value="F"${set.type === 'F' ? ' selected' : ''}>AMRAP</option>
+          </select></label>
+          ${independent ? sideMarkup : `<label class="edit-saved-weight"><span>Weight (${esc(unit)})</span><input type="number" inputmode="decimal" step="0.5" min="0" data-edit-lift="${esc(lift)}" data-edit-index="${index}" data-edit-field="w" data-display-value="${esc(shownWeight)}" value="${esc(shownWeight)}"></label>
+          <label class="edit-saved-value"><span>${valueLabel}</span><input type="${mode === SET_MODE.TIME ? 'text' : 'number'}" ${mode === SET_MODE.TIME ? 'inputmode="text" autocapitalize="off" spellcheck="false"' : 'inputmode="decimal" step="0.01" min="0"'} data-edit-lift="${esc(lift)}" data-edit-index="${index}" data-edit-field="${valueField}" value="${esc(value)}"></label>`}
+          <label class="edit-saved-rir"><span>RIR</span><input type="number" inputmode="decimal" min="0" max="4" step="0.5" placeholder="—" data-edit-lift="${esc(lift)}" data-edit-index="${index}" data-edit-field="rir" value="${esc(String(rirValue ?? ''))}"></label>
           <button type="button" class="edit-saved-remove-set" data-edit-remove-set data-edit-lift="${esc(lift)}" data-edit-index="${index}" aria-label="Remove set ${index + 1} of ${esc(lift)}">✕</button>
         </div>`;
       }).join('')}
@@ -239,7 +378,8 @@ function strengthBody(draft, unit) {
       <label class="edit-saved-search"><span>Search the catalogue or type a custom name</span><input id="editAddExerciseSearch" type="search" autocomplete="off" placeholder="Search exercise…"></label>
       <div id="editAddExerciseResults" class="edit-saved-add-results" role="listbox" aria-label="Exercise results"></div>
     </section>
-    <label class="edit-saved-notes"><span>Session notes</span><textarea id="editSavedNotes" rows="3">${esc(draft?.notes || '')}</textarea></label>`;
+    <label class="edit-saved-notes"><span>Session notes</span><textarea id="editSavedNotes" rows="3">${esc(draft?.notes || '')}</textarea></label>
+    <div class="edit-saved-preview" id="editSavedPreview" role="status" aria-live="polite"></div>`;
 }
 
 function renderAddExerciseResults() {
@@ -258,35 +398,100 @@ function renderAddExerciseResults() {
 function captureDraftInputs() {
   const body = document.getElementById('editSavedBody');
   if (!body || !_draft) return;
+  _draft.conventions = _draft.conventions || {};
+  _draft.setups = _draft.setups || {};
+  body.querySelectorAll('[data-edit-convention]').forEach((node) => {
+    const select = /** @type {HTMLSelectElement} */ (node);
+    const lift = select.getAttribute('data-edit-convention');
+    if (lift) _draft.conventions[lift] = select.value || 'keep';
+  });
+  body.querySelectorAll('[data-edit-setup]').forEach((node) => {
+    const select = /** @type {HTMLSelectElement} */ (node);
+    const lift = select.getAttribute('data-edit-setup');
+    if (lift) _draft.setups[lift] = select.value || 'keep';
+  });
   body.querySelectorAll('[data-edit-lift]').forEach((node) => {
     const input = /** @type {HTMLInputElement} */ (node);
     const lift = input.getAttribute('data-edit-lift');
     const index = Number(input.getAttribute('data-edit-index'));
     const field = input.getAttribute('data-edit-field');
+    const sideKey = input.getAttribute('data-edit-side');
     const set = lift ? _draft.lifts[lift]?.[index] : null;
     if (!set || !field) return;
+    if (input.hasAttribute('data-edit-side-check')) {
+      if (sideKey === 'left' || sideKey === 'right') {
+        set.sides = set.sides || {};
+        set.sides[sideKey] = set.sides[sideKey] || {};
+        if (input.checked) set.sides[sideKey].c = true;
+        else delete set.sides[sideKey].c;
+        set.c = ['left', 'right'].every((key) => set.sides[key]?.c === true);
+      }
+      return;
+    }
+    const target = sideKey === 'left' || sideKey === 'right'
+      ? (set.sides = set.sides || {}, set.sides[sideKey] = set.sides[sideKey] || {}, set.sides[sideKey])
+      : set;
+    if (field === 'type') {
+      target.type = input.value === 'W' || input.value === 'D' || input.value === 'F' ? input.value : '';
+      if (target.type) { delete target.isPR; delete target.prKind; }
+      return;
+    }
+    if (field === 'rir') {
+      const raw = String(input.value ?? '').trim();
+      if (raw === '') { target.rir = null; target.rpe = null; }
+      else {
+        const value = Number(raw);
+        if (Number.isFinite(value) && value >= 0 && value <= 10) {
+          target.rir = value;
+          target.rpe = 10 - value;
+        }
+      }
+      return;
+    }
     if (field === 'sec') {
-      set.sec = parseDuration(input.value) ?? '';
+      target.sec = parseDuration(input.value) ?? '';
     } else if (field === 'dist') {
-      set.dist = input.value;
+      target.dist = input.value;
     } else if (field === 'w') {
-      // The sheet is a display surface; the draft (and therefore storage) is kg.
-      // An untouched field still showing the rendered value must not be re-parsed
-      // (100 kg → "220.5 lb" → 100.02 kg on a notes-only save).
       const displayed = input.getAttribute('data-display-value');
       if (shouldCommitEnteredWeight({
         entered: input.value,
         displayed,
-        hasStoredWeight: String(set.w ?? '').trim() !== '',
+        hasStoredWeight: String(target.w ?? '').trim() !== '',
       })) {
-        set.w = storedWeightFromInput(_ctx?.state, input.value);
+        target.w = storedWeightFromInput(_ctx?.state, input.value);
       }
     } else {
-      set[field] = input.value;
+      target[field] = input.value;
     }
   });
   const notes = /** @type {HTMLTextAreaElement|null} */ (body.querySelector('#editSavedNotes'));
   if (notes) _draft.notes = notes.value;
+}
+
+function renderEditPreview() {
+  const slot = document.getElementById('editSavedPreview');
+  if (!slot || !_draft || !_ctx?.state) return;
+  captureDraftInputs();
+  const preview = previewSavedWorkoutCorrection(_ctx.state, _ctx.weekKey, _draft.day, _draft);
+  if (!preview) { slot.textContent = ''; return; }
+  const unit = _ctx.state.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg';
+  const fmt = (kgValue) => {
+    const value = displayWeightString(kgValue, unit === 'lbs' ? 'lb' : 'kg');
+    return `${value} ${unit}`;
+  };
+  const parts = [];
+  if (preview.before.volumeKg !== preview.after.volumeKg) parts.push(`Volume ${fmt(preview.before.volumeKg)} → ${fmt(preview.after.volumeKg)}`);
+  if (preview.before.sets !== preview.after.sets) parts.push(`Sets ${preview.before.sets} → ${preview.after.sets}`);
+  if (preview.before.exercises !== preview.after.exercises) parts.push(`Exercises ${preview.before.exercises} → ${preview.after.exercises}`);
+  if (preview.before.prs !== preview.after.prs) parts.push(`PRs ${preview.before.prs} → ${preview.after.prs}`);
+  if (preview.conventionChanged) parts.push('Loading convention corrected for this day only');
+  if (preview.setupChanged) parts.push('Equipment setup attribution corrected');
+  if (preview.sidesChanged) parts.push('Independent sides keep only finished side work');
+  slot.textContent = parts.length
+    ? `Correction preview · ${parts.join(' · ')}`
+    : 'Correction preview · no material change yet';
+  slot.dataset.material = preview.material ? 'true' : 'false';
 }
 
 function renderDraft() {
@@ -296,6 +501,7 @@ function renderDraft() {
   const unit = _ctx?.state?.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg';
   body.innerHTML = strengthBody(_draft, unit);
   body.scrollTop = scroll;
+  renderEditPreview();
 }
 
 function bindStrengthEditor(body) {
@@ -328,6 +534,10 @@ function bindStrengthEditor(body) {
   };
   body.oninput = (event) => {
     if (/** @type {HTMLElement} */ (event.target).id === 'editAddExerciseSearch') renderAddExerciseResults();
+    else renderEditPreview();
+  };
+  body.onchange = (event) => {
+    if (/** @type {HTMLElement} */ (event.target).closest?.('[data-edit-convention], [data-edit-setup], [data-edit-lift]')) renderEditPreview();
   };
 }
 
@@ -357,8 +567,8 @@ export function openSavedWorkoutEditor(ctx) {
   body.innerHTML = _draft
     ? strengthBody(_draft, ctx.state.settings?.weightUnit === 'lbs' ? 'lbs' : 'kg')
     : runBody(ctx.state.weeks?.[ctx.weekKey], ctx.day, ctx.sessionId);
-  if (_draft) bindStrengthEditor(body);
-  else { body.onclick = null; body.oninput = null; }
+  if (_draft) { bindStrengthEditor(body); renderEditPreview(); }
+  else { body.onclick = null; body.oninput = null; body.onchange = null; }
   sheet.classList.add('active');
   document.getElementById('editSavedBackdrop')?.classList.add('active');
   openManagedModal(sheet, { initialFocus: body.querySelector('input, textarea, button') });
@@ -371,7 +581,7 @@ export function closeSavedWorkoutEditor() {
   document.getElementById('editSavedBackdrop')?.classList.remove('active');
   closeManagedModal(sheet);
   const body = document.getElementById('editSavedBody');
-  if (body) { body.onclick = null; body.oninput = null; }
+  if (body) { body.onclick = null; body.oninput = null; body.onchange = null; }
   _ctx = null;
   _draft = null;
 }
@@ -394,6 +604,7 @@ export async function saveSavedWorkoutEditor() {
   } else if (_draft) {
     captureDraftInputs();
     commitSavedWorkoutDraft(week, ctx.day, _draft);
+    applySavedWorkoutCorrections(week, ctx.day, _draft, ctx.state);
     // The saved day is history again: a corrected-down set must lose the PR it
     // no longer earns, and a raised set that now beats the all-time baseline
     // must gain one. The baseline excludes this whole week/day, so the edit is

@@ -3787,6 +3787,17 @@ html[data-theme="light"] .cockpit-routine-note__label { color: #5b21b6; }
   font-weight: 650;
   line-height: 1.4;
 }
+.exercise-config__convention-groups { display: grid; gap: 10px; margin-top: 8px; }
+.exercise-config__convention-group { display: grid; gap: 5px; min-width: 0; }
+.exercise-config__convention-group[hidden] { display: none; }
+.exercise-config__convention-label { color: var(--text-muted); font-size: 0.67rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.exercise-config__convention-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.exercise-config__convention-actions [hidden] { display: none; }
+.exercise-config__setup-convention { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--divider); }
+.exercise-config__setup-convention select.exercise-config__input { width: 100%; min-height: 44px; box-sizing: border-box; }
+@media (max-width: 360px) {
+  .exercise-config__choice { flex: 1 1 auto; }
+}
 .ss-link-panel {
   padding: var(--space-3) var(--space-4);
   background: rgba(0,0,0,0.35);
@@ -12113,17 +12124,24 @@ html[data-theme="light"] .bw-ms-trend .bw-site-dot { fill: #155e75; }
    than expanding inside the row. Every control is a 44px target and every
    segment states the CURRENT stored value.
    ========================================================================== */
-.set-sheet { max-height: 88vh; max-height: min(88vh, calc(var(--visible-viewport-height, 100dvh) - 24px)); overflow-y: auto; overflow-x: auto; overscroll-behavior: contain; container-type: inline-size; }
+.set-sheet {
+  max-height: 88vh; max-height: min(88vh, calc(var(--visible-viewport-height, 100dvh) - 24px));
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(12px + var(--safe-bottom));
+  overflow-y: auto; overflow-x: auto; overscroll-behavior: contain; container-type: inline-size;
+}
+.set-sheet .bottom-sheet-handle { margin-top: 6px; }
+.set-sheet .bottom-sheet-header { padding: 2px 0 0; }
 .set-sheet-sub {
-  margin: -4px 0 12px; color: var(--text-secondary);
+  margin: 0 0 6px; color: var(--text-secondary);
   font-size: 0.72rem; font-weight: 650; line-height: 1.4;
 }
 .set-sheet-lbl {
-  margin: 14px 0 6px; color: var(--text-muted);
+  margin: 6px 0 3px; color: var(--text-muted);
   font-size: 0.58rem; font-weight: 850; letter-spacing: 0.09em; text-transform: uppercase;
 }
-.set-sheet-lbl:first-of-type { margin-top: 4px; }
-.set-sheet-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(4rem, 100%), 1fr)); gap: 6px; }
+.set-sheet-sub + .set-sheet-lbl { margin-top: 0; }
+.set-sheet-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(4rem, 100%), 1fr)); gap: 5px; }
 .set-sheet-seg--rest { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #setSheetBand button { font-size: 0.66rem; letter-spacing: -0.01em; }
 .set-sheet-seg--effort { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -12132,6 +12150,7 @@ html[data-theme="light"] .bw-ms-trend .bw-site-dot { fill: #155e75; }
    label stays whole and every target keeps its 44px size. */
 @container (max-width: 16em) {
   .set-sheet-seg--effort { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .set-sheet-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .set-sheet-assist-row { display: flex; align-items: center; gap: 8px; }
 .set-sheet-assist-input {
@@ -12145,7 +12164,7 @@ html[data-theme="light"] .bw-ms-trend .bw-site-dot { fill: #155e75; }
 .set-sheet-assist-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .set-sheet-assist-input::placeholder { color: var(--text-muted); }
 .set-sheet-assist-unit { min-width: 34px; color: var(--text-muted); font-size: 0.72rem; font-weight: 750; }
-.set-sheet-hint { margin: 6px 0 0; color: var(--text-muted); font-size: 0.68rem; line-height: 1.35; }
+.set-sheet-hint { margin: 4px 0 0; color: var(--text-muted); font-size: 0.66rem; line-height: 1.3; }
 .set-sheet-seg button {
   min-width: 0;
   min-height: var(--touch-target);
@@ -12169,9 +12188,9 @@ html[data-theme="light"] .bw-ms-trend .bw-site-dot { fill: #155e75; }
   border-color: color-mix(in srgb, var(--danger) 45%, transparent);
   color: #fca5a5;
 }
-.set-sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.set-sheet-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
 .set-sheet-btn {
-  min-height: 48px; border-radius: 12px;
+  min-height: 44px; border-radius: 12px;
   border: 1px solid var(--glass-border); background: var(--overlay-sm);
   color: var(--text-primary); font: inherit; font-size: 0.76rem; font-weight: 750;
   display: flex; align-items: center; justify-content: center; gap: 6px;
@@ -12180,7 +12199,7 @@ html[data-theme="light"] .bw-ms-trend .bw-site-dot { fill: #155e75; }
 .set-sheet-seg button[hidden] { display: none; }
 .set-sheet-btn span { color: var(--color-green); font-weight: 900; }
 .set-sheet-remove {
-  width: 100%; min-height: 48px; margin-top: 8px;
+  width: 100%; min-height: 44px; margin-top: 4px;
   border-radius: 12px; border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
   background: color-mix(in srgb, var(--danger) 8%, transparent);
   color: var(--danger); font: inherit; font-size: 0.8rem; font-weight: 800;
@@ -12200,7 +12219,7 @@ html[data-theme="light"] .set-sheet-seg button.is-active {
   font-variant-numeric: tabular-nums;
 }
 .set-sheet-effort-row .set-sheet-btn { min-height: var(--touch-target); padding: 0 14px; }
-.set-sheet-failure-btn { width: 100%; margin-top: 8px; }
+.set-sheet-failure-btn { width: 100%; margin-top: 4px; }
 .set-sheet-failure-btn.is-active {
   background: color-mix(in srgb, var(--danger) 16%, transparent);
   border-color: color-mix(in srgb, var(--danger) 45%, transparent);
@@ -12710,10 +12729,22 @@ html[data-theme="light"] .plate-sheet-note.is-warn { color: #b45309; }
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
 .edit-saved-set {
-  display: grid; grid-template-columns: 42px minmax(0, 1fr) minmax(0, 1fr) 44px;
-  align-items: end; gap: 8px; padding: 6px 0;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) minmax(64px, 0.7fr) 44px;
+  grid-template-areas:
+    "n type type rir remove"
+    "n weight value value remove"
+    "n sides sides sides remove";
+  align-items: end; gap: 6px 8px; padding: 6px 0;
   border-bottom: 1px solid var(--border-subtle);
 }
+.edit-saved-set__n { grid-area: n; }
+.edit-saved-type { grid-area: type; }
+.edit-saved-rir { grid-area: rir; }
+.edit-saved-weight { grid-area: weight; }
+.edit-saved-value { grid-area: value; }
+.edit-saved-remove-set { grid-area: remove; }
+.edit-saved-set > .edit-saved-sides { grid-area: sides; }
 .edit-saved-set__n { color: var(--text-muted); font-size: .68rem; padding-bottom: 10px; }
 .edit-saved-set label, .edit-saved-run label { display: grid; gap: 3px; min-width: 0; }
 .edit-saved-set label span, .edit-saved-run label span, .edit-saved-notes span {
@@ -13386,3 +13417,261 @@ html[data-reduced-motion="reduce"] .today-card__disclosure-chevron { transition:
    the list is at its three-exercise preview size. */
 .today-card.is-collapsed.today-card--train .today-card__preview-detail--last { display: block; }
 .today-card__disclosure-chevron { display: block; }
+
+/* ==========================================================================
+   WLC-02/03 — CONVENTION SUPPORT LINE + INDEPENDENT L/R SIDE ROWS
+   The ordinary paired row stays compact and unchanged; expansion appears
+   only after the athlete explicitly chooses separate L/R logging.
+   ========================================================================== */
+.cockpit-convention-line {
+  margin: 0 0 6px;
+  color: var(--text-3);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.cockpit-set-row.is-independent-sides {
+  grid-template-columns: 44px 60px minmax(0, 1fr);
+  align-items: start;
+  row-gap: 4px;
+}
+.cockpit-set-row.is-independent-sides .set-sides-block {
+  grid-column: 3 / -1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.cockpit-set-row.is-independent-sides > .gym-check-container--swipe-only {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+.cockpit-set-row.is-independent-sides > .gym-check-container--swipe-only .set-row-delete-action {
+  pointer-events: none;
+}
+.cockpit-set-row.is-independent-sides.has-partial-side {
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+  padding-left: 4px;
+}
+.set-sides-head,
+.set-side-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 44px 44px;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+}
+.set-sides-head {
+  color: var(--text-3);
+  font-size: 0.58rem;
+  font-weight: 850;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.set-side-row { min-height: var(--touch-target); }
+.set-side-row.is-complete .set-side-tag {
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.set-side-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border-medium);
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+  font-weight: 850;
+}
+.set-side-row input[type="number"],
+.set-side-row input[type="text"] { width: 100%; box-sizing: border-box; padding-inline: 6px; }
+.set-side-row .set-load-readonly { min-height: var(--touch-target); }
+.side-effort-cell { display: flex; align-items: center; justify-content: center; min-width: 0; }
+.set-effort-btn.side-effort-btn { width: 44px; min-width: 44px; height: 44px; }
+.set-side-check-wrap { justify-content: center; }
+.side-check {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.side-check + .gym-check-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border-medium);
+  background: var(--overlay-sm);
+  color: transparent;
+  font-weight: 900;
+}
+.side-check:checked + .gym-check-icon {
+  opacity: 1;
+  color: var(--action-ink);
+  border-color: transparent;
+  background: var(--action-fill);
+}
+.side-check:focus-visible + .gym-check-icon { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.set-sheet-hint[hidden] { display: none; }
+@container setRows (max-width: 18em) {
+  .cockpit-set-row.is-independent-sides { grid-template-columns: max(var(--touch-target), 1.875rem) minmax(0, 1fr); }
+  .cockpit-set-row.is-independent-sides .set-sides-block { grid-column: 1 / -1; }
+  .set-sides-head { display: none; }
+  .set-side-row {
+    grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 44px;
+    grid-template-areas:
+      "tag weight value check"
+      "tag effort effort check";
+  }
+  .set-side-row > :nth-child(1) { grid-area: tag; }
+  .set-side-row > :nth-child(2) { grid-area: weight; }
+  .set-side-row > :nth-child(3) { grid-area: value; }
+  .set-side-row > :nth-child(4) { grid-area: effort; }
+  .set-side-row > :nth-child(5) { grid-area: check; }
+}
+
+
+/* ==========================================================================
+   WLC-12 — historical correction metadata, independent sides and preview
+   ========================================================================== */
+.edit-saved-exercise-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.edit-saved-correction { display: grid; gap: 4px; flex: 1 1 220px; min-width: 0; color: var(--text-muted); font-size: 0.66rem; font-weight: 700; }
+.edit-saved-correction select,
+.edit-saved-type select,
+.edit-saved-rir input,
+.edit-saved-side-row input[type="number"],
+.edit-saved-side-row input[type="text"] {
+  width: 100%; min-width: 0; min-height: var(--touch-target); box-sizing: border-box;
+  border-radius: 10px; border: 1px solid var(--border-medium); background: var(--bg-input);
+  color: var(--text-primary); font: inherit; font-size: 0.78rem; padding: 0 8px;
+}
+.edit-saved-type, .edit-saved-rir { min-width: 72px; }
+.edit-saved-sides { display: grid; grid-area: sides; gap: 6px; margin: 4px 0; }
+.edit-saved-side-row {
+  display: grid; grid-template-columns: 18px minmax(0,1fr) minmax(0,1fr) 54px; gap: 6px; align-items: end;
+  padding: 6px; border-radius: 10px; background: var(--overlay-sm); border: 1px solid var(--divider);
+}
+.edit-saved-side-row > span { align-self: center; color: var(--text-secondary); font-size: 0.72rem; font-weight: 850; }
+.edit-saved-side-done input[type="checkbox"] { width: 32px; min-height: 32px; accent-color: var(--action-fill); }
+.edit-saved-preview {
+  margin: 10px 0 0; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface-2));
+  color: var(--text-secondary); font-size: 0.72rem; font-weight: 650; line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.edit-saved-preview:empty { display: none; }
+@media (max-width: 360px) {
+  .edit-saved-side-row { grid-template-columns: 18px minmax(0,1fr) 54px; }
+  .edit-saved-side-row > label:nth-of-type(1) { grid-column: 2; }
+}
+
+/* ==========================================================================
+   WLC-13/14 — training context/AI brief sheet, plan paste sheet
+   ========================================================================== */
+.cmodal-overlay.training-context-overlay,
+.cmodal-overlay.plan-paste-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  background: rgba(5, 8, 16, 0.62);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+.cmodal-overlay .cmodal.training-context-sheet,
+.cmodal-overlay .cmodal.plan-paste-sheet {
+  box-sizing: border-box;
+  width: min(460px, 100%);
+  max-width: min(460px, 100%);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 18px;
+  border: 1px solid var(--border-medium);
+  border-radius: 18px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  text-align: left;
+}
+.cmodal-overlay .training-context-sheet .cmodal__title,
+.cmodal-overlay .plan-paste-sheet .cmodal__title {
+  margin: 0 0 6px; font-size: 1.15rem; font-weight: 800; color: var(--text-primary);
+}
+.cmodal-overlay .training-context-sheet .cmodal__msg,
+.cmodal-overlay .plan-paste-sheet .cmodal__msg {
+  margin: 0 0 10px; color: var(--text-muted); font-size: 0.78rem; line-height: 1.45; white-space: pre-line;
+}
+.cmodal-overlay .training-context-sheet .cmodal__row,
+.cmodal-overlay .plan-paste-sheet .cmodal__row { display: flex; gap: 10px; margin-top: 14px; }
+.cmodal-overlay .training-context-sheet .cmodal__btn,
+.cmodal-overlay .plan-paste-sheet .cmodal__btn {
+  flex: 1; min-height: 44px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--border-medium); background: var(--overlay-sm);
+  color: var(--text-primary); font: inherit; font-weight: 750; font-size: 0.82rem; cursor: pointer;
+}
+.cmodal-overlay .training-context-sheet .cmodal__btn--ok,
+.cmodal-overlay .plan-paste-sheet .cmodal__btn--ok {
+  border-color: transparent; background: var(--action-fill); color: var(--action-ink);
+}
+.cmodal-overlay .training-context-sheet .cmodal__btn--cancel,
+.cmodal-overlay .plan-paste-sheet .cmodal__btn--cancel { color: var(--text-secondary); }
+.training-context-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+}
+.training-context-custom {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  margin-top: 8px;
+}
+.training-context-custom[hidden] { display: none; }
+.training-context-hint { grid-column: 1 / -1; margin: 0; color: var(--text-muted); font-size: 0.68rem; line-height: 1.4; }
+.training-context-field,
+.plan-paste-field {
+  display: grid; gap: 4px; min-width: 0;
+  color: var(--text-secondary); font-size: 0.68rem; font-weight: 750;
+  letter-spacing: 0.03em; text-transform: uppercase;
+}
+.training-context-select,
+.plan-paste-input {
+  width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box;
+  border-radius: 10px; border: 1px solid var(--border-default);
+  background: var(--bg-input); color: var(--text-primary);
+  font: inherit; font-size: 0.8rem; letter-spacing: normal; text-transform: none;
+  padding: 8px 10px;
+}
+.plan-paste-input { min-height: 160px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; line-height: 1.45; }
+.training-context-fieldset {
+  margin: 10px 0 0; padding: 8px 10px 10px; border-radius: 12px;
+  border: 1px solid var(--divider); min-width: 0;
+}
+.training-context-fieldset legend { padding: 0 4px; color: var(--text-muted); font-size: 0.68rem; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; }
+.training-context-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; }
+.training-context-check {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0;
+  color: var(--text-primary); font-size: 0.74rem; line-height: 1.25; cursor: pointer;
+}
+.training-context-check input[type="checkbox"] { width: 20px; height: 20px; flex: 0 0 20px; accent-color: var(--action-fill); }
+.training-context-check span { min-width: 0; overflow-wrap: anywhere; }
+.training-context-status { margin: 8px 0 0; color: var(--text-secondary); font-size: 0.74rem; line-height: 1.4; overflow-wrap: anywhere; }
+.training-context-status.is-error, .training-context-error, .plan-paste-error { color: var(--danger, #c0392b); }
+.training-context-error, .plan-paste-error { margin: 6px 0 0; font-size: 0.72rem; font-weight: 700; }
+.plan-paste-hint { margin: 6px 0 0; color: var(--text-muted); font-size: 0.7rem; line-height: 1.4; }
+.training-context-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.training-context-actions .cmodal__btn { min-height: 44px; white-space: normal; line-height: 1.2; }
+.training-context-details { margin-top: 10px; border-top: 1px solid var(--divider); padding-top: 8px; }
+.training-context-details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text-primary); font-size: 0.76rem; font-weight: 750; }
+.training-context-sheet code, .plan-paste-sheet code { font-size: 0.9em; overflow-wrap: anywhere; }
+@media (max-width: 360px) {
+  .training-context-grid, .training-context-custom, .training-context-checks, .training-context-actions { grid-template-columns: minmax(0, 1fr); }
+}

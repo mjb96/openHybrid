@@ -18,8 +18,11 @@ import {
 import { defaultSetModeForExercise } from './set-shape.js';
 import { loadModelForExercise } from './load-mode.js';
 import {
-  defaultLoadModeForModel, supportedLoadModesForModel,
+  catalogueLoadModel, defaultLoadModeForModel, supportedLoadModesForModel,
 } from '../exercises/load-model.js';
+import {
+  coherentConventionDraft, conventionCardSummary, conventionExplanation, conventionModelView,
+} from './convention-summary.js';
 import { defaultBasisForExercise, normalizeBasis, supportsLoadBasis } from './load-basis.js';
 import { SET_MODE } from '../set-utils.js';
 import {
@@ -34,7 +37,7 @@ import {
 } from './adaptive-progression.js';
 import { exerciseProgressionPreference } from './exercise-progression.js';
 import {
-  MAX_EXERCISE_SETUPS, MAX_STORED_EXERCISE_SETUPS, newExerciseSetupId,
+  MAX_EXERCISE_SETUPS, MAX_STORED_EXERCISE_SETUPS, newExerciseSetupId, normalizeSetupLoadModel,
   readExerciseSetupState, replaceExerciseSetups, setupLadderUnitKey,
 } from './exercise-setups.js';
 import { displayWeightString, normalizeWeightUnit, toCanonicalWeight } from '../metrics/weight-unit.js';
@@ -138,7 +141,46 @@ export function openExerciseOptions(name, options = {}) {
   let effortMinDraft = preference.effortTarget ? String(preference.effortTarget.rirMin) : '';
   let effortMaxDraft = preference.effortTarget ? String(preference.effortTarget.rirMax) : '';
   let effortError = '';
+  let conventionDraft = /** @type {any} */ (coherentConventionDraft(loadModel));
+  let conventionDirty = false;
+  let conventionReset = false;
+  const conventionGroups = [
+    { field: 'loadClass', label: 'Resistance', options: [
+      ['external-load', 'External load'], ['bodyweight-only', 'Bodyweight'],
+      ['weighted-bodyweight', 'Bodyweight + added load'], ['assisted-bodyweight', 'Assisted bodyweight'],
+    ] },
+    { field: 'implementsMovedPerRep', label: 'Implements per rep', options: [['1', 'One implement'], ['2', 'Pair (2)']] },
+    { field: 'weightEntry', label: 'Entered weight means', options: [['per-implement', 'Per hand / implement'], ['combined', 'Combined total']] },
+    { field: 'optionalAddedResistance', label: 'Added load', options: [['true', 'Allow added resistance'], ['false', 'Bodyweight only']] },
+    { field: 'laterality', label: 'Sides', options: [['bilateral', 'Both sides together'], ['unilateral', 'One side at a time'], ['alternating', 'Alternating sides']] },
+    { field: 'repEntry', label: 'Reps entered as', options: [['per-side', 'Per leg / arm / side'], ['total', 'Total reps']] },
+    { field: 'sideUnit', label: 'Side unit', options: [['leg', 'Per leg'], ['arm', 'Per arm'], ['side', 'Per side']] },
+    { field: 'sideStructure', label: 'Each set', options: [['paired', 'Paired sides'], ['single-side', 'One side only']] },
+    { field: 'sideLogging', label: 'Record sides', options: [['paired', 'Together'], ['independent', 'Separate L/R']] },
+  ];
+  const conventionSectionHTML = () => `
+      <section class="exercise-config__section exercise-config__convention" id="exerciseConfigConventionSection" aria-label="Loading convention">
+        <div class="exercise-config__section-head">
+          <h3>Loading convention</h3>
+          <span class="exercise-config__effective" id="exerciseConfigConventionSummary"></span>
+        </div>
+        <p class="exercise-config__hint" id="exerciseConfigConventionHint"></p>
+        <p class="exercise-config__error" id="exerciseConfigConventionRequired" role="status" hidden>Review and confirm this catalogue entry's loading convention so new sets calculate consistently.</p>
+        <div class="exercise-config__convention-groups">
+          ${conventionGroups.map((group) => `<div class="exercise-config__convention-group" data-conv-group="${esc(group.field)}">
+            <span class="exercise-config__convention-label">${esc(group.label)}</span>
+            <div class="exercise-config__choices" role="group" aria-label="${esc(group.label)}">
+              ${group.options.map(([value, label]) => `<button type="button" class="exercise-config__choice" data-conv-field="${esc(group.field)}" data-conv-value="${esc(value)}" aria-pressed="false">${esc(label)}</button>`).join('')}
+            </div>
+          </div>`).join('')}
+        </div>
+        <div class="exercise-config__convention-actions">
+          <button type="button" class="exercise-config__choice exercise-config__choice--add" id="exerciseConfigConfirmConvention" data-confirm-convention hidden>Confirm these values for calculation</button>
+          <button type="button" class="exercise-config__reset" data-reset-convention>Reset convention to catalogue default</button>
+        </div>
+      </section>`;
   const setupState = readExerciseSetupState(state, name);
+  /** @type {any[]} */
   let setupDrafts = setupState.setups.map((setup) => ({
     id: setup.id,
     name: setup.name,
@@ -149,6 +191,7 @@ export function openExerciseOptions(name, options = {}) {
       lb: [...(setup.ladder?.lb || [])],
     },
     ladderDisplay: (setup.ladder?.[unitKey] || []).join(', '),
+    loadModel: setup.loadModel ? { ...setup.loadModel } : {},
     archived: setup.archived === true,
   }));
   let activeSetupDraft = setupState.activeId || null;
@@ -178,8 +221,9 @@ export function openExerciseOptions(name, options = {}) {
         </div>
         <p class="exercise-config__hint">New rows start with this load. Assistance is recorded but never counted as volume.</p>
       </section>
+      ${conventionSectionHTML()}
       ${basisCapable ? `<section class="exercise-config__section">
-        <h3>Weight meaning</h3>
+        <h3>Legacy weight meaning</h3>
         <div class="exercise-config__choices" role="group" aria-label="Weight meaning">
           <button type="button" class="exercise-config__choice ${initialBasis === 'each' ? 'is-active' : ''}" data-basis="each">Each</button>
           <button type="button" class="exercise-config__choice ${initialBasis === 'total' ? 'is-active' : ''}" data-basis="total">Both</button>
@@ -274,6 +318,49 @@ export function openExerciseOptions(name, options = {}) {
     if (input) input.disabled = restChoice !== 'custom';
   };
 
+  const syncConventionUI = () => {
+    const view = conventionModelView(conventionDraft);
+    const external = view.loadClass === 'external-load';
+    const unilateral = view.laterality !== 'bilateral';
+    const visibleGroups = {
+      loadClass: true,
+      implementsMovedPerRep: external,
+      weightEntry: external && view.implementsMovedPerRep > 1,
+      optionalAddedResistance: !external && view.loadClass !== 'assisted-bodyweight',
+      laterality: true,
+      repEntry: unilateral,
+      sideUnit: unilateral,
+      sideStructure: unilateral,
+      sideLogging: unilateral && view.sideStructure === 'paired',
+    };
+    overlay.querySelectorAll('[data-conv-group]').forEach((group) => {
+      const field = group.getAttribute('data-conv-group') || '';
+      /** @type {HTMLElement} */ (group).hidden = !visibleGroups[field];
+    });
+    overlay.querySelectorAll('[data-conv-field]').forEach((button) => {
+      const field = button.getAttribute('data-conv-field') || '';
+      const value = button.getAttribute('data-conv-value') || '';
+      const active = String(conventionDraft[field] ?? '') === value;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    const summary = overlay.querySelector('#exerciseConfigConventionSummary');
+    if (summary) summary.textContent = conventionCardSummary(name, conventionDraft, unit) || 'Default';
+    const hint = overlay.querySelector('#exerciseConfigConventionHint');
+    if (hint) {
+      hint.textContent = conventionExplanation(name, {
+        ...conventionDraft,
+        requiresConfirmation: loadModel.requiresConfirmation && !conventionDirty && !prefs.loadModel,
+      }, unit);
+    }
+    const required = overlay.querySelector('#exerciseConfigConventionRequired');
+    if (required) /** @type {HTMLElement} */ (required).hidden = !(loadModel.requiresConfirmation && !conventionDirty && !prefs.loadModel);
+    const confirm = overlay.querySelector('#exerciseConfigConfirmConvention');
+    if (confirm) /** @type {HTMLElement} */ (confirm).hidden = !(loadModel.requiresConfirmation && !conventionDirty && !prefs.loadModel);
+    const reset = overlay.querySelector('[data-reset-convention]');
+    if (reset) /** @type {HTMLElement} */ (reset).hidden = !conventionDirty && !prefs.loadModel;
+  };
+
   const selectedSetupDraft = () => setupDrafts
     .find((setup) => !setup.archived && setup.id === activeSetupDraft) || null;
 
@@ -292,6 +379,15 @@ export function openExerciseOptions(name, options = {}) {
     if (incrementInput) selected.incrementDisplay = incrementInput.value;
     const ladderInput = /** @type {HTMLInputElement|null} */ (overlay.querySelector('#exerciseConfigSetupLadder'));
     if (ladderInput) selected.ladderDisplay = ladderInput.value;
+    const nextLoadModel = { ...(selected.loadModel || {}) };
+    overlay.querySelectorAll('[data-setup-conv]').forEach((node) => {
+      const field = /** @type {HTMLSelectElement} */ (node).getAttribute('data-setup-conv') || '';
+      const value = /** @type {HTMLSelectElement} */ (node).value;
+      if (!field) return;
+      if (value === '') delete nextLoadModel[field];
+      else nextLoadModel[field] = field === 'implementsMovedPerRep' ? Number(value) : value;
+    });
+    selected.loadModel = nextLoadModel;
   };
 
   const renderSetupArea = () => {
@@ -326,6 +422,25 @@ export function openExerciseOptions(name, options = {}) {
             <label class="exercise-config__field"><span>Setup name</span><input id="exerciseConfigSetupName" class="exercise-config__input" type="text" maxlength="32" value="${esc(selected.name)}" autocomplete="off" spellcheck="false"></label>
             ${supportsSetupTuning ? `<label class="exercise-config__field"><span>Progression step (${unitLabel}) <small>Optional</small></span><input id="exerciseConfigSetupIncrement" class="exercise-config__input" type="number" min="0.25" max="20" step="0.25" inputmode="decimal" value="${esc(selected.incrementDisplay)}" placeholder="Use app default (${esc(appDefaultStep)} ${unitLabel})"></label>` : ''}
             ${supportsSetupLadder ? `<label class="exercise-config__field"><span>Weight ladder (${unitLabel}) <small>Optional</small></span><input id="exerciseConfigSetupLadder" class="exercise-config__input" type="text" value="${esc(selected.ladderDisplay)}" placeholder="Use equipment profile" autocomplete="off" spellcheck="false"><small class="exercise-config__hint">Weights this setup actually has, separated by commas (for example 20, 22.5, 25).</small></label>` : ''}
+            <div class="exercise-config__setup-convention" id="exerciseConfigSetupConvention">
+              <p class="exercise-config__hint"><strong>Setup convention override</strong> — applies to new sets while this setup is active; completed history keeps its recorded convention.</p>
+              <label class="exercise-config__field"><span>Resistance</span><select class="exercise-config__input" data-setup-conv="loadClass" aria-label="Setup resistance class">
+                <option value="">Use exercise default</option>
+                ${[['external-load','External load'],['bodyweight-only','Bodyweight'],['weighted-bodyweight','Bodyweight + added load'],['assisted-bodyweight','Assisted bodyweight']].map(([v,l]) => `<option value="${v}"${selected.loadModel?.loadClass === v ? ' selected' : ''}>${l}</option>`).join('')}
+              </select></label>
+              <label class="exercise-config__field"><span>Entered weight means</span><select class="exercise-config__input" data-setup-conv="weightEntry" aria-label="Setup weight entry convention">
+                <option value="">Use exercise default</option>
+                ${[['per-implement','Per hand / implement'],['combined','Combined total']].map(([v,l]) => `<option value="${v}"${selected.loadModel?.weightEntry === v ? ' selected' : ''}>${l}</option>`).join('')}
+              </select></label>
+              <label class="exercise-config__field"><span>Implements per rep</span><select class="exercise-config__input" data-setup-conv="implementsMovedPerRep" aria-label="Setup implements per rep">
+                <option value="">Use exercise default</option>
+                ${[['1','One implement'],['2','Pair (2)']].map(([v,l]) => `<option value="${v}"${String(selected.loadModel?.implementsMovedPerRep ?? '') === v ? ' selected' : ''}>${l}</option>`).join('')}
+              </select></label>
+              <label class="exercise-config__field"><span>Record sides</span><select class="exercise-config__input" data-setup-conv="sideLogging" aria-label="Setup side logging">
+                <option value="">Use exercise default</option>
+                ${[['paired','Together'],['independent','Separate L/R']].map(([v,l]) => `<option value="${v}"${selected.loadModel?.sideLogging === v ? ' selected' : ''}>${l}</option>`).join('')}
+              </select></label>
+            </div>
             <button type="button" class="exercise-config__reset exercise-config__reset--danger" data-setup-remove>Remove setup</button>
           </div>` : `<p class="exercise-config__hint">${selectable.length ? 'Choose a setup to edit it, or add another.' : 'No personal setups yet. The global equipment profile and progression step apply.'}</p>`}
           ${removed.length ? `<details class="exercise-config__details exercise-config__details--nested" id="exerciseConfigArchivedSetups">
@@ -433,6 +548,7 @@ export function openExerciseOptions(name, options = {}) {
   };
 
   syncChoices();
+  syncConventionUI();
   renderSetupArea();
   refreshProgressionUI();
 
@@ -531,11 +647,13 @@ export function openExerciseOptions(name, options = {}) {
           ladder[unitKey] = normalizeWeightList(raw);
         }
       }
+      const cleanLoadModel = normalizeSetupLoadModel(draft.loadModel);
       prepared.push({
         id: draft.id,
         name: name || draft.name || 'Setup',
         incrementKg,
         ladder,
+        ...(cleanLoadModel ? { loadModel: cleanLoadModel } : {}),
         archived: draft.archived === true,
       });
     }
@@ -584,6 +702,7 @@ export function openExerciseOptions(name, options = {}) {
     setExercisePref(state, name, {
       mode: modeChoice === defaultMode ? null : modeChoice,
       loadMode: loadChoice === defaultLoad ? null : loadChoice,
+      ...(conventionDirty ? { loadModel: conventionReset ? null : coherentConventionDraft(conventionDraft) } : {}),
       basis: basisCapable && basisChoice !== defaultBasis ? basisChoice : null,
       warmup: warmupChoice === WARMUP_MODE.INHERIT ? null : warmupChoice,
       note: String(/** @type {HTMLTextAreaElement|null} */ (overlay.querySelector('#exerciseConfigNote'))?.value || '').trim(),
@@ -604,6 +723,40 @@ export function openExerciseOptions(name, options = {}) {
   overlay.addEventListener('click', (event) => {
     const target = /** @type {HTMLElement} */ (event.target);
     if (target === overlay) { close(); return; }
+    if (target.closest('[data-reset-convention]')) {
+      conventionDraft = coherentConventionDraft(catalogueLoadModel(name));
+      conventionDirty = true;
+      conventionReset = true;
+      syncConventionUI();
+      return;
+    }
+    if (target.closest('[data-confirm-convention]')) {
+      conventionDirty = true;
+      conventionReset = false;
+      syncConventionUI();
+      return;
+    }
+    const convButton = target.closest('[data-conv-field]');
+    if (convButton) {
+      const field = convButton.getAttribute('data-conv-field') || '';
+      const rawValue = convButton.getAttribute('data-conv-value') || '';
+      /** @type {string|number|boolean} */
+      let value = rawValue;
+      if (field === 'implementsMovedPerRep') value = Number(rawValue);
+      else if (field === 'optionalAddedResistance') value = rawValue === 'true';
+      const patch = /** @type {any} */ ({ [field]: value });
+      if (field === 'implementsMovedPerRep' && Number(value) === 2 && conventionDraft.weightEntry !== 'per-implement') {
+        patch.weightEntry = 'per-implement';
+      }
+      conventionDraft = coherentConventionDraft(conventionDraft, patch);
+      conventionDirty = true;
+      conventionReset = false;
+      syncConventionUI();
+      const refocus = /** @type {HTMLElement|null} */ ([...overlay.querySelectorAll('[data-conv-field]')]
+        .find((node) => node.getAttribute('data-conv-field') === field && node.getAttribute('data-conv-value') === rawValue) || null);
+      refocus?.focus();
+      return;
+    }
     const restButton = target.closest('[data-rest]');
     if (restButton) { restChoice = restButton.getAttribute('data-rest') || 'default'; syncChoices(); return; }
     const warmButton = target.closest('[data-warmup]');
@@ -667,6 +820,7 @@ export function openExerciseOptions(name, options = {}) {
           incrementDisplay: '',
           ladder: { kg: [], lb: [] },
           ladderDisplay: '',
+          loadModel: {},
           archived: false,
         };
         setupDrafts.push(setup);

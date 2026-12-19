@@ -14,7 +14,7 @@
 import { resolveExercise } from './catalog.js';
 
 import { getExercisePrefs } from '../workout/exercise-prefs.js';
-import { calculateSet, hasSetCalculation } from '../workout/set-calculator.js';
+import { calculateSet, hasSetCalculation, hasPerformedIndependentSide } from '../workout/set-calculator.js';
 import { SET_CALC_VERSION, validLoadModelFields, WORK_LOAD_MODES } from '../workout/set-conventions.js';
 
 const BASE = Object.freeze({
@@ -332,7 +332,13 @@ export function mergeLoadModel(model, overrides) {
 }
 
 export function exerciseLoadModelForState(name, state) {
-  return mergeLoadModel(catalogueLoadModel(name), getExercisePrefs(state, name).loadModel);
+  const prefs = getExercisePrefs(state, name);
+  const base = mergeLoadModel(catalogueLoadModel(name), prefs.loadModel);
+  const activeId = typeof prefs.activeSetupId === 'string' ? prefs.activeSetupId : '';
+  const activeSetup = activeId && Array.isArray(prefs.setups)
+    ? prefs.setups.find((setup) => setup && setup.archived !== true && setup.id === activeId)
+    : null;
+  return activeSetup?.loadModel ? mergeLoadModel(base, activeSetup.loadModel) : base;
 }
 
 /**
@@ -422,7 +428,7 @@ export function stampSetCalculation(set, exerciseName, state) {
  * to reinterpret completed bodyweight or added-resistance records.
  */
 export function stampCompletedSet(set, exerciseName, state) {
-  if (!set || set.c !== true || hasSetCalculation(set)) return set;
+  if (!set || (set.c !== true && !hasPerformedIndependentSide(set)) || hasSetCalculation(set)) return set;
   return { ...set, calcVersion: SET_CALC_VERSION, calc: calculationSnapshotFor(set, exerciseName, state) };
 }
 

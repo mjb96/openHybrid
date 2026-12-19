@@ -24,12 +24,15 @@ import {
 import { supportedLoadModesForModel } from '../exercises/load-model.js';
 import { resolveExercise } from '../exercises/catalog.js';
 import {
-  editSetNote, editSetRest, removeCustomSetRow, setLoadBasis,
-  setSetAssistance, setSetBand, setSetLoadMode, setSetMode, setSetRest, setSetType, toggleSetFailure,
+  editSetNote, editSetRest, editSetTempo, insertSetRow, duplicateSetRow, removeCustomSetRow, setLoadBasis,
+  setSetAssistance, setSetBand, setSetLoadMode, setSetMode, setSetRest, setSetSideLogging, setSetType, toggleSetFailure,
 } from './set-mutations.js';
+import { canUseIndependentSides, hasSideEvidence, isIndependentSet } from './independent-sides.js';
+import { getProgramById, showToast } from '../state.js';
 import { effectiveSetMode } from './set-shape.js';
 import { effortForSet, formatEffort, normalizeEffortMode } from './effort.js';
 import { getExerciseRestOverride } from './exercise-config.js';
+import { DEFAULT_REST_TIERS, resolveRestDuration } from './rest-duration.js';
 import { activeWorkoutDay, activeWorkoutWeekKey } from './one-off-session.js';
 import { closeManagedModal, openManagedModal } from '../ui/modal-stack.js';
 import { getSelectedDay, getState, rerenderWorkout } from './context.js';
@@ -115,10 +118,38 @@ function render(liftName, setIndex) {
   markActive(document.getElementById('setSheetType'), 'data-type', type);
   markActive(document.getElementById('setSheetMode'), 'data-mode', mode);
   markActive(document.getElementById('setSheetBasis'), 'data-basis', basis || '');
+  const rememberedRest = getExerciseRestOverride(state, liftName);
   markActive(document.getElementById('setSheetRest'), 'data-rest', (() => {
-    const rest = set.restSec != null ? Number(set.restSec) : getExerciseRestOverride(state, liftName);
+    const rest = rememberedRest;
     return rest == null ? '-1' : String(rest);
   })());
+  const restScope = document.getElementById('setSheetRestScope');
+  if (restScope) {
+    const day = activeWorkoutDay(state, getSelectedDay());
+    const planRest = getProgramById(state.activeProgramId)?.prescriptions?.[day]?.[liftName]?.restSec;
+    const effectiveRest = resolveRestDuration({
+      liftName,
+      setType: type,
+      planRestSec: planRest,
+      setRestSec: set.restSec,
+      restTiers: state.settings?.restTiers || DEFAULT_REST_TIERS,
+      restOverrides: state.settings?.restOverrides || {},
+    });
+    const source = set.restSec != null
+      ? 'this set’s own value'
+      : type === 'W'
+        ? 'warm-up tier'
+        : type === 'F'
+          ? 'AMRAP fixed rest'
+          : Number(planRest) > 0
+            ? 'plan prescription'
+            : rememberedRest != null
+              ? 'remembered exercise override'
+              : 'movement tier and RPE';
+    const mins = Math.floor(effectiveRest / 60);
+    const secs = String(effectiveRest % 60).padStart(2, '0');
+    restScope.textContent = `Remembered for this exercise. Effective: ${effectiveRest <= 0 ? 'off' : `${mins}:${secs}`} (${source}). A plan rest or a per-set value takes priority.`;
+  }
   const effort = effortForSet(set);
   const effortMode = normalizeEffortMode(state?.settings?.effortTrackingMode);
   // Secondary Effort row: the primary edit surface is the table cell, but Set
@@ -191,6 +222,20 @@ function render(liftName, setIndex) {
   }
   const basisWrap = document.getElementById('setSheetBasisWrap');
   if (basisWrap) basisWrap.toggleAttribute('hidden', !basisCapable);
+  const sidesWrap = document.getElementById('setSheetSidesWrap');
+  const sidesCapable = canUseIndependentSides(model);
+  if (sidesWrap) sidesWrap.toggleAttribute('hidden', !sidesCapable);
+  if (sidesCapable) {
+    const indep = isIndependentSet(set, model);
+    markActive(document.getElementById('setSheetSides'), 'data-sides', indep ? 'independent' : 'paired');
+    const pairedBtn = /** @type {HTMLButtonElement|null} */ (root.querySelector('#setSheetSides [data-sides="paired"]'));
+    if (pairedBtn) {
+      pairedBtn.disabled = indep && hasSideEvidence(set);
+      pairedBtn.title = pairedBtn.disabled ? 'This set already has separate side entries.' : '';
+    }
+  }
+  const tempoState = document.getElementById('setSheetTempoState');
+  if (tempoState) tempoState.textContent = set.tempo ? String(set.tempo) : '';
   // Plate math belongs to a weighted barbell set; hiding it elsewhere keeps
   // bodyweight, assisted and band-only options free of irrelevant controls.
   const platesButton = root.querySelector('[data-action="set-sheet-plates"]');
@@ -307,6 +352,28 @@ export async function handleSetSheetAction(target, action, liftName, sIdx) {
     setLoadBasis(name, index, /** @type {any} */ (target.getAttribute('data-basis') || 'total'));
     refreshSetSheet();
     rerenderWorkout();
+    return;
+  }
+  if (action === 'set-sheet-sides') {
+    const mode = target.getAttribute('data-sides') || 'paired';
+    const changed = await setSetSideLogging(name, index, mode);
+    if (!changed && mode === 'paired' && hasSideEvidence(storedSet(name, index))) {
+      showToast('Clear the separate side entries before combining sides again.', true);
+    }
+    refreshSetSheet();
+    return;
+  }
+  if (action === 'set-sheet-duplicate' || action === 'set-sheet-insert-above' || action === 'set-sheet-insert-below') {
+    const where = action === 'set-sheet-insert-above' ? 'above' : 'below';
+    const done = action === 'set-sheet-duplicate'
+      ? await duplicateSetRow(name, index, 'below')
+      : await insertSetRow(name, index, where);
+    if (done) closeSetSheet({ flushAssist: false });
+    return;
+  }
+  if (action === 'set-sheet-tempo') {
+    await editSetTempo(name, index);
+    refreshSetSheet();
     return;
   }
   if (action === 'set-sheet-rest') {

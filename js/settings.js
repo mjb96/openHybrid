@@ -35,6 +35,7 @@ import {
   askImportMode, closeImportSheet, setImportBusy, showImportOutcome,
 } from './settings/import-sheet.js';
 import { buildTrainingContext, trainingContextFilename } from './portability/training-context.js';
+import { openTrainingContextSheet } from './portability/training-context-sheet.js';
 import {
   setRestTiers, setRestTimerEnabled, setRestOverrides, initRestPersistence, setRestAlertConfig,
   clearRestTimerPersistence,
@@ -42,7 +43,7 @@ import {
 import { todayKey, startOfProgramWeek } from './dates.js';
 import { formatCount } from './util.js';
 import { releaseWorkoutWakeLock } from './workout/keep-awake.js';
-import { parseWorkoutCsv, applyWorkoutCsvImport, CSV_IMPORT_LIMITS, decodeCsvBytes } from './portability/import-workout-csv.js';
+import { parseWorkoutCsv, previewWorkoutCsvImport, applyWorkoutCsvImport, CSV_IMPORT_LIMITS, decodeCsvBytes } from './portability/import-workout-csv.js';
 import { moduleEnabled, setModuleEnabled, applyModuleVisibility, hybridTrainingEnabled, setHybridTraining } from './modules.js';
 import * as equipmentProfiles from './equipment-profiles.js';
 import { displayWeightString, normalizeWeightUnit, toCanonicalWeight } from './metrics/weight-unit.js';
@@ -1826,6 +1827,20 @@ export async function exportTrainingContext() {
   showToast(copy.message, copy.error);
 }
 
+/**
+ * Open the training context options sheet (date range, detail, inclusion
+ * groups, Markdown/AI brief, plan schema). Keeps the one-click JSON download
+ * above intact for existing workflows.
+ */
+export function openTrainingContextOptions() {
+  const appState = _getState();
+  openTrainingContextSheet({
+    state: appState,
+    program: getProgramById(appState.activeProgramId),
+    todayISO: todayKey(),
+  });
+}
+
 export async function selectAutomaticBackupFolder() {
   const selected = await chooseAutomaticBackupFolder();
   if (selected?.status === 'cancelled') {
@@ -2385,17 +2400,21 @@ export async function handleExternalCsvFile(file) {
       confirmLabel: 'Import weigh-ins',
     });
     if (!ok) return;
-    const result = applyBodyweightCsvImport(_getState(), body);
+    const state = _getState();
+    const previousBody = JSON.parse(JSON.stringify(state.bodyWeightLog || []));
+    const result = applyBodyweightCsvImport(state, body);
     if (!result.added) {
       showToast('Those weigh-ins are already in your log.');
       return;
     }
     const weighSaved = await saveStateToLocalStorage(false);
+    if (!weighSaved) {
+      state.bodyWeightLog = previousBody;
+      showToast('That bodyweight CSV could not be saved on this device. Nothing was imported.', true);
+      return;
+    }
     showToast(
-      weighSaved
-        ? `Imported ${result.added} weigh-in${result.added === 1 ? '' : 's'}${result.skipped ? ` · ${result.skipped} existing skipped` : ''}`
-        : `Imported ${result.added} weigh-in${result.added === 1 ? '' : 's'}, but this device could not save them. Free some space before closing the app.`,
-      !weighSaved,
+      `Imported ${result.added} weigh-in${result.added === 1 ? '' : 's'}${result.skipped ? ` · ${result.skipped} existing skipped` : ''}`,
     );
     _finishImport();
     return;
@@ -2422,17 +2441,21 @@ export async function handleExternalCsvFile(file) {
       confirmLabel: 'Import measurements',
     });
     if (!ok) return;
-    const result = applyMeasurementsCsvImport(_getState(), measured);
+    const state = _getState();
+    const previousMeasurements = JSON.parse(JSON.stringify(state.bodyMeasurements || []));
+    const result = applyMeasurementsCsvImport(state, measured);
     if (!result.added) {
       showToast('Those dates already have measurements — existing entries are never overwritten.');
       return;
     }
     const measureSaved = await saveStateToLocalStorage(false);
+    if (!measureSaved) {
+      state.bodyMeasurements = previousMeasurements;
+      showToast('That measurements CSV could not be saved on this device. Nothing was imported.', true);
+      return;
+    }
     showToast(
-      measureSaved
-        ? `Imported ${result.added} measurement date${result.added === 1 ? '' : 's'}${result.skipped ? ` · ${result.skipped} existing skipped` : ''}`
-        : `Imported ${result.added} measurement date${result.added === 1 ? '' : 's'}, but this device could not save them. Free some space before closing the app.`,
-      !measureSaved,
+      `Imported ${result.added} measurement date${result.added === 1 ? '' : 's'}${result.skipped ? ` · ${result.skipped} existing skipped` : ''}`,
     );
     _finishImport();
     return;
@@ -2449,13 +2472,23 @@ export async function handleExternalCsvFile(file) {
     showToast('No importable workouts found in that CSV.', true);
     return;
   }
+  const preview = previewWorkoutCsvImport(_getState(), parsed);
+  const newSetsLabel = preview.newSessions === parsed.sessions.length
+    ? `${parsed.totalSets} strength set${parsed.totalSets === 1 ? '' : 's'}`
+    : `${parsed.totalSets} strength set${parsed.totalSets === 1 ? '' : 's'} in ${parsed.sessions.length} session${parsed.sessions.length === 1 ? '' : 's'}`;
 
   const ok = await confirmModal({
     title: 'Import workout history?',
     message: [
-      `${parsed.sessions.length} workout${parsed.sessions.length === 1 ? '' : 's'} · ${parsed.totalSets} strength set${parsed.totalSets === 1 ? '' : 's'}`,
+      `${preview.newSessions} workout${preview.newSessions === 1 ? '' : 's'} · ${newSetsLabel}`,
+      preview.duplicates ? `${preview.duplicates} session${preview.duplicates === 1 ? '' : 's'} already exist and will be skipped (skip duplicates; nothing existing is overwritten).` : '',
       parsed.cardioRows ? `${parsed.cardioRows} cardio row${parsed.cardioRows === 1 ? '' : 's'} will be imported as run data.` : '',
+      preview.includesConventions ? 'Convention/calculation columns detected and preserved on the imported sets.' : 'No convention columns found — rows keep their legacy stored meaning.',
+      preview.includesSides ? 'Side columns or side rows detected; completed sides are kept and partial sides stay partial.' : '',
+      preview.includesAssistBand ? 'Assist/band columns detected and preserved.' : '',
+      'Weights are stored in kilograms; any lb cells are converted on import.',
       parsed.skippedInvalid ? `${parsed.skippedInvalid} row${parsed.skippedInvalid === 1 ? '' : 's'} had no usable date, exercise or set value and will be skipped.` : '',
+      parsed.skippedUnsupported ? `${parsed.skippedUnsupported} unsupported row${parsed.skippedUnsupported === 1 ? '' : 's'} will be skipped.` : '',
       '',
       'They are added as archived history. Your current program and active workout are left alone. Re-importing the same file will not duplicate sessions.',
     ].filter(Boolean).join('\n'),
@@ -2463,7 +2496,9 @@ export async function handleExternalCsvFile(file) {
   });
   if (!ok) return;
 
-  const result = applyWorkoutCsvImport(_getState(), parsed, {
+  const state = _getState();
+  const previousCustomExercises = Array.isArray(state.customExercises) ? state.customExercises.slice() : state.customExercises;
+  const result = applyWorkoutCsvImport(state, parsed, {
     resolveName: (name) => resolveExercise(name)?.name || null,
   });
   if (!result.added.length) {
@@ -2471,17 +2506,20 @@ export async function handleExternalCsvFile(file) {
     return;
   }
   const historySaved = await saveStateToLocalStorage(false);
+  if (!historySaved) {
+    // A failed local write must not leave imported sessions only in memory.
+    for (const key of result.added) delete state.weeks[key];
+    state.customExercises = previousCustomExercises;
+    showToast('That CSV could not be saved on this device. Nothing was imported.', true);
+    return;
+  }
   const parts = [
     `${result.added.length} workout${result.added.length === 1 ? '' : 's'}`,
     `${result.sets} set${result.sets === 1 ? '' : 's'}`,
     result.runs ? `${result.runs} run${result.runs === 1 ? '' : 's'}` : '',
+    result.skipped.length ? `${result.skipped.length} duplicate${result.skipped.length === 1 ? '' : 's'} skipped` : '',
   ].filter(Boolean);
-  showToast(
-    historySaved
-      ? `Imported ${parts.join(' · ')}`
-      : `Imported ${parts.join(' · ')}, but this device could not save them. Free some space before closing the app.`,
-    !historySaved,
-  );
+  showToast(`Imported ${parts.join(' · ')}`);
   _finishImport({ history: true });
 }
 

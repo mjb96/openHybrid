@@ -26,6 +26,7 @@ import { muscleHeatmapHTML } from './home/body-heatmap.js';
 import { icon } from './ui/icons.js';
 import { sharePRCard, topPR } from './brain/pr-share.js';
 import { shareWorkoutCard } from './share/workout-share.js';
+import { calculateSet, hasSetCalculation } from './workout/set-calculator.js';
 import { shareSetSnapshot } from './share/studio-model.js';
 import { formatRunDistance, formatRunPace } from './workout/run-units.js';
 import { showToast } from './state.js';
@@ -156,20 +157,29 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
     const sets = dayLifts[name];
     if (!Array.isArray(sets)) continue;
     const done = sets.filter(isValidWorkingSet);
-    if (!done.length) continue;
+    const partialDone = sets.filter((s) => !isValidWorkingSet(s) && hasSetCalculation(s)
+      && calculateSet(s).partial && !isWarmupSet(s));
+    if (!done.length && !partialDone.length) continue;
     let liftVol = 0, bestE1 = 0, topSet = null, liftReps = 0, topShape = null;
-    const shape = done.every((s) => !isRepSet(s)) ? setModeOf(done[0]) : SET_MODE.REPS;
+    const shapeSource = done.length ? done : partialDone;
+    const shape = shapeSource.every((s) => !isRepSet(s)) ? setModeOf(shapeSource[0]) : SET_MODE.REPS;
+    for (const partial of partialDone) {
+      const calc = calculateSet(partial);
+      liftVol += setVolume(partial);
+      liftReps += calc.totalReps;
+    }
     done.forEach((s) => {
+      const calc = hasSetCalculation(s) ? calculateSet(s) : null;
       liftVol += setVolume(s);
       if (shape !== SET_MODE.REPS) {
         const value = shape === SET_MODE.TIME ? Number(s.sec) || 0 : Number(s.dist) || 0;
         if (!topShape || value > topShape.value) {
-          topShape = { mode: shape, value, weight: parseFloat(s.w) || 0 };
+          topShape = { mode: shape, value, weight: parseFloat(s.w) || calc?.externalLoadKgPerRep || 0 };
         }
       }
-      liftReps += parseInt(s.r, 10) || 0;
-      const setWeight = parseFloat(s.w) || 0;
-      const setReps = parseInt(s.r, 10) || 0;
+      liftReps += calc ? calc.totalReps : (parseInt(s.r, 10) || 0);
+      const setWeight = calc?.externalLoadKgPerRep || parseFloat(s.w) || 0;
+      const setReps = calc ? calc.totalReps : (parseInt(s.r, 10) || 0);
       // A hold/carry has no reps. Leaving `topSet` at {w:0,r:0} made the summary
       // read "0 kg × 0" beside a perfectly good 60-second plank.
       if (setReps > 0 && (!topSet || setWeight > topSet.w || (setWeight === topSet.w && setReps > topSet.r))) {
@@ -189,11 +199,17 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
 
     // Full per-set list (working + warm-ups, in order) for the Breakdown grid.
     const setList = sets
-      .flatMap((s, index) => !isCompletedSet(s) ? [] : [{
+      .flatMap((s, index) => {
+        const calc = hasSetCalculation(s) ? calculateSet(s) : null;
+        const partial = calc?.partial === true && !isCompletedSet(s);
+        if (!isCompletedSet(s) && !partial) return [];
+        return [{
         shareSet: shareSetSnapshot(s), index: index + 1,
+        ...(s.sides && typeof s.sides === 'object' ? { sides: s.sides } : {}),
+        ...(hasSetCalculation(s) ? { calc: s.calc, calcVersion: s.calcVersion } : {}),
         w: parseFloat(s.w) || 0, r: parseInt(s.r, 10) || 0,
         mode: setModeOf(s), sec: Number(s.sec) || 0, dist: Number(s.dist) || 0,
-        warmup: isWarmupSet(s), working: isValidWorkingSet(s), type: s.type || '', failure: s.failure === true,
+        warmup: isWarmupSet(s), working: isValidWorkingSet(s), partial, type: s.type || '', failure: s.failure === true,
         bw: s.bw === true, loadMode: s.loadMode, assistKg: s.assistKg,
         note: String(s.note || '').trim(),
         rir: s.rir != null ? s.rir : (s.rpe != null ? 10 - s.rpe : null),
@@ -202,7 +218,8 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
         // roles from the completed session, never re-derived from the current
         // program. Absent on pre-role / non-J&T workouts → no chip (unchanged).
         role: s.role || null, roleReps: s.roleReps ?? null,
-      }]);
+        }];
+      });
 
     // Muscle credits are owned by buildSessionMuscles (the same reducer the
     // body map and analytics use), so the bar list and the map cannot disagree.
@@ -378,6 +395,7 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
         assistKg: set?.assistKg,
       };
       if (set?.calcVersion === 2 && set?.calc) prior.calc = set.calc;
+      if (set?.sides && typeof set.sides === 'object') prior.sides = set.sides;
       return prior;
     });
 
@@ -522,8 +540,20 @@ function displayLoad(kg, unit) {
   return Math.round((fromCanonicalWeight(kg, unit) ?? 0) * 100) / 100;
 }
 function recapSet(set, unit) {
+  const sides = set?.sides && typeof set.sides === 'object'
+    ? Object.fromEntries(['left', 'right'].map((key) => {
+      const side = set.sides[key];
+      if (!side || typeof side !== 'object') return [key, side];
+      return [key, {
+        ...side,
+        ...(side.w != null && side.w !== '' ? { w: displayLoad(side.w, unit) } : {}),
+        ...(side.assistKg != null && side.assistKg !== '' ? { assistKg: displayLoad(side.assistKg, unit) } : {}),
+      }];
+    }))
+    : undefined;
   return setSummary({
     ...set,
+    ...(sides ? { sides } : {}),
     w: displayLoad(set.w, unit),
     ...(set.assistKg != null && set.assistKg !== '' ? { assistKg: displayLoad(set.assistKg, unit) } : {}),
   }, unit);

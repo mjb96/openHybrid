@@ -13,13 +13,18 @@
 // =============================================================================
 import { setRowNumberLabel } from './set-entry.js';
 import { setRestOverrides } from '../timers.js';
-import { showToast } from '../state.js';
+import { getProgramById, showToast } from '../state.js';
 import { dateKey } from '../dates.js';
 import { numberPromptModal, textPromptModal } from '../ui/confirm-modal.js';
+import {
+  anySideCompleted, canUseIndependentSides, hasSideEvidence, seedSidesForIndependent,
+} from './independent-sides.js';
+import { loadModelForExercise } from './load-mode.js';
+import { stampCompletedSet } from '../exercises/load-model.js';
 import { showUndo } from '../ui/undo-bar.js';
 import { applySetRemoval, restoreSetRemoval } from './set-plan.js';
 import { preferredSetMode } from './set-shape.js';
-import { SET_MODE, setModeOf } from '../set-utils.js';
+import { isCompletedSet, SET_MODE, setModeOf } from '../set-utils.js';
 import {
   applyBandAssistance, applyBandLoad, applyBandResistance, applyLoadMode, bandRole,
   effectiveBandWeights, resolvedLoadMode, supportedLoadModes,
@@ -33,6 +38,7 @@ import { resolveRestRatingSource } from './rest-rating.js';
 import { displayWeight, storedWeightFromInput } from './units.js';
 import { fromCanonicalWeight, toCanonicalWeight } from '../metrics/weight-unit.js';
 import { getExerciseRestOverride, setExerciseRestOverride } from './exercise-config.js';
+import { DEFAULT_REST_TIERS, resolveRestDuration } from './rest-duration.js';
 import { activeWorkoutDay, activeWorkoutWeekKey } from './one-off-session.js';
 import { workoutSessionKey } from './session-identity.js';
 import {
@@ -621,13 +627,19 @@ export async function cycleSetLoad(liftName, setIndex) {
  * Failure is a per-set fact independent of set type. `type: 'F'` is AMRAP and
  * must stay that way; a set taken to failure can be a normal working set.
  */
-export async function toggleSetFailure(liftName, setIndex) {
+export async function toggleSetFailure(liftName, setIndex, options = {}) {
   const appState = _getState();
   const day = activeWorkoutDay(appState, _getSelectedDay());
   const weekKey = activeWorkoutWeekKey(appState);
   const sets = appState.weeks?.[weekKey]?.lifts?.[day]?.[liftName];
   if (!sets || !sets[setIndex]) return false;
-  const set = sets[setIndex];
+  const sideKey = options.side === 'left' || options.side === 'right' ? options.side : null;
+  let set = sets[setIndex];
+  if (sideKey) {
+    if (!set.sides || typeof set.sides[sideKey] !== 'object') return false;
+    set.sides = { ...set.sides, [sideKey]: { ...set.sides[sideKey] } };
+    set = set.sides[sideKey];
+  }
   const hadFailure = Object.prototype.hasOwnProperty.call(set, 'failure');
   const previousFailure = set.failure;
   const nextFailure = !set.failure;
@@ -646,6 +658,7 @@ export async function toggleSetFailure(liftName, setIndex) {
     }
     return false;
   }
+  if (sideKey) return true;
   const escaped = (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(liftName) : liftName;
   const row = document.querySelector(
     `.cockpit-exercise[data-liftname="${escaped}"] .cockpit-set-row[data-set-index="${setIndex}"]`,
@@ -712,17 +725,24 @@ function _syncSetMetaRow(liftName, setIndex) {
     `.cockpit-exercise[data-liftname="${CSS.escape(liftName)}"] .cockpit-set-row[data-set-index="${setIndex}"]`,
   );
   if (!row) return;
-  const set = _setAt(liftName, setIndex).sets?.[setIndex] || {};
-  // The row states its rest as an attribute; the set sheet reads it back and
-  // the accessibility label uses it. The visible control lives in the sheet, so
-  // this must be updated here rather than by rewriting a button that no longer
-  // exists in the row. A rest chosen in the sheet is now stored on the EXERCISE,
-  // so the row must label the resolved value, not "default".
-  const override = getExerciseRestOverride(_getState(), liftName);
-  const rest = set.restSec != null ? Number(set.restSec) : override;
-  row.setAttribute('data-rest-label', rest == null
-    ? 'Rest default'
-    : rest <= 0 ? 'Rest off' : `Rest ${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`);
+  const located = _setAt(liftName, setIndex);
+  const appState = located.appState;
+  const set = located.sets?.[setIndex] || {};
+  // The row states its EFFECTIVE rest using the one precedence owner: per-set
+  // restSec > warm-up/AMRAP > plan rest > remembered exercise override > tier.
+  const planRest = getProgramById(appState.activeProgramId)?.prescriptions?.[located.day]?.[liftName]?.restSec;
+  const effective = resolveRestDuration({
+    liftName,
+    setType: set.type || '',
+    planRestSec: planRest,
+    setRestSec: set.restSec,
+    restTiers: appState.settings?.restTiers || DEFAULT_REST_TIERS,
+    restOverrides: appState.settings?.restOverrides || {},
+  });
+  row.setAttribute('data-rest-label', effective <= 0
+    ? 'Rest off'
+    : `Rest ${Math.floor(effective / 60)}:${String(effective % 60).padStart(2, '0')}`)
+  ;
   row.querySelector('.set-num-lbl')?.setAttribute(
     'aria-label',
     `Set ${setIndex + 1} options: ${(row.getAttribute('data-rest-label') || '').toLowerCase()}`,
@@ -856,12 +876,51 @@ export async function rateRestSet(source, rir) {
  * @param {string} liftName
  * @param {number} setIndex
  * @param {number|string|null|undefined} rir
- * @param {{ toggle?: boolean, save?: boolean }} [options]
- * @returns {Promise<{ ok: boolean, reason?: string, rir?: number|null, rpe?: number|null, cleared?: boolean, changed?: boolean }>}
+ * @param {{ toggle?: boolean, save?: boolean, side?: 'left'|'right' }} [options]
+ * @returns {Promise<{ ok: boolean, reason?: string, rir?: number|null, rpe?: number|null, cleared?: boolean, changed?: boolean, side?: string }>}
  */
 export async function setSetEffort(liftName, setIndex, rir, options = {}) {
   const { sets } = _setAt(liftName, setIndex);
   if (!sets || !sets[setIndex]) return { ok: false, reason: 'missing' };
+  const row = sets[setIndex];
+  const sideKey = options.side === 'left' || options.side === 'right' ? options.side : null;
+  if (sideKey) {
+    if (!row.sides || typeof row.sides[sideKey] !== 'object') return { ok: false, reason: 'missing' };
+    const sideClone = { ...row };
+    sideClone.sides = { ...row.sides, [sideKey]: { ...row.sides[sideKey] } };
+    const sideSet = sideClone.sides[sideKey];
+    const blankSide = rir == null || (typeof rir === 'string' && rir.trim() === '');
+    const nextSide = blankSide ? null : normalizeEffortRir(rir);
+    if (!blankSide && nextSide == null) return { ok: false, reason: 'invalid' };
+    if (options.toggle === true && nextSide != null && effortForSet(sideSet).rir === nextSide) {
+      // toggle clear handled below
+    }
+    const prevRir = sideSet.rir;
+    const prevRpe = sideSet.rpe;
+    const hadRir = Object.prototype.hasOwnProperty.call(sideSet, 'rir');
+    const hadRpe = Object.prototype.hasOwnProperty.call(sideSet, 'rpe');
+    const desiredRir = options.toggle === true && nextSide != null && effortForSet(sideSet).rir === nextSide ? null : nextSide;
+    const desiredRpe = desiredRir == null ? null : 10 - desiredRir;
+    const changedSide = desiredRir == null
+      ? (prevRir != null || prevRpe != null)
+      : (prevRir !== desiredRir || prevRpe !== desiredRpe);
+    if (!changedSide) return { ok: true, rir: desiredRir, rpe: desiredRpe, cleared: desiredRir == null, changed: false };
+    if (desiredRir == null) { sideSet.rir = null; sideSet.rpe = null; }
+    else { sideSet.rir = desiredRir; sideSet.rpe = desiredRpe; }
+    _replaceSet(sets, setIndex, sideClone);
+    if (options.save !== false) {
+      let saved = false;
+      try { saved = await _saveState(true, { requireLocal: true, notifyFailure: false }) !== false; } catch { saved = false; }
+      if (!saved) {
+        if (sideSet.rir === desiredRir && sideSet.rpe === desiredRpe) {
+          if (hadRir) sideSet.rir = prevRir; else delete sideSet.rir;
+          if (hadRpe) sideSet.rpe = prevRpe; else delete sideSet.rpe;
+        }
+        return { ok: false, reason: 'storage' };
+      }
+    }
+    return { ok: true, rir: desiredRir, rpe: desiredRpe, cleared: desiredRir == null, changed: true, side: sideKey };
+  }
   const set = sets[setIndex];
   const blank = rir == null || (typeof rir === 'string' && rir.trim() === '');
   let next = blank ? null : normalizeEffortRir(rir);
@@ -937,4 +996,171 @@ export function setPerSetRir(liftName, setIndex, rir) {
   const next = normalizeEffortRir(rir);
   if (next == null) return;
   return setSetEffort(liftName, setIndex, next, { toggle: true });
+}
+
+/**
+ * WLC-03 — deliberately expand a paired unilateral set to independent L/R
+ * sides (or collapse only when no side evidence exists, so nothing is lost).
+ * Uses the canonical load model and transactional save; completed sets are
+ * re-sealed with the independent convention snapshot.
+ */
+export async function setSetSideLogging(liftName, setIndex, mode) {
+  const appState = _getState();
+  if (!appState) return false;
+  const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
+  const weekKey = activeWorkoutWeekKey(appState);
+  const week = appState.weeks?.[weekKey];
+  const sets = week?.lifts?.[selectedDay]?.[liftName];
+  if (!sets || !sets[setIndex]) return false;
+  if (mode !== 'independent' && mode !== 'paired') return false;
+  const model = loadModelForExercise(liftName, appState);
+  if (!canUseIndependentSides(model)) return false;
+  const current = sets[setIndex];
+  if (mode === 'independent') {
+    if (current.calc?.sideLogging === 'independent' && current.sides) return true;
+    const next = {
+      ...current,
+      loadModel: { ...(current.loadModel || {}), sideLogging: 'independent' },
+      sides: seedSidesForIndependent(current),
+      sideLogging: 'independent',
+    };
+    // Keep the parent completion truth in step with both seeded sides.
+    const bothDone = isCompletedSet(next.sides.left) && isCompletedSet(next.sides.right);
+    next.c = bothDone;
+    delete next.calcVersion;
+    delete next.calc;
+    if (bothDone || anySideCompleted(next)) {
+      Object.assign(next, stampCompletedSet(next, liftName, appState));
+    }
+    const { result, saved } = await saveSetChange(week, selectedDay, () => {
+      _replaceSet(sets, setIndex, next);
+      return next;
+    });
+    if (!result) return false;
+    rerenderWorkout();
+    if (!saved) showToast('Couldn’t switch to separate L/R. Free up storage and try again.', true);
+    return saved;
+  }
+  // Collapsing is only safe before any side value/completion exists.
+  if (hasSideEvidence(current)) return false;
+  const next = { ...current };
+  delete next.sides;
+  if (next.loadModel && typeof next.loadModel === 'object') {
+    const copy = { ...next.loadModel };
+    delete copy.sideLogging;
+    if (Object.keys(copy).length) next.loadModel = copy;
+    else delete next.loadModel;
+  }
+  delete next.sideLogging;
+  const { result, saved } = await saveSetChange(week, selectedDay, () => {
+    _replaceSet(sets, setIndex, next);
+    return next;
+  });
+  if (!result) return false;
+  rerenderWorkout();
+  if (!saved) showToast('Couldn’t switch side logging. Free up storage and try again.', true);
+  return saved;
+}
+
+function uncompletedClone(set) {
+  const next = JSON.parse(JSON.stringify(set || {}));
+  delete next.c;
+  delete next.isPR;
+  delete next.prKind;
+  delete next.rir;
+  delete next.rpe;
+  delete next.failure;
+  delete next.calcVersion;
+  delete next.calc;
+  delete next.setupId;
+  delete next.editNew;
+  if (next.sides && typeof next.sides === 'object') {
+    for (const key of ['left', 'right']) {
+      const side = next.sides[key];
+      if (!side || typeof side !== 'object') continue;
+      delete side.c;
+      delete side.rir;
+      delete side.rpe;
+      delete side.failure;
+    }
+  }
+  return next;
+}
+
+/**
+ * WLC-08 — create an uncompleted copy of a set immediately above/below it.
+ * Achieved metadata (completion, effort, PR, calc snapshot, setup/effort) is
+ * explicitly cleared; entered load/reps/type/note stay as a fast starting point.
+ */
+export async function duplicateSetRow(liftName, setIndex, where = 'below') {
+  const appState = _getState();
+  if (!appState) return false;
+  const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
+  const weekKey = activeWorkoutWeekKey(appState);
+  const week = appState.weeks?.[weekKey];
+  const sets = week?.lifts?.[selectedDay]?.[liftName];
+  if (!sets || !sets[setIndex]) return false;
+  const clone = uncompletedClone(sets[setIndex]);
+  const insertAt = where === 'above' ? setIndex : setIndex + 1;
+  const { result, saved } = await saveSetChange(week, selectedDay, () => {
+    sets.splice(insertAt, 0, clone);
+    return clone;
+  });
+  if (!result) return false;
+  rerenderWorkout();
+  if (!saved) showToast('Couldn’t duplicate this set. Free up storage and try again.', true);
+  return saved;
+}
+
+/** WLC-08 — insert a fresh blank set above or below with the exercise shape. */
+export async function insertSetRow(liftName, setIndex, where = 'below') {
+  const appState = _getState();
+  if (!appState) return false;
+  const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
+  const weekKey = activeWorkoutWeekKey(appState);
+  const week = appState.weeks?.[weekKey];
+  const sets = week?.lifts?.[selectedDay]?.[liftName];
+  if (!sets || !sets[setIndex]) return false;
+  const mode = preferredSetMode(appState, liftName);
+  const fresh = { w: '', r: '', c: false };
+  if (mode !== SET_MODE.REPS) fresh.mode = mode;
+  const insertAt = where === 'above' ? setIndex : setIndex + 1;
+  const { result, saved } = await saveSetChange(week, selectedDay, () => {
+    sets.splice(insertAt, 0, fresh);
+    return fresh;
+  });
+  if (!result) return false;
+  rerenderWorkout();
+  if (!saved) showToast('Couldn’t insert a set. Free up storage and try again.', true);
+  return saved;
+}
+
+/** Optional per-set tempo (eccentric-pause-concentric seconds, e.g. 3-1-2). */
+export function setSetTempo(liftName, setIndex, tempo) {
+  const { sets } = _setAt(liftName, setIndex);
+  if (!sets?.[setIndex]) return false;
+  const raw = String(tempo ?? '').trim();
+  if (!raw) delete sets[setIndex].tempo;
+  else if (/^\d-\d-\d$/.test(raw)) sets[setIndex].tempo = raw;
+  else return false;
+  _saveState(true);
+  return true;
+}
+
+export async function editSetTempo(liftName, setIndex) {
+  const { sets } = _setAt(liftName, setIndex);
+  if (!sets?.[setIndex]) return;
+  const value = await textPromptModal({
+    title: 'Set tempo',
+    message: 'Optional seconds written as eccentric-pause-concentric, for example 3-1-2. Leave blank to clear.',
+    label: 'Tempo',
+    placeholder: 'e.g. 3-1-2',
+    value: sets[setIndex].tempo || '',
+    maxLength: 5,
+    confirmLabel: 'Save tempo',
+  });
+  if (value == null) return;
+  if (!setSetTempo(liftName, setIndex, value)) {
+    showToast('Use three numbers separated by dashes, like 3-1-2.', true);
+  }
 }

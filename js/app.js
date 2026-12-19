@@ -11,6 +11,8 @@ import { capturePlanDetail, handleDetailAction, renderProgramDetail, currentPlan
 import { openPlanStartingSheet } from './programs/create-sheet.js';
 import { copyProgramAsText, handleProgramTextAction } from './programs/copy-program.js';
 import { buildPlanFile, inspectPlanFile, createImportedProgram, findDuplicatePrograms, planImportPreviewLines, planFilename } from './programs/program-json.js';
+import { buildRoutineFile, inspectRoutineFile, createImportedRoutine, findDuplicateRoutines, routineImportPreviewLines, routineFilename } from './routines/routine-json.js';
+import { openPlanPasteSheet } from './programs/plan-paste-sheet.js';
 import { isOpenGymPlan, parseOpenGymPlan, createOpenGymProgram } from './programs/opengym-plan.js';
 import { saveTextExport, exportResultMessage } from './portability/export-service.js';
 import { openActionMenu, closeActionMenu, isActionMenuOpen } from './ui/action-menu.js';
@@ -108,7 +110,7 @@ import {
   initSettings, openSettings, closeSettings, backToSettings, backSettingsRoute, hasSettingsDeepLink, initializeSettingsDeepLink,
   saveName, saveBodyWeight, setWeightUnit,
   setProgressionIncrement, setPreviousValuesScope, setDistanceUnit, setTheme, setPalette, setReducedMotion, stepCurrentWeek, setAutoAdvanceWeek, applySyncedSettings,
-  exportData, exportTrainingContext, triggerImport, handleImportFile, restoreImportBackup, confirmResetAllData,
+  exportData, exportTrainingContext, openTrainingContextOptions, triggerImport, handleImportFile, restoreImportBackup, confirmResetAllData,
   downloadImportBackup,
   triggerExternalCsvImport, handleExternalCsvFile, triggerFitImport, handleFitFiles, toggleModule, toggleHybridTraining,
   selectEquipmentProfile, addEquipmentProfileFromUI, saveEquipmentProfileName,
@@ -2221,10 +2223,17 @@ document.addEventListener('click', (e) => {
         { label: 'Rename', action: 'rename-routine', routineId },
         { label: categoryLabel ? `Category: ${categoryLabel}` : 'Category', action: 'open-routine-category', routineId },
         { label: 'Routine note', action: 'edit-routine-note', routineId },
+        { label: 'Export routine (.json)', action: 'export-routine-json', routineId },
         ...(hasFolders ? [{ label: 'Move to folder', action: 'move-routine-to-folder', routineId }] : []),
         { label: 'Delete', action: 'delete-routine', routineId, danger: true },
       ], { label: 'Routine actions' });
     }
+  }
+  else if (action === 'export-routine-json') {
+    exportRoutineJson(target.getAttribute('data-routine-id')).catch((error) => {
+      console.warn('Routine export failed:', error);
+      showToast(error instanceof Error ? error.message : 'Routine export failed', true);
+    });
   }
   else if (action === 'rename-routine') {
     renameRoutine(target.getAttribute('data-routine-id')).catch((error) => {
@@ -2333,6 +2342,8 @@ document.addEventListener('click', (e) => {
   else if (action === 'copy-program-text') copyProgramAsText(progId);
   else if (action === 'export-program-json') exportProgramJson(progId);
   else if (action === 'import-plan-json') document.getElementById('planImportFile')?.click();
+  else if (action === 'import-routine-json') document.getElementById('routineImportFile')?.click();
+  else if (action === 'open-plan-paste') openPlanPasteSheet({ onImport: (raw) => handlePlanImportRaw(raw) });
   else if (handleProgramTextAction(action)) { /* copy-program preview modal buttons */ }
   else if (action === 'open-compare') openCompareModal(progId);
   else if (action === 'compare-pick') pickCompareB(progId);
@@ -2374,6 +2385,7 @@ document.addEventListener('click', (e) => {
   else if (action === 'export-data') exportData();
   else if (action === 'download-import-backup') void downloadImportBackup();
   else if (action === 'export-training-context') exportTrainingContext();
+  else if (action === 'open-training-context-sheet') openTrainingContextOptions();
   else if (action === 'import-data') triggerImport();
   else if (action === 'restore-import-backup') void restoreImportBackup();
   else if (action === 'import-external-csv') triggerExternalCsvImport();
@@ -2593,6 +2605,11 @@ document.addEventListener('change', (e) => {
   }
   if (target.id === 'planImportFile') {
     handlePlanImportFile(target.files?.[0]);
+    target.value = '';
+    return;
+  }
+  if (target.id === 'routineImportFile') {
+    handleRoutineImportFile(target.files?.[0]);
     target.value = '';
     return;
   }
@@ -2852,8 +2869,19 @@ async function exportProgramJson(programId) {
 async function handlePlanImportFile(file) {
   if (!file) return;
   if (file.size > 2 * 1024 * 1024) { showToast('That plan file is too large.', true); return; }
+  let raw;
   try {
-    const raw = await file.text();
+    raw = await file.text();
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : 'That plan file could not be read.', true);
+    return;
+  }
+  await handlePlanImportRaw(raw);
+}
+
+async function handlePlanImportRaw(raw) {
+  if (String(raw || '').length > 2 * 1024 * 1024) { showToast('That plan file is too large.', true); return; }
+  try {
     let data;
     try { data = JSON.parse(raw); }
     catch { throw new Error('That file is not valid JSON.'); }
@@ -2910,6 +2938,62 @@ async function handlePlanImportFile(file) {
     showToast(`Imported ${program.name}`);
   } catch (error) {
     showToast(error instanceof Error ? error.message : 'That plan could not be imported', true);
+  }
+}
+
+async function exportRoutineJson(routineId) {
+  const routine = findRoutine(appState, routineId);
+  if (!routine) { showToast('Routine not found', true); return; }
+  try {
+    const file = buildRoutineFile(routine);
+    const result = await saveTextExport({
+      filename: routineFilename(routine),
+      content: JSON.stringify(file, null, 2),
+      mime: 'application/json',
+    });
+    const copy = exportResultMessage(result, 'Routine');
+    showToast(copy.message, copy.error);
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : 'Routine export failed', true);
+  }
+}
+
+async function handleRoutineImportFile(file) {
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) { showToast('That routine file is too large.', true); return; }
+  try {
+    const raw = await file.text();
+    const inspection = inspectRoutineFile(raw);
+    const existing = Array.isArray(appState.routines) ? appState.routines : [];
+    if (existing.length >= MAX_ROUTINES) {
+      showToast(`Your routine library is full (${MAX_ROUTINES}). Delete a routine before importing another.`, true);
+      return;
+    }
+    const duplicates = findDuplicateRoutines(inspection.routine, existing);
+    const ok = await confirmModal({
+      title: duplicates.length
+        ? 'Import another copy?'
+        : inspection.adjustmentCount
+          ? 'Import routine with adjustments?'
+          : 'Import routine?',
+      message: routineImportPreviewLines(inspection.routine, inspection, duplicates).join('\n'),
+      confirmLabel: duplicates.length ? 'Import another copy' : 'Import routine',
+      cancelLabel: 'Cancel',
+    });
+    if (!ok) return;
+    const routine = createImportedRoutine(inspection.routine, existing.map((entry) => entry?.id).filter(Boolean));
+    const previousRoutines = appState.routines;
+    appState.routines = [...existing, routine];
+    const saved = await saveStateToLocalStorage(true, { requireLocal: true });
+    if (saved === false) {
+      appState.routines = previousRoutines;
+      showToast('That routine could not be saved on this device. Nothing was imported.', true);
+      return;
+    }
+    showLibraryTab('my');
+    showToast(`Imported ${routine.name}`);
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : 'That routine could not be imported', true);
   }
 }
 

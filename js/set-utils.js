@@ -143,6 +143,29 @@ export function setConventionLabels(set, unit = 'kg') {
  * @returns {string}
  */
 export function setSummary(s, unit = 'kg') {
+  const sides = s?.sides && typeof s.sides === 'object' ? s.sides : null;
+  const independent = !!(sides && (sides.left || sides.right))
+    || s?.calc?.sideLogging === 'independent';
+  if (independent) {
+    const sideText = (key) => {
+      const side = sides?.[key];
+      if (!side || typeof side !== 'object') return '';
+      // Only a completed side is performed work; an entered-but-unticked side
+      // is never presented as finished in history, receipts or share summaries.
+      if (!isCompletedSet(side)) return '';
+      const hasWork = Number(side.r) > 0 || Number(side.sec) > 0
+        || Number(side.dist) > 0 || String(side.w ?? '').trim() !== '';
+      if (!hasWork) return '';
+      return setSummary({ ...s, w: '', r: '', sec: '', dist: '', ...side, sides: undefined }, unit);
+    };
+    const left = sideText('left');
+    const right = sideText('right');
+    if (left || right) {
+      let text = `L ${left || '—'} · R ${right || '—'}`;
+      try { if (calculateSet(s).partial === true) text += ' · partial'; } catch { /* display only */ }
+      return text;
+    }
+  }
   const mode = setModeOf(s);
   const convention = setConventionLabels(s, unit);
   const recordedMode = convention ? s.calc.loadMode : s?.loadMode;

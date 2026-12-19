@@ -55,6 +55,20 @@ const TZ = 'Australia/Sydney';
 // program switch, and the previous-values line is a reader of stamped dates.
 function fixture(theme) {
   const done = (w, r) => ({ w: String(w), r: String(r), c: true });
+  // M3 freezes the canonical convention snapshot on every newly completed set
+  // (calcVersion 2). Seed the archived prior session in that same v2 cohort so a
+  // genuine same-convention record is still evaluated (legacy/v2 never compare).
+  const frozenDone = (w, r) => ({
+    ...done(w, r),
+    calcVersion: 2,
+    calc: {
+      loadClass: 'external-load', laterality: 'bilateral', sideStructure: 'paired',
+      implementsMovedPerRep: 1, weightEntry: 'combined', repEntry: 'standard',
+      sideUnit: null, defaultShape: 'reps', optionalAddedResistance: false,
+      supportsAssistance: false, bodyMassAssistance: false, e1rmPolicy: 'external',
+      version: 2, loadMode: 'weighted', sideLogging: 'paired',
+    },
+  });
   return {
     schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
     settings: { sex: 'male', name: 'Row', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true, showPlateHints: true },
@@ -64,7 +78,7 @@ function fixture(theme) {
         dates: { thu: '2026-07-16' },
         lifts: {
           thu: {
-            'Incline Barbell Press': [done(60, 8), done(62.5, 8), done(65, 6), done(65, 6)],
+            'Incline Barbell Press': [frozenDone(60, 8), frozenDone(62.5, 8), frozenDone(65, 6), frozenDone(65, 6)],
             'Seated DB Shoulder Press': [done(22.5, 10), done(22.5, 10), done(22.5, 9)],
           },
         },

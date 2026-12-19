@@ -1094,6 +1094,8 @@ export function handleLibraryAction(action, el, event) {
       openActionMenu(/** @type {HTMLElement} */ (el), [
         { label: 'New plan', action: 'open-create-program' },
         { label: 'Import plan (.json)', action: 'import-plan-json' },
+        { label: 'Import routine (.json)', action: 'import-routine-json' },
+        { label: 'Paste plan JSON', action: 'open-plan-paste' },
       ], { label: 'Create' });
       break;
     }
