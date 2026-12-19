@@ -7,29 +7,33 @@ quality/portability/perf gap; **P3/observation** = minor/host/positive. These
 findings are reported, **not silently fixed**, on this review-only branch.
 Each has a reproduction/evidence source and proposed acceptance criteria.*
 
-> **M1 implementation status (19 December 2026, draft PR on
-> `opencode/m1-data-safety`, pending owner merge):** `V1-BACKUP-RESTORE`,
-> `V1-QUOTA-ROLLBACK` and `V1-FIRST-WEEK-ESCALATION` are addressed locally by
-> the bounded M1 data-safety milestone (public version `0.22.0`). Evidence and
-> acceptance matrix: [M1 ledger](../m1-data-safety/README.md) and
+> **M1 implementation status (19 December 2026, reconciled draft PR #545 on
+> `opencode/m1-data-safety`, pending exact-head CI/owner merge):**
+> `V1-BACKUP-RESTORE`, `V1-QUOTA-ROLLBACK` and `V1-FIRST-WEEK-ESCALATION` are
+> addressed by the bounded M1 data-safety milestone (public version `0.22.0`)
+> reconciled onto merged M2 main `26e82a7b` with a focused persistence
+> failure-mode review (fail-closed split markers/counts/corrupt slices, stale-tab
+> generation guard, concurrent-boot lock, aborted transaction and root-commit
+> rollback, honest staging quota copy). Evidence and acceptance matrix:
+> [M1 ledger](../m1-data-safety/README.md) and
 > [`m1-data-safety/evidence.json`](../m1-data-safety/evidence.json). Physical
-> Android and genuine Garmin FIT gates (`V1-DEVICE-GATES`) remain **NOT RUN**;
-> the other findings (WLC scope, Garmin PR #534, M2 visual/UX/portability items)
-> are unchanged by M1.
+> Android and genuine Garmin FIT gates (`V1-DEVICE-GATES`) remain **NOT RUN**.
 
-> **M2 implementation status (19 December 2026, draft PR on
-> `opencode/m2-ux-fixes`, pending owner merge):** `V1-TARGET-SHEET-200`,
+> **M2 implementation status (19 December 2026, MERGED and production-verified
+> as `0.21.1`, PR #546, main `26e82a7b`):** `V1-TARGET-SHEET-200`,
 > `V1-ACTIVE-HEADER-SCROLL`, `V1-RECEIPT-COMPARISON`,
 > `V1-SHARE-DEFAULT-DRIFT` (owner confirmed shipped defaults; spec/docs only),
-> `V1-HISTORY-DOM` (bounded 60-row pages; 10y/500-FIT DOM 38,675 → 2,404 nodes,
-> 158 ms open) and `V1-HOST-BEACON` (host observation doc) are addressed
-> locally; `V1-PROGRAM-JSON-SILENT` now previews a complete normalization report
-> and duplicate warning with explicit choice and zero writes on cancel/failure
-> (remaining §18.7 schemas/routine JSON/AI prompts stay deferred). M2 ledger and
-> captures: [m2-ux-fixes](../m2-ux-fixes/README.md) +
+> `V1-HISTORY-DOM` (bounded 60-row pages; 10y/500-FIT DOM 38,675 → 2,404 nodes;
+> integrated open 194 ms/render 111 ms) and `V1-HOST-BEACON` (host observation
+> doc) are delivered; `V1-PROGRAM-JSON-SILENT` previews a complete normalization
+> report and duplicate warning with explicit choice and zero writes on
+> cancel/failure (remaining §18.7 schemas/routine JSON/AI prompts stay deferred).
+> Production serves 460/460 staged files byte-for-byte and production Chromium
+> verification passed **38/38** checks. M2 ledger and captures:
+> [m2-ux-fixes](../m2-ux-fixes/README.md) +
 > [`docs/screenshots/m2-ux-fixes`](../../screenshots/m2-ux-fixes/README.md).
 > `V1-CSV-CONVENTION-LOSS`, WLC scope, Garmin and physical-device gates are
-> unchanged; M1 data-safety work lives on its separate branch/PR.
+> unchanged; M3 logging/portability completion is stacked on reconciled M1.
 
 ## Top ten findings (ranked)
 

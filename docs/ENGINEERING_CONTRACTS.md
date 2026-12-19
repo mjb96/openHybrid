@@ -1510,6 +1510,29 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   `route_portability`, and `scripts/backup-import-browser-check.mjs` (real file
   input, merge/no-op/replace/cancel/corrupt, 44px, 320px light). The device test
   file is `tests/fixtures/openhybrid-sample-backup.json`.
+- **Split-storage fail-closed and generation safety (M1 reconciliation, `0.22.0`):**
+  - A compact root with any split marker field is a split envelope; invalid
+    marker/token/count fields (counts must be non-negative integers for
+    `archivedWeeks`/`recordings`) are rejected in protected recovery rather than
+    treated as legacy state, and empty stored values are not a new account.
+  - Slice reads ignore corrupt archived rows (non-record) / recording rows; the
+    required marker count then mismatches and boot fails closed with root bytes
+    untouched. Writes reject invalid slice payloads before opening a transaction.
+  - `state.js` tracks the committed split-root signature (token + count marker).
+    Before any split save (live or archived) and after async slice flushes, a
+    changed root token/count causes a refused stale write, explicit "another tab —
+    reload" error, no slice/root mutation and reload adoption. Cleanup keeps the
+    current root token and rolling-backup token.
+  - Concurrent two-tab legacy boot serializes `_finalizeSplitStorageOnBoot`
+    through `navigator.locks` (`openhybrid-split-storage`); the second tab adopts
+    a valid newer split root instead of writing its own token/root.
+  - Rollback covers real IndexedDB transaction aborts and compact-root write
+    failures after slice writes (reverse slice transaction, committed live state,
+    committed slice rows, staging cleanup). Restore staging quota failure shows
+    "Device storage is full — the backup could not be staged"; no staged/live
+    writes survive cancellation, reload during preview, or failed commit.
+  - `downloadImportBackup`/`restoreImportBackup` refuse malformed split snapshots
+    instead of importing a partial live-only state.
 - **OHB v1 streaming archive (M1.1, `0.22.0`):** manual and automatic backups
   write one portable `.ohb` file via `js/portability/backup-archive.js` —
   24-byte magic, bounded JSON sections (one `state`, chunked `routes` ≤100,

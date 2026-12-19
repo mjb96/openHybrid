@@ -1,0 +1,45 @@
+Staged production web root → /tmp/openhybrid-m2-prod-stage
+PASS assets/equivalent — 460 staged files; fetched 460; missing 0; mismatched 0
+PASS assets/sw-cache — openhybrid-v122-hd42f0cba4be6
+PASS assets/version — 0.21.1
+PASS assets/build — b1c96fab1c337
+PASS sw/cache-current-complete — {"keys":["openhybrid-v122-hd42f0cba4be6"],"entries":449}
+PASS sw/previous-cache-replaced — {"keys":["openhybrid-v122-hd42f0cba4be6"],"entries":449}
+PASS sw/controller-after-reload — true
+PASS version/ui — {"title":"openHybrid v0.21.1","buildId":"b1c96fab1c337"}
+PASS sw/offline-reload — {"home":"Today’s planned workout\n\nUpper Strength\n","bodyLen":5459}
+PASS sw/page-errors — []
+PASS history/pagination — {"rows":60,"hero":"155 activities","more":"Show 60 more","count":"Showing 60 of 155 activities"}
+PASS history/dom-bounded — 2462
+PASS history/search-oldest — Bulk Session 149 Imported from CSV
+PASS history/calendar-full — November 2026
+PASS history/second-page — {"more":"Show 35 more","count":"Showing 120 of 155 activities","focus":true}
+PASS history/all-rows — {"rows":155,"more":false,"oldest":true}
+PASS history/type-filter — 153 activities
+PASS history/no-errors — []
+PASS active/opaque-bordered — {"background":"rgb(21, 22, 20)","borderBottom":1}
+PASS active/no-blur — none
+PASS active/dynamic-offset — {"offset":166,"stickyHeight":166}
+PASS active/no-partial-header — false
+PASS active/no-overflow — 0
+PASS active/no-errors — []
+PASS target/200-stacked — {"grid":"228px","stacked":true}
+PASS target/close-44 — {"top":62,"bottom":106,"width":44,"height":44}
+PASS target/actions-in-view — {"top":744,"bottom":855,"width":230,"height":111}
+PASS target/title-in-view — {"top":45,"bottom":123,"width":174,"height":78}
+PASS target/sheet-in-view — {"top":20,"bottom":880,"width":280,"height":860}
+PASS target/no-overflow — 0
+PASS target/no-errors — []
+PASS plan/preview-adjustments — Import plan with adjustments?
+Adjusted Plan · 104 weeks · 1 training day
+
+15 normalization adjustments will be applied:
+• plan.extra: "ignored field" → (none) —
+PASS plan/cancel-zero-writes — {"count":0}
+PASS plan/duplicate-explicit — {"duplicateLabel":"Import another copy","dupCount":1}
+PASS plan/no-errors — []
+PASS receipt/partial-basis — Compared with Wednesday, 1 Jul · Partial session · 1 of 10 sets logged -4600 kg volume · -9 sets
+PASS receipt/no-overflow — {"boxRight":370,"overflow":0}
+PASS receipt/no-errors — []
+
+PRODUCTION VERIFICATION: 38/38 passed, 0 failed

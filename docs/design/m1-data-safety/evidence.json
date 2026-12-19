@@ -1,5 +1,5 @@
 {
-  "reviewedAt": "2026-12-19T07:31:02.505Z",
+  "reviewedAt": "2026-12-19T10:04:44.498Z",
   "baseline": "merged main 24b8f8de (0.21.0 + readiness review)",
   "conditions": {
     "machine": {
@@ -39,9 +39,9 @@
       },
       "browser": {
         "id": "10y-strength",
-        "seedMs": 253,
-        "bootMs": 637,
-        "reloadMs": 577,
+        "seedMs": 354,
+        "bootMs": 778,
+        "reloadMs": 584,
         "seed": {
           "stateChars": 2727601,
           "legacyQuotaError": null,
@@ -51,7 +51,7 @@
         "stored": {
           "rawChars": 42683,
           "marker": 1,
-          "token": "tok_efdc2e84af7b42279327231f267e94dc",
+          "token": "tok_614d8645068e49eabaa2caf24d999d86",
           "loadedOk": true,
           "counts": {
             "archivedWeeks": 516,
@@ -89,7 +89,7 @@
         "reloaded": {
           "rawChars": 42683,
           "marker": 1,
-          "token": "tok_efdc2e84af7b42279327231f267e94dc",
+          "token": "tok_614d8645068e49eabaa2caf24d999d86",
           "loadedOk": true,
           "counts": {
             "archivedWeeks": 516,
@@ -146,9 +146,9 @@
       },
       "browser": {
         "id": "10y-500fit",
-        "seedMs": 956,
-        "bootMs": 707,
-        "reloadMs": 478,
+        "seedMs": 969,
+        "bootMs": 849,
+        "reloadMs": 480,
         "seed": {
           "stateChars": 4766155,
           "legacyQuotaError": null,
@@ -158,7 +158,7 @@
         "stored": {
           "rawChars": 42768,
           "marker": 1,
-          "token": "tok_0c4e2a76cf44470382534bd5c19c8b04",
+          "token": "tok_29fd426e3b854d28946ebd5746fdc51e",
           "loadedOk": true,
           "counts": {
             "archivedWeeks": 1016,
@@ -196,7 +196,7 @@
         "reloaded": {
           "rawChars": 42768,
           "marker": 1,
-          "token": "tok_0c4e2a76cf44470382534bd5c19c8b04",
+          "token": "tok_29fd426e3b854d28946ebd5746fdc51e",
           "loadedOk": true,
           "counts": {
             "archivedWeeks": 1016,
@@ -253,8 +253,8 @@
       },
       "browser": {
         "legacySeedQuotaError": "QuotaExceededError",
-        "bootMs": 737,
-        "reloadMs": 491,
+        "bootMs": 741,
+        "reloadMs": 487,
         "beforeStateChars": 7155764,
         "afterLocalStorageChars": 52021,
         "sliceArchivedWeeksJsonChars": 4683501,
@@ -281,13 +281,13 @@
       "sliceRecordingsJsonChars": 1615684
     },
     "timing": {
-      "sourceBootMs": 707,
-      "sourceReloadMs": 478,
-      "exportMs": 1670,
-      "previewMs": 1409,
-      "restoreMs": 842,
-      "reloadMs": 477,
-      "reexportMs": 1647
+      "sourceBootMs": 849,
+      "sourceReloadMs": 480,
+      "exportMs": 1824,
+      "previewMs": 1901,
+      "restoreMs": 837,
+      "reloadMs": 509,
+      "reexportMs": 1635
     },
     "sourceArchive": {
       "bytes": 3239401,
@@ -334,7 +334,7 @@
       "routeCount": 1,
       "stagingCount": 0
     },
-    "previewText": "Import backup Cancel roundtrip-source.ohb · 3,163 KB 2576 logged days · 41520 sets · 5 exercises 500 runs · 1020 weeks · 2017-01-09 → 2026-12-21 1 custom program · 0 routines · 0 folders 520 weigh-ins · 0 measurement dates · 0 photos exported 2026-11-29 · schema v21 · app 0.21.0 Complete backup archive — training, custom names, recordings, GPS routes and sensor streams are included. Progress photo images use the separate photo ZIP. Merge Add what is missing. Nothing already on this phone is replaced. Replace everything Make this file the whole app. Your current data is backed up first. Merge b",
+    "previewText": "Import backup Cancel roundtrip-source.ohb · 3,163 KB 2576 logged days · 41520 sets · 5 exercises 500 runs · 1020 weeks · 2017-01-09 → 2026-12-21 1 custom program · 0 routines · 0 folders 520 weigh-ins · 0 measurement dates · 0 photos exported 2026-11-29 · schema v21 · app 0.22.0 Complete backup archive — training, custom names, recordings, GPS routes and sensor streams are included. Progress photo images use the separate photo ZIP. Merge Add what is missing. Nothing already on this phone is replaced. Replace everything Make this file the whole app. Your current data is backed up first. Merge b",
     "outcomeText": "Import complete Your training was imported 2040 records added · 0 updated 0 already present · 0 records could not be read or needed repair 1 GPS route restored 500 activity sensor streams restored Progress photos already on this device were kept; this backup does not contain photo images. Download the backup taken before importing The app reloads to show the imported data. Reload now"
   },
   "oversizedLegacy": {
@@ -344,8 +344,8 @@
     "streamCount": 320,
     "samples": 752000,
     "timing": {
-      "previewMs": 2448,
-      "restoreMs": 829
+      "previewMs": 2451,
+      "restoreMs": 862
     },
     "previewText": "Import backup Cancel legacy-oversized.json · 73,238 KB 16 logged days · 116 sets · 9 exercises 8 runs · 5 weeks · 2026-10-26 → 2026-11-30 1 custom program · 0 routines · 0 folders 6 weigh-ins · 2 measurement dates · 0 photos exported 2026-12-19 · schema v21 · app 0.21.0 Large legacy backup read in bounded sections. Your current data is unchanged until you confirm. Merge Add what is missing. Nothing already on this phone is replaced. Replace everything Make this file the whole app. Your current data is backed up first. Merge backup",
     "outcomeText": "Import complete Your training was imported 21 records added · 0 updated 0 already present · 0 records could not be read or needed repair No GPS routes were in this backup. GPS routes on this device were cleared for the replacement. 320 activity sensor streams restored Progress photos already on this device were kept; this backup does not contain photo images. Download the backup taken before importing The app reloads to show the imported data. Reload now",
@@ -358,5 +358,5 @@
     }
   },
   "failures": [],
-  "finishedAt": "2026-12-19T07:31:27.348Z"
+  "finishedAt": "2026-12-19T10:05:10.693Z"
 }

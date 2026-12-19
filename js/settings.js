@@ -64,7 +64,7 @@ import { resolveExercise, EXERCISES } from './exercises/catalog.js';
 import { exportResultMessage, saveTextExport, exportBackupArchive } from './portability/export-service.js';
 import { ARCHIVE_MIME, backupArchiveFilename, openBackupArchive, detectBackupArchive } from './portability/backup-archive.js';
 import { readLegacyBackupEvents } from './portability/legacy-backup-stream.js';
-import { isSplitSnapshot } from './state/split-storage.js';
+import { isSplitSnapshot, hasSplitStorageMarkers } from './state/split-storage.js';
 import { APP_VERSION } from './constants.js';
 import { describeAutomaticBackupStatus, exportActivityRecorded } from './portability/backup-status.js';
 import {
@@ -1889,7 +1889,7 @@ function _newStreamStager() {
     async flush() {
       if (!batch.length) return;
       const result = await putBackupStagingStreams(batch);
-      if (!result.ok) throw new Error('stream-staging-failed');
+      if (!result.ok) throw Object.assign(new Error('Device storage is full — the backup could not be staged. Free some space and try again.'), { userMessage: true });
       batch = [];
       bytes = 0;
     },
@@ -3007,6 +3007,8 @@ export async function downloadImportBackup() {
     if (isSplitSnapshot(parsed)) {
       const full = await materializeStoredStateRaw(raw);
       content = JSON.stringify(full, null, 2);
+    } else if (hasSplitStorageMarkers(parsed)) {
+      throw new Error('The previous split snapshot is invalid.');
     } else {
       content = JSON.stringify(parsed, null, 2);
     }
@@ -3037,7 +3039,14 @@ export async function restoreImportBackup() {
   try {
     const parsed = JSON.parse(raw);
     if (isSplitSnapshot(parsed)) rawToImport = JSON.stringify(await materializeStoredStateRaw(raw));
-  } catch { /* let the normal importer report readable failure */ }
+    else if (hasSplitStorageMarkers(parsed)) {
+      showToast('The previous import backup could not be read safely.', true);
+      return;
+    }
+  } catch {
+    showToast('The previous import backup could not be read safely.', true);
+    return;
+  }
   await _importRawText(rawToImport, { skipConfirm: true });
 }
 

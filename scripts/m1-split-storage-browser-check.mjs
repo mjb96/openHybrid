@@ -15,6 +15,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBrowserContext, resolveChromium, pinClock } from './browser-runtime.mjs';
+import { buildCompactSnapshot, mintSliceToken, STORAGE_SPLIT_VERSION } from '../js/state/split-storage.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = await resolveChromium();
@@ -382,6 +383,397 @@ try {
     }, STORAGE_KEY);
     ok(afterReload.empty || (afterReload.archived.length === 0 && afterReload.recordings.length === 0 && afterReload.onboarding === false),
       'after Reset reload no old archived history or recordings return', JSON.stringify(afterReload));
+    await context.close();
+  }
+
+  // ── 4b. Migration slice-write failure falls back safely; crash orphan cleans ─
+  {
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, timezoneId: 'Australia/Sydney' });
+    await context.addInitScript(([key, value]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+      window.__m1BlockSliceMigration = sessionStorage.getItem('m1SliceMigrationBlocked') !== '0';
+      const origPut = IDBObjectStore.prototype.put;
+      window.__m1OrigSlicePut = origPut;
+      IDBObjectStore.prototype.put = function put(val, k) {
+        if (window.__m1BlockSliceMigration && (this.name === 'archivedWeeks' || this.name === 'recordings')) {
+          throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        }
+        return origPut.call(this, val, k);
+      };
+    }, [STORAGE_KEY, JSON.stringify(richState())]);
+    await context.addInitScript(pinClock, CLOCK);
+    const page = await context.newPage();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof window._hybridGetProgram === 'function' && !!document.getElementById('homeTodayCard'));
+    await page.waitForTimeout(250);
+    const sliceFailBoot = await page.evaluate(async (key) => {
+      const stateMod = await import('/js/state.js');
+      const raw = localStorage.getItem(key) || '';
+      const parsed = JSON.parse(raw || '{}');
+      return {
+        marker: parsed.storageSplitVersion || null,
+        archived: !!stateMod.appState.weeks?.['arch:act_old:1'],
+        recording: stateMod.appState.activityRecordings?.['fit_aaaaaaaaaaaaaaaa']?.title || '',
+        rootHasArchive: raw.includes('arch:act_old:1'),
+      };
+    }, STORAGE_KEY);
+    ok(sliceFailBoot.marker === null && sliceFailBoot.rootHasArchive && sliceFailBoot.archived
+      && sliceFailBoot.recording === 'Old Run A',
+    'failed slice transaction during legacy migration keeps legacy full state readable');
+    // Saving while slice DB is still unavailable uses the full fallback path.
+    const fallbackSave = await page.evaluate(async (key) => {
+      const stateMod = await import('/js/state.js');
+      stateMod.appState.settings.name = 'Fallback full save';
+      const saved = await stateMod.saveStateToLocalStorage(true);
+      const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+      return { saved, marker: parsed.storageSplitVersion || null, archived: !!parsed.weeks?.['arch:act_old:1'] };
+    }, STORAGE_KEY);
+    ok(fallbackSave.saved && fallbackSave.marker === null && fallbackSave.archived,
+      'fallback full-state save works after slice migration failure');
+    // Unblock and reload -> migration retries and cleans up an orphan token row
+    // from a simulated crash before compact root write.
+    await page.evaluate(() => {
+      window.__m1BlockSliceMigration = false;
+      sessionStorage.setItem('m1SliceMigrationBlocked', '0');
+    });
+    const orphan = await page.evaluate(async () => {
+      const split = await import('/js/state/split-storage.js');
+      const token = 'tok_orphancrash12345';
+      const rich = {
+        archivedWeeks: { 'arch:orphan:1': { activationId: 'act_orphan', dates: { mon: '2024-01-01' }, lifts: {} } },
+        recordings: { fit_orphan_00000000: { id: 'fit_orphan_00000000', title: 'Orphan' } },
+      };
+      const wrote = await split.writeTokenSlices(token, rich);
+      return { wrote: wrote.ok, token };
+    });
+    ok(orphan.wrote, 'seeded an orphan token from an interrupted migration boundary');
+    // Reset root to legacy state to simulate boot before compact commit.
+    await page.evaluate(([key, value]) => { localStorage.setItem(key, JSON.stringify(value)); }, [STORAGE_KEY, richState()]);
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => typeof window._hybridGetProgram === 'function' && !!document.getElementById('homeTodayCard'));
+    await page.waitForTimeout(300);
+    const afterRetry = await page.evaluate(async (key) => {
+      const split = await import('/js/state/split-storage.js');
+      const root = JSON.parse(localStorage.getItem(key) || '{}');
+      const orphanSlices = await split.readTokenSlices('tok_orphancrash12345');
+      const main = root.storageSliceToken ? await split.readTokenSlices(root.storageSliceToken) : null;
+      return {
+        marker: root.storageSplitVersion || null,
+        rootArchived: Object.keys(root.weeks || {}).filter((k) => k.startsWith('arch:')),
+        orphanRows: orphanSlices.counts.archivedWeeks + orphanSlices.counts.recordings,
+        mainCounts: main?.counts,
+        archivedNote: main?.archivedWeeks?.['arch:act_old:1']?.notes?.mon || '',
+      };
+    }, STORAGE_KEY);
+    ok(afterRetry.marker === 1 && afterRetry.rootArchived.length === 0 && afterRetry.mainCounts?.archivedWeeks === 2
+      && afterRetry.archivedNote === 'Back Squat note',
+    'retry after interrupted migration commits split storage with full history', JSON.stringify(afterRetry.mainCounts));
+    ok(afterRetry.orphanRows === 0, 'retry cleans orphan slice rows left by an interrupted migration');
+    await context.close();
+  }
+
+  // ── 4c. Two tabs booting the same legacy document serialize migration ─────
+  {
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, timezoneId: 'Australia/Sydney' });
+    await context.addInitScript(([key, value]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+    }, [STORAGE_KEY, JSON.stringify(richState())]);
+    await context.addInitScript(pinClock, CLOCK);
+    const first = await context.newPage();
+    const second = await context.newPage();
+    await Promise.all([
+      first.goto(base, { waitUntil: 'load' }),
+      second.goto(base, { waitUntil: 'load' }),
+    ]);
+    await Promise.all([
+      first.waitForFunction(() => typeof window._hybridGetProgram === 'function' && !!document.getElementById('homeTodayCard')),
+      second.waitForFunction(() => typeof window._hybridGetProgram === 'function' && !!document.getElementById('homeTodayCard')),
+    ]);
+    await first.waitForTimeout(500);
+    const root = await first.evaluate(async (key) => {
+      const split = await import('/js/state/split-storage.js');
+      const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+      const loaded = await split.readSplitSnapshotState(parsed);
+      const db = await new Promise((resolve) => {
+        const req = indexedDB.open('HybridStateSlicesDB', 1);
+        req.onsuccess = () => resolve(req.result);
+      });
+      const keys = await new Promise((resolve) => {
+        const out = [];
+        const tx = db.transaction(['archivedWeeks', 'recordings'], 'readonly');
+        for (const name of ['archivedWeeks', 'recordings']) {
+          const req = tx.objectStore(name).openCursor();
+          req.onsuccess = () => { const c = req.result; if (!c) return; out.push(String(c.key)); c.continue(); };
+        }
+        tx.oncomplete = () => resolve(out);
+      });
+      db.close();
+      const tokens = [...new Set(keys.map((k) => k.split('\u0000')[0]))];
+      return { loaded: loaded?.ok, token: parsed.storageSliceToken, tokens, note: loaded?.state?.weeks?.['arch:act_old:1']?.notes?.mon };
+    }, STORAGE_KEY);
+    const secondHydrated = await storedHydrated(second);
+    ok(root.loaded && root.tokens.length === 1 && root.tokens[0] === root.token && root.note === 'Back Squat note',
+      'concurrent legacy boot locks migration, publishes one complete token and cleans the loser', JSON.stringify({ tokens: root.tokens }));
+    ok(secondHydrated.weeks?.['arch:act_old:1']?.notes?.mon === 'Back Squat note',
+      'both tabs keep complete archived history after concurrent migration');
+    await context.close();
+  }
+
+  // ── 5. Corrupt/missing slices and malformed split markers fail closed ─────
+  {
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, timezoneId: 'Australia/Sydney' });
+    await context.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); }, [STORAGE_KEY, JSON.stringify(richState())]);
+    await context.addInitScript(pinClock, CLOCK);
+    const page = await context.newPage();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof window._hybridGetProgram === 'function' && !!document.getElementById('homeTodayCard'));
+    await page.waitForTimeout(250);
+    const rootBefore = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+    const token = JSON.parse(rootBefore).storageSliceToken;
+    // Corrupt one archived-week row under the committed token, then reload.
+    const originalRow = await page.evaluate(async (tok) => {
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open('HybridStateSlicesDB', 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const value = await new Promise((resolve) => {
+        const tx = db.transaction('archivedWeeks', 'readonly');
+        const req = tx.objectStore('archivedWeeks').get(`${tok}\u0000arch:act_old:1`);
+        req.onsuccess = () => resolve(req.result);
+        tx.onerror = () => resolve(null);
+      });
+      await new Promise((resolve) => {
+        const tx = db.transaction('archivedWeeks', 'readwrite');
+        tx.objectStore('archivedWeeks').put(null, `${tok}\u0000arch:act_old:1`);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+      db.close();
+      return value;
+    }, token);
+    ok(!!originalRow, 'captured the committed archived row before corrupting it');
+    await page.reload({ waitUntil: 'load' }).catch(() => {});
+    await page.waitForSelector('#migrationRecovery', { timeout: 10000 });
+    const corruptBoot = await page.evaluate((key) => ({
+      root: localStorage.getItem(key),
+      overlay: !!document.getElementById('migrationRecovery'),
+      home: !!document.querySelector('#homeTodayCard:not([hidden])'),
+      heading: document.getElementById('migrationRecoveryTitle')?.textContent || '',
+    }), STORAGE_KEY);
+    ok(corruptBoot.overlay && corruptBoot.root === rootBefore,
+      'corrupt archived slice fails closed and leaves the compact root bytes untouched');
+    ok(corruptBoot.overlay && corruptBoot.root === rootBefore, 'corrupt archived slice stays blocked in recovery, not an empty account', JSON.stringify({ home: corruptBoot.home, heading: corruptBoot.heading }));
+    ok(corruptBoot.heading.length > 0, 'corrupt archived slice recovery screen names the protected state');
+    // Restore the row and prove recovery is possible without data loss.
+    await page.evaluate(async ({ tok, value }) => {
+      const db = await new Promise((resolve) => {
+        const req = indexedDB.open('HybridStateSlicesDB', 1);
+        req.onsuccess = () => resolve(req.result);
+      });
+      await new Promise((resolve) => {
+        const tx = db.transaction('archivedWeeks', 'readwrite');
+        tx.objectStore('archivedWeeks').put(value, `${tok}\u0000arch:act_old:1`);
+        tx.oncomplete = () => resolve();
+      });
+      db.close();
+    }, { tok: token, value: originalRow });
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => typeof window._hybridGetProgram === 'function' && !!document.getElementById('homeTodayCard'));
+    const restored = await storedHydrated(page);
+    ok(restored.weeks?.['arch:act_old:1']?.notes?.mon === 'Back Squat note',
+      'restored archived slice boots again with full history intact');
+    // Delete the slice row entirely -> count mismatch must fail closed too.
+    await page.evaluate(async (tok) => {
+      const db = await new Promise((resolve) => {
+        const req = indexedDB.open('HybridStateSlicesDB', 1);
+        req.onsuccess = () => resolve(req.result);
+      });
+      await new Promise((resolve) => {
+        const tx = db.transaction('archivedWeeks', 'readwrite');
+        tx.objectStore('archivedWeeks').delete(`${tok}\u0000arch:act_old:1`);
+        tx.oncomplete = () => resolve();
+      });
+      db.close();
+    }, token);
+    const rootBeforeMissing = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+    await page.reload({ waitUntil: 'load' }).catch(() => {});
+    await page.waitForSelector('#migrationRecovery', { timeout: 10000 });
+    const missingBoot = await page.evaluate((key) => ({
+      root: localStorage.getItem(key),
+      overlay: !!document.getElementById('migrationRecovery'),
+      home: !!document.getElementById('homeTodayCard:not([hidden])'),
+    }), STORAGE_KEY);
+    ok(missingBoot.overlay && missingBoot.root === rootBeforeMissing,
+      'missing archived slice fails closed without overwriting the root', JSON.stringify({ home: missingBoot.home, overlay: missingBoot.overlay, sameRoot: missingBoot.root === rootBeforeMissing }));
+    await context.close();
+  }
+
+  // Malformed split marker / missing counts: fresh contexts fail closed.
+  for (const variant of ['missing-counts', 'bad-token']) {
+    const state = richState();
+    const token = mintSliceToken();
+    const compact = buildCompactSnapshot(state, { token });
+    if (variant === 'missing-counts') delete compact.storageSliceCounts;
+    else compact.storageSliceToken = 'bad token!';
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, timezoneId: 'Australia/Sydney' });
+    const seededRaw = JSON.stringify(compact);
+    await context.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); }, [STORAGE_KEY, seededRaw]);
+    await context.addInitScript(pinClock, CLOCK);
+    const page = await context.newPage();
+    await page.goto(base, { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.waitForSelector('#migrationRecovery', { timeout: 10000 });
+    const failed = await page.evaluate((key) => ({
+      root: localStorage.getItem(key),
+      overlay: !!document.getElementById('migrationRecovery'),
+      home: !!document.querySelector('#homeTodayCard:not([hidden])'),
+    }), STORAGE_KEY);
+    ok(failed.overlay && failed.root === seededRaw,
+      `${variant} split envelope fails closed with untouched bytes`, JSON.stringify({ home: failed.home, overlay: failed.overlay, sameRoot: failed.root === seededRaw }));
+    await context.close();
+  }
+
+  // ── 6. IndexedDB unavailable during startup ────────────────────────────────
+  {
+    // Legacy full root: falls back to the full-state path and stays readable.
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, timezoneId: 'Australia/Sydney' });
+    await context.addInitScript((key) => {
+      Object.defineProperty(window, 'indexedDB', { configurable: true, get() { return undefined; } });
+    }, null);
+    await context.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); }, [STORAGE_KEY, JSON.stringify(richState())]);
+    await context.addInitScript(pinClock, CLOCK);
+    const page = await context.newPage();
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof window._hybridGetProgram === 'function' && !!document.getElementById('homeTodayCard'));
+    await page.waitForTimeout(250);
+    const legacyFallback = await page.evaluate(async (key) => {
+      const stateMod = await import('/js/state.js');
+      const before = {
+        archived: !!stateMod.appState.weeks?.['arch:act_old:1'],
+        recording: stateMod.appState.activityRecordings?.['fit_aaaaaaaaaaaaaaaa']?.title || '',
+        marker: JSON.parse(localStorage.getItem(key) || '{}').storageSplitVersion || null,
+      };
+      stateMod.appState.settings.name = 'Offline fallback saved';
+      const saved = await stateMod.saveStateToLocalStorage(true);
+      const raw = JSON.parse(localStorage.getItem(key) || '{}');
+      return { before, saved, rawArchive: !!raw.weeks?.['arch:act_old:1'], rawMarker: raw.storageSplitVersion || null };
+    }, STORAGE_KEY);
+    ok(legacyFallback.before.archived && legacyFallback.before.recording === 'Old Run A',
+      'IndexedDB-unavailable legacy boot hydrates archived week and recording');
+    ok(legacyFallback.saved && legacyFallback.rawArchive && legacyFallback.rawMarker === null,
+      'IndexedDB-unavailable save uses the full legacy state path without losing history');
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => typeof window._hybridGetProgram === 'function' && !!document.getElementById('homeTodayCard'));
+    const offlineReload = await storedHydrated(page);
+    ok(offlineReload.settings?.name === 'Offline fallback saved' && !!offlineReload.weeks?.['arch:act_old:1'],
+      'reload with IndexedDB still unavailable keeps the complete saved history');
+    await context.close();
+  }
+  {
+    // Compact split root with IndexedDB unavailable: recovery, never empty init.
+    const state = richState();
+    const compact = buildCompactSnapshot(state, { token: mintSliceToken() });
+    const rawCompact = JSON.stringify(compact);
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, timezoneId: 'Australia/Sydney' });
+    await context.addInitScript(() => {
+      Object.defineProperty(window, 'indexedDB', { configurable: true, get() { return undefined; } });
+    }, null);
+    await context.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); }, [STORAGE_KEY, rawCompact]);
+    await context.addInitScript(pinClock, CLOCK);
+    const page = await context.newPage();
+    await page.goto(base, { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.waitForSelector('#migrationRecovery', { timeout: 10000 });
+    const splitUnavailable = await page.evaluate((key) => ({
+      root: localStorage.getItem(key),
+      home: !!document.querySelector('#homeTodayCard:not([hidden])'),
+      exists: !!document.getElementById('migrationRecovery'),
+    }), STORAGE_KEY);
+    ok(splitUnavailable.exists && splitUnavailable.root === rawCompact,
+      'split root with IndexedDB unavailable stops in recovery and preserves root bytes', JSON.stringify({ home: splitUnavailable.home, exists: splitUnavailable.exists, sameRoot: splitUnavailable.root === rawCompact }));
+    await context.close();
+  }
+
+  // ── 7. Two tabs: a stale generation save is refused, never overwrites ─────
+  {
+    const context = await createBrowserContext(browser, { viewport: { width: 390, height: 900 }, timezoneId: 'Australia/Sydney' });
+    await context.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); }, [STORAGE_KEY, JSON.stringify(richState())]);
+    await context.addInitScript(pinClock, CLOCK);
+    const staleLive = await context.newPage();
+    const staleSlice = await context.newPage();
+    const writer = await context.newPage();
+    for (const page of [staleLive, staleSlice, writer]) {
+      await page.goto(base, { waitUntil: 'load' });
+      await page.waitForFunction(() => typeof window._hybridGetProgram === 'function' && !!document.getElementById('homeTodayCard'));
+    }
+    await writer.waitForTimeout(250);
+    const oldRoot = await writer.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+    const oldToken = JSON.parse(oldRoot).storageSliceToken;
+    const committed = await writer.evaluate(async () => {
+      const stateMod = await import('/js/state.js');
+      const next = JSON.parse(JSON.stringify(stateMod.appState));
+      next.settings.name = 'Generation B committed';
+      next.weeks['arch:act_old:1'].notes.mon = 'Generation B archived note';
+      const raw = await stateMod.commitImportedStateSafe(next);
+      const root = JSON.parse(localStorage.getItem('hybrid_engine_v2_state'));
+      return { resultLength: raw.length, token: root.storageSliceToken, name: stateMod.appState.settings.name };
+    });
+    ok(committed.token && committed.token !== oldToken && committed.name === 'Generation B committed',
+      'second tab committed a new split generation', committed.token);
+    await writer.waitForTimeout(300);
+    // Stale live-only save must be refused and keep the new root intact.
+    const staleLiveResult = await staleLive.evaluate(async () => {
+      const stateMod = await import('/js/state.js');
+      stateMod.appState.settings.name = 'Stale live overwrite';
+      const saved = await stateMod.saveStateToLocalStorage(true);
+      return {
+        saved,
+        toast: document.getElementById('sysToast')?.textContent || '',
+        rootName: JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').settings?.name || '',
+        rootToken: JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}').storageSliceToken || '',
+      };
+    });
+    ok(staleLiveResult.saved === false && staleLiveResult.rootToken === committed.token
+      && staleLiveResult.rootName === 'Generation B committed',
+    'stale tab live save is refused without touching the newer compact root');
+    ok(/another tab/i.test(staleLiveResult.toast) && /reload/i.test(staleLiveResult.toast),
+      'stale tab reports a clear other-tab reload message');
+    // Stale archived-slice save must be refused before writing slices/root.
+    const staleSliceResult = await staleSlice.evaluate(async () => {
+      const stateMod = await import('/js/state.js');
+      const split = await import('/js/state/split-storage.js');
+      stateMod.appState.weeks['arch:act_old:1'].notes.mon = 'Stale archived overwrite';
+      split.markArchivedWeekDirty('arch:act_old:1');
+      const saved = await stateMod.saveStateToLocalStorage(true);
+      const root = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      return { saved, rootToken: root.storageSliceToken || '', toast: document.getElementById('sysToast')?.textContent || '' };
+    });
+    ok(staleSliceResult.saved === false && staleSliceResult.rootToken === committed.token,
+      'stale tab archived save is refused before mutating the root');
+    const rootCheck = await writer.evaluate(async () => {
+      const split = await import('/js/state/split-storage.js');
+      const root = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      const loaded = await split.readSplitSnapshotState(root);
+      return {
+        ok: loaded?.ok,
+        name: loaded?.state?.settings?.name,
+        note: loaded?.state?.weeks?.['arch:act_old:1']?.notes?.mon,
+      };
+    });
+    ok(rootCheck.ok && rootCheck.name === 'Generation B committed'
+      && rootCheck.note === 'Generation B archived note',
+    'newer generation remains complete and uncorrupted after refused stale saves', JSON.stringify(rootCheck));
+    // Reloading the stale tab adopts the committed generation.
+    await staleLive.reload({ waitUntil: 'load' });
+    await staleLive.waitForFunction(() => typeof window._hybridGetProgram === 'function' && !!document.getElementById('homeTodayCard'));
+    const afterReload = await staleLive.evaluate(async () => {
+      const stateMod = await import('/js/state.js');
+      return {
+        name: stateMod.appState.settings.name,
+        note: stateMod.appState.weeks?.['arch:act_old:1']?.notes?.mon,
+      };
+    });
+    ok(afterReload.name === 'Generation B committed' && afterReload.note === 'Generation B archived note',
+      'reloading a stale tab hydrates the newer committed generation');
     await context.close();
   }
 } finally {

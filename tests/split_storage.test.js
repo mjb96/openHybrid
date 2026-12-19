@@ -7,7 +7,9 @@ import {
   STORAGE_SPLIT_VERSION, isArchivedWeekKey, mintSliceToken,
   buildCompactSnapshot, splitStateSlices, materializeStateFromSlices,
   writeTokenSlices, readTokenSlices, updateTokenSlices, cleanupTokensExcept,
-  clearAllSliceData, sameSliceContent,
+  clearAllSliceData, sameSliceContent, isSplitSnapshot, hasSplitStorageMarkers,
+  isValidSliceCounts, sliceCountsMatchMarker, readSplitSnapshotState,
+  deleteTokenSlices,
 } from '../js/state/split-storage.js';
 
 function stateFixture() {
@@ -123,4 +125,132 @@ test('token read/write reports failure honestly when IndexedDB is unavailable', 
   } finally {
     Object.defineProperty(globalThis, 'indexedDB', { value: saved, configurable: true });
   }
+});
+
+
+test('split marker/count integrity helpers fail closed on missing or corrupt markers', () => {
+  const state = stateFixture();
+  const compact = buildCompactSnapshot(state, { token: 'tok_marker12345' });
+  assert.equal(isSplitSnapshot(compact), true);
+  assert.equal(hasSplitStorageMarkers(compact), true);
+  assert.equal(isValidSliceCounts(compact.storageSliceCounts), true);
+  assert.equal(isValidSliceCounts(undefined), false);
+  assert.equal(isValidSliceCounts({ archivedWeeks: '2', recordings: 2 }), false);
+  assert.equal(isValidSliceCounts({ archivedWeeks: -1, recordings: 0 }), false);
+  assert.equal(hasSplitStorageMarkers({ weeks: {} }), false);
+
+  const slices = splitStateSlices(state);
+  assert.equal(sliceCountsMatchMarker(compact, slices).ok, true);
+  const noCounts = { ...compact };
+  delete noCounts.storageSliceCounts;
+  assert.equal(isSplitSnapshot(noCounts), true, 'marker + token still identify a split root');
+  assert.equal(hasSplitStorageMarkers(noCounts), true);
+  const missing = sliceCountsMatchMarker(noCounts, slices);
+  assert.equal(missing.ok, false);
+  assert.equal(missing.reason, 'slice-count-marker-invalid');
+  const wrongCounts = { ...compact, storageSliceCounts: { archivedWeeks: 2, recordings: 1 } };
+  assert.equal(sliceCountsMatchMarker(wrongCounts, slices).reason, 'slice-count-mismatch');
+
+  const malformedToken = { ...compact, storageSliceToken: 'bad token!' };
+  assert.equal(isSplitSnapshot(malformedToken), false);
+  assert.equal(hasSplitStorageMarkers(malformedToken), true);
+  assert.equal(isSplitSnapshot({ ...compact, storageSplitVersion: 2 }), false);
+  assert.equal(hasSplitStorageMarkers({ ...compact, storageSplitVersion: 2 }), true);
+});
+
+test('readSplitSnapshotState reports invalid split envelopes and missing counts instead of partial state', async () => {
+  await clearAllSliceData();
+  const token = mintSliceToken();
+  const state = stateFixture();
+  const slices = splitStateSlices(state);
+  assert.equal((await writeTokenSlices(token, slices)).ok, true);
+  const compact = buildCompactSnapshot(state, { token });
+
+  const loaded = await readSplitSnapshotState(JSON.parse(JSON.stringify(compact)));
+  assert.equal(loaded.ok, true);
+  assert.deepEqual(loaded.state.weeks, state.weeks);
+
+  const invalidToken = await readSplitSnapshotState({ ...compact, storageSliceToken: 'bad token!' });
+  assert.equal(invalidToken.ok, false);
+  assert.equal(invalidToken.reason, 'split-snapshot-invalid');
+
+  const missingCounts = { ...compact };
+  delete missingCounts.storageSliceCounts;
+  const missing = await readSplitSnapshotState(missingCounts);
+  assert.equal(missing.ok, false);
+  assert.equal(missing.reason, 'slice-count-marker-invalid');
+
+  const missingToken = await readSplitSnapshotState({ ...compact, storageSliceToken: 'tok_doesnotexist1' });
+  assert.equal(missingToken.ok, false);
+  assert.equal(missingToken.reason, 'slice-count-mismatch');
+
+  assert.equal(await readSplitSnapshotState({ weeks: {} }), null, 'legacy full state stays legacy');
+
+  // Invalid slice values must not be accepted as history: they are ignored on
+  // read, so the marker count no longer matches and boot fails closed.
+  await new Promise((resolve, reject) => {
+    const req = indexedDB.open('HybridStateSlicesDB', 1);
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      const tx = db.transaction('archivedWeeks', 'readwrite');
+      tx.objectStore('archivedWeeks').put(null, `${token}\u0000arch:act_old:4`);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+  const corrupt = await readSplitSnapshotState(JSON.parse(JSON.stringify(compact)));
+  assert.equal(corrupt.ok, false);
+  assert.equal(corrupt.reason, 'slice-count-mismatch');
+});
+
+test('writeTokenSlices rejects invalid slice payloads before writing any rows', async () => {
+  await clearAllSliceData();
+  const token = mintSliceToken();
+  const badWeek = await writeTokenSlices(token, {
+    archivedWeeks: { 'arch:bad:1': null },
+    recordings: {},
+  });
+  assert.equal(badWeek.ok, false);
+  assert.equal((await readTokenSlices(token)).counts.archivedWeeks, 0);
+  const badRecording = await writeTokenSlices(token, {
+    archivedWeeks: {},
+    recordings: { fit_bad: { title: 'Missing id' } },
+  });
+  assert.equal(badRecording.ok, false);
+  assert.equal((await readTokenSlices(token)).counts.recordings, 0);
+});
+
+test('deleteTokenSlices removes only the named abandoned generation', async () => {
+  await clearAllSliceData();
+  const kept = mintSliceToken();
+  const abandoned = mintSliceToken();
+  const slices = splitStateSlices(stateFixture());
+  assert.equal((await writeTokenSlices(kept, slices)).ok, true);
+  assert.equal((await writeTokenSlices(abandoned, slices)).ok, true);
+  const deleted = await deleteTokenSlices(abandoned);
+  assert.equal(deleted.ok, true);
+  assert.equal((await readTokenSlices(abandoned)).counts.archivedWeeks, 0);
+  assert.equal(sameSliceContent(await readTokenSlices(kept), slices), true);
+});
+
+test('an old cached client saving the compact root preserves split markers and live edits', async () => {
+  await clearAllSliceData();
+  const token = mintSliceToken();
+  const state = stateFixture();
+  const slices = splitStateSlices(state);
+  assert.equal((await writeTokenSlices(token, slices)).ok, true);
+  const compact = JSON.parse(JSON.stringify(buildCompactSnapshot(state, { token })));
+  // Old client spreads the parsed compact object into appState, edits a live
+  // setting/weeks entry it understands, and writes JSON.stringify(appState).
+  compact.settings.theme = 'light';
+  compact.weeks['2'].notes = { mon: 'Edited by stale cached client' };
+  assert.equal(isSplitSnapshot(compact), true, 'old-client save keeps split markers');
+  const loaded = await readSplitSnapshotState(compact);
+  assert.equal(loaded.ok, true);
+  assert.equal(loaded.state.settings.theme, 'light');
+  assert.equal(loaded.state.weeks['2'].notes.mon, 'Edited by stale cached client');
+  assert.equal(loaded.state.weeks['arch:act_old:4'].notes, undefined);
+  assert.equal(loaded.state.weeks['arch:act_old:4'].lifts.mon['Back Squat'][0].w, '90');
+  assert.equal(loaded.state.activityRecordings.fit_fedcba9876543210.title, 'Garmin Run 2');
 });

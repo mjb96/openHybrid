@@ -14,6 +14,13 @@ export function migrationRecoveryCopy(error) {
       action: 'Retry',
     };
   }
+  if (error && typeof error === 'object' && 'reloadRequired' in error && error.reloadRequired) {
+    return {
+      title: 'Data changed in another tab',
+      message: 'Another open tab changed the saved training data while this one was starting. Reload to continue with the latest data. Nothing in this tab was saved over it.',
+      action: 'Reload',
+    };
+  }
   const futureSchema = !!(error && typeof error === 'object' &&
     'fromVersion' in error && 'toVersion' in error &&
     error.fromVersion === error.toVersion);

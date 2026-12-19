@@ -1,0 +1,83 @@
+{
+  "checks": [
+    {
+      "id": "m2/legacy-marker",
+      "pass": true,
+      "detail": {
+        "version": "0.21.1",
+        "build": "b1c96fab1c337",
+        "marker": null
+      }
+    },
+    {
+      "id": "m2/history-paginated",
+      "pass": true,
+      "detail": 60
+    },
+    {
+      "id": "m2/legacy-status-saved",
+      "pass": true,
+      "detail": {
+        "marker": null,
+        "archivedWeeks": 80,
+        "recordings": 1,
+        "note": "Edited in M2 before M1 split"
+      }
+    },
+    {
+      "id": "m1/boot-migrated-compact",
+      "pass": true,
+      "detail": {
+        "marker": 1,
+        "rootArchived": 0,
+        "rootRecordings": 0,
+        "compactChars": 8040,
+        "legacyChars": 44699,
+        "counts": {
+          "archivedWeeks": 80,
+          "recordings": 1
+        }
+      }
+    },
+    {
+      "id": "m1/slices-complete",
+      "pass": true,
+      "detail": {
+        "archivedWeeks": 80,
+        "recordings": 1
+      }
+    },
+    {
+      "id": "m1/m2-edits-preserved",
+      "pass": true,
+      "detail": {
+        "note": "Edited in M2 before M1 split",
+        "titles": [
+          "Renamed before split"
+        ]
+      }
+    },
+    {
+      "id": "m1/m2-history-survives",
+      "pass": true,
+      "detail": {
+        "rows": 60,
+        "title": "Renamed before split Imported from CSV",
+        "calDays": 2
+      }
+    },
+    {
+      "id": "m1/m2-edited-note-visible",
+      "pass": true,
+      "detail": "Renamed before split\nThursday, 16 Jul\nStrength\nImported from CSV\n\nBack Squat\n\nRepeat\nRename\nShare\nEdit workout\nSummary\nBreakdown\nVS LAST TIME · MONDAY, 6 JAN\n0 "
+    },
+    {
+      "id": "no-page-errors",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "passed": 9,
+  "failed": 0,
+  "finishedAt": "2026-12-19T10:09:56.199Z"
+}

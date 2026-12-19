@@ -1,11 +1,16 @@
 # M1 — Data safety, storage and coaching accuracy (bounded implementation ledger)
 
-*Status: DONE locally on branch `opencode/m1-data-safety` above merged `main`
-`24b8f8de` (`0.21.0` + merged v1.0 readiness review PR #544); draft PR pending
-exact-head CI and owner merge approval. Public version `0.22.0` (MINOR), internal
-build `b6abbe40df4c2` / precache `openhybrid-v122-h1ce3e6e5a6d3`. This is the authoritative M1 implementation/acceptance
-ledger. Physical Android and genuine Garmin FIT validation remain **NOT RUN**;
-this milestone does not claim `v1.0.0` readiness.*
+*Status: **reconciled onto merged main `26e82a7b` (M2 `0.21.1`) as draft PR
+#545 candidate on `opencode/m1-data-safety`**; local implementation and
+integrated gates DONE, exact-head CI and separate owner merge approval pending.
+The original M1 head `b7e9d4fb` was reconciled by merge commit `301bcb3e` with
+semantic conflict resolution preserving both M1 and M2 behaviour. Public version
+`0.22.0` (MINOR), current internal build `bcc3bb8b1fbcf` / precache
+`openhybrid-v122-hbd64ac7430a5` (regenerated via canonical scripts). This is the
+authoritative M1 implementation/acceptance ledger. Physical Android and genuine
+Garmin FIT validation remain **NOT RUN**; this milestone does not claim
+`v1.0.0` readiness. M2 merged/production evidence is in the
+[M2 ledger](../m2-ux-fixes/README.md).*
 
 ## Scope (owner-authorised)
 
@@ -151,6 +156,60 @@ Address the three accepted readiness findings without unrelated features:
   320 dark 200% and the escalation check, inspected for layout/overflow and
   calm copy.
 
+## Additional data-safety failure-mode review (19 December 2026)
+
+Focused review of the new persistence architecture, with fixes and executable
+regression evidence on the integrated tree:
+
+| Failure mode | Verified behaviour / correction | Evidence |
+| --- | --- | --- |
+| Interrupted migration boundaries | Compact-root failure after slice write leaves legacy bytes intact and cleans the orphan token; slice-write failure during legacy migration falls back to full-state storage and retries; an orphan token from a crash before root commit is cleaned on retry; concurrent two-tab legacy boot uses Web Locks (`navigator.locks`) and adopts the winning valid split generation without deleting its slices. | `m1-split-storage-browser-check` scenarios 1, 4b, 4c; `tests/split_storage.test.js` |
+| IndexedDB unavailable at startup | Legacy full root falls back to full-state path (history preserved across save/reload); split compact root stops in protected recovery with root bytes untouched and never opens an empty/partial account. | `m1-split-storage-browser-check` scenario 6 |
+| Legacy root with missing slices / corrupt slices / malformed markers | Fixed fail-closed gaps: marker counts are now required non-negative integers, malformed marker/token/count fields are rejected instead of being treated as legacy state, corrupt archived rows are ignored on read (causing count mismatch) and invalid slices are rejected before write. Boot stops in `#migrationRecovery` without overwriting root bytes or clearing tokens; restoring slices recovers. | `tests/split_storage.test.js` (marker/count/corrupt-row tests); `m1-split-storage-browser-check` scenario 5; `js/state/split-storage.js`, `js/state.js`, `js/settings.js` |
+| Stale cached assets / previous installation | Old-client compact-root saves preserve token markers and root additions are merged into the token; malformed split envelopes fail closed instead of being imported as partial state; `downloadImportBackup`/`restoreImportBackup` refuse invalid split snapshots. | `tests/split_storage.test.js` old-client save; `m1-split-storage-browser-check` scenario 2; `js/settings.js` |
+| Two tabs with conflicting state generations | Fixed stale-write defect with a committed root generation guard: if the stored split root token or marker counts changed (e.g. another tab committed a new generation), a stale tab refuses both live and archived saves before touching slices/root, shows an explicit "another tab — reload" error, and reload adopts the newer generation. Cleanup keeps the current root token so another tab's active token is not deleted. | `m1-split-storage-browser-check` scenario 7 (live + archived stale saves); `js/state.js` |
+| Failed IndexedDB transaction | Synchronous slice failure and real transaction abort both report failure, restore live state and leave committed slice rows intact; retry succeeds; no false success toast. | `m1-rollback-browser-check` scenarios 6, 6c; `tests/split_storage.test.js` |
+| Failed localStorage root commit after slice writes | Both normal archived edits and import Replace roll back the slice transaction to its committed rows, restore live state, keep the old compact root/token pointer and clear staging; reload shows the previous complete history. | `m1-rollback-browser-check` scenario 6b; `m1-data-safety-browser-check` scenario 2d |
+| Insufficient disk space during restore | Staging quota failure leaves localStorage/routes/streams untouched and staging cleared; surfaces a clear "Device storage is full — the backup could not be staged" message (previously raw `stream-staging-failed`); root-commit quota failure leaves previous state and slices intact. | `m1-data-safety-browser-check` scenario 2d; `js/settings.js` |
+| Restore cancellation / termination | Preview cancel clears staging and writes nothing; corrupt archives refuse without preview; reload during an unconfirmed restore keeps previous live state and the next import clears orphan staging; successful restore clears staging then survives reload/re-export. | `m1-data-safety-browser-check` scenarios 2a–2d |
+| Android private mirror recovery | Mirror full-state recovery re-splits safely, preserves archived weeks/recordings and subsequent mirror writes remain complete; mirror choice tests cover newer/older/invalid/writeback-failure cases; JVM tests cover chunked native export/import. | `m1-split-storage-browser-check` scenario 3; `tests/state_mirror.test.js`; Android JVM tests |
+| Empty/corrupt saved value | Empty stored state string is treated as protected recovery instead of a new account; corrupt JSON preserves original bytes and offers recovery export. | `js/state.js` empty-string guard + corrupt detection; covered by existing recovery tests and split check scenario 5 |
+| Last-known-good retention | No slice/root cleanup occurs before a verified durable commit; root-token and backup-token retention prevents cleanup from deleting a referenced/active generation; stale-tab saves are refused rather than overwriting. Concurrent legacy boot is lock-serialized. | `tests/split_storage.test.js`; split check scenarios 1, 4b, 4c, 7 |
+
+**Residual limits:** physical Android device acceptance (SAF, mirror, quota,
+process-kill) remains **NOT RUN**; the Web Locks serialization falls back to the
+prior ordering only in browsers without `navigator.locks`; genuine Garmin FIT
+validation remains **NOT RUN**.
+
+## Integrated M1+M2 verification (19 December 2026)
+
+- Merge commit `301bcb3e` onto `main` `26e82a7b`; conflict resolution combined
+  both docs/ledgers, kept `0.22.0` and regenerated `js/build-info.js`/`sw.js`
+  canonically. Combined runtime checks: configure/`History` pagination and
+  filters/search/calendar work from split archived slices; failed historical
+  edits beyond the first 60 rows keep the draft open and roll back live+slice
+  rows; archived imported activities rename and survive reload; partial receipt
+  basis and active sticky header remain intact.
+- `npm run verify` PASS — typecheck, version `0.22.0` mirrors, build-id/precache
+  checks, guards, **4,070/4,070 Node tests**, `SMOKE OK` (integrated run before
+  the final browser-script-only additions; rerun after docs on the committed
+  candidate).
+- `node scripts/m1-benchmark.mjs` PASS on the integrated tree (10y/500-FIT
+  real-UI OHB round-trip + 500 streams/180,500 samples/1,500 laps/route/titles
+  semantic equivalence; 15y/750 stress; 71.52 MB legacy v4 UI import; refreshed
+  `evidence.json`). Cross-version migration (legacy data operated through merged
+  M2 `0.21.1` UI including rename/edit beyond page one, then booted on integrated
+  M1) passed **9/9** checks: [`evidence/cross-version-migration.json`](evidence/cross-version-migration.json).
+- `node scripts/m2-history-scale.mjs` PASS on the integrated tree: 2,576
+  activities → 60 rows / 2,404 DOM nodes (−93.78%), open 194 ms / render 111 ms,
+  `Show more` to 120 rows in 165 ms, oldest search and full calendar pass;
+  integrated `history-browser-check` reports large History open ~100–106 ms and
+  adds historical edit/failure/rename/calendar scenarios. Refreshed
+  `docs/design/m2-ux-fixes/evidence/history-scale.json`.
+- Final full local `npm run preflight` (80 checks), Android Gradle tests/lint/
+  debug build and exact-head GitHub CI/CodeQL/Workers results for the reconciled
+  PR head are recorded on PR #545 and in [HANDOFF.md](../../../HANDOFF.md).
+
 ## Measured evidence
 
 Generated by `node scripts/m1-benchmark.mjs` → [`evidence.json`](evidence.json)
@@ -208,7 +267,7 @@ recordings intact.
 | M1.4a | Baseline evidence helper + readiness snapshot/band/recovery/consumers | DONE | `tests/load_baseline.test.js` + readiness/risk/progression tests |
 | M1.4b | Risk signals/copy + C preserved/F fixed/D-E-G preserved | DONE | `tests/risk.test.js`, `tests/readiness_band.test.js`, `tests/readiness_snapshot.test.js`, first-week browser check |
 | M1.4c | Rendered Light/dark screenshots + literature/rules docs | DONE | 25 captures under `docs/screenshots/m1-data-safety/first-week/`; rules/limits above |
-| M1.5 | Contracts/roadmap/handoff/findings updated, verify/preflight/Android/benchmarks/CI, draft PR head+CI | DONE locally; exact-head CI/owner merge pending | `npm run verify` 4,057/4,057 pass; Android gradle `testDebugUnitTest lintDebug assembleDebug` BUILD SUCCESSFUL (versionName 0.22.0, assets build `b6abbe40df4c2`); full local `npm run preflight` PASS **80/80 required browser checks in 878.5 s**; draft PR exact head/CI on PR; physical Android and real Garmin FIT **NOT RUN** |
+| M1.5 | Reconciled onto merged M2 `0.21.1`, contracts/roadmap/handoff/findings updated, verify/preflight/Android/benchmarks/CI, draft PR exact head+CI | DONE locally; exact-head CI/owner merge pending | integrated `npm run verify` 4,070/4,070 pass; M1 benchmark PASS; M2 history scale PASS; cross-version M2→M1 9/9; focused M1/M2 browser checks PASS; final 80-check preflight/Android/CI recorded on PR #545; physical Android and real Garmin FIT **NOT RUN** |
 
 ## Files (primary owners)
 

@@ -37,6 +37,7 @@ import {
   readTokenSlices, writeTokenSlices, updateTokenSlices, cleanupTokensExcept,
   clearAllSliceData, mintSliceToken, isArchivedWeekKey, peekSliceDirty, clearSliceDirty, clearSliceDirtyIfGeneration,
   readSliceRows, markStateSlicesDirty, splitRootExtras,
+  hasSplitStorageMarkers, isValidSliceCounts, STORAGE_SLICE_COUNTS_KEY, STORAGE_SLICE_TOKEN_KEY,
 } from './state/split-storage.js';
 export { markStateSlicesDirty };
 import {
@@ -162,8 +163,11 @@ export async function commitImportedStateSafe(nextState, options = {}) {
     clearSliceDirty();
     _syncPersistedSliceRefs();
     const keeps = [token];
+    const rootToken = _currentRootToken(storage);
+    if (rootToken) keeps.push(rootToken);
     const backupToken = _backupSnapshotToken(storage);
     if (backupToken) keeps.push(backupToken);
+    _captureCommittedSplitRoot(storage);
     void cleanupTokensExcept(keeps);
     return fullJson;
   }
@@ -174,6 +178,7 @@ export async function commitImportedStateSafe(nextState, options = {}) {
   if (!options.storage) {
     _lastCommittedCompactJson = fullJson;
     _lastCommittedWasSplit = false;
+    _committedSplitRoot = null;
   }
   return fullJson;
 }
@@ -188,7 +193,10 @@ export async function commitImportedStateSafe(nextState, options = {}) {
  */
 export async function materializeStoredStateRaw(raw, options = {}) {
   const parsed = JSON.parse(String(raw));
-  if (!isSplitSnapshot(parsed)) return stripStorageMarkers(parsed);
+  if (!isSplitSnapshot(parsed)) {
+    if (hasSplitStorageMarkers(parsed)) throw new Error('The previous split backup snapshot is invalid.');
+    return stripStorageMarkers(parsed);
+  }
   const token = splitSnapshotToken(parsed);
   const slices = await readTokenSlices(token);
   if (!slices.ok) throw new Error('The previous split backup slices could not be read.');
@@ -226,8 +234,12 @@ export async function rollbackCommittedStorage(snapshot, previousState, options 
   clearSliceDirty();
   setAppState(previousState);
   _syncPersistedSliceRefs();
+  if (_sliceReady) _captureCommittedSplitRoot(storage);
+  else _committedSplitRoot = null;
   if (token) {
     const keeps = [token];
+    const rootToken = _currentRootToken(storage);
+    if (rootToken) keeps.push(rootToken);
     const backupToken = _backupSnapshotToken(storage);
     if (backupToken) keeps.push(backupToken);
     void cleanupTokensExcept(keeps);
@@ -249,6 +261,10 @@ export async function clearSplitStorageForReset() {
   _persistedArchivedRefs = new Map();
   _persistedRecordingRefs = new Map();
   _lastCommittedCompactJson = null;
+  _committedSplitRoot = null;
+  _storageConflictNotified = false;
+  _splitConflictDetected = false;
+  _storageFailureNotified = false;
   clearSliceDirty();
   try { await clearAllSliceData(); } catch { /* best-effort */ }
 }
@@ -905,8 +921,69 @@ let _lastCommittedCompactJson = null;
 let _lastCommittedWasSplit = false;
 let _sliceFlushPromise = null;
 let _rollbackEventScheduled = false;
+let _committedSplitRoot = null; // { absent:true } | { token, countsSig } | { invalid:true }
+let _storageConflictNotified = false;
+let _splitConflictDetected = false;
 
 function _now() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
+
+function _readSplitRootSignature(storage = _defaultStorage()) {
+  if (!storage) return { ok: false, reason: 'storage-unavailable' };
+  let raw;
+  try { raw = storage.getItem(STORAGE_KEY); } catch { return { ok: false, reason: 'storage-read-failed' }; }
+  if (!raw) return { ok: true, absent: true };
+  try {
+    const parsed = JSON.parse(raw);
+    if (!isSplitSnapshot(parsed) || !isValidSliceCounts(parsed[STORAGE_SLICE_COUNTS_KEY])) {
+      return { ok: false, reason: 'root-invalid' };
+    }
+    return {
+      ok: true,
+      absent: false,
+      token: parsed[STORAGE_SLICE_TOKEN_KEY],
+      countsSig: JSON.stringify(parsed[STORAGE_SLICE_COUNTS_KEY]),
+    };
+  } catch {
+    return { ok: false, reason: 'root-unreadable' };
+  }
+}
+
+function _captureCommittedSplitRoot(storage = _defaultStorage()) {
+  const sig = _readSplitRootSignature(storage);
+  if (!sig.ok) { _committedSplitRoot = { invalid: true }; return; }
+  _committedSplitRoot = sig.absent
+    ? { absent: true }
+    : { token: sig.token, countsSig: sig.countsSig };
+}
+
+function _splitRootMatchesCommitted(storage = _defaultStorage()) {
+  if (!_committedSplitRoot) return true;
+  const sig = _readSplitRootSignature(storage);
+  if (!sig.ok) return false;
+  if (_committedSplitRoot.absent) return !!sig.absent;
+  if (sig.absent || _committedSplitRoot.invalid) return false;
+  return sig.token === _committedSplitRoot.token && sig.countsSig === _committedSplitRoot.countsSig;
+}
+
+function _currentRootToken(storage = _defaultStorage()) {
+  const sig = _readSplitRootSignature(storage);
+  return sig.ok && !sig.absent ? sig.token : null;
+}
+
+function _handleSplitConflict() {
+  _splitConflictDetected = true;
+  _persistenceSuspended = true;
+  suppressSuccessToastsUntilNextTurn();
+  if (!_storageConflictNotified) {
+    _storageConflictNotified = true;
+    if (typeof document !== 'undefined') {
+      showToast('Training data changed in another tab — reload to continue with the latest data.', true);
+    }
+  }
+  _restoreCommittedLiveState({ keepSlices: true });
+  _emitRollbackReconcile('split-storage-conflict');
+  return false;
+}
 
 // One honest warning per failure streak: a full localStorage must never look
 // like a successful save.
@@ -1165,6 +1242,9 @@ function writeLocalNow({
   appState.loadMetrics = memoizedLoadMetrics(appState);
   const t0 = _persistDebug ? _now() : 0;
   const splitActive = _sliceReady && !_sliceFallback && !!_sliceToken;
+  if (splitActive && !_splitRootMatchesCommitted()) {
+    return _handleSplitConflict();
+  }
   const json = splitActive
     ? JSON.stringify(buildCompactSnapshot(appState, { token: _sliceToken }))
     : JSON.stringify(appState);
@@ -1203,6 +1283,8 @@ function writeLocalNow({
   _storageFailureNotified = false;
   _lastCommittedCompactJson = liveBaselineJson;
   _lastCommittedWasSplit = splitActive;
+  if (splitActive) _captureCommittedSplitRoot();
+  else _committedSplitRoot = null;
   if (requireLocal) cancelPendingLocalSave();
   // Android app-private mirror receives the FULL state (all archived weeks and
   // recording metadata) even when localStorage stores a compact split snapshot,
@@ -1249,12 +1331,16 @@ if (typeof window !== 'undefined') {
 
 export async function saveStateToLocalStorage(suppressToast = false, options = {}) {
   if (_persistenceSuspended) return false;
+  if (_sliceReady && !_sliceFallback && _sliceToken && !_splitRootMatchesCommitted()) {
+    return _handleSplitConflict();
+  }
   if (_sliceReady && !_sliceFallback && _sliceToken) {
     // Serialise dirty slice writes; handle a concurrent flush without
     // overwriting newer committed changes.
     while (_sliceFlushPromise) {
       try { await _sliceFlushPromise; } catch { /* previous caller handles its own failure */ }
     }
+    if (!_splitRootMatchesCommitted()) return _handleSplitConflict();
     const changes = _collectSliceChanges();
     if (_hasSliceChanges(changes)) {
       const task = (async () => {
@@ -1263,11 +1349,19 @@ export async function saveStateToLocalStorage(suppressToast = false, options = {
           await _handleFailedSlicePersist(flush.reason || 'slice-write');
           return false;
         }
+        // Another tab may have committed a newer generation while the slice
+        // transaction was in flight. Roll back best-effort and never write the
+        // stale compact root over its newer one.
+        if (!_splitRootMatchesCommitted()) {
+          await _rollbackCommittedSliceChanges(flush).catch(() => {});
+          return _handleSplitConflict();
+        }
         // Newer synchronous mutations may have landed while the slice
         // transaction was in flight; allow this compact write to reflect the
         // current live state (its queued slice save will follow independently).
         const saved = writeLocalNow({ ...options, allowPendingSlices: true, handleFailure: false });
         if (!saved) {
+          if (_splitConflictDetected) return false;
           suppressSuccessToastsUntilNextTurn();
           _notifyStorageFailure(false);
           await _rollbackCommittedSliceChanges(flush);
@@ -1290,7 +1384,40 @@ export async function saveStateToLocalStorage(suppressToast = false, options = {
 }
 
 
-async function _finalizeSplitStorageOnBoot({ legacyNeedsSplit, splitTokenLoaded, rootExtras = null }) {
+async function _adoptExistingSplitRoot(raw) {
+  const parsed = JSON.parse(raw);
+  if (!isSplitSnapshot(parsed)) return false;
+  const token = splitSnapshotToken(parsed);
+  const slices = await readTokenSlices(token);
+  if (!slices.ok) return false;
+  const counts = sliceCountsMatchMarker(parsed, slices);
+  if (!counts.ok) return false;
+  const adopted = materializeStateFromSlices(parsed, slices);
+  adopted._hadStoredState = true;
+  setAppState(adopted);
+  _sliceToken = token;
+  _sliceReady = true;
+  _sliceFallback = false;
+  _lastCommittedCompactJson = JSON.stringify(buildCompactSnapshot(adopted, { token: null }));
+  _lastCommittedWasSplit = true;
+  _syncPersistedSliceRefs();
+  _captureCommittedSplitRoot();
+  return true;
+}
+
+async function _finalizeSplitStorageOnBootUnlocked({ legacyNeedsSplit, splitTokenLoaded, rootExtras = null, bootRootRaw = null }) {
+  // Another tab may have committed while this boot read localStorage. Adopt a
+  // valid newer split generation instead of overwriting it or deleting slices.
+  if (typeof localStorage !== 'undefined') {
+    let currentRaw = null;
+    try { currentRaw = localStorage.getItem(STORAGE_KEY); } catch { currentRaw = bootRootRaw; }
+    if (currentRaw !== bootRootRaw) {
+      if (currentRaw && await _adoptExistingSplitRoot(currentRaw)) return;
+      const error = { reloadRequired: true };
+      if (typeof document !== 'undefined') showMigrationRecovery(error, document, () => location.reload());
+      throw error;
+    }
+  }
   _persistedArchivedRefs = new Map();
   _persistedRecordingRefs = new Map();
   clearSliceDirty();
@@ -1302,6 +1429,7 @@ async function _finalizeSplitStorageOnBoot({ legacyNeedsSplit, splitTokenLoaded,
     _sliceToken = null;
     _lastCommittedCompactJson = JSON.stringify(appState);
     _lastCommittedWasSplit = false;
+    _committedSplitRoot = null;
     return;
   }
   if (legacyNeedsSplit) {
@@ -1317,6 +1445,7 @@ async function _finalizeSplitStorageOnBoot({ legacyNeedsSplit, splitTokenLoaded,
       _sliceToken = null;
       _lastCommittedCompactJson = JSON.stringify(appState);
       _lastCommittedWasSplit = false;
+      _committedSplitRoot = null;
       _syncPersistedSliceRefs();
       return;
     }
@@ -1335,6 +1464,7 @@ async function _finalizeSplitStorageOnBoot({ legacyNeedsSplit, splitTokenLoaded,
       _sliceToken = null;
       _lastCommittedCompactJson = JSON.stringify(appState);
       _lastCommittedWasSplit = false;
+      _committedSplitRoot = null;
       _syncPersistedSliceRefs();
       return;
     }
@@ -1344,7 +1474,10 @@ async function _finalizeSplitStorageOnBoot({ legacyNeedsSplit, splitTokenLoaded,
     _lastCommittedCompactJson = JSON.stringify(buildCompactSnapshot(appState, { token: null }));
     _lastCommittedWasSplit = true;
     _syncPersistedSliceRefs();
+    _captureCommittedSplitRoot();
     const keeps = [token];
+    const rootToken = _currentRootToken();
+    if (rootToken) keeps.push(rootToken);
     const backupToken = _backupSnapshotToken();
     if (backupToken) keeps.push(backupToken);
     void cleanupTokensExcept(keeps);
@@ -1368,6 +1501,7 @@ async function _finalizeSplitStorageOnBoot({ legacyNeedsSplit, splitTokenLoaded,
         _sliceToken = null;
         _lastCommittedCompactJson = JSON.stringify(appState);
         _lastCommittedWasSplit = false;
+        _committedSplitRoot = null;
         _syncPersistedSliceRefs();
         return;
       }
@@ -1380,6 +1514,7 @@ async function _finalizeSplitStorageOnBoot({ legacyNeedsSplit, splitTokenLoaded,
         _sliceToken = null;
         _lastCommittedCompactJson = JSON.stringify(appState);
         _lastCommittedWasSplit = false;
+        _committedSplitRoot = null;
         _syncPersistedSliceRefs();
         return;
       }
@@ -1390,7 +1525,10 @@ async function _finalizeSplitStorageOnBoot({ legacyNeedsSplit, splitTokenLoaded,
     _lastCommittedCompactJson = JSON.stringify(buildCompactSnapshot(appState, { token: null }));
     _lastCommittedWasSplit = true;
     _syncPersistedSliceRefs();
+    _captureCommittedSplitRoot();
     const keeps = [splitTokenLoaded];
+    const rootToken = _currentRootToken();
+    if (rootToken) keeps.push(rootToken);
     const backupToken = _backupSnapshotToken();
     if (backupToken) keeps.push(backupToken);
     void cleanupTokensExcept(keeps);
@@ -1403,7 +1541,15 @@ async function _finalizeSplitStorageOnBoot({ legacyNeedsSplit, splitTokenLoaded,
   _lastCommittedCompactJson = JSON.stringify(buildCompactSnapshot(appState, { token: null }));
   _lastCommittedWasSplit = true;
   _syncPersistedSliceRefs();
+  _captureCommittedSplitRoot();
   void cleanupTokensExcept([_sliceToken]);
+}
+
+async function _finalizeSplitStorageOnBoot(options) {
+  const locks = typeof navigator !== 'undefined' && navigator.locks
+    && typeof navigator.locks.request === 'function' ? navigator.locks : null;
+  const run = () => _finalizeSplitStorageOnBootUnlocked(options);
+  return locks ? locks.request('openhybrid-split-storage', { mode: 'exclusive' }, run) : run();
 }
 
 export async function pullEngineDataFromStorage() {
@@ -1417,28 +1563,36 @@ export async function pullEngineDataFromStorage() {
   // over localStorage, so parsing afterwards destroyed an unreadable blob before
   // it could be quarantined (no _corrupt copy, no recovery screen, no signal).
   let corruptRaw = null;
+  let corruptDetected = false;
   let splitTokenLoaded = null;
   let splitLoadError = null;
   let legacyNeedsSplit = false;
   let splitRootExtrasData = null;
   try {
     rawLocal = localStorage.getItem(STORAGE_KEY);
+    if (rawLocal !== null && !String(rawLocal).trim()) {
+      throw new SyntaxError('Saved state is empty.');
+    }
     if (rawLocal) {
       const parsed = JSON.parse(rawLocal);
-      if (isSplitSnapshot(parsed)) {
-        const token = splitSnapshotToken(parsed);
-        const slices = await readTokenSlices(token);
-        if (!slices.ok) {
-          splitLoadError = { reason: 'slice-read-failed' };
+      if (isSplitSnapshot(parsed) || hasSplitStorageMarkers(parsed)) {
+        if (!isSplitSnapshot(parsed)) {
+          splitLoadError = { reason: 'split-snapshot-invalid' };
         } else {
-          const counts = sliceCountsMatchMarker(parsed, slices);
-          if (!counts.ok) {
-            splitLoadError = { reason: 'slice-count-mismatch', counts };
+          const token = splitSnapshotToken(parsed);
+          const slices = await readTokenSlices(token);
+          if (!slices.ok) {
+            splitLoadError = { reason: 'slice-read-failed' };
           } else {
-            localData = materializeStateFromSlices(parsed, slices);
-            splitTokenLoaded = token;
-            const rootExtras = splitRootExtras(parsed);
-            if (rootExtras.count > 0) splitRootExtrasData = rootExtras;
+            const counts = sliceCountsMatchMarker(parsed, slices);
+            if (!counts.ok) {
+              splitLoadError = { reason: counts.reason || 'slice-count-mismatch', counts };
+            } else {
+              localData = materializeStateFromSlices(parsed, slices);
+              splitTokenLoaded = token;
+              const rootExtras = splitRootExtras(parsed);
+              if (rootExtras.count > 0) splitRootExtrasData = rootExtras;
+            }
           }
         }
       } else {
@@ -1448,6 +1602,7 @@ export async function pullEngineDataFromStorage() {
       }
     }
   } catch (e) {
+    corruptDetected = true;
     corruptRaw = rawLocal;
     preserveCorruptState(localStorage, STORAGE_KEY, rawLocal);
     console.error('Failed to parse local storage:', e);
@@ -1473,8 +1628,9 @@ export async function pullEngineDataFromStorage() {
   }
   // No readable local copy and no valid mirror: stop before onboarding or any
   // convenience save can overwrite bytes that may still be recoverable. The
-  // recovery screen can export the preserved blob.
-  if (corruptRaw && !(mirrorRestore && mirrorRestore.restored && mirrorRestore.state)) {
+  // recovery screen can export the preserved blob (including an empty stored
+  // value, which must not read as a brand-new account).
+  if (corruptDetected && !(mirrorRestore && mirrorRestore.restored && mirrorRestore.state)) {
     if (typeof document !== 'undefined') {
       showMigrationRecovery({ corrupt: true }, document, () => location.reload(), {
         getRawState: () => recoveryRawState(_defaultStorage(), STORAGE_KEY),
@@ -1650,10 +1806,13 @@ settings: { name: '', sex: null, weightUnit: 'kg', distanceUnit: 'km', progressi
   // gate. A failed legacy split leaves the original full local bytes untouched
   // and keeps the existing full-write path; a successful one writes verified
   // token slices, then the compact snapshot marker.
+  let bootRootRaw = null;
+  try { bootRootRaw = localStorage.getItem(STORAGE_KEY); } catch { /* storage unavailable */ }
   await _finalizeSplitStorageOnBoot({
     legacyNeedsSplit: legacyNeedsSplit && localData != null,
     splitTokenLoaded,
     rootExtras: splitRootExtrasData,
+    bootRootRaw,
   });
 
   reconcileRecoveryGate({

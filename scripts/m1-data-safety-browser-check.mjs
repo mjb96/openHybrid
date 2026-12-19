@@ -147,7 +147,7 @@ const ok = (condition, label, detail = '') => {
   else { failures.push(label); console.error(`FAIL: ${label}${detail ? ` (${detail})` : ''}`); }
 };
 
-async function newPage({ state = null, legacyState = null, width = 390, theme = 'dark', mirror = false } = {}) {
+async function newPage({ state = null, legacyState = null, width = 390, theme = 'dark', mirror = false, faultHooks = false } = {}) {
   const context = await createBrowserContext(browser, {
     viewport: { width, height: 844 }, colorScheme: theme, timezoneId: 'Australia/Sydney', acceptDownloads: true,
   });
@@ -177,6 +177,27 @@ async function newPage({ state = null, legacyState = null, width = 390, theme = 
   if (!mirror) {
     // Browser download fallback is deterministic when no save picker exists.
     await context.addInitScript(() => { window.showSaveFilePicker = undefined; });
+  }
+  if (faultHooks) {
+    await context.addInitScript(() => {
+      window.__m1FailStaging = false;
+      window.__m1FailImportRoot = false;
+      const origPut = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function put(value, key) {
+        if (window.__m1FailStaging && this.name === 'backupStaging') {
+          throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        }
+        return origPut.call(this, value, key);
+      };
+      const origSet = Storage.prototype.setItem;
+      Storage.prototype.setItem = function setItem(name, value) {
+        if (window.__m1FailImportRoot && name === 'hybrid_engine_v2_state'
+          && typeof value === 'string' && value.includes('storageSplitVersion')) {
+          throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        }
+        return origSet.call(this, name, value);
+      };
+    });
   }
   await context.addInitScript(pinClock, FIXTURE_CLOCK_MS);
   const page = await context.newPage();
@@ -291,6 +312,7 @@ async function exportArchiveFile(page, targetPath) {
 }
 
 const scratch = await mkdtemp(path.join(tmpdir(), 'openhybrid-m1-check-'));
+let fixtureArchiveBytes = null;
 
 try {
   // ── 1. Legacy full state migrates to split storage and hydrates losslessly ─
@@ -346,6 +368,7 @@ try {
 
     const archivePath = path.join(scratch, 'archive.ohb');
     const bytes = await exportArchiveFile(exporter.page, archivePath);
+    fixtureArchiveBytes = bytes;
     ok(bytes.length > ARCHIVE_MAGIC.length && ARCHIVE_MAGIC.every((b, i) => bytes[i] === b),
       'Settings export downloads a valid OHB archive', `${bytes.length} bytes`);
     ok(await detectBackupArchive(new Blob([bytes])), 'detectBackupArchive recognises the downloaded file');
@@ -482,6 +505,96 @@ try {
       ok(errors.length === 0, `no page errors during archive flows (${errors.join('; ') || 'none'})`);
       await context.close();
     }
+  }
+
+  // ── 2d. Storage-full during restore staging / root commit keeps old data ───
+  {
+    const local = richState();
+    local.settings.name = 'Restore Failure Local';
+    const { context, page, errors } = await newPage({ state: local, faultHooks: true });
+    await page.waitForTimeout(250);
+    const beforeRoot = await readLocalSnapshot(page);
+    const beforeDb = await readDbState(page);
+
+    // Insufficient space while staging sensor streams: no preview, no writes.
+    await page.evaluate(() => { window.__m1FailStaging = true; });
+    await page.setInputFiles('#settingsImportFile', {
+      name: 'archive.ohb', mimeType: 'application/vnd.openhybrid.backup', buffer: fixtureArchiveBytes,
+    });
+    await page.waitForFunction(() => /Device storage is full|backup could not be staged/i.test(document.getElementById('sysToast')?.innerText || '')
+      && !document.getElementById('importSheet')?.classList.contains('active'), null, { timeout: 15000 });
+    const stagingToast = await page.evaluate(() => document.getElementById('sysToast')?.innerText || '');
+    const afterStagingFail = await readLocalSnapshot(page);
+    const dbAfterStagingFail = await readDbState(page);
+    ok(afterStagingFail.raw === beforeRoot.raw, 'insufficient space during staging leaves localStorage untouched');
+    ok(dbAfterStagingFail.stagingCount === 0 && dbAfterStagingFail.routes.length === beforeDb.routes.length
+      && dbAfterStagingFail.streams.length === beforeDb.streams.length,
+    'insufficient space during staging leaves live routes/streams untouched and clears staging rows');
+    ok(/Device storage is full/i.test(stagingToast) && !/stream-staging-failed/i.test(stagingToast), 'staging failure surfaces an honest storage message', stagingToast);
+    await page.evaluate(() => { window.__m1FailStaging = false; });
+
+    // Failed compact root commit after slice write during Replace: old root,
+    // old token slices and in-memory state remain intact; staging is cleared.
+    await page.setInputFiles('#settingsImportFile', {
+      name: 'archive.ohb', mimeType: 'application/vnd.openhybrid.backup', buffer: fixtureArchiveBytes,
+    });
+    await page.waitForSelector('#importSheet.active', { timeout: 15000 });
+    await page.click('[data-imp-mode="replace"]');
+    await page.fill('#importConfirmInput', 'REPLACE');
+    await page.evaluate(() => { window.__m1FailImportRoot = true; });
+    await page.click('#importSheetPrimary');
+    await page.waitForFunction(() => /Import failed while saving|could not save/i.test(document.getElementById('sysToast')?.innerText || ''), null, { timeout: 20000 });
+    await page.waitForTimeout(300);
+    const commitFail = await page.evaluate(async (key) => {
+      const stateMod = await import('/js/state.js');
+      const root = JSON.parse(localStorage.getItem(key) || '{}');
+      const loaded = await (await import('/js/state/split-storage.js')).readSplitSnapshotState(root);
+      return {
+        raw: localStorage.getItem(key),
+        liveName: stateMod.appState.settings?.name || '',
+        token: root.storageSliceToken || '',
+        hydratedName: loaded?.ok ? loaded.state.settings?.name : '',
+        archivedNote: loaded?.ok ? loaded.state.weeks?.['arch:act_old:1']?.notes?.tue : '',
+        toast: document.getElementById('sysToast')?.innerText || '',
+      };
+    }, STORAGE_KEY);
+    const dbAfterCommitFail = await readDbState(page);
+    ok(commitFail.raw === beforeRoot.raw && commitFail.token === beforeRoot.parsed.storageSliceToken,
+      'failed compact root commit during Replace leaves the old compact snapshot and token pointer');
+    ok(commitFail.liveName === 'Restore Failure Local' && commitFail.hydratedName === 'Restore Failure Local'
+      && commitFail.archivedNote === 'Archived strength note',
+    'failed Replace keeps live and committed slice history unchanged');
+    ok(dbAfterCommitFail.stagingCount === 0,
+      'failed Replace clears staged streams after rollback', `staging=${dbAfterCommitFail.stagingCount}`);
+    await page.evaluate(() => { window.__m1FailImportRoot = false; });
+    await page.goto(`${base}/#/settings/data`, { waitUntil: 'load' });
+    await page.waitForSelector('.s-row[data-action="import-data"]');
+    const reloaded = await readFullStored(page);
+    ok(reloaded.settings?.name === 'Restore Failure Local'
+      && reloaded.weeks?.['arch:act_old:1']?.notes?.tue === 'Archived strength note',
+    'reload after failed Replace still shows the previous complete history');
+
+    // Application termination (reload) after staging but before confirm leaves
+    // the live state intact; a subsequent import clears any orphan staging.
+    await page.setInputFiles('#settingsImportFile', {
+      name: 'archive.ohb', mimeType: 'application/vnd.openhybrid.backup', buffer: fixtureArchiveBytes,
+    });
+    await page.waitForSelector('#importSheet.active', { timeout: 15000 });
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('.s-row[data-action="import-data"]');
+    const afterTermination = await readFullStored(page);
+    ok(afterTermination.settings?.name === 'Restore Failure Local',
+      'reload during an unconfirmed restore keeps the previous live state');
+    const corrupted = new Uint8Array(fixtureArchiveBytes);
+    corrupted[ARCHIVE_MAGIC.length + 5] ^= 0x5a;
+    await page.setInputFiles('#settingsImportFile', {
+      name: 'corrupt.ohb', mimeType: 'application/vnd.openhybrid.backup', buffer: Buffer.from(corrupted),
+    });
+    await page.waitForFunction(() => /damaged|checksum|backup archive could not be read/i.test(document.getElementById('sysToast')?.innerText || ''), null, { timeout: 15000 });
+    const afterOrphanClear = await readDbState(page);
+    ok(afterOrphanClear.stagingCount === 0, 'next import clears staging left by an interrupted restore');
+    ok(errors.length === 0, `no page errors during restore failure flows (${errors.join('; ') || 'none'})`);
+    await context.close();
   }
 
   // ── 3. Legacy v4 streaming reader stages streams directly in the browser ──

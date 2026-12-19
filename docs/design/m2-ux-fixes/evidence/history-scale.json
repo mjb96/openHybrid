@@ -1,5 +1,5 @@
 {
-  "reviewedAt": "2026-12-19T08:08:31.438Z",
+  "reviewedAt": "2026-12-19T10:05:17.959Z",
   "conditions": {
     "machine": {
       "platform": "darwin",
@@ -40,13 +40,13 @@
     "showMoreAria": "Show more activities, 2516 remaining",
     "shownText": "Showing 60 of 2576 activities",
     "scrollHeight": 6455,
-    "openMs": 158,
-    "openRenderMs": 124,
+    "openMs": 194,
+    "openRenderMs": 111,
     "showMore": {
       "rowsRendered": 120,
       "domNodes": 3187,
       "shownText": "Showing 120 of 2576 activities",
-      "ms": 268
+      "ms": 165
     },
     "oldestSearch": {
       "rows": 1,

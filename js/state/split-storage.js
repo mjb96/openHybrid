@@ -66,6 +66,22 @@ export function isSplitSnapshot(value) {
     && isValidSliceToken(value[STORAGE_SLICE_TOKEN_KEY]);
 }
 
+/** True when a snapshot carries any split-storage marker, valid or not. */
+export function hasSplitStorageMarkers(value) {
+  return isRecord(value) && (
+    STORAGE_SPLIT_MARKER_KEY in value
+    || STORAGE_SLICE_TOKEN_KEY in value
+    || STORAGE_SLICE_COUNTS_KEY in value
+  );
+}
+
+/** Marker counts must be present, non-negative integers; absent counts fail closed. */
+export function isValidSliceCounts(value) {
+  return isRecord(value)
+    && Number.isInteger(value.archivedWeeks) && value.archivedWeeks >= 0
+    && Number.isInteger(value.recordings) && value.recordings >= 0;
+}
+
 export function splitSnapshotToken(value) {
   return isSplitSnapshot(value) ? value[STORAGE_SLICE_TOKEN_KEY] : null;
 }
@@ -198,19 +214,24 @@ export function splitRootExtras(compactState) {
   return { archivedWeeks, recordings, count: Object.keys(archivedWeeks).length + Object.keys(recordings).length };
 }
 
-/** Check expected marker counts match loaded slices. */
+/** Check expected marker counts match loaded slices; missing/invalid counts fail closed. */
 export function sliceCountsMatchMarker(compactState, slices) {
   const expected = compactState?.[STORAGE_SLICE_COUNTS_KEY];
-  if (!isRecord(expected)) {
-    return { ok: true, count: { archivedWeeks: 0, recordings: 0 } };
-  }
   const actual = {
     archivedWeeks: Object.keys(slices?.archivedWeeks || {}).length,
     recordings: Object.keys(slices?.recordings || {}).length,
   };
-  const ok = Number(expected.archivedWeeks) === actual.archivedWeeks
-    && Number(expected.recordings) === actual.recordings;
-  return { ok, expected: { archivedWeeks: Number(expected.archivedWeeks), recordings: Number(expected.recordings) }, actual };
+  if (!isValidSliceCounts(expected)) {
+    return { ok: false, reason: 'slice-count-marker-invalid', expected: null, actual };
+  }
+  const ok = expected.archivedWeeks === actual.archivedWeeks
+    && expected.recordings === actual.recordings;
+  return {
+    ok,
+    reason: ok ? null : 'slice-count-mismatch',
+    expected: { archivedWeeks: expected.archivedWeeks, recordings: expected.recordings },
+    actual,
+  };
 }
 
 /** Compare two slice payloads field-for-field (used to verify migrations). */
@@ -316,6 +337,17 @@ export async function writeTokenSlices(token, slices) {
     archivedWeeks: Object.keys(archived).length,
     recordings: Object.keys(recordings).length,
   };
+  for (const [key, value] of Object.entries(archived)) {
+    if (!isArchivedWeekKey(key) || !isRecord(value)) {
+      return { ok: false, counts: { archivedWeeks: 0, recordings: 0 } };
+    }
+  }
+  for (const [id, value] of Object.entries(recordings)) {
+    if (!isRecord(value) || typeof value.id !== 'string') {
+      return { ok: false, counts: { archivedWeeks: 0, recordings: 0 } };
+    }
+    void id;
+  }
   const wrote = await new Promise((resolve) => {
     let settled = false;
     const done = (ok) => { if (settled) return; settled = true; resolve(ok); };
@@ -375,7 +407,8 @@ export async function readTokenSlices(token) {
         const cursor = weeksReq.result;
         if (!cursor) return;
         const key = unprefixed(cursor.key);
-        if (isArchivedWeekKey(key)) archivedWeeks[key] = cursor.value;
+        const value = cursor.value;
+        if (isArchivedWeekKey(key) && isRecord(value)) archivedWeeks[key] = value;
         cursor.continue();
       };
       weeksReq.onerror = () => { try { tx.abort(); } catch { done({ ok: false, ...emptySlices() }); } };
@@ -502,14 +535,50 @@ export async function clearAllSliceData() {
   return ok;
 }
 
+/** Delete every row belonging to one token (used to clean an abandoned migration). */
+export async function deleteTokenSlices(token) {
+  if (!isValidSliceToken(token)) return { ok: false, removed: 0 };
+  let db;
+  try { db = await openSliceDB(); } catch { return { ok: false, removed: 0 }; }
+  const removed = await new Promise((resolve) => {
+    let settled = false;
+    const done = (value) => { if (settled) return; settled = true; resolve(value); };
+    try {
+      const tx = db.transaction([ARCHIVED_WEEKS_STORE, RECORDINGS_STORE], 'readwrite');
+      const range = keyRangeForToken(token);
+      let count = 0;
+      for (const storeName of [ARCHIVED_WEEKS_STORE, RECORDINGS_STORE]) {
+        const req = tx.objectStore(storeName).openCursor(range);
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) return;
+          cursor.delete();
+          count += 1;
+          cursor.continue();
+        };
+        req.onerror = () => { try { tx.abort(); } catch { done(-1); } };
+      }
+      tx.oncomplete = () => done(count);
+      tx.onerror = () => done(-1);
+      tx.onabort = () => done(-1);
+    } catch { done(-1); }
+  });
+  closeDB(db);
+  return removed < 0 ? { ok: false, removed: 0 } : { ok: true, removed };
+}
+
 /** Read a token's slices or null; used by settings for split restore snapshots. */
 export async function readSplitSnapshotState(compactParsed) {
-  if (!isSplitSnapshot(compactParsed)) return null;
+  if (!isSplitSnapshot(compactParsed)) {
+    return hasSplitStorageMarkers(compactParsed)
+      ? { ok: false, reason: 'split-snapshot-invalid', token: null }
+      : null;
+  }
   const token = compactParsed[STORAGE_SLICE_TOKEN_KEY];
   const slices = await readTokenSlices(token);
   if (!slices.ok) return { ok: false, reason: 'slice-read-failed', token };
   const counts = sliceCountsMatchMarker(compactParsed, slices);
-  if (!counts.ok) return { ok: false, reason: 'slice-count-mismatch', token, counts };
+  if (!counts.ok) return { ok: false, reason: counts.reason || 'slice-count-mismatch', token, counts };
   return { ok: true, token, state: materializeStateFromSlices(compactParsed, slices), slices };
 }
 

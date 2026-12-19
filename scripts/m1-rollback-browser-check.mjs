@@ -69,7 +69,12 @@ async function installFailureHooks(context) {
       if (window.__m1FailSliceWrites && (this.name === 'archivedWeeks' || this.name === 'recordings')) {
         throw new DOMException('Quota exceeded', 'QuotaExceededError');
       }
-      return origPut.call(this, value, key);
+      const request = origPut.call(this, value, key);
+      if (window.__m1AbortSliceTxOnce && (this.name === 'archivedWeeks' || this.name === 'recordings')) {
+        window.__m1AbortSliceTxOnce = false;
+        try { this.transaction.abort(); } catch { /* abort after put */ }
+      }
+      return request;
     };
   });
 }
@@ -364,6 +369,83 @@ try {
     await context.close();
   }
 
+  // ── 6b. Failed localStorage root commit after slice write rolls slices back ─
+  {
+    const { context, page, errors } = await newSyntheticPage();
+    const failed = await page.evaluate(async () => {
+      const stateMod = await import('/js/state.js');
+      const split = await import('/js/state/split-storage.js');
+      const beforeRoot = localStorage.getItem('hybrid_engine_v2_state');
+      window.__m1FailWrites = true;
+      try {
+        stateMod.appState.weeks['arch:synth:archive'].notes.mon = 'Slice wrote but root failed';
+        split.markArchivedWeekDirty('arch:synth:archive');
+        const result = await stateMod.saveStateToLocalStorage(true);
+        const parsedRoot = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+        const slices = await split.readTokenSlices(parsedRoot.storageSliceToken);
+        return {
+          result,
+          rootUnchanged: localStorage.getItem('hybrid_engine_v2_state') === beforeRoot,
+          liveNote: stateMod.appState.weeks?.['arch:synth:archive']?.notes?.mon || null,
+          sliceNote: slices.archivedWeeks?.['arch:synth:archive']?.notes?.mon || null,
+          toast: document.getElementById('sysToast')?.textContent || '',
+        };
+      } finally {
+        window.__m1FailWrites = false;
+      }
+    });
+    ok(failed.result === false, 'failed compact root after slice write reports save failure');
+    ok(failed.rootUnchanged, 'failed compact root leaves the committed compact snapshot intact');
+    ok(failed.sliceNote === 'Archive note original', 'failed compact root rolls the slice row back to committed content', String(failed.sliceNote));
+    ok(failed.liveNote === 'Archive note original', 'failed compact root restores live archived state', String(failed.liveNote));
+    ok(/Device storage is full/.test(failed.toast), 'failed compact root shows the storage error toast');
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => typeof window._hybridGetProgram === 'function');
+    const reloaded = await readStored(page);
+    ok(reloaded.weeks?.['arch:synth:archive']?.notes?.mon === 'Archive note original',
+      'reload after failed compact root shows the original archived history');
+    const retried = await page.evaluate(async () => {
+      const stateMod = await import('/js/state.js');
+      const split = await import('/js/state/split-storage.js');
+      stateMod.appState.weeks['arch:synth:archive'].notes.mon = 'Root retry committed';
+      split.markArchivedWeekDirty('arch:synth:archive');
+      const result = await stateMod.saveStateToLocalStorage(true);
+      const parsedRoot = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      const slices = await split.readTokenSlices(parsedRoot.storageSliceToken);
+      return { result, sliceNote: slices.archivedWeeks?.['arch:synth:archive']?.notes?.mon || null };
+    });
+    ok(retried.result === true && retried.sliceNote === 'Root retry committed', 'retrying after freeing space commits slices and root together');
+    ok(errors.length === 0, `no page errors during root-after-slice rollback (${errors.join('; ') || 'none'})`);
+    await context.close();
+  }
+
+  // ── 6c. Aborted IndexedDB slice transaction rolls back live state cleanly ──
+  {
+    const { context, page, errors } = await newSyntheticPage();
+    const failed = await page.evaluate(async () => {
+      const stateMod = await import('/js/state.js');
+      const split = await import('/js/state/split-storage.js');
+      window.__m1AbortSliceTxOnce = true;
+      stateMod.appState.weeks['arch:synth:archive'].notes.mon = 'Aborted transaction edit';
+      split.markArchivedWeekDirty('arch:synth:archive');
+      const result = await stateMod.saveStateToLocalStorage(true);
+      const root = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      const slices = await split.readTokenSlices(root.storageSliceToken);
+      return {
+        result,
+        liveNote: stateMod.appState.weeks?.['arch:synth:archive']?.notes?.mon || null,
+        sliceNote: slices.archivedWeeks?.['arch:synth:archive']?.notes?.mon || null,
+        toast: document.getElementById('sysToast')?.textContent || '',
+      };
+    });
+    ok(failed.result === false, 'aborted slice transaction reports save failure');
+    ok(failed.liveNote === 'Archive note original' && failed.sliceNote === 'Archive note original',
+      'aborted slice transaction leaves live state and committed slice row unchanged');
+    ok(/Device storage is full/.test(failed.toast), 'aborted slice transaction shows actionable storage error');
+    ok(errors.length === 0, `no page errors during aborted slice transaction (${errors.join('; ') || 'none'})`);
+    await context.close();
+  }
+
   // ── 7. History delete, rename and saved-workout edit failures ─────────────
   {
     const { context, page, errors } = await newSyntheticPage();
@@ -438,8 +520,6 @@ try {
     });
     await page.locator('.activity-history-row--strength').first().click();
     await page.waitForSelector('.activity-detail-shell');
-    const preDelText = await page.locator('#activitiesContent').innerText();
-    console.log('PREDEL', JSON.stringify({ beforeDel, preDelText: preDelText.slice(0, 120) }));
     await page.evaluate(() => document.querySelector('#activitiesScreen [data-action="delete-activity"]')?.click());
     await page.waitForSelector('.cmodal-overlay [data-cm="ok"]');
     await setFail(page, true);
@@ -460,7 +540,6 @@ try {
         toast: document.getElementById('sysToast')?.textContent || '',
       };
     });
-    console.log('DELETE_DEBUG', JSON.stringify({ ...deleteFailed, view: await page.locator('#activitiesScreen').getAttribute('data-view'), text: (await page.locator('#activitiesContent').innerText()).slice(0, 180) }));
     ok(deleteFailed.detail, 'failed activity delete keeps the open detail');
     ok(deleteFailed.detailTitle.length > 0 || /Push \+ Easy Run|Upper Strength|Lower Strength/.test(await page.locator('#activitiesContent').innerText()),
       'failed activity delete keeps the activity content visible');
@@ -468,7 +547,6 @@ try {
     ok(/Device storage is full/.test(deleteFailed.toast), 'failed activity delete keeps the storage error toast');
     await page.click('#activitiesBack');
     await page.waitForTimeout(250);
-    console.log('DELETE_DEBUG2', JSON.stringify({ rows: await page.locator('.activity-history-row').count(), screen: await page.locator('#activitiesScreen').getAttribute('style'), back: await page.locator('#activitiesBack').count(), text: (await page.locator('#activitiesContent').innerText()).slice(0, 120) }));
     ok(await page.locator('.activity-history-row').count() === initialRows, 'failed activity delete keeps every History row');
     ok(errors.length === 0, `no page errors during History rollbacks (${errors.join('; ') || 'none'})`);
     await context.close();

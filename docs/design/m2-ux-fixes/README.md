@@ -1,12 +1,18 @@
 # M2 — Visual/UX polish, honest import/receipt and History scale (bounded implementation ledger)
 
-*Status: DONE locally on branch `opencode/m2-ux-fixes` above merged `main`
-`24b8f8de` (`0.21.0` + merged v1.0 readiness review PR #544); draft PR pending
-exact-head CI and owner merge approval. Public version `0.21.1` (PATCH:
-targeted fixes/refinements, no schema or dependency change); internal build
-`b1c96fab1c337`, precache `openhybrid-v122-hd42f0cba4be6`. This is the
-authoritative M2 implementation/acceptance ledger. Physical Android and genuine
-Garmin FIT validation remain **NOT RUN**; M2 makes no `v1.0.0` readiness claim.*
+*Status: **MERGED and production-verified** on 19 December 2026. Owner-approved
+exact head `4afd4da4c9151f6aad995defae78dfe00dd673f5` (PR #546, required
+verification run `50467000007`, CodeQL `155719587569`, Workers preview
+`3c69b5c1-059f-43fd-81ad-e6dccd3b96c8`) squash-merged to `main`
+`26e82a7b9f4a36c3f1f8670e6aafff70a7d6d8a4`; merged tree equals the approved
+head tree exactly. Post-merge Security scanning run `50471124308` passed.
+Public version `0.21.1` (PATCH), internal build `b1c96fab1c337`, precache
+`openhybrid-v122-hd42f0cba4be6`. Production `https://openhybrid.app` serves
+all **460/460** staged allowlist files byte-for-byte and production Chromium
+verification passed **38/38** checks (see below). Integrated M1 candidate is
+reconciled on `opencode/m1-data-safety` above this main commit. Physical
+Android and genuine Garmin FIT validation remain **NOT RUN**; M2 makes no
+`v1.0.0` readiness claim.*
 
 ## Scope (owner-authorised M2 slice)
 
@@ -212,6 +218,50 @@ Garmin FIT validation remain **NOT RUN**; M2 makes no `v1.0.0` readiness claim.*
   `share-studio`, `touch-target`, `contrast-audit`). Eight captures +
   `geometry.json` regenerated from the final tree; all `overflow: 0` and no
   page errors (320/200% receipt capture scrolled the comparison into view).
+
+## Merge and production verification (19 December 2026)
+
+- **Exact-head gate:** PR #546 remained at `4afd4da4c9151f6aad995defae78dfe00dd673f5`
+  with mergeability CLEAN and green Required verification (all 3 browser shards +
+  Android), CodeQL and Workers preview. Squash merge created
+  `26e82a7b9f4a36c3f1f8670e6aafff70a7d6d8a4`; `git diff` between the approved
+  head tree and merged tree is empty. No tag, GitHub release, signed APK/AAB or
+  production release publication occurred.
+- **Post-merge security:** Security scanning run `50471124308` on `26e82a7b`
+  passed.
+- **Production identity/equivalence:** `https://openhybrid.app` serves `sw.js`
+  cache `openhybrid-v122-hd42f0cba4be6`, `APP_VERSION 0.21.1`,
+  `APP_BUILD_ID b1c96fab1c337`. A staged-allowlist comparison fetched every
+  file served by production (460 staged files, 460 fetched, 0 missing, 0
+  mismatched SHA-256) and the full JSON/log are in
+  [`evidence/production-verification.json`](evidence/production-verification.json)
+  + [`evidence/production-verify.log`](evidence/production-verify.log).
+- **Production Chromium verification — 38/38 pass, 0 failed** (isolated
+  synthetic fixtures only; fresh contexts):
+  - SW/cache/offline: current cache `openhybrid-v122-hd42f0cba4be6` holds 449
+    entries; a seeded previous-release cache `openhybrid-v122-hfc8945468dd6` was
+    replaced/removed before reload; controller present after reload; offline
+    cold reload renders Home and navigates to Progress; Settings → App & support
+    shows `openHybrid v0.21.1` / `b1c96fab1c337`; no page errors.
+  - History pagination: 155 synthetic activities → 60 rows / bounded DOM, `Show
+    60 more` / `Showing 60 of 155 activities`, second page `Show 35 more` /
+    `Showing 120 of 155` with focus preserved, final page 155 rows/oldest
+    reachable, search reaches `Bulk Session 149` before paging, type filter keeps
+    `153 activities`, calendar uses full history.
+  - Active sticky header: opaque `rgb(21, 22, 20)`, 1px border, no backdrop
+    blur, measured offset 166 equals band height 166, `cardHeaderPartial:false`,
+    zero overflow; no page errors.
+  - Programme target sheet at 320 dark 200%: single-column `228px` grid
+    (`stacked:true`), close 44×44, title/actions/sheet inside 320×900 frame, zero
+    overflow.
+  - Programme JSON preview/cancel: adjusted preview shows `Adjusted Plan · 104
+    weeks` and adjustment lines (`totalWeeks: 200 → 104`, `Bench Press.sets:
+    99 → 20`) plus "Nothing is saved until you confirm."; cancel leaves stored
+    raw bytes and custom-program count unchanged; duplicate preview uses
+    explicit `Import another copy` and cancel keeps one copy.
+  - Partial receipt: `Compared with Wednesday, 1 Jul · Partial session · 1 of 10
+    sets logged` with `-4600 kg volume · -9 sets`, no `%`, box right 370 within
+    390 and zero overflow.
 
 ## Acceptance checklist
 
