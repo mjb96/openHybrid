@@ -467,10 +467,25 @@ const MIGRATIONS = [
   // every stored field and its original calculation. Import validation owns
   // the optional new fields at the file boundary.
   () => {},
+  // v20 → v21: activity history metadata (custom workout titles, FIT recording
+  // links/uploads and user activity-type overrides). Purely additive: existing
+  // weeks, runs, sets, routes and photos are never rewritten. Import validation
+  // owns sanitising each entry at the file boundary.
+  (state) => {
+    if (!state.activityTitles || typeof state.activityTitles !== 'object' || Array.isArray(state.activityTitles)) {
+      state.activityTitles = {};
+    }
+    if (!state.activityRecordings || typeof state.activityRecordings !== 'object' || Array.isArray(state.activityRecordings)) {
+      state.activityRecordings = {};
+    }
+    if (!state.activityTypeOverrides || typeof state.activityTypeOverrides !== 'object' || Array.isArray(state.activityTypeOverrides)) {
+      state.activityTypeOverrides = {};
+    }
+  },
 
 ];
 
-export const CURRENT_SCHEMA_VERSION = MIGRATIONS.length; // 20
+export const CURRENT_SCHEMA_VERSION = MIGRATIONS.length; // 21
 
 /** Error raised when a state upgrade cannot safely commit. */
 export class StateMigrationError extends Error {

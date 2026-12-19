@@ -3,7 +3,7 @@
 // ==========================================
 import {
   saveStateToLocalStorage, commitImportedState, cancelPendingLocalSave,
-  setPersistenceSuspended, STORAGE_KEY, SAVED_AT_KEY, getProgramById,
+  setPersistenceSuspended, STORAGE_KEY, SAVED_AT_KEY, getProgramById, selectedDay,
 } from './state.js';
 import {
   writeMirrorConfirmed, mirrorSupported, mirrorImportNotice, clearMirror,
@@ -11,7 +11,9 @@ import {
 import {
   putRouteRecords, putRoutes, replaceRouteRecords, replaceRoutes, clearRouteDatabase,
   saveMapToDB, getRoutePreservationSnapshot,
+  getAllActivityStreams, putActivityStreams, replaceActivityStreams, pruneActivityStreams,
 } from './db.js';
+import { referencedStreamsForState, referencedRecordingIds } from './state/activity-stream-portability.js';
 import { isUnsupportedExportVersion, parseImport } from './state/route-portability.js';
 import { stateRevision, revisionChanged } from './state/import-safety.js';
 import { findPreservedRouteConflict } from './state/import-route-safety.js';
@@ -45,9 +47,9 @@ import { looksLikeBodyCsv, parseBodyCsv, applyBodyweightCsvImport } from './port
 import {
   looksLikeMeasurementsCsv, parseMeasurementsCsv, applyMeasurementsCsvImport, hasBodyFatColumn,
 } from './portability/import-measurements-csv.js';
-import { buildFitCandidate, applyFitImports } from './portability/import-fit.js';
-import { parseFitBuffer } from './garmin.js';
-import { upsertRunSession, findImportedRunSession } from './state/run-sessions.js';
+import { openFitImportFlow } from './activities/import-dialog.js';
+import { dayCustomActivityTitle } from './activities/titles.js';
+import { activeWorkoutWeekKey, activeWorkoutDay } from './workout/one-off-session.js';
 import { resolveExercise, EXERCISES } from './exercises/catalog.js';
 import { exportResultMessage, saveTextExport } from './portability/export-service.js';
 import { describeAutomaticBackupStatus, exportActivityRecorded } from './portability/backup-status.js';
@@ -270,13 +272,30 @@ function _applySettingControl(key, value) {
   }
 }
 
+function activeWorkoutSettingsTitle(state) {
+  const weekKey = activeWorkoutWeekKey(state);
+  const day = activeWorkoutDay(state, selectedDay || 'mon');
+  const week = state?.weeks?.[weekKey] || {};
+  const blueprint = getProgramById(state?.activeProgramId)?.days?.[day];
+  const base = week.sessionTitle || blueprint?.title || 'Workout';
+  return dayCustomActivityTitle(state, weekKey, day) || base;
+}
+
 export function openWorkoutSettings() {
   const sheet = document.getElementById('workoutSettingsSheet');
   const host = document.getElementById('workoutSettingsContent');
   const state = _getState?.();
   const store = settingsStore();
   if (!sheet || !host || !state || !store) return;
-  host.innerHTML = workoutSettingsHTML(state, store);
+  const currentTitle = activeWorkoutSettingsTitle(state);
+  host.innerHTML = `
+    <div class="workout-settings-title-card">
+      <div class="workout-settings-title-copy">
+        <span class="workout-settings-title-label">Workout</span>
+        <strong id="workoutSettingsActivityTitle">${_esc(currentTitle)}</strong>
+      </div>
+      <button type="button" class="s-action" data-action="rename-active-workout">Rename</button>
+    </div>` + workoutSettingsHTML(state, store);
   sheet.classList.add('active');
   sheet.removeAttribute('inert');
   sheet.setAttribute('aria-hidden', 'false');
@@ -1723,7 +1742,7 @@ export async function exportData() {
   let backup;
   try { backup = await buildCompleteBackup(appState); }
   catch {
-    showToast('Export stopped: GPS routes could not be read safely.', true);
+    showToast('Export stopped: GPS routes or activity sensor streams could not be read safely.', true);
     return;
   }
   const result = await saveTextExport({
@@ -1832,111 +1851,24 @@ export function triggerFitImport() {
 }
 
 /**
- * Batch FIT import for Garmin/Wahoo/Coros/Zwift exports. Runs land as dated run
- * sessions; strength FIT files land as time/HR-only gym activities because FIT
- * carries no exercise names. Files without a usable timestamp are skipped
- * rather than dated to today.
+ * Comprehensive FIT import for Garmin/Wahoo/Coros/Zwift exports. Opens the
+ * shared preview dialog; sensor streams go to IndexedDB and the state summary
+ * links into History. Re-importing the same file is detected by deterministic
+ * recording id.
  *
  * @param {FileList|File[]|null} fileList
  */
 export async function handleFitFiles(fileList) {
   const files = [...(fileList || [])];
   if (!files.length) return;
-  const candidates = [];
-  let unreadable = 0;
-  let undated = 0;
-
-  for (const file of files) {
-    if (!file || file.size > CSV_IMPORT_LIMITS.maxBytes) { unreadable++; continue; }
-    try {
-      const data = await parseFitBuffer(await file.arrayBuffer());
-      const candidate = buildFitCandidate(data);
-      if (candidate) candidates.push(candidate);
-      else undated++;
-    } catch {
-      unreadable++;
-    }
-  }
-
-  if (!candidates.length) {
-    showToast(undated
-      ? 'No dated run or gym activity was found in those FIT files.'
-      : 'Those FIT files could not be read.', true);
-    return;
-  }
-
-  const state = _getState();
-  const runs = candidates.filter((item) => item.kind === 'run').length;
-  const gym = candidates.length - runs;
-  const dates = candidates.map((item) => item.localDate).sort();
-  const duplicates = candidates.filter((item) => (
-    item.kind === 'run'
-      ? findImportedRunSession(state, item.startTs, 'fit')
-      : !!state.weeks?.[item.weekKey]
-  )).length;
-
-  const ok = await confirmModal({
-    title: 'Import FIT activities?',
-    message: [
-      `${runs} run${runs === 1 ? '' : 's'}${gym ? ` · ${gym} strength activit${gym === 1 ? 'y' : 'ies'} (time/HR only)` : ''}`,
-      `${dates[0]} to ${dates[dates.length - 1]}`,
-      duplicates ? `${duplicates} already in your history and will be skipped.` : '',
-      unreadable ? `${unreadable} file${unreadable === 1 ? '' : 's'} could not be read.` : '',
-      undated ? `${undated} file${undated === 1 ? '' : 's'} had no usable date and will be skipped.` : '',
-      '',
-      'They are added as archived activities. Your current program and active workout are left alone.',
-    ].filter(Boolean).join('\n'),
-    confirmLabel: 'Import activities',
+  const result = await openFitImportFlow(files, {
+    getState: _getState,
+    saveState: (suppress) => saveStateToLocalStorage(suppress),
+    showToast: (message, isError) => showToast(message, isError),
+    openHistory: false,
+    onComplete: () => { _finishImport({ history: true }); },
   });
-  if (!ok) return;
-
-  const result = applyFitImports(state, candidates);
-  if (!result.added.length) {
-    showToast('Those activities are already in your history.');
-    return;
-  }
-
-  // GPS routes go to IndexedDB, keyed by the same session id as the run.
-  for (const item of result.added) {
-    if (item.kind !== 'run' || !Array.isArray(item.coordinates) || !item.coordinates.length) continue;
-    try {
-      const routeId = await saveMapToDB(item.weekKey, item.day, item.coordinates, {
-        activationId: 'imported',
-        programId: 'imported',
-        sessionId: item.sessionId,
-        localDate: item.localDate,
-        startTs: item.startTs,
-      });
-      if (!routeId) continue;
-      const week = state.weeks?.[item.weekKey];
-      const current = week?.runs?.[item.day];
-      if (week && current?.sessionId === item.sessionId) {
-        upsertRunSession(week, item.day, { ...current, routeId }, {
-          sessionId: item.sessionId,
-          source: 'fit',
-          localDate: item.localDate,
-          startTs: item.startTs,
-        });
-      }
-    } catch (err) {
-      console.warn('FIT route import failed:', err);
-    }
-  }
-
-  const importedRuns = result.added.filter((item) => item.kind === 'run').length;
-  const importedGym = result.added.length - importedRuns;
-  const fitSummary = [
-    importedRuns ? `${importedRuns} run${importedRuns === 1 ? '' : 's'}` : '',
-    importedGym ? `${importedGym} strength activit${importedGym === 1 ? 'y' : 'ies'}` : '',
-  ].filter(Boolean).join(' · ');
-  const fitSaved = await saveStateToLocalStorage(false);
-  showToast(
-    fitSaved
-      ? `Imported ${fitSummary}`
-      : `Imported ${fitSummary}, but this device could not save it. Free some space before closing the app.`,
-    !fitSaved,
-  );
-  _finishImport({ history: true });
+  return result;
 }
 
 export async function handleExternalCsvFile(file) {
@@ -2166,12 +2098,16 @@ async function _prepareImport(rawText, { fileName = '', fileSize = 0 } = {}) {
     routeCount: result.routeScope.source === 'routes'
       ? Object.keys(result.routes).length
       : result.routeRecords.length,
+    activityStreams: referencedStreamsForState(migratedState, result.activityStreams || []),
+    activityStreamScope: result.activityStreamScope || { present: false, verified: false, complete: false, count: 0, reason: 'legacy-state' },
+    activityStreamCount: Array.isArray(result.activityStreams) ? result.activityStreams.length : 0,
     legacy: result.legacy,
     meta,
     shape: describeImport(migratedState, meta),
     dropped: [
       ...(Array.isArray(checked.dropped) ? checked.dropped : []),
       ...(Array.isArray(result.routeDrops) ? result.routeDrops : []),
+      ...(Array.isArray(result.activityStreamIssues) ? result.activityStreamIssues : []),
     ],
     fileName,
     fileSize,
@@ -2396,6 +2332,51 @@ async function _importRawTextNow(rawText, { skipConfirm = false, fileName = '', 
     }
   }
 
+  // Activity sensor streams: Replace only rewrites them when the backup proves
+  // a complete stream read; otherwise local streams are preserved. Merge keeps
+  // existing local streams and adds new incoming streams whose recording
+  // summary exists in the merged state, then removes unreferenced streams.
+  let restoredStreamCount = 0;
+  let streamsFailed = false;
+  let streamOutcome = 'untouched';
+  if (mode === 'replace') {
+    if (prepared.activityStreamScope.verified) {
+      try {
+        const result = await replaceActivityStreams(prepared.activityStreams);
+        restoredStreamCount = result.written;
+        if (!result.ok) {
+          streamsFailed = true;
+          streamOutcome = 'failed';
+        } else {
+          streamOutcome = result.written ? 'restored' : 'cleared-empty';
+        }
+      } catch {
+        streamsFailed = true;
+        streamOutcome = 'failed';
+      }
+    } else {
+      streamOutcome = prepared.activityStreamScope.reason === 'stream-repairs' ? 'preserved-repairs' : 'preserved-unknown';
+    }
+  } else {
+    try {
+      const existingStreams = await getAllActivityStreams();
+      const existingIds = new Set(existingStreams.map((stream) => stream?.id).filter(Boolean));
+      const keepIds = new Set(referencedRecordingIds(nextState));
+      const incoming = prepared.activityStreams.filter((stream) => keepIds.has(stream.id) && !existingIds.has(stream.id));
+      if (incoming.length) {
+        const result = await putActivityStreams(incoming);
+        if (!result.ok) throw new Error('stream-write-failed');
+        restoredStreamCount = result.written;
+      }
+      const prune = await pruneActivityStreams(keepIds);
+      if (!prune.ok) streamsFailed = true;
+      streamOutcome = restoredStreamCount ? 'restored' : 'untouched';
+    } catch {
+      streamsFailed = true;
+      streamOutcome = 'failed';
+    }
+  }
+
   // Inspect the real Android mirror result. Browser/PWA builds have no bridge;
   // an applicable Android failure or a still-queued write is a partial outcome,
   // not a complete cross-store restore.
@@ -2429,7 +2410,10 @@ async function _importRawTextNow(rawText, { skipConfirm = false, fileName = '', 
               : restoredRouteCount
                 ? `${restoredRouteCount} GPS route${restoredRouteCount === 1 ? '' : 's'} restored; progress photos on this device were kept.`
                 : 'Progress photos on this device were kept.';
-    showToast(`Training restored. ${routeCopy}${mirrorNote ? ` ${mirrorNote}` : ''} Reloading…`);
+    const streamCopy = streamsFailed
+      ? ' Activity sensor streams could not be updated; re-import a full backup.'
+      : restoredStreamCount ? `${restoredStreamCount} sensor stream${restoredStreamCount === 1 ? '' : 's'} restored.` : '';
+    showToast(`Training restored. ${routeCopy}${streamCopy ? ` ${streamCopy}` : ''}${mirrorNote ? ` ${mirrorNote}` : ''} Reloading…`);
     setTimeout(() => location.reload(), 1200);
     return true;
   }
@@ -2472,6 +2456,20 @@ async function _importRawTextNow(rawText, { skipConfirm = false, fileName = '', 
       notes.push({ warning: false, text: 'GPS routes already on this device were kept because this file\'s route data needed repair.' });
     } else if (restoredRouteCount) {
       notes.push({ warning: false, text: `${restoredRouteCount} GPS route${restoredRouteCount === 1 ? '' : 's'} restored` });
+    }
+    if (streamsFailed) {
+      notes.push({
+        warning: true,
+        text: mode === 'replace'
+          ? 'Your training imported, but saved activity sensor streams could not be restored. Re-import the file or restore the previous copy before relying on activity charts.'
+          : 'Your training imported, but some activity sensor streams could not be saved. Re-import the file to try again.',
+      });
+    } else if (mode === 'replace' && prepared.activityStreamScope.reason === 'stream-repairs') {
+      notes.push({ warning: false, text: 'Activity sensor streams already on this device were kept because this file\'s stream data needed repair.' });
+    } else if (mode === 'replace' && prepared.activityStreamScope.verified && streamOutcome === 'cleared-empty' && prepared.activityStreamCount > 0) {
+      notes.push({ warning: false, text: 'The backup confirmed no activity sensor streams; streams on this device were cleared.' });
+    } else if (restoredStreamCount) {
+      notes.push({ warning: false, text: `${restoredStreamCount} activity sensor stream${restoredStreamCount === 1 ? '' : 's'} restored` });
     }
     if (mode === 'replace') {
       notes.push({ warning: false, text: 'Progress photos already on this device were kept; this JSON does not contain photo images.' });

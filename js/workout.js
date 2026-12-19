@@ -2,6 +2,7 @@
 // WORKOUT VIEW
 // ==========================================
 import { getProgramById } from './state.js';
+import { dayCustomActivityTitle } from './activities/titles.js';
 import {
   setWorkoutContext,
   setWorkoutRenderer,
@@ -1030,6 +1031,17 @@ function scrollCardUnderSticky(card) {
   }
 }
 
+function activeWorkoutDisplayTitle(appState, weekKey, day) {
+  const week = appState?.weeks?.[weekKey] || {};
+  const oneOff = activeOneOffSession(appState);
+  const activeProgram = getProgramById(appState?.activeProgramId);
+  const blueprint = oneOff
+    ? oneOffBlueprint(appState, activeProgram?.days?.[day] || { lifts: [], runs: 'Rest' })
+    : activeProgram?.days?.[day];
+  const base = (oneOff && oneOff.week?.sessionTitle) || blueprint?.title || week.sessionTitle || 'Workout';
+  return dayCustomActivityTitle(appState, weekKey, day) || base;
+}
+
 export function renderWorkout() {
   // Bail before the app has wired the context. Once the accessors moved behind
   // wrapper functions they became permanently truthy, so this must ask whether
@@ -1066,7 +1078,13 @@ export function renderWorkout() {
   const cockpitTitle = document.getElementById('cockpitWorkoutTitle');
   const cockpitDayBadge = document.getElementById('cockpitDayBadge');
   const scheduleContext = document.getElementById('cockpitScheduleContext');
-  if (cockpitTitle) cockpitTitle.textContent = homeBlueprint.title || 'Workout';
+  const activeWorkoutTitle = activeWorkoutDisplayTitle(appState, wk, selectedDay);
+  if (cockpitTitle) cockpitTitle.textContent = activeWorkoutTitle;
+  const activeTitleEl = document.getElementById('cockpitActiveTitle');
+  if (activeTitleEl) {
+    activeTitleEl.textContent = activeWorkoutTitle;
+    activeTitleEl.setAttribute('title', activeWorkoutTitle);
+  }
   if (cockpitDayBadge) cockpitDayBadge.textContent = oneOff ? 'One-off' : movedContext ? 'Logging today' : 'Today';
   if (scheduleContext) {
     scheduleContext.hidden = !movedContext;
@@ -3276,6 +3294,8 @@ export function openFinishSessionModal() {
   if (progressEl) progressEl.textContent = completion.progressLabel;
   if (titleEl) titleEl.textContent = presentation.title;
   if (copyEl) copyEl.textContent = presentation.body;
+  const workoutNameEl = document.getElementById('summaryWorkoutName');
+  if (workoutNameEl) workoutNameEl.textContent = activeWorkoutDisplayTitle(appState, wk, selectedDay);
   if (actionEl) {
     actionEl.textContent = _finishActionLabel;
     actionEl.hidden = !presentation.action;

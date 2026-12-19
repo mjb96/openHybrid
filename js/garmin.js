@@ -49,12 +49,35 @@ export async function parseFitBuffer(arrayBuffer) {
   });
 }
 
-export function initGarminRunImport(onDataExtracted) {
-  setupUploader('fitUpload', true, onDataExtracted);
+export function initGarminRunImport(onFileSelected) {
+  setupActivityFilePicker('fitUpload', onFileSelected);
 }
 
-export function initGarminGymImport(onDataExtracted) {
-  setupUploader('fitGymUpload', false, onDataExtracted);
+export function initGarminGymImport(onFileSelected) {
+  setupActivityFilePicker('fitGymUpload', onFileSelected);
+}
+
+/**
+ * Cockpit FIT tiles route the picked File into the shared comprehensive import
+ * preview dialog (classification, matches, attach/import). The preview owns
+ * parsing, rollback and stream storage so the cockpit tiles never write partial
+ * state directly.
+ */
+function setupActivityFilePicker(inputId, onFileSelected) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  input.addEventListener('change', (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (Number(file.size) > 20 * 1024 * 1024) {
+      showToast('That FIT file is too large to import.', true);
+      return;
+    }
+    void Promise.resolve(onFileSelected?.(file)).catch(() => {
+      showToast('FIT import failed.', true);
+    });
+  });
 }
 
 // A FIT activity is a few hundred KB; 20 MB matches the Settings batch import.

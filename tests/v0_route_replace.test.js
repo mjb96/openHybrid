@@ -38,7 +38,7 @@ function delDb() {
 
 function rawOpen() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 3);
+    const req = indexedDB.open(DB_NAME, 4);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });

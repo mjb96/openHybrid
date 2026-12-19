@@ -7,7 +7,7 @@
 // and automatic JSON backups contain the same state + GPS route records.
 // =============================================================================
 
-import { getAllRouteRecords } from '../db.js';
+import { getAllRouteRecords, getAllActivityStreams } from '../db.js';
 import { todayKey } from '../dates.js';
 import { APP_VERSION } from '../constants.js';
 import { wrapExport } from '../state/route-portability.js';
@@ -109,7 +109,7 @@ export function disableAutomaticBackup(providedRuntime = {}) {
  * Build the exact versioned JSON envelope used by manual and automatic backup.
  * Refuse partial route reads: a backup is complete or it is not written.
  * @param {any} state
- * @param {{getRoutes?:()=>Promise<any[]>,appVersion?:string}} [deps]
+ * @param {{getRoutes?:()=>Promise<any[]>,getStreams?:()=>Promise<any[]>,appVersion?:string}} [deps]
  */
 export async function buildCompleteBackup(state, deps = {}) {
   const getRoutes = deps.getRoutes || getAllRouteRecords;
@@ -117,19 +117,32 @@ export async function buildCompleteBackup(state, deps = {}) {
   if (!Array.isArray(routeRecords)) {
     throw new Error('GPS routes could not be read; no backup was written.');
   }
+  let streamRecords;
+  if (typeof deps.getStreams === 'function') streamRecords = await deps.getStreams();
+  else if (typeof indexedDB === 'undefined') streamRecords = [];
+  else streamRecords = await getAllActivityStreams();
+  if (!Array.isArray(streamRecords)) {
+    throw new Error('Activity sensor streams could not be read; no backup was written.');
+  }
   const payload = wrapExport(state, routeRecords, {
     appVersion: deps.appVersion || APP_VERSION,
-    // This is the affirmative evidence that the route-store read completed.
-    // wrapExport still re-checks sanitizer drops and the exact count.
+    // These are the affirmative evidence that both IndexedDB store reads
+    // completed. wrapExport still re-checks sanitizer drops and exact counts.
     routeRead: { complete: true, count: routeRecords.length },
+    activityStreams: streamRecords,
+    streamRead: { complete: true, count: streamRecords.length },
   });
   if (!payload.routeCoverage.complete || payload.routeRecords.length !== routeRecords.length) {
     throw new Error('Route validation did not preserve every route.');
+  }
+  if (!payload.activityStreamsCoverage.complete || payload.activityStreams.length !== streamRecords.length) {
+    throw new Error('Activity stream validation did not preserve every sensor stream.');
   }
   return {
     payload,
     content: JSON.stringify(payload, null, 2),
     routeCount: routeRecords.length,
+    streamCount: streamRecords.length,
   };
 }
 

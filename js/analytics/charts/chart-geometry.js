@@ -53,12 +53,19 @@ function smoothPath(points) {
  * @property {number} innerHeight
  * @property {number} minValue
  * @property {number} maxValue
- * @property {Array<{ x:number, y:number, value:number, index:number }>} points
+ * @property {Array<{ x:number, y:number, value:number, index:number, missing?:boolean }>} points
  * @property {Array<{ x:number, y:number, value:number, index:number }>} previousPoints
  * @property {string} linePath
  * @property {string} areaPath
  * @property {string} previousPath
  * @property {Array<{ value:number, y:number, fraction:number }>} yTicks
+ * @property {(xValue:number)=>number} xFor
+ * @property {(value:number)=>number} yFor
+ * @property {boolean} useXValues
+ * @property {number[]|null} xValues
+ * @property {number} xMin
+ * @property {number} xMax
+ * @property {boolean} linear
  */
 
 /**
@@ -70,19 +77,26 @@ function smoothPath(points) {
  *   padding?: { top?: number, right?: number, bottom?: number, left?: number },
  *   zeroBaseline?: boolean,
  *   yTickCount?: number,
+ *   xValues?: number[],
+ *   gapBefore?: boolean[],
+ *   linear?: boolean,
+ *   allowNegative?: boolean,
  * }} input
  * @returns {ChartGeometry}
  */
 export function computeChartGeometry(input) {
-  const values = (Array.isArray(input.values) ? input.values : []).map((value) => {
+  const allowNegative = input.allowNegative === true;
+  const sanitizeValue = (value) => {
     const number = Number(value);
-    return Number.isFinite(number) && number > 0 ? number : 0;
-  });
+    if (!Number.isFinite(number)) return allowNegative ? null : 0;
+    if (allowNegative) return number;
+    return number > 0 ? number : 0;
+  };
+  const rawValues = (Array.isArray(input.values) ? input.values : []).map(sanitizeValue);
+  const values = rawValues.map((value) => (value == null ? 0 : value));
   const previousValues = (Array.isArray(input.previousValues) ? input.previousValues : [])
-    .map((value) => {
-      const number = Number(value);
-      return Number.isFinite(number) && number > 0 ? number : 0;
-    });
+    .map(sanitizeValue)
+    .map((value) => (value == null ? 0 : value));
   const width = Number(input.width) || 360;
   const height = Number(input.height) || 210;
   const padding = {
@@ -97,11 +111,13 @@ export function computeChartGeometry(input) {
   const plotBottom = height - padding.bottom;
   const innerWidth = Math.max(1, plotRight - plotLeft);
   const innerHeight = Math.max(1, plotBottom - plotTop);
-  const allValues = [...values, ...previousValues];
-  const maxObserved = Math.max(0, ...allValues);
-  const positive = values.filter((value) => value > 0);
+  const finiteValues = rawValues.filter((value) => value != null);
+  const allValues = [...finiteValues, ...previousValues];
+  const maxObserved = allValues.length ? Math.max(...allValues) : 0;
+  const minFinite = finiteValues.length ? Math.min(...finiteValues) : 0;
+  const positive = finiteValues.filter((value) => value > 0);
   const minObserved = positive.length ? Math.min(...positive) : 0;
-  const zeroBaseline = input.zeroBaseline !== false;
+  const zeroBaseline = input.zeroBaseline !== false && !allowNegative;
   const tickCount = Math.max(2, Math.min(5, Number(input.yTickCount) || 3));
 
   let minValue = 0;
@@ -109,15 +125,24 @@ export function computeChartGeometry(input) {
   if (zeroBaseline) {
     minValue = 0;
     maxValue = niceCeil(maxObserved || 1);
-  } else if (maxObserved > 0) {
+  } else if (maxObserved > 0 || allowNegative && finiteValues.length > 0) {
     const spread = maxObserved - minObserved;
-    const pad = spread > 0 ? spread * 0.22 : Math.max(1, maxObserved * 0.06);
-    minValue = Math.max(0, minObserved - pad);
+    const pad = spread > 0 ? spread * 0.18 : Math.max(1, Math.abs(maxObserved) * 0.06);
+    minValue = allowNegative ? minFinite - pad : Math.max(0, minObserved - pad);
     maxValue = maxObserved + pad;
     if (maxValue <= minValue) maxValue = minValue + 1;
   }
 
+  const xValues = Array.isArray(input.xValues) ? input.xValues.map((value) => Number(value)) : null;
+  const useXValues = !!(xValues && xValues.length === values.length && xValues.every((value) => Number.isFinite(value)));
+  const xMin = useXValues ? Math.min(...xValues) : 0;
+  const xMax = useXValues ? Math.max(...xValues) : Math.max(0, values.length - 1);
+  const xSpan = xMax - xMin;
   const toX = (index) => {
+    if (useXValues) {
+      if (xSpan <= 0) return plotLeft + innerWidth / 2;
+      return plotLeft + ((xValues[index] - xMin) / xSpan) * innerWidth;
+    }
     if (values.length <= 1) return plotLeft + innerWidth / 2;
     return plotLeft + (index / (values.length - 1)) * innerWidth;
   };
@@ -128,6 +153,7 @@ export function computeChartGeometry(input) {
     y: toY(value),
     value,
     index,
+    ...(rawValues[index] == null ? { missing: true } : {}),
   }));
   const previousPoints = previousValues.length
     ? previousValues.map((value, index) => ({
@@ -138,13 +164,63 @@ export function computeChartGeometry(input) {
     }))
     : [];
 
-  const linePath = smoothPath(points);
-  const areaPath = points.length && values.some((value) => value > 0)
-    ? `${linePath} L ${points[points.length - 1].x.toFixed(1)},${plotBottom.toFixed(1)} L ${points[0].x.toFixed(1)},${plotBottom.toFixed(1)} Z`
-    : '';
+  const gapBefore = Array.isArray(input.gapBefore) ? input.gapBefore : null;
+  const linear = input.linear === true;
+  const buildPath = (pts, broken = false) => {
+    if (!pts.length) return '';
+    let path = '';
+    let segmentStart = 0;
+    const flush = (from, to) => {
+      const slice = pts.slice(from, to);
+      if (!slice.length) return;
+      if (linear) {
+        path += `${path ? ' ' : ''}M ${slice[0].x.toFixed(1)},${slice[0].y.toFixed(1)}`;
+        for (let i = 1; i < slice.length; i += 1) path += ` L ${slice[i].x.toFixed(1)},${slice[i].y.toFixed(1)}`;
+      } else {
+        path += `${path ? ' ' : ''}${smoothPath(slice)}`;
+      }
+    };
+    if (broken && gapBefore) {
+      for (let i = 1; i < pts.length; i += 1) {
+        if (gapBefore[i]) { flush(segmentStart, i); segmentStart = i; }
+      }
+    }
+    flush(segmentStart, pts.length);
+    return path;
+  };
+  const linePath = buildPath(points, true);
+  const hasBreaks = !!(gapBefore && gapBefore.some(Boolean));
+  let areaPath = '';
+  if (points.length && values.some((value) => value != null)) {
+    if (hasBreaks) {
+      // Build one closed area polygon per contiguous segment, joined in one path.
+      const segments = [];
+      let start = 0;
+      for (let i = 1; i < points.length; i += 1) {
+        if (gapBefore[i]) { segments.push([start, i]); start = i; }
+      }
+      segments.push([start, points.length]);
+      areaPath = segments.map(([from, to]) => {
+        const slice = points.slice(from, to).filter((p) => !p.missing);
+        if (!slice.length) return '';
+        let p = linear ? `M ${slice[0].x.toFixed(1)},${slice[0].y.toFixed(1)}` : smoothPath(slice);
+        if (linear) for (let i = 1; i < slice.length; i += 1) p += ` L ${slice[i].x.toFixed(1)},${slice[i].y.toFixed(1)}`;
+        return `${p} L ${slice[slice.length - 1].x.toFixed(1)},${plotBottom.toFixed(1)} L ${slice[0].x.toFixed(1)},${plotBottom.toFixed(1)} Z`;
+      }).filter(Boolean).join(' ');
+    } else {
+      areaPath = linear
+        ? `M ${points[0].x.toFixed(1)},${points[0].y.toFixed(1)}${points.slice(1).map((p) => ` L ${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('')} L ${points[points.length - 1].x.toFixed(1)},${plotBottom.toFixed(1)} L ${points[0].x.toFixed(1)},${plotBottom.toFixed(1)} Z`
+        : `${linePath} L ${points[points.length - 1].x.toFixed(1)},${plotBottom.toFixed(1)} L ${points[0].x.toFixed(1)},${plotBottom.toFixed(1)} Z`;
+    }
+  }
   const previousPath = previousPoints.length && previousValues.some((value) => value > 0)
     ? smoothPath(previousPoints)
     : '';
+  const xFor = (xValue) => {
+    if (!useXValues || xSpan <= 0) return plotLeft + innerWidth / 2;
+    return plotLeft + ((Number(xValue) - xMin) / xSpan) * innerWidth;
+  };
+  const yFor = (value) => toY(Number(value));
 
   const yTicks = Array.from({ length: tickCount }, (_, index) => {
     const fraction = index / (tickCount - 1);
@@ -171,6 +247,13 @@ export function computeChartGeometry(input) {
     areaPath,
     previousPath,
     yTicks,
+    xFor,
+    yFor,
+    useXValues,
+    xValues,
+    xMin,
+    xMax,
+    linear,
   };
 }
 

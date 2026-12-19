@@ -15,6 +15,7 @@
 // PURE model + HTML strings. No DOM, no storage, no state mutation.
 // =============================================================================
 import { addDaysISO, localDayKey, startOfProgramWeek, todayKey } from '../dates.js';
+import { dayCustomActivityTitle } from '../activities/titles.js';
 import { escapeHtml } from '../util.js';
 import { icon } from '../ui/icons.js';
 import { buildHomeWeekStrip, weekProgressLabels } from './week-strip.js';
@@ -64,7 +65,9 @@ function markForCurrentCell(cell, program) {
   return 'rest';
 }
 
-function titleForCurrentCell(cell, program) {
+function titleForCurrentCell(cell, program, state = null) {
+  const custom = state ? dayCustomActivityTitle(state, String(state.currentWeek || '1'), cell.day) : '';
+  if (custom) return custom;
   if (cell.hasActivity && !cell.done) return 'Activity logged';
   if (!program) return 'No scheduled session';
   const blueprint = cell.programDay ? program.days?.[cell.programDay] : null;
@@ -162,7 +165,7 @@ export function buildWeekPanel(options) {
         ? (cell.status === 'missed' ? 'Planned session unlogged'
           : cell.planned ? 'Session planned' : 'Activity logged')
         : WEEK_MARK_LABEL[mark];
-      const title = titleForCurrentCell(cell, program);
+      const title = titleForCurrentCell(cell, program, state);
       const isToday = cell.date === todayISO;
       return {
         day: dayKey,

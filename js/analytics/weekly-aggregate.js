@@ -26,6 +26,7 @@ import { addDaysISO, calendarWeekStart, localDayKey } from '../dates.js';
 import { runDaySummary, runSessionsForDay } from '../state/run-sessions.js';
 import { parseStrengthDurationSeconds } from '../strength/duration.js';
 import { slotActivationId } from '../state/activation-identity.js';
+import { strengthActivityKey, runActivityKey, getCustomActivityTitle } from '../activities/titles.js';
 
 // Compatibility re-export: calendar consumers historically imported these from
 // weekly-aggregate. The implementation now lives in the one canonical date API.
@@ -152,6 +153,8 @@ export function strengthDayStats(dayLifts) {
  * @property {object|undefined} gymStats
  * @property {string|null} sessionId
  * @property {string|null} sessionTitle
+ * @property {string|null} customTitle       custom strength workout title, if any
+ * @property {string[]} runCustomTitles      custom titles for this slot's run sessions
  * @property {{workingSets:number,reps:number,volumeKg:number}} stats
  */
 
@@ -199,16 +202,20 @@ export function indexSlotsByDate(state, opts = {}) {
         || gymTimeIsSession({ gymStats, lifts, stats });
       if (!hasActivity) return; // scaffolding / rest day — nothing to attribute
 
+      const slotRunSessions = runSessionsForDay(wd, day);
       const slot = {
         weekKey: w,
         // `run` is this slot's own summary; `runSessions` are the records behind
         // it, kept so a calendar day assembled from SEVERAL slots can re-summarise
         // the full list rather than pick one slot's summary and drop the rest.
-        weekNum, day, lifts, run, runSessions: runSessionsForDay(wd, day), gymStats, stats,
+        weekNum, day, lifts, run, runSessions: slotRunSessions, gymStats, stats,
         programId: wd.programId || state?.activeProgramId || null,
         activationId: wd.activationId || null,
         sessionId: wd.sessionId || null,
         sessionTitle: wd.sessionTitle || null,
+        customTitle: getCustomActivityTitle(state, strengthActivityKey(w, day, wd.sessionId || null)) || null,
+        runCustomTitles: slotRunSessions.map((runSession, index) =>
+          getCustomActivityTitle(state, runActivityKey(w, day, runSession?.sessionId || null, index))).filter(Boolean),
         dateISO: /** @type {string} */ (localDayKey(storedDates[day], opts.tz)),
       };
 

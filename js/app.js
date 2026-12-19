@@ -100,6 +100,7 @@ import { updateFavouriteStar } from './exercises/favourites.js';
 import { releaseWorkoutWakeLock, initWorkoutWakeLock } from './workout/keep-awake.js';
 import { saveMapToDB } from './db.js';
 import { initGarminRunImport, initGarminGymImport } from './garmin.js';
+import { openFitImportFlow } from './activities/import-dialog.js';
 import { initRunLogger, openRunLogger, closeRunLogger, saveManualRun } from './run-logger.js';
 import { initOnboarding, shouldShowOnboarding, startOnboarding, handleOnboardingAction } from './onboarding.js';
 import { initSexGate, syncSexGate, handleSexGateAction } from './profile/sex-gate.js';
@@ -2771,105 +2772,23 @@ document.addEventListener('gps:route-saved', (e) => {
 
 // === DEVICE IMPORT WIRING ===
 
-initGarminRunImport(async (distance, timeStr, coordinates, stats) => {
-  const wk = appState.currentWeek;
-  const sd = selectedDay;
-  if (!appState.weeks[wk]) return false; // nothing to save into → honest failure
+initGarminRunImport((file) => openFitImportFlow([file], {
+  getState: () => appState,
+  saveState: (suppress) => saveStateToLocalStorage(suppress),
+  showToast: (message, isError) => showToast(message, isError),
+  openHistory: false,
+  context: { cockpit: 'run' },
+  onComplete: () => { try { hydrateCurrentView(); } catch (_) {} },
+}));
 
-  const startTs = Number.isFinite(stats?.startTs) ? stats.startTs : null;
-
-  // Refuse a re-import rather than appending a second identical activity, which
-  // would double-count distance and load in every total built on them.
-  const duplicate = startTs ? findImportedRunSession(appState, startTs) : null;
-  if (duplicate) {
-    const when = duplicate.session?.localDate;
-    showToast(when ? `Already imported — logged on ${when}.` : 'Already imported.', true);
-    return { handled: true };
-  }
-
-  try {
-    // The activity's OWN date decides the calendar day. Falling back to the
-    // selected slot only when the file has no usable timestamp: previously every
-    // import inherited whichever day the cockpit was showing, so a run done last
-    // Tuesday was logged as today and every date-strict analytic followed it.
-    const localDate = startTs
-      ? dateKey(new Date(startTs))
-      : (appState.weeks[wk]?.dates?.[sd] || dateKey());
-    const sessionId = newRunSessionId();
-    if (!appState.weeks[wk].runs) appState.weeks[wk].runs = {};
-    upsertRunSession(appState.weeks[wk], sd, {
-      dist:           distance,
-      time:           timeStr,
-      rpe:            '',
-      avgHR:          stats?.avgHR        != null ? Math.round(stats.avgHR)       : '',
-      maxHR:          stats?.maxHR        != null ? Math.round(stats.maxHR)       : '',
-      elev:           stats?.elevation    != null ? Math.round(stats.elevation)   : '',
-      descent:        stats?.descent      != null ? Math.round(stats.descent)     : '',
-      cals:           stats?.calories     != null ? Math.round(stats.calories)    : '',
-      avgCadence:     stats?.avgCadence   != null ? Math.round(stats.avgCadence)  : '',
-      trainingEffect: stats?.trainingEffect != null ? stats.trainingEffect        : '',
-      anaerobicTE:    stats?.anaerobicTE  != null ? stats.anaerobicTE             : '',
-      hrZones:        stats?.hrZones      || null,
-      splits:         stats?.splits       || null,
-      // Persisted because it is the identity a later re-import is matched
-      // against — without it every re-import would append a duplicate.
-    }, { sessionId, source: 'fit', localDate, startTs });
-    if (!appState.weeks[wk].dates) appState.weeks[wk].dates = {};
-    if (!appState.weeks[wk].dates[sd]) appState.weeks[wk].dates[sd] = localDate;
-    if (coordinates && coordinates.length > 0) {
-      const routeId = await saveMapToDB(wk, sd, coordinates, {
-        sessionId,
-        activationId: appState.activeActivationId,
-        programId: appState.activeProgramId,
-        localDate,
-      });
-      const current = appState.weeks[wk]?.runs?.[sd];
-      if (current?.sessionId === sessionId) {
-        upsertRunSession(appState.weeks[wk], sd, { ...current, routeId }, {
-          sessionId, source: 'fit', localDate, startTs,
-        });
-      }
-    }
-    saveStateToLocalStorage(true);
-    hydrateCurrentView();
-    return true;
-  } catch (err) {
-    console.warn('FIT run import save failed:', err);
-    return false;
-  }
-});
-
-initGarminGymImport(async (timeStr, stats) => {
-  const wk = appState.currentWeek;
-  const sd = selectedDay;
-  if (!appState.weeks[wk]) return false;
-  try {
-    if (!appState.weeks[wk].gymStats) appState.weeks[wk].gymStats = {};
-    if (!appState.weeks[wk].gymStats[sd]) appState.weeks[wk].gymStats[sd] = {};
-    const g = appState.weeks[wk].gymStats[sd];
-    g.time        = timeStr;
-    g.avgHR       = stats?.avgHR       != null ? Math.round(stats.avgHR)      : '';
-    g.maxHR       = stats?.maxHR       != null ? Math.round(stats.maxHR)      : '';
-    g.cals        = stats?.calories    != null ? Math.round(stats.calories)   : '';
-    g.trainingEffect = stats?.trainingEffect != null ? stats.trainingEffect   : '';
-    g.anaerobicTE = stats?.anaerobicTE != null ? stats.anaerobicTE            : '';
-    g.gymSets     = stats?.gymSets     || null;
-    if (!appState.weeks[wk].dates) appState.weeks[wk].dates = {};
-    // Same correction as the run import: stamp an UNDATED slot with the day the
-    // session actually happened rather than today. An already-dated slot is left
-    // alone — its date is shared with any strength work logged there.
-    if (!appState.weeks[wk].dates[sd]) {
-      const gymStartTs = Number.isFinite(stats?.startTs) ? stats.startTs : null;
-      appState.weeks[wk].dates[sd] = gymStartTs ? dateKey(new Date(gymStartTs)) : dateKey();
-    }
-    saveStateToLocalStorage(true);
-    hydrateCurrentView();
-    return true;
-  } catch (err) {
-    console.warn('FIT gym import save failed:', err);
-    return false;
-  }
-});
+initGarminGymImport((file) => openFitImportFlow([file], {
+  getState: () => appState,
+  saveState: (suppress) => saveStateToLocalStorage(suppress),
+  showToast: (message, isError) => showToast(message, isError),
+  openHistory: false,
+  context: { cockpit: 'strength' },
+  onComplete: () => { try { hydrateCurrentView(); } catch (_) {} },
+}));
 
 
 async function exportProgramJson(programId) {

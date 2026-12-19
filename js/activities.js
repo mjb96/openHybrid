@@ -15,11 +15,11 @@ import {
 import { buildSessionRecap, renderSessionRecapHTML } from './session-recap.js';
 import { shareWorkoutCard } from './share/workout-share.js';
 import { openSavedWorkoutEditor, closeSavedWorkoutEditor, saveSavedWorkoutEditor } from './workout/edit-saved.js';
-import { deleteMapFromDB } from './db.js';
+import { deleteMapFromDB, getActivityStream, deleteActivityStream } from './db.js';
 import { renderRunMap } from './workout-map.js';
 import { confirmModal, datePromptModal } from './ui/confirm-modal.js';
 import { dayOccupancy, isValidBackdatedDate, localToday } from './workout/backdated-session.js';
-import { getProgramById, showToast } from './state.js';
+import { getProgramById, selectedDay, showToast } from './state.js';
 import { getWeekModifier } from './schema.js';
 import { prescribeSetsForLift } from './engine.js';
 import { showUndo as showUndoBar, runUndo } from './ui/undo-bar.js';
@@ -27,6 +27,20 @@ import { openManagedModal, closeManagedModal, modalStackDepth } from './ui/modal
 import { captureReturn, goBack, navigationOrigin, pushNavigation, retireNavigation } from './navigation/history.js';
 import { destinationById, TAB_TARGETS } from './navigation/destinations.js';
 import { icon } from './ui/icons.js';
+import { openActivityRenameModal } from './activities/rename-dialog.js';
+import {
+  activeWorkoutTitleKey, dayCustomActivityTitle, getCustomActivityTitle, resetActivityTitle,
+  resolveActivityTitle, setActivityTitle,
+} from './activities/titles.js';
+import { activeOneOffSession, activeWorkoutDay, activeWorkoutWeekKey } from './workout/one-off-session.js';
+import { activityTypeLabel } from './activities/classification.js';
+import { buildActivityDetailModel, renderActivityDetailHTML } from './activities/activity-detail.js';
+import { openActivityShareSheet } from './activities/activity-share.js';
+import { initInteractiveCharts } from './analytics/charts/interactive-chart.js';
+import {
+  getRecording, recordingForActivity, detachRecording,
+  deleteStandaloneRecordingActivity, restoreStandaloneRecordingActivity,
+} from './activities/recordings.js';
 
 let _getState = null;
 let _saveState = null;
@@ -44,6 +58,10 @@ let _dayDate = null;
 let _historyOrigin = null;
 const _historyEntries = new Set();
 let _menuNavigation = null;
+let _typeFilter = 'all';
+let _selectedDetail = null;
+let _detailChartField = null;
+let _detailToken = 0;
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({
@@ -58,13 +76,17 @@ function esc(value) {
  * @param {{ kind?: string, title?: string }|null} activity
  */
 export function deleteActivityButtonLabel(activity) {
-  return activity?.kind === 'run'
-    ? `Delete ${esc(String(activity.title || '').toLowerCase())}`
-    : 'Delete strength workout';
+  if (activity?.kind === 'run' || activity?.kind === 'activity') {
+    return `Delete ${esc(String(activity.title || 'activity').toLowerCase())}`;
+  }
+  return 'Delete strength workout';
 }
 
-function activityIcon(kind) {
-  return kind === 'run' ? icon('run', { size: 20 }) : icon('dumbbell', { size: 20 });
+function activityIcon(rowOrKind) {
+  const kind = typeof rowOrKind === 'string' ? rowOrKind : rowOrKind?.kind;
+  const candidate = typeof rowOrKind === 'object' ? rowOrKind?.iconName : null;
+  const name = candidate || (kind === 'run' ? 'run' : 'dumbbell');
+  return icon(name, { size: 20 });
 }
 
 function dateHeading(localDate) {
@@ -101,11 +123,25 @@ export function initActivities(getStateFn, saveStateFn) {
     if (requestActivitiesBack()) event.preventDefault();
   });
 
+  // Keep an open History list/detail in sync when an import, rename or detach
+  // changes the underlying state while History is mounted.
+  document.addEventListener('app:storage-loaded', () => {
+    if (!isActivitiesOpen()) return;
+    if (_selected) paintDetail(); else renderList();
+  });
+
   document.addEventListener('change', (event) => {
     const select = /** @type {HTMLSelectElement|null} */ (event.target);
-    if (!select || select.id !== 'historySourceFilter') return;
-    _origin = select.value === 'app' || select.value === 'imported' ? select.value : 'all';
-    renderList();
+    if (!select) return;
+    if (select.id === 'historySourceFilter') {
+      _origin = select.value === 'app' || select.value === 'imported' ? select.value : 'all';
+      renderList();
+      return;
+    }
+    if (select.id === 'historyTypeFilter') {
+      _typeFilter = select.value === 'all' || /^[a-z_]{2,30}$/.test(select.value) ? select.value : 'all';
+      renderList();
+    }
   });
 
   // Search is client-side and instant. Re-render preserves the caret so typing
@@ -189,10 +225,14 @@ function activeHistorySource(trigger) {
 function listSnapshot() {
   const filter = _filter, date = _dateFilter, origin = _origin, activation = _activationFilter;
   const label = _activationLabel, view = _view, search = _search, calendar = _calendar;
+  const typeFilter = _typeFilter;
   return () => {
     _filter = filter; _dateFilter = date; _origin = origin; _activationFilter = activation;
     _activationLabel = label; _view = view; _search = search; _calendar = calendar;
+    _typeFilter = typeFilter;
     _selected = null;
+    _selectedDetail = null;
+    _detailToken += 1;
   };
 }
 
@@ -226,9 +266,13 @@ export function openActivities(options = {}, trigger = null) {
   _activationFilter = options.activationId || null;
   _activationLabel = options.label || null;
   _filter = options.filter || 'all';
+  _typeFilter = options.type || 'all';
   _view = options.view === 'calendar' ? 'calendar' : 'list';
   _search = '';
   _calendar = null;
+  _selectedDetail = null;
+  _detailChartField = null;
+  _detailToken += 1;
   if (_dateFilter) {
     const [year, month] = _dateFilter.split('-').map(Number);
     if (year && month) _calendar = { year, month: month - 1 };
@@ -261,6 +305,8 @@ export function closeActivities(options = {}) {
   for (const entry of _historyEntries) retireNavigation(entry);
   _historyEntries.clear();
   _selected = null;
+  _selectedDetail = null;
+  _detailToken += 1;
   screen.style.display = 'none';
   screen.setAttribute('aria-hidden', 'true');
   screen.setAttribute('inert', '');
@@ -276,7 +322,7 @@ export function closeActivities(options = {}) {
 function renderRow(row) {
   const showBadge = row.provenance && row.provenance !== row.subtitle;
   return `<button class="activity-history-row activity-history-row--${row.kind}" data-action="open-activity-detail" data-activity-id="${esc(row.id)}" data-week="${esc(row.week)}" data-day="${esc(row.day)}">
-    <span class="activity-history-icon" aria-hidden="true">${activityIcon(row.kind)}</span>
+    <span class="activity-history-icon" aria-hidden="true">${activityIcon(row)}</span>
     <span class="activity-history-main">
       <span class="activity-history-title">${esc(row.title)}${showBadge ? ` <span class="activity-source-badge">${esc(row.provenance)}</span>` : ''}</span>
       <span class="activity-history-sub">${esc(row.subtitle || row.dateLabel)}</span>
@@ -340,7 +386,7 @@ async function promptPastSession() {
 
 function dayRowsFor(date) {
   const all = activityRows();
-  const typed = filterActivityHistory(all, _filter, null, _activationFilter, _origin);
+  const typed = filterActivityHistory(all, _filter, null, _activationFilter, _origin, _typeFilter);
   return typed.filter((row) => row.localDate === date);
 }
 
@@ -385,6 +431,7 @@ function historyCalendarHTML(state, rows) {
     const dots = [
       cell.strength ? '<span class="cal-dot cal-dot-gym"></span>' : '',
       cell.runs ? '<span class="cal-dot cal-dot-run"></span>' : '',
+      cell.activities ? '<span class="cal-dot cal-dot-activity"></span>' : '',
     ].join('');
     const count = cell.rows.length;
     const classes = ['cal-cell'];
@@ -451,9 +498,18 @@ function renderList() {
   }
 
   const all = activityRows(state);
-  const typed = filterActivityHistory(all, _filter, _view === 'list' ? _dateFilter : null, _activationFilter, _origin);
+  const typed = filterActivityHistory(all, _filter, _view === 'list' ? _dateFilter : null, _activationFilter, _origin, _typeFilter);
   const rows = _view === 'list' ? searchActivityHistory(typed, _search) : typed;
-  const filterLabel = _view === 'calendar' ? 'All training history'
+  const typeCounts = new Map();
+  for (const row of all) {
+    if (!row.activityType) continue;
+    typeCounts.set(row.activityType, (typeCounts.get(row.activityType) || 0) + 1);
+  }
+  if (_typeFilter !== 'all' && !typeCounts.has(_typeFilter)) typeCounts.set(_typeFilter, 0);
+  const typeOptions = [...typeCounts.entries()].sort((a, b) => activityTypeLabel(a[0]).localeCompare(activityTypeLabel(b[0])))
+    .map(([value]) => `<option value="${esc(value)}"${_typeFilter === value ? ' selected' : ''}>${esc(activityTypeLabel(value))}</option>`).join('');
+  const filterLabel = _typeFilter !== 'all' ? activityTypeLabel(_typeFilter)
+    : _view === 'calendar' ? 'All training history'
     : _search ? 'Search results'
       : _dateFilter ? dateHeading(_dateFilter)
         : _activationFilter ? (_activationLabel || 'Previous program run')
@@ -461,18 +517,27 @@ function renderList() {
 
   const filters = `<div class="activity-filter-row">
     <div class="activity-filter-bar" role="group" aria-label="Activity type">
-      ${[['all', 'All'], ['strength', 'Strength'], ['run', 'Runs']].map(([value, label]) =>
+      ${[['all', 'All'], ['strength', 'Strength'], ['run', 'Runs & walks'], ['activity', 'Other']].map(([value, label]) =>
         `<button class="activity-filter${_filter === value ? ' activity-filter--active' : ''}" data-action="filter-activities" data-filter="${value}" aria-pressed="${_filter === value}">${label}</button>`
       ).join('')}
     </div>
-    <label class="activity-source-filter">
-      <span>Source</span>
-      <select id="historySourceFilter" aria-label="Activity source">
-        <option value="all"${_origin === 'all' ? ' selected' : ''}>All sources</option>
-        <option value="app"${_origin === 'app' ? ' selected' : ''}>Logged in app</option>
-        <option value="imported"${_origin === 'imported' ? ' selected' : ''}>Imported</option>
-      </select>
-    </label>
+    <div class="history-filter-selects">
+      <label class="activity-source-filter">
+        <span>Activity type</span>
+        <select id="historyTypeFilter" aria-label="Specific activity type">
+          <option value="all"${_typeFilter === 'all' ? ' selected' : ''}>All activity types</option>
+          ${typeOptions}
+        </select>
+      </label>
+      <label class="activity-source-filter">
+        <span>Source</span>
+        <select id="historySourceFilter" aria-label="Activity source">
+          <option value="all"${_origin === 'all' ? ' selected' : ''}>All sources</option>
+          <option value="app"${_origin === 'app' ? ' selected' : ''}>Logged in app</option>
+          <option value="imported"${_origin === 'imported' ? ' selected' : ''}>Imported</option>
+        </select>
+      </label>
+    </div>
   </div>`;
 
   const search = `<label class="history-search">
@@ -518,6 +583,9 @@ function openActivityDetail(activity, trigger, { returnToOrigin = false } = {}) 
   let returnTab = 'summary';
   const enter = () => {
     _selected = findUniqueActivity(activityRows(), activity.id, activity);
+    _selectedDetail = null;
+    _detailChartField = null;
+    _detailToken += 1;
     _detailTab = returnTab;
     if (!_selected) showToast('Source workout unavailable', true);
     presentActivities(screen, trigger);
@@ -542,6 +610,105 @@ function openActivityDetail(activity, trigger, { returnToOrigin = false } = {}) 
   enter();
 }
 
+function resolveSelectedRecording(state, activity) {
+  if (!state || !activity) return null;
+  if (activity.recordingId) {
+    const direct = getRecording(state, activity.recordingId);
+    if (direct) return direct;
+  }
+  const linked = recordingForActivity(state, activity.id);
+  if (linked) return linked;
+  return null;
+}
+
+function recordingOriginText(recording) {
+  if (recording.attachmentKind === 'standalone') return 'FIT sensor recording';
+  if (recording.attachmentKind === 'legacy') return 'FIT enrichment of imported activity';
+  if (recording.attachmentKind === 'supplementary') return 'FIT sensor recording attached to workout';
+  return 'FIT sensor recording';
+}
+
+function detailActionButtons(recording) {
+  const attached = !!recording && recording.attachmentKind !== 'standalone';
+  const source = `data-activity-id="${esc(_selected.id)}" data-week="${esc(_selected.week)}" data-day="${esc(_selected.day)}"`;
+  const canEdit = _selected.kind === 'run' || _selected.kind === 'strength' || !recording;
+  return [
+    _selected.kind === 'strength'
+      ? `<button type="button" data-action="copy-past-workout" ${source}>Repeat</button>`
+      : '',
+    '<button type="button" data-action="rename-activity">Rename</button>',
+    '<button type="button" data-action="share-activity">Share</button>',
+    canEdit ? `<button type="button" data-action="edit-activity">Edit ${_selected.kind === 'run' ? 'run' : 'workout'}</button>` : '',
+    attached ? '<button type="button" data-action="detach-recording">Detach sensor</button>' : '',
+  ].filter(Boolean).join('');
+}
+
+function actionMenuHTML(recording) {
+  const attached = !!recording && recording.attachmentKind !== 'standalone';
+  const source = `data-activity-id="${esc(_selected.id)}" data-week="${esc(_selected.week)}" data-day="${esc(_selected.day)}"`;
+  return `<div class="activity-action-menu" id="activityActionMenu" hidden>
+      <button data-action="rename-activity" ${source}>Rename workout</button>
+      ${_selected.kind === 'strength' ? `<button data-action="save-as-routine" ${source}>Save as routine</button>` : ''}
+      ${attached ? '<button data-action="detach-recording">Detach sensor recording</button>' : ''}
+      <button data-action="delete-activity" class="activity-action-delete">${deleteActivityButtonLabel(_selected)}</button>
+    </div>`;
+}
+
+function recordingDetailShellHTML(state, recording, detail) {
+  const model = detail?.model || null;
+  const loading = !detail || detail.status === 'loading';
+  const body = loading
+    ? '<div class="actd-loading" role="status">Loading activity data…</div>'
+    : model
+      ? renderActivityDetailHTML(model, { chartField: _detailChartField })
+      : '';
+  return `${actionMenuHTML(recording)}
+    <div class="activity-detail-shell actd-shell">
+      <div class="recap-head recap-head--titled actd-detail-head">
+        <h2 class="recap-title">${esc(_selected.title)}</h2>
+        <div class="recap-date">${esc(_selected.dateLabel || dateHeading(_selected.localDate))}</div>
+        <div class="recap-badges">
+          <span class="actd-badge">${icon(_selected.iconName || 'activity', { size: 14 })} ${esc(_selected.activityTypeLabel || activityTypeLabel(_selected.activityType || 'other'))}</span>
+          <span class="recap-badge actd-badge">${esc(_selected.provenance || 'Activity')}</span>
+        </div>
+        <div class="activity-detail-source">${esc(recordingOriginText(recording))}${recording.device?.model ? ` · ${esc(recording.device.model)}` : ''}</div>
+      </div>
+      <div class="recap-actions" role="group" aria-label="Workout actions">${detailActionButtons(recording)}</div>
+      ${body}
+    </div>`;
+}
+
+function paintRecordingDetail(state, recording) {
+  const content = document.getElementById('activitiesContent');
+  if (!content || !_selected) return;
+  const key = `${_selected.id}:${recording.id}`;
+  if (!_selectedDetail || _selectedDetail.key !== key) {
+    const detail = { key, recordingId: recording.id, status: 'loading', stream: null, model: null };
+    _selectedDetail = detail;
+    const token = ++_detailToken;
+    content.innerHTML = recordingDetailShellHTML(state, recording, detail);
+    const finish = (stream) => {
+      if (token !== _detailToken || _selectedDetail !== detail) return;
+      const current = _getState?.();
+      const selected = _selected;
+      if (!current || !selected) return;
+      const currentRecording = getRecording(current, recording.id) || recording;
+      detail.stream = stream || null;
+      detail.status = stream ? 'ready' : 'missing';
+      detail.model = buildActivityDetailModel(current, selected, currentRecording, detail.stream);
+      if (_selectedDetail === detail && isActivitiesOpen() && selected.id === _selected?.id) {
+        paintRecordingDetail(current, currentRecording);
+      }
+    };
+    getActivityStream(recording.id).then((stream) => finish(stream)).catch(() => finish(null));
+    return;
+  }
+  content.innerHTML = recordingDetailShellHTML(state, recording, _selectedDetail);
+  if (_selectedDetail.status !== 'loading' && _selectedDetail.model) {
+    initInteractiveCharts(content);
+  }
+}
+
 function paintDetail() {
   closeActivityMenu();
   document.getElementById('activitiesScreen')?.setAttribute('data-view', 'detail');
@@ -560,6 +727,14 @@ function paintDetail() {
   }
   if (actions) actions.innerHTML = `<button class="activity-menu-btn" data-action="toggle-activity-menu" aria-label="Activity actions" aria-expanded="false">•••</button>`;
 
+  const recording = resolveSelectedRecording(state, _selected);
+  if (recording) {
+    paintRecordingDetail(state, recording);
+    return;
+  }
+  _selectedDetail = null;
+  _detailToken += 1;
+
   const recap = buildSessionRecap(
     state, _selected.week, _selected.day,
     _selected.kind === 'run' ? _selected.sessionId : null,
@@ -569,18 +744,9 @@ function paintDetail() {
   // full-width button ABOVE the date; Share/Edit lived only behind •••, which
   // now keeps Save as routine and Delete.
   const source = `data-activity-id="${esc(_selected.id)}" data-week="${esc(_selected.week)}" data-day="${esc(_selected.day)}"`;
-  const detailActions = [
-    _selected.kind === 'strength'
-      ? `<button type="button" data-action="copy-past-workout" ${source}>Repeat</button>`
-      : '',
-    '<button type="button" data-action="share-activity">Share</button>',
-    `<button type="button" data-action="edit-activity">Edit ${_selected.kind === 'run' ? 'run' : 'workout'}</button>`,
-  ].filter(Boolean).join('');
+  const detailActions = detailActionButtons(null);
   content.innerHTML = `
-    <div class="activity-action-menu" id="activityActionMenu" hidden>
-      ${_selected.kind === 'strength' ? `<button data-action="save-as-routine" ${source}>Save as routine</button>` : ''}
-      <button data-action="delete-activity" class="activity-action-delete">${deleteActivityButtonLabel(_selected)}</button>
-    </div>
+    ${actionMenuHTML(null)}
     <div class="activity-detail-shell">${renderSessionRecapHTML(recap, [], state.thresholdPaceSeconds || null, _detailTab, {
       share: false,
       title: _selected.title,
@@ -632,12 +798,40 @@ async function deleteSelectedActivity() {
   const activity = _selected;
   const week = activity && state?.weeks?.[activity.week];
   if (!state || !activity || !week) return;
-  const label = activity.kind === 'run' ? activity.title : 'Strength workout';
+  const recording = resolveSelectedRecording(state, activity);
+  const standalone = !!(recording && recording.attachmentKind === 'standalone' && week.recordingId === recording.id);
+  const label = activity.kind === 'run' || activity.kind === 'activity' ? activity.title : 'Strength workout';
+  if (standalone) {
+    const confirmed = await confirmModal({
+      title: `Delete “${activity.title}”?`,
+      message: `Only this activity will be removed, including its local sensor stream and recorded sets. Other activities from ${activity.dateLabel} will stay.`,
+      confirmLabel: 'Delete activity',
+      danger: true,
+    });
+    closeActivityMenu();
+    if (!confirmed) return;
+    const removed = deleteStandaloneRecordingActivity(state, activity.week, activity.day, activity.id);
+    if (!removed.ok) { showToast('Activity could not be found', true); return; }
+    await Promise.resolve(_saveState?.(true));
+    showUndo(activity.title, async () => {
+      restoreStandaloneRecordingActivity(state, removed.snapshot);
+      await Promise.resolve(_saveState?.(true));
+    }, () => deleteActivityStream(removed.recordingId));
+    _selected = null;
+    _selectedDetail = null;
+    _detailToken += 1;
+    renderList();
+    if (isActivitiesOpen()) focusHistoryBack();
+    document.dispatchEvent(new CustomEvent('session:deleted', { detail: {
+      week: activity.week, day: activity.day, sessionId: activity.sessionId, kind: activity.kind,
+    } }));
+    return;
+  }
   const confirmed = await confirmModal({
-    title: `Delete this ${activity.kind === 'run' ? activity.title.toLowerCase() : 'strength workout'}?`,
+    title: `Delete this ${activity.kind === 'run' ? activity.title.toLowerCase() : 'workout'}?`,
     message: activity.kind === 'run'
       ? `Only this ${activity.title.toLowerCase()} will be removed. Other runs and strength work from ${activity.dateLabel} will stay.`
-      : `Only the strength workout will be removed. Runs and body-weight data from ${activity.dateLabel} will stay.`,
+      : `Only this workout will be removed. Runs and body-weight data from ${activity.dateLabel} will stay.`,
     confirmLabel: `Delete ${activity.kind === 'run' ? activity.title.toLowerCase() : 'workout'}`,
     danger: true,
   });
@@ -645,28 +839,54 @@ async function deleteSelectedActivity() {
   if (!confirmed) return;
 
   const activationId = week.activationId || state.activeActivationId;
+  const attached = recording && recording.attachmentKind !== 'standalone' ? recording : null;
+  const attachedSnapshot = attached ? JSON.parse(JSON.stringify(attached)) : null;
+  const attachedTitleKey = attached ? activity.id : null;
+  const attachedTitleEntry = attached && state.activityTitles?.[attachedTitleKey] ? JSON.parse(JSON.stringify(state.activityTitles[attachedTitleKey])) : null;
+  const attachedWeekLink = !!(attached && week.attachedRecordingId === attached.id);
+  const removeAttached = () => {
+    if (!attached) return;
+    if (week.attachedRecordingId === attached.id) delete week.attachedRecordingId;
+    delete state.activityRecordings[attached.id];
+  };
+  const restoreAttached = () => {
+    if (!attachedSnapshot) return;
+    state.activityRecordings[attachedSnapshot.id] = JSON.parse(JSON.stringify(attachedSnapshot));
+    if (attachedWeekLink) week.attachedRecordingId = attachedSnapshot.id;
+    if (attachedTitleKey && attachedTitleEntry) state.activityTitles[attachedTitleKey] = JSON.parse(JSON.stringify(attachedTitleEntry));
+  };
+
   if (activity.kind === 'run') {
     const snapshot = deleteRunActivity(week, activity.day, activity.sessionId);
     if (!snapshot) { showToast('Run could not be found', true); return; }
+    removeAttached();
     await Promise.resolve(_saveState?.(true));
     showUndo(label, async () => {
       restoreRunActivity(week, activity.day, snapshot);
+      restoreAttached();
       await Promise.resolve(_saveState?.(true));
       // The route is intentionally retained during the Undo window.
-    }, () => deleteMapFromDB(activity.week, activity.day, {
-      activationId, sessionId: activity.sessionId,
-    }));
+    }, () => {
+      deleteMapFromDB(activity.week, activity.day, {
+        activationId, sessionId: activity.sessionId,
+      });
+      if (attached) void deleteActivityStream(attached.id);
+    });
   } else {
     const snapshot = deleteStrengthActivity(week, activity.day, replacementPrescription(state, activity.week, activity.day));
     if (!snapshot) { showToast('Workout could not be found', true); return; }
+    removeAttached();
     await Promise.resolve(_saveState?.(true));
     showUndo(label, async () => {
       restoreStrengthActivity(week, activity.day, snapshot);
+      restoreAttached();
       await Promise.resolve(_saveState?.(true));
-    }, () => {});
+    }, () => { if (attached) void deleteActivityStream(attached.id); });
   }
 
   _selected = null;
+  _selectedDetail = null;
+  _detailToken += 1;
   renderList();
   if (isActivitiesOpen()) focusHistoryBack();
   document.dispatchEvent(new CustomEvent('session:deleted', { detail: {
@@ -674,17 +894,162 @@ async function deleteSelectedActivity() {
   } }));
 }
 
+async function detachSelectedRecording() {
+  const state = _getState?.();
+  const activity = _selected;
+  if (!state || !activity) return;
+  const recording = resolveSelectedRecording(state, activity);
+  if (!recording || recording.attachmentKind === 'standalone') return;
+  const confirmed = await confirmModal({
+    title: 'Detach sensor recording?',
+    message: 'The FIT sensor stream and recorded data will be removed from this workout. Your logged sets, notes and dates stay as they are.',
+    confirmLabel: 'Detach recording',
+    danger: true,
+  });
+  closeActivityMenu();
+  if (!confirmed) return;
+  const result = detachRecording(state, recording.id);
+  if (!result.ok) { showToast('Recording could not be detached', true); return; }
+  await Promise.resolve(_saveState?.(true));
+  try { await deleteActivityStream(recording.id); } catch (_) { /* stream cleanup best-effort after state link removed */ }
+  _selectedDetail = null;
+  _detailToken += 1;
+  document.dispatchEvent(new Event('app:storage-loaded'));
+  const updated = findUniqueActivity(activityRows(), activity.id, activity);
+  if (updated) _selected = updated;
+  if (isActivitiesOpen()) paintDetail();
+  showToast('Sensor recording detached. Workout kept.');
+}
+
+function refreshActiveWorkoutTitleDom(state, weekKey, day, fallbackTitle) {
+  const resolved = dayCustomActivityTitle(state, weekKey, day) || fallbackTitle;
+  for (const id of ['cockpitWorkoutTitle', 'cockpitActiveTitle', 'workoutSettingsActivityTitle', 'summaryWorkoutName']) {
+    const node = document.getElementById(id);
+    if (!node) continue;
+    node.textContent = resolved;
+    if (id === 'cockpitActiveTitle') node.setAttribute('title', resolved);
+  }
+  return resolved;
+}
+
+async function renameActivityRow(row) {
+  if (!row) return;
+  const state = _getState?.();
+  if (!state) return;
+  const result = await openActivityRenameModal({
+    title: 'Rename workout',
+    value: row.customTitle || row.title,
+    originalTitle: row.baseTitle,
+    message: 'Only this activity uses this name. Your programme, imports and other sessions keep their own titles.',
+    canReset: true,
+    hasCustomTitle: !!row.customTitle,
+  });
+  if (!result) return;
+  const renameAction = result?.action;
+  if (renameAction === 'save') {
+    const currentBase = String(row.baseTitle || '').trim();
+    if (result.title === currentBase) resetActivityTitle(state, row.id);
+    else setActivityTitle(state, row.id, result.title);
+  } else if (renameAction === 'reset') {
+    resetActivityTitle(state, row.id);
+  } else return;
+  await Promise.resolve(_saveState?.(true));
+  const updated = findUniqueActivity(activityRows(), row.id, row);
+  if (updated) _selected = updated;
+  _selectedDetail = null;
+  _detailToken += 1;
+  if (isActivitiesOpen()) {
+    if (_selected) paintDetail(); else renderList();
+  }
+  document.dispatchEvent(new CustomEvent('app:activity-renamed', { detail: { activityKey: row.id } }));
+  document.dispatchEvent(new Event('app:storage-loaded'));
+}
+
+async function renameActiveWorkout() {
+  const state = _getState?.();
+  if (!state) return;
+  const weekKey = activeWorkoutWeekKey(state);
+  const day = activeWorkoutDay(state, selectedDay || 'mon');
+  const week = state.weeks?.[weekKey] || {};
+  const oneOff = activeOneOffSession(state);
+  const blueprint = oneOff ? null : getProgramById(state.activeProgramId)?.days?.[day];
+  const baseTitle = (oneOff?.week?.sessionTitle) || week.sessionTitle || blueprint?.title || 'Workout';
+  const customKey = activeWorkoutTitleKey(state, weekKey, day);
+  const existingCustom = getCustomActivityTitle(state, customKey);
+  const effectiveBase = dayCustomActivityTitle(state, weekKey, day) && !existingCustom
+    ? dayCustomActivityTitle(state, weekKey, day)
+    : baseTitle;
+  const result = await openActivityRenameModal({
+    title: 'Rename workout',
+    value: existingCustom || effectiveBase,
+    originalTitle: baseTitle,
+    message: 'Only this workout uses this name. Your programme and other sessions keep their own titles.',
+    canReset: true,
+    hasCustomTitle: !!existingCustom,
+  });
+  if (!result) return;
+  const renameAction = result?.action;
+  if (renameAction === 'save') {
+    if (result.title === String(baseTitle || '').trim()) resetActivityTitle(state, customKey);
+    else setActivityTitle(state, customKey, result.title);
+  } else if (renameAction === 'reset') {
+    resetActivityTitle(state, customKey);
+  } else return;
+  await Promise.resolve(_saveState?.(true));
+  const resolved = refreshActiveWorkoutTitleDom(state, weekKey, day, baseTitle);
+  document.dispatchEvent(new CustomEvent('app:activity-renamed', { detail: { activityKey: customKey, title: resolved } }));
+  document.dispatchEvent(new Event('app:storage-loaded'));
+}
+
 export function handleActivityAction(action, element) {
+  if (action === 'rename-activity') {
+    if (_selected) { closeActivityMenu(); void renameActivityRow(_selected).catch(() => showToast('The workout could not be renamed.', true)); }
+    return true;
+  }
+  if (action === 'rename-active-workout') {
+    void renameActiveWorkout().catch(() => showToast('The workout could not be renamed.', true));
+    return true;
+  }
   if (action === 'share-activity') {
     const state = _getState?.();
-    if (state && _selected) {
-      const recap = buildSessionRecap(
-        state, _selected.week, _selected.day,
-        _selected.kind === 'run' ? _selected.sessionId : null,
-        _selected.kind,
-      );
-      shareWorkoutCard(recap, { title: _selected.title, showToast });
+    const activity = _selected;
+    if (state && activity) {
+      const recording = resolveSelectedRecording(state, activity);
+      if (recording) {
+        void (async () => {
+          let stream = _selectedDetail?.recordingId === recording.id ? _selectedDetail.stream : null;
+          if (!stream) {
+            try { stream = await getActivityStream(recording.id); } catch (_) { stream = null; }
+          }
+          openActivityShareSheet({
+            state,
+            activity,
+            recording: getRecording(state, recording.id) || recording,
+            stream,
+            showToast,
+          });
+        })();
+      } else {
+        const recap = buildSessionRecap(
+          state, _selected.week, _selected.day,
+          _selected.kind === 'run' ? _selected.sessionId : null,
+          _selected.kind,
+        );
+        shareWorkoutCard(recap, { title: _selected.title, showToast });
+      }
     }
+    return true;
+  }
+  if (action === 'set-activity-chart') {
+    const field = element.getAttribute('data-chart-field') || '';
+    if (_selected && _selectedDetail?.model) {
+      _detailChartField = field;
+      paintDetail();
+    }
+    return true;
+  }
+  if (action === 'detach-recording') {
+    void detachSelectedRecording().catch(() => showToast('The recording could not be detached.', true));
     return true;
   }
   if (action === 'open-activities') { openActivities({}, element); return true; }
@@ -734,7 +1099,7 @@ export function handleActivityAction(action, element) {
     return true;
   }
   if (action === 'clear-activity-date') {
-    _dateFilter = null; _activationFilter = null; _activationLabel = null;
+    _dateFilter = null; _activationFilter = null; _activationLabel = null; _typeFilter = 'all';
     renderList(); return true;
   }
   if (action === 'open-activity-detail') {
@@ -778,6 +1143,8 @@ export function handleActivityAction(action, element) {
         save: _saveState,
         onSaved: () => {
           _selected = activity;
+          _selectedDetail = null;
+          _detailToken += 1;
           paintDetail();
           document.dispatchEvent(new Event('app:storage-loaded'));
         },

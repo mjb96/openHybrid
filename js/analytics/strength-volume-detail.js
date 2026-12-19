@@ -139,7 +139,7 @@ function summariseWeek(state, weekStart, { today, elapsedDays, index }) {
         id: strengthActivityId(slot.weekKey, slot.day, slot.sessionId),
         date: day.date,
         dayKey: day.dayKey,
-        title: slot.sessionTitle || storedWeek.sessionTitle || 'Strength Workout',
+        title: slot.customTitle || slot.sessionTitle || storedWeek.sessionTitle || 'Strength Workout',
         status: storedWeek.sessionStatus?.[slot.day] || null,
         weekKey: slot.weekKey,
         sourceDay: slot.day,

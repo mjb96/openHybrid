@@ -3,6 +3,88 @@
 *Snapshot: 2026-12-19, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## Activity History & Garmin FIT Import — draft implementation (0.21.0, schema v21, DB v4) · 19 December 2026
+
+**Status: implementation complete and locally verified on
+`opencode/v0.21-activity-history`, not merged; draft PR to be opened from the
+branch head for exact-head CI.** Base is merged `main`
+`ff0ae4fe38ad9102f22823125f29c5afe663c9d0` (PR #542 docs closeout on top of
+0.20.0 `e9a1a5a9`). Public version **0.21.0**, internal build identifier
+**`b20b2c062abf1`**, precache cache **`openhybrid-v122-hebd806d8c418`**.
+Garmin draft PR #534 and unrelated worktrees were not modified.
+
+**What is delivered**
+- **Restored heatmap:** exact pre-#541 `js/home/body-paths.js` /
+  `js/home/body-heatmap.js` blobs (Body Muscles, Ivan Vulović, Apache-2.0) are
+  the current session heatmap and interactive Training map source via the
+  existing `js/analytics/anatomy.js` adapter (19 canonical keys, original
+  `bm-*` presentation); v0.20 anatomy style overrides removed;
+  `NOTICE.md` restored to active-tense attribution; v0.20 muscle filters,
+  19-muscle selector, credits, trends and drills unchanged.
+- **Workout naming:** `state.activityTitles` + `js/activities/titles.js` /
+  `rename-dialog.js`, with per-workout Rename/Reset/Cancel (validation,
+  Unicode/emoji/whitespace, managed-modal Back/focus) wired through History
+  detail/menu, Workout settings + active sticky title, Finish review,
+  Home/Today/Week, cockpit, recap, Progress slots/muscles/running history,
+  search, shares, copy/routines and backup merge; programme/underlying
+  imported titles and exercise identities are never mutated.
+- **FIT import:** `js/fit/fit-engine.js` (header/truncation/limits, native SI
+  units, classification catalog, compact summary + stream, deterministic
+  `fit_<hex>` id without serial exposure), reproducible vendored MIT parser
+  patch for FIT `set` 225/repeated arrays, preview/plan/atomic commit in
+  `js/portability/import-fit.js` + `import-dialog.js`, cockpit & Settings
+  uploads, standalone/attach/enrich/update/detach links in
+  `js/activities/recordings.js` with no duplicate History row or run double
+  count.
+- **Sensor streams & safety:** `HybridTrainingDB` v4 `activityStreams`;
+  bounded stream sanitizer + envelope v4 `activityStreams` /
+  `activityStreamsCoverage`; complete backup fails closed on unreadable/
+  invalid streams; Replace rewrites only verified streams and Merge adds new
+  referenced streams then prunes unreferenced; failed stream write aborts
+  before state and failed state save restores state + prior stream bytes;
+  standalone delete Undo retains stream until finalize; archived FIT route
+  week keys are valid in route portability.
+- **Premium detail & shares:** adaptive timestamped interactive charts
+  (scrub/fullscreen/data table/gaps/reference lines/lap+pause markers/
+  peak-preserving downsampling), activity-specific sections, linked workout
+  context, provenance/warnings and privacy-controlled share PNG (route shape
+  and notes off by default; serials/file names/start-finish/raw coordinates
+  never included).
+- **Schema v21 additive migration** (titles/recordings/type overrides),
+  backup/sample schema updates, new browser check (inventory 76), capture
+  script and 45+10 image gallery with zero overflow.
+
+**Local verification (all commands on this branch)**
+- `npm run preflight` **PASS** — `verify` (typecheck, version mirrors,
+  build-id/precache, workflow/theme guards, **4009/4009 node tests**,
+  `SMOKE OK`) then **76/76 required browser checks** in **848.9 s**
+  (concurrency 3; two retries `recovery-metric-browser-check` and
+  `plans-archive-browser-check` passed on retry).
+- Focused checks passed: `activity-history-browser-check` (new),
+  `history`, `finish-review`, `backup-import`, `share-studio`, `home-today`,
+  `progress-hub`, `muscle-load`, `tap-audit`; `contrast-audit` 0 P0/P1/P2
+  across five modes.
+- Android: Gradle 9.1.0 with JDK 21 + `ANDROID_HOME` —
+  `testDebugUnitTest lintDebug assembleDebug` **BUILD SUCCESSFUL in 31 s**;
+  merged debug manifest `versionName="0.21.0"`. Debug APK is local-only, no
+  distributed build/versionCode ledger change.
+- Visual gallery: `docs/screenshots/v0.21-activity-history/` (+ `heatmap/`),
+  `geometry.json` zero overflow; representative Light/dark/200% detail,
+  chart, import, rename, share-sheet and restored heatmap captures opened and
+  inspected.
+- Docs: [ledger](docs/design/v0.21-activity-history/README.md),
+  [FIT matrix](docs/design/v0.21-activity-history/fit-support-matrix.md),
+  [migration/backup](docs/design/v0.21-activity-history/migration-and-backup.md),
+  [gallery](docs/screenshots/v0.21-activity-history/README.md),
+  `NOTICE.md`, `ARCHITECTURE.md`, `docs/ENGINEERING_CONTRACTS.md`,
+  `docs/IMPROVEMENT_ROADMAP.md`, `docs/versioning.md`, `AGENTS.md`.
+
+**Open / next**
+- Exact-head CI on the draft PR is authoritative; merge requires owner
+  approval of that exact head SHA. Physical Android device acceptance remains
+  **NOT RUN**. No merge, deploy, tag, publish or signed release.
+- Unrelated watch draft PR #534 remains untouched.
+
 ## Progress & Analytics 2.0 — merged and production-verified (0.20.0) · 19 December 2026
 
 [PR #541](https://github.com/mjb96/openHybrid/pull/541) squash-merged

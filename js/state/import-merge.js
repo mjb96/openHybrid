@@ -132,6 +132,7 @@ export function weekHasContent(week) {
     const stats = week.gymStats[day];
     return isRecord(stats) ? Object.keys(stats).length > 0 : stats != null;
   })) return true;
+  if (typeof week.recordingId === 'string' || typeof week.attachedRecordingId === 'string') return true;
   return false;
 }
 
@@ -357,6 +358,17 @@ function mergeWeek(current, imported, tallies, dropped) {
     if (sessionsChanged) { next.runSessions = target; changed = true; }
   }
 
+  // Week-level provenance, title and recording-link metadata fill gaps only:
+  // a local session's own imported title/source/link is never overwritten by a
+  // merged backup. Recording links whose recording is not part of the merged
+  // state are ignored by readers; merging both sides preserves valid links.
+  for (const field of ['sessionTitle', 'source', 'sourceActivityId', 'sessionId', 'activityType', 'activityClass', 'recordingId', 'attachedRecordingId']) {
+    if (imported[field] == null) continue;
+    if (next[field] == null || String(next[field]).trim() === '') {
+      next[field] = clone(imported[field]);
+      changed = true;
+    }
+  }
   // A week-level activation stamp is identity, not content: keep the current one.
   if (imported.activationId != null && next.activationId == null) {
     next.activationId = imported.activationId;
@@ -650,6 +662,44 @@ function mergeFasting(current, imported, counts) {
   return out;
 }
 
+/** Custom workout titles: local names always win; imported names fill gaps. */
+function mergeActivityTitles(current, imported, counts) {
+  const out = isRecord(current) ? { ...current } : {};
+  const source = isRecord(imported) ? imported : {};
+  for (const [key, value] of Object.entries(source)) {
+    if (!isRecord(value) || typeof value.title !== 'string' || !value.title.trim()) continue;
+    if (Object.prototype.hasOwnProperty.call(out, key)) { counts.skipped += 1; continue; }
+    out[key] = clone(value);
+    counts.added += 1;
+  }
+  return out;
+}
+
+/** Recording summaries merge by deterministic id, preserving local links. */
+function mergeActivityRecordings(current, imported, counts) {
+  const out = isRecord(current) ? { ...current } : {};
+  const source = isRecord(imported) ? imported : {};
+  const linkFields = ['linkedActivityId', 'standaloneActivityId', 'attachedWeekKey', 'attachedDay', 'attachmentKind', 'supplementary', 'legacyEnriched', 'importedLegacyEnriched'];
+  for (const [key, incoming] of Object.entries(source)) {
+    if (!isRecord(incoming) || incoming.id !== key) continue;
+    const existing = out[key];
+    if (!isRecord(existing)) {
+      out[key] = clone(incoming);
+      counts.added += 1;
+      continue;
+    }
+    const existingTs = Number(existing.updatedAt) || 0;
+    const incomingTs = Number(incoming.updatedAt) || 0;
+    if (incomingTs <= existingTs) { counts.skipped += 1; continue; }
+    const merged = { ...clone(incoming), ...Object.fromEntries(linkFields.map((field) => [field, existing[field] != null ? existing[field] : incoming[field]])) };
+    merged.importedAt = existing.importedAt || incoming.importedAt;
+    if (JSON.stringify(merged) === JSON.stringify(existing)) { counts.skipped += 1; continue; }
+    out[key] = merged;
+    counts.updated += 1;
+  }
+  return out;
+}
+
 /**
  * Merge an imported state into the current one.
  *
@@ -668,7 +718,7 @@ export function mergeStates(current, imported) {
     weeks: tally(), lifts: tally(), runSessions: tally(), bodyWeight: tally(),
     measurements: tally(), wellness: tally(), photos: tally(), programs: tally(),
     exercises: tally(), routines: tally(), folders: tally(), settings: tally(), preferences: tally(),
-    programLibrary: tally(), fasting: tally(),
+    programLibrary: tally(), fasting: tally(), activityTitles: tally(), activityRecordings: tally(),
   };
   /** @type {Array<{kind:string,id:string,reason:string}>} */
   const dropped = [];
@@ -803,6 +853,9 @@ export function mergeStates(current, imported) {
   state.prGoals = mergePreferenceMap(current?.prGoals, imported?.prGoals, counts.preferences);
   state.programLibrary = mergeProgramLibrary(current?.programLibrary, imported?.programLibrary, counts.programLibrary);
   state.fastingSession = mergeFasting(current?.fastingSession, imported?.fastingSession, counts.fasting);
+  state.activityTitles = mergeActivityTitles(current?.activityTitles, imported?.activityTitles, counts.activityTitles);
+  state.activityRecordings = mergeActivityRecordings(current?.activityRecordings, imported?.activityRecordings, counts.activityRecordings);
+  state.activityTypeOverrides = isRecord(current?.activityTypeOverrides) ? current.activityTypeOverrides : {};
 
   // Health Connect is a DEVICE grant. A file must never claim a connection it
   // does not have on this phone.

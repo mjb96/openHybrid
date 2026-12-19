@@ -704,6 +704,9 @@
           <button type="button" class="cockpit-active-head__finish" data-action="open-finish-modal">Finish</button>
         </div>
         </div>
+        <div class="cockpit-active-title-row" role="status">
+          <strong class="cockpit-active-title" id="cockpitActiveTitle"></strong>
+        </div>
         <div class="cockpit-active-rail-row">
           <div class="cockpit-exercise-rail" id="cockpitExerciseRail" role="group" aria-label="Exercise rail" hidden></div>
           <button type="button" class="home-settings-btn cockpit-active-settings" data-action="open-workout-settings" aria-label="Workout settings" title="Workout settings">
@@ -1789,6 +1792,10 @@
     <div class="modal-content">
       <h2 id="summaryModalTitle" class="text-2xl font-heavy text-inverse mb-1">Finish workout?</h2>
       <p id="summaryModalCopy" class="text-lg text-muted mb-2">Review your completed work before finishing.</p>
+      <div class="summary-workout-row">
+        <span class="summary-workout-name" id="summaryWorkoutName"></span>
+        <button type="button" class="summary-workout-rename" data-action="rename-active-workout">Rename</button>
+      </div>
       <p id="summaryCompletionProgress" class="text-sm text-muted mb-5"></p>
       <div class="flex-between mb-2">
         <span class="text-lg text-muted">Total Volume:</span>

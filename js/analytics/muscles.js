@@ -447,7 +447,7 @@ function workoutContributions(state, range) {
       }
       if (!workingSets) continue;
       seen.add(activityId);
-      const title = slot.sessionTitle || state?.weeks?.[slot.weekKey]?.sessionTitle || 'Strength Workout';
+      const title = slot.customTitle || slot.sessionTitle || state?.weeks?.[slot.weekKey]?.sessionTitle || 'Strength Workout';
       for (const [muscle, credits] of Object.entries(creditsByMuscle)) {
         (out[muscle] ||= []).push({
           id: activityId,

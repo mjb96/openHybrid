@@ -16,7 +16,7 @@
 // (a node --test), so a newly-added, offline-reachable module can never again
 // be silently omitted from the cache.
 // ==========================================
-const CACHE_NAME = 'openhybrid-v122-hcaa439e7840f';
+const CACHE_NAME = 'openhybrid-v122-hebd806d8c418';
 
 // GENERATED — do not hand-edit. Run: node scripts/gen-precache.mjs
 const REQUIRED_ASSETS = [
@@ -38,9 +38,16 @@ const REQUIRED_ASSETS = [
   "./icon-maskable-512.png",
   "./index.html",
   "./js/activities.js",
+  "./js/activities/activity-detail.js",
+  "./js/activities/activity-share.js",
   "./js/activities/calendar.js",
+  "./js/activities/classification.js",
+  "./js/activities/import-dialog.js",
   "./js/activities/model.js",
   "./js/activities/mutations.js",
+  "./js/activities/recordings.js",
+  "./js/activities/rename-dialog.js",
+  "./js/activities/titles.js",
   "./js/analytics.js",
   "./js/analytics/all-lifts-sheet.js",
   "./js/analytics/anatomy.js",
@@ -209,6 +216,7 @@ const REQUIRED_ASSETS = [
   "./js/fasting/fasting-insights.js",
   "./js/fasting/fasting-nudge.js",
   "./js/fasting/fasting-ring.js",
+  "./js/fit/fit-engine.js",
   "./js/garmin.js",
   "./js/gps-tracker.js",
   "./js/gps/active-run-display.js",
@@ -220,6 +228,7 @@ const REQUIRED_ASSETS = [
   "./js/health/health-fields.js",
   "./js/home.js",
   "./js/home/body-heatmap.js",
+  "./js/home/body-paths.js",
   "./js/home/bodyweight-card.js",
   "./js/home/dashboard-model.js",
   "./js/home/fasting-card.js",
@@ -338,6 +347,7 @@ const REQUIRED_ASSETS = [
   "./js/share/workout-share.js",
   "./js/state.js",
   "./js/state/activation-identity.js",
+  "./js/state/activity-stream-portability.js",
   "./js/state/corrupt-state.js",
   "./js/state/import-export.js",
   "./js/state/import-merge.js",

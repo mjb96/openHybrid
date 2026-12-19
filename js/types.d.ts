@@ -187,6 +187,9 @@ export interface AppState {
   healthConnect: HealthConnectState;
   wellnessLog: any[];
   fastingSession: FastingSession;
+  activityTitles?: Record<string, { title: string; updatedAt: number }>;
+  activityRecordings?: Record<string, any>;
+  activityTypeOverrides?: Record<string, string>;
   programLibrary: ProgramLibrary;
   profileSections?: { order: string[] | null; hidden: string[] };
   dashboardTiles?: { order: string[] | null; hidden: string[] };

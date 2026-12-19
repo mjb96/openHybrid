@@ -130,6 +130,8 @@ function summariseSlots(state, date, slots, programLookup = null) {
   const bodyWeight = (state?.bodyWeightLog || [])
     .find((entry) => entry?.date === date)?.weight;
   const explicitTitle = slots.find((slot) => slot.sessionTitle)?.sessionTitle;
+  const customStrengthTitle = slots.map((slot) => slot.customTitle).find(Boolean) || '';
+  const customRunTitle = slots.flatMap((slot) => Array.isArray(slot.runCustomTitles) ? slot.runCustomTitles : []).find(Boolean) || '';
   const programSlot = slots.find((slot) => programLookup?.(slot.programId)?.days?.[slot.day]);
   const dayProgram = programSlot ? programLookup(programSlot.programId) : null;
   const blueprint = programSlot ? dayProgram?.days?.[programSlot.day] || null : null;
@@ -173,13 +175,13 @@ function summariseSlots(state, date, slots, programLookup = null) {
     // The title says what happened, not what the day prescribed. A hybrid day
     // with both halves keeps its full name; a strength-only half drops the run;
     // a run-only half never claims the lift it did not do.
-    title: explicitTitle || (hasStrength
-      ? (runCount > 0
+    title: hasStrength
+      ? (customStrengthTitle || explicitTitle || (runCount > 0
         ? (blueprint?.title || 'Completed workout')
-        : (strengthSessionTitle(blueprint?.title, blueprint, false) || 'Completed workout'))
-      : runCount > 0
+        : (strengthSessionTitle(blueprint?.title, blueprint, false) || 'Completed workout')))
+      : (customRunTitle || explicitTitle || (runCount > 0
         ? (firstRunName || 'Run')
-        : walkCount > 0 ? 'Walk' : 'Completed workout'),
+        : walkCount > 0 ? 'Walk' : 'Completed workout')),
     duration,
     volume,
     sets,

@@ -144,15 +144,13 @@ SOFTWARE.
 Regenerate with `scripts/import-opengym-catalogue.mjs`; see
 [`docs/EXERCISE_LIBRARY.md`](docs/EXERCISE_LIBRARY.md).
 
-## Body Muscles — Apache-2.0 (previous body-map geometry)
+## Body Muscles — Apache-2.0 (restored body-map geometry)
 
-Earlier releases vendored static SVG path geometry from
-[Body Muscles](https://github.com/vulovix/body-muscles) in
-`js/home/body-paths.js` for the session muscle heat map. Progress & Analytics
-2.0 replaced that rendering with original anatomical vector artwork authored
-for OpenHybrid in `js/analytics/anatomy.js`; the historical path file is no
-longer shipped. This attribution and `LICENSES/Apache-2.0.txt` are retained for
-the earlier vendored geometry.
+`js/home/body-paths.js` vendors the static SVG path geometry from
+[Body Muscles](https://github.com/vulovix/body-muscles) for the session muscle
+heat map. The original licensed artwork is restored as the current heatmap and
+interactive Training map source after owner review rejected the v0.20.0
+replacement illustration.
 
 The upstream project ships this NOTICE, reproduced verbatim:
 
@@ -167,7 +165,9 @@ https://github.com/vulovix/body-muscles
 Licensed under the Apache License, Version 2.0. The full licence text is in
 [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt).
 
-Modifications: only the static path data was used; the library runtime was not
-included. The current Training map is original OpenHybrid vector artwork and
-does not copy the earlier geometry or any competitor artwork. No openGym or
-Gym-visual media is used.
+Modifications: only the static path data is used; the library runtime is not
+included. openHybrid crops the shared source coordinate space into separate
+front and back views, applies its own credit-weighted heat palette, and wraps
+the original paths for interactive selection and accessible native muscle
+controls. The original geometry and proportions are otherwise unchanged. No
+openGym or Gym-visual media is used.
