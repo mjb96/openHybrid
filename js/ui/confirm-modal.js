@@ -27,7 +27,10 @@ function ensureStyles() {
   }
   .cmodal-overlay.cmodal--in { opacity: 1; }
   .cmodal {
-    width: 100%; max-width: 340px; padding: 22px 22px 18px;
+    width: 100%; max-width: 340px; max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 22px 22px 18px;
     border-radius: 22px; text-align: left;
     background: linear-gradient(180deg, rgba(30,34,48,0.98), rgba(20,24,36,0.98));
     border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 24px 70px rgba(0,0,0,0.55);

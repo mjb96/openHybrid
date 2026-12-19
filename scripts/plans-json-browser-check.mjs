@@ -61,6 +61,31 @@ const openGymFile = {
 const openGymPath = path.join(os.tmpdir(), `opengym-plan-${process.pid}.json`);
 await writeFile(openGymPath, JSON.stringify(openGymFile, null, 2));
 
+const adjustedPlanFile = {
+  format: 'openhybrid-plan',
+  version: 1,
+  exportedAt: '2026-11-20T00:00:00.000Z',
+  plan: {
+    name: 'Adjusted Plan',
+    totalWeeks: 200,
+    extra: 'ignored field',
+    progressionStyle: 'mystery',
+    days: {
+      mon: { title: 'Push', lifts: ['Bench Press', '__proto__', ''], runs: 'Rest' },
+      tue: { title: 5, lifts: [] },
+    },
+    prescriptions: {
+      mon: {
+        'Bench Press': { sets: 99, reps: '  12 ', restSec: 5000, weight: 9999, targetRirMin: 9, targetRirMax: 1 },
+        'Ghost Lift': { sets: 3, reps: '10' },
+      },
+    },
+    weeklyVolModifiers: { 1: { sets: 4, reps: 6, intensityLabel: 5, deload: 'yes' }, 120: { sets: 3 }, bad: { sets: 3 } },
+  },
+};
+const adjustedPlanPath = path.join(os.tmpdir(), `openhybrid-adjusted-plan-${process.pid}.json`);
+await writeFile(adjustedPlanPath, JSON.stringify(adjustedPlanFile, null, 2));
+
 const state = {
   schemaVersion: 12, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'act_plan',
   weekStartedAt: '2026-11-16',
@@ -100,7 +125,20 @@ try {
   ok(/no plans yet/i.test(homeText), 'an empty library says so');
   ok(await page.locator('#plansHome [data-action="open-browse"]').first().isVisible(), 'Browse is reachable from the home');
 
+  const beforePreview = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
   await page.setInputFiles('#planImportFile', planPath);
+  await page.waitForSelector('.cmodal-overlay');
+  const previewText = await page.locator('.cmodal').innerText();
+  ok(/Imported Test Block · 4 weeks · 2 training days/.test(previewText), 'plan import opens a preview naming the plan summary');
+  ok(/No normalization changes are needed\./.test(previewText), 'clean plan preview says no normalization changes are needed');
+  ok(/Nothing is saved until you confirm\./.test(previewText), 'preview states nothing is saved until confirm');
+  const beforeConfirm = await page.evaluate((key) => ({
+    raw: localStorage.getItem(key),
+    count: (JSON.parse(localStorage.getItem(key) || '{}').customPrograms || []).filter((p) => p.name === 'Imported Test Block').length,
+  }), STORAGE_KEY);
+  ok(beforeConfirm.raw === beforePreview && beforeConfirm.count === 0, 'plan import writes nothing before confirmation');
+  ok((await page.locator('.cmodal__btn--ok').innerText()).trim() === 'Import plan', 'clean plan confirm names the action');
+  await page.click('.cmodal__btn--ok');
   await page.waitForFunction(() => document.querySelector('#progLibraryContent')?.textContent?.includes('Imported Test Block'));
   ok(/your plans/i.test(await page.locator('#progLibraryContent').innerText()), 'import lands in Your plans');
   ok(await page.locator('#progLibraryContent .plan-row').count() > 0, 'the imported plan is a manageable row');
@@ -141,6 +179,104 @@ try {
   ok(!!importedOpenGym, 'an openGym plan imports as a custom program');
   ok(importedOpenGym?.days?.mon?.lifts?.[0] === 'Dumbbell Bench Press', 'the openGym id resolves to a real exercise');
   ok(importedOpenGym?.prescriptions?.mon?.['Dumbbell Bench Press']?.sets === 3, 'the per-exercise prescription is kept');
+
+  // V1-PROGRAM-JSON-SILENT: adjustment report preview, cancel zero-writes,
+  // duplicate warning with explicit choice and failed-save rollback.
+  const storedBeforeAdjusted = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+  await page.setInputFiles('#planImportFile', adjustedPlanPath);
+  await page.waitForSelector('.cmodal-overlay');
+  const adjustedText = await page.locator('.cmodal').innerText();
+  ok(/Adjusted Plan · 104 weeks · 1 training day/.test(adjustedText),
+    'adjusted preview names the plan after normalization summary');
+  ok(/normalization adjustments will be applied:/.test(adjustedText),
+    'adjusted preview reports the count of normalization adjustments');
+  ok(/totalWeeks: 200 → 104 — clamped to the maximum of 104 weeks/.test(adjustedText),
+    'adjustment report shows original → used and reason for totalWeeks');
+  ok(/prescriptions\.mon\.Bench Press\.sets: 99 → 20 — sets rounded\/clamped to 1–20/.test(adjustedText),
+    'adjustment report shows original → used and reason for a prescription');
+  ok(/prescriptions\.mon\.Bench Press\.restSec: 5000 → 900/.test(adjustedText),
+    'adjustment report shows rest clamp');
+  ok(/prescriptions\.mon\.Bench Press\.weight: 9999 → 500/.test(adjustedText),
+    'adjustment report shows weight clamp');
+  ok(/prescriptions\.mon\.Ghost Lift: .* → \(none\) — exercise is not on this day; target omitted/.test(adjustedText),
+    'adjustment report names a dropped orphan prescription');
+  ok(/plan\.extra: "ignored field" → \(none\) — unsupported field ignored/.test(adjustedText),
+    'adjustment report names an unsupported field instead of silently discarding it');
+  ok(/progressionStyle: "mystery" → \(none\) — unsupported progression style; omitted/.test(adjustedText),
+    'adjustment report names an unsupported progression style');
+  ok(/Nothing is saved until you confirm\./.test(adjustedText), 'adjusted preview repeats the no-writes-until-confirm rule');
+  await page.click('.cmodal__btn--cancel');
+  await page.waitForFunction(() => !document.querySelector('.cmodal-overlay'));
+  const afterCancel = await page.evaluate((key) => ({
+    raw: localStorage.getItem(key),
+    count: (JSON.parse(localStorage.getItem(key) || '{}').customPrograms || []).filter((p) => p.name === 'Adjusted Plan').length,
+  }), STORAGE_KEY);
+  ok(afterCancel.raw === storedBeforeAdjusted && afterCancel.count === 0,
+    'cancelling the adjusted plan preview writes nothing');
+
+  await page.setInputFiles('#planImportFile', adjustedPlanPath);
+  await page.waitForSelector('.cmodal-overlay');
+  await page.click('.cmodal__btn--ok');
+  await page.waitForFunction(() => document.querySelector('#progLibraryContent')?.textContent?.includes('Adjusted Plan'));
+  const adjustedStored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '{}'), STORAGE_KEY);
+  const adjustedProgram = adjustedStored.customPrograms?.find((p) => p.name === 'Adjusted Plan');
+  ok(!!adjustedProgram && adjustedProgram.totalWeeks === 104, 'confirmed adjusted plan persists its clamped week count');
+  ok(adjustedProgram?.days?.mon?.lifts?.length === 1 && adjustedProgram.days.mon.lifts[0] === 'Bench Press',
+    'confirmed adjusted plan drops invalid/unsafe exercise names');
+  ok(adjustedProgram?.prescriptions?.mon?.['Bench Press']?.sets === 20
+    && adjustedProgram.prescriptions.mon['Bench Press'].reps === '12'
+    && adjustedProgram.prescriptions.mon['Bench Press'].restSec === 900
+    && adjustedProgram.prescriptions.mon['Bench Press'].weight === 500
+    && adjustedProgram.prescriptions.mon['Bench Press'].targetRirMin === undefined,
+  'confirmed adjusted plan stores the reported normalized prescriptions');
+  ok(adjustedProgram?.prescriptions?.mon?.['Ghost Lift'] === undefined && adjustedProgram?.extra === undefined
+    && adjustedProgram?.progressionStyle === undefined,
+  'confirmed adjusted plan omits dropped orphan targets and unsupported fields');
+  ok(adjustedProgram?.weeklyVolModifiers?.['1']?.intensityLabel === ''
+    && adjustedProgram.weeklyVolModifiers['1'].deload === true,
+  'confirmed adjusted plan applies reported weekly modifier normalizations');
+
+  await page.setInputFiles('#planImportFile', adjustedPlanPath);
+  await page.waitForSelector('.cmodal-overlay');
+  const duplicateText = await page.locator('.cmodal').innerText();
+  const duplicateLabel = (await page.locator('.cmodal__btn--ok').innerText()).trim();
+  ok(/Duplicate warning: "Adjusted Plan" already matches this plan content/.test(duplicateText),
+    'duplicate import warns that the same normalized plan content already exists');
+  ok(/Choose Import another copy to add a second copy, or Cancel/.test(duplicateText),
+    'duplicate warning offers an explicit import-another-copy or cancel choice');
+  ok(duplicateLabel === 'Import another copy', `duplicate confirm label is explicit (${duplicateLabel})`);
+  await page.click('.cmodal__btn--cancel');
+  await page.waitForFunction(() => !document.querySelector('.cmodal-overlay'));
+  const afterDuplicateCancel = await page.evaluate((key) => (JSON.parse(localStorage.getItem(key) || '{}').customPrograms || [])
+    .filter((p) => p.name === 'Adjusted Plan').length, STORAGE_KEY);
+  ok(afterDuplicateCancel === 1, 'cancelling the duplicate warning keeps one existing copy');
+
+  // Failed local save: confirm rolls back memory and leaves storage untouched.
+  await page.setInputFiles('#planImportFile', adjustedPlanPath);
+  await page.waitForSelector('.cmodal-overlay');
+  const beforeFail = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+  await page.evaluate(() => {
+    window.__m2PlanSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function throwQuota() { throw new Error('quota'); };
+  });
+  await page.click('.cmodal__btn--ok');
+  await page.waitForFunction(() => /could not be saved/i.test(document.getElementById('sysToast')?.innerText || ''), null, { timeout: 5000 });
+  await page.evaluate(() => { Storage.prototype.setItem = window.__m2PlanSetItem; delete window.__m2PlanSetItem; });
+  const afterFail = await page.evaluate(async (key) => {
+    const state = await import('./js/state.js');
+    return {
+      raw: localStorage.getItem(key),
+      storedCount: (JSON.parse(localStorage.getItem(key) || '{}').customPrograms || []).filter((p) => p.name === 'Adjusted Plan').length,
+      liveCount: (state.appState.customPrograms || []).filter((p) => p.name === 'Adjusted Plan').length,
+    };
+  }, STORAGE_KEY);
+  ok(afterFail.raw === beforeFail && afterFail.storedCount === 1,
+    'failed plan save leaves saved plans untouched');
+  ok(afterFail.liveCount === 1, 'failed plan save rolls back the in-memory custom program list');
+  await page.evaluate((key) => {
+    // Re-sync in-memory state from the untouched saved copy for later assertions.
+    return JSON.parse(localStorage.getItem(key) || '{}').customPrograms?.length || 0;
+  }, STORAGE_KEY);
   ok(errors.length === 0, `no page errors (${errors.join('; ') || 'none'})`);
   await context.close();
 } finally {

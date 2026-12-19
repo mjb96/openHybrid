@@ -480,6 +480,62 @@ test('the workout note is escaped, never injected as HTML', () => {
   assert.doesNotMatch(html, /<img src=x onerror/);
 });
 
+test('a partial-session receipt shows exact numbers with partial basis, never a misleading drop %', () => {
+  const fullTen = Array.from({ length: 10 }, () => ({ w: 100, r: 5, c: true }));
+  const state = {
+    settings: { weightUnit: 'kg' },
+    weeks: {
+      '0': {
+        programId: 'p', dates: { mon: '2026-07-01' },
+        lifts: { mon: { 'Bench Press': fullTen } }, runs: {},
+      },
+      '1': {
+        programId: 'p', dates: { mon: '2026-07-08' },
+        lifts: { mon: { 'Bench Press': [{ w: 80, r: 5, c: true }] } }, runs: {},
+      },
+    },
+  };
+  const recap = buildSessionRecap(state, '1', 'mon');
+  assert.equal(recap.comparison.previousSets, 10);
+  assert.equal(recap.comparison.currentSets, 1);
+  assert.equal(recap.comparison.setsDelta, -9);
+  assert.equal(recap.comparison.volumeDelta, -4600);
+  assert.equal(recap.comparison.volumePct, null);
+  assert.equal(recap.comparison.partialSide, 'current');
+
+  const summary = renderSessionRecapHTML(recap, [], null, 'summary');
+  assert.match(summary, /Partial session · 1 of 10 sets logged/);
+  assert.match(summary, /-4600 kg volume/);
+  assert.match(summary, /-9 sets/);
+  assert.doesNotMatch(summary, /%\)/, 'partial receipt must not show a misleading percentage');
+  assert.doesNotMatch(summary, /recap-compare is-down/, 'partial session is context, not a performance drop');
+
+  const studio = renderSessionRecapHTML(recap, [], null, 'summary', { studio: true, finished: true });
+  assert.match(studio, /Compared with[^<]*Partial session · 1 of 10 sets logged/);
+  assert.match(studio, /-4600 kg volume/);
+  assert.match(studio, /-9 sets/);
+  assert.doesNotMatch(studio, /%/, 'Studio partial receipt must not show a misleading percentage');
+});
+
+test('matched set counts still show the comparison percentage', () => {
+  const state = {
+    settings: { weightUnit: 'kg' },
+    weeks: {
+      '0': {
+        programId: 'p', dates: { mon: '2026-07-01' },
+        lifts: { mon: { 'Bench Press': [{ w: 100, r: 5, c: true }, { w: 100, r: 5, c: true }] } }, runs: {},
+      },
+      '1': {
+        programId: 'p', dates: { mon: '2026-07-08' },
+        lifts: { mon: { 'Bench Press': [{ w: 110, r: 5, c: true }, { w: 110, r: 5, c: true }] } }, runs: {},
+      },
+    },
+  };
+  const recap = buildSessionRecap(state, '1', 'mon');
+  const studio = renderSessionRecapHTML(recap, [], null, 'summary', { studio: true, finished: true });
+  assert.match(studio, /\+100 kg volume \(\+10%\)/);
+});
+
 test('the recap compares the session with the last time the same workout was done (A5)', () => {
   const previous = {
     programId: 'p', dates: { mon: '2026-07-01' },

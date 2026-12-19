@@ -62,6 +62,11 @@ let _typeFilter = 'all';
 let _selectedDetail = null;
 let _detailChartField = null;
 let _detailToken = 0;
+// Large histories (10 years / 500 FIT ≈ 2,576 rows) stay bounded: the list
+// renders one page at a time while filters/search/calendar still operate on
+// every activity and "Show more" keeps every row reachable.
+export const HISTORY_PAGE_SIZE = 60;
+let _listLimit = HISTORY_PAGE_SIZE;
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({
@@ -135,11 +140,13 @@ export function initActivities(getStateFn, saveStateFn) {
     if (!select) return;
     if (select.id === 'historySourceFilter') {
       _origin = select.value === 'app' || select.value === 'imported' ? select.value : 'all';
+      _listLimit = HISTORY_PAGE_SIZE;
       renderList();
       return;
     }
     if (select.id === 'historyTypeFilter') {
       _typeFilter = select.value === 'all' || /^[a-z_]{2,30}$/.test(select.value) ? select.value : 'all';
+      _listLimit = HISTORY_PAGE_SIZE;
       renderList();
     }
   });
@@ -150,6 +157,7 @@ export function initActivities(getStateFn, saveStateFn) {
     const input = /** @type {HTMLInputElement|null} */ (event.target);
     if (!input || input.id !== 'historySearchInput') return;
     _search = input.value;
+    _listLimit = HISTORY_PAGE_SIZE;
     renderList();
     const next = /** @type {HTMLInputElement|null} */ (document.getElementById('historySearchInput'));
     if (next) {
@@ -226,10 +234,12 @@ function listSnapshot() {
   const filter = _filter, date = _dateFilter, origin = _origin, activation = _activationFilter;
   const label = _activationLabel, view = _view, search = _search, calendar = _calendar;
   const typeFilter = _typeFilter;
+  const listLimit = _listLimit;
   return () => {
     _filter = filter; _dateFilter = date; _origin = origin; _activationFilter = activation;
     _activationLabel = label; _view = view; _search = search; _calendar = calendar;
     _typeFilter = typeFilter;
+    _listLimit = listLimit;
     _selected = null;
     _selectedDetail = null;
     _detailToken += 1;
@@ -270,6 +280,7 @@ export function openActivities(options = {}, trigger = null) {
   _view = options.view === 'calendar' ? 'calendar' : 'list';
   _search = '';
   _calendar = null;
+  _listLimit = HISTORY_PAGE_SIZE;
   _selectedDetail = null;
   _detailChartField = null;
   _detailToken += 1;
@@ -545,11 +556,19 @@ function renderList() {
     <input id="historySearchInput" type="search" value="${esc(_search)}" placeholder="Search history" autocomplete="off">
   </label>`;
 
+  const visibleRows = _view === 'list' ? rows.slice(0, Math.max(0, _listLimit)) : rows;
+  const remainingRows = _view === 'list' ? Math.max(0, rows.length - visibleRows.length) : 0;
+  const showMore = remainingRows > 0
+    ? `<div class="activity-history-more">
+        <p class="activity-history-more__count">Showing ${visibleRows.length} of ${rows.length} activities</p>
+        <button type="button" class="activity-history-more__btn" data-action="history-show-more" aria-label="Show more activities, ${remainingRows} remaining">Show ${Math.min(remainingRows, HISTORY_PAGE_SIZE)} more</button>
+      </div>`
+    : '';
   const body = _view === 'calendar'
     ? historyCalendarHTML(state, typed)
-    : `${filters}${search}<div class="activity-history-list">${rows.length ? historyRowsHTML(rows) : (_origin !== 'all'
+    : `${filters}${search}<div class="activity-history-list">${visibleRows.length ? historyRowsHTML(visibleRows) : (_origin !== 'all'
       ? `<div class="activity-history-empty"><span>○</span><strong>No ${_origin === 'imported' ? 'imported' : 'logged-in-app'} activities</strong><p>Change the source filter or clear the search.</p></div>`
-      : historyEmptyHTML())}</div>`;
+      : historyEmptyHTML())}</div>${showMore}`;
 
   content.innerHTML = `
     <div class="activity-history-hero">
@@ -1129,6 +1148,7 @@ export function handleActivityAction(action, element) {
   if (action === 'close-activities') { closeActivities(); return true; }
   if (action === 'filter-activities') {
     _filter = element.getAttribute('data-filter') || 'all';
+    _listLimit = HISTORY_PAGE_SIZE;
     renderList(); return true;
   }
   if (action === 'set-history-view') {
@@ -1137,7 +1157,24 @@ export function handleActivityAction(action, element) {
       _search = '';
       _calendar = _calendar || latestActivityMonth(activityRows());
     }
+    _listLimit = HISTORY_PAGE_SIZE;
     renderList(); return true;
+  }
+  if (action === 'history-show-more') {
+    const screen = document.getElementById('activitiesScreen');
+    const scrollTop = screen?.scrollTop || 0;
+    const previousLimit = _listLimit;
+    _listLimit += HISTORY_PAGE_SIZE;
+    renderList();
+    if (screen) screen.scrollTop = scrollTop;
+    const more = document.querySelector('[data-action="history-show-more"]');
+    if (more instanceof HTMLElement) {
+      more.focus({ preventScroll: true });
+    } else {
+      const nextRow = document.querySelectorAll('#activitiesContent .activity-history-row')[previousLimit];
+      if (nextRow instanceof HTMLElement) nextRow.focus({ preventScroll: true });
+    }
+    return true;
   }
   if (action === 'history-calendar-prev' || action === 'history-calendar-next') {
     if (!_calendar) _calendar = latestActivityMonth(activityRows());
@@ -1157,12 +1194,14 @@ export function handleActivityAction(action, element) {
       _dateFilter = date;
       _search = '';
       _view = 'list';
+      _listLimit = HISTORY_PAGE_SIZE;
       renderList();
     }
     return true;
   }
   if (action === 'clear-activity-date') {
     _dateFilter = null; _activationFilter = null; _activationLabel = null; _typeFilter = 'all';
+    _listLimit = HISTORY_PAGE_SIZE;
     renderList(); return true;
   }
   if (action === 'open-activity-detail') {

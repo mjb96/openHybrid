@@ -65,3 +65,53 @@ test('no strength work returns no comparison', () => {
   const state = { weeks: { current: week('2026-11-18', []) } };
   assert.equal(buildSessionComparison(state, 'current', 'wed', { dateISO: '2026-11-18', volume: 0, sets: 0, bestE1rm: 0 }), null);
 });
+
+test('partial current session keeps exact deltas but suppresses the misleading percentage', () => {
+  const fullTenSets = Array.from({ length: 10 }, () => [100, 5]);
+  const state = {
+    weeks: {
+      previous: week('2026-11-11', sets(...fullTenSets)),
+      current: week('2026-11-18', sets([80, 5])),
+    },
+  };
+  const current = { dateISO: '2026-11-18', ...strengthTotals(state.weeks.current.lifts.wed) };
+  const c = buildSessionComparison(state, 'current', 'wed', current);
+  assert.equal(c.previousSets, 10);
+  assert.equal(c.currentSets, 1);
+  assert.equal(c.setsDelta, -9);
+  assert.equal(c.volumeDelta, -4600);
+  assert.equal(c.setsMatch, false);
+  assert.equal(c.partialSide, 'current');
+  assert.equal(c.basis, 'partial-session');
+  assert.equal(c.volumePct, null, 'partial session must not show a drop percentage');
+  assert.equal(c.volumePctSuppressed, true);
+});
+
+test('partial previous session is named and matched set counts keep the percentage', () => {
+  const partial = {
+    weeks: {
+      previous: week('2026-11-11', sets([100, 5])),
+      current: week('2026-11-18', sets([100, 5], [100, 5])),
+    },
+  };
+  const currentPartial = { dateISO: '2026-11-18', ...strengthTotals(partial.weeks.current.lifts.wed) };
+  const prevPartial = buildSessionComparison(partial, 'current', 'wed', currentPartial);
+  assert.equal(prevPartial.partialSide, 'previous');
+  assert.equal(prevPartial.basis, 'partial-previous');
+  assert.equal(prevPartial.volumePct, null);
+  assert.equal(prevPartial.volumeDelta, 500);
+
+  const matched = {
+    weeks: {
+      previous: week('2026-11-11', sets([100, 5], [100, 5])),
+      current: week('2026-11-18', sets([110, 5], [110, 5])),
+    },
+  };
+  const currentMatched = { dateISO: '2026-11-18', ...strengthTotals(matched.weeks.current.lifts.wed) };
+  const c = buildSessionComparison(matched, 'current', 'wed', currentMatched);
+  assert.equal(c.setsMatch, true);
+  assert.equal(c.partialSide, null);
+  assert.equal(c.basis, 'matched-sets');
+  assert.equal(c.volumePct, 10);
+  assert.equal(c.volumePctSuppressed, false);
+});

@@ -566,16 +566,18 @@ function ensureTargetSheet() {
         <h2 id="builderTargetTitle">Exercise target</h2>
         <button type="button" data-action="b-close-target" aria-label="Close target">×</button>
       </div>
-      <p id="builderTargetDefault" class="program-editor__target-default"></p>
-      <div class="program-editor__target-grid">
-        <label><span>Sets</span><input id="bTargetSets" type="number" min="1" max="12" step="1" inputmode="numeric"></label>
-        <label><span>Reps</span><input id="bTargetReps" type="text" maxlength="24" placeholder="6-8" autocomplete="off"></label>
-        <label><span>Rest (sec)</span><input id="bTargetRest" type="number" min="0" max="900" step="5" inputmode="numeric" placeholder="Week default"></label>
-        <label><span id="bTargetWeightLabel">Starting load</span><input id="bTargetWeight" type="number" min="0" max="500" step="0.5" inputmode="decimal" placeholder="None"></label>
-        <label><span>Target RIR min</span><input id="bTargetRirMin" type="number" min="0" max="4" step="0.5" inputmode="decimal" placeholder="Optional"></label>
-        <label><span>Target RIR max</span><input id="bTargetRirMax" type="number" min="0" max="4" step="0.5" inputmode="decimal" placeholder="Optional"></label>
+      <div class="program-editor__target-body" tabindex="-1">
+        <p id="builderTargetDefault" class="program-editor__target-default"></p>
+        <div class="program-editor__target-grid">
+          <label><span>Sets</span><input id="bTargetSets" type="number" min="1" max="12" step="1" inputmode="numeric"></label>
+          <label><span>Reps</span><input id="bTargetReps" type="text" maxlength="24" placeholder="6-8" autocomplete="off"></label>
+          <label><span>Rest (sec)</span><input id="bTargetRest" type="number" min="0" max="900" step="5" inputmode="numeric" placeholder="Week default"></label>
+          <label><span id="bTargetWeightLabel">Starting load</span><input id="bTargetWeight" type="number" min="0" max="500" step="0.5" inputmode="decimal" placeholder="None"></label>
+          <label><span>Target RIR min</span><input id="bTargetRirMin" type="number" min="0" max="4" step="0.5" inputmode="decimal" placeholder="Optional"></label>
+          <label><span>Target RIR max</span><input id="bTargetRirMax" type="number" min="0" max="4" step="0.5" inputmode="decimal" placeholder="Optional"></label>
+        </div>
+        <p class="program-editor__target-hint">The week's deload still halves these sets. Rest and starting load are suggestions the logger uses. Optional effort target uses RIR (e.g. 1–2, which is RPE 8–9); leave blank when no effort range is prescribed. A plan effort range here takes priority over any exercise preference.</p>
       </div>
-      <p class="program-editor__target-hint">The week's deload still halves these sets. Rest and starting load are suggestions the logger uses. Optional effort target uses RIR (e.g. 1–2, which is RPE 8–9); leave blank when no effort range is prescribed. A plan effort range here takes priority over any exercise preference.</p>
       <div class="program-editor__target-actions">
         <button type="button" class="program-editor__target-clear" data-action="b-target-clear">Use week default</button>
         <button type="button" class="program-editor__target-save" data-action="b-target-save">Save target</button>
@@ -614,6 +616,8 @@ function openLiftTargetSheet(day, index) {
   set('#bTargetRirMax', own?.targetRirMax ?? '');
   const weightLabel = root.querySelector('#bTargetWeightLabel');
   if (weightLabel) weightLabel.textContent = `Starting load (${unit})`;
+  const body = root.querySelector('.program-editor__target-body');
+  if (body) body.scrollTop = 0;
   root.classList.add('active');
   openManagedModal(root, { initialFocus: '#bTargetSets' });
 }

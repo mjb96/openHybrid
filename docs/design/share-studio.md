@@ -105,17 +105,20 @@ is additive and every reader normalizes a missing value to defaults.
 - Node tests: `tests/share_studio_model.test.js`,
   `tests/share_studio_prefs.test.js`, `tests/share_studio_render.test.js`.
 
-## Provisional decisions for owner review
+## Confirmed decisions and defaults (owner decision, 19 December 2026)
 
 - Copy: "Share PNG" / "Download PNG" on a single page, "Share this page" /
   "Download page" when paginated, "Download all pages" for the ZIP.
-- The original provisional default was Summary, Story, Dark, all content on,
-  Summary detail with up to 5 exercises. **Shipped default (verified
-  `0.21.0`): Summary, Portrait (1080×1350), Dark, all content on, All
-  exercises.** Reopening restores the stored template/aspect. The v1.0
-  readiness review records this doc/runtime drift as `V1-SHARE-DEFAULT-DRIFT`
-  (`docs/design/v1-readiness/FINDINGS.md`); owner must confirm the shipped
-  default and keep spec/runtime aligned (do not silently change stored prefs).
+- **Owner-confirmed shipped defaults:** Template **Summary**, Aspect
+  **Portrait (1080×1350)**, Theme **Dark**, all content toggles **on**, and
+  Exercise detail mode **All exercises**. These are the values
+  `defaultShareStudioPrefs()` has shipped since the feature merged; the owner
+  decided to retain them. This document is reconciled to match that shipped
+  behaviour — **no runtime default or stored preference change is part of this
+  reconciliation**. Reopening restores the stored template/aspect/content.
+  (The original provisional review note proposed Story 9:16 and Summary detail
+  up to five exercises; that never-shipped default is superseded by the
+  owner-confirmed defaults above, resolving `V1-SHARE-DEFAULT-DRIFT`.)
 - Photo template starts with 35% dimming, no blur and a centred crop and stores only the
   latest photo (one local background at a time).
 - Presets are device-local and bounded; importing a full library keeps local
