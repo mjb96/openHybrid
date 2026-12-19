@@ -35,13 +35,67 @@ function weekEntries(state) {
 
 // ST6: weight columns are CANONICAL KILOGRAMS and say so in the header, so a
 // re-import into an app set to the other unit cannot be silently rescaled.
+// Additive WLC-13 convention/side columns (appended to the lift block so all
+// pre-v2 columns keep their exact positions for existing spreadsheets/importers).
+export const CSV_CONVENTION_HEADER = Object.freeze([
+  'LoadMode', 'LoadClass', 'ImplementsPerRep', 'WeightEntry', 'RepEntry', 'Laterality',
+  'SideStructure', 'SideLogging', 'SideUnit', 'AssistKg', 'Band', 'Tempo', 'SetupId',
+  'CalcVersion', 'CalcSnapshot', 'SetLoadModel', 'TargetRirMin', 'TargetRirMax',
+  'LeftWeightKg', 'LeftReps', 'LeftSec', 'LeftDist', 'LeftCompleted', 'LeftRIR', 'LeftRPE', 'LeftFailure',
+  'RightWeightKg', 'RightReps', 'RightSec', 'RightDist', 'RightCompleted', 'RightRIR', 'RightRPE', 'RightFailure',
+]);
+
 const HEADER = [
   'WeekKey', 'ActivationId', 'ProgramId', 'Day', 'Date', 'Exercise', 'Set',
   'WeightKg', 'Reps', 'Completed', 'SetMode', 'HoldSec', 'CarryDist', 'SetType',
   'RIR', 'SetNote', 'SetBasis', 'Failed',
+  ...CSV_CONVENTION_HEADER,
   'RunSessionId', 'RunDist', 'RunTime', 'RunRPE',
   'AvgHR', 'MaxHR', 'ElevGain', 'Calories', 'BodyWeightKg', 'GymRPE', 'Notes',
 ];
+
+function boolCell(value) { return value === true ? 'true' : ''; }
+function jsonCell(value) {
+  if (!value || typeof value !== 'object') return '';
+  try { return JSON.stringify(value); } catch { return ''; }
+}
+function sideCells(side) {
+  if (!side || typeof side !== 'object') return Array(8).fill('');
+  return [
+    side.w ?? '', side.r ?? '', side.sec ?? '', side.dist ?? '',
+    boolCell(side.c === true || side.c === 'true' || side.c === 1 || side.c === 'on'),
+    side.rir ?? (side.rpe != null ? 10 - Number(side.rpe) : ''),
+    side.rpe ?? (side.rir != null ? 10 - Number(side.rir) : ''),
+    boolCell(side.failure === true),
+  ];
+}
+function conventionCells(set) {
+  const calc = set?.calc && typeof set.calc === 'object' ? set.calc : null;
+  const sides = set?.sides && typeof set.sides === 'object' ? set.sides : {};
+  // sideCells returns 8 cells; pad explicitly to the documented 8 side columns
+  return [
+    calc?.loadMode ?? set?.loadMode ?? '',
+    calc?.loadClass ?? '',
+    calc?.implementsMovedPerRep ?? '',
+    calc?.weightEntry ?? '',
+    calc?.repEntry ?? '',
+    calc?.laterality ?? '',
+    calc?.sideStructure ?? '',
+    calc?.sideLogging ?? '',
+    calc?.sideUnit ?? '',
+    set?.assistKg ?? '',
+    set?.band ?? '',
+    set?.tempo ?? '',
+    set?.setupId ?? '',
+    set?.calcVersion ?? '',
+    jsonCell(calc),
+    jsonCell(set?.loadModel),
+    set?.targetRirMin ?? '',
+    set?.targetRirMax ?? '',
+    ...sideCells(sides.left),
+    ...sideCells(sides.right),
+  ];
+}
 // A set has a shape (reps / time / distance), an optional type (warm-up, drop,
 // failure), per-set effort and a note. Exporting only weight x reps silently
 // dropped every hold, carry, set type and RIR — the exact data a strength
@@ -107,6 +161,7 @@ export function buildTrainingCsv(state, days) {
             mode, set?.sec ?? '', set?.dist ?? '',
             set?.type || '', set?.rir ?? '', set?.note || '', set?.basis || '',
             set?.failure === true ? 'true' : '',
+            ...conventionCells(set),
           ]);
         });
       }
@@ -114,7 +169,7 @@ export function buildTrainingCsv(state, days) {
       const rowCount = Math.max(liftRows.length, runs.length,
         suffix.some((value) => value !== '' && value != null) ? 1 : 0);
       for (let index = 0; index < rowCount; index++) {
-        const lift = liftRows[index] || Array(13).fill('');
+        const lift = liftRows[index] || Array(13 + CSV_CONVENTION_HEADER.length).fill('');
         const run = runs[index] ? runValues(runs[index]) : Array(8).fill('');
         csv += row([...prefix, ...lift, ...run, ...(index === 0 ? suffix : ['', '', ''])]);
       }

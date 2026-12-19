@@ -7,6 +7,9 @@
 // =============================================================================
 
 import { upsertRunSession } from '../state/run-sessions.js';
+import { validCalculationSnapshot, validLoadModelFields } from '../workout/set-conventions.js';
+import { isSetupId } from '../workout/setup-id.js';
+import { stampCompletedSet } from '../exercises/load-model.js';
 
 export const CSV_IMPORT_LIMITS = {
   maxBytes: 20 * 1024 * 1024,
@@ -107,7 +110,42 @@ const ALIASES = {
   distance: ['distance_km', 'distance', 'km'],
   seconds: ['seconds', 'duration_seconds', 'time_seconds', 'duration_sec', 'duration'],
   side: ['side'],
-  setNote: ['note', 'set_note', 'exercise_notes'],
+  setNote: ['setnote', 'note', 'set_note', 'exercise_notes'],
+  basis: ['setbasis', 'set_basis', 'basis'],
+  loadMode: ['loadmode', 'load_mode'],
+  loadClass: ['loadclass', 'load_class'],
+  implementsPerRep: ['implementsperrep', 'implements_per_rep', 'implementsmovedperrep'],
+  weightEntry: ['weightentry', 'weight_entry'],
+  repEntry: ['repentry', 'rep_entry'],
+  laterality: ['laterality'],
+  sideStructure: ['sidestructure', 'side_structure'],
+  sideLogging: ['sidelogging', 'side_logging'],
+  sideUnit: ['sideunit', 'side_unit'],
+  assistKg: ['assistkg', 'assist_kg'],
+  band: ['band'],
+  tempo: ['tempo'],
+  setupId: ['setupid', 'setup_id'],
+  calcVersion: ['calcversion', 'calc_version'],
+  calcSnapshot: ['calcsnapshot', 'calc_snapshot'],
+  setLoadModel: ['setloadmodel', 'set_load_model'],
+  targetRirMin: ['targetrirmin', 'target_rir_min'],
+  targetRirMax: ['targetrirmax', 'target_rir_max'],
+  leftWeightKg: ['leftweightkg', 'left_weight_kg', 'left_weight'],
+  leftReps: ['leftreps', 'left_reps'],
+  leftSec: ['leftsec', 'left_sec'],
+  leftDist: ['leftdist', 'left_dist'],
+  leftCompleted: ['leftcompleted', 'left_completed'],
+  leftRir: ['leftrir', 'left_rir'],
+  leftRpe: ['leftrpe', 'left_rpe'],
+  leftFailure: ['leftfailure', 'left_failure'],
+  rightWeightKg: ['rightweightkg', 'right_weight_kg', 'right_weight'],
+  rightReps: ['rightreps', 'right_reps'],
+  rightSec: ['rightsec', 'right_sec'],
+  rightDist: ['rightdist', 'right_dist'],
+  rightCompleted: ['rightcompleted', 'right_completed'],
+  rightRir: ['rightrir', 'right_rir'],
+  rightRpe: ['rightrpe', 'right_rpe'],
+  rightFailure: ['rightfailure', 'right_failure'],
 };
 
 function columnIndex(headers, aliases) {
@@ -118,8 +156,16 @@ function columnIndex(headers, aliases) {
   return -1;
 }
 
+const CONVENTION_COLUMN_KEYS = [
+  'basis', 'loadMode', 'loadClass', 'implementsPerRep', 'weightEntry', 'repEntry',
+  'laterality', 'sideStructure', 'sideLogging', 'sideUnit', 'assistKg', 'band', 'tempo',
+  'setupId', 'calcVersion', 'calcSnapshot', 'setLoadModel', 'targetRirMin', 'targetRirMax',
+  'leftWeightKg', 'leftReps', 'leftSec', 'leftDist', 'leftCompleted', 'leftRir', 'leftRpe', 'leftFailure',
+  'rightWeightKg', 'rightReps', 'rightSec', 'rightDist', 'rightCompleted', 'rightRir', 'rightRpe', 'rightFailure',
+];
+
 function columnsFor(headers) {
-  return {
+  const base = {
     date: columnIndex(headers, ALIASES.date),
     start: columnIndex(headers, ALIASES.start),
     end: columnIndex(headers, ALIASES.end),
@@ -140,6 +186,8 @@ function columnsFor(headers) {
     side: columnIndex(headers, ALIASES.side),
     setNote: columnIndex(headers, ALIASES.setNote),
   };
+  for (const key of CONVENTION_COLUMN_KEYS) base[key] = columnIndex(headers, ALIASES[key] || [key]);
+  return base;
 }
 
 const cell = (row, index) => (index >= 0 && index < row.length ? String(row[index] || '').trim() : '');
@@ -148,6 +196,14 @@ const number = (value) => {
   return Number.isFinite(n) ? n : null;
 };
 const round2 = (n) => Math.round(n * 100) / 100;
+const boolCell = (value) => /^(?:true|1|yes|on)$/i.test(String(value ?? '').trim());
+const jsonObject = (value) => {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch { return null; }
+};
 const isWarmup = (value) => /warm|aufw|échauff/i.test(String(value || ''));
 // Exported cardio sets have no reps, so the exercise name is the honest signal
 // that a timed row is a run/row/bike rather than an isometric hold or carry.
@@ -248,10 +304,92 @@ export function parseWorkoutCsv(text, opts = {}) {
       : columns.weightLb >= 0 ? 'lb'
       : (cell(row, columns.unit) || targetUnit).toLowerCase();
     const unit = rowUnit === 'lb' || rowUnit === 'lbs' ? 'lbs' : 'kg';
-    let weight = rawWeight;
-    if (weight != null && weight > 0 && unit !== targetUnit) {
-      weight = targetUnit === 'kg' ? weight * 0.45359237 : weight / 0.45359237;
-    }
+    const convertWeight = (value) => {
+      if (value == null || value <= 0) return null;
+      return round2(unit !== targetUnit
+        ? (targetUnit === 'kg' ? value * 0.45359237 : value / 0.45359237)
+        : value);
+    };
+    const weightValue = convertWeight(rawWeight);
+    const weight = weightValue;
+    const applyConventionFields = (set) => {
+      const basis = cell(row, columns.basis);
+      if (['each', 'total', 'per-side'].includes(basis)) set.basis = basis;
+      const loadMode = cell(row, columns.loadMode);
+      if (['weighted', 'bodyweight', 'assisted', 'banded'].includes(loadMode)) set.loadMode = loadMode;
+      const modelRaw = jsonObject(cell(row, columns.setLoadModel));
+      if (modelRaw) {
+        const clean = validLoadModelFields(modelRaw);
+        if (Object.keys(clean).length) set.loadModel = { ...(set.loadModel || {}), ...clean };
+      }
+      const calcRaw = jsonObject(cell(row, columns.calcSnapshot));
+      if (calcRaw && calcRaw.version === 2 && validCalculationSnapshot(calcRaw)) {
+        set.calcVersion = 2;
+        set.calc = { ...validLoadModelFields(calcRaw), version: 2, loadMode: calcRaw.loadMode };
+      }
+      const assist = number(cell(row, columns.assistKg));
+      if (assist != null && assist >= 0 && assist <= 10000) set.assistKg = String(round2(assist));
+      const band = cell(row, columns.band).toUpperCase();
+      if (['L', 'M', 'H'].includes(band)) set.band = band;
+      const tempo = cell(row, columns.tempo);
+      if (/^\d-\d-\d$/.test(tempo)) set.tempo = tempo;
+      const setupId = cell(row, columns.setupId);
+      if (setupId && isSetupId(setupId)) set.setupId = setupId.trim();
+      const rirMin = number(cell(row, columns.targetRirMin));
+      const rirMax = number(cell(row, columns.targetRirMax));
+      if (rirMin != null && rirMin >= 0 && rirMin <= 4) set.targetRirMin = rirMin;
+      if (rirMax != null && rirMax >= 0 && rirMax <= 4) set.targetRirMax = rirMax;
+      const sides = readSideColumns();
+      if (Object.keys(sides).length) {
+        set.sides = sides;
+        const current = set.loadModel && typeof set.loadModel === 'object' ? set.loadModel : {};
+        const sideModel = { ...current, sideLogging: 'independent' };
+        // A generic/bilateral entry that carries explicit L/R side columns is
+        // interpreted as paired unilateral work so the frozen snapshot is valid.
+        if (!sideModel.laterality || sideModel.laterality === 'bilateral') {
+          sideModel.laterality = 'unilateral';
+          sideModel.sideStructure = 'paired';
+          sideModel.repEntry = sideModel.repEntry && sideModel.repEntry !== 'standard' ? sideModel.repEntry : 'per-side';
+          sideModel.sideUnit = sideModel.sideUnit || 'side';
+        }
+        set.loadModel = sideModel;
+        if (sides.left?.c && sides.right?.c) {
+          set.c = true;
+          set.r = '';
+          set.w = '';
+        } else if (!set.calc) set.c = false;
+      }
+      return set;
+    };
+    const readSideColumns = () => {
+      const sides = {};
+      for (const sideName of ['left', 'right']) {
+        const prefix = sideName;
+        const rawSideWeight = number(cell(row, columns[`${prefix}WeightKg`]));
+        const sideWeight = convertWeight(rawSideWeight);
+        const sideReps = number(cell(row, columns[`${prefix}Reps`]));
+        const sideSec = number(cell(row, columns[`${prefix}Sec`]));
+        const sideDist = number(cell(row, columns[`${prefix}Dist`]));
+        const sideCompleted = boolCell(cell(row, columns[`${prefix}Completed`]));
+        const sideRir = number(cell(row, columns[`${prefix}Rir`]));
+        const sideRpe = number(cell(row, columns[`${prefix}Rpe`]));
+        const sideFailure = boolCell(cell(row, columns[`${prefix}Failure`]));
+        const hasSide = sideWeight != null || sideReps != null || sideSec != null || sideDist != null
+          || sideCompleted || sideRir != null || sideRpe != null || sideFailure;
+        if (!hasSide) continue;
+        const side = {};
+        if (sideWeight != null) side.w = String(sideWeight);
+        if (sideReps != null) side.r = String(Math.round(sideReps));
+        if (sideSec != null) side.sec = Math.round(sideSec);
+        if (sideDist != null) side.dist = sideDist;
+        if (sideCompleted) side.c = true;
+        if (sideRir != null && sideRir >= 0 && sideRir <= 10) side.rir = sideRir;
+        if (sideRpe != null && sideRpe >= 1 && sideRpe <= 10) side.rpe = sideRpe;
+        if (sideFailure) side.failure = true;
+        sides[sideName] = side;
+      }
+      return sides;
+    };
 
     const timed = (distance || 0) > 0 || (seconds || 0) > 0;
     const looksCardio = CARDIO_NAME.test(exercise);
@@ -278,7 +416,53 @@ export function parseWorkoutCsv(text, opts = {}) {
     }
     const session = sessions.get(key);
 
+    const sideRaw = columns.side >= 0 ? cell(row, columns.side).toLowerCase() : '';
+    const sideKey = /^l(eft)?$/.test(sideRaw) ? 'left' : /^r(ight)?$/.test(sideRaw) ? 'right' : null;
+    if (sideKey && !isCardio && reps > 0) {
+      if (!session.entries.has(exercise)) session.entries.set(exercise, []);
+      const list = session.entries.get(exercise);
+      const pairKey = `${exercise}|${cell(row, columns.set)}`;
+      let targetSet = list.find((candidate) => candidate._csvSideKey === pairKey && candidate.sides && !candidate.sides[sideKey]);
+      if (!targetSet) {
+        targetSet = { w: '', r: '', c: false, loadModel: { sideLogging: 'independent' }, sides: {}, _csvSideKey: pairKey };
+        list.push(targetSet);
+        session.setCount++;
+      }
+      const side = { r: String(Math.round(reps)), c: true };
+      if (weight != null && weight > 0) side.w = String(weight);
+      const sideRpe = number(cell(row, columns.rpe));
+      const sideRir = number(cell(row, columns.rir));
+      if (sideRpe != null && sideRpe >= 1 && sideRpe <= 10) side.rpe = sideRpe;
+      if (sideRir != null && sideRir >= 0 && sideRir <= 10) side.rir = sideRir;
+      const sideType = setType(cell(row, columns.setType));
+      if (sideType) targetSet.type = sideType;
+      targetSet.sides[sideKey] = side;
+      if (targetSet.sides.left?.c && targetSet.sides.right?.c) targetSet.c = true;
+      applyConventionFields(targetSet);
+      totalSets++;
+      continue;
+    }
+
     if (!(reps > 0) && !isCardio) {
+      // Compact L/R columns (openHybrid CSV v2 export): a row may carry both
+      // sides with no top-level reps. Preserve it as an independent-side set
+      // rather than dropping it as invalid or inventing top-level reps.
+      const compactSides = readSideColumns();
+      if (Object.keys(compactSides).length) {
+        if (!session.entries.has(exercise)) session.entries.set(exercise, []);
+        const sideSet = { w: '', r: '', c: false };
+        const sideSetType = setType(cell(row, columns.setType));
+        if (sideSetType) sideSet.type = sideSetType;
+        const sideRpeTop = number(cell(row, columns.rpe));
+        const sideRirTop = number(cell(row, columns.rir));
+        if (sideRpeTop != null && sideRpeTop >= 1 && sideRpeTop <= 10) sideSet.rpe = sideRpeTop;
+        if (sideRirTop != null && sideRirTop >= 0 && sideRirTop <= 10) sideSet.rir = sideRirTop;
+        applyConventionFields(sideSet);
+        session.entries.get(exercise).push(sideSet);
+        session.setCount++;
+        totalSets++;
+        continue;
+      }
       if (!timed) { skippedInvalid++; continue; }
       // A hold/carry is a real set. Store its own shape: distance carries never
       // become runs, and no rep count is invented for a plank.
@@ -298,6 +482,7 @@ export function parseWorkoutCsv(text, opts = {}) {
       const holdRir = number(cell(row, columns.rir));
       if (holdRpe != null && holdRpe >= 1 && holdRpe <= 10) holdSet.rpe = holdRpe;
       if (holdRir != null && holdRir >= 0 && holdRir <= 10) holdSet.rir = holdRir;
+      applyConventionFields(holdSet);
       session.entries.get(exercise).push(holdSet);
       session.setCount++;
       totalSets++;
@@ -329,6 +514,7 @@ export function parseWorkoutCsv(text, opts = {}) {
     const rir = number(cell(row, columns.rir));
     if (rpe != null && rpe >= 1 && rpe <= 10) set.rpe = rpe;
     if (rir != null && rir >= 0 && rir <= 10) set.rir = rir;
+    applyConventionFields(set);
     session.entries.get(exercise).push(set);
     session.setCount++;
     totalSets++;
@@ -337,13 +523,29 @@ export function parseWorkoutCsv(text, opts = {}) {
   const result = [];
   for (const session of sessions.values()) {
     if (!session.setCount && !session.cardio.length) continue;
+    for (const list of session.entries.values()) {
+      for (const set of list) {
+        delete set._csvSideKey;
+      }
+    }
     result.push({
       ...session,
       entries: Object.fromEntries(session.entries),
     });
   }
   result.sort((a, b) => a.date.localeCompare(b.date) || (a.start || 0) - (b.start || 0));
-  return { sessions: result, skippedCardio, skippedInvalid, skippedUnsupported, totalSets, cardioRows };
+  const mappedColumns = Object.entries(columns).filter(([, index]) => index >= 0).map(([key]) => key);
+  return {
+    sessions: result, skippedCardio, skippedInvalid, skippedUnsupported, totalSets, cardioRows,
+    format: 'csv', targetUnit,
+    detected: {
+      columns: mappedColumns,
+      includesConventions: columns.loadMode >= 0 || columns.calcSnapshot >= 0 || columns.setLoadModel >= 0,
+      includesSides: columns.leftWeightKg >= 0 || columns.rightWeightKg >= 0 || columns.side >= 0,
+      includesAssistBand: columns.assistKg >= 0 || columns.band >= 0,
+      unitConversion: targetUnit === 'kg' ? 'kg' : 'lbs',
+    },
+  };
 }
 
 
@@ -402,6 +604,35 @@ function paceText(seconds, distanceKm) {
   return `${Math.floor(perKm / 60)}:${String(perKm % 60).padStart(2, '0')}`;
 }
 
+/** Deterministic archived week key for one parsed CSV session. */
+export function workoutCsvArchiveKey(session) {
+  return `arch:import:og_${hash(session?.key)}`;
+}
+
+/**
+ * Preview counts for the import confirmation: how many sessions are new, how
+ * many duplicate keys already exist and will be skipped, and which convention
+ * columns the parser detected.
+ */
+export function previewWorkoutCsvImport(state, parsed) {
+  const sessions = Array.isArray(parsed?.sessions) ? parsed.sessions : [];
+  const existing = state?.weeks && typeof state.weeks === 'object' ? state.weeks : {};
+  let duplicates = 0;
+  for (const session of sessions) {
+    if (existing[workoutCsvArchiveKey(session)]) duplicates += 1;
+  }
+  const detected = parsed?.detected || {};
+  return {
+    totalSessions: sessions.length,
+    newSessions: sessions.length - duplicates,
+    duplicates,
+    includesConventions: detected.includesConventions === true,
+    includesSides: detected.includesSides === true,
+    includesAssistBand: detected.includesAssistBand === true,
+    targetUnit: parsed?.targetUnit === 'lbs' ? 'lbs' : 'kg',
+  };
+}
+
 /**
  * Map parsed sessions into archived week records. It mutates the supplied state
  * intentionally; the caller persists that same object. Existing archive keys
@@ -438,8 +669,15 @@ export function applyWorkoutCsvImport(state, parsed, opts = {}) {
       const name = String(resolved || candidate).trim();
       if (!name || !Array.isArray(rawSets) || !rawSets.length) continue;
       if (!lifts[name]) { lifts[name] = []; liftOrder.push(name); }
-      lifts[name].push(...rawSets);
-      sets += rawSets.length;
+      const mappedSets = rawSets.map((rawSet) => {
+        if (!rawSet || typeof rawSet !== 'object') return rawSet;
+        const hasConvention = rawSet.loadMode || rawSet.loadModel || rawSet.basis || rawSet.sides || rawSet.assistKg || rawSet.band;
+        if (!hasConvention) return rawSet;
+        if (rawSet.calcVersion === 2 && rawSet.calc) return rawSet;
+        return Object.assign({}, rawSet, stampCompletedSet(rawSet, name, state));
+      });
+      lifts[name].push(...mappedSets);
+      sets += mappedSets.length;
       // A name the catalogue does not know is a legitimate custom exercise.
       if (resolved == null) custom.add(name);
     }

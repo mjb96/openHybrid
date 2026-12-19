@@ -1266,6 +1266,7 @@
             </div>
           </header>
           <input type="file" id="planImportFile" accept=".json,application/json,application/octet-stream,text/plain" class="hidden-input" aria-label="Choose an openHybrid plan JSON file">
+          <input type="file" id="routineImportFile" accept=".json,application/json,application/octet-stream,text/plain" class="hidden-input" aria-label="Choose an openHybrid routine JSON file">
 
           <!-- Active plan first: its Start/Resume is the only primary action. -->
           <div id="activeProgBanner" class="mb-4" style="display:none;"></div>
@@ -2190,7 +2191,16 @@
       </div>
     </div>
 
-    <p class="set-sheet-lbl">Rest after this set</p>
+    <div id="setSheetSidesWrap" hidden>
+      <p class="set-sheet-lbl">Record left / right</p>
+      <div class="set-sheet-seg" id="setSheetSides" role="group" aria-label="Side logging for this set">
+        <button type="button" data-action="set-sheet-sides" data-sides="paired">Together</button>
+        <button type="button" data-action="set-sheet-sides" data-sides="independent">Separate L/R</button>
+      </div>
+      <p class="set-sheet-hint">Together logs identical sides in one row. Separate L/R records each side's load, reps, effort and completion.</p>
+    </div>
+
+    <p class="set-sheet-lbl">Rest for this exercise</p>
     <div class="set-sheet-seg set-sheet-seg--rest" id="setSheetRest" role="group" aria-label="Rest for this exercise">
       <button type="button" data-action="set-sheet-rest" data-rest="-1">Default</button>
       <button type="button" data-action="set-sheet-rest" data-rest="0">Off</button>
@@ -2199,6 +2209,7 @@
       <button type="button" data-action="set-sheet-rest" data-rest="120">2:00</button>
       <button type="button" data-action="set-sheet-rest" data-rest="180">3:00</button>
     </div>
+    <p class="set-sheet-hint" id="setSheetRestScope">Remembered for this exercise. A plan rest or a legacy per-set rest takes priority.</p>
 
     <p class="set-sheet-lbl">Effort</p>
     <div class="set-sheet-effort-row">
@@ -2209,7 +2220,11 @@
 
     <div class="set-sheet-actions">
       <button type="button" class="set-sheet-btn" data-action="set-sheet-note">Note <span id="setSheetNoteState"></span></button>
+      <button type="button" class="set-sheet-btn" data-action="set-sheet-tempo">Tempo <span id="setSheetTempoState"></span></button>
       <button type="button" class="set-sheet-btn" data-action="set-sheet-custom-rest">Custom rest…</button>
+      <button type="button" class="set-sheet-btn" data-action="set-sheet-duplicate">Duplicate</button>
+      <button type="button" class="set-sheet-btn" data-action="set-sheet-insert-above">Insert above</button>
+      <button type="button" class="set-sheet-btn" data-action="set-sheet-insert-below">Insert below</button>
       <button type="button" class="set-sheet-btn set-sheet-btn--wide" data-action="set-sheet-plates">Plate calculator</button>
     </div>
 

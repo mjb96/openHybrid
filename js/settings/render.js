@@ -540,6 +540,7 @@ function dataPage(state) {
       label: 'Other exports',
       rows: [
         settingsRow({ label: 'Training context (JSON)', icon: 'book', tone: 'purple', summary: 'Compact, no personal data', nav: true, action: 'export-training-context' }),
+        settingsRow({ label: 'Training context & AI brief', icon: 'book', tone: 'purple', summary: 'Range · Markdown · AI prompt', nav: true, action: 'open-training-context-sheet' }),
         settingsRow({ label: 'Spreadsheet (CSV)', icon: 'download', tone: 'green', summary: 'Workout history', nav: true, action: 'export-csv' }),
         settingsRow({ label: 'Bodyweight (CSV)', icon: 'scale', tone: 'teal', summary: 'Date and weight', nav: true, action: 'export-bodyweight-csv' }),
         settingsRow({ label: 'Measurements (CSV)', icon: 'scale', tone: 'teal', summary: 'Tape and body fat', nav: true, action: 'export-measurements-csv' }),

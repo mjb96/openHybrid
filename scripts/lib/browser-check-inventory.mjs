@@ -174,6 +174,10 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   // return and the 320/200%-text layout. Export encodes dominate the cost.
   { script: 'scripts/share-studio-browser-check.mjs', seconds: 150 },
   { script: 'scripts/edit-saved-browser-check.mjs', seconds: 11.4 },
+  // M3 logging/portability: convention controls, independent L/R sides, set
+  // options (tempo/duplicate/rest scope), correction preview, training context
+  // sheet + downloads/prompt, plan paste and routine JSON import/export.
+  { script: 'scripts/m3-logging-portability-browser-check.mjs', seconds: 45.0 },
   { script: 'scripts/routines-browser-check.mjs', seconds: 50.8 },
   { script: 'scripts/exercise-picker-browser-check.mjs', seconds: 18.2 },
   { script: 'scripts/library-browser-check.mjs', seconds: 12.1 },

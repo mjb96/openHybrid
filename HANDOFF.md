@@ -1,7 +1,115 @@
 # openHybrid — development handoff
 
-*Snapshot: 2026-12-19, Australia/Sydney. Verify Git at the start of the next
+*Snapshot: 2026-12-20, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
+
+## M3 Workout Logging and Portability completion — stacked draft (`0.23.0`, schema v21, DB v5)
+
+**Status: implemented on stacked branch `opencode/m3-wlc-portability` above
+reconciled M1 head `9397df565f7ce4dbeff158af984c3832cb515810` as draft PR
+[#547](https://github.com/mjb96/openHybrid/pull/547) against
+`opencode/m1-data-safety` (implementation head
+`3538984f10f3ca7ddfad07174d4ad19e6e2d2265`). Local gates are green (`npm run
+verify` **4,095/4,095** Node tests and full 81-check preflight PASS in 1041.2 s);
+implementation head `3538984f` passed exact-head Required verification run
+`50497269356` (Classify, Web static verification, Browser checks 1/3–3/3,
+Android verification 1m53s, Required verification aggregate) and Workers preview
+build `a52340ff-32d4-477e-a80f-456c48289c00` deployed at
+`7c39414f-openhybrid.mjb96.workers.dev`. Security scanning/CodeQL only triggers
+on pull requests to `main` and did not run on this stacked base (M1 PR #545 has
+exact-head security `50476541091`/CodeQL `155749577263` green; M3's scan waits
+for the PR-to-main restack). This docs/evidence follow-up is the branch head;
+its exact-head CI is authoritative. No merge/deploy/tag/release; physical
+Android and genuine Garmin FIT validation remain NOT RUN.**
+M1 base `9397df56` has green exact-head CI on PR #545 (Required verification
+`50476541095`, Security scanning `50476541091`, CodeQL `155749577263`, Workers
+preview green) and its final evidence comment is posted; M1 and M3 await
+separate exact-head owner approvals. Ledger/captures:
+[docs/design/m3-wlc-portability/README.md](docs/design/m3-wlc-portability/README.md),
+[`evidence/captures/README.md`](docs/design/m3-wlc-portability/evidence/captures/README.md).
+
+- **Delivered (bounded M3/WLC-remaining scope only):**
+  1. **Loading conventions and frozen snapshots (WLC-02/09)** —
+     `js/workout/convention-summary.js` one label/explanation/coherent-draft
+     owner; full convention controls, plain-language examples, reset and
+     generated-metadata confirmation in `exercise-options.js`; setup-level
+     `loadModel` override in `exercise-setups.js` + active setup overlay in
+     `load-model.js`; every newly completed set freezes `calcVersion: 2`
+     `calc` and later preference/catalogue edits never rewrite history or
+     stamped rows. Generated external entries calculate `0` until confirmed;
+     custom exercises use the same editable path; prefs validate/merge through
+     backup sanitizer.
+  2. **Independent L/R sides (WLC-03/05/11)** — compact paired default with
+     deliberate Separate L/R per set/exercise for paired unilateral/alternating
+     movements (`independent-sides.js`, `templates.js`, `set-mutations.js`,
+     `set-sheet.js`, `workout.js`, `effort-picker.js`); L/R weight/value,
+     side effort/failure, 44px visible completion checks, partial marker and
+     retained swipe-delete action; seeding never invents completion and collapse
+     is refused while side evidence exists; only completed side work counts
+     (partial 20×2×10=400 kg, full 20×2×10 + 22.5×2×8=760 kg) in recap/Share/
+     CSV/context; one-sided rows are non-working for automatic progression/PR.
+  3. **Set options and rest scope (WLC-06/08)** — grouped controls with
+     contextual L/R/plate visibility, effective rest + source label (per-set >
+     warm-up > AMRAP > plan > remembered exercise override > tier), tempo
+     prompt/validation, duplicate/insert above+below via storage-first rollback
+     creating uncompleted copies that clear completion/PR/effort/failure/setup/
+     snapshot while keeping entered values.
+  4. **Historical corrections (WLC-12)** — `edit-saved.js` supports weight/reps/
+     time/distance/RIR/RPE/type/sides/new sets/exercises plus per-lift convention
+     and setup attribution; detached inline preview reports before→after volume/
+     sets/exercises/PRs, material and comparability; only affected performed rows
+     reseal; cancel is byte-identical; failed saves keep the draft.
+  5. **Portability (WLC-13)** — additive CSV v2 convention/side/assist/band/
+     tempo/setup/calc columns with compact and linked-row side import, duplicate/
+     units/skipped preview and failed-save rollback (`csv-export.js`,
+     `import-workout-csv.js`, `settings.js`); plan JSON v2 structured targets/
+     notes with bounded original→used+reason report, v1 readable/newer refused
+     (`program-json.js`); routine JSON v1 template-only import/export preview/
+     duplicate/rollback (`js/routines/routine-json.js`, Plans `+` menu, routine
+     menu); paste-plan JSON sheet routed through the same preview/confirm/save
+     (`plan-paste-sheet.js`) with no auto-activation.
+  6. **Training context v2 + AI exchange (WLC-13/portability)** —
+     `training-context.js` v2 compact/detailed, 4/8/12/26-week or custom range
+     ≤366 days, 13 inclusion groups, privacy flags/notes opt-in, explicit
+     convention/workload facts, deterministic Markdown brief; existing one-click
+     compact JSON download retained. `programme-exchange.js` prompt + JSON Schema
+     draft 2020-12 + zero-adjustment example; managed Settings sheet
+     (`training-context-sheet.js`) for JSON/Markdown downloads, brief/prompt/
+     schema/example copy, schema/example download and inline range validation.
+     No network/API/telemetry/runtime AI.
+  7. **Visual evidence** — nine real-Chromium captures refreshed and inspected in
+     `docs/design/m3-wlc-portability/evidence/captures/` (390×1000 Light and
+     320×760 Studio dark 200%); review fixed invisible independent-side check
+     icons, a misleading independent-row hint and the compact set-options layout
+     (all controls fit within the original visible-height cap at 390×844 with
+     44 px targets); protected heatmap files and Garmin PR #534 untouched.
+- **Integrated local evidence:** `npm run verify` PASS — typecheck, version
+  `0.23.0` mirrors, build `bb2367b0dc430` / precache
+  `openhybrid-v122-h05c0ef1d9d70`, workflow/theme guards, **4,095 / 4,095 Node
+  tests**, smoke. New `tests/m3_conventions_sides.test.js`,
+  `m3_historical_corrections.test.js`, `m3_set_actions.test.js`,
+  `m3_portability.test.js`; new
+  `scripts/m3-logging-portability-browser-check.mjs` **PASS 58 checks** with
+  nine refreshed/inspected captures; browser inventory now **81** checks.
+  Full local `npm run preflight` **PASS — all 81 required browser checks in
+  1041.2 s (concurrency 3; 3 timeout retries `volume-guide`,
+  `ux-active-workout`, `finish-review` all passed on retry; no failures)**.
+  `scripts/performance-baseline.mjs` retains its installed-identity assertion
+  but queries `Page.getAppId` after the repeated legacy offline launches, since
+  Chromium 159 cancelled a cached ES-module fetch on a later launch when the
+  CDP command was attached before them. Android local attempt with the only
+  installed JDK 26 and cached Gradle 9.1 failed `:app:compileDebugJavaWithJavac`
+  (`JdkImageTransform`/`jlink` on android-36); exact-head PR Android verification
+  passed in 1m53s on CI Gradle 8.13/JDK 17 (Required verification run
+  `50497269356`; Workers preview build `a52340ff-32d4-477e-a80f-456c48289c00`
+  deployed). Security scanning/CodeQL did not trigger on this stacked feature
+  base; M1 PR #545 security/CodeQL are green and M3's scan awaits restack to main.
+- **Next bounded task:** owner merges M1 PR #545 when ready, then restacks and
+  reviews stacked M3 draft PR [#547](https://github.com/mjb96/openHybrid/pull/547)
+  above the merged M1 head (running the main-only security/CodeQL scan); do not
+  merge M1 or M3 without separate exact-head approval. Physical Android device and genuine Garmin FIT
+  remain owner/device gates NOT RUN; M3 ledger lists honest CSV/AI limits and
+  clipboard fallback.
 
 ## M1 data safety, storage and first-week baseline — reconciled draft PR #545 (`0.22.0`, schema v21, DB v5)
 

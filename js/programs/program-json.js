@@ -17,15 +17,16 @@ import { secureRandomSuffix } from '../util/secure-id.js';
 import { isUnsafeRecordKey } from '../util.js';
 import { normalizeEffortTarget } from '../workout/adaptive-progression.js';
 import { isProgressionStyle } from './progression-style.js';
+import { validLoadModelFields } from '../workout/set-conventions.js';
 
 export const PLAN_FILE_FORMAT = 'openhybrid-plan';
-export const PLAN_FILE_VERSION = 1;
+export const PLAN_FILE_VERSION = 2;
 
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const PLAN_KEYS = new Set([
   'name', 'totalWeeks', 'tagline', 'description', 'category', 'difficulty',
   'equipment', 'goals', 'days', 'prescriptions', 'weeklyVolModifiers',
-  'progressionStyle', 'progressionModel', 'dossier',
+  'progressionStyle', 'progressionModel', 'dossier', 'notes',
 ]);
 const ENVELOPE_KEYS = new Set(['format', 'version', 'exportedAt', 'plan']);
 const DAY_FIELDS = new Set(['title', 'badge', 'color', 'desc', 'runs', 'lifts']);
@@ -34,6 +35,16 @@ const TARGET_KEYS = new Set([
   'sets', 'reps', 'restSec', 'weight',
   'targetRirMin', 'targetRirMax', 'targetRpeMin', 'targetRpeMax',
   'rirMin', 'rirMax',
+  // Additive v2 structured prescription fields: set shape, load identity and
+  // convention snapshot preferences. Older apps ignore them; this app bounds
+  // and normalizes every one and reports any clamp/drop.
+  'mode', 'sec', 'dist', 'loadMode', 'bw', 'band', 'assistKg', 'basis',
+  'loadModel', 'groupId',
+]);
+const LOAD_MODEL_KEYS = new Set([
+  'loadClass', 'laterality', 'sideStructure', 'implementsMovedPerRep',
+  'weightEntry', 'repEntry', 'sideUnit', 'defaultShape', 'optionalAddedResistance',
+  'supportsAssistance', 'bodyMassAssistance', 'e1rmPolicy', 'sideLogging', 'side',
 ]);
 const DOSSIER_KEYS = new Set(['creator', 'focus', 'philosophy']);
 const EFFORT_KEYS = ['targetRirMin', 'targetRirMax', 'targetRpeMin', 'targetRpeMax', 'rirMin', 'rirMax'];
@@ -270,6 +281,69 @@ function normalizePrescriptions(source, days, report = null) {
           );
         }
       }
+      // ── Additive v2 structured prescription fields ────────────────────────
+      const rawMode = target.mode;
+      if (rawMode !== undefined) {
+        if (rawMode === 'time' || rawMode === 'distance' || rawMode === 'reps') {
+          if (rawMode !== 'reps') item.mode = rawMode;
+        } else {
+          note(report, `${targetPath}.mode`, rawMode, null, 'unsupported set shape; omitted');
+        }
+      }
+      const boundedNumber = (key, lo, hi, reason) => {
+        const raw = target[key];
+        if (raw === undefined) return;
+        const numeric = Number(raw);
+        if (!Number.isFinite(numeric) || numeric < lo || numeric > hi) {
+          note(report, `${targetPath}.${key}`, raw, null, reason);
+          return;
+        }
+        const used = Math.round(numeric * 100) / 100;
+        if (raw !== used) note(report, `${targetPath}.${key}`, raw, used, `${key} normalized to a number between ${lo} and ${hi}`);
+        item[key] = used;
+      };
+      boundedNumber('sec', 1, 86400, 'duration must be between 1 and 86400 seconds; omitted');
+      boundedNumber('dist', 1, 100000, 'distance must be between 1 and 100000 metres; omitted');
+      boundedNumber('assistKg', 0, 10000, 'assistance must be between 0 and 10000 kg; omitted');
+      if (target.loadMode !== undefined) {
+        if (['weighted', 'bodyweight', 'assisted', 'banded'].includes(target.loadMode)) {
+          item.loadMode = target.loadMode;
+        } else {
+          note(report, `${targetPath}.loadMode`, target.loadMode, null, 'unsupported load mode; omitted');
+        }
+      }
+      if (target.bw !== undefined) {
+        if (target.bw === true) item.bw = true;
+        else if (target.bw !== false) note(report, `${targetPath}.bw`, target.bw, null, 'expected boolean; omitted');
+      }
+      if (target.band !== undefined) {
+        if (['L', 'M', 'H'].includes(target.band)) item.band = target.band;
+        else note(report, `${targetPath}.band`, target.band, null, 'band must be L, M or H; omitted');
+      }
+      if (target.basis !== undefined) {
+        if (['each', 'total', 'per-side'].includes(target.basis)) item.basis = target.basis;
+        else note(report, `${targetPath}.basis`, target.basis, null, 'basis must be each, total or per-side; omitted');
+      }
+      if (target.groupId !== undefined) {
+        if (typeof target.groupId === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(target.groupId)) item.groupId = target.groupId;
+        else note(report, `${targetPath}.groupId`, target.groupId, null, 'superset id must be 1–40 letters, digits, _ or -; omitted');
+      }
+      if (target.loadModel !== undefined) {
+        if (!isRecord(target.loadModel)) {
+          note(report, `${targetPath}.loadModel`, target.loadModel, null, 'expected a load convention object; omitted');
+        } else {
+          const cleaned = validLoadModelFields(target.loadModel);
+          const ignoredKeys = Object.keys(target.loadModel).filter((key) => !LOAD_MODEL_KEYS.has(key));
+          if (ignoredKeys.length) {
+            note(report, `${targetPath}.loadModel`, ignoredKeys.join(', '), null, 'unsupported load convention field ignored');
+          }
+          const invalidKeys = Object.keys(target.loadModel).filter((key) => LOAD_MODEL_KEYS.has(key) && !Object.hasOwn(cleaned, key));
+          if (invalidKeys.length) {
+            note(report, `${targetPath}.loadModel`, invalidKeys.join(', '), null, 'invalid load convention value omitted');
+          }
+          if (Object.keys(cleaned).length) item.loadModel = cleaned;
+        }
+      }
       entry[name] = item;
     }
     if (Object.keys(entry).length) out[day] = entry;
@@ -308,9 +382,19 @@ function normalizeWeeks(source, totalWeeks, report = null) {
         note(report, `weeklyVolModifiers.${week}.deload`, false, null, 'false deload flag omitted');
       }
     }
+    const rawSets = mod?.sets ?? 3;
+    const rawReps = mod?.reps ?? 10;
+    const sets = Number.isFinite(Number(rawSets)) ? Math.max(1, Math.min(20, Math.round(Number(rawSets)))) : 3;
+    const reps = Number.isFinite(Number(rawReps)) ? Math.max(1, Math.min(100, Math.round(Number(rawReps)))) : 10;
+    if (mod && rawSets !== sets) {
+      note(report, `weeklyVolModifiers.${week}.sets`, rawSets, sets, 'sets rounded/clamped to 1–20');
+    }
+    if (mod && rawReps !== reps) {
+      note(report, `weeklyVolModifiers.${week}.reps`, rawReps, reps, 'reps rounded/clamped to 1–100');
+    }
     out[String(week)] = {
-      sets: mod?.sets ?? 3,
-      reps: mod?.reps ?? 10,
+      sets,
+      reps,
       intensityLabel: str(mod?.intensityLabel),
       ...(mod?.deload ? { deload: true } : {}),
     };
@@ -352,6 +436,11 @@ function planContent(plan, report = null) {
   const description = stringField(report, 'description', plan, 'description', '');
   const category = stringField(report, 'category', plan, 'category', 'custom');
   const difficulty = stringField(report, 'difficulty', plan, 'difficulty', 'intermediate');
+  let notes = '';
+  if (plan?.notes !== undefined) {
+    if (typeof plan.notes === 'string') notes = plan.notes.trim().slice(0, 4000);
+    else note(report, 'notes', plan.notes, null, 'expected text; omitted');
+  }
   const listField = (key) => {
     const raw = plan?.[key];
     if (raw === undefined) return [];
@@ -402,6 +491,7 @@ function planContent(plan, report = null) {
     ...(progressionStyle ? { progressionStyle } : {}),
     progressionModel,
     dossier,
+    ...(notes ? { notes } : {}),
   };
 }
 
@@ -426,6 +516,12 @@ export function inspectPlanFile(text) {
   catch { throw new Error('That file is not valid JSON.'); }
   if (!parsed || typeof parsed !== 'object') throw new Error('That file is not a plan.');
   if (parsed.format && parsed.format !== PLAN_FILE_FORMAT) throw new Error('That JSON is not an openHybrid plan.');
+  if (typeof parsed.version === 'number' && parsed.version > PLAN_FILE_VERSION) {
+    throw new Error('This plan was exported by a newer version of openHybrid. Update the app, then import it.');
+  }
+  if (parsed.version !== undefined && parsed.version !== null && parsed.version !== 1 && parsed.version !== PLAN_FILE_VERSION) {
+    throw new Error('That plan file uses an unsupported version.');
+  }
   const report = createReport();
   const envelope = isRecord(parsed) && parsed.plan && typeof parsed.plan === 'object' ? true : false;
   if (envelope) {

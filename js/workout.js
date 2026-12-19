@@ -101,7 +101,8 @@ import { workoutSessionKey } from './workout/session-identity.js';
 import { buildWorkoutRestartGuard } from './workout/lifecycle.js';
 import { displayWeight, shouldCommitEnteredWeight, storedWeightFromInput, weightUnitLabel } from './workout/units.js';
 import { fromCanonicalWeight, toCanonicalWeight } from './metrics/weight-unit.js';
-import { formatEffort, normalizeEffortMode } from './workout/effort.js';
+import { effortForSet, formatEffort, normalizeEffortMode } from './workout/effort.js';
+import { conventionCardSummary } from './workout/convention-summary.js';
 import {
   openConfirmResetModal, closeConfirmResetModal, executeResetActiveDayMetrics,
 } from './workout/clear-log.js';
@@ -875,7 +876,7 @@ function _buildExerciseCardEl(liftName, loggedLiftsData, weekData, wk, selectedD
     }
     const showSetRowsHint = !isCollapsed && setsArr.length > 0
       && appState.settings?.ui?.workout?.setRowHintDismissed !== true;
-    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, positionLabel, weightUnit: wUnit, weightColumnLabel, loadColumnLabel, focus, hasTechnique, progress, showSetRowsHint, showWeightColumn, effortMode, setupLabel: exerciseSetup.setup ? `Setup · ${exerciseSetup.setup.name}` : '' });
+    exCard.innerHTML = buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel, targetWhy, historicalLineText, historyPanelHTML, setsMarkup, groupId, ssColor, ssMemberCount, ssOrdinal, positionLabel, weightUnit: wUnit, weightColumnLabel, loadColumnLabel, focus, hasTechnique, progress, showSetRowsHint, showWeightColumn, effortMode, setupLabel: exerciseSetup.setup ? `Setup · ${exerciseSetup.setup.name}` : '', conventionSummary: conventionCardSummary(displayLiftName, loadModelForExercise(displayLiftName, appState), wUnit) });
     // Free-text note and the private reference link both sit directly under the
     // history line. The note is DOM text (never HTML); the link is a real anchor
     // built through DOM APIs — neither value ever touches innerHTML.
@@ -1819,11 +1820,7 @@ export function executeOneTapQuickLog(labelNode, liftName, sIdx, options = {}) {
   if (setShape === SET_MODE.TIME) quickSet.sec = parseDuration(targetV) || 0;
   else if (setShape === SET_MODE.DISTANCE) quickSet.dist = parseFloat(targetV) || 0;
   else quickSet.r = targetV;
-  const nonExternalMode = quickSet.loadMode === 'bodyweight'
-    || quickSet.loadMode === 'assisted' || quickSet.loadMode === 'banded';
-  if (exModel.loadClass !== 'external-load' || quickSet.loadModel || nonExternalMode) {
-    Object.assign(quickSet, stampCompletedSet(quickSet, liftName, appState));
-  }
+  Object.assign(quickSet, stampCompletedSet(quickSet, liftName, appState));
   stampSetExerciseSetup(quickSet, liftName, appState);
   _setArr[sIdx] = quickSet;
   const quickBasis = parentRow.getAttribute('data-load-basis');
@@ -2235,6 +2232,138 @@ export function updateInputState(inputNode) {
   syncRestNextSetContext();
 }
 
+/** Read side fields from one expanded L/R row without inventing unentered work. */
+function _readIndependentSidesFromRow(row, appState, mode, storedSet) {
+  const sides = {};
+  for (const key of ['left', 'right']) {
+    const existing = storedSet?.sides?.[key] && typeof storedSet.sides[key] === 'object'
+      ? { ...storedSet.sides[key] } : {};
+    const wIn = /** @type {HTMLInputElement|null} */ (row.querySelector(`.input-side-weight-node[data-side="${key}"]`));
+    const vIn = /** @type {HTMLInputElement|null} */ (row.querySelector(`.input-side-value-node[data-side="${key}"]`));
+    const cIn = /** @type {HTMLInputElement|null} */ (row.querySelector(`.side-check[data-side="${key}"]`));
+    if (wIn) {
+      const displayed = wIn.getAttribute('data-display-value');
+      if (shouldCommitEnteredWeight({ entered: wIn.value, displayed, hasStoredWeight: String(existing.w ?? '').trim() !== '' })) {
+        const clean = String(wIn.value ?? '').trim();
+        existing.w = clean === '' ? '' : storedWeightFromInput(appState, wIn.value);
+      }
+    }
+    if (vIn) {
+      if (mode === SET_MODE.TIME) {
+        const text = String(vIn.value ?? '').trim();
+        existing.sec = text === '' ? '' : (parseDuration(text) ?? '');
+      } else if (mode === SET_MODE.DISTANCE) {
+        const text = String(vIn.value ?? '').trim();
+        existing.dist = text === '' ? '' : (parseFloat(text) || '');
+      } else {
+        existing.r = String(vIn.value ?? '').trim();
+      }
+    }
+    if (cIn) {
+      if (cIn.checked) existing.c = true;
+      else delete existing.c;
+    }
+    const hasSide = Object.keys(existing).some((field) => {
+      if (field === 'c') return isCompletedSet(existing);
+      if (field === 'rir' || field === 'rpe' || field === 'failure') return existing[field] != null;
+      return String(existing[field] ?? '').trim() !== '' || Number(existing[field]) > 0;
+    });
+    if (hasSide || Object.keys(existing).length) sides[key] = existing;
+  }
+  return sides;
+}
+
+/** Complete/withdraw one side of an expanded independent L/R set (WLC-03). */
+export async function toggleIndependentSideCheck(sideCheckbox) {
+  if (!sideCheckbox) return false;
+  const row = sideCheckbox.closest('.cockpit-set-row');
+  const card = sideCheckbox.closest('.cockpit-exercise');
+  if (!row || !card) return false;
+  const liftName = card.getAttribute('data-liftname');
+  const appState = _getState();
+  const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
+  const weekKey = activeWorkoutWeekKey(appState);
+  const sets = appState.weeks?.[weekKey]?.lifts?.[selectedDay]?.[liftName];
+  const setIndex = Array.from(card.querySelectorAll('.cockpit-set-row')).indexOf(row);
+  const storedSet = sets?.[setIndex];
+  const sideKey = sideCheckbox.getAttribute('data-side');
+  if (!storedSet || (sideKey !== 'left' && sideKey !== 'right')) {
+    sideCheckbox.checked = false;
+    return false;
+  }
+  const mode = row.getAttribute('data-set-mode') || SET_MODE.REPS;
+  const rowLoadMode = row.getAttribute('data-load-mode') || 'weighted';
+  if (sideCheckbox.checked) {
+    const wRaw = /** @type {HTMLInputElement|null} */ (row.querySelector(`.input-side-weight-node[data-side="${sideKey}"]`))?.value ?? '';
+    const vRaw = /** @type {HTMLInputElement|null} */ (row.querySelector(`.input-side-value-node[data-side="${sideKey}"]`))?.value ?? '';
+    const verdict = validateSetEntry({ weight: wRaw, value: vRaw, mode, loadMode: rowLoadMode });
+    if (!verdict.ok) {
+      sideCheckbox.checked = false;
+      setRowMessage(row, primarySetEntryMessage(verdict));
+      const focusEl = row.querySelector(`.input-side-weight-node[data-side="${sideKey}"], .input-side-value-node[data-side="${sideKey}"]`);
+      if (focusEl instanceof HTMLElement) focusEl.focus();
+      return false;
+    }
+    setRowMessage(row, primarySetEntryMessage(verdict));
+    markSessionInProgress(appState.weeks?.[weekKey], selectedDay);
+    if (!appState.weeks[weekKey].dates) appState.weeks[weekKey].dates = {};
+    if (!appState.weeks[weekKey].dates[selectedDay]) appState.weeks[weekKey].dates[selectedDay] = dateKey();
+  }
+  const sides = _readIndependentSidesFromRow(row, appState, mode, storedSet);
+  if (sideCheckbox.checked) sides[sideKey] = { ...(sides[sideKey] || {}), c: true };
+  storedSet.sides = sides;
+  storedSet.loadModel = { ...(storedSet.loadModel || {}), sideLogging: 'independent' };
+  storedSet.mode = mode;
+  const leftDone = isCompletedSet(sides.left);
+  const rightDone = isCompletedSet(sides.right);
+  const anyDone = leftDone || rightDone;
+  const bothDone = leftDone && rightDone;
+  storedSet.c = bothDone;
+  if (anyDone) {
+    Object.assign(storedSet, stampCompletedSet(storedSet, liftName, appState));
+    if (bothDone) stampSetExerciseSetup(storedSet, liftName, appState);
+  } else {
+    delete storedSet.calcVersion;
+    delete storedSet.calc;
+  }
+  let saved = true;
+  try {
+    const result = await _saveState(true);
+    saved = result !== false;
+  } catch (error) {
+    console.warn('Side save failed:', error);
+    saved = false;
+  }
+  if (!saved) {
+    clearPRAnnouncements();
+    return false;
+  }
+  const sideRow = row.querySelector(`.set-side-row[data-side-row="${sideKey}"]`);
+  sideRow?.classList.toggle('is-complete', sideCheckbox.checked);
+  row.classList.toggle('is-complete', bothDone);
+  row.classList.toggle('has-partial-side', anyDone && !bothDone);
+  if (anyDone) {
+    detectSetPR(row, liftName, setIndex, { ...storedSet, c: true }, appState, weekKey, selectedDay, { justTicked: bothDone });
+  } else {
+    clearSetPR(row, storedSet);
+  }
+  if (bothDone && sideCheckbox.checked) {
+    try {
+      const planRest = getProgramById(appState.activeProgramId)?.prescriptions?.[selectedDay]?.[liftName]?.restSec;
+      const setRpe = (() => {
+        const el = document.getElementById('sessionGymRpeCockpit');
+        return el && el.value ? parseFloat(el.value) : null;
+      })();
+      _startRestAfterTickedSet(appState, weekKey, selectedDay, liftName, setIndex, storedSet, storedSet.type || '', planRest, setRpe);
+    } catch (error) { console.warn('Rest after independent side failed:', error); }
+  }
+  try { evaluateAccordionAutoFlowTransitions(); } catch (_) { /* best effort */ }
+  refreshCockpitActiveStats();
+  refreshCardProgress();
+  refreshNextSetState();
+  return true;
+}
+
 export function commitWorkoutUIState() {
   // The cockpit can be hidden behind the Train landing. Its blank scaffolding
   // must never be committed as a draft — doing so marked the day in_progress
@@ -2291,6 +2420,28 @@ export function commitWorkoutUIState() {
           
           const storedSet = appState.weeks[wk].lifts[selectedDay][liftName][idx];
           const wasCompleted = isCompletedSet(storedSet);
+          if (row.classList.contains('is-independent-sides')) {
+            const indepMode = row.getAttribute('data-set-mode') || SET_MODE.REPS;
+            const sides = _readIndependentSidesFromRow(row, appState, indepMode, storedSet);
+            const hasAnySide = Object.keys(sides).length > 0
+              || Array.from(row.querySelectorAll('.side-check')).some((box) => box.checked)
+              || Array.from(row.querySelectorAll('.input-side-value-node, .input-side-weight-node')).some((input) => String(input.value || '').trim() !== '');
+            if (hasAnySide || storedSet.sides) {
+              storedSet.sides = sides;
+              storedSet.loadModel = { ...(storedSet.loadModel || {}), sideLogging: 'independent' };
+              storedSet.mode = indepMode;
+            }
+            const leftDone = isCompletedSet(sides.left);
+            const rightDone = isCompletedSet(sides.right);
+            const anyDone = leftDone || rightDone;
+            const bothDone = leftDone && rightDone;
+            if (hasAnySide || wasCompleted) storedSet.c = bothDone;
+            if (anyDone) {
+              Object.assign(storedSet, stampCompletedSet(storedSet, liftName, appState));
+              if (bothDone) stampSetExerciseSetup(storedSet, liftName, appState);
+            }
+            return;
+          }
           const rowLoadMode = row.getAttribute('data-load-mode');
           const rowBand = row.dataset?.band || '';
           const rowAssistDefault = row.dataset?.assistDefault || '';
@@ -2370,10 +2521,9 @@ export function commitWorkoutUIState() {
           // Freeze the canonical snapshot for a newly completed bodyweight-class
           // set (including added resistance, band-resisted and assisted modes),
           // never rewriting historical completed records that happen to be on screen.
-          const nonExternalMode = storedSet.loadMode === 'bodyweight'
-            || storedSet.loadMode === 'assisted' || storedSet.loadMode === 'banded';
-          if (!wasCompleted && isCompletedSet(storedSet)
-            && (exModel.loadClass !== 'external-load' || storedSet.loadModel || nonExternalMode)) {
+          // Every newly completed row freezes its semantic calculation snapshot
+          // (metadata/preferences may later change without reinterpreting it).
+          if (!wasCompleted && isCompletedSet(storedSet)) {
             Object.assign(storedSet, stampCompletedSet(storedSet, liftName, appState));
           }
           if (!wasCompleted && isCompletedSet(storedSet)) {
@@ -2418,7 +2568,7 @@ function focusNextSetRow(row) {
   for (let i = start + 1; i < rows.length; i++) {
     const next = rows[i];
     if (next.querySelector('.gym-check')?.checked) continue;
-    const input = next.querySelector('.input-weight-node, .input-set-value-node');
+    const input = next.querySelector('.input-weight-node, .input-set-value-node, .input-side-weight-node, .input-side-value-node');
     if (input && !input.disabled) {
       input.focus();
       try { input.select(); } catch (_) {}
@@ -2903,6 +3053,18 @@ export function reconcileWorkoutAfterRollback() {
       const checkbox = row.querySelector('.gym-check');
       if (checkbox && checkbox.checked !== completed) checkbox.checked = completed;
       row.classList.toggle('is-complete', completed);
+      if (row.classList.contains('is-independent-sides')) {
+        const sides = stored.sides && typeof stored.sides === 'object' ? stored.sides : {};
+        let anyDone = false;
+        for (const key of ['left', 'right']) {
+          const sideBox = row.querySelector(`.side-check[data-side="${key}"]`);
+          const sideDone = isCompletedSet(sides[key]);
+          if (sideBox) sideBox.checked = sideDone;
+          row.querySelector(`.set-side-row[data-side-row="${key}"]`)?.classList.toggle('is-complete', sideDone);
+          anyDone = anyDone || sideDone;
+        }
+        row.classList.toggle('has-partial-side', anyDone && !isCompletedSet(stored));
+      }
       if (!stored.isPR) {
         row.classList.remove('is-pr');
         row.querySelector('.pr-badge')?.remove();
@@ -3717,9 +3879,24 @@ function maybeCompleteSetFromEffort(detail) {
 }
 
 function handleEffortSelectionSaved(detail) {
-  const { cleared } = detail || {};
-  if (!cleared) {
+  const { cleared, side, liftName, setIndex, row } = detail || {};
+  if (!cleared && !side) {
     try { maybeCompleteSetFromEffort(detail); } catch (error) { console.warn('Effort auto-completion failed:', error); }
+  }
+  if (side) {
+    try {
+      const appState = _getState();
+      const wk = activeWorkoutWeekKey(appState);
+      const day = activeWorkoutDayForWeek(appState, wk, _getSelectedDay());
+      const stored = appState.weeks?.[wk]?.lifts?.[day]?.[liftName]?.[setIndex];
+      const sideSet = stored?.sides?.[side];
+      const button = row?.querySelector?.(`.side-effort-btn[data-side="${side}"]`);
+      if (button && sideSet) {
+        const mode = normalizeEffortMode(appState?.settings?.effortTrackingMode);
+        const effort = effortForSet(sideSet);
+        button.textContent = effort.rated ? formatEffort(sideSet, { scale: mode === 'rpe' ? 'rpe' : 'rir' }) : '—';
+      }
+    } catch (_) { /* best effort */ }
   }
   try { refreshSetSheet(); } catch (_) { /* sheet may not be open */ }
   try { syncRestRatingControl(); } catch (_) { /* rest dock may be unavailable */ }
@@ -3775,7 +3952,11 @@ document.addEventListener('click', (e) => {
   if (action === 'open-effort-picker') {
     closeSwipeRows();
     markSetRowsHintSeen();
-    openEffortPicker(liftName, sIdx, { returnFocus: target, onSaved: handleEffortSelectionSaved });
+    openEffortPicker(liftName, sIdx, {
+      returnFocus: target,
+      onSaved: handleEffortSelectionSaved,
+      side: target.getAttribute('data-side') || undefined,
+    });
     return;
   }
   // The per-set sheet owns its own controls, including the failure toggle that
@@ -3865,6 +4046,10 @@ document.addEventListener('change', (e) => {
     updateInputState(target);
   } else if (target.classList.contains('gym-check')) {
     toggleGymCheckLoggingState(target);
+  } else if (target.classList.contains('side-check')) {
+    void toggleIndependentSideCheck(target);
+  } else if (target.classList.contains('input-side-weight-node') || target.classList.contains('input-side-value-node')) {
+    commitWorkoutUIState();
   }
 });
 
@@ -3879,7 +4064,7 @@ document.addEventListener('focusin', (e) => {
 
 document.addEventListener('focusout', (e) => {
   const target = e.target;
-  if (target.matches('.input-weight-node, .input-set-value-node, #sessionNotesInput, #sessionGymRpeCockpit, #runInputDist, #runInputTime, #runInputRpeCockpit, #runInputPace, #runInputNotes')) {
+  if (target.matches('.input-weight-node, .input-set-value-node, .input-side-weight-node, .input-side-value-node, #sessionNotesInput, #sessionGymRpeCockpit, #runInputDist, #runInputTime, #runInputRpeCockpit, #runInputPace, #runInputNotes')) {
     commitWorkoutUIState();
   }
   // A focus move WITHIN the same row (weight → reps) keeps that row's answer;

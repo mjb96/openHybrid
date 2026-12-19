@@ -15,6 +15,7 @@ import {
 } from '../exercises/load-model.js';
 import { defaultBasisForExercise, normalizeBasis } from './load-basis.js';
 import { exerciseConfigKey, getExercisePrefs, setExercisePref } from './exercise-prefs.js';
+import { coherentConventionDraft, conventionExplanation, conventionModelView } from './convention-summary.js';
 
 export { exerciseConfigKey, getExercisePrefs, setExercisePref };
 
@@ -88,4 +89,30 @@ export function preferredLoadMode(state, name) {
 export function preferredLoadBasis(state, name) {
   const pref = getExercisePrefs(state, name).basis;
   return normalizeBasis(pref || defaultBasisForExercise(name));
+}
+
+
+/**
+ * Editable loading convention for future sets (WLC-02/09). Stored on the
+ * existing per-exercise preference owner as `loadModel`; completed history is
+ * never rewritten because calculations read frozen snapshots.
+ */
+export function getExerciseConvention(state, name) {
+  return conventionModelView(loadModelForExercise(name, state));
+}
+
+export function setExerciseConvention(state, name, patch = {}) {
+  const current = loadModelForExercise(name, state);
+  const next = coherentConventionDraft(current, patch);
+  setExercisePref(state, name, { loadModel: next });
+  return next;
+}
+
+export function resetExerciseConvention(state, name) {
+  setExercisePref(state, name, { loadModel: null });
+  return conventionModelView(loadModelForExercise(name, state));
+}
+
+export function exerciseConventionExplanation(state, name, unit = 'kg') {
+  return conventionExplanation(name, loadModelForExercise(name, state), unit);
 }

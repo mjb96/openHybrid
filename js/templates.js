@@ -11,8 +11,10 @@ import {
 } from './workout/load-basis.js';
 import { compareWithPrevious, previousSetCompact, setRowNumberLabel } from './workout/set-entry.js';
 import { effectiveSetMode } from './workout/set-shape.js';
-import { formatDistance, formatDuration, isWarmupSet, setConventionLabels, setModeOf } from './set-utils.js';
+import { formatDistance, formatDuration, isCompletedSet, isWarmupSet, setConventionLabels, setModeOf } from './set-utils.js';
 import { effortCellModel, normalizeEffortMode } from './workout/effort.js';
+import { isIndependentSet } from './workout/independent-sides.js';
+import { conventionLabelsForModel } from './workout/convention-summary.js';
 // Leaf import: the row template needs the label only. Importing the records
 // model here pulled the exercise catalogue and history scan into every render.
 import { prKindLabel } from './strength/pr-labels.js';
@@ -55,9 +57,11 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
       </div>`
       : '<div class="set-entry set-entry--effort set-entry--effort-empty" aria-hidden="true"></div>';
 
-  const convention = setConventionLabels(sData, weightUnit);
   const rowState = options.state || null;
   const model = loadModelForExercise(exerciseName, rowState);
+  const convention = setConventionLabels(sData, weightUnit);
+  const modelLabels = conventionLabelsForModel(model, weightUnit);
+  const independent = isIndependentSet(sData, model);
   const bodyweightCapable = !convention && isBodyweightExercise(exerciseName, rowState);
   const loadClass = convention ? sData.calc.loadClass : model.loadClass;
   const basisCapable = !convention && supportsLoadBasis(exerciseName);
@@ -141,6 +145,18 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
       w: priorShowsWeight ? displayWeightString(previousSetData.w, unit) : '',
       ...(previousSetData.assistKg != null && previousSetData.assistKg !== ''
         ? { assistKg: displayWeightString(previousSetData.assistKg, unit) } : {}),
+      ...(previousSetData.sides && typeof previousSetData.sides === 'object'
+        ? {
+          sides: Object.fromEntries(['left', 'right'].map((key) => {
+            const side = previousSetData.sides[key];
+            if (!side || typeof side !== 'object') return [key, side];
+            return [key, {
+              ...side,
+              ...(side.w != null && side.w !== '' ? { w: displayWeightString(side.w, unit) } : {}),
+            }];
+          })),
+        }
+        : {}),
     }
     : null;
   const prev = previousSetCompact(previousDisplay, weightUnit);
@@ -150,7 +166,7 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
     : priorMode === 'distance' ? Number(previousSetData?.dist) || 0
     : parseInt(previousSetData?.r, 10) || 0;
   const currentCompareWeight = showsWeightField && sData.w ? displayWeightString(sData.w, unit) : '';
-  const compare = compareWithPrevious(
+  const compare = independent ? null : compareWithPrevious(
     { ...sData, w: currentCompareWeight },
     previousDisplay,
   );
@@ -178,7 +194,7 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   // total); the row states the per-side split so a side is never ambiguous.
   // WLC-04: hints render in a dedicated full-width detail line outside input
   // cells, so all controls share the same row height and vertical alignment.
-  const unilateral = !convention && isUnilateralExercise(exerciseName) && mode === 'reps';
+  const unilateral = !independent && !convention && isUnilateralExercise(exerciseName) && mode === 'reps';
   const recordedConvention = convention && [
     directMode === 'weighted' ? convention.weight : null,
     mode === 'reps' ? convention.reps : null,
@@ -190,8 +206,54 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
   ].filter(Boolean).join('');
   const detailHtml = detailHints ? `<div class="set-row-detail">${detailHints}</div>` : '';
 
+  const sideRowMarkup = (key) => {
+    const side = sData.sides && typeof sData.sides === 'object' && sData.sides[key] && typeof sData.sides[key] === 'object'
+      ? sData.sides[key] : {};
+    const sideLabel = key === 'left' ? 'Left' : 'Right';
+    const sideShort = key === 'left' ? 'L' : 'R';
+    const sideCompleted = isCompletedSet(side);
+    const sideWeightValue = side.w != null && String(side.w).trim() !== '' ? displayWeightString(side.w, unit) : '';
+    const sideValue = mode === 'time'
+      ? (side.sec ? formatDuration(side.sec) : '')
+      : mode === 'distance' ? (side.dist ?? '') : (side.r ?? '');
+    const sideEffort = showEffortCell ? effortCellModel(side, effortMode, sIdx) : null;
+    const effortButton = sideEffort
+      ? `<button type="button" class="set-effort-btn side-effort-btn ${escapeHtml(sideEffort.toneClass)}" data-action="open-effort-picker" data-liftname="${safeLiftName}" data-sidx="${sIdx}" data-side="${key}" aria-haspopup="dialog" aria-label="${escapeHtml(`${sideLabel} ${sideEffort.ariaLabel}`)}" title="${escapeHtml(`${sideLabel}: ${sideEffort.title}`)}">${escapeHtml(sideEffort.text)}</button>`
+      : '';
+    const weightInput = showsWeightField
+      ? `<input type="number" inputmode="decimal" class="input-side-weight-node" data-side="${key}" enterkeyhint="next" data-display-value="${escapeHtml(sideWeightValue)}" aria-label="${escapeHtml(`${sideLabel} ${convention ? convention.weight : modelLabels.weight} for set ${sIdx + 1}`)}" placeholder="${escapeHtml(convention ? '' : ghostWeight)}" value="${escapeHtml(sideWeightValue)}">`
+      : (showsAssistSummary
+        ? `<span class="set-load-readonly" aria-label="${escapeHtml(`${sideLabel} assistance: ${weightReadonlyLabel}`)}">${escapeHtml(weightReadonlyLabel)}</span>`
+        : '');
+    const valueInput = mode === 'time'
+      ? `<input type="text" inputmode="text" autocapitalize="off" spellcheck="false" class="input-side-value-node" data-side="${key}" enterkeyhint="next" aria-label="${escapeHtml(`${sideLabel} time for set ${sIdx + 1} (MM:SS)`)}" placeholder="0:00" value="${escapeHtml(sideValue)}">`
+      : mode === 'distance'
+        ? `<input type="number" inputmode="decimal" class="input-side-value-node" data-side="${key}" enterkeyhint="next" aria-label="${escapeHtml(`${sideLabel} distance for set ${sIdx + 1} (metres)`)}" placeholder="m" value="${escapeHtml(String(sideValue))}">`
+        : `<input type="number" inputmode="numeric" class="input-side-value-node" data-side="${key}" enterkeyhint="next" aria-label="${escapeHtml(`${sideLabel} ${convention?.reps || modelLabels.reps || 'Reps'} for set ${sIdx + 1}`)}" placeholder="${escapeHtml(String(ghostReps))}" value="${escapeHtml(String(sideValue))}">`;
+    return `<div class="set-side-row${sideCompleted ? ' is-complete' : ''}" data-side-row="${key}">
+      <span class="set-side-tag" aria-hidden="true">${sideShort}</span>
+      ${weightInput}
+      ${valueInput}
+      <span class="side-effort-cell" aria-hidden="${showEffortCell ? 'false' : 'true'}">${effortButton || (showEffortColumn ? '<span class="set-entry--effort-empty side-effort-empty" aria-hidden="true"></span>' : '')}</span>
+      <label class="gym-check-wrap set-side-check-wrap">
+        <input type="checkbox" class="side-check" data-action="toggle-side-check" data-side="${key}" aria-label="${escapeHtml(`${sideLabel} side of set ${sIdx + 1} complete`)}" ${sideCompleted ? 'checked' : ''}>
+        <span class="gym-check-icon">✓</span>
+      </label>
+    </div>`;
+  };
+  const independentMarkup = independent
+    ? `<div class="set-sides-block" data-independent-sides>
+        <span class="set-sides-head" aria-hidden="true"><span>Side</span><span>Load</span><span>Value</span><span>${showEffortColumn ? (effortMode === 'rpe' ? 'RPE' : 'RIR') : ''}</span><span>Done</span></span>
+        ${sideRowMarkup('left')}
+        ${sideRowMarkup('right')}
+      </div>`
+    : '';
+  const independentClasses = independent ? ' is-independent-sides' : '';
+  const modelWeightAria = convention ? convention.weight : (directMode === 'banded' ? 'Band load' : (loadClass !== 'external-load' && directMode === 'weighted' ? 'Added load' : `Weight (${weightUnit}${modelLabels.weightSuffix || ''})`));
+  const modelRepsAria = convention?.reps || modelLabels.reps || 'Reps';
+
   return `<div class="set-row-shell" data-set-row-shell data-set-index="${sIdx}">
-    <div class="cockpit-set-row ${sData.c ? 'is-complete' : ''} ${typeClass} ${sData.isPR ? 'is-pr' : ''}${omitWeightCell ? ' set-row--no-weight' : ''}${showEffortColumn ? ' set-row--has-effort' : ''}"${hasRole ? ` data-set-role="${escapeHtml(String(roleTag.role))}"` : ''}${boAttrs} data-set-index="${sIdx}" data-set-mode="${escapeHtml(String(mode))}" data-load-mode="${escapeHtml(String(directMode))}" data-effort-mode="${effortMode}"${sData.band ? ` data-band="${escapeHtml(String(sData.band))}"` : ''}${sData.assistKg ? ` data-assist-default="${escapeHtml(String(sData.assistKg))}"` : ''}${showsWeightField ? '' : ' data-weight-field="hidden"'}${basisCapable ? ` data-load-basis="${escapeHtml(basis)}"` : ''} data-set-type="${escapeHtml(String(type))}" data-rest-label="${escapeHtml(restLabel)}" data-load-label="${escapeHtml(loadCls)}" data-basis-label="${escapeHtml(basisCapable ? basisLabel(basis) : '')}" data-failure="${sData.failure ? '1' : ''}" data-rir="${escapeHtml(String(rirAttr))}"${sData.prKind ? ` data-pr-kind="${escapeHtml(String(sData.prKind))}"` : ''}>
+    <div class="cockpit-set-row ${sData.c ? 'is-complete' : ''} ${typeClass} ${sData.isPR ? 'is-pr' : ''}${omitWeightCell ? ' set-row--no-weight' : ''}${showEffortColumn ? ' set-row--has-effort' : ''}${independentClasses}"${hasRole ? ` data-set-role="${escapeHtml(String(roleTag.role))}"` : ''}${boAttrs} data-set-index="${sIdx}" data-set-mode="${escapeHtml(String(mode))}" data-load-mode="${escapeHtml(String(directMode))}" data-effort-mode="${effortMode}"${independent ? ' data-side-logging="independent"' : ''}${sData.tempo ? ` data-tempo="${escapeHtml(String(sData.tempo))}"` : ''}${sData.band ? ` data-band="${escapeHtml(String(sData.band))}"` : ''}${sData.assistKg ? ` data-assist-default="${escapeHtml(String(sData.assistKg))}"` : ''}${showsWeightField ? '' : ' data-weight-field="hidden"'}${basisCapable ? ` data-load-basis="${escapeHtml(basis)}"` : ''} data-set-type="${escapeHtml(String(type))}" data-rest-label="${escapeHtml(restLabel)}" data-load-label="${escapeHtml(loadCls)}" data-basis-label="${escapeHtml(basisCapable ? basisLabel(basis) : '')}" data-failure="${sData.failure ? '1' : ''}" data-rir="${escapeHtml(String(rirAttr))}"${sData.prKind ? ` data-pr-kind="${escapeHtml(String(sData.prKind))}"` : ''}>
     ${roleTagHtml}
     ${sData.isPR ? `<span class="pr-badge">${escapeHtml(prKindLabel(sData.prKind))}</span>` : ''}
     <button type="button" class="set-num-lbl" data-action="open-set-sheet"
@@ -200,9 +262,12 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
          aria-label="Set ${sIdx + 1} options: ${escapeHtml(restLabel.toLowerCase())}"
          title="Set type, load, rest, note"><span>${setRowNumberLabel(type, sIdx)}</span><span class="set-num-chevron" aria-hidden="true">${icon('chevron-right', { size: 12 })}</span></button>
     ${prevCol}
-    ${showsWeightField
+    ${independent ? `${independentMarkup}
+    <div class="gym-check-container gym-check-container--swipe-only">
+      <button type="button" class="set-row-delete-action" data-action="remove-set" data-liftname="${safeLiftName}" data-sidx="${sIdx}" aria-label="Delete set ${sIdx + 1} of ${escapeHtml(String(exerciseName || safeLiftName))}" aria-hidden="true" tabindex="-1">${icon('trash', { size: 18 })}<span>Delete</span></button>
+    </div>` : `${showsWeightField
       ? `<div class="set-entry set-entry--weight">
-      <input type="number" inputmode="decimal" class="input-weight-node" enterkeyhint="next" aria-label="${convention ? escapeHtml(`Weight in ${convention.weight}`) : (directMode === 'banded' ? 'Band load' : (loadClass !== 'external-load' && directMode === 'weighted' ? 'Added load' : 'Weight'))} for set ${sIdx + 1}" placeholder="${escapeHtml(weightPlaceholder)}" data-ghost-default="${escapeHtml(ghostDefault)}" data-prescribed="${escapeHtml(prescribedPlaceholder)}" data-display-value="${escapeHtml(effectiveValue)}" value="${escapeHtml(effectiveValue)}">
+      <input type="number" inputmode="decimal" class="input-weight-node" enterkeyhint="next" aria-label="${escapeHtml(convention ? `Weight in ${convention.weight}` : `${modelWeightAria} for set ${sIdx + 1}`)}" placeholder="${escapeHtml(weightPlaceholder)}" data-ghost-default="${escapeHtml(ghostDefault)}" data-prescribed="${escapeHtml(prescribedPlaceholder)}" data-display-value="${escapeHtml(effectiveValue)}" value="${escapeHtml(effectiveValue)}">
     </div>`
       : keepWeightCell || showsAssistSummary
         ? `<div class="set-entry set-entry--weight set-entry--readonly"><span class="set-load-readonly"${showsAssistSummary ? ` aria-label="Assistance for set ${sIdx + 1}: ${escapeHtml(weightReadonlyLabel)}"` : ''}>${escapeHtml(weightReadonlyLabel)}</span></div>`
@@ -212,7 +277,7 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
         ? `<input type="text" inputmode="text" autocapitalize="off" spellcheck="false" class="input-time-node input-set-value-node" enterkeyhint="next" aria-label="Time for set ${sIdx + 1} (MM:SS)" placeholder="0:00" value="${sData.sec ? escapeHtml(formatDuration(sData.sec)) : ''}">`
         : mode === 'distance'
           ? `<input type="number" inputmode="decimal" class="input-dist-node input-set-value-node" enterkeyhint="next" aria-label="Distance for set ${sIdx + 1} (metres)" placeholder="m" value="${sData.dist ? escapeHtml(formatDistance(sData.dist)) : ''}">`
-          : `<input type="number" inputmode="numeric" class="input-reps-node input-set-value-node" enterkeyhint="next" aria-label="${escapeHtml(convention?.reps || 'Reps')} for set ${sIdx + 1}" data-target-reps="${escapeHtml(String(prescribedRepGoal || ''))}" data-ghost-default="${escapeHtml(String(ghostReps))}" placeholder="${escapeHtml(String(ghostReps))}" value="${escapeHtml(String(sData.r || ''))}">`}
+          : `<input type="number" inputmode="numeric" class="input-reps-node input-set-value-node" enterkeyhint="next" aria-label="${escapeHtml(modelRepsAria)} for set ${sIdx + 1}" data-target-reps="${escapeHtml(String(prescribedRepGoal || ''))}" data-ghost-default="${escapeHtml(String(ghostReps))}" placeholder="${escapeHtml(String(ghostReps))}" value="${escapeHtml(String(sData.r || ''))}">`}
     </div>
     ${effortMarkup}
     <div class="gym-check-container">
@@ -221,7 +286,7 @@ export function buildSetRow(sData, sIdx, safeLiftName, historicalSetData = null,
         <span class="gym-check-icon">✓</span>
       </label>
       <button type="button" class="set-row-delete-action" data-action="remove-set" data-liftname="${safeLiftName}" data-sidx="${sIdx}" aria-label="Delete set ${sIdx + 1} of ${escapeHtml(String(exerciseName || safeLiftName))}" aria-hidden="true" tabindex="-1">${icon('trash', { size: 18 })}<span>Delete</span></button>
-    </div>
+    </div>`}
     ${detailHtml}
     <div class="set-row-msg" role="status" aria-live="polite" hidden></div>
     ${noteHtml}
@@ -259,7 +324,7 @@ function exerciseFocusHTML({ focus, safeLiftName }) {
   </div>`;
 }
 
-export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, positionLabel = '', weightUnit = 'kg', weightColumnLabel = 'Reps', loadColumnLabel = 'Weight', focus, hasTechnique = false, progress = null, showSetRowsHint = false, showWeightColumn = true, effortMode = 'off', setupLabel = '' }) {
+export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, diagnostic, blueprintLabel, targetLabel = '', targetWhy = '', historicalLineText, historyPanelHTML = '', setsMarkup, groupId = null, ssColor = null, ssMemberCount = 0, ssOrdinal = null, positionLabel = '', weightUnit = 'kg', weightColumnLabel = 'Reps', loadColumnLabel = 'Weight', focus, hasTechnique = false, progress = null, showSetRowsHint = false, showWeightColumn = true, effortMode = 'off', setupLabel = '', conventionSummary = '' }) {
   const foldedIntoFocus = diagnostic?.reasonInFocus === true;
   const stalledBadge = diagnostic.isStalled && !foldedIntoFocus ? `<span class="badge-stall-indicator">PROGRESS CHECK</span>` : '';
   const targetStyle  = diagnostic.isStalled && !foldedIntoFocus ? 'color: var(--color-amber); font-weight: 800;' : '';
@@ -327,6 +392,7 @@ export function buildExerciseCard({ displaySafeName, safeLiftName, isCompleted, 
     ${exerciseFocusHTML({ focus: resolvedFocus, safeLiftName })}
     <div class="local-timer-placeholder"></div>
     ${!historyPanelHTML && historyLine ? `<span class="cockpit-history-line">${historyLine}</span>` : ''}
+    ${conventionSummary ? `<div class="cockpit-convention-line" data-convention-summary>${escapeHtml(conventionSummary)}</div>` : ''}
     ${setsMarkup ? `<div class="set-rows">
       ${showSetRowsHint ? `<div class="set-rows-hint" data-set-rows-hint role="note">
         <span class="set-rows-hint__icon" aria-hidden="true">${icon('sliders', { size: 17 })}</span>

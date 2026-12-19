@@ -71,17 +71,23 @@ function slotDistanceKm(slot) {
  * @param {string} weekStartISO
  * @param {number} [weeks]
  * @param {ReturnType<typeof indexSlotsByDate>|null} [index]
+ * @param {{ startISO?: string, endISO?: string }|null} [bounds] optional exact
+ *   date-window clip for custom-range exports (calendar week keys remain the
+ *   bucket labels; out-of-range dates never leak into a partial week).
  */
-export function buildRecentWeekSeries(state, weekStartISO, weeks = 12, index = null) {
+export function buildRecentWeekSeries(state, weekStartISO, weeks = 12, index = null, bounds = null) {
   const idx = index || indexSlotsByDate(state);
   const earliest = /** @type {string} */ (addDaysISO(weekStartISO, -(weeks - 1) * 7));
+  const latest = /** @type {string} */ (addDaysISO(weekStartISO, 6));
+  const boundStart = bounds?.startISO && bounds.startISO > earliest ? bounds.startISO : earliest;
+  const boundEnd = bounds?.endISO && bounds.endISO < latest ? bounds.endISO : latest;
   const byWeek = new Map();
   for (let i = 0; i < weeks; i++) {
     const key = /** @type {string} */ (addDaysISO(earliest, i * 7));
     byWeek.set(key, { weekStart: key, sessions: 0, volumeKg: 0, distanceKm: 0 });
   }
   for (const [date, slots] of idx.allByDate) {
-    if (date < earliest || date > addDaysISO(weekStartISO, 6)) continue;
+    if (date < boundStart || date > boundEnd) continue;
     const key = weekStartOf(date);
     const entry = byWeek.get(key);
     if (!entry) continue;

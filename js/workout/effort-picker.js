@@ -19,7 +19,7 @@ import { setSetEffort, toggleSetFailure } from './set-mutations.js';
 import { syncEffortCellInDom } from './effort-cell.js';
 import { closeManagedModal, openManagedModal } from '../ui/modal-stack.js';
 
-/** @type {{ liftName: string, setIndex: number, returnFocus: any, onSaved: any, row: any, setCount: number, sessionKey: string, saving: boolean } | null} */
+/** @type {{ liftName: string, setIndex: number, side: 'left'|'right'|null, returnFocus: any, onSaved: any, row: any, setCount: number, sessionKey: string, saving: boolean } | null} */
 let _open = null;
 
 function pickerRoot() {
@@ -100,8 +100,9 @@ function scaleMarkup(mode) {
 function render() {
   if (!_open) return;
   const root = pickerRoot();
-  const set = storedSet(_open.liftName, _open.setIndex);
-  if (!root || !set) return;
+  const fullSet = storedSet(_open.liftName, _open.setIndex);
+  if (!root || !fullSet) return;
+  const set = _open.side && fullSet.sides?.[_open.side] ? fullSet.sides[_open.side] : fullSet;
   const state = getState();
   const scaleMode = normalizeEffortMode(state?.settings?.effortTrackingMode) === 'rpe' ? 'rpe' : 'rir';
   const title = document.getElementById('effortPickerTitle');
@@ -109,8 +110,9 @@ function render() {
   const scale = document.getElementById('effortPickerScale');
   const error = document.getElementById('effortPickerError');
   const number = _open.setIndex + 1;
-  if (title) title.textContent = scaleMode === 'rpe' ? `Effort for set ${number}` : `Reps left in set ${number}`;
-  if (sub) sub.textContent = contextLine(_open.liftName, _open.setIndex, set);
+  const sideLabel = _open.side === 'left' ? 'Left' : _open.side === 'right' ? 'Right' : '';
+  if (title) title.textContent = `${sideLabel ? `${sideLabel} · ` : ''}${scaleMode === 'rpe' ? `Effort for set ${number}` : `Reps left in set ${number}`}`;
+  if (sub) sub.textContent = `${sideLabel ? `${sideLabel} side · ` : ''}${contextLine(_open.liftName, _open.setIndex, set)}`;
   if (error) { error.textContent = ''; error.hidden = true; }
   if (scale) {
     scale.setAttribute('aria-label', scaleMode === 'rpe' ? 'Effort scale, RPE 10 to 6' : 'Reps in reserve');
@@ -164,7 +166,7 @@ function focusRestoreTarget(open) {
  * Open the picker for one current-workout set.
  * @param {string} liftName
  * @param {number} setIndex
- * @param {{ returnFocus?: any, onSaved?: ((detail: any) => void)|null }} [options]
+ * @param {{ returnFocus?: any, onSaved?: ((detail: any) => void)|null, side?: 'left'|'right' }} [options]
  */
 export function openEffortPicker(liftName, setIndex, options = {}) {
   const root = pickerRoot();
@@ -175,9 +177,12 @@ export function openEffortPicker(liftName, setIndex, options = {}) {
   if (!found || !row) return false;
   if (_open?.saving) return false;
   if (_open) closeEffortPicker({ restoreFocus: false });
+  const side = options.side === 'left' || options.side === 'right' ? options.side : null;
+  if (side && (!row.sides || typeof row.sides[side] !== 'object')) return false;
   _open = {
     liftName,
     setIndex: index,
+    side,
     returnFocus: options.returnFocus || null,
     onSaved: typeof options.onSaved === 'function' ? options.onSaved : null,
     row,
@@ -270,7 +275,7 @@ export async function pickEffortValue(rawRir) {
   render();
   let result;
   try {
-    result = await setSetEffort(open.liftName, open.setIndex, rawRir);
+    result = await setSetEffort(open.liftName, open.setIndex, rawRir, open.side ? { side: open.side } : {});
   } finally {
     open.saving = false;
   }
@@ -292,13 +297,13 @@ export async function pickEffortValue(rawRir) {
   render();
   const state = getState();
   const mode = normalizeEffortMode(state?.settings?.effortTrackingMode);
-  syncEffortCellInDom(open.liftName, open.setIndex, current.set, mode);
+  if (!open.side) syncEffortCellInDom(open.liftName, open.setIndex, current.set, mode);
   closeEffortPicker({ restoreFocus: false });
   try {
     open.onSaved?.({
       liftName: open.liftName, setIndex: open.setIndex, cleared: false,
       changed: result.changed === true, rir: result.rir, rpe: result.rpe,
-      row: open.row, sessionKey: open.sessionKey,
+      row: open.row, sessionKey: open.sessionKey, ...(open.side ? { side: open.side } : {}),
     });
   } catch (error) { console.warn('Effort saved callback failed:', error); }
   focusRestoreTarget(open);
@@ -320,7 +325,7 @@ export async function clearEffortRating() {
   render();
   let result;
   try {
-    result = await setSetEffort(open.liftName, open.setIndex, null);
+    result = await setSetEffort(open.liftName, open.setIndex, null, open.side ? { side: open.side } : {});
   } finally {
     open.saving = false;
   }
@@ -340,13 +345,13 @@ export async function clearEffortRating() {
   render();
   const state = getState();
   const mode = normalizeEffortMode(state?.settings?.effortTrackingMode);
-  syncEffortCellInDom(open.liftName, open.setIndex, current.set, mode);
+  if (!open.side) syncEffortCellInDom(open.liftName, open.setIndex, current.set, mode);
   closeEffortPicker({ restoreFocus: false });
   try {
     open.onSaved?.({
       liftName: open.liftName, setIndex: open.setIndex, cleared: true,
       changed: result.changed === true, rir: null, rpe: null,
-      row: open.row, sessionKey: open.sessionKey,
+      row: open.row, sessionKey: open.sessionKey, ...(open.side ? { side: open.side } : {}),
     });
   } catch (error) { console.warn('Effort cleared callback failed:', error); }
   focusRestoreTarget(open);
@@ -368,7 +373,7 @@ export async function toggleEffortPickerFailure() {
   render();
   let saved = false;
   try {
-    saved = await toggleSetFailure(open.liftName, open.setIndex);
+    saved = await toggleSetFailure(open.liftName, open.setIndex, open.side ? { side: open.side } : {});
   } finally {
     open.saving = false;
   }
@@ -378,7 +383,8 @@ export async function toggleEffortPickerFailure() {
     setPickerError('Couldn’t update failure on this device. Try again.');
     return false;
   }
-  const set = storedSet(open.liftName, open.setIndex);
+  const fullSet = storedSet(open.liftName, open.setIndex);
+  const set = open.side && fullSet?.sides?.[open.side] ? fullSet.sides[open.side] : fullSet;
   const failure = document.getElementById('effortPickerFailure');
   if (failure) {
     failure.classList.toggle('is-active', !!set?.failure);

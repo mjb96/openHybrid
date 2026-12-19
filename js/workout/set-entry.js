@@ -187,12 +187,20 @@ export function primarySetEntryMessage(result) {
  * a first-ever session must read as blank, not as "-- × --", which looks like
  * data that failed to load.
  *
- * @param {{w?: any, r?: any, sec?: any, dist?: any, mode?: string, loadMode?: string, bw?: any, calc?: any, assistKg?: any}|null|undefined} previousSet
+ * @param {{w?: any, r?: any, sec?: any, dist?: any, mode?: string, loadMode?: string, bw?: any, calc?: any, assistKg?: any, sides?: any}|null|undefined} previousSet
  * @param {string} [unit] the athlete's own unit — this app never converts, it labels
  * @returns {{text: string, label: string}|null}
  */
 export function previousSetLabel(previousSet, unit = 'kg') {
   if (!previousSet) return null;
+  const sides = previousSet.sides && typeof previousSet.sides === 'object' ? previousSet.sides : null;
+  if (sides && (sides.left || sides.right)) {
+    const part = (side) => side && typeof side === 'object'
+      ? previousSetLabel({ ...previousSet, ...side, sides: undefined }, unit)?.label?.replace(/^Last time: /, '') || ''
+      : '';
+    const text = `L ${part(sides.left) || '—'} · R ${part(sides.right) || '—'}`;
+    return { text: `Last ${text}`, label: `Last time: ${text}` };
+  }
   const mode = setModeOf(previousSet);
   const loadMode = previousSet.calc?.loadMode || previousSet.loadMode;
   const assistedLoad = loadMode === 'assisted';
@@ -276,12 +284,20 @@ export function compareWithPrevious(current, prior) {
  * glanceable token. `60×6`, `60×1:30`, `20×20m`, or `8` for an unloaded set.
  * Returns null when there is no honest prior set to show — the row then renders
  * an em dash rather than a blank that reads as "loading".
- * @param {{w?: any, r?: any, sec?: any, dist?: any, mode?: string, loadMode?: string, bw?: any, calc?: any, assistKg?: any}|null|undefined} previousSet
+ * @param {{w?: any, r?: any, sec?: any, dist?: any, mode?: string, loadMode?: string, bw?: any, calc?: any, assistKg?: any, sides?: any}|null|undefined} previousSet
  * @param {string} [unit]
  * @returns {{ text: string, label: string } | null}
  */
 export function previousSetCompact(previousSet, unit = 'kg') {
   if (!previousSet) return null;
+  const sides = previousSet.sides && typeof previousSet.sides === 'object' ? previousSet.sides : null;
+  if (sides && (sides.left || sides.right)) {
+    const part = (side) => side && typeof side === 'object'
+      ? previousSetCompact({ ...previousSet, ...side, sides: undefined }, unit)?.text || ''
+      : '';
+    const text = `L ${part(sides.left) || '—'} · R ${part(sides.right) || '—'}`;
+    return { text, label: `Last time: ${text}` };
+  }
   const mode = setModeOf(previousSet);
   const loadMode = previousSet.calc?.loadMode || previousSet.loadMode;
   const bodyweightLoad = previousSet.bw === true || loadMode === 'bodyweight' || loadMode === 'assisted';

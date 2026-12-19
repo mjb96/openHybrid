@@ -16,7 +16,7 @@
 // (a node --test), so a newly-added, offline-reachable module can never again
 // be silently omitted from the cache.
 // ==========================================
-const CACHE_NAME = 'openhybrid-v122-hbd64ac7430a5';
+const CACHE_NAME = 'openhybrid-v122-h05c0ef1d9d70';
 
 // GENERATED — do not hand-edit. Run: node scripts/gen-precache.mjs
 const REQUIRED_ASSETS = [
@@ -277,6 +277,8 @@ const REQUIRED_ASSETS = [
   "./js/portability/import-measurements-csv.js",
   "./js/portability/import-workout-csv.js",
   "./js/portability/legacy-backup-stream.js",
+  "./js/portability/programme-exchange.js",
+  "./js/portability/training-context-sheet.js",
   "./js/portability/training-context.js",
   "./js/portability/zip.js",
   "./js/profile-stats.js",
@@ -310,6 +312,7 @@ const REQUIRED_ASSETS = [
   "./js/programs/opengym-plan.js",
   "./js/programs/phase.js",
   "./js/programs/plan-link-row.js",
+  "./js/programs/plan-paste-sheet.js",
   "./js/programs/plans-home-model.js",
   "./js/programs/program-export.js",
   "./js/programs/program-json.js",
@@ -323,6 +326,7 @@ const REQUIRED_ASSETS = [
   "./js/programs/shed-pplul-model.js",
   "./js/programs/timeline.js",
   "./js/routines/model.js",
+  "./js/routines/routine-json.js",
   "./js/routines/store.js",
   "./js/run-logger.js",
   "./js/schedule/week.js",
@@ -411,6 +415,7 @@ const REQUIRED_ASSETS = [
   "./js/workout/clear-log.js",
   "./js/workout/completion-policy.js",
   "./js/workout/context.js",
+  "./js/workout/convention-summary.js",
   "./js/workout/delete-day.js",
   "./js/workout/edit-saved.js",
   "./js/workout/effort-cell.js",
@@ -424,6 +429,7 @@ const REQUIRED_ASSETS = [
   "./js/workout/exercise-prefs.js",
   "./js/workout/exercise-progression.js",
   "./js/workout/exercise-setups.js",
+  "./js/workout/independent-sides.js",
   "./js/workout/keep-awake.js",
   "./js/workout/lifecycle.js",
   "./js/workout/load-basis.js",
