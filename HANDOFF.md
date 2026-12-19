@@ -9,13 +9,19 @@ session. A handoff records observed facts; it does not authorize scope by itself
 locally on draft [PR #543](https://github.com/mjb96/openHybrid/pull/543) branch
 `opencode/v0.21-activity-history`; not merged.** Base is merged `main`
 `ff0ae4fe38ad9102f22823125f29c5afe663c9d0` (0.20.0). Previous branch head was
-`36da8393cce5c3cd75990b9599373a7d3baa17c8`; the new head is the exact SHA
-approved for owner review once its Required verification is green. Public
-version **0.21.0**, internal build identifier **`b3d1883c87f06`**, precache cache
-**`openhybrid-v122-hfc8945468dd6`**, schema **21**, IndexedDB **4**. Garmin draft
-PR #534 and unrelated worktrees were not modified. The restored pre-#541 Body
-Muscles heatmap files (`js/home/body-paths.js`, `js/home/body-heatmap.js`,
-`js/analytics/anatomy.js`, `NOTICE.md`) were **not modified** in this pass.
+`36da8393cce5c3cd75990b9599373a7d3baa17c8`; the refinement implementation head
+`b4698c5c63e5e3dcd22871aea190daee6ba56a24` passed its exact-head Required
+verification (run `50437126906`: Classify, Web static verification, Browser
+checks 1/3–3/3, Android verification and Required verification aggregate;
+CodeQL passed; Workers preview built/succeeded; Security scanning run
+`50437126869` Analyze JavaScript passed). This docs/evidence follow-up is the
+final branch head; its exact-head CI is authoritative and merge requires owner
+approval of that exact SHA. Public version **0.21.0**, internal build identifier
+**`b3d1883c87f06`**, precache cache **`openhybrid-v122-hfc8945468dd6`**, schema
+**21**, IndexedDB **4**. Garmin draft PR #534 and unrelated worktrees were not
+modified. The restored pre-#541 Body Muscles heatmap files
+(`js/home/body-paths.js`, `js/home/body-heatmap.js`, `js/analytics/anatomy.js`,
+`NOTICE.md`) were **not modified** in this pass.
 
 **What this refinement pass delivers**
 - **Editorial activity detail redesign:** compact sticky nav header; content
@@ -115,7 +121,7 @@ Muscles heatmap files (`js/home/body-paths.js`, `js/home/body-heatmap.js`,
   architecture, gallery README, roadmap session log, this handoff, generated
   `js/build-info.js` and `sw.js`; navigation intent count now **411**
   (`change-activity-type` declared; AGENTS updated).
-- Draft PR / exact-head CI: exact-head Required verification is pending for the refinement head on draft PR #543 and is the final authoritative gate; merge requires owner approval of that exact SHA.
+- Draft PR / exact-head CI: draft PR [#543](https://github.com/mjb96/openHybrid/pull/543) refinement implementation head `b4698c5c63e5e3dcd22871aea190daee6ba56a24` passed exact-head Required verification run `50437126906` (Classify, Web static verification, Browser checks 1/3–3/3, Android verification, Required verification aggregate) and Security scanning run `50437126869` (Analyze JavaScript); CodeQL passed and Workers preview build `fd22c0c5-4ce9-4884-adfe-2e5beba15763` succeeded. This docs/evidence follow-up is the branch head; its exact-head CI is authoritative and merge requires owner approval of that exact SHA.
 
 **Open / next**
 - Exact-head Required verification on the draft PR is authoritative; merge
