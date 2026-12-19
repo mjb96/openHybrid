@@ -5,9 +5,14 @@ session. A handoff records observed facts; it does not authorize scope by itself
 
 ## Activity History & Garmin FIT Import — draft implementation (0.21.0, schema v21, DB v4) · 19 December 2026
 
-**Status: implementation complete and locally verified on
-`opencode/v0.21-activity-history`, not merged; draft PR to be opened from the
-branch head for exact-head CI.** Base is merged `main`
+**Status: implementation complete, locally verified and open as draft
+[PR #543](https://github.com/mjb96/openHybrid/pull/543) against `main` from
+`opencode/v0.21-activity-history`; not merged.** Initial implementation head
+`3ab0876893c56fa6a5d6e5705653688e06c7c237` passed its exact-head Required
+verification (run `50421269297`: Classify, Web static, Browser 1/3–3/3, Android
+verification and aggregate; CodeQL passed; Workers preview built). This
+docs/evidence follow-up is the branch head; its exact-head CI is authoritative
+and merge requires owner approval of that exact SHA. Base is merged `main`
 `ff0ae4fe38ad9102f22823125f29c5afe663c9d0` (PR #542 docs closeout on top of
 0.20.0 `e9a1a5a9`). Public version **0.21.0**, internal build identifier
 **`b20b2c062abf1`**, precache cache **`openhybrid-v122-hebd806d8c418`**.

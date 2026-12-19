@@ -76,7 +76,8 @@ internal build **`b20b2c062abf1`**, precache cache
 | Android JVM/lint/debug build | `JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ANDROID_HOME=/Users/mattsmac/Library/Android/sdk …/gradle-9.1.0/bin/gradle testDebugUnitTest lintDebug assembleDebug` in `android/` | **BUILD SUCCESSFUL in 31 s** — 52 tasks, Kotlin/Java compile, unit tests, lint report and debug APK assembled; merged debug manifest `versionName="0.21.0"`. The debug APK is a local verification artifact only (not distributed, no versionCode/release-ledger change). |
 | Visual gallery | `node scripts/activity-history-capture.mjs` + `node scripts/im2-muscle-volume-screenshots.mjs --out=docs/screenshots/v0.21-activity-history/heatmap` | **PASS** — 45 captures + 10 heatmap captures; `geometry.json` records **0 horizontal-overflow entries**; representative Light/dark/200% detail, chart, import, rename, share-sheet and restored body-map images opened and visually inspected. |
 | Physical Android | device/emulator acceptance | **NOT RUN** — human/device gate remains open; synthetic FIT fixtures are not device acceptance. |
+| Draft PR / exact-head CI | `gh pr create --draft --base main --head opencode/v0.21-activity-history`; `gh pr checks 543 --watch` | **Draft PR [#543](https://github.com/mjb96/openHybrid/pull/543)** opened from initial head `3ab0876893c56fa6a5d6e5705653688e06c7c237`; exact-head Required verification run `50421269297` passed (Classify changes, Web static verification, Browser checks 1/3–3/3, Android verification, Required verification aggregate), CodeQL passed, Workers preview build succeeded. This ledger/gallery evidence follow-up is docs-only on the same draft PR; its exact-head CI remains the final gate. |
 
-**Release state:** draft PR only from this branch; no merge, deploy, tag,
-publish, signed build or formal release. Garmin draft PR #534 and unrelated
-worktrees were not touched.
+**Release state:** draft PR [#543](https://github.com/mjb96/openHybrid/pull/543)
+only from this branch; no merge, deploy, tag, publish, signed build or formal
+release. Garmin draft PR #534 and unrelated worktrees were not touched.
