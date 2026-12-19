@@ -39,7 +39,9 @@ export function dayVerdict(model, state, program, selectedDay) {
   const sessionDone = rec.badge === 'Session Done';
 
   const readiness = model?.ready?.hasData ? model.ready.score : null;
-  const readinessLabel = model?.ready?.hasData ? (model.ready.status || null) : null;
+  const readinessLabel = model?.ready?.baselineBuilding
+    ? (model.ready.status || 'Building your baseline')
+    : model?.ready?.hasData ? (model.ready.status || null) : null;
 
   /** @type {'done'|'rest'|'deload'|'recover'|'train'} */
   let mode;

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { computeDashboardModel } from '../js/home/dashboard-model.js';
+import { addDaysISO, todayKey } from '../js/dates.js';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
@@ -16,6 +17,12 @@ const PROGRAM = {
 };
 
 function fixture() {
+  const today = todayKey();
+  const baselineWeeks = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`baseline_fixture_${i}`, {
+    dates: { mon: addDaysISO(today, -28 + Math.round((28 * i) / 7)) },
+    lifts: { mon: { 'Back Squat': [{ w: '100', r: '5', c: true }] } },
+    gymRpe: { mon: '8' }, gymStats: { mon: { time: '45:00' } }, runs: {},
+  }]));
   return {
     currentWeek: '2',
     weekStartedAt: '2026-06-15T00:00:00.000Z',
@@ -27,6 +34,7 @@ function fixture() {
     healthConnect: { connected: false, hrv: [], restingHR: [], sleep: [], steps: [], vo2max: [] },
     wellnessLog: [],
     weeks: {
+      ...baselineWeeks,
       '1': {
         lifts: { mon: { 'Back Squat': [{ w: '100', r: '5', c: true }] } },
         gymRpe: { mon: '7' }, gymStats: { mon: { time: '60' } },

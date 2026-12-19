@@ -56,6 +56,28 @@ class ExportSafeTest {
     }
 
     @Test
+    fun chunkedArchiveRequestsRequireBackupMimeSafeNameAndBoundedBase64() {
+        val request = ExportSafe.chunkedRequest("openhybrid-backup-2026-12-19.ohb", "application/vnd.openhybrid.backup", "file_10")
+        assertNotNull(request)
+        assertEquals("openhybrid-backup-2026-12-19.ohb", request?.filename)
+        assertEquals("application/vnd.openhybrid.backup", request?.mime)
+        assertTrue(request?.chunked == true)
+        assertEquals("", request?.content)
+
+        assertNull(ExportSafe.chunkedRequest("../backup.ohb", "application/vnd.openhybrid.backup", "file_10"))
+        assertNull(ExportSafe.chunkedRequest("backup.json", "application/json", "file_10"))
+        assertNull(ExportSafe.chunkedRequest("backup.ohb", "text/html", "file_10"))
+        assertNull(ExportSafe.chunkedRequest("backup.ohb", "application/vnd.openhybrid.backup", "x'];alert(1)//"))
+
+        assertTrue(ExportSafe.validChunkBase64("SGVsbG8="))
+        assertTrue(!ExportSafe.validChunkBase64(""))
+        assertTrue(!ExportSafe.validChunkBase64("SGVs bG8="))
+        assertTrue(!ExportSafe.validChunkBase64("SGVsbG8=" + "A".repeat(ExportSafe.MAX_CHUNK_BASE64_CHARS)))
+        assertTrue(!ExportSafe.validChunkBase64("not*base64"))
+        assertTrue(!ExportSafe.validChunkBase64(null))
+    }
+
+    @Test
     fun acceptsABinaryZipArchiveAndRejectsBadInput() {
         val bytes = byteArrayOf(0x50, 0x4b, 0x03, 0x04)
         val request = ExportSafe.requestBytes("openhybrid-photos.zip", bytes, "application/zip", "file_9")

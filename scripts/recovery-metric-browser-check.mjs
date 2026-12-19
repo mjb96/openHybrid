@@ -59,10 +59,18 @@ function fixture(theme) {
     restingHR.push({ date: addDays(today, -i), bpm: 60 });
     hrv.push({ date: addDays(today, -i), rmssd: 55 });
   }
+  const baselineWeeks = Object.fromEntries(Array.from({ length: 8 }, (_, index) => {
+    const date = addDays(today, -28 + Math.round((28 * index) / 7));
+    return [`arch:baseline:${index}`, {
+      activationId: 'current', programId: 'hybrid_engine',
+      dates: { mon: date }, lifts: {}, runs: {}, runSessions: {},
+      gymRpe: { mon: '7' }, gymStats: { mon: { time: '45:00' } },
+    }];
+  }));
   return {
     schemaVersion: 5, currentWeek: '1', activeProgramId: 'hybrid_engine', activeActivationId: 'current',
     settings: { sex: 'male', name: 'Recovery Athlete', theme, weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true },
-    weeks: {}, wellnessLog, healthConnect: { restingHR, hrv },
+    weeks: baselineWeeks, wellnessLog, healthConnect: { restingHR, hrv },
   };
 }
 

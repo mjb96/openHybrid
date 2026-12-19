@@ -41,6 +41,7 @@ function answerTrainToday(ctx) {
     return `Today's a rest day on your plan. A light walk or some mobility is perfect — let the work sink in.`;
   }
   const ready = model?.ready;
+  if (ready?.baselineBuilding) return `Yes — train to plan while your baseline builds. Keep logging your workouts so we can learn your usual training load.`;
   const r = ready?.hasData ? ready.score : null;
   if (ready?.confidence === 'high' && r != null && r < 55) return `Yes — but keep it easy. Multiple readiness signals are low (${r}), so favour Zone 2 and lighter loads over intensity.`;
   if (ready?.confidence === 'high' && r != null && r >= 85) return `Great day to train — multiple signals say you're primed (readiness ${r}). A good day to push a little.`;
@@ -78,6 +79,9 @@ function answerProjection(ctx) {
 
 function answerReadiness(ctx) {
   const { model } = ctx;
+  if (model?.ready?.baselineBuilding) {
+    return `Your readiness is building its baseline — ${model.ready.recommendation || 'keep logging your workouts so we can learn your usual training load.'}`;
+  }
   if (model?.ready?.hasData) {
     const r = model.ready;
     const evidence = (r.evidence || []).map((item) => item.label).join(' + ') || `${r.inputCount} signals`;

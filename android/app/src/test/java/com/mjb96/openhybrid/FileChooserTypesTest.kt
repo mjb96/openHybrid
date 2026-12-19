@@ -25,6 +25,21 @@ class FileChooserTypesTest {
     }
 
     @Test
+    fun ohbExtensionIsSelectableFromProvidersUsingCustomOrGenericMime() {
+        assertArrayEquals(
+            arrayOf("application/vnd.openhybrid.backup", "application/octet-stream"),
+            FileChooserTypes.normalize(arrayOf(".ohb")),
+        )
+        assertArrayEquals(
+            arrayOf(
+                "application/vnd.openhybrid.backup", "application/octet-stream",
+                "application/json", "text/plain",
+            ),
+            FileChooserTypes.normalize(arrayOf(".ohb,.json")),
+        )
+    }
+
+    @Test
     fun fitExtensionCoversRegisteredAndGenericBinaryProviders() {
         assertArrayEquals(
             arrayOf("application/vnd.ant.fit", "application/octet-stream"),

@@ -16,6 +16,7 @@
 // =============================================================================
 import { localDayKey, todayKey } from '../dates.js';
 import { computeReadiness, readinessColor } from './scoring/readiness-scoring.js';
+import { buildLoadBaselineEvidence, BUILDING_BASELINE_MESSAGE } from '../metrics/training-load.js';
 
 /**
  * HRV status from the Health Connect log: latest vs a 30-day mean.
@@ -84,26 +85,65 @@ export function buildReadinessSnapshot(state, options = {}) {
     wellness: todayWellness?.date,
   };
 
+  // M1.4 — the dated load baseline is an evidence gate. Until it is sufficient
+  // the ATL/CTL load component is excluded from readiness rather than producing
+  // an alarming 15/100 after a beginner's first session.
+  const baseline = buildLoadBaselineEvidence(state, { throughDate: today });
+  const loadUsable = baseline.sufficient === true;
+  const effectiveAtl = loadUsable ? atl : 0;
+  const effectiveCtl = loadUsable ? ctl : 0;
+
   const readyRaw = computeReadiness({
     hrvStat,
     sleepHours,
-    atl,
-    ctl,
+    atl: effectiveAtl,
+    ctl: effectiveCtl,
     todayWellness,
     restingHrValues,
     signalDates,
     asOf: today,
   });
-  const score = readyRaw.score;
-  const ready = {
-    ...readyRaw,
-    color: readinessColor(score),
-    hasData: score !== null,
-    limiting: limitingSignal(readyRaw),
-    // Presentation tone shared by Home and Progress: the same score never reads
-    // "good" on one surface and "moderate" on the other.
-    tone: score == null ? 'none' : score >= 70 ? 'good' : score >= 40 ? 'moderate' : 'rest',
-  };
+  const baselineBuilding = !loadUsable && readyRaw.score == null;
+  let ready;
+  if (baselineBuilding) {
+    ready = {
+      ...readyRaw,
+      score: null,
+      components: {},
+      status: 'Building your baseline',
+      recommendation: BUILDING_BASELINE_MESSAGE,
+      available: [],
+      confidence: 'none',
+      inputCount: 0,
+      evidence: [],
+      limiting: null,
+      tone: 'none',
+      color: readinessColor(null),
+      hasData: false,
+      scope: 'building your baseline',
+      baseline,
+      baselineBuilding: true,
+      baselineSufficient: false,
+      baselineStatus: baseline.status,
+      loadExcluded: atl > 0 || ctl > 0,
+    };
+  } else {
+    const score = readyRaw.score;
+    ready = {
+      ...readyRaw,
+      color: readinessColor(score),
+      hasData: score !== null,
+      limiting: limitingSignal(readyRaw),
+      // Presentation tone shared by Home and Progress: the same score never reads
+      // "good" on one surface and "moderate" on the other.
+      tone: score == null ? 'none' : score >= 70 ? 'good' : score >= 40 ? 'moderate' : 'rest',
+      baseline,
+      baselineBuilding: false,
+      baselineSufficient: loadUsable,
+      baselineStatus: baseline.status,
+      loadExcluded: !loadUsable && (atl > 0 || ctl > 0),
+    };
+  }
 
   // Readiness WITHOUT the ACWR load component (E3): the Hybrid Score's Recovery
   // pillar uses this so ACWR isn't counted twice (Recovery + the Load pillar).
@@ -120,6 +160,10 @@ export function buildReadinessSnapshot(state, options = {}) {
     ...readyNoLoadRaw,
     color: readinessColor(readyNoLoadRaw.score),
     hasData: readyNoLoadRaw.score !== null,
+    baseline,
+    baselineBuilding: !loadUsable && readyNoLoadRaw.score == null,
+    baselineSufficient: loadUsable,
+    baselineStatus: baseline.status,
   };
 
   return {
@@ -128,7 +172,9 @@ export function buildReadinessSnapshot(state, options = {}) {
     readyNoLoad,
     atl,
     ctl,
-    hasLoad: ctl > 0,
+    baseline,
+    baselineSufficient: loadUsable,
+    hasLoad: loadUsable && ctl > 0,
     signals: {
       todayWellness,
       sleepHours,

@@ -40,6 +40,24 @@ export function renderReadiness(model, options = {}) {
     });
   }
 
+  if (model.baselineBuilding) {
+    const message = model.recommendation || 'Keep logging your workouts so we can learn your usual training load.';
+    const checkinDone = '<p class="pg-readiness__done">Check-in logged today</p>';
+    return band({
+      id: 'readiness',
+      detail: progressDetailFor('readiness'),
+      eyebrow: 'Readiness',
+      title: 'Readiness',
+      sub: `Today · ${model.dateLabel}`,
+      chip: 'Building your baseline',
+      body: stateBlock('empty', {
+        message,
+        ...(model.checkInDone ? {} : { action: { label: 'Log wellness check-in', action: 'open-wellness-checkin' } }),
+      }) + (model.checkInDone ? checkinDone : ''),
+      ariaLabel: `Today's readiness: Building your baseline. ${message}`,
+    });
+  }
+
   if (!model.hasData) {
     return band({
       id: 'readiness',

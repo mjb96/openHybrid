@@ -7,7 +7,7 @@
 // written only after a successful export, and is displayed on Settings → Data.
 //
 // A stale warning is advisory, never a modal or a nag: seven days is the point
-// where a JSON copy is worth making again.
+// where a fresh backup copy is worth making.
 // =============================================================================
 import { daysBetween, localDayKey } from '../dates.js';
 
@@ -33,7 +33,7 @@ export function describeLastBackup(value, { todayISO } = {}) {
       stale: true,
       days: null,
       label: 'Never',
-      detail: 'No export recorded yet — create a JSON copy when you are ready.',
+      detail: 'No export recorded yet — create a backup copy when you are ready.',
     };
   }
   const days = Math.max(0, daysBetween(date, today) ?? 0);
@@ -85,7 +85,7 @@ export function describeAutomaticBackupStatus(status, { supported = true, todayI
     return {
       state: 'browser',
       label: 'Available in the Android app',
-      detail: 'Manual JSON export remains available in this browser.',
+      detail: 'Manual backup export remains available in this browser.',
       profile: 'All data stays on this phone',
       indicatorOn: false,
       showFolder: false,
@@ -98,7 +98,7 @@ export function describeAutomaticBackupStatus(status, { supported = true, todayI
     return {
       state: 'unavailable',
       label: 'Automatic backup unavailable',
-      detail: status?.message || 'Android did not expose folder backup. Manual JSON export remains available.',
+      detail: status?.message || 'Android did not expose folder backup. Manual backup export remains available.',
       profile: 'All data stays on this phone',
       indicatorOn: false,
       showFolder: true,
@@ -146,7 +146,7 @@ export function describeAutomaticBackupStatus(status, { supported = true, todayI
   if (status?.lastError) {
     return {
       state: 'error',
-      label: 'Automatic JSON backup needs attention',
+      label: 'Automatic backup needs attention',
       detail: `${folder} · ${status.lastError}${last.hasBackup ? ` · ${lastCopy}` : ''}`,
       profile: `${folder} · backup needs attention`,
       indicatorOn: false,
@@ -171,7 +171,7 @@ export function describeAutomaticBackupStatus(status, { supported = true, todayI
   }
   return {
     state: 'configured',
-    label: 'Automatic JSON backup on',
+    label: 'Automatic backup on',
     detail: `${folder} · ${lastCopy}`,
     profile: `${folder} · ${lastCopy}`,
     indicatorOn: true,

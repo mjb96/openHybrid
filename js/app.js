@@ -90,11 +90,11 @@ import {
   openFinishSessionModal, closeFinishSessionModal,
   handleExerciseSearch, addExerciseToDayFromLibrary,
   activeWorkoutSwitchStatus, resolveWorkoutBeforeProgramSwitch,
-  activeWorkoutTimerKey, getActiveWorkoutGuard, flushActiveWorkoutForRestart,
-  restoreWorkoutFocusAfterRestDismiss, dismissWorkoutSwipeRow,
+  activeWorkoutTimerKey, getActiveWorkoutGuard, flushActiveWorkoutForRestart, clearPRAnnouncements,
+  restoreWorkoutFocusAfterRestDismiss, dismissWorkoutSwipeRow, reconcileWorkoutAfterRollback,
 } from './workout.js';
 
-import { startWorkoutTimer, dismissRestTimer, toggleRestPause, checkActiveTimerOnLoad, restoreRestTimer, isRestTimerActive, restBelongsToSession, getWorkoutTimerSessionKey, restHasKnownSession } from './timers.js';
+import { startWorkoutTimer, dismissRestTimer, toggleRestPause, checkActiveTimerOnLoad, restoreRestTimer, isRestTimerActive, restBelongsToSession, getWorkoutTimerSessionKey, restHasKnownSession, getRestSource } from './timers.js';
 import { closeSwapModal, toggleExerciseFavourite } from './workout/exercise-picker.js';
 import { updateFavouriteStar } from './exercises/favourites.js';
 import { releaseWorkoutWakeLock, initWorkoutWakeLock } from './workout/keep-awake.js';
@@ -126,7 +126,7 @@ import {
   selectAutomaticBackupFolder, backupNow, turnOffAutomaticBackup,
 } from './settings.js';
 import { initAthleteProfile, renderAthleteProfile, handleProfileAction } from './athlete-profile.js';
-import { initActivities, openActivities, closeActivities, closeActivityMenu, isActivitiesOpen, handleActivityAction, requestActivitiesBack } from './activities.js';
+import { initActivities, openActivities, closeActivities, closeActivityMenu, isActivitiesOpen, renderActivities, handleActivityAction, requestActivitiesBack } from './activities.js';
 import { initCustomizeSheet } from './ui/customize-sheet.js';
 import { initGpsTracker, startTracking, pauseTracking, resumeTracking, stopTracking, cancelTracking, onWorkoutTabActivated } from './gps-tracker.js';
 import { renderRunMap } from './workout-map.js';
@@ -167,6 +167,41 @@ document.addEventListener('app:equipment-changed', () => {
 });
 
 let bootingIntoSettings = hasSettingsDeepLink();
+
+/**
+ * M1.3 — a failed local write rolls the store back synchronously. Reconcile
+ * every derived visible surface, timer and PR side effect from the restored
+ * canonical state so the screen can never keep showing an unpersisted change.
+ */
+document.addEventListener('app:state-save-failed', (event) => {
+  try {
+    clearPRAnnouncements();
+    if (isRestTimerActive()) {
+      const source = getRestSource();
+      if (source) {
+        const set = appState.weeks?.[source.weekKey]?.lifts?.[source.day]?.[source.liftName]?.[source.setIndex];
+        if (!isCompletedSet(set)) dismissRestTimer();
+      }
+    }
+    try { reconcileRestWorkoutSession(); } catch (err) { console.warn('Rest reconcile after failed save:', err); }
+    // Targeted reconciliation: never replace an explicit open draft with a full
+    // view render. The workout cockpit updates ticks/PR/stats in place (typed
+    // row values and open pickers survive); an open wellness edit form keeps
+    // its selections; other views repaint from the restored state.
+    if (activeTab === 'workout') {
+      reconcileWorkoutAfterRollback();
+    } else if (activeTab === 'analytics') {
+      const wellnessDraftOpen = !!document.querySelector('#wellnessFormSection .wellness-checkin-form');
+      if (!wellnessDraftOpen && !bootingIntoSettings) hydrateCurrentView();
+    } else if (!bootingIntoSettings) {
+      hydrateCurrentView();
+    }
+    if (isActivitiesOpen()) renderActivities();
+    document.dispatchEvent(new CustomEvent('app:state-rolled-back', { detail: event?.detail || null }));
+  } catch (err) {
+    console.warn('Failed to reconcile UI after state rollback:', err);
+  }
+});
 
 document.addEventListener('app:storage-loaded', () => {
   try {
@@ -738,17 +773,19 @@ export function closeProgramWorkoutPicker() {
   closeManagedModal(sheet);
 }
 
-export function selectProgramWorkout(day) {
-  if (!day) return;
+export async function selectProgramWorkout(day) {
+  if (!day) return false;
   const previousKey = activeWorkoutTimerKey();
   clearActiveOneOffSession(appState);
-  saveStateToLocalStorage(true);
+  const saved = await saveStateToLocalStorage(true);
+  if (saved === false) return false;
   closeProgramWorkoutPicker();
   setCockpitActiveDay(day);
   // Reconcile once more with the pre-clear identity, so a legacy rest on a
   // one-off cannot survive by matching only the post-clear programme key.
   reconcileRestWorkoutSession({ previousKey, nextKey: activeWorkoutTimerKey() });
   launchActiveWorkoutCockpit();
+  return true;
 }
 
 /** A dated week-panel preview must still resolve to the same available slot. */
@@ -775,12 +812,13 @@ function openScheduledWorkout(day, date, trigger) {
 /** Home's explicit Start enters the same live strength session as the cockpit
  * Start button, without a second confirmation or a new timer owner. No day is
  * supplied when resuming a one-off; never clear that session or its clock. */
-export function startHomeWorkout(day) {
+export async function startHomeWorkout(day) {
   if (!day || activeOneOffSession(appState)) {
     launchActiveWorkoutCockpit();
     return;
   }
-  selectProgramWorkout(day);
+  const entered = await selectProgramWorkout(day);
+  if (!entered) return;
   const week = appState.weeks?.[appState.currentWeek];
   const blueprint = getProgramById(appState.activeProgramId)?.days?.[day];
   const date = todayKey();
@@ -789,25 +827,28 @@ export function startHomeWorkout(day) {
   if (!blueprint?.lifts?.length || !week || (week.dates?.[day] && week.dates[day] !== date)) return;
   if (!markSessionInProgress(week, day)) return;
   (week.dates ||= {})[day] = date;
-  saveStateToLocalStorage(true);
+  const saved = await saveStateToLocalStorage(true);
+  if (saved === false) return;
   beginActiveWorkoutSession();
 }
 
-export function startEmptyWorkout() {
+export async function startEmptyWorkout() {
   const session = createOneOffStrengthSession(appState);
+  const saved = await saveStateToLocalStorage(true);
+  if (saved === false) return;
   setSelectedDay(session.day);
-  saveStateToLocalStorage(true);
   closeProgramWorkoutPicker();
   launchActiveWorkoutCockpit();
 }
 
 /** G3: a one-off session stamped with a chosen past date, never the plan. */
-export function startBackdatedSession(dateISO) {
+export async function startBackdatedSession(dateISO) {
   const noon = backdatedNoon(dateISO);
   if (!noon) return;
   const session = createOneOffStrengthSession(appState, { now: noon, title: 'Logged session' });
   setSelectedDay(session.day);
-  saveStateToLocalStorage(true);
+  const saved = await saveStateToLocalStorage(true);
+  if (saved === false) return;
   if (isActivitiesOpen()) closeActivities({ force: true, restoreFocus: false });
   closeProgramWorkoutPicker();
   launchActiveWorkoutCockpit();

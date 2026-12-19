@@ -16,7 +16,7 @@
 // (a node --test), so a newly-added, offline-reachable module can never again
 // be silently omitted from the cache.
 // ==========================================
-const CACHE_NAME = 'openhybrid-v122-hfc8945468dd6';
+const CACHE_NAME = 'openhybrid-v122-h1ce3e6e5a6d3';
 
 // GENERATED — do not hand-edit. Run: node scripts/gen-precache.mjs
 const REQUIRED_ASSETS = [
@@ -268,6 +268,7 @@ const REQUIRED_ASSETS = [
   "./js/photos/capture.js",
   "./js/photos/library.js",
   "./js/portability/auto-backup.js",
+  "./js/portability/backup-archive.js",
   "./js/portability/backup-status.js",
   "./js/portability/csv-export.js",
   "./js/portability/export-service.js",
@@ -275,6 +276,7 @@ const REQUIRED_ASSETS = [
   "./js/portability/import-fit.js",
   "./js/portability/import-measurements-csv.js",
   "./js/portability/import-workout-csv.js",
+  "./js/portability/legacy-backup-stream.js",
   "./js/portability/training-context.js",
   "./js/portability/zip.js",
   "./js/profile-stats.js",
@@ -363,6 +365,7 @@ const REQUIRED_ASSETS = [
   "./js/state/route-identity.js",
   "./js/state/route-portability.js",
   "./js/state/run-sessions.js",
+  "./js/state/split-storage.js",
   "./js/strength/duration.js",
   "./js/strength/e1rm-formula.js",
   "./js/strength/e1rm.js",

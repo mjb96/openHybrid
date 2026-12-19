@@ -83,10 +83,14 @@ test('missing readiness data does NOT create a false escalation', () => {
   assert.equal(a.level, 'none');
 });
 
-test('escalation fires on a load spike, then CLEARS when the signal resolves', () => {
-  const high = assessOvertrainingRisk({ load: { hasData: true, acwr: 1.6, tsb: -10 }, ready: { hasData: true, score: 70 } }, baseState, ['mon']);
+test('escalation fires on a corroborated load spike, then CLEARS when the signal resolves', () => {
+  const established = { baseline: { sufficient: true, status: 'established' } };
+  const spikeAlone = assessOvertrainingRisk({ load: { hasData: true, acwr: 1.6, tsb: -10 }, ready: { hasData: true, score: 70 }, ...established }, baseState, ['mon']);
+  assert.equal(spikeAlone.level, 'watch', 'ACWR spike alone stays watch and needs corroboration');
+  const high = assessOvertrainingRisk({ load: { hasData: true, acwr: 1.6, tsb: -30 }, ready: { hasData: true, score: 70 }, ...established }, baseState, ['mon']);
   assert.equal(high.level, 'high');
   assert.ok(high.signals.some(s => s.key === 'acwrSpike'));
+  assert.ok(high.signals.some(s => s.key === 'deepFatigue'));
 
   const resolved = assessOvertrainingRisk({ load: { hasData: true, acwr: 1.0, tsb: 5 }, ready: { hasData: true, score: 75 } }, baseState, ['mon']);
   assert.equal(resolved.level, 'none', 'clears once load settles');

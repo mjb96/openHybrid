@@ -219,6 +219,13 @@ function _announceSetPR(liftName, kind, appState, weekKey, day) {
   return true;
 }
 
+/** Clear live PR evidence after a rolled-back write (no false record announcement). */
+export function clearPRAnnouncements() {
+  _resetPRAnnouncements();
+  const region = typeof document !== 'undefined' ? document.getElementById('workoutLiveAnnouncer') : null;
+  if (region) region.textContent = '';
+}
+
 document.addEventListener('session:finished', _resetPRAnnouncements);
 
 function _historySetText(set, exerciseName, weightUnit) {
@@ -2510,7 +2517,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   }, { passive: true });
 }
 
-export function toggleGymCheckLoggingState(checkboxNode) {
+export async function toggleGymCheckLoggingState(checkboxNode, options = {}) {
   if (!checkboxNode) return;
   const parentRow = checkboxNode.closest('.cockpit-set-row');
   const exCard = checkboxNode.closest('.cockpit-exercise');
@@ -2666,7 +2673,21 @@ export function toggleGymCheckLoggingState(checkboxNode) {
     // goes too. Leaving it would accuse a row that no longer claims anything.
     setRowMessage(parentRow, null);
   }
-  commitWorkoutUIState();
+  let saved = true;
+  try {
+    const result = commitWorkoutUIState();
+    saved = result && typeof result.then === 'function' ? await result : result !== false;
+  } catch (error) {
+    console.warn('Set save failed:', error);
+    saved = false;
+  }
+  if (!saved) {
+    // Storage failed synchronously? The store rolled the live state back and
+    // scheduled the central DOM reconcile; never start a rest for a set that
+    // was not persisted or keep the PR announcement.
+    clearPRAnnouncements();
+    return;
+  }
   if (pendingRest && checkboxNode.checked) {
     try {
       const freshState = _getState();
@@ -2681,7 +2702,7 @@ export function toggleGymCheckLoggingState(checkboxNode) {
   evaluateAccordionAutoFlowTransitions();
   // Done keeps focus on its checkbox. The next row remains visible without
   // giving an editable field focus and reopening the on-screen keyboard.
-  checkboxNode.focus?.({ preventScroll: true });
+  if (options?.keepFocus !== true) checkboxNode.focus?.({ preventScroll: true });
   // The transient per-side plate line belongs to an entered set, not a
   // completed one. Refresh here because focus no longer leaves to the next
   // weight field (the only earlier trigger that hid it for a ticked row).
@@ -2793,6 +2814,62 @@ export function refreshSessionOutline() {
     renderCockpitExerciseRail(logged, orderedNames, activeLift || orderedNames[0] || null);
     refreshCockpitActiveStats();
   }
+}
+
+/**
+ * M1.3 — repair the live cockpit after a failed write rolled canonical state
+ * back, without rebuilding rows: typed inputs and the open effort picker must
+ * remain intact as explicit drafts. Completion ticks, PR badges/classes and the
+ * active stats/rail are reconciled from the restored state; a structural change
+ * (for example a failed exercise add) falls back to the normal render.
+ */
+export function reconcileWorkoutAfterRollback() {
+  if (!workoutContextReady()) return false;
+  const appState = _getState();
+  const selectedDay = activeWorkoutDay(appState, _getSelectedDay());
+  const wk = activeWorkoutWeekKey(appState);
+  const weekData = appState.weeks?.[wk];
+  const root = document.getElementById('cockpitExercisesContainer');
+  if (!weekData || !root) return false;
+  const logged = weekData.lifts?.[selectedDay] || {};
+  const oneOff = activeOneOffSession(appState);
+  const homeBlueprint = oneOffBlueprint(appState,
+    getProgramById(appState.activeProgramId)?.days?.[selectedDay] || { lifts: [], runs: 'Rest' });
+  const orderedNames = activeSessionLiftNames(weekData, selectedDay, homeBlueprint, { oneOff: !!oneOff });
+  const expectedCardNames = orderedNames.filter((name) => Array.isArray(logged[name]));
+  const cardNames = Array.from(root.querySelectorAll('.cockpit-exercise'))
+    .map((card) => card.getAttribute('data-liftname'));
+  if (cardNames.length !== expectedCardNames.length
+    || cardNames.some((name, index) => name !== expectedCardNames[index])) {
+    renderWorkout();
+    return true;
+  }
+  root.querySelectorAll('.cockpit-exercise').forEach((card) => {
+    const liftName = card.getAttribute('data-liftname');
+    const sets = Array.isArray(logged[liftName]) ? logged[liftName] : [];
+    const rows = Array.from(card.querySelectorAll('.cockpit-set-row'));
+    rows.forEach((row, index) => {
+      const stored = sets[index];
+      if (!stored) return;
+      const completed = isCompletedSet(stored);
+      const checkbox = row.querySelector('.gym-check');
+      if (checkbox && checkbox.checked !== completed) checkbox.checked = completed;
+      row.classList.toggle('is-complete', completed);
+      if (!stored.isPR) {
+        row.classList.remove('is-pr');
+        row.querySelector('.pr-badge')?.remove();
+      }
+      const failureButton = row.querySelector('[data-action="toggle-set-failure"]');
+      if (failureButton) {
+        const failed = stored.failure === true || stored.isFailure === true;
+        failureButton.classList.toggle('is-active', failed);
+        failureButton.setAttribute('aria-pressed', failed ? 'true' : 'false');
+      }
+    });
+  });
+  evaluateAccordionAutoFlowTransitions();
+  refreshCockpitActiveStats();
+  return true;
 }
 
 /**
@@ -3587,7 +3664,7 @@ function maybeCompleteSetFromEffort(detail) {
   }
   if (message) setRowMessage(row, message);
   checkbox.checked = true;
-  toggleGymCheckLoggingState(checkbox);
+  toggleGymCheckLoggingState(checkbox, { keepFocus: true });
   return true;
 }
 

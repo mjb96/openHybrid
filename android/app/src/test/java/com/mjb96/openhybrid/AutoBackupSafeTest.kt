@@ -49,6 +49,28 @@ class AutoBackupSafeTest {
     }
 
     @Test
+    fun archiveNamesUseOhbExtensionAndPruneSeparatelyFromLegacyJson() {
+        val names = AutoBackupSafe.archiveNames("2026-07-22", "2026-07-20")
+        assertEquals("openhybrid-auto-latest.ohb", names.latest)
+        assertEquals("openhybrid-auto-2026-07-22.ohb", names.daily)
+        assertEquals("openhybrid-auto-week-2026-07-20.ohb", names.weekly)
+
+        val daily = (1..10).map { "openhybrid-auto-2026-07-${it.toString().padStart(2, '0')}.ohb" }
+        val weekly = listOf("2026-06-22", "2026-06-29", "2026-07-06", "2026-07-13", "2026-07-20")
+            .map { "openhybrid-auto-week-$it.ohb" }
+        val legacy = listOf("openhybrid-auto-2026-06-01.json", AutoBackupSafe.LATEST_NAME)
+        val deleted = AutoBackupSafe.archiveNamesToDelete(daily + weekly + names.latest + legacy + "notes.ohb")
+        assertEquals(setOf(
+            "openhybrid-auto-2026-07-01.ohb",
+            "openhybrid-auto-2026-07-02.ohb",
+            "openhybrid-auto-2026-07-03.ohb",
+            "openhybrid-auto-week-2026-06-22.ohb",
+        ), deleted)
+        assertFalse(deleted.contains(names.latest))
+        assertFalse(deleted.contains("openhybrid-auto-2026-06-01.json"))
+    }
+
+    @Test
     fun callbackUsesSharedEscapingAndRejectsHostileId() {
         val script = AutoBackupSafe.callbackScript("backup_123", "{\"message\":\"safe\"}")
         assertNotNull(script)

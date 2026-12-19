@@ -100,27 +100,30 @@ export function computeDashboardModel(state, days, program, selectedDay, opts = 
   const volPrev  = paceMatchedPrev(liftVolOf);
   const distPrev = paceMatchedPrev(runDistOf);
 
+  // ---- Readiness (multi-signal, Garmin-style) ----------------------------
+  // ONE owner (analytics/readiness.js): Home, Progress and the Recovery screen
+  // read the same score, confidence and limiting signal, including the dated
+  // load-baseline evidence gate.
+  const today = todayKey();
+  const readinessSnapshot = buildReadinessSnapshot(state, { todayISO: today });
+  const { ready, readyNoLoad, baseline } = readinessSnapshot;
+  const hc = state?.healthConnect || {};
+  const sleepHours = readinessSnapshot.signals.sleepHours;
+
   // ---- EWMA load / freshness ---------------------------------------------
   const lm = state?.loadMetrics || {};
   const atl = num(lm.atl);
   const ctl = num(lm.ctl);
-  const hasLoad = ctl > 0;
+  const rawHasLoad = ctl > 0;
+  // Only interpret ATL/CTL once the dated baseline evidence is sufficient.
+  const hasLoad = rawHasLoad && baseline?.sufficient === true;
   const tsb = hasLoad ? ctl - atl : 0;
   const acwr = hasLoad ? Math.round((atl / ctl) * 100) / 100 : 0;
   const ts = trainingStatus({ hasData: hasLoad, acwr });
 
-  // ---- Readiness (multi-signal, Garmin-style) ----------------------------
-  // ONE owner (analytics/readiness.js): Home, Progress and the Recovery screen
-  // read the same score, confidence and limiting signal.
-  const today = todayKey();
-  const readinessSnapshot = buildReadinessSnapshot(state, { todayISO: today });
-  const { ready, readyNoLoad } = readinessSnapshot;
-  const hc = state?.healthConnect || {};
-  const sleepHours = readinessSnapshot.signals.sleepHours;
-
   // ---- Prescriptive recommendation (reused coach brain) ------------------
   let rec;
-  try { rec = generateRecommendation(state, days, program, selectedDay); }
+  try { rec = generateRecommendation(state, days, program, selectedDay, { todayISO: today }); }
   catch { rec = { severity: 'neutral', badge: 'Building', headline: '', advice: '', sessionLabel: '', acwr: 0, status: 'Building' }; }
 
   // ---- This-week roll-up --------------------------------------------------
@@ -264,8 +267,8 @@ export function computeDashboardModel(state, days, program, selectedDay, opts = 
   };
 
   const model = {
-    wkNum, maxWeek, hasLoad,
-    load: { atl, ctl, tsb, acwr, status: ts.status, tone: ts.tone, color: TONE_COLOR[ts.tone] || TONE_COLOR.neutral, hasData: hasLoad },
+    wkNum, maxWeek, hasLoad, baseline,
+    load: { atl, ctl, tsb, acwr, status: ts.status, tone: ts.tone, color: TONE_COLOR[ts.tone] || TONE_COLOR.neutral, hasData: hasLoad, rawHasLoad, baseline },
     ready,
     readyNoLoad,
     rec,

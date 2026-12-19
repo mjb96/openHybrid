@@ -78,17 +78,38 @@ async function newPage(state, { width = 390, theme = 'dark', mirror = null, brid
   }, [STORAGE_KEY, JSON.stringify(state)]);
   if (bridges.exportStatus) {
     await context.addInitScript((status) => {
+      const reply = (callbackId, payload) => queueMicrotask(() => {
+        window.__fileExportCB?.[callbackId]?.(JSON.stringify(payload));
+      });
       window.HybridFileExportBridge = {
         saveTextFile(filename, content, mime, callbackId) {
           void content; void mime;
-          queueMicrotask(() => {
-            const payload = status === 'saved'
-              ? { status: 'saved', filename }
-              : status === 'cancelled'
-                ? { status: 'cancelled' }
-                : { status: 'error', message: 'The file could not be written.' };
-            window.__fileExportCB?.[callbackId]?.(JSON.stringify(payload));
-          });
+          const payload = status === 'saved'
+            ? { status: 'saved', filename }
+            : status === 'cancelled'
+              ? { status: 'cancelled' }
+              : { status: 'error', message: 'The file could not be written.' };
+          reply(callbackId, payload);
+        },
+        saveFileChunkedBegin(filename, mime, callbackId) {
+          void mime;
+          if (status === 'cancelled') reply(callbackId, { status: 'cancelled' });
+          else if (status === 'error') reply(callbackId, { status: 'error', message: 'The file could not be written.' });
+          else reply(callbackId, { status: 'ready', transferId: 'export_mock', filename });
+        },
+        writeFileChunk(transferId, base64, callbackId) {
+          void transferId; void base64;
+          if (status === 'saved') reply(callbackId, { status: 'written' });
+          else reply(callbackId, { status: 'error', message: 'The file could not be written.' });
+        },
+        finishFileChunked(transferId, callbackId) {
+          void transferId;
+          const payload = status === 'saved'
+            ? { status: 'saved', filename: 'openhybrid-backup.ohb' }
+            : status === 'cancelled'
+              ? { status: 'cancelled' }
+              : { status: 'error', message: 'The file could not be written.' };
+          reply(callbackId, payload);
         },
       };
     }, bridges.exportStatus);
@@ -146,7 +167,17 @@ async function newPage(state, { width = 390, theme = 'dark', mirror = null, brid
   return { context, page, errors };
 }
 
-const readStored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '{}'), STORAGE_KEY);
+const readStored = (page) => page.evaluate(async (key) => {
+  const raw = localStorage.getItem(key);
+  if (!raw) return {};
+  const parsed = JSON.parse(raw);
+  if (parsed?.storageSplitVersion === 1 && parsed?.storageSliceToken) {
+    const { readSplitSnapshotState } = await import('/js/state/split-storage.js');
+    const loaded = await readSplitSnapshotState(parsed);
+    if (loaded?.ok) return loaded.state;
+  }
+  return parsed;
+}, STORAGE_KEY);
 
 const localPhotoMetadata = () => [
   { id: 'photo:2026-11-10', date: '2026-11-10', note: 'Local chest', width: 400, height: 300, bytes: 40, updatedAt: 111 },
@@ -268,7 +299,7 @@ try {
     ok(/No export recorded yet/.test(text), 'no history is stated honestly');
     ok(/Save method/.test(text) && /Android file picker · confirms the save/.test(text),
       'the save method states what the adapter can confirm');
-    ok(/JSON does not include progress photo images/.test(text), 'the JSON excludes photo images');
+    ok(/Backup archives do not include progress photo images/.test(text), 'backup archives exclude photo images');
     ok(/separate photo ZIP/.test(text), 'the separate photo ZIP is named');
     ok(/App state text/.test(text) && /routes and photos are separate/.test(text),
       'storage copy does not imply a combined size');
@@ -324,7 +355,7 @@ try {
   // ── 0c. Automatic folder status and denied-folder outcome ────────────────
   {
     const { context, page } = await newPage(localState(), { bridges: { autoBackup: { configured: true, lastBackupAt: '2026-11-29T09:00:00Z' } } });
-    await page.waitForFunction(() => /Automatic JSON backup on/i.test(document.getElementById('settingsAutoBackupLabel')?.innerText || ''));
+    await page.waitForFunction(() => /Automatic backup on/i.test(document.getElementById('settingsAutoBackupLabel')?.innerText || ''));
     const status = await page.locator('#settingsAutoBackupStatus').innerText();
     ok(/Test folder · Last saved yesterday/i.test(status), 'folder status shows the last successful write');
     await context.close();

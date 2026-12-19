@@ -121,6 +121,14 @@ function fixture({ state = 'ready', theme = 'dark', hideWeekStrip = false, pastW
     // not through today: a run/strength session today would make the Today card
     // in-progress, and the acceptance case is a READY day with a warning.
     warningWeeks = {
+      // One older loaded day extends the dated baseline beyond 28 observed days
+      // (M1.4): the heavy weekend + moderate month still stacks ACWR spike and
+      // deep fatigue into the high-risk warning this Home layout exercises.
+      'arch:warn:0': {
+        activationId: 'warn', programId: testProgram.id,
+        dates: { mon: dayOffset(-30) },
+        lifts: {}, runSessions: {}, gymRpe: { mon: '5' }, gymStats: { mon: { time: '60' } },
+      },
       'arch:warn:1': {
         activationId: 'warn', programId: testProgram.id,
         dates: { sat: dayOffset(-2), sun: dayOffset(-1) },

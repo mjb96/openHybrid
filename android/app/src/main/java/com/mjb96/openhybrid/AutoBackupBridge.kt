@@ -14,7 +14,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStream
 import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -34,6 +39,16 @@ class AutoBackupBridge(
     private val backupMutex = Mutex()
     private val pendingFolderCallback = AtomicReference<String?>(null)
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val activeTransfers = ConcurrentHashMap<String, ArchiveTransfer>()
+    private val transferLock = Any()
+
+    private data class ArchiveTransfer(
+        val dayKey: String,
+        val weekKey: String,
+        val reason: String,
+        val tempFile: File,
+        val stream: OutputStream,
+    )
 
     @JavascriptInterface
     fun getStatus(callbackId: String) {
@@ -128,6 +143,148 @@ class AutoBackupBridge(
         }
     }
 
+    /**
+     * Chunked streaming automatic backup (OHB archive): JavaScript opens a
+     * bounded temp file transfer once, writes base64 chunks sequentially, then
+     * finishes; only after the complete archive is staged is it copied to the
+     * user-selected SAF folder and the previous generations rotated.
+     */
+    @JavascriptInterface
+    fun beginAutomaticBackup(dayKey: String, weekKey: String, reason: String, callbackId: String) {
+        val callback = BridgeSafe.callbackId(callbackId) ?: return
+        val request = AutoBackupSafe.request("{}", dayKey, weekKey, reason, callback)
+        if (request == null) {
+            resolve(callback, JSONObject().put("status", "error").put("message", "Invalid automatic backup request."))
+            return
+        }
+        scope.launch {
+            backupMutex.withLock {
+                val folder = configuredUri()
+                if (folder == null) {
+                    resolve(callback, JSONObject().put("status", "not-configured").put("configured", false))
+                    return@withLock
+                }
+                if (activeTransfers.isNotEmpty()) {
+                    resolve(callback, JSONObject().put("status", "error").put("message", "Another automatic backup is already open."))
+                    return@withLock
+                }
+                val started = runCatching {
+                    val dir = File(context.cacheDir, "auto-backup-staging").apply { mkdirs() }
+                    val temp = File.createTempFile("openhybrid-auto-", ".ohb.tmp", dir)
+                    val stream = FileOutputStream(temp)
+                    val transferId = "auto_" + UUID.randomUUID().toString().replace("-", "")
+                    activeTransfers[transferId] = ArchiveTransfer(request.dayKey, request.weekKey, request.reason, temp, stream)
+                    transferId
+                }
+                started.onSuccess { transferId ->
+                    resolve(callback, JSONObject().apply {
+                        put("status", "ready")
+                        put("transferId", transferId)
+                    })
+                }.onFailure {
+                    resolve(callback, JSONObject().put("status", "error").put("configured", true)
+                        .put("message", "Could not prepare the automatic backup."))
+                }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun writeAutomaticBackupChunk(transferId: String, base64: String, callbackId: String) {
+        val callback = BridgeSafe.callbackId(callbackId) ?: return
+        if (!ExportSafe.validChunkBase64(base64)) {
+            resolve(callback, JSONObject().put("status", "error").put("message", "Invalid automatic backup chunk."))
+            return
+        }
+        val bytes = runCatching { android.util.Base64.decode(base64, android.util.Base64.DEFAULT) }.getOrNull()
+        if (bytes == null || bytes.isEmpty()) {
+            resolve(callback, JSONObject().put("status", "error").put("message", "Invalid automatic backup chunk."))
+            return
+        }
+        scope.launch {
+            val transfer = activeTransfers[transferId]
+            if (transfer == null) {
+                resolve(callback, JSONObject().put("status", "error").put("message", "Automatic backup is no longer open."))
+                return@launch
+            }
+            val ok = runCatching {
+                synchronized(transferLock) { transfer.stream.write(bytes) }
+            }.isSuccess
+            if (ok) {
+                resolve(callback, JSONObject().put("status", "written"))
+            } else {
+                activeTransfers.remove(transferId)
+                runCatching { transfer.stream.close() }
+                runCatching { transfer.tempFile.delete() }
+                resolve(callback, JSONObject().put("status", "error").put("configured", true)
+                    .put("message", "Could not write the automatic backup."))
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun finishAutomaticBackup(transferId: String, callbackId: String) {
+        val callback = BridgeSafe.callbackId(callbackId) ?: return
+        scope.launch {
+            backupMutex.withLock {
+                val transfer = activeTransfers.remove(transferId)
+                if (transfer == null) {
+                    resolve(callback, JSONObject().put("status", "error").put("configured", true)
+                        .put("message", "Automatic backup is no longer open."))
+                    return@withLock
+                }
+                val closed = runCatching {
+                    synchronized(transferLock) {
+                        transfer.stream.flush()
+                        transfer.stream.close()
+                    }
+                }.isSuccess
+                try {
+                    if (!closed) error("could not close staging file")
+                    if (transfer.tempFile.length() <= 0L) error("empty automatic backup")
+                    val folder = configuredUri() ?: error("folder unavailable")
+                    val details = writeArchiveBackup(folder, transfer, transfer.tempFile)
+                    val now = Instant.now().toString()
+                    prefs.edit()
+                        .putString(KEY_LAST_AT, now)
+                        .putString(KEY_LAST_DAY, transfer.dayKey)
+                        .remove(KEY_LAST_ERROR)
+                        .apply()
+                    resolve(callback, JSONObject().apply {
+                        put("status", "saved")
+                        put("configured", true)
+                        put("filename", AutoBackupSafe.LATEST_ARCHIVE_NAME)
+                        put("lastBackupAt", now)
+                        put("lastBackupDay", transfer.dayKey)
+                        put("dailyCount", details.dailyCount)
+                        put("weeklyCount", details.weeklyCount)
+                        if (details.pruneWarning) put("message", "Backup saved; some older files could not be removed.")
+                    })
+                } catch (_: Exception) {
+                    prefs.edit().putString(KEY_LAST_ERROR, "The last automatic backup could not be written.").apply()
+                    resolve(callback, JSONObject().put("status", "error").put("configured", true)
+                        .put("message", "Could not write the automatic backup."))
+                } finally {
+                    runCatching { transfer.stream.close() }
+                    runCatching { transfer.tempFile.delete() }
+                }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun abortAutomaticBackup(transferId: String, callbackId: String) {
+        val callback = BridgeSafe.callbackId(callbackId) ?: return
+        scope.launch {
+            val transfer = activeTransfers.remove(transferId)
+            if (transfer != null) {
+                runCatching { synchronized(transferLock) { transfer.stream.close() } }
+                runCatching { transfer.tempFile.delete() }
+            }
+            resolve(callback, JSONObject().put("status", "aborted"))
+        }
+    }
+
     @JavascriptInterface
     fun disable(callbackId: String) {
         val callback = BridgeSafe.callbackId(callbackId) ?: return
@@ -165,6 +322,40 @@ class AutoBackupBridge(
         val dailyCount = children.keys.count { Regex("^openhybrid-auto-\\d{4}-\\d{2}-\\d{2}\\.json$").matches(it) }
         val weeklyCount = children.keys.count { Regex("^openhybrid-auto-week-\\d{4}-\\d{2}-\\d{2}\\.json$").matches(it) }
         return WriteDetails(dailyCount, weeklyCount, pruneWarning)
+    }
+
+    private fun writeArchiveBackup(folder: Uri, request: ArchiveTransfer, tempFile: File): WriteDetails {
+        val names = AutoBackupSafe.archiveNames(request.dayKey, request.weekKey)
+        val children = listChildren(folder).associateBy { it.name }.toMutableMap()
+        listOf(names.daily, names.weekly, names.latest).forEach { name ->
+            writeNamedFromFile(folder, children, name, tempFile)
+        }
+        var pruneWarning = false
+        val toDelete = AutoBackupSafe.archiveNamesToDelete(children.keys)
+        toDelete.forEach { name ->
+            val child = children[name] ?: return@forEach
+            val deleted = runCatching { DocumentsContract.deleteDocument(context.contentResolver, child.uri) }
+                .getOrDefault(false)
+            if (deleted) children.remove(name) else pruneWarning = true
+        }
+        val dailyCount = children.keys.count { Regex("^openhybrid-auto-\\d{4}-\\d{2}-\\d{2}\\.ohb$").matches(it) }
+        val weeklyCount = children.keys.count { Regex("^openhybrid-auto-week-\\d{4}-\\d{2}-\\d{2}\\.ohb$").matches(it) }
+        return WriteDetails(dailyCount, weeklyCount, pruneWarning)
+    }
+
+    private fun writeNamedFromFile(folder: Uri, children: MutableMap<String, Child>, name: String, source: File) {
+        val parentId = DocumentsContract.getTreeDocumentId(folder)
+        val parent = DocumentsContract.buildDocumentUriUsingTree(folder, parentId)
+        val uri = children[name]?.uri ?: DocumentsContract.createDocument(
+            context.contentResolver,
+            parent,
+            "application/vnd.openhybrid.backup",
+            name,
+        )?.also { children[name] = Child(it, name) } ?: error("Document could not be created")
+        context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
+            source.inputStream().use { input -> input.copyTo(out) }
+            out.flush()
+        } ?: error("Document output stream unavailable")
     }
 
     private fun writeNamed(folder: Uri, children: MutableMap<String, Child>, name: String, content: ByteArray) {

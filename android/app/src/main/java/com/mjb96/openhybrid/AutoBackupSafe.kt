@@ -6,9 +6,12 @@ import java.time.LocalDate
 object AutoBackupSafe {
     const val MAX_CONTENT_BYTES = 100 * 1024 * 1024
     const val LATEST_NAME = "openhybrid-auto-latest.json"
+    const val LATEST_ARCHIVE_NAME = "openhybrid-auto-latest.ohb"
     private val REASON = Regex("^[a-z][a-z-]{0,31}$")
     private val DAILY = Regex("^openhybrid-auto-(\\d{4}-\\d{2}-\\d{2})\\.json$")
     private val WEEKLY = Regex("^openhybrid-auto-week-(\\d{4}-\\d{2}-\\d{2})\\.json$")
+    private val ARCHIVE_DAILY = Regex("^openhybrid-auto-(\\d{4}-\\d{2}-\\d{2})\\.ohb$")
+    private val ARCHIVE_WEEKLY = Regex("^openhybrid-auto-week-(\\d{4}-\\d{2}-\\d{2})\\.ohb$")
 
     data class Request(
         val content: String,
@@ -41,6 +44,21 @@ object AutoBackupSafe {
         daily = "openhybrid-auto-$dayKey.json",
         weekly = "openhybrid-auto-week-$weekKey.json",
     )
+
+    /** Archive (.ohb) names for the scalable chunked automatic backups. */
+    fun archiveNames(dayKey: String, weekKey: String): Names = Names(
+        latest = LATEST_ARCHIVE_NAME,
+        daily = "openhybrid-auto-$dayKey.ohb",
+        weekly = "openhybrid-auto-week-$weekKey.ohb",
+    )
+
+    fun archiveNamesToDelete(existing: Collection<String>, keepDaily: Int = 7, keepWeekly: Int = 4): Set<String> {
+        fun overflow(regex: Regex, keep: Int) = existing
+            .filter { regex.matches(it) }
+            .sortedDescending()
+            .drop(keep.coerceAtLeast(0))
+        return (overflow(ARCHIVE_DAILY, keepDaily) + overflow(ARCHIVE_WEEKLY, keepWeekly)).toSet()
+    }
 
     /** Oldest dated files beyond the bounded daily/weekly retention windows. */
     fun namesToDelete(existing: Collection<String>, keepDaily: Int = 7, keepWeekly: Int = 4): Set<String> {

@@ -4,7 +4,11 @@ package com.mjb96.openhybrid
 object ExportSafe {
     const val MAX_CONTENT_BYTES = 100 * 1024 * 1024
     private val FILENAME = Regex("^[A-Za-z0-9][A-Za-z0-9._ -]{0,127}$")
-    private val MIME_TYPES = setOf("application/json", "text/csv", "text/plain", "application/zip")
+    private val MIME_TYPES = setOf(
+        "application/json", "text/csv", "text/plain", "application/zip",
+        "application/vnd.openhybrid.backup",
+    )
+    const val MAX_CHUNK_BASE64_CHARS = 2 * 1024 * 1024
 
     const val MAX_PNG_BYTES = 10 * 1024 * 1024
     private val WORKOUT_PNG = Regex("^openhybrid-workout(?:-[1-9][0-9]{0,5})?\\.png$")
@@ -30,6 +34,8 @@ object ExportSafe {
         val callbackId: String?,
         /** Non-null for a binary export (the photo archive); content is then "". */
         val bytes: ByteArray? = null,
+        /** True when this starts a chunked streaming export (OHB archive). */
+        val chunked: Boolean = false,
     )
 
     fun request(filename: String?, content: String?, mime: String?, callbackId: String?): Request? {
@@ -39,6 +45,22 @@ object ExportSafe {
         if (safeContent.toByteArray(Charsets.UTF_8).size > MAX_CONTENT_BYTES) return null
         val safeCallback = callbackId?.let { BridgeSafe.callbackId(it) ?: return null }
         return Request(safeName, safeContent, safeMime, safeCallback)
+    }
+
+    /** Start a chunked streaming export (OHB backup archive). */
+    fun chunkedRequest(filename: String?, mime: String?, callbackId: String?): Request? {
+        val safeName = filename?.trim()?.takeIf { FILENAME.matches(it) } ?: return null
+        val safeMime = mime?.trim()?.takeIf { it in MIME_TYPES && it == "application/vnd.openhybrid.backup" } ?: return null
+        val safeCallback = callbackId?.let { BridgeSafe.callbackId(it) ?: return null }
+        return Request(safeName, "", safeMime, safeCallback, null, chunked = true)
+    }
+
+    /** Strict base64 chunk check before it is decoded on the bridge thread. */
+    fun validChunkBase64(value: String?): Boolean {
+        if (value == null || value.isEmpty() || value.length > MAX_CHUNK_BASE64_CHARS) return false
+        return value.all { ch ->
+            ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch == '+' || ch == '/' || ch == '='
+        }
     }
 
     /**

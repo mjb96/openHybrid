@@ -23,6 +23,12 @@ delivery ledger remains [`docs/IMPROVEMENT_ROADMAP.md`](../../IMPROVEMENT_ROADMA
 
 ## Milestone 1 (immediate) — Data safety, storage headroom and first-week honesty
 
+**Status (19 December 2026):** implemented in draft PR on
+`opencode/m1-data-safety` (`0.22.0`, pending exact-head CI/owner merge) with
+OHB v1 streaming archive, split slice storage, failed-write rollback and the
+first-week baseline gate. Evidence: [M1 ledger](../m1-data-safety/README.md).
+Physical Android and genuine Garmin FIT gates remain **NOT RUN**.
+
 **Goal:** remove the P0/P1 correctness blockers so a long-history user can
 trust backup/restore and a beginner is not wrongly told they are overtraining.
 

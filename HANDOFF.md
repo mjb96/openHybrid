@@ -3,6 +3,65 @@
 *Snapshot: 2026-12-19, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## M1 data safety, storage and first-week baseline — draft PR candidate (`0.22.0`, schema v21, DB v5)
+
+**Status: implemented locally on branch `opencode/m1-data-safety` above merged
+`main` `24b8f8de` (`0.21.0` + readiness review PR #544); draft PR pending
+exact-head CI and owner merge approval. No merge/deploy/tag/release; physical
+Android and genuine Garmin FIT validation remain NOT RUN.** Ledger/acceptance
+matrix: [docs/design/m1-data-safety/README.md](docs/design/m1-data-safety/README.md)
++ [`evidence.json`](docs/design/m1-data-safety/evidence.json).
+
+- **Delivered (bounded M1 scope only):**
+  1. **OHB v1 streaming archive backup/restore** (`js/portability/backup-archive.js`,
+     `legacy-backup-stream.js`, `export-service.js`, `auto-backup.js`,
+     `settings.js`, `db.js` DB v4→v5 `backupStaging`, Android
+     `ExportSafe`/`FileExportBridge`/`AutoBackupSafe`/`AutoBackupBridge`/
+     `FileChooserTypes` + JVM tests). One `.ohb` file with bounded manifest-
+     checksummed state/route/stream sections (gzip/identity), streaming
+     browser/Android sinks, staged restore with preview/cancel/corrupt/rollback/
+     snapshot semantics, legacy v2–v4 JSON streaming for oversized files; Data
+     UI copy reconciled to OHB archive/`OHB or JSON`.
+  2. **Split slice storage** (`js/state/split-storage.js`, `js/state.js`) —
+     archived weeks + `activityRecordings` in separate `HybridStateSlicesDB`
+     token slices, transactional legacy migration/retry/orphan cleanup/old-client
+     merge/dirty saves, full-state Android mirror recovery; measured localStorage
+     10y/500-FIT 4,766,155→42,768 chars, 15y/750 stress 7,155,764→52,021 chars
+     (legacy 15y seed QuotaExceededError).
+  3. **Immediate failed-write rollback** (`js/state.js`, `js/app.js`,
+     `js/toast.js`, workout/History/effort/equipment/FIT mutations) — committed
+     snapshot restore, success-toast suppression, central
+     `app:state-save-failed` DOM/timer/side-effect reconciliation, draft
+     retention/retry across mutation families.
+  4. **First-week load baseline** (`js/metrics/training-load.js` +
+     readiness/risk/dashboard/coach/recovery/progression consumers) — 28
+     observed days / 8 loaded days / 21-day return gap evidence gate, calm
+     `Building your baseline` readiness copy, risk load suppression and ACWR
+     corroboration (spike weight 3; profile C preserved, D/E/G intact). 25
+     inspected captures under `docs/screenshots/m1-data-safety/first-week/`.
+- **Local evidence:** `npm run verify` PASS (static gates, version `0.22.0`,
+  build `b6abbe40df4c2`, precache `openhybrid-v122-h1ce3e6e5a6d3`, **4,057/4,057 Node tests**, smoke); full local `npm run preflight` passed **80/80 required browser checks in 878.5 s** (concurrency 3; no retries);
+  Android local Gradle `testDebugUnitTest lintDebug assembleDebug` BUILD
+  SUCCESSFUL (final 52-task build, assets `0.22.0`/`b6abbe40df4c2`); `scripts/m1-benchmark.mjs` PASS — real UI 10y/500-FIT OHB
+  round-trip export **3.09 MB** (vs pre-M1 119.46 MB) in 1,670 ms, preview
+  1,409 ms, restore 842 ms, reload 477 ms, re-export 1,647 ms; semantic compare
+  of settings/titles/notes/lifts/route/500 streams/180,500 samples/1,500 laps
+  digest; seeded GPS route preserved; 71.52 MB legacy v4 UI restore
+  (320 streams/752,000 samples) in 2,448 ms preview + 829 ms restore. Four new
+  M1 browser checks registered in inventory (**80 total**). The earlier full
+  preflight caught eleven existing checks needing intentional M1.4 baseline
+  fixture updates and two real rollback regressions (in-place cockpit/source
+  reconciliation + rest-source row rebind) — all fixed; the final preflight
+  passed **80/80**. Draft PR number/head and exact-head CI/security/Workers run
+  IDs are recorded on the PR and below once complete.
+- **Next bounded task:** owner reviews/authorises exact PR head merge after CI
+  is green; M2 visual/UX + Share Studio/portability-bounded fixes proceed on
+  separate branch `opencode/m2-ux-fixes`. Remaining v1.0 blockers are unchanged:
+  WLC mandatory scope (deliver or owner waiver), Garmin PR #534 policy/reconcile,
+  physical Android + genuine Garmin FIT device gates, and M2/M3 follow-ups.
+  Share Studio owner decision confirmed shipped defaults Summary + Portrait +
+  All; spec/docs reconciliation only (no runtime/prefs change) is M2.
+
 ## v0.21.0 merged + v1.0 readiness review package (docs-only draft PR) · 19 December 2026
 
 **Status: `0.21.0` merged and production-verified; v1.0 readiness review

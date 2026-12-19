@@ -207,7 +207,10 @@ export function renderReadinessRingLarge(container, score, status, color) {
   if (score === null) {
     container.removeAttribute('role');
     container.removeAttribute('aria-label');
-    container.innerHTML = `<div class="flex-col flex-center p-4"><div class="text-muted text-sm">Log wellness + workouts for readiness score</div></div>`;
+    const message = status === 'Building your baseline'
+      ? 'Building your baseline'
+      : 'Log wellness + workouts for readiness score';
+    container.innerHTML = `<div class="flex-col flex-center p-4"><div class="text-muted text-sm">${message}</div></div>`;
     return;
   }
 

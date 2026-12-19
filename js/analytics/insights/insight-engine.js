@@ -30,6 +30,9 @@ export function generateLoadInsights({ atl, ctl, ratio, loadProgPct, fatigue, lo
   const insights = [];
 
   if (!ctl || ctl === 0) return insights;
+  // M1.4 — while the dated baseline is building, load ratios / fatigue trends
+  // are not interpreted as coaching signals; stay calm and honest instead.
+  if (loadStatus?.status === 'Building your baseline' || loadStatus?.zone === 'unknown') return insights;
 
   if (loadStatus.zone === 'danger')
     insights.push({ text: `Acute load is ${Math.round((ratio - 1) * 100)}% above your recent baseline — a sharp spike. Consider easing volume and prioritising recovery this week.`, priority: 'alert', category: 'load' });

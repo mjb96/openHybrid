@@ -36,12 +36,24 @@ const program = {
     d, { title: d === 'thu' ? 'Run' : 'Strength', lifts: d === 'thu' ? [] : ['Back Squat'], runs: d === 'thu' ? 'Easy 5 km' : 'Rest' },
   ])),
 };
+const baselineWeeks = Object.fromEntries(Array.from({ length: 8 }, (_, index) => {
+  const date = new Date(Date.parse(`${todayISO}T12:00:00Z`) - 28 * 86400000);
+  date.setUTCDate(date.getUTCDate() + Math.round((28 * index) / 7));
+  const iso = date.toISOString().slice(0, 10);
+  return [`arch:baseline:${index}`, {
+    activationId: 'act_modules', programId: program.id,
+    dates: { mon: iso }, lifts: {}, runs: {}, runSessions: {},
+    gymRpe: { mon: '7' }, gymStats: { mon: { time: '45:00' } },
+  }];
+}));
 const state = {
   schemaVersion: 5, currentWeek: '1', activeProgramId: program.id, activeActivationId: 'act_modules', weekStartedAt: todayISO,
   activations: [{ id: 'act_modules', programId: program.id, startWeek: 1, status: 'active', startedAt: todayISO }],
   settings: { sex: 'male', name: 'Browser', theme: 'dark', weightUnit: 'kg', distanceUnit: 'km', weekStartDay: 'mon', onboardingComplete: true, fitnessGoal: 'hybrid', fitnessLevel: 'intermediate', equipmentTier: 'gym' },
   customPrograms: [program],
-  weeks: { '1': {
+  weeks: {
+    ...baselineWeeks,
+    '1': {
     activationId: 'act_modules', programId: program.id,
     dates: { mon: '2026-11-16', tue: '2026-11-17', wed: '2026-11-18', thu: '2026-11-19', fri: '2026-11-20', sat: '2026-11-21', sun: '2026-11-22' },
     lifts: {}, runs: {}, sessionStatus: {}, sessionSummary: {},

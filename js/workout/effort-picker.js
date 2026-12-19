@@ -215,6 +215,29 @@ export function refreshEffortPicker() {
   if (_open) render();
 }
 
+// A failed write rolls the canonical rows back and the central listener
+// re-renders the cockpit with restored row objects. Rebind the open picker to
+// the restored row at the same stable identity so Retry works without closing
+// an explicit draft, while a real row/session change still blocks the rating.
+document.addEventListener('app:state-rolled-back', () => {
+  if (!_open) return;
+  const found = setsFor(_open.liftName);
+  if (!found) return;
+  const row = found.sets?.[_open.setIndex];
+  const sessionKey = workoutSessionKey(found.appState, found.weekKey, found.day) || '';
+  if (row && found.sets.length === _open.setCount && sessionKey === _open.sessionKey) {
+    const errorEl = document.getElementById('effortPickerError');
+    const previousError = errorEl?.textContent || '';
+    const previousHidden = errorEl?.hidden;
+    _open.row = row;
+    render();
+    if (errorEl && previousError) {
+      errorEl.textContent = previousError;
+      errorEl.hidden = previousHidden === true;
+    }
+  }
+});
+
 export function isEffortPickerOpen() {
   return !!_open;
 }

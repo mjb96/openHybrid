@@ -120,9 +120,11 @@ export function buildMorningBriefing(opts = {}) {
     done: rec.badge === 'Session Done',
   };
 
-  const readinessLine = model?.ready?.hasData
-    ? `Readiness ${model.ready.score} — ${model.ready.status} · ${model.ready.confidence} confidence from ${model.ready.inputCount} signal${model.ready.inputCount === 1 ? '' : 's'}`
-    : null;
+  const readinessLine = model?.ready?.baselineBuilding
+    ? `Building your baseline — ${model.ready.recommendation || 'Keep logging your workouts so we can learn your usual training load.'}`
+    : model?.ready?.hasData
+      ? `Readiness ${model.ready.score} — ${model.ready.status} · ${model.ready.confidence} confidence from ${model.ready.inputCount} signal${model.ready.inputCount === 1 ? '' : 's'}`
+      : null;
 
   // V2-3 the morning hook — a forward-looking upside ("train and it rises to X")
   // simulated through the real engine, and a streak-at-stake line (loss aversion)
@@ -187,6 +189,7 @@ export function briefingToText(b) {
   // which made a rest-day push tell the athlete to train.
   const showForward = !!b.forward && !b.session.isRest && !b.session.done;
   parts.push(showForward ? b.forward.line : `${b.scoreLine}.`);
+  if (b.readinessLine && /Building your baseline/i.test(b.readinessLine)) parts.push(`${b.readinessLine}.`);
   if (!b.session.isRest) {
     const today = b.session.title || b.session.label;
     parts.push(b.session.done ? `Today: ${today} — done.` : `Today: ${today}.`);

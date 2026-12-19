@@ -12,9 +12,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.io.File
+import java.io.OutputStream
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -32,6 +36,14 @@ class FileExportBridge(
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val sharePreparing = AtomicBoolean(false)
     private val pending = AtomicReference<ExportSafe.Request?>()
+    private val chunkMutex = Mutex()
+    private val activeChunked = ConcurrentHashMap<String, ChunkedExport>()
+
+    private data class ChunkedExport(
+        val filename: String,
+        val uri: Uri,
+        val stream: OutputStream,
+    )
 
     @JavascriptInterface
     fun saveTextFile(filename: String, content: String, mime: String, callbackId: String) {
@@ -58,6 +70,90 @@ class FileExportBridge(
             return
         }
         enqueue(request)
+    }
+
+    /**
+     * Chunked streaming export for the scalable OHB backup archive. JavaScript
+     * opens the SAF document once, awaits each bounded base64 chunk write, then
+     * closes the stream; no single giant string crosses the bridge.
+     */
+    @JavascriptInterface
+    fun saveFileChunkedBegin(filename: String, mime: String, callbackId: String) {
+        val safeCallback = BridgeSafe.callbackId(callbackId) ?: return
+        val request = ExportSafe.chunkedRequest(filename, mime, safeCallback)
+        if (request == null) {
+            resolve(safeCallback, "error", null, "Invalid backup export request.")
+            return
+        }
+        enqueue(request)
+    }
+
+    @JavascriptInterface
+    fun writeFileChunk(transferId: String, base64: String, callbackId: String) {
+        val safeCallback = BridgeSafe.callbackId(callbackId) ?: return
+        if (!ExportSafe.validChunkBase64(base64)) {
+            resolve(safeCallback, "error", null, "Invalid backup chunk.")
+            return
+        }
+        val bytes = runCatching { android.util.Base64.decode(base64, android.util.Base64.DEFAULT) }.getOrNull()
+        if (bytes == null || bytes.isEmpty()) {
+            resolve(safeCallback, "error", null, "Invalid backup chunk.")
+            return
+        }
+        scope.launch {
+            chunkMutex.withLock {
+                val active = activeChunked[transferId]
+                if (active == null) {
+                    resolve(safeCallback, "error", null, "Backup export is no longer open.")
+                    return@withLock
+                }
+                val ok = runCatching {
+                    active.stream.write(bytes)
+                }.isSuccess
+                if (ok) {
+                    resolvePayload(safeCallback, JSONObject().put("status", "written"))
+                } else {
+                    activeChunked.remove(transferId)
+                    runCatching { active.stream.close() }
+                    resolve(safeCallback, "error", null, "Could not write the backup chunk.")
+                }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun finishFileChunked(transferId: String, callbackId: String) {
+        val safeCallback = BridgeSafe.callbackId(callbackId) ?: return
+        scope.launch {
+            chunkMutex.withLock {
+                val active = activeChunked.remove(transferId)
+                if (active == null) {
+                    resolve(safeCallback, "error", null, "Backup export is no longer open.")
+                    return@withLock
+                }
+                val finished = runCatching {
+                    active.stream.flush()
+                    active.stream.close()
+                }.isSuccess
+                if (finished) resolve(safeCallback, "saved", active.filename, null)
+                else resolve(safeCallback, "error", active.filename, "Could not finish the backup file.")
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun abortFileChunked(transferId: String, callbackId: String) {
+        val safeCallback = BridgeSafe.callbackId(callbackId) ?: return
+        scope.launch {
+            chunkMutex.withLock {
+                val active = activeChunked.remove(transferId)
+                if (active != null) {
+                    runCatching { active.stream.close() }
+                    runCatching { context.contentResolver.delete(active.uri, null, null) }
+                }
+                resolvePayload(safeCallback, JSONObject().put("status", "aborted"))
+            }
+        }
     }
 
     /** Open the system Sharesheet with temporary read access to a workout PNG. */
@@ -136,6 +232,31 @@ class FileExportBridge(
             complete(request, "cancelled", null)
             return
         }
+        if (request.chunked) {
+            scope.launch {
+                chunkMutex.withLock {
+                    val opened = runCatching {
+                        val stream = context.contentResolver.openOutputStream(uri, "wt")
+                            ?: error("Output stream unavailable")
+                        val transferId = "export_" + UUID.randomUUID().toString().replace("-", "")
+                        activeChunked[transferId] = ChunkedExport(request.filename, uri, stream)
+                        transferId
+                    }
+                    opened.onSuccess { transferId ->
+                        if (request.callbackId != null) {
+                            resolvePayload(request.callbackId, JSONObject().apply {
+                                put("status", "ready")
+                                put("transferId", transferId)
+                                put("filename", request.filename)
+                            })
+                        }
+                    }.onFailure {
+                        complete(request, "error", "Could not open the selected file for writing.")
+                    }
+                }
+            }
+            return
+        }
         scope.launch {
             val error = runCatching {
                 val payload = request.bytes ?: request.content.toByteArray(Charsets.UTF_8)
@@ -161,6 +282,11 @@ class FileExportBridge(
             return
         }
         resolve(request.callbackId, status, request.filename, message)
+    }
+
+    private fun resolvePayload(callbackId: String, payload: JSONObject) {
+        val script = ExportSafe.callbackScript(callbackId, payload.toString()) ?: return
+        webView.post { webView.evaluateJavascript(script, null) }
     }
 
     private fun resolve(callbackId: String, status: String, filename: String?, message: String?) {

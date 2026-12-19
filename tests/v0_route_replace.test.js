@@ -10,6 +10,7 @@ import 'fake-indexeddb/auto';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DB_VERSION,
   MIGRATION_META_KEY,
   saveMapToDB,
   getMapFromDB,
@@ -38,7 +39,7 @@ function delDb() {
 
 function rawOpen() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 4);
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });

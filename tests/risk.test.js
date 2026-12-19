@@ -8,6 +8,7 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.
 const model = (over = {}) => ({
   load: { hasData: true, acwr: 0.9, tsb: 0 },
   ready: { hasData: true, score: 70, confidence: 'high' },
+  baseline: { sufficient: true, status: 'established' },
   ...over,
 });
 
@@ -18,12 +19,35 @@ test('calm athlete → no risk', () => {
   assert.equal(riskSignature(a), '');
 });
 
-test('ACWR spike alone → high (injury-risk literature)', () => {
-  const a = assessOvertrainingRisk(model({ load: { hasData: true, acwr: 1.6, tsb: -5 } }), { currentWeek: '2', weeks: {} }, DAYS);
-  assert.equal(a.level, 'high');
-  assert.match(a.headline, /Overtraining risk/);
-  assert.match(a.advice, /deload/i);
-  assert.ok(a.signals.some(s => s.key === 'acwrSpike'));
+test('ACWR spike alone is watch, not a high-fatigue escalation; a corroborating signal escalates high', () => {
+  const alone = assessOvertrainingRisk(model({ load: { hasData: true, acwr: 1.6, tsb: -5 } }), { currentWeek: '2', weeks: {} }, DAYS);
+  assert.equal(alone.level, 'watch');
+  assert.ok(alone.signals.some(s => s.key === 'acwrSpike'));
+  assert.doesNotMatch(alone.headline, /Overtraining risk/);
+
+  const stacked = assessOvertrainingRisk(model({ load: { hasData: true, acwr: 1.6, tsb: -30 } }), { currentWeek: '2', weeks: {} }, DAYS);
+  assert.equal(stacked.level, 'high');
+  assert.match(stacked.headline, /Overtraining risk/);
+  assert.match(stacked.advice, /deload/i);
+  assert.ok(stacked.signals.some(s => s.key === 'acwrSpike'));
+  assert.ok(stacked.signals.some(s => s.key === 'deepFatigue'));
+});
+
+test('an early dated baseline suppresses load signals even when ATL/CTL look extreme', () => {
+  const firstWeek = {
+    currentWeek: '1', weeks: { '1': {
+      dates: { mon: '2026-11-23' }, gymRpe: { mon: '7' }, gymStats: { mon: { time: '38:00' } },
+      lifts: { mon: { Squat: [{ c: true, w: '60', r: '5' }] } }, runs: {},
+    } },
+  };
+  const a = assessOvertrainingRisk({
+    load: { hasData: true, acwr: 2.4, tsb: -40 },
+    ready: { hasData: false, score: null, confidence: 'none' },
+  }, firstWeek, DAYS, { todayISO: '2026-11-25' });
+  assert.equal(a.level, 'none');
+  assert.deepEqual(a.signals, []);
+  assert.equal(a.baseline.status, 'first-session');
+  assert.equal(a.baselineBuilding, true);
 });
 
 test('two moderate signals stack to high; one alone is only watch', () => {
@@ -139,7 +163,7 @@ test('signature is stable + set-based; changes when signals change', () => {
 });
 
 test('deloadPlanned softens the copy', () => {
-  const a = assessOvertrainingRisk(model({ load: { hasData: true, acwr: 1.6 } }), { currentWeek: '4', deloadApplied: '4', weeks: {} }, DAYS);
+  const a = assessOvertrainingRisk(model({ load: { hasData: true, acwr: 1.6, tsb: -30 } }), { currentWeek: '4', deloadApplied: '4', weeks: {} }, DAYS);
   assert.equal(a.level, 'high');
   assert.equal(a.deloadPlanned, true);
   assert.match(a.headline, /stay in recovery/i);

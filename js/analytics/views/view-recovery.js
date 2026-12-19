@@ -67,6 +67,12 @@ function toneClass(tone) {
   return 'neutral';
 }
 
+/** Honest readiness meta line (baseline building is not '0 signals'). */
+function _readinessMeta(readiness) {
+  if (readiness?.baselineBuilding) return 'Baseline evidence · keep logging workouts';
+  return `${readiness?.confidence || 'none'} confidence · ${readiness?.inputCount || 0} signal${readiness?.inputCount === 1 ? '' : 's'} · ${readiness?.scope || 'no current inputs'}`;
+}
+
 /**
  * One stat card. `tone` is a status word, never a colour; the CSS class carries
  * both the ink and the top border.
@@ -134,18 +140,22 @@ function _renderRecoveryOverview(body, data, getState, getDays) {
   // selected day passed here doesn't affect it.
   const model = computeDashboardModel(appState, days, getProgramById(appState.activeProgramId), days[0] || 'mon');
   const readiness = model.ready;
+  const baselineOk = readiness.baseline?.sufficient === true;
   const color = readiness.color || readinessColor(readiness.score);
   const status = readiness.status || readinessStatus(readiness.score);
 
-  // Form/TSB is only meaningful once there's real training-load history (see
-  // formatFormTSB) — with no data it must not read a confident recovery verdict.
-  const form = formatFormTSB(la.currentCTL, la.currentATL);
-  const ratio = la.currentRatio > 0 ? la.currentRatio.toFixed(2) : '—';
-  const ratioStatus = la.currentRatio === 0 ? 'No load baseline yet' : la.loadStatus.status;
+  // Form/TSB and ACWR are only interpreted after the dated baseline gate.
+  const form = baselineOk
+    ? formatFormTSB(la.currentCTL, la.currentATL)
+    : { value: '—', sub: 'Building your baseline' };
+  const ratio = baselineOk && la.currentRatio > 0 ? la.currentRatio.toFixed(2) : '—';
+  const ratioStatus = !baselineOk ? 'Building your baseline'
+    : la.currentRatio === 0 ? 'No load baseline yet' : la.loadStatus.status;
+  const loadStatus = baselineOk ? la.loadStatus : { status: 'Building your baseline', tone: 'neutral', zone: 'unknown' };
 
   const insights = rankInsights([
-    ...generateRecoveryInsights({ recovDecline: recov.recovDecline, sleep7d: recov.sleep7d, hrvStat: recov.hrvStat, loadStatus: la.loadStatus, todayWellness: recov.todayWellness }),
-    ...generateLoadInsights({ atl: la.currentATL, ctl: la.currentCTL, ratio: la.currentRatio, loadProgPct: la.loadProgPct, fatigue: la.fatigue, loadStatus: la.loadStatus }),
+    ...generateRecoveryInsights({ recovDecline: recov.recovDecline, sleep7d: recov.sleep7d, hrvStat: recov.hrvStat, loadStatus, todayWellness: recov.todayWellness }),
+    ...generateLoadInsights({ atl: la.currentATL, ctl: la.currentCTL, ratio: la.currentRatio, loadProgPct: la.loadProgPct, fatigue: la.fatigue, loadStatus }),
   ]);
   const shown = isProgramDeloadWeek(appState, getProgramById(appState.activeProgramId)) ? [deloadInsight()] : insights.slice(0, 1);
 
@@ -153,14 +163,14 @@ function _renderRecoveryOverview(body, data, getState, getDays) {
     <article class="rec-card rec-hero">
       <span class="rec-hero__eyebrow">Readiness</span>
       <div id="recoveryReadinessRing" class="rec-hero__ring"></div>
-      <p class="rec-hero__meta">${esc(readiness.confidence)} confidence · ${esc(String(readiness.inputCount))} signal${readiness.inputCount === 1 ? '' : 's'} · ${esc(readiness.scope)}</p>
+      <p class="rec-hero__meta">${esc(_readinessMeta(readiness))}</p>
       <p class="rec-hero__advice">${esc(readiness.recommendation || 'Log a wellness check-in and a session to generate a read.')}</p>
       ${_readinessComponentsHTML(readiness.components)}
     </article>
 
     <div class="rec-grid">
-      ${recStat({ label: 'Training stress balance', value: form.value, sub: `TSB · ${form.sub}`, tone: la.currentTSB >= 0 ? 'good' : 'warn' })}
-      ${recStat({ label: 'Recent load ratio', value: ratio, sub: `ACWR · ${ratioStatus}`, tone: la.currentRatio > 1.3 ? 'bad' : 'warn' })}
+      ${recStat({ label: 'Training stress balance', value: form.value, sub: baselineOk ? `TSB · ${form.sub}` : form.sub, tone: !baselineOk ? 'neutral' : la.currentTSB >= 0 ? 'good' : 'warn' })}
+      ${recStat({ label: 'Recent load ratio', value: ratio, sub: baselineOk ? `ACWR · ${ratioStatus}` : ratioStatus, tone: !baselineOk ? 'neutral' : la.currentRatio > 1.3 ? 'bad' : 'warn' })}
     </div>
 
     <button type="button" class="rec-link" data-action="open-analytics" data-context="recovery-performance" data-parent-context="recovery" aria-label="Open Recovery Trends">
@@ -191,20 +201,25 @@ export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = '
   // Readiness comes from the ONE shared snapshot (fresh sleep/HRV only, the same
   // stored load Home reads), so Overview and Stats can never disagree.
   const readiness = buildReadinessSnapshot(appState, { todayISO: todayKey() }).ready;
+  const baselineOk = readiness.baseline?.sufficient === true;
   const readColor = readinessColor(readiness.score);
 
-  // With zero signals, readiness is "no data", NOT low recovery: a brand-new
-  // user must not be told their recovery is Suppressed before logging anything.
+  // With zero signals, readiness is "no data" (or "Building your baseline" in
+  // the early weeks), NOT low recovery: a brand-new user must not be told
+  // their recovery is Suppressed before logging anything.
   const noSignal = readiness.score === null;
+  const baselineBuilding = readiness.baselineBuilding === true;
   // W2a: the hero must use the SAME confidence-aware status the ring, Home and
   // Progress band read. A single elevated HRV reading used to paint this hero
   // "Primed" while the ring said "Limited signal".
-  const primaryStatus = noSignal
-    ? 'No signal yet'
-    : (readiness.status || readinessStatus(readiness.score));
+  const primaryStatus = baselineBuilding
+    ? (readiness.status || 'Building your baseline')
+    : noSignal
+      ? 'No signal yet'
+      : (readiness.status || readinessStatus(readiness.score));
   // Low/moderate confidence is an early read, not a verdict: keep its tone
   // neutral even when the provisional score happens to be high.
-  const primaryTone = noSignal || readiness.confidence === 'low' || readiness.confidence === 'moderate'
+  const primaryTone = noSignal || baselineBuilding || readiness.confidence === 'low' || readiness.confidence === 'moderate'
     ? 'neutral'
     : readiness.tone === 'good' ? 'progress' : readiness.tone === 'rest' ? 'caution' : 'neutral';
 
@@ -234,22 +249,30 @@ export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = '
   }
   insightsEl.innerHTML = renderInsightsHTML(allInsights, 4);
 
-  // Hero status + readiness ring
+  // Hero status + readiness ring. Building-baseline keeps one calm message
+  // instead of repeating a score placeholder and the same advice three times.
   _ensureDiv(section, 'readinessDashboard');
   qs('readinessDashboard').innerHTML = `
     <h2 class="section-header">Recovery status</h2>
+    ${baselineBuilding ? `
+    <article class="rec-card rec-hero">
+      <span class="rec-hero__eyebrow">Today's status</span>
+      <div class="rec-hero__status rec-tone--neutral">${esc(primaryStatus)}</div>
+      <p class="rec-hero__advice">${esc(readiness.recommendation || 'Keep logging your workouts so we can learn your usual training load.')}</p>
+      <div id="readinessRingContainer" class="rec-hero__ring" hidden></div>
+    </article>` : `
     <article class="rec-card rec-hero">
       <span class="rec-hero__eyebrow">Today's status</span>
       <div class="rec-hero__status rec-tone--${toneClass(primaryTone)}">${esc(primaryStatus)}</div>
       <p class="rec-hero__meta">${esc(_recoveryStatusWhy(primaryStatus, readiness, recov, la))}</p>
       <div id="readinessRingContainer" class="rec-hero__ring"></div>
-      <p class="rec-hero__meta">${esc(readiness.confidence)} confidence · ${esc(String(readiness.inputCount))} signal${readiness.inputCount === 1 ? '' : 's'} · ${esc(readiness.scope)}</p>
+      <p class="rec-hero__meta">${esc(_readinessMeta(readiness))}</p>
       <p class="rec-hero__advice">${esc(readiness.recommendation)}</p>
       ${_readinessComponentsHTML(readiness.components)}
-    </article>`;
+    </article>`}`;
 
   const ringEl = qs('readinessRingContainer');
-  if (ringEl) renderReadinessRingLarge(ringEl, readiness.score, readiness.status, readColor);
+  if (ringEl && !baselineBuilding) renderReadinessRingLarge(ringEl, readiness.score, readiness.status, readColor);
 
   // Recovery signal cards
   _ensureDiv(section, 'recoveryBaselineCards');
@@ -320,14 +343,18 @@ export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = '
   _ensureDiv(section, 'recoverySummaryCards');
   const avgRpe = rpeCount > 0 ? totalRpe / rpeCount : 0;
   const rpeFactor = rpeCount > 0 ? Math.round(Math.max(0, Math.min(100, ((10 - avgRpe) / 9) * 100))) : null;
-  const form = formatFormTSB(la.currentCTL, la.currentATL);
+  const form = baselineOk
+    ? formatFormTSB(la.currentCTL, la.currentATL)
+    : { value: '—', sub: 'Building your baseline' };
+  const statsRatio = baselineOk && la.currentCTL > 0 ? la.currentRatio.toFixed(2) : '—';
+  const statsRatioStatus = baselineOk ? la.loadStatus.status : 'Building your baseline';
   qs('recoverySummaryCards').innerHTML = `
     <h2 class="section-header">Session load</h2>
     <div class="rec-grid">
       ${recStat({ label: 'Avg RPE', value: rpeCount > 0 ? avgRpe.toFixed(1) : '—', sub: 'This calendar week', tone: rpeFactor > 70 ? 'good' : rpeFactor > 40 ? 'warn' : 'bad' })}
       ${recStat({ label: 'Recovery capacity', value: rpeFactor !== null ? `${rpeFactor}%` : '—', sub: 'From session RPE', tone: 'neutral' })}
-      ${recStat({ label: 'Training stress balance', value: form.value, sub: `TSB · ${form.sub}`, tone: la.currentTSB >= 0 ? 'good' : 'warn' })}
-      ${recStat({ label: 'Recent load ratio', value: la.currentCTL > 0 ? la.currentRatio.toFixed(2) : '—', sub: `ACWR · ${la.loadStatus.status}`, tone: la.currentRatio < 1.3 ? 'warn' : 'bad' })}
+      ${recStat({ label: 'Training stress balance', value: form.value, sub: baselineOk ? `TSB · ${form.sub}` : form.sub, tone: !baselineOk ? 'neutral' : la.currentTSB >= 0 ? 'good' : 'warn' })}
+      ${recStat({ label: 'Recent load ratio', value: statsRatio, sub: baselineOk ? `ACWR · ${statsRatioStatus}` : statsRatioStatus, tone: !baselineOk ? 'neutral' : la.currentRatio < 1.3 ? 'warn' : 'bad' })}
     </div>`;
 
   // Sleep trend. This chart is self-reported check-in sleep only; device sleep
@@ -403,6 +430,7 @@ export function renderRecoveryScoreDetail(data, getState, getDays, sectionId = '
 }
 
 function _recoveryStatusWhy(status, readiness, recov, la) {
+  if (status === 'Building your baseline') return 'Keep logging your workouts so we can learn your usual training load';
   if (status === 'No signal yet') return 'Log a wellness check-in or a session to generate readiness';
   const labels = (readiness.evidence || []).map((item) => item.label).filter(Boolean);
   const evidence = labels.length > 0 ? labels.join(' + ') : 'one available signal';
@@ -521,8 +549,10 @@ function _readinessComponentsHTML(components) {
 function _renderLoadBalanceCard(el, la) {
   if (!el) return;
   const { currentATL: atl, currentCTL: ctl, currentTSB: tsb, currentRatio: acwr, loadStatus } = la;
-  const hasLoad = ctl > 0;
+  const trusted = la.baseline?.sufficient === true;
+  const hasLoad = ctl > 0 && trusted;
   const loadTone = loadStatus.tone === 'warning' ? 'bad' : loadStatus.tone === 'caution' ? 'warn' : loadStatus.tone === 'progress' ? 'good' : 'neutral';
+  const statusText = hasLoad ? loadStatus.status : (ctl > 0 ? 'Building your baseline' : 'No load baseline yet');
 
   el.innerHTML = `
     <h2 class="section-header">Load balance</h2>
@@ -531,7 +561,7 @@ function _renderLoadBalanceCard(el, la) {
       ${recRow('28-day baseline', hasLoad ? String(Math.round(ctl)) : '—')}
       ${recRow('Training stress balance', hasLoad ? `${tsb >= 0 ? '+' : ''}${Math.round(tsb)}` : '—', hasLoad ? (tsb >= 0 ? 'good' : 'bad') : '')}
       ${recRow('Recent load ratio', hasLoad ? acwr.toFixed(2) : '—', hasLoad ? loadTone : '')}
-      ${recRow('Status', hasLoad ? loadStatus.status : 'No load baseline yet', hasLoad ? loadTone : '')}
+      ${recRow('Status', statusText, hasLoad ? loadTone : '')}
     </article>`;
 }
 
@@ -544,9 +574,9 @@ function _syncLegacyIds(readiness, rpeFactor, avgRpe, la) {
 
   const sleepEl = qs('recoverySleepContrib');
   if (sleepEl) {
-    sleepEl.textContent = la.currentCTL > 0
+    sleepEl.textContent = la.currentCTL > 0 && la.baseline?.sufficient === true
       ? `${Math.round((la.currentRatio - 1) * 100) >= 0 ? '+' : ''}${Math.round((la.currentRatio - 1) * 100)}% load factor`
-      : 'Log session duration';
+      : (la.currentCTL > 0 ? 'Building your baseline' : 'Log session duration');
   }
 }
 

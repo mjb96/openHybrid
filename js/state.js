@@ -9,7 +9,7 @@ import { getWeekModifier } from './schema.js';
 import { DEFAULT_REST_TIERS } from './workout/rest-duration.js';
 import { isUsableProgram, resolveProgramForState } from './programs/resolve.js';
 export { showToast } from './toast.js';
-import { showToast } from './toast.js';
+import { showToast, suppressSuccessToastsUntilNextTurn } from './toast.js';
 import { secureRandomSuffix } from './util/secure-id.js';
 import { recomputeLoadMetrics } from './brain/load_models.js';
 import { initImportExport, triggerCSVExport, triggerBodyweightCSVExport, triggerMeasurementsCSVExport } from './state/import-export.js';
@@ -30,6 +30,15 @@ import { ensureEquipmentProfiles, projectActiveEquipmentProfile } from './equipm
 import { ensureRoutines } from './routines/store.js';
 import { defaultShareStudioPrefs, normalizeShareStudioPrefs } from './share/studio-prefs.js';
 import { planCustomExercise } from './exercises/custom.js';
+import { rebindRestSourceRow } from './timers.js';
+import {
+  isSplitSnapshot, splitSnapshotToken, stripStorageMarkers, buildCompactSnapshot,
+  splitStateSlices, materializeStateFromSlices, sliceCountsMatchMarker,
+  readTokenSlices, writeTokenSlices, updateTokenSlices, cleanupTokensExcept,
+  clearAllSliceData, mintSliceToken, isArchivedWeekKey, peekSliceDirty, clearSliceDirty, clearSliceDirtyIfGeneration,
+  readSliceRows, markStateSlicesDirty, splitRootExtras,
+} from './state/split-storage.js';
+export { markStateSlicesDirty };
 import {
   beginRecoveryGate,
   reconcileRecoveryGate,
@@ -113,6 +122,135 @@ export function commitImportedState(nextState, options = {}) {
     storage.setItem(SAVED_AT_KEY, (options.now || new Date()).toISOString());
   } catch { /* tie-breaker only; the state write already succeeded */ }
   return json;
+}
+
+/**
+ * Split-storage-safe import commit used by Settings restore/merge/replace.
+ * Writes a complete new slice token first, then the compact localStorage
+ * snapshot pointing at it. If the compact write fails, the old generation stays
+ * untouched (the new token is an unreferenced orphan cleaned on next boot).
+ * Returns the full-state JSON string for the Android private mirror.
+ *
+ * @param {any} nextState
+ * @param {{ storage?: Storage, adopt?: (state:any)=>void, now?: Date, useSlices?: boolean }} [options]
+ * @returns {Promise<string>}
+ */
+export async function commitImportedStateSafe(nextState, options = {}) {
+  const storage = options.storage || _defaultStorage();
+  if (!storage) throw new Error('Import needs device storage to save the backup.');
+  const now = options.now || new Date();
+  const useSplit = !options.storage
+    && options.useSlices !== false
+    && typeof indexedDB !== 'undefined'
+    && !_sliceFallback;
+  const fullJson = JSON.stringify(stripStorageMarkers(nextState));
+  if (useSplit) {
+    const token = mintSliceToken();
+    const slices = splitStateSlices(nextState);
+    const written = await writeTokenSlices(token, slices);
+    if (!written.ok) throw new Error('Device storage could not save the imported history.');
+    const compact = buildCompactSnapshot(nextState, { token });
+    const compactJson = JSON.stringify(compact);
+    storage.setItem(STORAGE_KEY, compactJson); // may throw quota; old local/token intact
+    try { storage.setItem(SAVED_AT_KEY, now.toISOString()); } catch { /* tie-breaker */ }
+    (options.adopt || setAppState)(nextState);
+    _sliceToken = token;
+    _sliceReady = true;
+    _sliceFallback = false;
+    _lastCommittedCompactJson = JSON.stringify(buildCompactSnapshot(nextState, { token: null }));
+    _lastCommittedWasSplit = true;
+    clearSliceDirty();
+    _syncPersistedSliceRefs();
+    const keeps = [token];
+    const backupToken = _backupSnapshotToken(storage);
+    if (backupToken) keeps.push(backupToken);
+    void cleanupTokensExcept(keeps);
+    return fullJson;
+  }
+  // Non-IndexedDB/unit-storage fallback keeps the legacy full-state envelope.
+  storage.setItem(STORAGE_KEY, fullJson);
+  (options.adopt || setAppState)(nextState);
+  try { storage.setItem(SAVED_AT_KEY, now.toISOString()); } catch { /* tie-breaker */ }
+  if (!options.storage) {
+    _lastCommittedCompactJson = fullJson;
+    _lastCommittedWasSplit = false;
+  }
+  return fullJson;
+}
+
+/**
+ * Materialize a stored restore snapshot (legacy full state OR split compact
+ * snapshot with its slice token) into a complete state object for settings
+ * recovery/download flows.
+ * @param {string} raw
+ * @param {{ storage?: Storage }} [options]
+ * @returns {Promise<any>}
+ */
+export async function materializeStoredStateRaw(raw, options = {}) {
+  const parsed = JSON.parse(String(raw));
+  if (!isSplitSnapshot(parsed)) return stripStorageMarkers(parsed);
+  const token = splitSnapshotToken(parsed);
+  const slices = await readTokenSlices(token);
+  if (!slices.ok) throw new Error('The previous split backup slices could not be read.');
+  const counts = sliceCountsMatchMarker(parsed, slices);
+  if (!counts.ok) throw new Error('The previous split backup slices are incomplete.');
+  return materializeStateFromSlices(parsed, slices);
+}
+
+/** Capture the exact compact local snapshot before a committed import/replace. */
+export function captureStorageCommittedSnapshot(storage = _defaultStorage()) {
+  if (!storage) return { raw: null, token: null };
+  const raw = storage.getItem(STORAGE_KEY);
+  let token = null;
+  try { token = raw ? splitSnapshotToken(JSON.parse(raw)) : null; } catch { /* ignore */ }
+  return { raw, token };
+}
+
+/**
+ * Roll the committed storage + module pointers back to a previously captured
+ * compact snapshot after a post-state-write restore failure (routes/streams).
+ */
+export async function rollbackCommittedStorage(snapshot, previousState, options = {}) {
+  const storage = options.storage || _defaultStorage();
+  if (!storage || !snapshot || typeof snapshot.raw !== 'string') return false;
+  try {
+    storage.setItem(STORAGE_KEY, snapshot.raw);
+    try { storage.setItem(SAVED_AT_KEY, (options.now || new Date()).toISOString()); } catch { /* tie-breaker */ }
+  } catch { return false; }
+  const token = snapshot.token || null;
+  _sliceToken = token;
+  _sliceReady = !!token && typeof indexedDB !== 'undefined';
+  _sliceFallback = false;
+  _lastCommittedCompactJson = JSON.stringify(buildCompactSnapshot(previousState, { token: null }));
+  _lastCommittedWasSplit = _sliceReady;
+  clearSliceDirty();
+  setAppState(previousState);
+  _syncPersistedSliceRefs();
+  if (token) {
+    const keeps = [token];
+    const backupToken = _backupSnapshotToken(storage);
+    if (backupToken) keeps.push(backupToken);
+    void cleanupTokensExcept(keeps);
+  }
+  return true;
+}
+
+/** True when split storage currently owns archived weeks/recordings. */
+export function splitStorageActive() {
+  return _sliceReady && !_sliceFallback && !!_sliceToken;
+}
+
+/**
+ * Clear split-storage tokens on full data reset. */
+export async function clearSplitStorageForReset() {
+  _sliceReady = false;
+  _sliceFallback = false;
+  _sliceToken = null;
+  _persistedArchivedRefs = new Map();
+  _persistedRecordingRefs = new Map();
+  _lastCommittedCompactJson = null;
+  clearSliceDirty();
+  try { await clearAllSliceData(); } catch { /* best-effort */ }
 }
 
 export function emitStorageLoadedEvent() {
@@ -757,21 +895,235 @@ let _persistDebug = false;
 try { _persistDebug = typeof localStorage !== 'undefined' && localStorage.getItem('openhybridPersistDebug') === '1'; } catch { /* ignore */ }
 const PERSIST_WARN_MS = 16; // one frame budget
 
+// ---- Split-storage runtime state (archived weeks + activity recordings) ----
+let _sliceReady = false;
+let _sliceFallback = false;
+let _sliceToken = null;
+let _persistedArchivedRefs = new Map();
+let _persistedRecordingRefs = new Map();
+let _lastCommittedCompactJson = null;
+let _lastCommittedWasSplit = false;
+let _sliceFlushPromise = null;
+let _rollbackEventScheduled = false;
+
 function _now() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
 
 // One honest warning per failure streak: a full localStorage must never look
-// like a successful save. The mirror may still have the change; say which.
+// like a successful save.
 let _storageFailureNotified = false;
-function _notifyStorageFailure(mirrored) {
+function _notifyStorageFailure(mirrored = false) {
   if (_storageFailureNotified) return;
   _storageFailureNotified = true;
+  suppressSuccessToastsUntilNextTurn();
   if (typeof document === 'undefined') return;
   showToast(
     mirrored
       ? 'Device storage is full — this change was saved in the app’s private mirror.'
-      : 'Device storage is full — this change was not saved. Export a backup now.',
+      : 'Device storage is full — this change was not saved. Export a backup now or free some space.',
     true,
   );
+}
+
+function _backupSnapshotToken(storage = _defaultStorage()) {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(STORAGE_KEY + '_backup');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return splitSnapshotToken(parsed);
+  } catch { return null; }
+}
+
+function _syncPersistedSliceRefs() {
+  _persistedArchivedRefs = new Map();
+  const weeks = appState?.weeks && typeof appState.weeks === 'object' ? appState.weeks : {};
+  for (const [key, value] of Object.entries(weeks)) {
+    if (isArchivedWeekKey(key)) _persistedArchivedRefs.set(key, value);
+  }
+  _persistedRecordingRefs = new Map();
+  const recordings = appState?.activityRecordings && typeof appState.activityRecordings === 'object'
+    ? appState.activityRecordings : {};
+  for (const [id, value] of Object.entries(recordings)) {
+    if (value && typeof value === 'object' && typeof value.id === 'string') _persistedRecordingRefs.set(id, value);
+  }
+}
+
+function _collectSliceChanges() {
+  const currentArchived = new Map();
+  const weeks = appState?.weeks && typeof appState.weeks === 'object' ? appState.weeks : {};
+  for (const [key, value] of Object.entries(weeks)) {
+    if (isArchivedWeekKey(key)) currentArchived.set(key, value);
+  }
+  const currentRecordings = new Map();
+  const recordings = appState?.activityRecordings && typeof appState.activityRecordings === 'object'
+    ? appState.activityRecordings : {};
+  for (const [id, value] of Object.entries(recordings)) {
+    if (value && typeof value === 'object' && typeof value.id === 'string') currentRecordings.set(id, value);
+  }
+  const dirty = peekSliceDirty();
+  const archiveUpserts = {};
+  const archiveDeletes = [];
+  const archiveKeys = new Set([
+    ..._persistedArchivedRefs.keys(), ...currentArchived.keys(),
+    ...(dirty.archivesAll ? currentArchived.keys() : []),
+    ...(dirty.archiveKeys || []),
+  ]);
+  for (const key of archiveKeys) {
+    const had = _persistedArchivedRefs.has(key);
+    const has = currentArchived.has(key);
+    const changed = had !== has || (had && _persistedArchivedRefs.get(key) !== currentArchived.get(key));
+    if (!changed && !dirty.archivesAll && !(dirty.archiveKeys || []).includes(key)) continue;
+    if (has) archiveUpserts[key] = currentArchived.get(key);
+    else if (had) archiveDeletes.push(key);
+  }
+  const recordingUpserts = {};
+  const recordingDeletes = [];
+  const recordingIds = new Set([
+    ..._persistedRecordingRefs.keys(), ...currentRecordings.keys(),
+    ...(dirty.recordings ? currentRecordings.keys() : []),
+  ]);
+  for (const id of recordingIds) {
+    const had = _persistedRecordingRefs.has(id);
+    const has = currentRecordings.has(id);
+    const changed = had !== has || (had && _persistedRecordingRefs.get(id) !== currentRecordings.get(id));
+    if (!changed && !dirty.recordings) continue;
+    if (has) recordingUpserts[id] = currentRecordings.get(id);
+    else if (had) recordingDeletes.push(id);
+  }
+  return { archiveUpserts, archiveDeletes, recordingUpserts, recordingDeletes };
+}
+
+function _hasSliceChanges(changes) {
+  return !!changes && (
+    Object.keys(changes.archiveUpserts).length > 0
+    || changes.archiveDeletes.length > 0
+    || Object.keys(changes.recordingUpserts).length > 0
+    || changes.recordingDeletes.length > 0
+  );
+}
+
+function _restoreCommittedLiveState({ keepSlices = true } = {}) {
+  if (!_lastCommittedCompactJson) return false;
+  let snapshot;
+  try { snapshot = JSON.parse(_lastCommittedCompactJson); }
+  catch { return false; }
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return false;
+  if (!_lastCommittedWasSplit) {
+    // Legacy fallback snapshot contains the whole state document.
+    for (const key of Object.keys(appState)) { try { delete appState[key]; } catch { /* ignore */ } }
+    Object.assign(appState, snapshot);
+    return true;
+  }
+  const archived = {};
+  if (keepSlices) {
+    const weeks = appState?.weeks && typeof appState.weeks === 'object' ? appState.weeks : {};
+    for (const [key, value] of Object.entries(weeks)) {
+      if (isArchivedWeekKey(key)) archived[key] = value;
+    }
+  }
+  const recordings = keepSlices && appState?.activityRecordings && typeof appState.activityRecordings === 'object'
+    ? appState.activityRecordings : {};
+  for (const key of Object.keys(appState)) { try { delete appState[key]; } catch { /* ignore */ } }
+  Object.assign(appState, snapshot);
+  appState.weeks = { ...(snapshot.weeks && typeof snapshot.weeks === 'object' ? snapshot.weeks : {}), ...archived };
+  appState.activityRecordings = recordings;
+  // Rest rating holds the exact committed row object; the snapshot rebuild
+  // replaces row identities, so rebind by stable identity/signature before any
+  // renderer can mistake a rollback for a deleted source.
+  try { rebindRestSourceRow(appState); } catch { /* timer module unavailable */ }
+  return true;
+}
+
+function _emitRollbackReconcile(reason) {
+  if (typeof document === 'undefined') return;
+  if (_rollbackEventScheduled) return;
+  _rollbackEventScheduled = true;
+  setTimeout(() => {
+    _rollbackEventScheduled = false;
+    try {
+      document.dispatchEvent(new CustomEvent('app:state-save-failed', { detail: { reason } }));
+    } catch { /* ignore */ }
+  }, 0);
+}
+
+async function _reloadSlicesIntoStateFromToken() {
+  if (!_sliceToken) return false;
+  const slices = await readTokenSlices(_sliceToken);
+  if (!slices.ok) return false;
+  const weeks = appState?.weeks && typeof appState.weeks === 'object' ? { ...appState.weeks } : {};
+  for (const key of Object.keys(weeks)) if (isArchivedWeekKey(key)) delete weeks[key];
+  for (const [key, value] of Object.entries(slices.archivedWeeks)) weeks[key] = value;
+  appState.weeks = weeks;
+  appState.activityRecordings = { ...slices.recordings };
+  _syncPersistedSliceRefs();
+  return true;
+}
+
+async function _rollbackCommittedSliceChanges(flushResult) {
+  if (!flushResult || !flushResult.token || !flushResult.previous || !flushResult.changes) return;
+  const { token, previous, changes } = flushResult;
+  const reverse = {
+    archiveUpserts: previous.archivedWeeks,
+    archiveDeletes: Object.keys(changes.archiveUpserts).filter((key) => !(key in previous.archivedWeeks)),
+    recordingUpserts: previous.recordings,
+    recordingDeletes: Object.keys(changes.recordingUpserts).filter((id) => !(id in previous.recordings)),
+  };
+  await updateTokenSlices(token, reverse);
+  _restoreCommittedLiveState({ keepSlices: false });
+  await _reloadSlicesIntoStateFromToken();
+  clearSliceDirty();
+}
+
+async function _flushSliceChanges(changes) {
+  if (!_sliceReady || _sliceFallback || !_sliceToken || !_hasSliceChanges(changes)) {
+    clearSliceDirty();
+    return { ok: true, noop: true };
+  }
+  const token = _sliceToken;
+  const dirtyGeneration = peekSliceDirty().generation;
+  const previous = await readSliceRows(token, {
+    archiveKeys: [...Object.keys(changes.archiveUpserts), ...changes.archiveDeletes],
+    recordingIds: [...Object.keys(changes.recordingUpserts), ...changes.recordingDeletes],
+  });
+  if (!previous.ok) return { ok: false, reason: 'slice-previous-read' };
+  const result = await updateTokenSlices(token, changes);
+  if (!result.ok) return { ok: false, reason: 'slice-write' };
+  // Advance persisted refs only to what THIS transaction wrote. A rapid next
+  // mutation may have landed during the await; it must stay distinguishable as
+  // an unpersisted change for the queued save.
+  for (const key of changes.archiveDeletes) _persistedArchivedRefs.delete(key);
+  for (const [key, value] of Object.entries(changes.archiveUpserts)) _persistedArchivedRefs.set(key, value);
+  for (const id of changes.recordingDeletes) _persistedRecordingRefs.delete(id);
+  for (const [id, value] of Object.entries(changes.recordingUpserts)) _persistedRecordingRefs.set(id, value);
+  clearSliceDirtyIfGeneration(dirtyGeneration);
+  return { ok: true, previous, changes, token };
+}
+
+async function _handleFailedSlicePersist(reason = 'slice-write') {
+  // Read the committed token first, then restore the committed live document
+  // and reattach those committed slices. (Restoring after reloading used to
+  // wipe the archived weeks/recordings with the live-only baseline snapshot.)
+  const committed = _sliceToken ? await readTokenSlices(_sliceToken) : { ok: false };
+  const fallbackArchived = {};
+  const weeksNow = appState?.weeks && typeof appState.weeks === 'object' ? appState.weeks : {};
+  for (const [key, value] of Object.entries(weeksNow)) {
+    if (isArchivedWeekKey(key)) fallbackArchived[key] = value;
+  }
+  const fallbackRecordings = appState?.activityRecordings && typeof appState.activityRecordings === 'object'
+    ? { ...appState.activityRecordings } : {};
+  _restoreCommittedLiveState({ keepSlices: false });
+  const archivedSource = committed?.ok ? committed.archivedWeeks : fallbackArchived;
+  const recordingsSource = committed?.ok ? committed.recordings : fallbackRecordings;
+  const weeks = appState?.weeks && typeof appState.weeks === 'object' ? { ...appState.weeks } : {};
+  for (const [key, value] of Object.entries(archivedSource || {})) {
+    if (isArchivedWeekKey(key)) weeks[key] = value;
+  }
+  appState.weeks = weeks;
+  appState.activityRecordings = { ...(recordingsSource || {}) };
+  _syncPersistedSliceRefs();
+  clearSliceDirty();
+  _notifyStorageFailure(false);
+  _emitRollbackReconcile(reason);
 }
 
 // Import/reset are destructive writes that replace or remove the local key. A
@@ -790,17 +1142,35 @@ export function setPersistenceSuspended(suspended) {
 
 // The one place that actually serialises + writes local state. Cancels any
 // pending debounce (it just wrote the latest), recomputes memoized load metrics,
-// and — in dev — warns when a single write blows the frame budget.
-function writeLocalNow({ requireLocal = false, notifyFailure = true } = {}) {
+// and — in dev — warns when a single write blows the frame budget. On failure it
+// restores the last committed state immediately and schedules a DOM reconcile.
+function writeLocalNow({
+  requireLocal = false, notifyFailure = true, allowPendingSlices = false, handleFailure = true,
+} = {}) {
   if (_persistenceSuspended) return false;
   if (!requireLocal) cancelPendingLocalSave();
   // Do not turn boot's empty defaults into a "returning" local profile while
   // the recovery welcome is waiting. A JSON restore writes its real data
   // directly or releases this gate; deliberate onboarding completion does too.
   if (isRecoveryGatePending()) return false;
+  if (_sliceReady && !_sliceFallback && _sliceToken && !allowPendingSlices) {
+    const pendingChanges = _collectSliceChanges();
+    if (_hasSliceChanges(pendingChanges)) {
+      // A dirty slice mutation escaped the awaited save path (e.g., pagehide).
+      // Order slices before the compact snapshot; never write a mismatched pair.
+      void saveStateToLocalStorage(true, { requireLocal, notifyFailure });
+      return false;
+    }
+  }
   appState.loadMetrics = memoizedLoadMetrics(appState);
   const t0 = _persistDebug ? _now() : 0;
-  const json = JSON.stringify(appState);
+  const splitActive = _sliceReady && !_sliceFallback && !!_sliceToken;
+  const json = splitActive
+    ? JSON.stringify(buildCompactSnapshot(appState, { token: _sliceToken }))
+    : JSON.stringify(appState);
+  const liveBaselineJson = splitActive
+    ? JSON.stringify(buildCompactSnapshot(appState, { token: null }))
+    : json;
   const savedAt = new Date().toISOString();
   const mirrorOn = mirrorSupported();
   let saved = false;
@@ -815,17 +1185,32 @@ function writeLocalNow({ requireLocal = false, notifyFailure = true } = {}) {
   } catch (e) {
     console.error('Failed to save state locally:', e);
   }
-  // A caller that rolls back on local failure must not enqueue that failed
-  // candidate on Android. Leave any prior pending write intact on failure.
-  if (requireLocal && !saved) return false;
+  if (!saved) {
+    suppressSuccessToastsUntilNextTurn();
+    if (handleFailure) {
+      if (notifyFailure) _notifyStorageFailure(false);
+      // Restore the last committed document into the existing appState object so
+      // memory, persisted storage and the next render all describe the same truth.
+      _restoreCommittedLiveState({ keepSlices: true });
+      _emitRollbackReconcile('local-save-failed');
+    }
+    if (_persistDebug) {
+      const dt = _now() - t0;
+      if (dt > PERSIST_WARN_MS) console.warn(`[persist] failed local write ${dt.toFixed(1)}ms`);
+    }
+    return false;
+  }
+  _storageFailureNotified = false;
+  _lastCommittedCompactJson = liveBaselineJson;
+  _lastCommittedWasSplit = splitActive;
   if (requireLocal) cancelPendingLocalSave();
-  // The Android shell keeps an app-private mirror of the same document. It is a
-  // backup on a normal save and the durable copy when localStorage is full.
-  const mirrorWrite = mirrorOn ? writeMirror(json) : Promise.resolve({ status: 'unavailable' });
-  void mirrorWrite.then((result) => {
-    if (saved) { _storageFailureNotified = false; return; }
-    if (notifyFailure) _notifyStorageFailure(!!result && result.status === 'saved');
-  });
+  // Android app-private mirror receives the FULL state (all archived weeks and
+  // recording metadata) even when localStorage stores a compact split snapshot,
+  // so WebView storage eviction/corruption still recovers complete history.
+  if (mirrorOn) {
+    const mirrorJson = splitActive ? JSON.stringify(appState) : json;
+    void writeMirror(mirrorJson);
+  }
   if (_persistDebug) {
     const dt = _now() - t0;
     if (dt > PERSIST_WARN_MS) console.warn(`[persist] local write ${dt.toFixed(1)}ms (state ~${json.length} bytes)`);
@@ -863,11 +1248,162 @@ if (typeof window !== 'undefined') {
 }
 
 export async function saveStateToLocalStorage(suppressToast = false, options = {}) {
+  if (_persistenceSuspended) return false;
+  if (_sliceReady && !_sliceFallback && _sliceToken) {
+    // Serialise dirty slice writes; handle a concurrent flush without
+    // overwriting newer committed changes.
+    while (_sliceFlushPromise) {
+      try { await _sliceFlushPromise; } catch { /* previous caller handles its own failure */ }
+    }
+    const changes = _collectSliceChanges();
+    if (_hasSliceChanges(changes)) {
+      const task = (async () => {
+        const flush = await _flushSliceChanges(changes);
+        if (!flush.ok) {
+          await _handleFailedSlicePersist(flush.reason || 'slice-write');
+          return false;
+        }
+        // Newer synchronous mutations may have landed while the slice
+        // transaction was in flight; allow this compact write to reflect the
+        // current live state (its queued slice save will follow independently).
+        const saved = writeLocalNow({ ...options, allowPendingSlices: true, handleFailure: false });
+        if (!saved) {
+          suppressSuccessToastsUntilNextTurn();
+          _notifyStorageFailure(false);
+          await _rollbackCommittedSliceChanges(flush);
+          _emitRollbackReconcile('slice-save-failed');
+          return false;
+        }
+        return true;
+      })();
+      _sliceFlushPromise = task.then(() => undefined, () => undefined).finally(() => { _sliceFlushPromise = null; });
+      const savedLocally = await task;
+      if (!suppressToast && savedLocally) showToast('Saved on this device ✓');
+      return savedLocally;
+    }
+  }
   // Critical/explicit save: write local immediately (also cancels any pending
   // debounced local write, since we just persisted the latest state).
   const savedLocally = writeLocalNow(options);
   if (!suppressToast && savedLocally) showToast('Saved on this device ✓');
   return savedLocally;
+}
+
+
+async function _finalizeSplitStorageOnBoot({ legacyNeedsSplit, splitTokenLoaded, rootExtras = null }) {
+  _persistedArchivedRefs = new Map();
+  _persistedRecordingRefs = new Map();
+  clearSliceDirty();
+  const hasIDB = typeof indexedDB !== 'undefined';
+  if (!hasIDB) {
+    // No IndexedDB (unit/legacy environment): keep the legacy full-state path.
+    _sliceReady = false;
+    _sliceFallback = true;
+    _sliceToken = null;
+    _lastCommittedCompactJson = JSON.stringify(appState);
+    _lastCommittedWasSplit = false;
+    return;
+  }
+  if (legacyNeedsSplit) {
+    const token = mintSliceToken();
+    const slices = splitStateSlices(appState);
+    const written = await writeTokenSlices(token, slices);
+    if (!written.ok) {
+      // Never replace the legacy full localStorage document if slice persistence
+      // failed. Keep the existing full-write path working until a retry succeeds.
+      console.warn('Split-storage migration could not save archived history; keeping full local state.');
+      _sliceReady = false;
+      _sliceFallback = true;
+      _sliceToken = null;
+      _lastCommittedCompactJson = JSON.stringify(appState);
+      _lastCommittedWasSplit = false;
+      _syncPersistedSliceRefs();
+      return;
+    }
+    const compact = buildCompactSnapshot(appState, { token });
+    const compactJson = JSON.stringify(compact);
+    try {
+      localStorage.setItem(STORAGE_KEY, compactJson);
+    } catch (error) {
+      // Verified slices exist under the new token, but compact snapshot did not
+      // land: keep legacy bytes untouched and retry on the next boot, removing
+      // the uncommitted orphan token.
+      console.warn('Split-storage migration could not replace the compact local snapshot:', error);
+      void cleanupTokensExcept([]);
+      _sliceReady = false;
+      _sliceFallback = true;
+      _sliceToken = null;
+      _lastCommittedCompactJson = JSON.stringify(appState);
+      _lastCommittedWasSplit = false;
+      _syncPersistedSliceRefs();
+      return;
+    }
+    _sliceToken = token;
+    _sliceReady = true;
+    _sliceFallback = false;
+    _lastCommittedCompactJson = JSON.stringify(buildCompactSnapshot(appState, { token: null }));
+    _lastCommittedWasSplit = true;
+    _syncPersistedSliceRefs();
+    const keeps = [token];
+    const backupToken = _backupSnapshotToken();
+    if (backupToken) keeps.push(backupToken);
+    void cleanupTokensExcept(keeps);
+    return;
+  }
+  if (splitTokenLoaded) {
+    if (rootExtras && rootExtras.count > 0) {
+      // Merge older cached-client root additions into the token before the
+      // compact snapshot drops them, then rewrite the marker counts. Verify the
+      // merge read-back; on failure keep the legacy full-write path so no data
+      // is dropped.
+      const merged = await updateTokenSlices(splitTokenLoaded, {
+        archiveUpserts: rootExtras.archivedWeeks,
+        recordingUpserts: rootExtras.recordings,
+      });
+      const readBack = merged.ok ? await readTokenSlices(splitTokenLoaded) : { ok: false };
+      if (!merged.ok || !readBack.ok) {
+        console.warn('Split-storage root additions could not be merged; keeping full local state.');
+        _sliceReady = false;
+        _sliceFallback = true;
+        _sliceToken = null;
+        _lastCommittedCompactJson = JSON.stringify(appState);
+        _lastCommittedWasSplit = false;
+        _syncPersistedSliceRefs();
+        return;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(buildCompactSnapshot(appState, { token: splitTokenLoaded })));
+      } catch (error) {
+        console.warn('Split-storage marker update could not be written:', error);
+        _sliceReady = false;
+        _sliceFallback = true;
+        _sliceToken = null;
+        _lastCommittedCompactJson = JSON.stringify(appState);
+        _lastCommittedWasSplit = false;
+        _syncPersistedSliceRefs();
+        return;
+      }
+    }
+    _sliceToken = splitTokenLoaded;
+    _sliceReady = true;
+    _sliceFallback = false;
+    _lastCommittedCompactJson = JSON.stringify(buildCompactSnapshot(appState, { token: null }));
+    _lastCommittedWasSplit = true;
+    _syncPersistedSliceRefs();
+    const keeps = [splitTokenLoaded];
+    const backupToken = _backupSnapshotToken();
+    if (backupToken) keeps.push(backupToken);
+    void cleanupTokensExcept(keeps);
+    return;
+  }
+  // Brand-new install: mint a token now; the first save/later import persists it.
+  _sliceToken = mintSliceToken();
+  _sliceReady = true;
+  _sliceFallback = false;
+  _lastCommittedCompactJson = JSON.stringify(buildCompactSnapshot(appState, { token: null }));
+  _lastCommittedWasSplit = true;
+  _syncPersistedSliceRefs();
+  void cleanupTokensExcept([_sliceToken]);
 }
 
 export async function pullEngineDataFromStorage() {
@@ -881,10 +1417,35 @@ export async function pullEngineDataFromStorage() {
   // over localStorage, so parsing afterwards destroyed an unreadable blob before
   // it could be quarantined (no _corrupt copy, no recovery screen, no signal).
   let corruptRaw = null;
+  let splitTokenLoaded = null;
+  let splitLoadError = null;
+  let legacyNeedsSplit = false;
+  let splitRootExtrasData = null;
   try {
     rawLocal = localStorage.getItem(STORAGE_KEY);
     if (rawLocal) {
-      localData = JSON.parse(rawLocal);
+      const parsed = JSON.parse(rawLocal);
+      if (isSplitSnapshot(parsed)) {
+        const token = splitSnapshotToken(parsed);
+        const slices = await readTokenSlices(token);
+        if (!slices.ok) {
+          splitLoadError = { reason: 'slice-read-failed' };
+        } else {
+          const counts = sliceCountsMatchMarker(parsed, slices);
+          if (!counts.ok) {
+            splitLoadError = { reason: 'slice-count-mismatch', counts };
+          } else {
+            localData = materializeStateFromSlices(parsed, slices);
+            splitTokenLoaded = token;
+            const rootExtras = splitRootExtras(parsed);
+            if (rootExtras.count > 0) splitRootExtrasData = rootExtras;
+          }
+        }
+      } else {
+        stripStorageMarkers(parsed);
+        localData = parsed;
+        legacyNeedsSplit = true;
+      }
     }
   } catch (e) {
     corruptRaw = rawLocal;
@@ -903,7 +1464,11 @@ export async function pullEngineDataFromStorage() {
   }
   if (mirrorRestore && mirrorRestore.restored && mirrorRestore.state) {
     localData = mirrorRestore.state;
+    stripStorageMarkers(localData);
     rawLocal = JSON.stringify(localData);
+    splitTokenLoaded = null;
+    splitLoadError = null;
+    legacyNeedsSplit = true;
     console.info('Restored app state from the Android private mirror.');
   }
   // No readable local copy and no valid mirror: stop before onboarding or any
@@ -928,6 +1493,16 @@ export async function pullEngineDataFromStorage() {
       });
     }
     throw new Error('The saved openHybrid data could not be read.');
+  }
+
+  if (splitLoadError && !localData) {
+    const error = new Error('Long-history storage slices could not be loaded.');
+    if (typeof document !== 'undefined') {
+      showMigrationRecovery(error, document, () => location.reload(), {
+        getRawState: () => recoveryRawState(_defaultStorage(), STORAGE_KEY),
+      });
+    }
+    throw error;
   }
 
   const baseDefaults = {
@@ -963,6 +1538,7 @@ settings: { name: '', sex: null, weightUnit: 'kg', distanceUnit: 'km', progressi
   // has every top-level key — notably `settings`, which the schema-patch block
   // below dereferences. Settings is deep-merged so keys added in later versions
   // reach returning users instead of being shadowed by their stored object.
+  if (localData && typeof localData === 'object') stripStorageMarkers(localData);
   appState = {
     ...baseDefaults,
     ...(localData || {}),
@@ -1068,12 +1644,23 @@ settings: { name: '', sex: null, weightUnit: 'kg', distanceUnit: 'km', progressi
   ensureEquipmentProfiles(appState);
   projectActiveEquipmentProfile(appState);
 
+  verifyWeekStorageSchema(appState.currentWeek);
+
+  // Split long-history payloads out of localStorage BEFORE releasing the save
+  // gate. A failed legacy split leaves the original full local bytes untouched
+  // and keeps the existing full-write path; a successful one writes verified
+  // token slices, then the compact snapshot marker.
+  await _finalizeSplitStorageOnBoot({
+    legacyNeedsSplit: legacyNeedsSplit && localData != null,
+    splitTokenLoaded,
+    rootExtras: splitRootExtrasData,
+  });
+
   reconcileRecoveryGate({
     hadLocalState: localData != null,
     onboardingComplete: appState.settings?.onboardingComplete === true,
   });
 
-  verifyWeekStorageSchema(appState.currentWeek);
   appState.loadMetrics = recomputeLoadMetrics(appState);
 
   // Wire up sub-modules now that state is live

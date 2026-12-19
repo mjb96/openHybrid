@@ -522,11 +522,11 @@ function dataPage(state) {
     ${settingsGroup({
       label: 'Backup',
       rows: [
-        settingsRow({ label: 'Create backup', icon: 'download', tone: 'teal', summary: 'JSON · training, settings and GPS routes', nav: true, action: 'export-data' }),
+        settingsRow({ label: 'Create backup', icon: 'download', tone: 'teal', summary: 'OHB archive · training, settings and GPS routes', nav: true, action: 'export-data' }),
         settingsRow({ label: 'Last export activity', icon: 'clock', tone: backup.stale ? 'orange' : 'green', summary: backup.detail }),
         settingsRow({ label: 'Save method', icon: 'download', tone: 'slate', summary: saveMethod }),
       ],
-      footnote: 'JSON does not include progress photo images. Use Progress → Measures → Export photos for the separate photo ZIP. Both files are unencrypted.',
+      footnote: 'Backup archives do not include progress photo images. Use Progress → Measures → Export photos for the separate photo ZIP. Both files are unencrypted.',
     })}
     ${settingsGroup({
       label: 'Automatic backup',
@@ -534,7 +534,7 @@ function dataPage(state) {
         `<div class="s-status" id="settingsAutoBackupStatus"><span class="auto-backup-status__indicator" id="settingsAutoBackupIndicator" aria-hidden="true"></span><span><strong id="settingsAutoBackupLabel">Checking automatic backup…</strong><small id="settingsAutoBackupDetail"></small></span></div>`,
         ...autoBackupRows,
       ],
-      footnote: 'On Android, complete portable JSON including GPS routes can be stored unencrypted in a folder you choose. Photo images use the separate ZIP.',
+      footnote: 'On Android, complete portable OHB backups including GPS routes can be stored unencrypted in a folder you choose. Photo images use the separate ZIP.',
     })}
     ${settingsGroup({
       label: 'Other exports',
@@ -544,12 +544,12 @@ function dataPage(state) {
         settingsRow({ label: 'Bodyweight (CSV)', icon: 'scale', tone: 'teal', summary: 'Date and weight', nav: true, action: 'export-bodyweight-csv' }),
         settingsRow({ label: 'Measurements (CSV)', icon: 'scale', tone: 'teal', summary: 'Tape and body fat', nav: true, action: 'export-measurements-csv' }),
       ],
-      footnote: 'These are separate from the backup JSON and are not designed to restore the whole app.',
+      footnote: 'These are separate from the backup archive and are not designed to restore the whole app.',
     })}
     ${settingsGroup({
       label: 'Import',
       rows: [
-        settingsRow({ label: 'Import backup', icon: 'download', tone: 'blue', summary: 'Merge or replace · JSON', nav: true, action: 'import-data' }),
+        settingsRow({ label: 'Import backup', icon: 'download', tone: 'blue', summary: 'Merge or replace · OHB or JSON', nav: true, action: 'import-data' }),
         settingsRow({ label: 'Download previous import backup', icon: 'download', tone: 'orange', summary: 'The copy taken before your last import', nav: true, action: 'download-import-backup' }),
         settingsRow({ label: 'Restore previous import backup', icon: 'activity', tone: 'orange', nav: true, action: 'restore-import-backup', id: 'settingsRestoreBackupBtn' }),
         settingsRow({ label: 'Import from another app', icon: 'download', tone: 'green', summary: 'OpenGym · Strong · Hevy CSV', nav: true, action: 'import-external-csv' }),
@@ -563,9 +563,9 @@ function dataPage(state) {
     })}
     ${settingsGroup({
       label: 'Danger zone',
-      rows: [dangerRow({ label: 'Reset all data', description: 'Delete every workout, run, route, measurement, setting and progress photo. Export JSON and the separate photo ZIP first.', action: 'reset-all-data' })],
+      rows: [dangerRow({ label: 'Reset all data', description: 'Delete every workout, run, route, measurement, setting and progress photo. Export a backup archive and the separate photo ZIP first.', action: 'reset-all-data' })],
     })}
-    <input type="file" id="settingsImportFile" aria-label="Choose backup file to import" accept=".json,application/json,application/octet-stream,text/plain" class="hidden-input">
+    <input type="file" id="settingsImportFile" aria-label="Choose backup file to import" accept=".ohb,.json,application/vnd.openhybrid.backup,application/json,application/octet-stream,text/plain" class="hidden-input">
     <input type="file" id="settingsExternalCsvFile" aria-label="Choose a workout CSV" accept=".csv,text/csv" class="hidden-input">
     <input type="file" id="settingsFitFiles" aria-label="Choose FIT activity files" accept=".fit" multiple class="hidden-input">`;
 }
