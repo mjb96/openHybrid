@@ -6,10 +6,21 @@ the reconciled M1 head `9397df565f7ce4dbeff158af984c3832cb515810` above merged
 logging conventions, independent sides, correction and portability/AI-context
 surfaces; no remote service, account, dependency or runtime AI). Local gates
 are green (`npm run verify` **4,095/4,095** Node tests; full 81-check preflight
-PASS in 1041.2 s); a stacked draft PR is pending against the M1 branch and is
-**not merged**; merge requires a separate exact-head owner approval and green
-required checks. Physical Android and genuine Garmin FIT validation remain
-**NOT RUN**. Canonical requirements:
+PASS in 1041.2 s); draft stacked PR
+[#547](https://github.com/mjb96/openHybrid/pull/547) targets the M1 branch
+(`opencode/m1-data-safety`) at implementation head
+`3538984f10f3ca7ddfad07174d4ad19e6e2d2265` and is **not merged**; merge
+requires a separate exact-head owner approval and green required checks.
+Implementation head `3538984f` passed exact-head Required verification run
+`50497269356` (Classify, Web static verification, Browser checks 1/3–3/3,
+Android verification 1m53s, Required verification aggregate) and Workers preview
+build `a52340ff-32d4-477e-a80f-456c48289c00` deployed at
+`7c39414f-openhybrid.mjb96.workers.dev`. Security scanning/CodeQL only triggers
+on PRs to `main`, so it did not run on this stacked base; M1 PR #545 has green
+exact-head security `50476541091`/CodeQL `155749577263`, and the M3 scan awaits
+the PR-to-main restack. This docs/evidence follow-up is the branch head and its
+exact-head CI is authoritative. Physical Android and genuine Garmin FIT
+validation remain **NOT RUN**. Canonical requirements:
 [WLC ledger](../workout-logging-calculation/README.md) and
 [portability review](../v1-readiness/PORTABILITY.md).*
 
@@ -193,7 +204,7 @@ design language, card stack, gradient or competing palette was introduced.
 | M3.6 | Training context v2, Markdown/prompt/schema and returned-programme exchange | DONE | `training-context.js`, `programme-exchange.js`, `training-context-sheet.js`, `settings.js`, `settings/render.js`; `m3_portability.test.js`; browser checks 21–33 |
 | M3.7 | Studio visual/quality captures and responsive/theme/text inspection | DONE | nine inspected captures in `evidence/captures/`, geometry check at 320 dark 200%, no overflow, Studio tokens reused |
 | M3.8 | Deterministic independent expected-value and regression coverage | DONE | new M3 suites + existing related suites; full `npm run verify` 4,095/4,095 Node tests pass |
-| M3.9 | Verify/preflight/Android/CI/security/Workers + docs/handoff/gallery; physical gates NOT RUN | IN PROGRESS | local verify PASS (4,095/4,095); full local preflight PASS **81/81** in 1041.2 s; Android CI/PR/security/Workers records pending draft PR; physical Android + genuine Garmin FIT remain **NOT RUN** |
+| M3.9 | Verify/preflight/Android/CI/security/Workers + docs/handoff/gallery; physical gates NOT RUN | DONE (automated/CI; security-scan trigger documented) | local verify PASS (4,095/4,095); full local preflight PASS **81/81** in 1041.2 s; draft PR #547 implementation head `3538984f` passed Required verification `50497269356` (static, browser 1/3–3/3, Android, aggregate) and Workers preview; Security scanning/CodeQL trigger is PR-to-`main` only and awaits restack; physical Android + genuine Garmin FIT remain **NOT RUN** |
 
 ## Local verification evidence
 
@@ -225,20 +236,34 @@ design language, card stack, gradient or competing palette was introduced.
   (Chromium 159 cancelled a cached ES-module fetch on a later launch when that
   CDP command was attached before them). No gate or assertion was removed or
   weakened; authoritative exact-head CI is the Required verification run.
+- Exact-head PR CI on implementation head `3538984f`: Required verification run
+  [`50497269356`](https://github.com/mjb96/openHybrid/actions/runs/50497269356)
+  **success** — Classify changes, Web static verification, Browser checks 1/3,
+  2/3 and 3/3, Android verification (1m53s) and Required verification aggregate.
+  Cloudflare Workers preview build
+  `a52340ff-32d4-477e-a80f-456c48289c00` deployed at
+  `https://7c39414f-openhybrid.mjb96.workers.dev` (PR comment
+  [#7868563891](https://github.com/mjb96/openHybrid/pull/547#issuecomment-7868563891)).
+  Security scanning/CodeQL workflow is configured for `pull_request` to `main`
+  only, so no security/CodeQL run was triggered for this stacked base; M1
+  PR #545 has exact-head security `50476541091`/CodeQL `155749577263` green and
+  M3's scan must run when restacked/opened against `main`. This docs/evidence
+  follow-up is the branch head; its exact-head CI is authoritative.
 - Android: the checkout has no Gradle wrapper jar; the local attempt with the
   only installed JDK 26 and cached Gradle 9.1 failed
   `:app:compileDebugJavaWithJavac` (`JdkImageTransform`/`jlink` on android-36).
-  Exact-head CI `Android verification` runs
-  `testDebugUnitTest lintDebug assembleDebug` with Gradle 8.13/JDK 17 and is
-  recorded on the PR. Physical Android device gate remains **NOT RUN** by the
-  owner.
+  Exact-head CI `Android verification` passed
+  `testDebugUnitTest lintDebug assembleDebug` in 1m53s with Gradle 8.13/JDK 17
+  in Required verification run `50497269356`. Physical Android device gate
+  remains **NOT RUN** by the owner.
 
 ## Residual risks / follow-ups
 
 - Physical Android device and genuine Garmin FIT validation are owner/device
   gates **NOT RUN**; Android CI builds/lints/tests the JVM side only.
-- M1 PR #545 and this stacked M3 PR remain separate draft approvals; this branch
-  must be restacked on M1/`main` if M1 changes before merge.
+- M1 PR #545 and stacked M3 PR [#547](https://github.com/mjb96/openHybrid/pull/547)
+  remain separate draft approvals; this branch must be restacked on
+  M1/`main` if M1 changes before merge.
 - Clipboard behavior varies by browser permission/secure context; the sheet
   reports an honest failure status and always offers a download alternative.
 - CSV import remains an exchange bridge, not a complete backup; see external

@@ -6,10 +6,21 @@ session. A handoff records observed facts; it does not authorize scope by itself
 ## M3 Workout Logging and Portability completion — stacked draft (`0.23.0`, schema v21, DB v5)
 
 **Status: implemented on stacked branch `opencode/m3-wlc-portability` above
-reconciled M1 head `9397df565f7ce4dbeff158af984c3832cb515810`; local gates green
-(`npm run verify` **4,095/4,095** Node tests and full 81-check preflight PASS)
-and stacked draft PR pending against `opencode/m1-data-safety`. No merge/deploy/
-tag/release; physical Android and genuine Garmin FIT validation remain NOT RUN.**
+reconciled M1 head `9397df565f7ce4dbeff158af984c3832cb515810` as draft PR
+[#547](https://github.com/mjb96/openHybrid/pull/547) against
+`opencode/m1-data-safety` (implementation head
+`3538984f10f3ca7ddfad07174d4ad19e6e2d2265`). Local gates are green (`npm run
+verify` **4,095/4,095** Node tests and full 81-check preflight PASS in 1041.2 s);
+implementation head `3538984f` passed exact-head Required verification run
+`50497269356` (Classify, Web static verification, Browser checks 1/3–3/3,
+Android verification 1m53s, Required verification aggregate) and Workers preview
+build `a52340ff-32d4-477e-a80f-456c48289c00` deployed at
+`7c39414f-openhybrid.mjb96.workers.dev`. Security scanning/CodeQL only triggers
+on pull requests to `main` and did not run on this stacked base (M1 PR #545 has
+exact-head security `50476541091`/CodeQL `155749577263` green; M3's scan waits
+for the PR-to-main restack). This docs/evidence follow-up is the branch head;
+its exact-head CI is authoritative. No merge/deploy/tag/release; physical
+Android and genuine Garmin FIT validation remain NOT RUN.**
 M1 base `9397df56` has green exact-head CI on PR #545 (Required verification
 `50476541095`, Security scanning `50476541091`, CodeQL `155749577263`, Workers
 preview green) and its final evidence comment is posted; M1 and M3 await
@@ -88,12 +99,15 @@ separate exact-head owner approvals. Ledger/captures:
   Chromium 159 cancelled a cached ES-module fetch on a later launch when the
   CDP command was attached before them. Android local attempt with the only
   installed JDK 26 and cached Gradle 9.1 failed `:app:compileDebugJavaWithJavac`
-  (`JdkImageTransform`/`jlink` on android-36); exact-head PR Android/CI/security/
-  Workers records are updated below/on the PR after CI (CI runs Gradle 8.13/
-  JDK 17).
-- **Next bounded task:** owner merges M1 PR #545 when ready, then reviews this
-  stacked M3 draft above the merged M1 head; do not merge M1 or M3 without
-  separate exact-head approval. Physical Android device and genuine Garmin FIT
+  (`JdkImageTransform`/`jlink` on android-36); exact-head PR Android verification
+  passed in 1m53s on CI Gradle 8.13/JDK 17 (Required verification run
+  `50497269356`; Workers preview build `a52340ff-32d4-477e-a80f-456c48289c00`
+  deployed). Security scanning/CodeQL did not trigger on this stacked feature
+  base; M1 PR #545 security/CodeQL are green and M3's scan awaits restack to main.
+- **Next bounded task:** owner merges M1 PR #545 when ready, then restacks and
+  reviews stacked M3 draft PR [#547](https://github.com/mjb96/openHybrid/pull/547)
+  above the merged M1 head (running the main-only security/CodeQL scan); do not
+  merge M1 or M3 without separate exact-head approval. Physical Android device and genuine Garmin FIT
   remain owner/device gates NOT RUN; M3 ledger lists honest CSV/AI limits and
   clipboard fallback.
 
