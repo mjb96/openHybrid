@@ -65,8 +65,17 @@ export function buildSessionComparison(state, weekKey, day, current) {
   }
   if (!best) return null;
 
+  const currentSets = Math.max(0, Number(current.sets) || 0);
   const volumeDelta = current.volume - best.volume;
-  const volumePct = best.volume > 0 ? Math.round((volumeDelta / best.volume) * 1000) / 10 : null;
+  const setsDelta = currentSets - best.sets;
+  // A percentage against a session with a different number of completed sets
+  // reads as a performance drop/gain when it is really a partial session (or a
+  // partial prior session). Suppress % unless the completed set count matches,
+  // and return the explicit basis so receipts and Share copy can state context.
+  const setsMatch = currentSets === best.sets;
+  const partialSide = setsMatch ? null : currentSets < best.sets ? 'current' : 'previous';
+  const rawVolumePct = best.volume > 0 ? Math.round((volumeDelta / best.volume) * 1000) / 10 : null;
+  const volumePct = setsMatch ? rawVolumePct : null;
   const bestDelta = current.bestE1rm > 0 && best.bestE1rm > 0
     ? Math.round((current.bestE1rm - best.bestE1rm) * 10) / 10
     : null;
@@ -75,9 +84,14 @@ export function buildSessionComparison(state, weekKey, day, current) {
     previousVolume: best.volume,
     previousSets: best.sets,
     previousBestE1rm: best.bestE1rm,
+    currentSets,
     volumeDelta,
     volumePct,
-    setsDelta: current.sets - best.sets,
+    volumePctSuppressed: !setsMatch && rawVolumePct != null,
+    setsDelta,
+    setsMatch,
+    partialSide,
+    basis: setsMatch ? 'matched-sets' : partialSide === 'current' ? 'partial-session' : 'partial-previous',
     bestDelta,
     prs: Math.max(0, Number(current.prs) || 0),
     sameWorkout: routineId ? 'routine' : 'day',

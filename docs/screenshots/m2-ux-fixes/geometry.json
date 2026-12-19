@@ -1,0 +1,272 @@
+{
+  "capturedAt": "2026-12-19T08:28:34.599Z",
+  "captures": [
+    {
+      "file": "target-sheet-320-dark-200.png",
+      "overflow": 0,
+      "surface": "target-sheet",
+      "sheet": {
+        "top": 20,
+        "bottom": 880,
+        "left": 20,
+        "right": 300,
+        "width": 280,
+        "height": 860
+      },
+      "close": {
+        "top": 62,
+        "bottom": 106,
+        "left": 231,
+        "right": 275,
+        "width": 44,
+        "height": 44
+      },
+      "actions": {
+        "top": 744,
+        "bottom": 855,
+        "left": 45,
+        "right": 275,
+        "width": 230,
+        "height": 111
+      },
+      "grid": "228px",
+      "title": {
+        "top": 45,
+        "bottom": 123,
+        "left": 45,
+        "right": 219,
+        "width": 174,
+        "height": 78
+      },
+      "stacked": true,
+      "viewportH": 900,
+      "errors": [],
+      "pageErrors": []
+    },
+    {
+      "file": "target-sheet-390-light.png",
+      "overflow": 0,
+      "surface": "target-sheet",
+      "sheet": {
+        "top": 175,
+        "bottom": 669,
+        "left": 20,
+        "right": 370,
+        "width": 350,
+        "height": 494
+      },
+      "close": {
+        "top": 200,
+        "bottom": 244,
+        "left": 301,
+        "right": 345,
+        "width": 44,
+        "height": 44
+      },
+      "actions": {
+        "top": 587,
+        "bottom": 644,
+        "left": 45,
+        "right": 345,
+        "width": 300,
+        "height": 57
+      },
+      "grid": "144px 144px",
+      "title": {
+        "top": 212,
+        "bottom": 232,
+        "left": 45,
+        "right": 144,
+        "width": 99,
+        "height": 20
+      },
+      "stacked": false,
+      "viewportH": 844,
+      "errors": [],
+      "pageErrors": []
+    },
+    {
+      "file": "active-header-scroll-390-dark.png",
+      "overflow": 0,
+      "surface": "active-header",
+      "sticky": {
+        "top": 0,
+        "bottom": 166,
+        "left": 16,
+        "right": 374,
+        "width": 358,
+        "height": 166
+      },
+      "card": {
+        "top": 56,
+        "bottom": 953,
+        "left": 16,
+        "right": 374,
+        "width": 358,
+        "height": 897
+      },
+      "header": {
+        "top": 57,
+        "bottom": 166,
+        "left": 17,
+        "right": 373,
+        "width": 356,
+        "height": 109
+      },
+      "nextRow": {
+        "top": 495,
+        "bottom": 574,
+        "left": 33,
+        "right": 357,
+        "width": 324,
+        "height": 78
+      },
+      "dock": {
+        "top": 642,
+        "bottom": 777,
+        "left": 16,
+        "right": 374,
+        "width": 358,
+        "height": 135
+      },
+      "stickyBackground": "rgb(21, 22, 20)",
+      "stickyBackdrop": "none",
+      "stickyBorderBottom": 1,
+      "cardHeaderPartial": false,
+      "dynamicOffset": 166,
+      "pageErrors": []
+    },
+    {
+      "file": "active-header-scroll-390-light.png",
+      "overflow": 0,
+      "surface": "active-header",
+      "sticky": {
+        "top": 0,
+        "bottom": 166,
+        "left": 16,
+        "right": 374,
+        "width": 358,
+        "height": 166
+      },
+      "card": {
+        "top": 56,
+        "bottom": 953,
+        "left": 16,
+        "right": 374,
+        "width": 358,
+        "height": 897
+      },
+      "header": {
+        "top": 57,
+        "bottom": 166,
+        "left": 17,
+        "right": 373,
+        "width": 356,
+        "height": 109
+      },
+      "nextRow": {
+        "top": 495,
+        "bottom": 574,
+        "left": 33,
+        "right": 357,
+        "width": 324,
+        "height": 78
+      },
+      "dock": {
+        "top": 642,
+        "bottom": 777,
+        "left": 16,
+        "right": 374,
+        "width": 358,
+        "height": 135
+      },
+      "stickyBackground": "rgb(248, 247, 243)",
+      "stickyBackdrop": "none",
+      "stickyBorderBottom": 1,
+      "cardHeaderPartial": false,
+      "dynamicOffset": 166,
+      "pageErrors": []
+    },
+    {
+      "file": "active-header-scroll-320-dark-200.png",
+      "overflow": 0,
+      "surface": "active-header",
+      "sticky": {
+        "top": 0,
+        "bottom": 308,
+        "left": 16,
+        "right": 304,
+        "width": 288,
+        "height": 308
+      },
+      "card": {
+        "top": -621,
+        "bottom": 1260,
+        "left": 16,
+        "right": 304,
+        "width": 288,
+        "height": 1881
+      },
+      "header": {
+        "top": -620,
+        "bottom": -279,
+        "left": 17,
+        "right": 303,
+        "width": 286,
+        "height": 341
+      },
+      "nextRow": {
+        "top": 421,
+        "bottom": 578,
+        "left": 27,
+        "right": 293,
+        "width": 266,
+        "height": 156
+      },
+      "dock": {
+        "top": 586,
+        "bottom": 833,
+        "left": 16,
+        "right": 304,
+        "width": 288,
+        "height": 247
+      },
+      "stickyBackground": "rgb(21, 22, 20)",
+      "stickyBackdrop": "none",
+      "stickyBorderBottom": 1,
+      "cardHeaderPartial": false,
+      "dynamicOffset": 308,
+      "pageErrors": []
+    },
+    {
+      "file": "receipt-partial-390-dark.png",
+      "overflow": 0,
+      "surface": "partial-receipt",
+      "comparisonText": "Compared with Wednesday, 1 Jul · Partial session · 1 of 10 sets logged -4600 kg volume · -9 sets",
+      "hasPercent": false,
+      "partialBasis": true,
+      "boxRight": 370,
+      "pageErrors": []
+    },
+    {
+      "file": "receipt-partial-390-light.png",
+      "overflow": 0,
+      "surface": "partial-receipt",
+      "comparisonText": "Compared with Wednesday, 1 Jul · Partial session · 1 of 10 sets logged -4600 kg volume · -9 sets",
+      "hasPercent": false,
+      "partialBasis": true,
+      "boxRight": 370,
+      "pageErrors": []
+    },
+    {
+      "file": "receipt-partial-320-dark-200.png",
+      "overflow": 0,
+      "surface": "partial-receipt",
+      "comparisonText": "Compared with Wednesday, 1 Jul · Partial session · 1 of 10 sets logged -4600 kg volume · -9 sets",
+      "hasPercent": false,
+      "partialBasis": true,
+      "boxRight": 300,
+      "pageErrors": []
+    }
+  ]
+}

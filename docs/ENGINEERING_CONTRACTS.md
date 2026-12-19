@@ -1503,6 +1503,52 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   `route_portability`, and `scripts/backup-import-browser-check.mjs` (real file
   input, merge/no-op/replace/cancel/corrupt, 44px, 320px light). The device test
   file is `tests/fixtures/openhybrid-sample-backup.json`.
+- **M2 UX/import/History contracts (`0.21.1`):**
+  - **Programme target sheet** (`js/program_builder.js`, `css/programs.css`):
+    the sheet is a bounded flex column (viewport minus safe-area padding) with a
+    fixed header/44px close and fixed action footer; only
+    `.program-editor__target-body` scrolls (reopening resets body scroll). The
+    field grid auto-fits (`minmax(min(8.5rem,100%),1fr)`), stacking
+    single-column at 320/390 × 200% with unclipped placeholders; title, close
+    and actions stay in the viewport frame.
+  - **Active-session sticky band** (`js/workout.js`, `css/styles.css`,
+    `css/brand-consistency.css`): the sticky band is opaque `background-color:
+    var(--bg)` with a 1px divider border and no backdrop blur;
+    `syncCockpitStickyMetrics()` measures its real height via ResizeObserver
+    and publishes `--cockpit-sticky-offset` for card/row scroll margins (rows
+    also honour `--rest-dock-clearance`). `_revealWorkoutTargetAfterRest` snaps
+    the card header cleanly above the band when minimal rest-dock clearance
+    would leave it partially clipped, while keeping the target row clear.
+  - **Session comparison basis** (`js/workout/session-comparison.js`,
+    `js/session-recap.js`): comparisons carry `currentSets`, `previousSets`,
+    `setsMatch`, `partialSide` (`current`/`previous`/`null`), `basis` and
+    `volumePctSuppressed`. `volumePct` is only present when completed set counts
+    match; partial comparisons still show exact volume/set deltas plus
+    `Partial session · X of Y sets logged` (or previous-partial wording) and
+    use neutral tone. Matched-set comparisons retain percentage/up-down copy.
+  - **Programme JSON preview/duplicates** (`js/programs/program-json.js`,
+    `js/app.js`): `inspectPlanFile` returns the normalized plan plus
+    `{ adjustments: [{ path, original, used, reason }], adjustmentCount,
+    adjustmentsTruncated }` for every clamp/drop/coercion/unsupported field;
+    clean v1 exports report zero adjustments; `parsePlanFile` keeps returning
+    the plan for compatibility. `planFingerprint`/`findDuplicatePrograms`
+    compare normalized plan content ignoring ids; the import preview modal shows
+    the summary, duplicate warning and adjustment lines, with explicit
+    `Import another copy` vs `Cancel`. Nothing is written before confirmation;
+    state is saved storage-first with rollback on failure.
+  - **History pagination** (`js/activities.js`): the list renders
+    `HISTORY_PAGE_SIZE = 60` rows with a `Show N more` control, `Showing X of Y
+    activities` count, scroll/focus preservation and first-new-row focus on the
+    final page. Filters/search/calendar/day sheet operate on the complete
+    activity rows; changing filter/search/view/date resets to the first page.
+  - **Share Studio defaults** (`docs/design/share-studio.md`): owner-confirmed
+    shipped defaults are Summary, Portrait (1080×1350), Dark, all content on,
+    All exercises; docs/spec matched without changing runtime defaults or
+    stored preferences (`js/share/studio-prefs.js` remains the owner).
+  - **Host CSP observation** (`docs/design/m2-ux-fixes/HOST_CSP_OBSERVATION.md`):
+    Cloudflare edge-injected beacon.min.js blocked by strict CSP is a host
+    configuration observation; never relax `script-src`, add telemetry or
+    modify the allowlist to silence it.
 - Crash reporting: none. There is no third-party crash reporter or analytics
   SDK. `js/monitoring/report-error.js` logs handled errors to the console and
   exposes a test hook; nothing about training, health or location leaves the

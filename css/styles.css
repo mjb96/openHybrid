@@ -10371,6 +10371,42 @@ html[data-theme="light"] .activities-topbar .subview-back-btn {
   background: color-mix(in srgb, var(--accent) 13%, transparent);
 }
 .activity-history-list { display: flex; flex-direction: column; gap: 10px; }
+.activity-history-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--divider);
+}
+.activity-history-more__count {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: center;
+}
+.activity-history-more__btn {
+  width: 100%;
+  max-width: 320px;
+  min-height: var(--touch-target);
+  padding: 10px 14px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 750;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.activity-history-more__btn:hover { background: var(--surface-2); }
+.activity-history-more__btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .activity-history-row {
   width: 100%;
   min-height: 84px;
@@ -11245,10 +11281,14 @@ input[type="checkbox"].gym-check {
   position: sticky;
   top: 0;
   z-index: 30;
-  margin: 0 0 6px;
-  padding: 4px 0 6px;
-  background: var(--bg-deep);
+  margin: 0 0 10px;
+  padding: 4px 0 8px;
+  /* Opaque Studio chrome: scrolled cards disappear cleanly behind this band,
+     never bleeding through or colliding with the stats/rail. */
+  background-color: var(--bg);
+  border-bottom: 1px solid var(--divider);
   box-shadow: 0 10px 18px rgba(0,0,0,.24);
+  isolation: isolate;
 }
 .cockpit-active-head {
   display: flex;
@@ -11399,9 +11439,17 @@ input[type="checkbox"].gym-check {
   justify-content: center;
   font-size: 1.15rem;
 }
-.cockpit-session-active .cockpit-exercise { scroll-margin-top: 132px; }
+/* Dynamic offsets measured from the real sticky/dock chrome; the fallbacks
+   cover the first paint before syncCockpitStickyMetrics runs. */
+.cockpit-session-active .cockpit-exercise {
+  scroll-margin-top: calc(var(--cockpit-sticky-offset, 164px) + 8px);
+}
+.cockpit-session-active .cockpit-set-row {
+  scroll-margin-top: calc(var(--cockpit-sticky-offset, 164px) + 8px);
+  scroll-margin-bottom: var(--rest-dock-clearance, 0px);
+}
 
-html[data-theme="light"] .cockpit-session-active .cockpit-active-sticky { background: var(--bg-body); box-shadow: 0 10px 18px rgba(15,23,42,.08); }
+html[data-theme="light"] .cockpit-session-active .cockpit-active-sticky { background-color: var(--bg); border-bottom-color: var(--divider); box-shadow: 0 10px 18px rgba(15,23,42,.08); }
 html[data-theme="light"] .cockpit-active-head { background: rgba(0,0,0,.02); border-color: rgba(0,0,0,.08); }
 html[data-theme="light"] .cockpit-exercise-rail__item { background: rgba(0,0,0,.02); border-color: rgba(0,0,0,.08); }
 

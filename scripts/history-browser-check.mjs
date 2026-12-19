@@ -501,6 +501,124 @@ try {
     await zoom.close();
   }
 
+  // ── V1-HISTORY-DOM: large histories paginate instead of dumping every row ──
+  {
+    const largeState = JSON.parse(JSON.stringify(state));
+    largeState.weeks = { '1': state.weeks['1'] };
+    for (let index = 0; index < 150; index += 1) {
+      const date = new Date(Date.UTC(2026, 9, 1) - index * 86400000).toISOString().slice(0, 10);
+      const title = `Bulk Session ${String(index).padStart(3, '0')}`;
+      largeState.weeks[`arch:import:bulk:${index}`] = {
+        activationId: 'imported', programId: 'imported', sessionId: `bulk_${index}`,
+        sessionTitle: title, source: 'csv-import',
+        dates: { mon: date },
+        lifts: { mon: { 'Back Squat': [{ w: '100', r: '5', c: true }] } },
+        sessionStatus: { mon: 'finished' }, gymStats: { mon: { time: '30:00' } },
+        runs: {}, runSessions: {}, notes: {}, gymRpe: {},
+      };
+    }
+    const large = await createBrowserContext(browser, { viewport: { width: 390, height: 844 } });
+    await large.addInitScript((seed) => {
+      localStorage.setItem('hybrid_engine_v2_state', JSON.stringify(seed));
+    }, largeState);
+    const p = await large.newPage();
+    const largeErrors = [];
+    p.on('pageerror', (error) => largeErrors.push(error.message));
+    await p.goto(BASE, { waitUntil: 'load' });
+    await p.waitForFunction(() => typeof window._hybridGetProgram === 'function'
+      && !!document.querySelector('#homeTodayCard #homePrimaryCta'));
+    const openStart = Date.now();
+    await p.locator('#homeQuickActions [data-action="open-activities"]').click();
+    await p.waitForSelector('#activitiesScreen .activity-history-row', { timeout: 10000 });
+    const openMs = Date.now() - openStart;
+    const firstPage = await p.evaluate(() => {
+      const rows = document.querySelectorAll('#activitiesContent .activity-history-row').length;
+      const more = document.querySelector('[data-action="history-show-more"]');
+      const hero = document.querySelector('.activity-history-hero p')?.textContent?.trim() || '';
+      return {
+        rows,
+        domNodes: document.getElementsByTagName('*').length,
+        total: Number((hero.match(/^([\d,]+)\s+activities?/) || [])[1]?.replace(/,/g, '') || 0),
+        moreLabel: more?.textContent?.trim() || '',
+        moreAria: more?.getAttribute('aria-label') || '',
+        moreCount: document.querySelector('.activity-history-more__count')?.textContent?.trim() || '',
+        firstTitle: document.querySelector('.activity-history-title')?.textContent?.trim() || '',
+      };
+    });
+    check(firstPage.total === 150, `large History reports its full count (${firstPage.total})`);
+    check(firstPage.rows === 60, `large History renders only one bounded page of rows (${firstPage.rows})`);
+    check(firstPage.domNodes < 8000, `large History DOM stays bounded (${firstPage.domNodes} nodes)`);
+    check(firstPage.moreCount === 'Showing 60 of 150 activities', `large History states its visible slice (${firstPage.moreCount})`);
+    check(/Show 60 more/.test(firstPage.moreLabel) && /90 remaining/.test(firstPage.moreAria),
+      `large History offers the next page with remaining-count label (${firstPage.moreLabel} / ${firstPage.moreAria})`);
+    console.log(`  large History: ${firstPage.total} total, ${firstPage.rows} rows, ${firstPage.domNodes} nodes, open ${openMs}ms`);
+
+    // Search operates over every activity, including rows beyond the first page.
+    await p.fill('#historySearchInput', 'Bulk Session 149');
+    await p.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 1);
+    check(((await p.locator('.activity-history-title').textContent()) || '').includes('Bulk Session 149'),
+      'search reaches the oldest activity before any page is loaded');
+    await p.fill('#historySearchInput', '');
+    await p.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 60);
+
+    // Calendar still uses the full filtered history; switching back resets the page.
+    await p.click('[data-action="set-history-view"][data-view="calendar"]');
+    await p.waitForSelector('.history-calendar-grid');
+    check((await p.locator('.history-calendar-head strong').textContent())?.trim().length > 0,
+      'calendar renders the latest activity month from the full history');
+    await p.click('[data-action="set-history-view"][data-view="list"]');
+    await p.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 60);
+
+    // Every remaining row is reachable page by page; focus moves to the new batch.
+    await p.click('[data-action="history-show-more"]');
+    await p.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 120);
+    const secondPage = await p.evaluate(() => ({
+      label: document.querySelector('[data-action="history-show-more"]')?.textContent?.trim() || '',
+      count: document.querySelector('.activity-history-more__count')?.textContent?.trim() || '',
+      focusedMore: document.activeElement?.getAttribute?.('data-action') === 'history-show-more',
+      scrollTop: document.getElementById('activitiesScreen')?.scrollTop || 0,
+    }));
+    check(secondPage.label === 'Show 30 more' && /Showing 120 of 150/.test(secondPage.count),
+      `second page reports the final batch (${secondPage.label} / ${secondPage.count})`);
+    check(secondPage.focusedMore, 'loading more keeps focus on the Show more control');
+    await p.click('[data-action="history-show-more"]');
+    await p.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 150);
+    const allRows = await p.evaluate(() => ({
+      rows: document.querySelectorAll('#activitiesContent .activity-history-row').length,
+      more: !!document.querySelector('[data-action="history-show-more"]'),
+      oldest: [...document.querySelectorAll('.activity-history-title')].some((node) => (node.textContent || '').includes('Bulk Session 149')),
+      focusedRow: document.activeElement?.classList?.contains('activity-history-row') || false,
+    }));
+    check(allRows.rows === 150 && allRows.oldest, 'every large-history activity is reachable through Show more');
+    check(!allRows.more, 'Show more disappears once every row is rendered');
+    check(allRows.focusedRow, 'loading the final page moves focus to the first newly revealed row');
+
+    // Type filter operates over all 150 records and resets the bounded page.
+    await p.selectOption('#historyTypeFilter', 'strength');
+    await p.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 60);
+    check(/15[0-9] activities?/.test(await p.locator('.activity-history-hero p').innerText()),
+      'activity type filter retains the full matching count while paginating');
+    await p.selectOption('#historyTypeFilter', 'all');
+    await p.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 60);
+
+    // 200% text keeps the Show more control reachable without overflow.
+    await p.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await p.waitForTimeout(250);
+    const zoomed = await p.evaluate(() => {
+      const more = document.querySelector('[data-action="history-show-more"]')?.getBoundingClientRect();
+      return {
+        buttonHeight: more?.height || 0,
+        buttonRight: more?.right || 0,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    check(zoomed.buttonHeight >= 44, `200% Show more control is under 44px (${zoomed.buttonHeight})`);
+    check(zoomed.buttonRight <= 390 + 1 && zoomed.overflow <= 1,
+      `large History Show more overflows at 200% (right=${zoomed.buttonRight}, overflow=${zoomed.overflow})`);
+    check(largeErrors.length === 0, `large History page errors: ${largeErrors.join(' | ')}`);
+    await large.close();
+  }
+
   check(errors.length === 0, `page errors: ${errors.join(' | ')}`);
   if (failures.length) {
     console.error('History browser check failed:');

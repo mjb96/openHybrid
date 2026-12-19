@@ -7,6 +7,20 @@ quality/portability/perf gap; **P3/observation** = minor/host/positive. These
 findings are reported, **not silently fixed**, on this review-only branch.
 Each has a reproduction/evidence source and proposed acceptance criteria.*
 
+> **M2 implementation status (19 December 2026, draft PR on
+> `opencode/m2-ux-fixes`, pending owner merge):** `V1-TARGET-SHEET-200`,
+> `V1-ACTIVE-HEADER-SCROLL`, `V1-RECEIPT-COMPARISON`,
+> `V1-SHARE-DEFAULT-DRIFT` (owner confirmed shipped defaults; spec/docs only),
+> `V1-HISTORY-DOM` (bounded 60-row pages; 10y/500-FIT DOM 38,675 → 2,404 nodes,
+> 158 ms open) and `V1-HOST-BEACON` (host observation doc) are addressed
+> locally; `V1-PROGRAM-JSON-SILENT` now previews a complete normalization report
+> and duplicate warning with explicit choice and zero writes on cancel/failure
+> (remaining §18.7 schemas/routine JSON/AI prompts stay deferred). M2 ledger and
+> captures: [m2-ux-fixes](../m2-ux-fixes/README.md) +
+> [`docs/screenshots/m2-ux-fixes`](../../screenshots/m2-ux-fixes/README.md).
+> `V1-CSV-CONVENTION-LOSS`, WLC scope, Garmin and physical-device gates are
+> unchanged; M1 data-safety work lives on its separate branch/PR.
+
 ## Top ten findings (ranked)
 
 | Rank | ID | Severity | Finding in one sentence |
@@ -185,6 +199,10 @@ configuration.
 
 ### `V1-TARGET-SHEET-200`
 
+- **M2 status (draft PR, pending merge):** Target sheet body scrolls in a
+  bounded flex column with fixed header/actions, 44px close and auto-fit grid
+  stacking single-column at 320/390 × 200% with unclipped placeholders; see
+  `program-editor-browser-check` and M2 captures.
 - **Evidence:** [`visual/program-target-320-dark-200.png`](../../screenshots/v1-readiness/visual/program-target-320-dark-200.png).
 - **Observed:** RIR min/max placeholders clip to **"Optic"** (Optional cut) and
   sheet opens scrolled with its title/close not visible; field intent unclear
@@ -196,6 +214,10 @@ configuration.
 
 ### `V1-ACTIVE-HEADER-SCROLL`
 
+- **M2 status (draft PR, pending merge):** Opaque bordered sticky band with live
+  measured `--cockpit-sticky-offset`; rest-dock reveal snaps the card header
+  cleanly above the band so no heading is partially clipped; next-row/dock
+  clearance verified at 390/320 Light/Studio dark/200%.
 - **Evidence:** [`journeys/b/active-workout-logged-rest-390-dark.png`](../../screenshots/v1-readiness/journeys/b/active-workout-logged-rest-390-dark.png);
   clean visual capture [`visual/active-workout-logged-390-dark.png`](../../screenshots/v1-readiness/visual/active-workout-logged-390-dark.png).
 - **Observed:** In the scrolled logged/rest journey state, exercise-card title
@@ -208,6 +230,10 @@ configuration.
 
 ### `V1-RECEIPT-COMPARISON`
 
+- **M2 status (draft PR, pending merge):** Comparison now carries
+  `setsMatch`/`partialSide`/`basis`; partial sessions/sets mismatch suppress the
+  volume `%` and state `Partial session · 1 of 10 sets logged` while keeping
+  exact volume/set deltas; matched sets keep `%`; receipt + Share truth tested.
 - **Evidence:** [`journeys/b/saved-receipt-390-dark.png`](../../screenshots/v1-readiness/journeys/b/saved-receipt-390-dark.png);
   [`visual/saved-receipt-390-dark.png`](../../screenshots/v1-readiness/visual/saved-receipt-390-dark.png).
 - **Observed:** A 1-set partial session compared against a prior full 10-set
@@ -219,6 +245,11 @@ configuration.
 
 ### `V1-SHARE-DEFAULT-DRIFT`
 
+- **Resolution (owner decision, 19 December 2026):** Owner confirmed the shipped
+  defaults (**Summary + Portrait 1080×1350 + Dark + all content on + All
+  exercises**) are retained; `docs/design/share-studio.md` was reconciled to
+  those defaults with **no runtime/prefs change** (M2 branch). Historical
+  surface-audit evidence below records the pre-reconciliation state.
 - **Evidence:** [`evidence/surface-audit.json`](evidence/surface-audit.json)
   (`Share Studio default drift`), [`share-studio-390-dark.png`](../../screenshots/v1-readiness/share/share-studio-390-dark.png),
   `docs/design/share-studio.md`.
@@ -245,6 +276,12 @@ configuration.
 
 ### `V1-PROGRAM-JSON-SILENT`
 
+- **M2 status (draft PR, pending merge):** Plan JSON import previews every
+  clamp/drop/coercion (`original → used — reason`), warns on duplicate
+  normalized content with explicit **Import another copy** / **Cancel**, saves
+  storage-first and rolls back on failure with zero writes on cancel/failure;
+  clean v1 round-trips report zero adjustments. §18.7 public schemas/AI
+  examples/individual routine JSON remain deferred/recommended-only.
 - **Evidence:** [PORTABILITY.md](PORTABILITY.md); `js/programs/program-json.js`;
   [§18.7](../../IMPROVEMENT_ROADMAP.md#187-training-plan-portability-and-external-ai-interoperability--deferred-high-priority-after-v7).
 - **Observed:** Programme JSON v1 clamps sets/reps/rest/weight and drops
@@ -258,6 +295,11 @@ configuration.
 
 ### `V1-HISTORY-DOM`
 
+- **M2 status (draft PR, pending merge):** History paginates at 60 rows with
+  honest `Showing X of Y` + Show more and focus handling; filters/search/
+  calendar/day sheet still run over the full activity list. 10y/500-FIT
+  evidence: 60 rows / 2,404 DOM nodes vs 2,576 rows / 38,675 nodes (−93.78%);
+  158 ms open (124 ms render); all rows reachable; see M2 ledger.
 - **Evidence:** [`evidence/performance.json`](evidence/performance.json):
   `10y-500fit` History 2,576 rows / 36,172 DOM nodes / 430 ms open on M1
   desktop; visually clean in [`visual/history-390-dark.png`](../../screenshots/v1-readiness/visual/history-390-dark.png).
@@ -270,6 +312,9 @@ configuration.
 
 ### `V1-HOST-BEACON` (observation, host config)
 
+- **M2 status:** Documented as a host configuration observation in
+  [`docs/design/m2-ux-fixes/HOST_CSP_OBSERVATION.md`](../m2-ux-fixes/HOST_CSP_OBSERVATION.md);
+  strict CSP/runtime unchanged; optional Cloudflare dashboard action recorded.
 - **Observed:** Production Cloudflare edge injects `beacon.min.js` into HTML;
   strict CSP blocks it producing one console error. Not an app defect and no
   telemetry was added.
@@ -305,6 +350,7 @@ configuration.
 | Storage ceiling/rollback approach | `V1-QUOTA-ROLLBACK` | Reduce appState footprint/offload large archives and rollback live UI on failed writes. |
 | WLC remaining scope | `V1-WLC-SCOPE-INCOMPLETE` | Explicitly approve/sequence remaining slices or record owner waiver; do not mark partial DONE. |
 | Garmin scope for v1.0 | `V1-GARMIN-PR-BLOCKED` | Keep draft; if in v1 scope schedule reconciliation + hardware/licence gates, else declare outside v1. |
-| Share Studio default | `V1-SHARE-DEFAULT-DRIFT` | Confirm shipped Summary+Portrait+All or change runtime deliberately; update spec. |
+| Share Studio default | `V1-SHARE-DEFAULT-DRIFT` | **Owner decided (19 Dec 2026):** retain shipped Summary+Portrait+Dark+all content+All exercises; reconcile `docs/design/share-studio.md` only (no runtime/prefs change); historical drift evidence retained. |
+| M2 visual/UX + History/plan-JSON fixes | `V1-TARGET-SHEET-200`, `V1-ACTIVE-HEADER-SCROLL`, `V1-RECEIPT-COMPARISON`, `V1-HISTORY-DOM`, `V1-PROGRAM-JSON-SILENT` | **Implemented in M2 draft PR:** bounded target sheet scroll/200% stack, opaque dynamic sticky header, partial-session basis/no misleading %, 60-row History pagination (DOM −93.78%, open 158 ms), plan-import adjustment preview/duplicate explicit choice; pending exact-head CI/merge. |
 | Portability sequencing | `V1-CSV-CONVENTION-LOSS`, `V1-PROGRAM-JSON-SILENT` | Approve bounded WLC-13/§18.7 slice after P0/P1 reliability fixes or explicitly defer beyond v1.0. |
 | Physical device session | `V1-DEVICE-GATES` | Schedule owner Android + real-FIT session before tag/release; provide evidence template. |

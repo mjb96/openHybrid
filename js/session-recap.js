@@ -535,19 +535,30 @@ function fmtPace(secs) {
 }
 
 const ZONE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#f97316', '#ef4444'];
+function _comparisonBasis(c) {
+  if (!c || c.setsMatch !== false) return '';
+  if (c.partialSide === 'current') {
+    return `Partial session · ${c.currentSets} of ${c.previousSets} sets logged`;
+  }
+  return `Previous session was partial · ${c.currentSets} vs ${c.previousSets} sets last time`;
+}
+
 function _comparisonLine(r) {
   const c = r.comparison;
   if (!c) return '';
   const unit = r.weightUnit || 'kg';
   const show = (stored) => Math.round(fromCanonicalWeight(stored, unit) ?? 0);
   const signed = (value, suffix) => `${value > 0 ? '+' : ''}${value}${suffix}`;
+  const basis = _comparisonBasis(c);
   const parts = [];
+  if (basis) parts.push(basis);
   parts.push(`${signed(show(c.volumeDelta), ' ' + unit)} volume${c.volumePct != null ? ` (${signed(c.volumePct, '%')})` : ''}`);
   if (c.setsDelta !== 0) parts.push(`${signed(c.setsDelta, '')} set${Math.abs(c.setsDelta) === 1 ? '' : 's'}`);
   if (c.bestDelta != null && c.bestDelta !== 0) parts.push(`best ${signed(show(c.bestDelta), ' ' + unit)}`);
   if (c.prs > 0) parts.push(`${c.prs} PR${c.prs === 1 ? '' : 's'}`);
-  const up = c.volumeDelta > 0 || (c.bestDelta != null && c.bestDelta > 0);
-  const down = c.volumeDelta < 0 && (c.bestDelta == null || c.bestDelta <= 0);
+  const matched = c.setsMatch !== false;
+  const up = matched && (c.volumeDelta > 0 || (c.bestDelta != null && c.bestDelta > 0));
+  const down = matched && c.volumeDelta < 0 && (c.bestDelta == null || c.bestDelta <= 0);
   const tone = up ? 'is-up' : down ? 'is-down' : '';
   return `<div class="recap-compare ${tone}">
     <span class="recap-compare__label">vs last time · ${esc(fmtDate(c.previousDate))}</span>
@@ -815,7 +826,8 @@ function _studioSummary(r, insights, thresholdSec, options) {
   ].join('');
   const c = r.comparison;
   const signed = n => `${n > 0 ? '+' : ''}${n}`;
-  const comparison = c ? `<div class="studio-recap-compare"><span>Compared with ${esc(fmtDate(c.previousDate))}</span><strong>${esc(signed(Math.round(fromCanonicalWeight(c.volumeDelta, unit) ?? 0)))} ${esc(unit)} volume${c.volumePct != null ? ` (${esc(signed(c.volumePct))}%)` : ''} · ${esc(signed(c.setsDelta))} ${plural(Math.abs(c.setsDelta), 'set')}</strong></div>` : '';
+  const comparisonBasis = _comparisonBasis(c);
+  const comparison = c ? `<div class="studio-recap-compare"><span>Compared with ${esc(fmtDate(c.previousDate))}${comparisonBasis ? ` · ${esc(comparisonBasis)}` : ''}</span><strong>${esc(signed(Math.round(fromCanonicalWeight(c.volumeDelta, unit) ?? 0)))} ${esc(unit)} volume${c.volumePct != null ? ` (${esc(signed(c.volumePct))}%)` : ''} · ${esc(signed(c.setsDelta))} ${plural(Math.abs(c.setsDelta), 'set')}</strong></div>` : '';
   const recordSection = records.length ? `<section class="studio-recap-records"><h3>${records.length} personal ${plural(records.length, 'record')}</h3>${records.map(({ name, entry }) => `<div class="studio-recap-record"><div><strong>${esc(name)}</strong><span>${esc(entry.title)}</span></div><div><strong>${esc(_studioRecordValue(entry, entry.value, unit))}</strong><span>Previous ${esc(_studioRecordValue(entry, entry.previousBest, unit))}</span></div></div>`).join('')}</section>` : '';
   const lifts = r.lifts.map(l => {
     const working = l.setList.filter(s => s.working);

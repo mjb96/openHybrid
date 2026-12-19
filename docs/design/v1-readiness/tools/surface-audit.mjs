@@ -546,7 +546,7 @@ try {
       check(initial.canvas.w === 1080 && initial.canvas.h === 1350 && /Upper Strength/.test(initial.canvas.label),
         'Share Studio canvas paints the real default 1080×1350 preview for the saved session', JSON.stringify(initial.canvas));
       if (initial.canvas.h === 1350) {
-        observe('Share Studio default drift', 'The shipped default prefs are Summary + Portrait (1080×1350) with All exercises; docs/design/share-studio.md still says default Story 9:16 + Summary detail up to five exercises. Reconcile the specification/docs or change the default under owner approval; runtime behaviour is internally consistent.');
+        observe('Share Studio default confirmed', 'Owner confirmed the shipped defaults (Summary + Portrait 1080×1350 + Dark + all content on + All exercises) are retained; docs/design/share-studio.md is reconciled with no runtime/prefs change.');
       }
       check(initial.overflow <= 1, 'Share Studio has no horizontal overflow at 390', initial.overflow);
       await shot(page, SHARE_OUT, 'share-studio-390-dark');

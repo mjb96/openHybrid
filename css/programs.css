@@ -3042,33 +3042,64 @@ html[data-theme="dark"] .active-prog-continue-btn:not(.active-prog-continue-btn-
 .detail-equipment-block { margin-top: 14px; }
 
 /* ── Per-exercise target sheet (PL5) ─────────────────────────────────────── */
-.program-editor__target-sheet { max-width: 460px; }
-.program-editor__target-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.program-editor__target-head h2 { margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--text-primary); }
+.program-editor__target-overlay { align-items: center; overflow-y: auto; }
+.program-editor__target-sheet {
+  max-width: 460px;
+  max-height: calc(100vh - (2 * var(--space-5)));
+  max-height: calc(100dvh - (2 * var(--space-5)) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+}
+.program-editor__target-head {
+  flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0;
+}
+.program-editor__target-head h2 {
+  margin: 0; min-width: 0; font-size: 1.05rem; font-weight: 800; color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
 .program-editor__target-head button {
-  width: var(--touch-target); height: var(--touch-target);
+  flex: 0 0 auto;
+  width: var(--touch-target); min-width: var(--touch-target);
+  height: var(--touch-target); min-height: var(--touch-target);
   border: 0; border-radius: 12px; background: transparent; color: var(--text-secondary);
   font-size: 1.2rem; cursor: pointer;
 }
-.program-editor__target-default { margin: 4px 0 12px; font-size: .78rem; color: var(--text-muted); }
-.program-editor__target-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.program-editor__target-grid label { display: grid; gap: 6px; }
-.program-editor__target-grid span { font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+.program-editor__target-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 4px 2px 0 0; margin-top: 4px;
+}
+.program-editor__target-body:focus { outline: none; }
+.program-editor__target-default { margin: 0 0 12px; font-size: .78rem; color: var(--text-muted); }
+.program-editor__target-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr));
+  gap: 10px;
+}
+.program-editor__target-grid label { display: grid; gap: 6px; min-width: 0; }
+.program-editor__target-grid span { font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); overflow-wrap: anywhere; }
 .program-editor__target-grid input {
-  width: 100%; min-height: var(--touch-target); padding: 8px 10px;
+  width: 100%; min-width: 0; box-sizing: border-box;
+  min-height: var(--touch-target); padding: 8px 10px;
   border: 1px solid var(--border-light); border-radius: 10px;
   background: var(--bg-input); color: var(--text-primary); font-size: .95rem;
 }
-.program-editor__target-hint { margin: 12px 0 14px; font-size: .72rem; line-height: 1.5; color: var(--text-muted); }
+@media (max-width: 360px) {
+  .program-editor__target-grid input { padding-inline: 6px; }
+}
+.program-editor__target-hint { margin: 12px 0 4px; font-size: .72rem; line-height: 1.5; color: var(--text-muted); }
 .program-editor__target-effort { display: block; margin-top: 2px; color: var(--accent-text, var(--accent)); font-size: .64rem; font-weight: 650; line-height: 1.25; }
-.program-editor__target-actions { display: flex; gap: 10px; }
+.program-editor__target-actions {
+  flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-light);
+}
 .program-editor__target-clear {
-  flex: 1; min-height: var(--touch-target);
+  flex: 1 1 130px; min-height: var(--touch-target);
   border: 1px solid var(--border-light); border-radius: 12px;
   background: transparent; color: var(--text-primary); font-weight: 700; cursor: pointer;
 }
 .program-editor__target-save {
-  flex: 1; min-height: var(--touch-target);
+  flex: 1 1 130px; min-height: var(--touch-target);
   border: 0; border-radius: 12px;
   background: var(--accent-blue); color: #fff; font-weight: 700; cursor: pointer;
 }

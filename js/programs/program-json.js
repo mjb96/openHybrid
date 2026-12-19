@@ -6,6 +6,11 @@
 // import it on another device. Only plan content is included — no history,
 // health data, account data or executable content. Imported plans become normal
 // custom programs and never overwrite a catalog/shared program.
+//
+// V1-PROGRAM-JSON-SILENT: parsing also returns a transparent adjustment report
+// (path, original → used, reason) and duplicate fingerprints so the import UI
+// can preview every clamp/drop/coercion and require an explicit choice before
+// writing. Existing v1 files remain fully readable.
 // =============================================================================
 
 import { secureRandomSuffix } from '../util/secure-id.js';
@@ -17,24 +22,128 @@ export const PLAN_FILE_FORMAT = 'openhybrid-plan';
 export const PLAN_FILE_VERSION = 1;
 
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const PLAN_KEYS = new Set([
+  'name', 'totalWeeks', 'tagline', 'description', 'category', 'difficulty',
+  'equipment', 'goals', 'days', 'prescriptions', 'weeklyVolModifiers',
+  'progressionStyle', 'progressionModel', 'dossier',
+]);
+const ENVELOPE_KEYS = new Set(['format', 'version', 'exportedAt', 'plan']);
+const DAY_FIELDS = new Set(['title', 'badge', 'color', 'desc', 'runs', 'lifts']);
+const WEEK_FIELDS = new Set(['sets', 'reps', 'intensityLabel', 'deload']);
+const TARGET_KEYS = new Set([
+  'sets', 'reps', 'restSec', 'weight',
+  'targetRirMin', 'targetRirMax', 'targetRpeMin', 'targetRpeMax',
+  'rirMin', 'rirMax',
+]);
+const DOSSIER_KEYS = new Set(['creator', 'focus', 'philosophy']);
+const EFFORT_KEYS = ['targetRirMin', 'targetRirMax', 'targetRpeMin', 'targetRpeMax', 'rirMin', 'rirMax'];
+const MAX_REPORT_ITEMS = 200;
+export const PLAN_PREVIEW_ADJUSTMENT_LIMIT = 16;
 
+const isRecord = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 const str = (value, fallback = '') => (typeof value === 'string' ? value : fallback);
 const strings = (value) => (Array.isArray(value)
   ? value.filter((item) => typeof item === 'string' && item.trim() && !isUnsafeRecordKey(item.trim()))
   : []);
 
-function normalizeDays(days) {
+/** Serialize an original/used value for durable adjustment reports. */
+function sealReportValue(value) {
+  if (value === undefined) return '(missing)';
+  if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    if (typeof value === 'string' && value.length > 160) return `${value.slice(0, 157)}…`;
+    return value;
+  }
+  let text;
+  try { text = JSON.stringify(value); }
+  catch { text = String(value); }
+  if (typeof text !== 'string') text = String(value);
+  return text.length > 160 ? `${text.slice(0, 157)}…` : text;
+}
+
+function createReport() {
+  /** @type {Array<{path:string, original:any, used:any, reason:string}>} */
+  const adjustments = [];
+  let total = 0;
+  return {
+    /** @param {string} path @param {any} original @param {any} used @param {string} reason */
+    add(path, original, used, reason) {
+      total += 1;
+      if (adjustments.length >= MAX_REPORT_ITEMS) return;
+      adjustments.push({
+        path,
+        original: sealReportValue(original),
+        used: sealReportValue(used),
+        reason,
+      });
+    },
+    finish() {
+      return {
+        adjustments,
+        adjustmentCount: total,
+        adjustmentsTruncated: total > adjustments.length,
+      };
+    },
+  };
+}
+
+function note(report, path, original, used, reason) {
+  if (report) report.add(path, original, used, reason);
+}
+
+function noteUnknownKeys(report, basePath, source, allowed) {
+  if (!report || !isRecord(source)) return;
+  for (const key of Object.keys(source)) {
+    if (!allowed.has(key)) note(report, `${basePath}.${key}`, source[key], null, 'unsupported field ignored');
+  }
+}
+
+function stringField(report, path, source, key, fallback, missingIsDefault = true) {
+  const raw = source?.[key];
+  if (typeof raw === 'string') return raw;
+  if (raw === undefined && missingIsDefault) return fallback;
+  note(report, path, raw, fallback, missingIsDefault ? 'expected text; using default' : 'expected text; omitted');
+  return fallback;
+}
+
+/** @param {any} days @param {any} report */
+function normalizeDays(days, report = null) {
   const out = {};
+  if (isRecord(days)) noteUnknownKeys(report, 'days', days, new Set(DAY_KEYS));
+  else if (days !== undefined) note(report, 'days', days, null, 'days must be an object; using rest days');
   for (const day of DAY_KEYS) {
-    const source = days?.[day] && typeof days[day] === 'object' ? days[day] : {};
-    out[day] = {
-      title: str(source.title, 'Rest'),
-      badge: str(source.badge, source.title === 'Rest' ? 'Rest' : 'Training'),
-      color: str(source.color, 'var(--text-muted)'),
-      desc: str(source.desc),
-      runs: str(source.runs, 'Rest'),
-      lifts: strings(source.lifts),
-    };
+    const rawDay = days?.[day];
+    const validDay = isRecord(rawDay);
+    if (rawDay !== undefined && !validDay) {
+      note(report, `days.${day}`, rawDay, { title: 'Rest' }, 'invalid day; reset to Rest');
+    }
+    const source = validDay ? rawDay : {};
+    if (validDay) noteUnknownKeys(report, `days.${day}`, source, DAY_FIELDS);
+    const title = stringField(report, `days.${day}.title`, source, 'title', 'Rest');
+    const badgeFallback = source.title === 'Rest' ? 'Rest' : 'Training';
+    const badge = stringField(report, `days.${day}.badge`, source, 'badge', badgeFallback);
+    const color = stringField(report, `days.${day}.color`, source, 'color', 'var(--text-muted)');
+    const desc = stringField(report, `days.${day}.desc`, source, 'desc', '');
+    const runs = stringField(report, `days.${day}.runs`, source, 'runs', 'Rest');
+    const rawLifts = source.lifts;
+    let lifts = [];
+    if (rawLifts === undefined) {
+      lifts = [];
+    } else if (!Array.isArray(rawLifts)) {
+      note(report, `days.${day}.lifts`, rawLifts, [], 'exercises must be a list; omitted');
+    } else {
+      lifts = strings(rawLifts);
+      const dropped = rawLifts.filter((item) => !(typeof item === 'string' && item.trim() && !isUnsafeRecordKey(item.trim())));
+      if (dropped.length) {
+        note(
+          report,
+          `days.${day}.lifts`,
+          dropped.length === 1 ? dropped[0] : dropped,
+          lifts,
+          `${dropped.length} invalid, empty or unsafe exercise name${dropped.length === 1 ? '' : 's'} omitted`,
+        );
+      }
+    }
+    out[day] = { title, badge, color, desc, runs, lifts };
   }
   return out;
 }
@@ -42,32 +151,124 @@ function normalizeDays(days) {
 // Per-exercise targets. Additive in v1: an older app ignores the field, a newer
 // app importing an older file simply gets the week modifier. Only lifts the day
 // actually contains survive, and every value is bounded (an imported file must
-// not be able to write 9,999 sets or a 500 kg starting load).
-function normalizePrescriptions(source, days) {
+// not be able to write 9,999 sets or a 500 kg starting load). Every clamp/drop
+// is recorded in `report` so the importer can show original → used + reason.
+function normalizePrescriptions(source, days, report = null) {
   const out = {};
-  if (!source || typeof source !== 'object' || Array.isArray(source)) return out;
+  if (source === undefined) return out;
+  if (!isRecord(source)) {
+    note(report, 'prescriptions', source, null, 'expected a day target map; omitted');
+    return out;
+  }
+  noteUnknownKeys(report, 'prescriptions', source, new Set(DAY_KEYS));
   const int = (value, lo, hi, fallback) => {
     const n = Math.round(Number(value));
     return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
   };
   for (const day of DAY_KEYS) {
     const byLift = source[day];
-    if (!byLift || typeof byLift !== 'object' || Array.isArray(byLift)) continue;
+    if (byLift == null) continue;
+    if (!isRecord(byLift)) {
+      note(report, `prescriptions.${day}`, byLift, null, 'invalid day target map; omitted');
+      continue;
+    }
     const lifts = new Set(days?.[day]?.lifts || []);
     const entry = {};
     for (const [name, target] of Object.entries(byLift)) {
-      if (!lifts.has(name) || !target || typeof target !== 'object') continue;
-      const sets = int(target.sets, 1, 20, 0);
-      if (!sets) continue;
-      const item = { sets, reps: String(target.reps == null ? '8' : target.reps).trim().slice(0, 24) || '8' };
-      const rest = int(target.restSec, 0, 900, 0);
-      if (rest > 0) item.restSec = rest;
-      const weight = Number(target.weight);
-      if (Number.isFinite(weight) && weight > 0) item.weight = Math.min(500, Math.round(weight * 100) / 100);
+      const targetPath = `prescriptions.${day}.${name}`;
+      if (!lifts.has(name)) {
+        note(report, targetPath, target, null, 'exercise is not on this day; target omitted');
+        continue;
+      }
+      if (!isRecord(target)) {
+        note(report, targetPath, target, null, 'target must be an object; omitted');
+        continue;
+      }
+      noteUnknownKeys(report, targetPath, target, TARGET_KEYS);
+      const rawSets = target.sets;
+      const sets = int(rawSets, 1, 20, 0);
+      if (!sets) {
+        note(
+          report,
+          `${targetPath}.sets`,
+          rawSets,
+          null,
+          rawSets === undefined ? 'sets is missing; target omitted' : 'sets must be between 1 and 20; target omitted',
+        );
+        continue;
+      }
+      if (rawSets !== undefined && rawSets !== sets) {
+        note(report, `${targetPath}.sets`, rawSets, sets, 'sets rounded/clamped to 1–20');
+      }
+      const rawReps = target.reps;
+      const reps = String(target.reps == null ? '8' : target.reps).trim().slice(0, 24) || '8';
+      if (rawReps !== undefined && rawReps !== reps) {
+        note(
+          report,
+          `${targetPath}.reps`,
+          rawReps,
+          reps,
+          rawReps === null ? 'empty reps defaulted to 8' : typeof rawReps !== 'string' ? 'reps converted to text' : 'reps trimmed or limited to 24 characters',
+        );
+      }
+      const item = { sets, reps };
+      const rawRest = target.restSec;
+      const rest = int(rawRest, 0, 900, 0);
+      if (rawRest !== undefined) {
+        if (rest > 0) {
+          if (rawRest !== rest) note(report, `${targetPath}.restSec`, rawRest, rest, 'rest rounded/clamped to 0–900 seconds');
+          item.restSec = rest;
+        } else {
+          note(report, `${targetPath}.restSec`, rawRest, null, Number(rawRest) === 0 ? 'zero rest omitted' : 'rest must be between 0 and 900 seconds; omitted');
+        }
+      } else if (rest > 0) {
+        item.restSec = rest;
+      }
+      const rawWeight = target.weight;
+      const weightNumber = Number(rawWeight);
+      let weight = null;
+      if (Number.isFinite(weightNumber) && weightNumber > 0) weight = Math.min(500, Math.round(weightNumber * 100) / 100);
+      if (rawWeight !== undefined) {
+        if (weight == null) {
+          note(report, `${targetPath}.weight`, rawWeight, null, 'weight must be a positive number; omitted');
+        } else {
+          if (rawWeight !== weight) {
+            note(
+              report,
+              `${targetPath}.weight`,
+              rawWeight,
+              weight,
+              weightNumber > 500 ? 'weight clamped to 500 kg' : typeof rawWeight !== 'number' ? 'weight converted to number' : 'weight rounded to two decimals',
+            );
+          }
+          item.weight = weight;
+        }
+      }
       const effort = normalizeEffortTarget(target);
+      const hasEffortField = EFFORT_KEYS.some((key) => Object.prototype.hasOwnProperty.call(target, key));
+      const rawEffort = Object.fromEntries(EFFORT_KEYS
+        .filter((key) => Object.prototype.hasOwnProperty.call(target, key))
+        .map((key) => [key, target[key]]));
+      const directEffort = effort
+        && Object.keys(rawEffort).every((key) => key === 'targetRirMin' || key === 'targetRirMax')
+        && rawEffort.targetRirMin === effort.rirMin
+        && rawEffort.targetRirMax === effort.rirMax;
       if (effort) {
         item.targetRirMin = effort.rirMin;
         item.targetRirMax = effort.rirMax;
+      }
+      if (hasEffortField && !directEffort) {
+        if (!effort) {
+          note(report, `${targetPath}.effort`, rawEffort, null, 'empty or invalid effort target; omitted');
+        } else {
+          note(
+            report,
+            `${targetPath}.effort`,
+            rawEffort,
+            { targetRirMin: effort.rirMin, targetRirMax: effort.rirMax },
+            'effort target normalized to target RIR range',
+          );
+        }
       }
       entry[name] = item;
     }
@@ -76,10 +277,37 @@ function normalizePrescriptions(source, days) {
   return out;
 }
 
-function normalizeWeeks(source, totalWeeks) {
+function normalizeWeeks(source, totalWeeks, report = null) {
+  if (source !== undefined && source !== null && !isRecord(source)) {
+    note(report, 'weeklyVolModifiers', source, null, 'expected a week map; using defaults');
+  }
+  if (isRecord(source)) {
+    for (const key of Object.keys(source)) {
+      if (!/^[1-9]\d*$/.test(key)) {
+        note(report, `weeklyVolModifiers.${key}`, source[key], null, 'invalid week key; ignored');
+      } else if (Number(key) > totalWeeks) {
+        note(report, `weeklyVolModifiers.${key}`, source[key], null, 'week is outside totalWeeks; ignored');
+      }
+    }
+  }
   const out = {};
   for (let week = 1; week <= totalWeeks; week++) {
-    const mod = source?.[week] ?? source?.[String(week)] ?? {};
+    const rawMod = source?.[week] ?? source?.[String(week)];
+    const mod = rawMod && typeof rawMod === 'object' && !Array.isArray(rawMod) ? rawMod : null;
+    if (rawMod !== undefined && rawMod !== null && !mod) {
+      note(report, `weeklyVolModifiers.${week}`, rawMod, null, 'invalid week modifier; using defaults');
+    }
+    if (mod) {
+      noteUnknownKeys(report, `weeklyVolModifiers.${week}`, mod, WEEK_FIELDS);
+      if (mod.intensityLabel !== undefined && typeof mod.intensityLabel !== 'string') {
+        note(report, `weeklyVolModifiers.${week}.intensityLabel`, mod.intensityLabel, '', 'expected text; omitted');
+      }
+      if (mod.deload !== undefined && typeof mod.deload !== 'boolean') {
+        note(report, `weeklyVolModifiers.${week}.deload`, mod.deload, mod.deload ? true : null, mod.deload ? 'deload flag converted to boolean' : 'false deload flag omitted');
+      } else if (mod.deload === false) {
+        note(report, `weeklyVolModifiers.${week}.deload`, false, null, 'false deload flag omitted');
+      }
+    }
     out[String(week)] = {
       sets: mod?.sets ?? 3,
       reps: mod?.reps ?? 10,
@@ -90,36 +318,90 @@ function normalizeWeeks(source, totalWeeks) {
   return out;
 }
 
-function planContent(plan) {
-  const totalWeeks = Math.max(1, Math.min(104, parseInt(String(plan?.totalWeeks), 10) || 12));
-  const name = str(plan?.name).trim();
+/** @param {any} plan @param {ReturnType<typeof createReport>|null} report */
+function planContent(plan, report = null) {
+  if (isRecord(plan)) noteUnknownKeys(report, 'plan', plan, PLAN_KEYS);
+  const rawWeeks = plan?.totalWeeks;
+  const parsedWeeks = parseInt(String(rawWeeks), 10) || 12;
+  const totalWeeks = Math.max(1, Math.min(104, parsedWeeks));
+  if (rawWeeks !== undefined && rawWeeks !== totalWeeks) {
+    const numeric = Number(rawWeeks);
+    let reason = 'week count converted to a whole number';
+    if (rawWeeks === null || !Number.isFinite(numeric) || Math.floor(numeric) === 0) {
+      reason = 'invalid week count; defaulted to 12 weeks';
+    } else if (numeric > 104) {
+      reason = 'clamped to the maximum of 104 weeks';
+    } else if (numeric < 1) {
+      reason = 'clamped to at least 1 week';
+    } else if (!Number.isInteger(numeric)) {
+      reason = 'week count truncated to a whole number';
+    }
+    note(report, 'totalWeeks', rawWeeks, totalWeeks, reason);
+  }
+  const rawName = plan?.name;
+  const name = str(rawName).trim();
   if (!name) throw new Error('The plan has no name.');
+  if (rawName !== name) note(report, 'name', rawName, name, 'name trimmed');
   const sourceDays = plan?.days && typeof plan.days === 'object' ? plan.days : null;
   if (!sourceDays) throw new Error('The plan has no days.');
-  const days = normalizeDays(sourceDays);
+  const days = normalizeDays(sourceDays, report);
   const hasTraining = DAY_KEYS.some((day) => days[day].lifts.length || (days[day].runs && !/^rest$/i.test(days[day].runs)));
   if (!hasTraining) throw new Error('The plan has no training days.');
+
+  const tagline = stringField(report, 'tagline', plan, 'tagline', '');
+  const description = stringField(report, 'description', plan, 'description', '');
+  const category = stringField(report, 'category', plan, 'category', 'custom');
+  const difficulty = stringField(report, 'difficulty', plan, 'difficulty', 'intermediate');
+  const listField = (key) => {
+    const raw = plan?.[key];
+    if (raw === undefined) return [];
+    if (!Array.isArray(raw)) {
+      note(report, key, raw, [], 'expected a list; omitted');
+      return [];
+    }
+    const kept = strings(raw);
+    const dropped = raw.filter((item) => !(typeof item === 'string' && item.trim() && !isUnsafeRecordKey(item.trim())));
+    if (dropped.length) {
+      note(report, key, dropped.length === 1 ? dropped[0] : dropped, kept, `${dropped.length} invalid or unsafe entr${dropped.length === 1 ? 'y' : 'ies'} omitted`);
+    }
+    return kept;
+  };
+  const equipment = listField('equipment');
+  const goals = listField('goals');
+  const prescriptions = normalizePrescriptions(plan?.prescriptions, days, report);
+  let progressionStyle = null;
+  if (plan?.progressionStyle !== undefined) {
+    if (isProgressionStyle(plan.progressionStyle)) progressionStyle = plan.progressionStyle;
+    else note(report, 'progressionStyle', plan.progressionStyle, null, 'unsupported progression style; omitted');
+  }
+  const progressionModel = stringField(report, 'progressionModel', plan, 'progressionModel', '');
+  const rawDossier = plan?.dossier;
+  if (rawDossier !== undefined && !isRecord(rawDossier)) {
+    note(report, 'dossier', rawDossier, null, 'expected creator/focus/philosophy text; using defaults');
+  } else if (isRecord(rawDossier)) {
+    noteUnknownKeys(report, 'dossier', rawDossier, DOSSIER_KEYS);
+  }
+  const dossierSource = isRecord(rawDossier) ? rawDossier : {};
+  const dossier = {
+    creator: stringField(report, 'dossier.creator', dossierSource, 'creator', 'Imported'),
+    focus: stringField(report, 'dossier.focus', dossierSource, 'focus', 'Imported plan'),
+    philosophy: stringField(report, 'dossier.philosophy', dossierSource, 'philosophy', 'A plan imported into openHybrid.'),
+  };
   return {
     name,
     totalWeeks,
-    tagline: str(plan?.tagline),
-    description: str(plan?.description),
-    category: str(plan?.category, 'custom'),
-    difficulty: str(plan?.difficulty, 'intermediate'),
-    equipment: strings(plan?.equipment),
-    goals: strings(plan?.goals),
+    tagline,
+    description,
+    category,
+    difficulty,
+    equipment,
+    goals,
     days,
-    ...(Object.keys(normalizePrescriptions(plan?.prescriptions, days)).length
-      ? { prescriptions: normalizePrescriptions(plan?.prescriptions, days) }
-      : {}),
-    weeklyVolModifiers: normalizeWeeks(plan?.weeklyVolModifiers, totalWeeks),
-    ...(isProgressionStyle(plan?.progressionStyle) ? { progressionStyle: plan.progressionStyle } : {}),
-    progressionModel: str(plan?.progressionModel),
-    dossier: {
-      creator: str(plan?.dossier?.creator, 'Imported'),
-      focus: str(plan?.dossier?.focus, 'Imported plan'),
-      philosophy: str(plan?.dossier?.philosophy, 'A plan imported into openHybrid.'),
-    },
+    ...(Object.keys(prescriptions).length ? { prescriptions } : {}),
+    weeklyVolModifiers: normalizeWeeks(plan?.weeklyVolModifiers, totalWeeks, report),
+    ...(progressionStyle ? { progressionStyle } : {}),
+    progressionModel,
+    dossier,
   };
 }
 
@@ -133,15 +415,118 @@ export function buildPlanFile(program) {
   };
 }
 
-/** Parse a .json plan file (or a bare exported plan object). */
-export function parsePlanFile(text) {
+/**
+ * Parse a v1 plan file (or bare exported plan object) and return the plan with
+ * every normalization adjustment reported (original → used + reason).
+ * @param {string} text
+ */
+export function inspectPlanFile(text) {
   let parsed;
   try { parsed = JSON.parse(String(text || '')); }
   catch { throw new Error('That file is not valid JSON.'); }
   if (!parsed || typeof parsed !== 'object') throw new Error('That file is not a plan.');
   if (parsed.format && parsed.format !== PLAN_FILE_FORMAT) throw new Error('That JSON is not an openHybrid plan.');
-  const plan = parsed.plan && typeof parsed.plan === 'object' ? parsed.plan : parsed;
-  return planContent(plan);
+  const report = createReport();
+  const envelope = isRecord(parsed) && parsed.plan && typeof parsed.plan === 'object' ? true : false;
+  if (envelope) {
+    for (const key of Object.keys(parsed)) {
+      if (!ENVELOPE_KEYS.has(key)) note(report, `file.${key}`, parsed[key], null, 'unsupported field ignored');
+    }
+  }
+  const planSource = envelope ? parsed.plan : parsed;
+  const plan = planContent(planSource, report);
+  return { plan, ...report.finish() };
+}
+
+/** Parse a .json plan file (or a bare exported plan object). */
+export function parsePlanFile(text) {
+  return inspectPlanFile(text).plan;
+}
+
+function canonicalStringify(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(canonicalStringify).join(',')}]`;
+  return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalStringify(value[key])}`).join(',')}}`;
+}
+
+/** Stable content fingerprint for duplicate-import warnings (ignores ids/dates). */
+export function planFingerprint(plan) {
+  const canonical = canonicalStringify(planContent(plan));
+  let hash = 2166136261;
+  for (let index = 0; index < canonical.length; index += 1) {
+    hash ^= canonical.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `plan-${(hash >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/**
+ * Existing custom programs whose normalized plan content matches this plan.
+ * @param {any} plan
+ * @param {any[]} [programs]
+ * @returns {Array<{id:string, name:string}>}
+ */
+export function findDuplicatePrograms(plan, programs = []) {
+  let target;
+  try { target = planFingerprint(plan); }
+  catch { return []; }
+  const matches = [];
+  for (const program of Array.isArray(programs) ? programs : []) {
+    let fingerprint;
+    try { fingerprint = planFingerprint(program); }
+    catch { continue; }
+    if (fingerprint === target) matches.push({ id: String(program?.id || ''), name: String(program?.name || 'Untitled plan') });
+  }
+  return matches;
+}
+
+/** Render an adjustment value for the preview dialog. */
+export function formatPlanReportValue(value) {
+  if (value === null) return '(none)';
+  if (value === undefined) return '(missing)';
+  if (typeof value === 'string') return JSON.stringify(value);
+  return String(value);
+}
+
+/**
+ * Human-readable preview lines for the plan import confirmation.
+ * @param {any} plan normalized plan
+ * @param {{ adjustments?: any[], adjustmentCount?: number }} [report]
+ * @param {Array<{id?:string,name?:string}>} [duplicates]
+ */
+export function planImportPreviewLines(plan, report = {}, duplicates = []) {
+  const lines = [];
+  const trainingDays = DAY_KEYS.filter((day) => {
+    const entry = plan?.days?.[day];
+    return (entry?.lifts?.length || 0) > 0 || (entry?.runs && !/^rest$/i.test(entry.runs));
+  }).length;
+  const weeks = Number(plan?.totalWeeks) || 1;
+  lines.push(`${plan?.name || 'Plan'} · ${weeks} week${weeks === 1 ? '' : 's'} · ${trainingDays} training day${trainingDays === 1 ? '' : 's'}`);
+  if (Array.isArray(duplicates) && duplicates.length) {
+    const names = duplicates.map((item) => `"${item?.name || 'Untitled plan'}"`).join(', ');
+    lines.push('');
+    lines.push(
+      `Duplicate warning: ${names} already ${duplicates.length === 1 ? 'matches' : 'match'} this plan content. `
+      + 'Choose Import another copy to add a second copy, or Cancel to keep your plans unchanged.',
+    );
+  }
+  const adjustments = Array.isArray(report?.adjustments) ? report.adjustments : [];
+  const count = Math.max(Number(report?.adjustmentCount) || 0, adjustments.length);
+  if (count > 0) {
+    lines.push('');
+    lines.push(`${count} normalization adjustment${count === 1 ? '' : 's'} will be applied:`);
+    for (const item of adjustments.slice(0, PLAN_PREVIEW_ADJUSTMENT_LIMIT)) {
+      lines.push(`• ${item.path}: ${formatPlanReportValue(item.original)} → ${formatPlanReportValue(item.used)} — ${item.reason}`);
+    }
+    const shown = Math.min(adjustments.length, PLAN_PREVIEW_ADJUSTMENT_LIMIT);
+    if (count > shown) lines.push(`…and ${count - shown} more adjustment${count - shown === 1 ? '' : 's'} (total ${count}).`);
+  } else {
+    lines.push('');
+    lines.push('No normalization changes are needed.');
+  }
+  lines.push('');
+  lines.push('Nothing is saved until you confirm.');
+  return lines;
 }
 
 /** Turn a parsed plan into a new editable custom program. */

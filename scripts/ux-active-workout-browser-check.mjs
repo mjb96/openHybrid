@@ -1018,6 +1018,12 @@ async function runRestLayoutPass(browser, { width, theme, zoom = false, safeBott
         gaps.push(actionButtons[index].getBoundingClientRect().left - actionButtons[index - 1].getBoundingClientRect().right);
       }
       const style = bar ? getComputedStyle(bar) : null;
+      const card = document.querySelector('#cockpitExercisesContainer .cockpit-exercise:not(.collapsed)');
+      const header = card?.querySelector('.cockpit-header');
+      const stickyRect = rect(sticky);
+      const cardRect = rect(card);
+      const headerRect = rect(header);
+      const stickyStyle = sticky ? getComputedStyle(sticky) : null;
       return {
         active: !!bar?.classList.contains('active'),
         status: document.getElementById('restTimerStatus')?.textContent?.trim() || '',
@@ -1025,7 +1031,16 @@ async function runRestLayoutPass(browser, { width, theme, zoom = false, safeBott
         bar: barRect,
         nav: navRect,
         navInset: navRect ? Math.round(innerHeight - navRect.bottom) : null,
-        stickyBottom: rect(sticky)?.bottom || 0,
+        stickyBottom: stickyRect?.bottom || 0,
+        stickyHeight: stickyRect?.height || 0,
+        stickyBackground: stickyStyle?.backgroundColor || '',
+        stickyBackdrop: stickyStyle?.backdropFilter || stickyStyle?.webkitBackdropFilter || '',
+        stickyBorderBottom: parseFloat(stickyStyle?.borderBottomWidth || '0') || 0,
+        stickyOffset: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cockpit-sticky-offset')) || 0,
+        card: cardRect,
+        header: headerRect,
+        cardHeaderPartial: !!(cardRect && headerRect && stickyRect
+          && cardRect.top < stickyRect.bottom - 1 && headerRect.bottom > stickyRect.bottom + 1),
         nextRow: rect(nextRow),
         gap: barRect && navRect ? navRect.top - barRect.bottom : null,
         controls,
@@ -1045,6 +1060,13 @@ async function runRestLayoutPass(browser, { width, theme, zoom = false, safeBott
 
     const layout = await read();
     check(layout.active, `${tag}: ticking a set did not open the rest dock`);
+    check(/^rgb\(\d/.test(layout.stickyBackground) && layout.stickyBackdrop === 'none'
+      && layout.stickyBorderBottom >= 1,
+    `${tag}: sticky active-session band is not opaque bordered chrome (${layout.stickyBackground}, backdrop ${layout.stickyBackdrop}, border ${layout.stickyBorderBottom})`);
+    check(Math.abs(layout.stickyOffset - layout.stickyHeight) <= 2,
+      `${tag}: dynamic sticky scroll offset ${layout.stickyOffset}px disagrees with measured ${layout.stickyHeight}px`);
+    check(!layout.cardHeaderPartial,
+      `${tag}: scrolled card heading is clipped by the sticky band (${JSON.stringify({ card: layout.card, header: layout.header, stickyBottom: layout.stickyBottom })})`);
     check(layout.status === 'Rest', `${tag}: running rest status is "${layout.status}"`);
     check(/^\d+:\d\d$/.test(layout.clock), `${tag}: running rest clock is "${layout.clock}"`);
     check(layout.gap != null && Math.abs(layout.gap - 8) <= 1,

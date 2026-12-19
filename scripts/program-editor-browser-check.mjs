@@ -706,6 +706,92 @@ for (const width of [320, 390]) {
   await context.close();
 }
 
+// V1-TARGET-SHEET-200: the target sheet keeps its header/close/actions visible
+// and stacks fields at 320px/200% with unclipped placeholders and scrollable body.
+for (const width of [320, 390]) {
+  const { context, page } = await openEditor(width, 'html{font-size:200%!important;}');
+  await openDay(page);
+  await page.click('#builderViewContainer [data-action="b-lift-target"]');
+  await page.waitForSelector('#builderTargetSheet.active', { timeout: 4000 });
+  // Let the managed-modal entry transform finish before measuring the 44px
+  // close target and layout boxes.
+  await page.waitForTimeout(380);
+  const targetLayout = await page.evaluate(() => {
+    const root = document.getElementById('builderTargetSheet');
+    const sheet = root.querySelector('.program-editor__target-sheet');
+    const body = root.querySelector('.program-editor__target-body');
+    const grid = root.querySelector('.program-editor__target-grid');
+    const title = document.getElementById('builderTargetTitle');
+    const close = root.querySelector('[data-action="b-close-target"]');
+    const actions = root.querySelector('.program-editor__target-actions');
+    const rect = (el) => {
+      const r = el?.getBoundingClientRect();
+      return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height } : null;
+    };
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const inputMeasures = [...root.querySelectorAll('.program-editor__target-grid input')].map((input) => {
+      const style = getComputedStyle(input);
+      ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const needed = ctx.measureText(input.placeholder || '').width;
+      const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 2;
+      const available = input.clientWidth - padding;
+      return { id: input.id, placeholder: input.placeholder, needed: Math.round(needed), available: Math.round(available), fits: needed <= available + 1 };
+    });
+    const labels = [...root.querySelectorAll('.program-editor__target-grid label')].map(rect);
+    return {
+      viewport: { w: innerWidth, h: innerHeight },
+      sheet: rect(sheet), body: rect(body), title: rect(title), close: rect(close), actions: rect(actions),
+      titleText: title?.textContent?.trim() || '',
+      gridColumns: getComputedStyle(grid).gridTemplateColumns,
+      labels,
+      singleColumn: labels.length > 1 && labels.every((label, index) => index === 0 || label.top >= labels[index - 1].bottom - 1),
+      inputMeasures,
+      overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      bodyScrollHeight: body?.scrollHeight || 0,
+      bodyClientHeight: body?.clientHeight || 0,
+      initialBodyScrollTop: body?.scrollTop || 0,
+      closeSize: rect(close)?.height || 0,
+    };
+  });
+  check(targetLayout.titleText === 'Bench Press', `${width}px @200% target: title missing (${targetLayout.titleText})`);
+  check(targetLayout.sheet && targetLayout.sheet.top >= -1 && targetLayout.sheet.bottom <= targetLayout.viewport.h + 1,
+    `${width}px @200% target: sheet leaves the viewport (${JSON.stringify(targetLayout.sheet)} in ${targetLayout.viewport.h})`);
+  check(targetLayout.title && targetLayout.title.top >= 0 && targetLayout.title.bottom <= targetLayout.viewport.h,
+    `${width}px @200% target: title not visible on open`);
+  check(targetLayout.closeSize >= 44 && targetLayout.close && targetLayout.close.right <= targetLayout.viewport.w + 1
+    && targetLayout.close.top >= 0 && targetLayout.close.bottom <= targetLayout.viewport.h,
+    `${width}px @200% target: close control not reachable/44px (${targetLayout.closeSize})`);
+  check(targetLayout.actions && targetLayout.actions.top >= 0 && targetLayout.actions.bottom <= targetLayout.viewport.h + 1,
+    `${width}px @200% target: actions are not visible in the sheet frame`);
+  check(targetLayout.singleColumn, `${width}px @200% target: fields did not stack single-column (${targetLayout.gridColumns})`);
+  const clipped = targetLayout.inputMeasures.filter((entry) => !entry.fits);
+  check(clipped.length === 0, `${width}px @200% target: placeholder clips (${clipped.map((c) => `${c.placeholder}:${c.needed}>${c.available}`).join(',')})`);
+  check(targetLayout.overflowX <= 0, `${width}px @200% target: horizontal overflow`);
+  check(targetLayout.initialBodyScrollTop === 0, `${width}px @200% target: body opens scrolled (${targetLayout.initialBodyScrollTop})`);
+  // Scroll the middle region to reach the hint, close and reopen: the header stays put and body resets.
+  await page.evaluate(() => {
+    const body = document.querySelector('.program-editor__target-body');
+    body.scrollTop = body.scrollHeight;
+  });
+  const scrolledHeader = await page.evaluate(() => {
+    const title = document.getElementById('builderTargetTitle').getBoundingClientRect();
+    const actions = document.querySelector('.program-editor__target-actions').getBoundingClientRect();
+    return { titleTop: title.top, actionsBottom: actions.bottom, viewportH: innerHeight };
+  });
+  check(scrolledHeader.titleTop >= 0 && scrolledHeader.actionsBottom <= scrolledHeader.viewportH + 1,
+    `${width}px @200% target: header/actions move with body scroll`);
+  await page.click('[data-action="b-close-target"]');
+  await page.waitForFunction(() => !document.getElementById('builderTargetSheet')?.classList.contains('active'));
+  await page.click('#builderViewContainer [data-action="b-lift-target"]');
+  await page.waitForSelector('#builderTargetSheet.active', { timeout: 4000 });
+  const reopenedScroll = await page.evaluate(() => document.querySelector('.program-editor__target-body')?.scrollTop || 0);
+  check(reopenedScroll === 0, `${width}px @200% target: reopen starts scrolled (${reopenedScroll})`);
+  console.log(`  ${width}px @200% target sheet h=${Math.round(targetLayout.sheet?.height || 0)} close=${Math.round(targetLayout.closeSize)} stacked=${targetLayout.singleColumn} bodyScroll=${targetLayout.bodyScrollHeight}/${targetLayout.bodyClientHeight} placeholders=${targetLayout.inputMeasures.map((m) => m.fits).join('/')}`);
+  await page.click('[data-action="b-close-target"]');
+  await context.close();
+}
+
 await browser.close();
 server.close();
 if (failures.length) {
