@@ -1,0 +1,470 @@
+{
+  "reviewedAt": "2026-12-19T04:32:05.922Z",
+  "baseline": "merged main d58d3463 (0.21.0)",
+  "browser": "159.0.8154.6",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Plans landing renders",
+      "detail": "Plans"
+    },
+    {
+      "ok": true,
+      "name": "active personal plan detail opens",
+      "detail": "Synthetic Hybrid Build"
+    },
+    {
+      "ok": true,
+      "name": "personal plan exposes Edit plan",
+      "detail": "open-builder"
+    },
+    {
+      "ok": true,
+      "name": "Program editor opens existing personal plan",
+      "detail": "{\"heading\":\"Edit plan\",\"name\":\"Synthetic Hybrid Build\"}"
+    },
+    {
+      "ok": true,
+      "name": "Program editor lists all seven days",
+      "detail": "7"
+    },
+    {
+      "ok": true,
+      "name": "Program editor exposes Week / Progression / Checks",
+      "detail": "Week,Progression,Checks"
+    },
+    {
+      "ok": true,
+      "name": "editor reports saved state",
+      "detail": "Saved on this device"
+    },
+    {
+      "ok": true,
+      "name": "Monday day card exposes its session and exercises",
+      "detail": "{\"title\":\"Upper Strength\",\"lifts\":[\"Barbell Bench PressTap to replace\",\"Barbell RowTap to replace\",\"Overhead PressTap to replace\"],\"editTargets\":3}"
+    },
+    {
+      "ok": true,
+      "name": "saving an exercise target closes the sheet",
+      "detail": "{\"open\":false,\"target\":{\"sets\":4,\"reps\":\"6\",\"restSec\":180,\"targetRirMin\":1,\"targetRirMax\":2},\"status\":\"Saved on this device\"}"
+    },
+    {
+      "ok": true,
+      "name": "exercise target edits persist to the plan prescription sidecar",
+      "detail": "{\"sets\":4,\"reps\":\"6\",\"restSec\":180,\"targetRirMin\":1,\"targetRirMax\":2}"
+    },
+    {
+      "ok": true,
+      "name": "adding an exercise from the library persists in the exact day",
+      "detail": "{\"pickedName\":\"Face Pull\",\"added\":{\"lifts\":[\"Barbell Bench Press\",\"Barbell Row\",\"Overhead Press\",\"Face Pull\"],\"hasName\":true,\"exerciseRows\":4,\"status\":\"Saved on this device\"}}"
+    },
+    {
+      "ok": true,
+      "name": "Checks fold opens with schedule validation",
+      "detail": "LOGGER PREVIEW What you will train Targets below use the same resolver as the workout logger. WEEK 1 2 3 4 5 6 7 8 Ready to train · no schedule issues found MUSCLE VOLUME Projected coverage Week 1 · direct and supporting set credits Quads Grow 7 7 direct · 0 indirect 8–18 general reference Triceps Grow 6.5 3 direct · 3.5 indirect 6–14 general reference Rear Delts Grow 4.5 3 direct · 1.5 indirect 6–18 general referenc"
+    },
+    {
+      "ok": true,
+      "name": "Progression section exposes plan-wide strategies and precedence copy",
+      "detail": "WEEK BY WEEK Progression Weekly targets apply to exercises that do not have their own target. Tap an exercise's target in Schedule to set on"
+    },
+    {
+      "ok": true,
+      "name": "builder edits are stored on the single state owner immediately",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "reloaded plan detail reflects the added exercise",
+      "detail": "‹ Plans ACTIVE ⋯ PLAN Synthetic Hybrid Build Hybrid strength and running 8 weeks · 4×/week Inspired by Synthetic fixture Start workout Edit "
+    },
+    {
+      "ok": true,
+      "name": "saving a plan day creates one reusable routine named from its plan/day",
+      "detail": "{\"count\":1,\"name\":\"Synthetic Hybrid Build · Upper Strength\",\"names\":[\"Synthetic Hybrid Build · Upper Strength\"]}"
+    },
+    {
+      "ok": true,
+      "name": "saved routine appears in Your plans on Plans landing",
+      "detail": "Your plans 1 Synthetic Hybrid Build Active 8 weeks · 4×/week · Hybrid strength and running › ••• Routines 1 + New folder All routi"
+    },
+    {
+      "ok": true,
+      "name": "programme-builder journey has no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "library page reports 40 of 5,712 honestly",
+      "detail": "40 of 5712 exercises / 40"
+    },
+    {
+      "ok": true,
+      "name": "library distinguishes 5,712 entries from 157 reviewed guides",
+      "detail": "5,712 in the library · 157 with a form guide"
+    },
+    {
+      "ok": true,
+      "name": "library opens with search focused",
+      "detail": "exLibSearch"
+    },
+    {
+      "ok": true,
+      "name": "library has no horizontal overflow at 390",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "name": "searching bench re-counts without expanding past one page",
+      "detail": "40 of 193 exercises / 40"
+    },
+    {
+      "ok": true,
+      "name": "live search preserves focus and query",
+      "detail": "{\"count\":\"40 of 193 exercises\",\"rows\":40,\"focused\":\"exLibSearch\",\"value\":\"bench\"}"
+    },
+    {
+      "ok": true,
+      "name": "library detail shows history and guide context",
+      "detail": "← BACK TO EXERCISES EXERCISE Barbell Bench Press Push · Horizontal Push Chest · Barbell, Bench BEST WORKING SET 80kg × 5 23 Nov · est. 1RM 93kg LAST PERFORMED 80kg × 5 23 Nov · 4 s"
+    },
+    {
+      "ok": true,
+      "name": "library detail has no horizontal overflow at 390",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "name": "Back restores the filtered library query",
+      "detail": "bench"
+    },
+    {
+      "ok": true,
+      "name": "library journey has no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "F45 detail has no horizontal overflow (320-dark-200)",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "name": "running detail exposes adaptive HR/Pace/Elevation tabs",
+      "detail": "HR,Pace,Elevation,Power,Cadence,Temp"
+    },
+    {
+      "ok": true,
+      "name": "running detail has no horizontal overflow (320-dark-200)",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "name": "F45 detail has no horizontal overflow (390-light)",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "name": "running detail exposes adaptive HR/Pace/Elevation tabs",
+      "detail": "HR,Pace,Elevation,Power,Cadence,Temp"
+    },
+    {
+      "ok": true,
+      "name": "running detail has no horizontal overflow (390-light)",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "name": "F45 detail prioritises duration/calories/avg HR/max HR",
+      "detail": "DURATION,CALORIES,AVG HR,MAX HR"
+    },
+    {
+      "ok": true,
+      "name": "dense HR chart has clean line and one focused marker",
+      "detail": "{\"dense\":true,\"dots\":0,\"active\":1}"
+    },
+    {
+      "ok": true,
+      "name": "F45 HR chart is substantially visible in the 390 initial viewport",
+      "detail": "239/239"
+    },
+    {
+      "ok": true,
+      "name": "keyboard chart scrub updates the readout",
+      "detail": "0:05 elapsed · 04:30 local"
+    },
+    {
+      "ok": true,
+      "name": "chart fullscreen opens",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "chart data table exposes recorded points",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "F45 detail has no horizontal overflow (390-dark)",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "name": "running detail exposes adaptive HR/Pace/Elevation tabs",
+      "detail": "HR,Pace,Elevation,Power,Cadence,Temp"
+    },
+    {
+      "ok": true,
+      "name": "running detail has no horizontal overflow (390-dark)",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "name": "F45 detail has no horizontal overflow (1280-dark)",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "name": "running detail exposes adaptive HR/Pace/Elevation tabs",
+      "detail": "HR,Pace,Elevation,Power,Cadence,Temp"
+    },
+    {
+      "ok": true,
+      "name": "running detail has no horizontal overflow (1280-dark)",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "name": "Share Studio exposes six templates and three aspect ratios",
+      "detail": "[\"summary\",\"photo\",\"strength\",\"minimal\",\"sticker\",\"detailed\"]"
+    },
+    {
+      "ok": true,
+      "name": "Share Studio canvas paints the real default 1080×1350 preview for the saved session",
+      "detail": "{\"w\":1080,\"h\":1350,\"label\":\"Upper Strength · 2026-11-23 · Volume 4,053 kg · Sets 10 · Time 52 min · Strength avg HR 118 bpm\"}"
+    },
+    {
+      "ok": true,
+      "name": "Share Studio has no horizontal overflow at 390",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "name": "summary/story downloads a real 1080×1920 PNG",
+      "detail": "1080×1920, 226738 bytes"
+    },
+    {
+      "ok": true,
+      "name": "strength/portrait downloads a real 1080×1350 PNG",
+      "detail": "1080×1350, 133909 bytes"
+    },
+    {
+      "ok": true,
+      "name": "minimal/square downloads a real 1080×1080 PNG",
+      "detail": "1080×1080, 87737 bytes"
+    },
+    {
+      "ok": true,
+      "name": "detailed/story downloads a real 1080×1920 PNG",
+      "detail": "1080×1920, 217954 bytes"
+    },
+    {
+      "ok": true,
+      "name": "reopening Share Studio restores the stored template and aspect",
+      "detail": "{\"template\":\"minimal\",\"aspect\":\"square\",\"canvas\":\"1080×1080\"}"
+    },
+    {
+      "ok": true,
+      "name": "Share Studio export journey has no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "Share Studio has no horizontal overflow (390-light)",
+      "detail": "0"
+    },
+    {
+      "ok": true,
+      "name": "Share Studio has no horizontal overflow (320-dark-200)",
+      "detail": "0"
+    }
+  ],
+  "observations": [
+    {
+      "name": "programme-builder journey",
+      "detail": "Opened Plans (1 tap) → active plan (1) → Edit plan (1) → Monday (1) → target edit (1) → add exercise (1); all edits stored under state.customPrograms and survived reload."
+    },
+    {
+      "name": "Share Studio default drift",
+      "detail": "The shipped default prefs are Summary + Portrait (1080×1350) with All exercises; docs/design/share-studio.md still says default Story 9:16 + Summary detail up to five exercises. Reconcile the specification/docs or change the default under owner approval; runtime behaviour is internally consistent."
+    }
+  ],
+  "measurements": {
+    "builderTapsToTargetEdit": 6,
+    "libraryOpenMs": 1324
+  },
+  "screenshots": [
+    {
+      "name": "program-editor-390-dark.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "program-builder-target-saved-390-dark.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "program-builder-day-added-390-dark.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "program-builder-checks-390-dark.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "program-builder-progression-390-dark.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "plans-with-routine-390-dark.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "library-detail-390-dark.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "activity-f45-attached-320-dark-200.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 320,
+      "height": 844
+    },
+    {
+      "name": "activity-running-320-dark-200.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 320,
+      "height": 844
+    },
+    {
+      "name": "activity-f45-attached-390-light.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "activity-running-390-light.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "activity-f45-attached-390-dark.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "activity-running-390-dark.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "activity-running-pace-390-dark.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "activity-f45-attached-1280-dark.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "name": "activity-running-1280-dark.png",
+      "dir": "docs/screenshots/v1-readiness/surface",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "name": "share-studio-390-dark.png",
+      "dir": "docs/screenshots/v1-readiness/share",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "share-studio-strength-390-dark.png",
+      "dir": "docs/screenshots/v1-readiness/share",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "share-studio-390-light.png",
+      "dir": "docs/screenshots/v1-readiness/share",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "share-studio-320-dark-200.png",
+      "dir": "docs/screenshots/v1-readiness/share",
+      "width": 320,
+      "height": 844
+    }
+  ],
+  "shareExports": [
+    {
+      "template": "summary",
+      "aspect": "story",
+      "file": "share-summary-story.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 226738,
+      "sha256": "e9af3bf36c517522070a5afb37376d04ac881ff1f4ed0a8dfa46f434c42d8073"
+    },
+    {
+      "template": "strength",
+      "aspect": "portrait",
+      "file": "share-strength-portrait.png",
+      "width": 1080,
+      "height": 1350,
+      "bytes": 133909,
+      "sha256": "32ec35e08f072d2abcbc7b1090c1ae0cbe8954e4a28c0e0d224bb6dfd1776805"
+    },
+    {
+      "template": "minimal",
+      "aspect": "square",
+      "file": "share-minimal-square.png",
+      "width": 1080,
+      "height": 1080,
+      "bytes": 87737,
+      "sha256": "f614692169274fd1e102cf6c9c16712986394e0bbd57c06feae9aef780c24dc8"
+    },
+    {
+      "template": "detailed",
+      "aspect": "story",
+      "file": "share-detailed-story.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 217954,
+      "sha256": "5d9190268ff6bb639c5c1272d7d5ab1520fdb49759de3d819e76cf5ce82b1fbe"
+    }
+  ],
+  "failures": [],
+  "finishedAt": "2026-12-19T04:32:48.542Z",
+  "passed": 57,
+  "failed": 0
+}

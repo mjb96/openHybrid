@@ -1,7 +1,6 @@
 # Activity History & Garmin FIT Import — design and delivery ledger (v0.21.0)
 
-**Status: implementation complete on `opencode/v0.21-activity-history`; final
-local/CI gates recorded below.** This milestone restores the licensed pre-#541
+**Status: MERGED AND PRODUCTION-VERIFIED (`0.21.0`) on `main` at `d58d34632973ae55108ff7f5dff2f35fbb012043`; local/CI gates below are the preserved branch evidence.** This milestone restores the licensed pre-#541
 body map, adds first-class per-workout naming, builds a comprehensive local FIT
 import engine with IndexedDB sensor streams, and turns imported activities into
 adaptive premium detail with Share Studio-grade privacy defaults. It is a
@@ -100,6 +99,25 @@ the current tree and its exact-head CI is authoritative.
 | Physical Android / real Garmin | device/emulator acceptance | **NOT RUN** — human/device gate remains open; synthetic FIT fixtures and the local diagnostic are not physical Garmin or Android device acceptance. No real FIT or health data committed. |
 | Draft PR / exact-head CI | `gh pr edit 543`; `gh pr checks 543 --watch` | Draft PR [#543](https://github.com/mjb96/openHybrid/pull/543) implementation head `b4698c5c63e5e3dcd22871aea190daee6ba56a24` passed exact-head Required verification run `50437126906` (Classify, Web static verification, Browser checks 1/3–3/3, Android verification, Required verification aggregate), Security scanning run `50437126869` (Analyze JavaScript), CodeQL, and Workers preview build `fd22c0c5-4ce9-4884-adfe-2e5beba15763`. This ledger/gallery evidence follow-up is the final branch head; its exact-head CI is authoritative and merge requires owner approval of that exact SHA. |
 
-**Release state:** draft PR [#543](https://github.com/mjb96/openHybrid/pull/543)
-only from this branch; no merge, deploy, tag, publish, signed build or formal
-release. Garmin draft PR #534 and unrelated worktrees were not touched.
+**Release state (reconciled 19 December 2026): MERGED and PRODUCTION-VERIFIED.**
+Owner-approved exact head `a3f267ac99ca8ebd43b6c7c316f0885e2bfcbdf1` squash-merged
+via PR [#543](https://github.com/mjb96/openHybrid/pull/543) as
+`d58d34632973ae55108ff7f5dff2f35fbb012043`; merged tree
+`adab3b65980ee602c996b73f3158052ddb675a98` matches the approved tree.
+Post-merge Security scanning run `50440036180` passed. Production
+`https://openhybrid.app` serves **461/461** staged allowlist files
+byte-for-byte, cache `openhybrid-v122-hfc8945468dd6`, version `0.21.0`,
+internal build `b3d1883c87f06`; production Chromium verification passed
+**44/44** checks (0 app errors; host-injected Cloudflare beacon CSP error
+filtered) including SW replacement/offline, Settings/About, History rename,
+FIT attach/detail/scrub/fullscreen/data table, detach preserving logged set,
+standalone running FIT/pace chart, restored heatmap, active workout
+log/rest/finish/receipt and Progress. Evidence:
+[`phase1-production-verification.json`](../v1-readiness/evidence/phase1-production-verification.json)
+and the [v1 readiness gallery](../../screenshots/v1-readiness/README.md).
+No tag, signed APK/AAB publication, Connect IQ submission or formal release was
+created. **Physical Android and real Garmin FIT validation remain NOT RUN.**
+Garmin draft PR #534 was not touched by this delivery. The independent v1.0
+readiness review subsequently found two data-safety issues in this release
+(own 119.46 MB backup refused by 60 MB restore limit; near-quota failed tick
+in-memory state) — see [FINDINGS.md](../v1-readiness/FINDINGS.md).

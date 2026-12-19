@@ -1,0 +1,3056 @@
+{
+  "format": "openhybrid-export",
+  "version": 4,
+  "schemaVersion": 21,
+  "exportedAt": "2026-12-18T23:00:00.000Z",
+  "appVersion": "0.21.0",
+  "state": {
+    "schemaVersion": 21,
+    "currentWeek": "1",
+    "activeProgramId": "activity_program",
+    "weekStartedAt": "2026-12-14",
+    "weeks": {
+      "1": {
+        "runs": {
+          "mon": {
+            "dist": "",
+            "time": "",
+            "rpe": ""
+          },
+          "tue": {
+            "dist": "",
+            "time": "",
+            "rpe": ""
+          },
+          "wed": {
+            "dist": "",
+            "time": "",
+            "rpe": ""
+          },
+          "thu": {
+            "dist": "",
+            "time": "",
+            "rpe": ""
+          },
+          "fri": {
+            "dist": "",
+            "time": "",
+            "rpe": ""
+          },
+          "sat": {
+            "dist": "",
+            "time": "",
+            "rpe": ""
+          },
+          "sun": {
+            "dist": "",
+            "time": "",
+            "rpe": ""
+          }
+        },
+        "runSessions": {
+          "mon": [],
+          "tue": [],
+          "wed": [],
+          "thu": [],
+          "fri": [],
+          "sat": [],
+          "sun": []
+        },
+        "lifts": {
+          "mon": {},
+          "tue": {
+            "Back Squat": [
+              {
+                "w": "",
+                "r": "",
+                "c": false
+              },
+              {
+                "w": "",
+                "r": "",
+                "c": false
+              },
+              {
+                "w": "",
+                "r": "",
+                "c": false
+              }
+            ]
+          },
+          "wed": {},
+          "thu": {},
+          "fri": {},
+          "sat": {},
+          "sun": {}
+        },
+        "notes": {
+          "mon": "",
+          "tue": "",
+          "wed": "",
+          "thu": "",
+          "fri": "",
+          "sat": "",
+          "sun": ""
+        },
+        "gymRpe": {
+          "mon": "",
+          "tue": "",
+          "wed": "",
+          "thu": "",
+          "fri": "",
+          "sat": "",
+          "sun": ""
+        },
+        "bodyWeight": {
+          "mon": "",
+          "tue": "",
+          "wed": "",
+          "thu": "",
+          "fri": "",
+          "sat": "",
+          "sun": ""
+        },
+        "gymStats": {
+          "mon": {
+            "time": "",
+            "avgHR": "",
+            "maxHR": "",
+            "cals": ""
+          },
+          "tue": {
+            "time": "",
+            "avgHR": "",
+            "maxHR": "",
+            "cals": ""
+          },
+          "wed": {
+            "time": "",
+            "avgHR": "",
+            "maxHR": "",
+            "cals": ""
+          },
+          "thu": {
+            "time": "",
+            "avgHR": "",
+            "maxHR": "",
+            "cals": ""
+          },
+          "fri": {
+            "time": "",
+            "avgHR": "",
+            "maxHR": "",
+            "cals": ""
+          },
+          "sat": {
+            "time": "",
+            "avgHR": "",
+            "maxHR": "",
+            "cals": ""
+          },
+          "sun": {
+            "time": "",
+            "avgHR": "",
+            "maxHR": "",
+            "cals": ""
+          }
+        },
+        "liftMeta": {},
+        "liftOrder": {
+          "tue": [
+            "Back Squat"
+          ]
+        },
+        "dates": {},
+        "activationId": "act_activity",
+        "programId": "activity_program"
+      },
+      "arch:test:strength": {
+        "activationId": "act_activity",
+        "programId": "activity_program",
+        "sessionId": "str_lower_a",
+        "sessionTitle": "Lower A",
+        "source": "manual",
+        "dates": {
+          "tue": "2026-12-15"
+        },
+        "lifts": {
+          "tue": {
+            "Back Squat": [
+              {
+                "w": "100",
+                "r": "5",
+                "c": true
+              }
+            ]
+          }
+        },
+        "liftOrder": {
+          "tue": [
+            "Back Squat"
+          ]
+        },
+        "liftMeta": {
+          "tue": {}
+        },
+        "sessionStatus": {
+          "tue": "finished"
+        },
+        "gymStats": {
+          "tue": {
+            "time": "45:00",
+            "avgHR": "120"
+          }
+        },
+        "runs": {},
+        "runSessions": {},
+        "notes": {
+          "tue": "Good session"
+        },
+        "gymRpe": {
+          "tue": ""
+        },
+        "attachedRecordingId": "fit_6ff27b4a8a27425c"
+      }
+    },
+    "exerciseStats": {
+      "back_squat": {
+        "allTimeMax": 116.66666666666667,
+        "currentEstimatedMax": 0,
+        "derived": true
+      }
+    },
+    "customExercises": [],
+    "customPrograms": [
+      {
+        "id": "activity_program",
+        "name": "Activity Test",
+        "totalWeeks": 4,
+        "days": {
+          "mon": {
+            "title": "Rest",
+            "desc": "",
+            "runs": "Rest",
+            "lifts": []
+          },
+          "tue": {
+            "title": "Lower A",
+            "desc": "",
+            "runs": "Rest",
+            "lifts": [
+              "Back Squat"
+            ]
+          },
+          "wed": {
+            "title": "Rest",
+            "desc": "",
+            "runs": "Rest",
+            "lifts": []
+          },
+          "thu": {
+            "title": "Rest",
+            "desc": "",
+            "runs": "Rest",
+            "lifts": []
+          },
+          "fri": {
+            "title": "Rest",
+            "desc": "",
+            "runs": "Rest",
+            "lifts": []
+          },
+          "sat": {
+            "title": "Rest",
+            "desc": "",
+            "runs": "Rest",
+            "lifts": []
+          },
+          "sun": {
+            "title": "Rest",
+            "desc": "",
+            "runs": "Rest",
+            "lifts": []
+          }
+        },
+        "weeklyVolModifiers": {
+          "1": {
+            "sets": 3,
+            "reps": 5
+          },
+          "2": {
+            "sets": 3,
+            "reps": 5
+          },
+          "3": {
+            "sets": 3,
+            "reps": 5
+          },
+          "4": {
+            "sets": 3,
+            "reps": 5
+          }
+        }
+      }
+    ],
+    "activityTitles": {
+      "strength:str_lower_a": {
+        "title": "Backup Test Day",
+        "updatedAt": 1797634800000
+      }
+    },
+    "activityRecordings": {
+      "fit_6ff27b4a8a27425c": {
+        "id": "fit_6ff27b4a8a27425c",
+        "version": 1,
+        "source": "fit",
+        "fileName": "f45-functional-hr.fit",
+        "fileSizeBytes": 3010,
+        "fileHashPrefix": "5590f9b5b0c5d76d",
+        "importedAt": 1797634800000,
+        "updatedAt": 1797634800000,
+        "title": "F45 Hollywood",
+        "originalTitle": "F45 Hollywood",
+        "activityType": "hiit",
+        "detectedActivityType": "hiit",
+        "activityTypeSource": "fit",
+        "activityClass": "activity",
+        "recordedSport": "training",
+        "recordedSubSport": 70,
+        "startTs": 1797273000000,
+        "endTs": 1797274800000,
+        "localDate": "2026-12-15",
+        "startTimeMs": 1797273000000,
+        "timeZoneOffsetMinutes": 600,
+        "durationSec": 1740,
+        "elapsedSec": 1800,
+        "movingSec": null,
+        "pausedSec": 60,
+        "distanceM": null,
+        "calories": 430,
+        "activeCalories": null,
+        "avgHR": 146,
+        "maxHR": 177,
+        "minHR": 92,
+        "aerobicTrainingEffect": 4.1,
+        "anaerobicTrainingEffect": 3.2,
+        "trainingLoad": null,
+        "trainingStressScore": null,
+        "intensityFactor": null,
+        "recoveryTimeMin": null,
+        "performanceCondition": null,
+        "respirationAvg": null,
+        "respirationMax": null,
+        "respirationMin": null,
+        "vo2Max": null,
+        "primaryBenefit": null,
+        "avgSpeedMps": 0,
+        "maxSpeedMps": 0,
+        "avgPaceSecPerKm": null,
+        "avgCadence": 24,
+        "maxCadence": null,
+        "avgPowerW": null,
+        "maxPowerW": null,
+        "normalizedPowerW": null,
+        "totalAscentM": 0,
+        "totalDescentM": null,
+        "minAltitudeM": null,
+        "maxAltitudeM": null,
+        "avgTemperatureC": null,
+        "maxTemperatureC": null,
+        "minTemperatureC": null,
+        "avgVerticalOscillationMm": null,
+        "avgStanceTimePercent": null,
+        "avgStanceTimeMs": null,
+        "avgStepLengthMm": null,
+        "leftRightBalance": null,
+        "lapCount": 5,
+        "lengthCount": 0,
+        "sessionCount": 1,
+        "recordedSetCount": 0,
+        "workoutStepCount": 4,
+        "hrZones": {
+          "source": "fit-session",
+          "totalSeconds": 1740,
+          "zones": [
+            {
+              "zone": 1,
+              "label": "Z1",
+              "minBpm": null,
+              "maxBpm": 115,
+              "seconds": 180,
+              "pct": 10.3
+            },
+            {
+              "zone": 2,
+              "label": "Z2",
+              "minBpm": 115,
+              "maxBpm": 130,
+              "seconds": 300,
+              "pct": 17.2
+            },
+            {
+              "zone": 3,
+              "label": "Z3",
+              "minBpm": 130,
+              "maxBpm": 145,
+              "seconds": 420,
+              "pct": 24.1
+            },
+            {
+              "zone": 4,
+              "label": "Z4",
+              "minBpm": 145,
+              "maxBpm": 160,
+              "seconds": 540,
+              "pct": 31
+            },
+            {
+              "zone": 5,
+              "label": "Z5",
+              "minBpm": 160,
+              "maxBpm": 175,
+              "seconds": 300,
+              "pct": 17.2
+            }
+          ]
+        },
+        "device": {
+          "manufacturer": "garmin",
+          "productId": 3121,
+          "productName": "Forerunner 255 Music",
+          "model": "Forerunner 255 Music",
+          "softwareVersion": 5.8,
+          "sensors": [
+            {
+              "deviceIndex": 0,
+              "manufacturer": "garmin",
+              "productId": 3121,
+              "productName": "Forerunner 255 Music",
+              "softwareVersion": 5.8,
+              "sourceType": null,
+              "sensorPosition": null,
+              "batteryStatus": null
+            }
+          ],
+          "sourceFileType": "activity"
+        },
+        "streamSummary": {
+          "sampleCount": 356,
+          "firstTimestamp": 1797273001000,
+          "lastTimestamp": 1797274801000,
+          "fields": [
+            "hr"
+          ],
+          "hasGps": false,
+          "hasHr": true,
+          "hasPower": false,
+          "hasCadence": false,
+          "hasElevation": false,
+          "hasTemperature": false,
+          "hrSampleCount": 343,
+          "gapCount": 0,
+          "smartRecordingSuspected": false,
+          "developerFieldCount": 0,
+          "duplicateTimestampsMerged": 0,
+          "droppedSamples": 0,
+          "sampleLimitReached": false
+        },
+        "provenance": {
+          "durationSec": "fit-session",
+          "elapsedSec": "fit-session",
+          "movingSec": null,
+          "avgHR": "fit-session",
+          "maxHR": "fit-session",
+          "minHR": "fit-session",
+          "distanceM": null,
+          "calories": "fit-session",
+          "trainingEffect": "fit-session",
+          "totalAscentM": "fit-session",
+          "totalDescentM": null
+        },
+        "warnings": [],
+        "linkedActivityId": "strength:str_lower_a",
+        "standaloneActivityId": null,
+        "attachedWeekKey": "arch:test:strength",
+        "attachedDay": "tue",
+        "importedLegacyEnriched": false,
+        "routePointCount": 0,
+        "routeBounds": null,
+        "attachmentKind": "supplementary",
+        "supplementary": true,
+        "legacyEnriched": false
+      }
+    },
+    "activityTypeOverrides": {},
+    "lastBackupAt": null,
+    "backupNudgeDismissedAt": null,
+    "routines": [],
+    "libraryFolders": [],
+    "bodyWeightLog": [],
+    "weekSchedule": {},
+    "thresholdPaceSeconds": null,
+    "deloadApplied": null,
+    "_deloadDismissedWeek": null,
+    "streakData": {
+      "current": 0,
+      "longest": 0,
+      "lastActivityDate": null
+    },
+    "goalData": {
+      "milestones": [],
+      "completedCount": 0
+    },
+    "prGoals": {},
+    "loadMetrics": {
+      "atl": 0,
+      "ctl": 0
+    },
+    "healthConnect": {
+      "connected": false,
+      "lastSync": null,
+      "hrv": [],
+      "restingHR": [],
+      "sleep": [],
+      "steps": [],
+      "vo2max": [],
+      "stepGoal": 10000,
+      "syncFields": {
+        "steps": true,
+        "restingHR": true,
+        "hrv": true,
+        "sleep": true
+      },
+      "fieldStatus": {}
+    },
+    "wellnessLog": [],
+    "fastingSession": {
+      "active": false,
+      "startTime": null,
+      "goal": 16,
+      "history": []
+    },
+    "programLibrary": {
+      "bookmarks": [],
+      "completions": [],
+      "recentlyViewed": [],
+      "personalRatings": {},
+      "activeFilters": {}
+    },
+    "settings": {
+      "name": "Backup Athlete",
+      "sex": "male",
+      "weightUnit": "kg",
+      "distanceUnit": "km",
+      "progressionIncrement": 2.5,
+      "progressionStrategy": "double",
+      "progressionGoal": "strength",
+      "recoveryAwareProgression": true,
+      "defaultBodyWeight": null,
+      "autoAdvanceWeek": true,
+      "theme": "dark",
+      "reducedMotion": "system",
+      "textSize": "default",
+      "haptics": true,
+      "onboardingComplete": true,
+      "fitnessGoal": "hybrid",
+      "weightGoal": "maintain",
+      "fitnessLevel": "intermediate",
+      "equipmentTier": "gym",
+      "weekStartDay": "mon",
+      "weeklyFrequency": "some",
+      "sessionMinutes": 45,
+      "fastingDefault": 16,
+      "reminderTime": {
+        "hour": 7,
+        "minute": 30
+      },
+      "notificationsEnabled": false,
+      "notifWeeklySummary": false,
+      "notifStreak": false,
+      "streakAlertTime": {
+        "hour": 20,
+        "minute": 0
+      },
+      "notifMissedWorkout": false,
+      "notifFastingStage": true,
+      "musclePriorities": {},
+      "equipment": {
+        "barbell": true,
+        "rack": true,
+        "dumbbells": true,
+        "cables": true,
+        "pullupBar": true,
+        "bands": false,
+        "kettlebells": false,
+        "ezBar": false,
+        "treadmill": false
+      },
+      "bandWeights": {
+        "L": 10,
+        "M": 20,
+        "H": 30
+      },
+      "equipmentProfiles": [
+        {
+          "id": "eqp_default",
+          "name": "My gym",
+          "equipment": {
+            "barbell": true,
+            "rack": true,
+            "dumbbells": true,
+            "cables": true,
+            "pullupBar": true,
+            "bands": false,
+            "kettlebells": false,
+            "ezBar": false,
+            "treadmill": false
+          },
+          "bandWeights": {
+            "L": 10,
+            "M": 20,
+            "H": 30
+          },
+          "plateSetup": {
+            "kg": {
+              "bar": 20,
+              "plates": [
+                25,
+                20,
+                15,
+                10,
+                5,
+                2.5,
+                1.25
+              ],
+              "counts": {}
+            },
+            "lb": {
+              "bar": 45,
+              "plates": [
+                45,
+                35,
+                25,
+                10,
+                5,
+                2.5
+              ],
+              "counts": {}
+            }
+          },
+          "dumbbells": {
+            "kg": [],
+            "lb": []
+          },
+          "machineStacks": {}
+        }
+      ],
+      "activeEquipmentProfileId": "eqp_default",
+      "restPeriods": {
+        "warmup": 45,
+        "compound": 180,
+        "accessory": 120,
+        "isolation": 90
+      },
+      "restTimerEnabled": true,
+      "restAlertSound": true,
+      "restAlertVolume": 0.4,
+      "restOverrides": {},
+      "exercisePrefs": {},
+      "favouriteExercises": {},
+      "previousValuesScope": "all",
+      "showPlateHints": false,
+      "autoWarmupRamp": false,
+      "keepAwake": true,
+      "livePR": true,
+      "hybridTraining": true,
+      "targetWeight": null,
+      "rateGoal": null,
+      "palette": "midnight",
+      "avatarDataUrl": null,
+      "shareStudio": {
+        "template": "summary",
+        "aspect": "portrait",
+        "theme": "dark",
+        "colors": {
+          "bg": "#151614",
+          "text": "#f3f2ed",
+          "accent": "#9fe4cf"
+        },
+        "content": {
+          "title": true,
+          "date": true,
+          "duration": true,
+          "volume": true,
+          "sets": true,
+          "prs": true,
+          "exercises": true,
+          "muscleMap": true,
+          "streak": true,
+          "heartRate": true,
+          "logo": true
+        },
+        "exerciseMode": "all",
+        "exerciseLimit": 5,
+        "photo": {
+          "zoom": 1,
+          "x": 0,
+          "y": 0,
+          "dim": 35,
+          "blur": 0
+        },
+        "presets": []
+      }
+    },
+    "profileSections": {
+      "order": null,
+      "hidden": []
+    },
+    "dashboardTiles": {
+      "order": null,
+      "hidden": null
+    },
+    "hybridScore": {
+      "history": [],
+      "xp": 15,
+      "lastRecordedDate": null,
+      "_xpBackfilled": true
+    },
+    "overtrainingAck": null,
+    "_overtrainingPushedDate": null,
+    "streakFreezes": {
+      "available": 1,
+      "used": [],
+      "earnedTier": 0
+    },
+    "activeActivationId": "act_activity",
+    "bodyMeasurements": [],
+    "_hadStoredState": true
+  },
+  "routeRecords": [],
+  "routes": {},
+  "routeCoverage": {
+    "complete": true,
+    "source": "records",
+    "count": 0,
+    "reason": "complete-route-read"
+  },
+  "activityStreams": [
+    {
+      "id": "fit_6ff27b4a8a27425c",
+      "version": 1,
+      "recordingId": "fit_6ff27b4a8a27425c",
+      "samples": [
+        {
+          "timestamp": 1797273001000,
+          "elapsedSec": 0,
+          "timerSec": 0,
+          "hr": 92
+        },
+        {
+          "timestamp": 1797273006000,
+          "elapsedSec": 5,
+          "timerSec": 5,
+          "hr": 95
+        },
+        {
+          "timestamp": 1797273011000,
+          "elapsedSec": 10,
+          "timerSec": 10,
+          "hr": 97
+        },
+        {
+          "timestamp": 1797273016000,
+          "elapsedSec": 15,
+          "timerSec": 15,
+          "hr": 99
+        },
+        {
+          "timestamp": 1797273021000,
+          "elapsedSec": 20,
+          "timerSec": 20,
+          "hr": 100
+        },
+        {
+          "timestamp": 1797273026000,
+          "elapsedSec": 25,
+          "timerSec": 25,
+          "hr": 101
+        },
+        {
+          "timestamp": 1797273031000,
+          "elapsedSec": 30,
+          "timerSec": 30,
+          "hr": 102
+        },
+        {
+          "timestamp": 1797273036000,
+          "elapsedSec": 35,
+          "timerSec": 35,
+          "hr": 102
+        },
+        {
+          "timestamp": 1797273041000,
+          "elapsedSec": 40,
+          "timerSec": 40,
+          "hr": 103
+        },
+        {
+          "timestamp": 1797273046000,
+          "elapsedSec": 45,
+          "timerSec": 45,
+          "hr": 103
+        },
+        {
+          "timestamp": 1797273051000,
+          "elapsedSec": 50,
+          "timerSec": 50,
+          "hr": 103
+        },
+        {
+          "timestamp": 1797273056000,
+          "elapsedSec": 55,
+          "timerSec": 55,
+          "hr": 103
+        },
+        {
+          "timestamp": 1797273061000,
+          "elapsedSec": 60,
+          "timerSec": 60,
+          "hr": 103
+        },
+        {
+          "timestamp": 1797273066000,
+          "elapsedSec": 65,
+          "timerSec": 65,
+          "hr": 103
+        },
+        {
+          "timestamp": 1797273071000,
+          "elapsedSec": 70,
+          "timerSec": 70,
+          "hr": 103
+        },
+        {
+          "timestamp": 1797273076000,
+          "elapsedSec": 75,
+          "timerSec": 75,
+          "hr": 103
+        },
+        {
+          "timestamp": 1797273081000,
+          "elapsedSec": 80,
+          "timerSec": 80,
+          "hr": 103
+        },
+        {
+          "timestamp": 1797273086000,
+          "elapsedSec": 85,
+          "timerSec": 85,
+          "hr": 103
+        },
+        {
+          "timestamp": 1797273091000,
+          "elapsedSec": 90,
+          "timerSec": 90,
+          "hr": 103
+        },
+        {
+          "timestamp": 1797273096000,
+          "elapsedSec": 95,
+          "timerSec": 95,
+          "hr": 103
+        },
+        {
+          "timestamp": 1797273101000,
+          "elapsedSec": 100,
+          "timerSec": 100,
+          "hr": 104
+        },
+        {
+          "timestamp": 1797273106000,
+          "elapsedSec": 105,
+          "timerSec": 105,
+          "hr": 104
+        },
+        {
+          "timestamp": 1797273111000,
+          "elapsedSec": 110,
+          "timerSec": 110,
+          "hr": 104
+        },
+        {
+          "timestamp": 1797273116000,
+          "elapsedSec": 115,
+          "timerSec": 115,
+          "hr": 104
+        },
+        {
+          "timestamp": 1797273121000,
+          "elapsedSec": 120,
+          "timerSec": 120,
+          "hr": 105
+        },
+        {
+          "timestamp": 1797273126000,
+          "elapsedSec": 125,
+          "timerSec": 125,
+          "hr": 105
+        },
+        {
+          "timestamp": 1797273131000,
+          "elapsedSec": 130,
+          "timerSec": 130,
+          "hr": 106
+        },
+        {
+          "timestamp": 1797273136000,
+          "elapsedSec": 135,
+          "timerSec": 135,
+          "hr": 106
+        },
+        {
+          "timestamp": 1797273141000,
+          "elapsedSec": 140,
+          "timerSec": 140,
+          "hr": 107
+        },
+        {
+          "timestamp": 1797273146000,
+          "elapsedSec": 145,
+          "timerSec": 145,
+          "hr": 107
+        },
+        {
+          "timestamp": 1797273151000,
+          "elapsedSec": 150,
+          "timerSec": 150,
+          "hr": 108
+        },
+        {
+          "timestamp": 1797273156000,
+          "elapsedSec": 155,
+          "timerSec": 155,
+          "hr": 109
+        },
+        {
+          "timestamp": 1797273161000,
+          "elapsedSec": 160,
+          "timerSec": 160,
+          "hr": 109
+        },
+        {
+          "timestamp": 1797273166000,
+          "elapsedSec": 165,
+          "timerSec": 165,
+          "hr": 110
+        },
+        {
+          "timestamp": 1797273171000,
+          "elapsedSec": 170,
+          "timerSec": 170,
+          "hr": 110
+        },
+        {
+          "timestamp": 1797273176000,
+          "elapsedSec": 175,
+          "timerSec": 175,
+          "hr": 111
+        },
+        {
+          "timestamp": 1797273181000,
+          "elapsedSec": 180,
+          "timerSec": 180,
+          "hr": 130
+        },
+        {
+          "timestamp": 1797273186000,
+          "elapsedSec": 185,
+          "timerSec": 185,
+          "hr": 143
+        },
+        {
+          "timestamp": 1797273191000,
+          "elapsedSec": 190,
+          "timerSec": 190,
+          "hr": 152
+        },
+        {
+          "timestamp": 1797273196000,
+          "elapsedSec": 195,
+          "timerSec": 195,
+          "hr": 159
+        },
+        {
+          "timestamp": 1797273201000,
+          "elapsedSec": 200,
+          "timerSec": 200,
+          "hr": 163
+        },
+        {
+          "timestamp": 1797273206000,
+          "elapsedSec": 205,
+          "timerSec": 205,
+          "hr": 166
+        },
+        {
+          "timestamp": 1797273211000,
+          "elapsedSec": 210,
+          "timerSec": 210,
+          "hr": 168
+        },
+        {
+          "timestamp": 1797273216000,
+          "elapsedSec": 215,
+          "timerSec": 215,
+          "hr": 169
+        },
+        {
+          "timestamp": 1797273221000,
+          "elapsedSec": 220,
+          "timerSec": 220,
+          "hr": 170
+        },
+        {
+          "timestamp": 1797273226000,
+          "elapsedSec": 225,
+          "timerSec": 225,
+          "hr": 158
+        },
+        {
+          "timestamp": 1797273231000,
+          "elapsedSec": 230,
+          "timerSec": 230,
+          "hr": 148
+        },
+        {
+          "timestamp": 1797273236000,
+          "elapsedSec": 235,
+          "timerSec": 235,
+          "hr": 141
+        },
+        {
+          "timestamp": 1797273241000,
+          "elapsedSec": 240,
+          "timerSec": 240,
+          "hr": 135
+        },
+        {
+          "timestamp": 1797273246000,
+          "elapsedSec": 245,
+          "timerSec": 245,
+          "hr": 131
+        },
+        {
+          "timestamp": 1797273251000,
+          "elapsedSec": 250,
+          "timerSec": 250,
+          "hr": 128
+        },
+        {
+          "timestamp": 1797273256000,
+          "elapsedSec": 255,
+          "timerSec": 255,
+          "hr": 126
+        },
+        {
+          "timestamp": 1797273261000,
+          "elapsedSec": 260,
+          "timerSec": 260,
+          "hr": 124
+        },
+        {
+          "timestamp": 1797273266000,
+          "elapsedSec": 265,
+          "timerSec": 265,
+          "hr": 123
+        },
+        {
+          "timestamp": 1797273271000,
+          "elapsedSec": 270,
+          "timerSec": 270,
+          "hr": 138
+        },
+        {
+          "timestamp": 1797273276000,
+          "elapsedSec": 275,
+          "timerSec": 275,
+          "hr": 149
+        },
+        {
+          "timestamp": 1797273281000,
+          "elapsedSec": 280,
+          "timerSec": 280,
+          "hr": 157
+        },
+        {
+          "timestamp": 1797273286000,
+          "elapsedSec": 285,
+          "timerSec": 285,
+          "hr": 163
+        },
+        {
+          "timestamp": 1797273291000,
+          "elapsedSec": 290,
+          "timerSec": 290,
+          "hr": 167
+        },
+        {
+          "timestamp": 1797273296000,
+          "elapsedSec": 295,
+          "timerSec": 295,
+          "hr": 169
+        },
+        {
+          "timestamp": 1797273301000,
+          "elapsedSec": 300,
+          "timerSec": 300,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797273306000,
+          "elapsedSec": 305,
+          "timerSec": 305,
+          "hr": 173
+        },
+        {
+          "timestamp": 1797273311000,
+          "elapsedSec": 310,
+          "timerSec": 310,
+          "hr": 174
+        },
+        {
+          "timestamp": 1797273316000,
+          "elapsedSec": 315,
+          "timerSec": 315,
+          "hr": 162
+        },
+        {
+          "timestamp": 1797273321000,
+          "elapsedSec": 320,
+          "timerSec": 320,
+          "hr": 154
+        },
+        {
+          "timestamp": 1797273326000,
+          "elapsedSec": 325,
+          "timerSec": 325,
+          "hr": 147
+        },
+        {
+          "timestamp": 1797273331000,
+          "elapsedSec": 330,
+          "timerSec": 330,
+          "hr": 142
+        },
+        {
+          "timestamp": 1797273336000,
+          "elapsedSec": 335,
+          "timerSec": 335,
+          "hr": 138
+        },
+        {
+          "timestamp": 1797273341000,
+          "elapsedSec": 340,
+          "timerSec": 340,
+          "hr": 134
+        },
+        {
+          "timestamp": 1797273346000,
+          "elapsedSec": 345,
+          "timerSec": 345,
+          "hr": 132
+        },
+        {
+          "timestamp": 1797273351000,
+          "elapsedSec": 350,
+          "timerSec": 350,
+          "hr": 130
+        },
+        {
+          "timestamp": 1797273356000,
+          "elapsedSec": 355,
+          "timerSec": 355,
+          "hr": 128
+        },
+        {
+          "timestamp": 1797273361000,
+          "elapsedSec": 360,
+          "timerSec": 360,
+          "hr": 143
+        },
+        {
+          "timestamp": 1797273366000,
+          "elapsedSec": 365,
+          "timerSec": 365,
+          "hr": 153
+        },
+        {
+          "timestamp": 1797273371000,
+          "elapsedSec": 370,
+          "timerSec": 370,
+          "hr": 160
+        },
+        {
+          "timestamp": 1797273376000,
+          "elapsedSec": 375,
+          "timerSec": 375,
+          "hr": 164
+        },
+        {
+          "timestamp": 1797273381000,
+          "elapsedSec": 380,
+          "timerSec": 380,
+          "hr": 168
+        },
+        {
+          "timestamp": 1797273386000,
+          "elapsedSec": 385,
+          "timerSec": 385,
+          "hr": 170
+        },
+        {
+          "timestamp": 1797273391000,
+          "elapsedSec": 390,
+          "timerSec": 390,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797273396000,
+          "elapsedSec": 395,
+          "timerSec": 395,
+          "hr": 173
+        },
+        {
+          "timestamp": 1797273401000,
+          "elapsedSec": 400,
+          "timerSec": 400,
+          "hr": 174
+        },
+        {
+          "timestamp": 1797273406000,
+          "elapsedSec": 405,
+          "timerSec": 405,
+          "hr": 160
+        },
+        {
+          "timestamp": 1797273411000,
+          "elapsedSec": 410,
+          "timerSec": 410,
+          "hr": 150
+        },
+        {
+          "timestamp": 1797273416000,
+          "elapsedSec": 415,
+          "timerSec": 415,
+          "hr": 143
+        },
+        {
+          "timestamp": 1797273421000,
+          "elapsedSec": 420,
+          "timerSec": 420,
+          "hr": 137
+        },
+        {
+          "timestamp": 1797273426000,
+          "elapsedSec": 425,
+          "timerSec": 425,
+          "hr": 133
+        },
+        {
+          "timestamp": 1797273431000,
+          "elapsedSec": 430,
+          "timerSec": 430,
+          "hr": 130
+        },
+        {
+          "timestamp": 1797273436000,
+          "elapsedSec": 435,
+          "timerSec": 435,
+          "hr": 128
+        },
+        {
+          "timestamp": 1797273441000,
+          "elapsedSec": 440,
+          "timerSec": 440,
+          "hr": 126
+        },
+        {
+          "timestamp": 1797273446000,
+          "elapsedSec": 445,
+          "timerSec": 445,
+          "hr": 125
+        },
+        {
+          "timestamp": 1797273451000,
+          "elapsedSec": 450,
+          "timerSec": 450,
+          "hr": 140
+        },
+        {
+          "timestamp": 1797273456000,
+          "elapsedSec": 455,
+          "timerSec": 455,
+          "hr": 150
+        },
+        {
+          "timestamp": 1797273461000,
+          "elapsedSec": 460,
+          "timerSec": 460,
+          "hr": 158
+        },
+        {
+          "timestamp": 1797273466000,
+          "elapsedSec": 465,
+          "timerSec": 465,
+          "hr": 163
+        },
+        {
+          "timestamp": 1797273471000,
+          "elapsedSec": 470,
+          "timerSec": 470,
+          "hr": 166
+        },
+        {
+          "timestamp": 1797273476000,
+          "elapsedSec": 475,
+          "timerSec": 475,
+          "hr": 169
+        },
+        {
+          "timestamp": 1797273481000,
+          "elapsedSec": 480,
+          "timerSec": 480,
+          "hr": 170
+        },
+        {
+          "timestamp": 1797273486000,
+          "elapsedSec": 485,
+          "timerSec": 485,
+          "hr": 171
+        },
+        {
+          "timestamp": 1797273491000,
+          "elapsedSec": 490,
+          "timerSec": 490,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797273496000,
+          "elapsedSec": 495,
+          "timerSec": 495,
+          "hr": 160
+        },
+        {
+          "timestamp": 1797273501000,
+          "elapsedSec": 500,
+          "timerSec": 500,
+          "hr": 151
+        },
+        {
+          "timestamp": 1797273506000,
+          "elapsedSec": 505,
+          "timerSec": 505,
+          "hr": 145
+        },
+        {
+          "timestamp": 1797273511000,
+          "elapsedSec": 510,
+          "timerSec": 510,
+          "hr": 139
+        },
+        {
+          "timestamp": 1797273516000,
+          "elapsedSec": 515,
+          "timerSec": 515,
+          "hr": 135
+        },
+        {
+          "timestamp": 1797273521000,
+          "elapsedSec": 520,
+          "timerSec": 520,
+          "hr": 132
+        },
+        {
+          "timestamp": 1797273526000,
+          "elapsedSec": 525,
+          "timerSec": 525,
+          "hr": 130
+        },
+        {
+          "timestamp": 1797273531000,
+          "elapsedSec": 530,
+          "timerSec": 530,
+          "hr": 128
+        },
+        {
+          "timestamp": 1797273536000,
+          "elapsedSec": 535,
+          "timerSec": 535,
+          "hr": 126
+        },
+        {
+          "timestamp": 1797273541000,
+          "elapsedSec": 540,
+          "timerSec": 540,
+          "hr": 141
+        },
+        {
+          "timestamp": 1797273546000,
+          "elapsedSec": 545,
+          "timerSec": 545,
+          "hr": 150
+        },
+        {
+          "timestamp": 1797273551000,
+          "elapsedSec": 550,
+          "timerSec": 550,
+          "hr": 157
+        },
+        {
+          "timestamp": 1797273556000,
+          "elapsedSec": 555,
+          "timerSec": 555,
+          "hr": 162
+        },
+        {
+          "timestamp": 1797273561000,
+          "elapsedSec": 560,
+          "timerSec": 560,
+          "hr": 166
+        },
+        {
+          "timestamp": 1797273566000,
+          "elapsedSec": 565,
+          "timerSec": 565,
+          "hr": 169
+        },
+        {
+          "timestamp": 1797273571000,
+          "elapsedSec": 570,
+          "timerSec": 570,
+          "hr": 171
+        },
+        {
+          "timestamp": 1797273576000,
+          "elapsedSec": 575,
+          "timerSec": 575,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797273581000,
+          "elapsedSec": 580,
+          "timerSec": 580,
+          "hr": 173
+        },
+        {
+          "timestamp": 1797273586000,
+          "elapsedSec": 585,
+          "timerSec": 585,
+          "hr": 161
+        },
+        {
+          "timestamp": 1797273591000,
+          "elapsedSec": 590,
+          "timerSec": 590,
+          "hr": 151
+        },
+        {
+          "timestamp": 1797273596000,
+          "elapsedSec": 595,
+          "timerSec": 595,
+          "hr": 144
+        },
+        {
+          "timestamp": 1797273601000,
+          "elapsedSec": 600,
+          "timerSec": 600,
+          "hr": 139
+        },
+        {
+          "timestamp": 1797273606000,
+          "elapsedSec": 605,
+          "timerSec": 605,
+          "hr": 135
+        },
+        {
+          "timestamp": 1797273611000,
+          "elapsedSec": 610,
+          "timerSec": 610
+        },
+        {
+          "timestamp": 1797273616000,
+          "elapsedSec": 615,
+          "timerSec": 615
+        },
+        {
+          "timestamp": 1797273621000,
+          "elapsedSec": 620,
+          "timerSec": 620
+        },
+        {
+          "timestamp": 1797273626000,
+          "elapsedSec": 625,
+          "timerSec": 625
+        },
+        {
+          "timestamp": 1797273631000,
+          "elapsedSec": 630,
+          "timerSec": 630
+        },
+        {
+          "timestamp": 1797273636000,
+          "elapsedSec": 635,
+          "timerSec": 635
+        },
+        {
+          "timestamp": 1797273641000,
+          "elapsedSec": 640,
+          "timerSec": 640,
+          "hr": 160
+        },
+        {
+          "timestamp": 1797273646000,
+          "elapsedSec": 645,
+          "timerSec": 645,
+          "hr": 165
+        },
+        {
+          "timestamp": 1797273651000,
+          "elapsedSec": 650,
+          "timerSec": 650,
+          "hr": 168
+        },
+        {
+          "timestamp": 1797273656000,
+          "elapsedSec": 655,
+          "timerSec": 655,
+          "hr": 171
+        },
+        {
+          "timestamp": 1797273661000,
+          "elapsedSec": 660,
+          "timerSec": 660,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797273666000,
+          "elapsedSec": 665,
+          "timerSec": 665,
+          "hr": 173
+        },
+        {
+          "timestamp": 1797273671000,
+          "elapsedSec": 670,
+          "timerSec": 670,
+          "hr": 174
+        },
+        {
+          "timestamp": 1797273676000,
+          "elapsedSec": 675,
+          "timerSec": 675,
+          "hr": 161
+        },
+        {
+          "timestamp": 1797273681000,
+          "elapsedSec": 680,
+          "timerSec": 680,
+          "hr": 152
+        },
+        {
+          "timestamp": 1797273686000,
+          "elapsedSec": 685,
+          "timerSec": 685,
+          "hr": 145
+        },
+        {
+          "timestamp": 1797273691000,
+          "elapsedSec": 690,
+          "timerSec": 690,
+          "hr": 139
+        },
+        {
+          "timestamp": 1797273696000,
+          "elapsedSec": 695,
+          "timerSec": 695,
+          "hr": 135
+        },
+        {
+          "timestamp": 1797273701000,
+          "elapsedSec": 700,
+          "timerSec": 700,
+          "hr": 132
+        },
+        {
+          "timestamp": 1797273706000,
+          "elapsedSec": 705,
+          "timerSec": 705,
+          "hr": 130
+        },
+        {
+          "timestamp": 1797273711000,
+          "elapsedSec": 710,
+          "timerSec": 710,
+          "hr": 129
+        },
+        {
+          "timestamp": 1797273716000,
+          "elapsedSec": 715,
+          "timerSec": 715,
+          "hr": 128
+        },
+        {
+          "timestamp": 1797273721000,
+          "elapsedSec": 720,
+          "timerSec": 720,
+          "hr": 141
+        },
+        {
+          "timestamp": 1797273726000,
+          "elapsedSec": 725,
+          "timerSec": 725,
+          "hr": 151
+        },
+        {
+          "timestamp": 1797273731000,
+          "elapsedSec": 730,
+          "timerSec": 730,
+          "hr": 158
+        },
+        {
+          "timestamp": 1797273736000,
+          "elapsedSec": 735,
+          "timerSec": 735,
+          "hr": 163
+        },
+        {
+          "timestamp": 1797273741000,
+          "elapsedSec": 740,
+          "timerSec": 740,
+          "hr": 167
+        },
+        {
+          "timestamp": 1797273746000,
+          "elapsedSec": 745,
+          "timerSec": 745,
+          "hr": 169
+        },
+        {
+          "timestamp": 1797273751000,
+          "elapsedSec": 750,
+          "timerSec": 750,
+          "hr": 171
+        },
+        {
+          "timestamp": 1797273756000,
+          "elapsedSec": 755,
+          "timerSec": 755,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797273761000,
+          "elapsedSec": 760,
+          "timerSec": 760,
+          "hr": 173
+        },
+        {
+          "timestamp": 1797273766000,
+          "elapsedSec": 765,
+          "timerSec": 765,
+          "hr": 160
+        },
+        {
+          "timestamp": 1797273771000,
+          "elapsedSec": 770,
+          "timerSec": 770,
+          "hr": 151
+        },
+        {
+          "timestamp": 1797273776000,
+          "elapsedSec": 775,
+          "timerSec": 775,
+          "hr": 143
+        },
+        {
+          "timestamp": 1797273781000,
+          "elapsedSec": 780,
+          "timerSec": 780,
+          "hr": 138
+        },
+        {
+          "timestamp": 1797273786000,
+          "elapsedSec": 785,
+          "timerSec": 785,
+          "hr": 133
+        },
+        {
+          "timestamp": 1797273791000,
+          "elapsedSec": 790,
+          "timerSec": 790,
+          "hr": 130
+        },
+        {
+          "timestamp": 1797273796000,
+          "elapsedSec": 795,
+          "timerSec": 795,
+          "hr": 127
+        },
+        {
+          "timestamp": 1797273801000,
+          "elapsedSec": 800,
+          "timerSec": 800,
+          "hr": 125
+        },
+        {
+          "timestamp": 1797273806000,
+          "elapsedSec": 805,
+          "timerSec": 805,
+          "hr": 124
+        },
+        {
+          "timestamp": 1797273811000,
+          "elapsedSec": 810,
+          "timerSec": 810,
+          "hr": 139
+        },
+        {
+          "timestamp": 1797273816000,
+          "elapsedSec": 815,
+          "timerSec": 815,
+          "hr": 149
+        },
+        {
+          "timestamp": 1797273821000,
+          "elapsedSec": 820,
+          "timerSec": 820,
+          "hr": 156
+        },
+        {
+          "timestamp": 1797273826000,
+          "elapsedSec": 825,
+          "timerSec": 825,
+          "hr": 161
+        },
+        {
+          "timestamp": 1797273831000,
+          "elapsedSec": 830,
+          "timerSec": 830,
+          "hr": 165
+        },
+        {
+          "timestamp": 1797273836000,
+          "elapsedSec": 835,
+          "timerSec": 835,
+          "hr": 168
+        },
+        {
+          "timestamp": 1797273841000,
+          "elapsedSec": 840,
+          "timerSec": 840,
+          "hr": 169
+        },
+        {
+          "timestamp": 1797273846000,
+          "elapsedSec": 845,
+          "timerSec": 845,
+          "hr": 171
+        },
+        {
+          "timestamp": 1797273851000,
+          "elapsedSec": 850,
+          "timerSec": 850,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797273856000,
+          "elapsedSec": 855,
+          "timerSec": 855,
+          "hr": 160
+        },
+        {
+          "timestamp": 1797273861000,
+          "elapsedSec": 860,
+          "timerSec": 860,
+          "hr": 152
+        },
+        {
+          "timestamp": 1797273866000,
+          "elapsedSec": 865,
+          "timerSec": 865,
+          "hr": 145
+        },
+        {
+          "timestamp": 1797273871000,
+          "elapsedSec": 870,
+          "timerSec": 870,
+          "hr": 140
+        },
+        {
+          "timestamp": 1797273876000,
+          "elapsedSec": 875,
+          "timerSec": 875,
+          "hr": 137
+        },
+        {
+          "timestamp": 1797273881000,
+          "elapsedSec": 880,
+          "timerSec": 880,
+          "hr": 134
+        },
+        {
+          "timestamp": 1797273886000,
+          "elapsedSec": 885,
+          "timerSec": 885,
+          "hr": 132
+        },
+        {
+          "timestamp": 1797273891000,
+          "elapsedSec": 890,
+          "timerSec": 890,
+          "hr": 131
+        },
+        {
+          "timestamp": 1797273896000,
+          "elapsedSec": 895,
+          "timerSec": 895,
+          "hr": 129
+        },
+        {
+          "timestamp": 1797273901000,
+          "elapsedSec": 900,
+          "timerSec": 900,
+          "hr": 144
+        },
+        {
+          "timestamp": 1797273906000,
+          "elapsedSec": 905,
+          "timerSec": 905,
+          "hr": 155
+        },
+        {
+          "timestamp": 1797273911000,
+          "elapsedSec": 910,
+          "timerSec": 910,
+          "hr": 162
+        },
+        {
+          "timestamp": 1797273916000,
+          "elapsedSec": 915,
+          "timerSec": 915,
+          "hr": 167
+        },
+        {
+          "timestamp": 1797273921000,
+          "elapsedSec": 920,
+          "timerSec": 920,
+          "hr": 170
+        },
+        {
+          "timestamp": 1797273926000,
+          "elapsedSec": 925,
+          "timerSec": 925,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797273931000,
+          "elapsedSec": 930,
+          "timerSec": 930,
+          "hr": 174
+        },
+        {
+          "timestamp": 1797273936000,
+          "elapsedSec": 935,
+          "timerSec": 935,
+          "hr": 174
+        },
+        {
+          "timestamp": 1797273941000,
+          "elapsedSec": 940,
+          "timerSec": 940,
+          "hr": 175
+        },
+        {
+          "timestamp": 1797273946000,
+          "elapsedSec": 945,
+          "timerSec": 945,
+          "hr": 161
+        },
+        {
+          "timestamp": 1797273951000,
+          "elapsedSec": 950,
+          "timerSec": 950,
+          "hr": 151
+        },
+        {
+          "timestamp": 1797273956000,
+          "elapsedSec": 955,
+          "timerSec": 955,
+          "hr": 143
+        },
+        {
+          "timestamp": 1797273961000,
+          "elapsedSec": 960,
+          "timerSec": 960,
+          "hr": 137
+        },
+        {
+          "timestamp": 1797273966000,
+          "elapsedSec": 965,
+          "timerSec": 965,
+          "hr": 132
+        },
+        {
+          "timestamp": 1797273971000,
+          "elapsedSec": 970,
+          "timerSec": 970,
+          "hr": 129
+        },
+        {
+          "timestamp": 1797273976000,
+          "elapsedSec": 975,
+          "timerSec": 975,
+          "hr": 126
+        },
+        {
+          "timestamp": 1797273981000,
+          "elapsedSec": 980,
+          "timerSec": 980,
+          "hr": 124
+        },
+        {
+          "timestamp": 1797273986000,
+          "elapsedSec": 985,
+          "timerSec": 985,
+          "hr": 123
+        },
+        {
+          "timestamp": 1797273991000,
+          "elapsedSec": 990,
+          "timerSec": 990,
+          "hr": 138
+        },
+        {
+          "timestamp": 1797273996000,
+          "elapsedSec": 995,
+          "timerSec": 995,
+          "hr": 148
+        },
+        {
+          "timestamp": 1797274001000,
+          "elapsedSec": 1000,
+          "timerSec": 1000,
+          "hr": 156
+        },
+        {
+          "timestamp": 1797274006000,
+          "elapsedSec": 1005,
+          "timerSec": 1005,
+          "hr": 161
+        },
+        {
+          "timestamp": 1797274011000,
+          "elapsedSec": 1010,
+          "timerSec": 1010,
+          "hr": 165
+        },
+        {
+          "timestamp": 1797274016000,
+          "elapsedSec": 1015,
+          "timerSec": 1015,
+          "hr": 168
+        },
+        {
+          "timestamp": 1797274021000,
+          "elapsedSec": 1020,
+          "timerSec": 1020,
+          "hr": 170
+        },
+        {
+          "timestamp": 1797274026000,
+          "elapsedSec": 1025,
+          "timerSec": 1025,
+          "hr": 171
+        },
+        {
+          "timestamp": 1797274031000,
+          "elapsedSec": 1030,
+          "timerSec": 1030,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797274036000,
+          "elapsedSec": 1035,
+          "timerSec": 1035,
+          "hr": 161
+        },
+        {
+          "timestamp": 1797274041000,
+          "elapsedSec": 1040,
+          "timerSec": 1040,
+          "hr": 152
+        },
+        {
+          "timestamp": 1797274046000,
+          "elapsedSec": 1045,
+          "timerSec": 1045,
+          "hr": 146
+        },
+        {
+          "timestamp": 1797274051000,
+          "elapsedSec": 1050,
+          "timerSec": 1050,
+          "hr": 141
+        },
+        {
+          "timestamp": 1797274056000,
+          "elapsedSec": 1055,
+          "timerSec": 1055,
+          "hr": 137
+        },
+        {
+          "timestamp": 1797274061000,
+          "elapsedSec": 1060,
+          "timerSec": 1060,
+          "hr": 134
+        },
+        {
+          "timestamp": 1797274066000,
+          "elapsedSec": 1065,
+          "timerSec": 1065,
+          "hr": 132
+        },
+        {
+          "timestamp": 1797274071000,
+          "elapsedSec": 1070,
+          "timerSec": 1070,
+          "hr": 130
+        },
+        {
+          "timestamp": 1797274076000,
+          "elapsedSec": 1075,
+          "timerSec": 1075,
+          "hr": 128
+        },
+        {
+          "timestamp": 1797274081000,
+          "elapsedSec": 1080,
+          "timerSec": 1080,
+          "hr": 142
+        },
+        {
+          "timestamp": 1797274086000,
+          "elapsedSec": 1085,
+          "timerSec": 1085,
+          "hr": 152
+        },
+        {
+          "timestamp": 1797274091000,
+          "elapsedSec": 1090,
+          "timerSec": 1090,
+          "hr": 158
+        },
+        {
+          "timestamp": 1797274096000,
+          "elapsedSec": 1095,
+          "timerSec": 1095,
+          "hr": 163
+        },
+        {
+          "timestamp": 1797274101000,
+          "elapsedSec": 1100,
+          "timerSec": 1100,
+          "hr": 166
+        },
+        {
+          "timestamp": 1797274106000,
+          "elapsedSec": 1105,
+          "timerSec": 1105,
+          "hr": 168
+        },
+        {
+          "timestamp": 1797274111000,
+          "elapsedSec": 1110,
+          "timerSec": 1110,
+          "hr": 170
+        },
+        {
+          "timestamp": 1797274116000,
+          "elapsedSec": 1115,
+          "timerSec": 1115,
+          "hr": 171
+        },
+        {
+          "timestamp": 1797274121000,
+          "elapsedSec": 1120,
+          "timerSec": 1120,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797274126000,
+          "elapsedSec": 1125,
+          "timerSec": 1125,
+          "hr": 159
+        },
+        {
+          "timestamp": 1797274131000,
+          "elapsedSec": 1130,
+          "timerSec": 1130,
+          "hr": 149
+        },
+        {
+          "timestamp": 1797274136000,
+          "elapsedSec": 1135,
+          "timerSec": 1135,
+          "hr": 142
+        },
+        {
+          "timestamp": 1797274141000,
+          "elapsedSec": 1140,
+          "timerSec": 1140,
+          "hr": 137
+        },
+        {
+          "timestamp": 1797274146000,
+          "elapsedSec": 1145,
+          "timerSec": 1145,
+          "hr": 133
+        },
+        {
+          "timestamp": 1797274151000,
+          "elapsedSec": 1150,
+          "timerSec": 1150,
+          "hr": 130
+        },
+        {
+          "timestamp": 1797274156000,
+          "elapsedSec": 1155,
+          "timerSec": 1155,
+          "hr": 128
+        },
+        {
+          "timestamp": 1797274161000,
+          "elapsedSec": 1160,
+          "timerSec": 1160,
+          "hr": 126
+        },
+        {
+          "timestamp": 1797274166000,
+          "elapsedSec": 1165,
+          "timerSec": 1165,
+          "hr": 125
+        },
+        {
+          "timestamp": 1797274171000,
+          "elapsedSec": 1170,
+          "timerSec": 1170,
+          "hr": 141
+        },
+        {
+          "timestamp": 1797274176000,
+          "elapsedSec": 1175,
+          "timerSec": 1175,
+          "hr": 152
+        },
+        {
+          "timestamp": 1797274181000,
+          "elapsedSec": 1180,
+          "timerSec": 1180,
+          "hr": 160
+        },
+        {
+          "timestamp": 1797274186000,
+          "elapsedSec": 1185,
+          "timerSec": 1185,
+          "hr": 166
+        },
+        {
+          "timestamp": 1797274191000,
+          "elapsedSec": 1190,
+          "timerSec": 1190,
+          "hr": 170
+        },
+        {
+          "timestamp": 1797274196000,
+          "elapsedSec": 1195,
+          "timerSec": 1195,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797274201000,
+          "elapsedSec": 1200,
+          "timerSec": 1200,
+          "hr": 174
+        },
+        {
+          "timestamp": 1797274206000,
+          "elapsedSec": 1205,
+          "timerSec": 1205,
+          "hr": 175
+        },
+        {
+          "timestamp": 1797274211000,
+          "elapsedSec": 1210,
+          "timerSec": 1210,
+          "hr": 176
+        },
+        {
+          "timestamp": 1797274216000,
+          "elapsedSec": 1215,
+          "timerSec": 1215,
+          "hr": 163
+        },
+        {
+          "timestamp": 1797274221000,
+          "elapsedSec": 1220,
+          "timerSec": 1220,
+          "hr": 154
+        },
+        {
+          "timestamp": 1797274226000,
+          "elapsedSec": 1225,
+          "timerSec": 1225,
+          "hr": 146
+        },
+        {
+          "timestamp": 1797274231000,
+          "elapsedSec": 1230,
+          "timerSec": 1230,
+          "hr": 141
+        },
+        {
+          "timestamp": 1797274236000,
+          "elapsedSec": 1235,
+          "timerSec": 1235,
+          "hr": 136
+        },
+        {
+          "timestamp": 1797274241000,
+          "elapsedSec": 1240,
+          "timerSec": 1240
+        },
+        {
+          "timestamp": 1797274246000,
+          "elapsedSec": 1245,
+          "timerSec": 1245
+        },
+        {
+          "timestamp": 1797274251000,
+          "elapsedSec": 1250,
+          "timerSec": 1250
+        },
+        {
+          "timestamp": 1797274256000,
+          "elapsedSec": 1255,
+          "timerSec": 1255
+        },
+        {
+          "timestamp": 1797274261000,
+          "elapsedSec": 1260,
+          "timerSec": 1260
+        },
+        {
+          "timestamp": 1797274266000,
+          "elapsedSec": 1265,
+          "timerSec": 1265
+        },
+        {
+          "timestamp": 1797274271000,
+          "elapsedSec": 1270,
+          "timerSec": 1270
+        },
+        {
+          "timestamp": 1797274276000,
+          "elapsedSec": 1275,
+          "timerSec": 1275,
+          "hr": 161
+        },
+        {
+          "timestamp": 1797274281000,
+          "elapsedSec": 1280,
+          "timerSec": 1280,
+          "hr": 164
+        },
+        {
+          "timestamp": 1797274286000,
+          "elapsedSec": 1285,
+          "timerSec": 1285,
+          "hr": 167
+        },
+        {
+          "timestamp": 1797274291000,
+          "elapsedSec": 1290,
+          "timerSec": 1290,
+          "hr": 169
+        },
+        {
+          "timestamp": 1797274296000,
+          "elapsedSec": 1295,
+          "timerSec": 1295,
+          "hr": 170
+        },
+        {
+          "timestamp": 1797274301000,
+          "elapsedSec": 1300,
+          "timerSec": 1300,
+          "hr": 171
+        },
+        {
+          "timestamp": 1797274306000,
+          "elapsedSec": 1305,
+          "timerSec": 1305,
+          "hr": 159
+        },
+        {
+          "timestamp": 1797274311000,
+          "elapsedSec": 1310,
+          "timerSec": 1310,
+          "hr": 150
+        },
+        {
+          "timestamp": 1797274316000,
+          "elapsedSec": 1315,
+          "timerSec": 1315,
+          "hr": 143
+        },
+        {
+          "timestamp": 1797274321000,
+          "elapsedSec": 1320,
+          "timerSec": 1320,
+          "hr": 138
+        },
+        {
+          "timestamp": 1797274326000,
+          "elapsedSec": 1325,
+          "timerSec": 1325,
+          "hr": 134
+        },
+        {
+          "timestamp": 1797274331000,
+          "elapsedSec": 1330,
+          "timerSec": 1330,
+          "hr": 131
+        },
+        {
+          "timestamp": 1797274336000,
+          "elapsedSec": 1335,
+          "timerSec": 1335,
+          "hr": 129
+        },
+        {
+          "timestamp": 1797274341000,
+          "elapsedSec": 1340,
+          "timerSec": 1340,
+          "hr": 127
+        },
+        {
+          "timestamp": 1797274346000,
+          "elapsedSec": 1345,
+          "timerSec": 1345,
+          "hr": 126
+        },
+        {
+          "timestamp": 1797274351000,
+          "elapsedSec": 1350,
+          "timerSec": 1350,
+          "hr": 141
+        },
+        {
+          "timestamp": 1797274356000,
+          "elapsedSec": 1355,
+          "timerSec": 1355,
+          "hr": 151
+        },
+        {
+          "timestamp": 1797274361000,
+          "elapsedSec": 1360,
+          "timerSec": 1360,
+          "hr": 158
+        },
+        {
+          "timestamp": 1797274366000,
+          "elapsedSec": 1365,
+          "timerSec": 1365,
+          "hr": 163
+        },
+        {
+          "timestamp": 1797274371000,
+          "elapsedSec": 1370,
+          "timerSec": 1370,
+          "hr": 167
+        },
+        {
+          "timestamp": 1797274376000,
+          "elapsedSec": 1375,
+          "timerSec": 1375,
+          "hr": 169
+        },
+        {
+          "timestamp": 1797274381000,
+          "elapsedSec": 1380,
+          "timerSec": 1380,
+          "hr": 170
+        },
+        {
+          "timestamp": 1797274386000,
+          "elapsedSec": 1385,
+          "timerSec": 1385,
+          "hr": 171
+        },
+        {
+          "timestamp": 1797274391000,
+          "elapsedSec": 1390,
+          "timerSec": 1390,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797274396000,
+          "elapsedSec": 1395,
+          "timerSec": 1395,
+          "hr": 160
+        },
+        {
+          "timestamp": 1797274401000,
+          "elapsedSec": 1400,
+          "timerSec": 1400,
+          "hr": 151
+        },
+        {
+          "timestamp": 1797274406000,
+          "elapsedSec": 1405,
+          "timerSec": 1405,
+          "hr": 144
+        },
+        {
+          "timestamp": 1797274411000,
+          "elapsedSec": 1410,
+          "timerSec": 1410,
+          "hr": 139
+        },
+        {
+          "timestamp": 1797274416000,
+          "elapsedSec": 1415,
+          "timerSec": 1415,
+          "hr": 135
+        },
+        {
+          "timestamp": 1797274421000,
+          "elapsedSec": 1420,
+          "timerSec": 1420,
+          "hr": 132
+        },
+        {
+          "timestamp": 1797274426000,
+          "elapsedSec": 1425,
+          "timerSec": 1425,
+          "hr": 130
+        },
+        {
+          "timestamp": 1797274431000,
+          "elapsedSec": 1430,
+          "timerSec": 1430,
+          "hr": 128
+        },
+        {
+          "timestamp": 1797274436000,
+          "elapsedSec": 1435,
+          "timerSec": 1435,
+          "hr": 127
+        },
+        {
+          "timestamp": 1797274441000,
+          "elapsedSec": 1440,
+          "timerSec": 1440,
+          "hr": 142
+        },
+        {
+          "timestamp": 1797274446000,
+          "elapsedSec": 1445,
+          "timerSec": 1445,
+          "hr": 153
+        },
+        {
+          "timestamp": 1797274451000,
+          "elapsedSec": 1450,
+          "timerSec": 1450,
+          "hr": 161
+        },
+        {
+          "timestamp": 1797274456000,
+          "elapsedSec": 1455,
+          "timerSec": 1455,
+          "hr": 166
+        },
+        {
+          "timestamp": 1797274461000,
+          "elapsedSec": 1460,
+          "timerSec": 1460,
+          "hr": 170
+        },
+        {
+          "timestamp": 1797274466000,
+          "elapsedSec": 1465,
+          "timerSec": 1465,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797274471000,
+          "elapsedSec": 1470,
+          "timerSec": 1470,
+          "hr": 174
+        },
+        {
+          "timestamp": 1797274476000,
+          "elapsedSec": 1475,
+          "timerSec": 1475,
+          "hr": 176
+        },
+        {
+          "timestamp": 1797274481000,
+          "elapsedSec": 1480,
+          "timerSec": 1480,
+          "hr": 177
+        },
+        {
+          "timestamp": 1797274486000,
+          "elapsedSec": 1485,
+          "timerSec": 1485,
+          "hr": 163
+        },
+        {
+          "timestamp": 1797274491000,
+          "elapsedSec": 1490,
+          "timerSec": 1490,
+          "hr": 153
+        },
+        {
+          "timestamp": 1797274496000,
+          "elapsedSec": 1495,
+          "timerSec": 1495,
+          "hr": 145
+        },
+        {
+          "timestamp": 1797274501000,
+          "elapsedSec": 1500,
+          "timerSec": 1500,
+          "hr": 139
+        },
+        {
+          "timestamp": 1797274506000,
+          "elapsedSec": 1505,
+          "timerSec": 1505,
+          "hr": 134
+        },
+        {
+          "timestamp": 1797274536000,
+          "elapsedSec": 1535,
+          "timerSec": 1535,
+          "hr": 148
+        },
+        {
+          "timestamp": 1797274541000,
+          "elapsedSec": 1540,
+          "timerSec": 1540,
+          "hr": 155
+        },
+        {
+          "timestamp": 1797274546000,
+          "elapsedSec": 1545,
+          "timerSec": 1545,
+          "hr": 160
+        },
+        {
+          "timestamp": 1797274551000,
+          "elapsedSec": 1550,
+          "timerSec": 1550,
+          "hr": 163
+        },
+        {
+          "timestamp": 1797274556000,
+          "elapsedSec": 1555,
+          "timerSec": 1555,
+          "hr": 166
+        },
+        {
+          "timestamp": 1797274561000,
+          "elapsedSec": 1560,
+          "timerSec": 1560,
+          "hr": 168
+        },
+        {
+          "timestamp": 1797274566000,
+          "elapsedSec": 1565,
+          "timerSec": 1565,
+          "hr": 169
+        },
+        {
+          "timestamp": 1797274571000,
+          "elapsedSec": 1570,
+          "timerSec": 1570,
+          "hr": 170
+        },
+        {
+          "timestamp": 1797274576000,
+          "elapsedSec": 1575,
+          "timerSec": 1575,
+          "hr": 159
+        },
+        {
+          "timestamp": 1797274581000,
+          "elapsedSec": 1580,
+          "timerSec": 1580,
+          "hr": 150
+        },
+        {
+          "timestamp": 1797274586000,
+          "elapsedSec": 1585,
+          "timerSec": 1585,
+          "hr": 144
+        },
+        {
+          "timestamp": 1797274591000,
+          "elapsedSec": 1590,
+          "timerSec": 1590,
+          "hr": 140
+        },
+        {
+          "timestamp": 1797274596000,
+          "elapsedSec": 1595,
+          "timerSec": 1595,
+          "hr": 136
+        },
+        {
+          "timestamp": 1797274601000,
+          "elapsedSec": 1600,
+          "timerSec": 1600,
+          "hr": 134
+        },
+        {
+          "timestamp": 1797274606000,
+          "elapsedSec": 1605,
+          "timerSec": 1605,
+          "hr": 132
+        },
+        {
+          "timestamp": 1797274611000,
+          "elapsedSec": 1610,
+          "timerSec": 1610,
+          "hr": 130
+        },
+        {
+          "timestamp": 1797274616000,
+          "elapsedSec": 1615,
+          "timerSec": 1615,
+          "hr": 129
+        },
+        {
+          "timestamp": 1797274621000,
+          "elapsedSec": 1620,
+          "timerSec": 1620,
+          "hr": 143
+        },
+        {
+          "timestamp": 1797274626000,
+          "elapsedSec": 1625,
+          "timerSec": 1625,
+          "hr": 153
+        },
+        {
+          "timestamp": 1797274631000,
+          "elapsedSec": 1630,
+          "timerSec": 1630,
+          "hr": 160
+        },
+        {
+          "timestamp": 1797274636000,
+          "elapsedSec": 1635,
+          "timerSec": 1635,
+          "hr": 165
+        },
+        {
+          "timestamp": 1797274641000,
+          "elapsedSec": 1640,
+          "timerSec": 1640,
+          "hr": 168
+        },
+        {
+          "timestamp": 1797274646000,
+          "elapsedSec": 1645,
+          "timerSec": 1645,
+          "hr": 170
+        },
+        {
+          "timestamp": 1797274651000,
+          "elapsedSec": 1650,
+          "timerSec": 1650,
+          "hr": 172
+        },
+        {
+          "timestamp": 1797274656000,
+          "elapsedSec": 1655,
+          "timerSec": 1655,
+          "hr": 173
+        },
+        {
+          "timestamp": 1797274661000,
+          "elapsedSec": 1660,
+          "timerSec": 1660,
+          "hr": 173
+        },
+        {
+          "timestamp": 1797274666000,
+          "elapsedSec": 1665,
+          "timerSec": 1665,
+          "hr": 160
+        },
+        {
+          "timestamp": 1797274671000,
+          "elapsedSec": 1670,
+          "timerSec": 1670,
+          "hr": 150
+        },
+        {
+          "timestamp": 1797274676000,
+          "elapsedSec": 1675,
+          "timerSec": 1675,
+          "hr": 142
+        },
+        {
+          "timestamp": 1797274681000,
+          "elapsedSec": 1680,
+          "timerSec": 1680,
+          "hr": 136
+        },
+        {
+          "timestamp": 1797274686000,
+          "elapsedSec": 1685,
+          "timerSec": 1685,
+          "hr": 132
+        },
+        {
+          "timestamp": 1797274691000,
+          "elapsedSec": 1690,
+          "timerSec": 1690,
+          "hr": 129
+        },
+        {
+          "timestamp": 1797274696000,
+          "elapsedSec": 1695,
+          "timerSec": 1695,
+          "hr": 126
+        },
+        {
+          "timestamp": 1797274701000,
+          "elapsedSec": 1700,
+          "timerSec": 1700,
+          "hr": 124
+        },
+        {
+          "timestamp": 1797274706000,
+          "elapsedSec": 1705,
+          "timerSec": 1705,
+          "hr": 123
+        },
+        {
+          "timestamp": 1797274711000,
+          "elapsedSec": 1710,
+          "timerSec": 1710,
+          "hr": 139
+        },
+        {
+          "timestamp": 1797274716000,
+          "elapsedSec": 1715,
+          "timerSec": 1715,
+          "hr": 150
+        },
+        {
+          "timestamp": 1797274721000,
+          "elapsedSec": 1720,
+          "timerSec": 1720,
+          "hr": 158
+        },
+        {
+          "timestamp": 1797274726000,
+          "elapsedSec": 1725,
+          "timerSec": 1725,
+          "hr": 164
+        },
+        {
+          "timestamp": 1797274731000,
+          "elapsedSec": 1730,
+          "timerSec": 1730,
+          "hr": 168
+        },
+        {
+          "timestamp": 1797274736000,
+          "elapsedSec": 1735,
+          "timerSec": 1735,
+          "hr": 171
+        },
+        {
+          "timestamp": 1797274741000,
+          "elapsedSec": 1740,
+          "timerSec": 1740,
+          "hr": 173
+        },
+        {
+          "timestamp": 1797274746000,
+          "elapsedSec": 1745,
+          "timerSec": 1745,
+          "hr": 175
+        },
+        {
+          "timestamp": 1797274751000,
+          "elapsedSec": 1750,
+          "timerSec": 1750,
+          "hr": 176
+        },
+        {
+          "timestamp": 1797274756000,
+          "elapsedSec": 1755,
+          "timerSec": 1755,
+          "hr": 164
+        },
+        {
+          "timestamp": 1797274761000,
+          "elapsedSec": 1760,
+          "timerSec": 1760,
+          "hr": 155
+        },
+        {
+          "timestamp": 1797274766000,
+          "elapsedSec": 1765,
+          "timerSec": 1765,
+          "hr": 148
+        },
+        {
+          "timestamp": 1797274771000,
+          "elapsedSec": 1770,
+          "timerSec": 1770,
+          "hr": 142
+        },
+        {
+          "timestamp": 1797274776000,
+          "elapsedSec": 1775,
+          "timerSec": 1775,
+          "hr": 138
+        },
+        {
+          "timestamp": 1797274781000,
+          "elapsedSec": 1780,
+          "timerSec": 1780,
+          "hr": 135
+        },
+        {
+          "timestamp": 1797274786000,
+          "elapsedSec": 1785,
+          "timerSec": 1785,
+          "hr": 132
+        },
+        {
+          "timestamp": 1797274791000,
+          "elapsedSec": 1790,
+          "timerSec": 1790,
+          "hr": 130
+        },
+        {
+          "timestamp": 1797274796000,
+          "elapsedSec": 1795,
+          "timerSec": 1795,
+          "hr": 129
+        },
+        {
+          "timestamp": 1797274801000,
+          "elapsedSec": 1800,
+          "timerSec": 1800,
+          "hr": 142
+        }
+      ],
+      "laps": [
+        {
+          "index": 0,
+          "endTs": 1797273360000,
+          "endElapsedSec": 360,
+          "durationSec": 360,
+          "elapsedSec": 360,
+          "calories": 62,
+          "avgHR": 138,
+          "maxHR": 156,
+          "avgCadence": 24
+        },
+        {
+          "index": 1,
+          "endTs": 1797273720000,
+          "endElapsedSec": 720,
+          "durationSec": 360,
+          "elapsedSec": 360,
+          "calories": 62,
+          "avgHR": 139,
+          "maxHR": 157,
+          "avgCadence": 24
+        },
+        {
+          "index": 2,
+          "endTs": 1797274080000,
+          "endElapsedSec": 1080,
+          "durationSec": 360,
+          "elapsedSec": 360,
+          "calories": 62,
+          "avgHR": 140,
+          "maxHR": 158,
+          "avgCadence": 24
+        },
+        {
+          "index": 3,
+          "endTs": 1797274440000,
+          "endElapsedSec": 1440,
+          "durationSec": 360,
+          "elapsedSec": 360,
+          "calories": 62,
+          "avgHR": 141,
+          "maxHR": 159,
+          "avgCadence": 24
+        },
+        {
+          "index": 4,
+          "endTs": 1797274800000,
+          "endElapsedSec": 1800,
+          "durationSec": 360,
+          "elapsedSec": 360,
+          "calories": 62,
+          "avgHR": 142,
+          "maxHR": 160,
+          "avgCadence": 24
+        }
+      ],
+      "sessions": [
+        {
+          "startTs": 1797273000000,
+          "endTs": 1797274800000,
+          "durationSec": 1740,
+          "elapsedSec": 1800,
+          "avgHR": 146,
+          "maxHR": 177,
+          "calories": 430,
+          "sport": "training",
+          "subSport": 70
+        }
+      ],
+      "events": [
+        {
+          "timestamp": 1797273000000,
+          "elapsedSec": 0,
+          "event": "timer",
+          "eventType": "start"
+        }
+      ],
+      "pauses": [],
+      "sets": [],
+      "lengths": [],
+      "workouts": [
+        {
+          "sport": "training",
+          "name": "F45 Hollywood",
+          "numValidSteps": 4
+        },
+        {
+          "sport": "training",
+          "name": "F45 Hollywood",
+          "numValidSteps": 4
+        }
+      ],
+      "workoutSteps": [
+        {
+          "index": 0,
+          "durationValue": 300,
+          "name": "Warm-up",
+          "durationType": "time",
+          "targetType": null,
+          "intensity": "active"
+        },
+        {
+          "index": 1,
+          "durationValue": 1200,
+          "name": "Station 1",
+          "durationType": "time",
+          "targetType": null,
+          "intensity": "rest"
+        },
+        {
+          "index": 2,
+          "durationValue": 1200,
+          "name": "Station 2",
+          "durationType": "time",
+          "targetType": null,
+          "intensity": "rest"
+        },
+        {
+          "index": 3,
+          "durationValue": 600,
+          "name": "Finisher",
+          "durationType": "time",
+          "targetType": null,
+          "intensity": "rest"
+        }
+      ],
+      "developerFields": [],
+      "hrZones": {
+        "source": "fit-session",
+        "totalSeconds": 1740,
+        "zones": [
+          {
+            "zone": 1,
+            "label": "Z1",
+            "minBpm": null,
+            "maxBpm": 115,
+            "seconds": 180,
+            "pct": 10.3
+          },
+          {
+            "zone": 2,
+            "label": "Z2",
+            "minBpm": 115,
+            "maxBpm": 130,
+            "seconds": 300,
+            "pct": 17.2
+          },
+          {
+            "zone": 3,
+            "label": "Z3",
+            "minBpm": 130,
+            "maxBpm": 145,
+            "seconds": 420,
+            "pct": 24.1
+          },
+          {
+            "zone": 4,
+            "label": "Z4",
+            "minBpm": 145,
+            "maxBpm": 160,
+            "seconds": 540,
+            "pct": 31
+          },
+          {
+            "zone": 5,
+            "label": "Z5",
+            "minBpm": 160,
+            "maxBpm": 175,
+            "seconds": 300,
+            "pct": 17.2
+          }
+        ]
+      },
+      "routeCoordinates": [],
+      "meta": {
+        "startTs": 1797273000000,
+        "endTs": 1797274800000,
+        "sampleCount": 356,
+        "sampleLimit": 250000,
+        "localDate": "2026-12-15"
+      }
+    }
+  ],
+  "activityStreamsCoverage": {
+    "complete": true,
+    "count": 1,
+    "reason": "complete-stream-read"
+  }
+}

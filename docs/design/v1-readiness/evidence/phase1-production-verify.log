@@ -1,0 +1,53 @@
+PASS production robots.txt responds 200 — 200
+PASS production index responds 200 — 200
+PASS service worker installed and activated — activated https://openhybrid.app/sw.js
+PASS service worker registered from /sw.js — https://openhybrid.app/sw.js
+PASS current cache openhybrid-v122-hfc8945468dd6 created — openhybrid-v122-hfc8945468dd6
+PASS previous release cache deleted after complete replacement — openhybrid-v122-hfc8945468dd6
+PASS current cache holds complete required precache — 449 entries
+PASS reloaded production page is controlled by the worker — https://openhybrid.app/sw.js
+PASS previous cache remains purged after reload — openhybrid-v122-hfc8945468dd6
+PASS production Settings shows version 0.21.0 — openHybrid v0.21.0
+PASS production Settings shows build b3d1883c87f06 — b3d1883c87f06
+PASS production Settings About shows version and licences — Licences
+      
+      
+    AGPL-3.0 · third-party notices›
+PASS production Settings About exposes source code link — https://github.com/mjb96/openHybrid
+PASS offline cold reload renders Home from service-worker cache
+PASS offline Settings still shows version/build — {"title":"openHybrid v0.21.0","buildId":"b3d1883c87f06"}
+PASS offline Progress navigation renders from service-worker cache
+PASS service-worker/version/offline journey has no page errors
+PASS synthetic History shows the seeded activity
+PASS History workout rename persists without mutating source title — {"titles":{"strength:str_lower_a":{"title":"Production Leg Day","updatedAt":1797674400000}},"sessionTitle":"Lower A","title":"Production Leg Day"}
+PASS FIT attach adds no duplicate History row
+PASS attached F45 detail keeps the History workout title
+PASS F45 primary 2×2 metrics prioritised — DURATION,CALORIES,AVG HR,MAX HR
+PASS detail meta shows classification and device — Strength training / Forerunner 255 Music
+PASS dense HR chart has no persistent dots, one focused marker and HR metric colour
+PASS large HR chart substantially visible in 390 initial viewport — 239/239
+PASS detail includes zones, TE scales and linked logged workout
+PASS production interactive HR chart scrub updates timestamp readout — 0:05 elapsed · 04:30 local
+PASS production chart fullscreen opens
+PASS production chart data table lists recorded points
+PASS imported workout rename updates detail
+PASS detaching sensor keeps logged strength workout
+PASS detaching removes link/stream while keeping logged set — {"text":"Production F45 Session\nTuesday, 15 Dec\nStrength\nLogged activity\n\nBack Squat\n\nRepeat\nRename\nShare\nEdit workout\nSummary\nBreakdown\n500 kg\nVOLUME\n1\nSETS\n45 min\nDURATION\n120 bpm\nAVG HR\nWORKOUT NOTE\nGood session\nLIFTS\nBack Squat\n100 kg × 5\nest. 1RM 117 kg\nMUSCLE MAP\nQuads, Glutes, Adductors","streams":0,"recordings":0,"squat":"100"}
+PASS standalone running FIT adds one History row
+PASS running FIT detail exposes adaptive chart tabs — HR,Pace,Elevation,Power,Cadence,Temp
+PASS running Pace chart switch and metric colour work — {"title":"Pace over time","metric":"pace","tip":"\n      30:00 elapsed · 17:45 local\n      5:00/km\n      \n    \n    \n    "}
+PASS restored licensed muscle heatmap renders with 19-muscle selector/filter/legend — {"svg":2,"regions":67,"options":19,"filters":3,"swatches":5,"mapHeight":318,"detail":"Quads"}
+PASS muscle heatmap region selection updates detail — {"detail":"Glutes","select":"glutes"}
+PASS activity/heatmap production journey has no page errors
+PASS active workout exposes a suggested next set — 
+    
+      
+        Suggested next set
+        82.5 kg × 5
+        You reached 
+PASS logging a set persists completion and updates progress — {"firstLift":"Barbell Bench Press","completed":1,"total":4,"cardCount":"1/4","timerActive":true,"toast":""}
+PASS logging a set starts the rest timer
+PASS finishing workout persists session status — {"status":"finished","saved":true}
+PASS Progress hub renders after logged workout without overflow — {"bands":9,"hero":"\n    \n      \n      \n        \n          Last 30 days · Momentum\n          1–30 No","records":5,"overflow":0}
+PASS logging/Progress production journey has no page errors
+PHASE1 production verification: 44 passed, 0 failed

@@ -1,12 +1,9 @@
 # Personalised Training Intelligence — ASC-07a / ASC-08a and consistency review
 
-**Status: PR [#540](https://github.com/mjb96/openHybrid/pull/540) — independent
-acceptance review corrections integrated 18 December 2026; ready for
-exact-head verification and owner-authorised squash-merge on branch
-`opencode/personalised-training-intelligence`, based on released `main`
-`4de32632` / `0.18.1`, target public version `0.19.0` MINOR.** The exact head
-is recorded on the PR and exact-head CI is authoritative. Physical Android
-acceptance remains **NOT RUN** (human/device gate).
+**Status: MERGED as `0.19.0` via PR [#540](https://github.com/mjb96/openHybrid/pull/540)
+(`9cb72183`), based on `0.18.1`; reconciled 19 December 2026 and included in
+`0.21.0`.** Historical review evidence below is
+preserved. Physical Android acceptance remains **NOT RUN** (human/device gate).
 
 This slice delivers the two next adaptive milestones recommended in the
 [Adaptive Strength Coaching ledger](../adaptive-strength-coaching/README.md):

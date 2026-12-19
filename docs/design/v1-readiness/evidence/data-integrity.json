@@ -1,0 +1,315 @@
+{
+  "reviewedAt": "2026-12-19T04:40:21.584Z",
+  "baseline": "merged main d58d3463 (0.21.0)",
+  "browser": "159.0.8154.6",
+  "scenarios": [
+    {
+      "id": "migration-v18-v21",
+      "schemaVersion": 21,
+      "hasTitles": true,
+      "hasRecordings": true,
+      "hasOverrides": true,
+      "firstSet": {
+        "w": "80",
+        "r": "5",
+        "c": true,
+        "isPR": true,
+        "prKind": "e1rm"
+      },
+      "legacyWeekCount": 5,
+      "preSnapshotPresent": true,
+      "preSchema": 18,
+      "preSetSame": true
+    },
+    {
+      "id": "corrupt-json-protection",
+      "original": "{broken-json",
+      "corruptCopy": "{broken-json",
+      "title": "Your saved data needs attention",
+      "message": "openHybrid could not read the saved file, so it stopped before overwriting it. Export a copy first, then retry. If the file cannot be recovered, start fresh only after saving that copy.",
+      "hasExport": true,
+      "hasStartFresh": true,
+      "onboardingActive": false,
+      "text": "PROTECTED RECOVERY Your saved data needs attention openHybrid could not read the saved file, so it stopped before overwriting it. Export a copy first, then retry. If the file cannot be recovered, start fresh only after saving that copy. RetryExport a copyStart fresh (erases this copy)"
+    },
+    {
+      "id": "backup-export",
+      "format": "openhybrid-export",
+      "version": 4,
+      "schemaVersion": 21,
+      "titles": {
+        "strength:str_lower_a": {
+          "title": "Backup Test Day",
+          "updatedAt": 1797634800000
+        }
+      },
+      "recordings": [
+        "fit_6ff27b4a8a27425c"
+      ],
+      "streams": 1,
+      "coverage": {
+        "complete": true,
+        "count": 1,
+        "reason": "complete-stream-read"
+      },
+      "streamSamples": 356,
+      "filename": "openhybrid-training-2026-12-19.json",
+      "bytes": 70321
+    },
+    {
+      "id": "backup-merge-import",
+      "name": "Recipient Athlete",
+      "titles": {
+        "strength:str_lower_a": {
+          "title": "Backup Test Day",
+          "updatedAt": 1797634800000
+        }
+      },
+      "recordings": [
+        "fit_6ff27b4a8a27425c"
+      ],
+      "importedStrengthWeek": [
+        "arch:test:strength"
+      ],
+      "recipientWeeks": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "streams": 1,
+      "streamSamples": 356,
+      "outcome": "Import complete Your training was imported 6 records added · 0 updated 53 already present · 0 records could not be read or needed repair One week was kept as history. They belong to a different program run, so they count in your history and never appear in the workout you are on now. 1 activity sens",
+      "preview": "roundtrip.json · 69 KB 8 logged days · 1 set · 1 exercise 7 runs · 2 weeks · 2026-12-15 → 2026-12-15 1 custom program · 0 routines · 0 folders 0 weigh-ins · 0 m",
+      "recipientNameBefore": "Recipient Athlete"
+    },
+    {
+      "id": "quota-failure-tick",
+      "storedDone": 0,
+      "liveDone": 1,
+      "domText": "☰ Exercise 1 of 3 Barbell Bench Press Target: 4 × 5 1/4 LOG ⚙ Suggested next set 82.5 kg × 5 You reached 5 reps on all 4 sets at 80 kg on 23 Nov. Use 82.5 kg Filled 4 sets at 82.5kg. Adjust anything before ticking. Pause on the chest; drive",
+      "toast": "DEVICE STORAGE IS FULL — THIS CHANGE WAS NOT SAVED. EXPORT A BACKUP NOW.",
+      "checked": "",
+      "storageWriteFailed": true
+    },
+    {
+      "id": "disabled-running-module",
+      "trainHasRunQuickStart": false,
+      "progressHasEndurance": false,
+      "history": {
+        "rows": 20,
+        "runRows": 8,
+        "text": "Training history All training history 20 activities List Calendar All Strength Runs & walks Other ACTIVITY TYPE All activity types Running Strength training SOURCE All sources Logged in app Imported ⌕ NOVEMBER 2026 Run GPS activity Sat, 28 Nov 2026 12.00 km 61:30 › Push + Easy Run Incline Dumbbell Press, Lateral Raise "
+      }
+    },
+    {
+      "id": "offline-offline-reload",
+      "offlineHome": {
+        "title": "Today’s planned workout Upper Strength Synthetic Hybrid Build · Week 5 of 8 · Peak · 3 exercises · 10 sets Offline · log",
+        "controlled": true
+      },
+      "offlineReload": {
+        "completed": 1,
+        "title": "In progress Upper Strength Synthetic Hybrid Build · Week 5 of 8 · Peak · 1 of 10 planned sets Offline · logging still sa"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "ok": true,
+      "name": "schema v18 state migrates to current v21",
+      "detail": "21"
+    },
+    {
+      "ok": true,
+      "name": "v21 additive activity maps are created empty",
+      "detail": "{\"schemaVersion\":21,\"hasTitles\":true,\"hasRecordings\":true,\"hasOverrides\":true,\"firstSet\":{\"w\":\"80\",\"r\":\"5\",\"c\":true,\"isPR\":true,\"prKind\":\"e1rm\"},\"legacyWeekCount\":5,\"preSnapshotPresent\":true,\"preSchema\":18,\"preSetSame\":true}"
+    },
+    {
+      "ok": true,
+      "name": "legacy completed set and PR identity are preserved byte-for-value",
+      "detail": "{\"w\":\"80\",\"r\":\"5\",\"c\":true,\"isPR\":true,\"prKind\":\"e1rm\"}"
+    },
+    {
+      "ok": true,
+      "name": "pre-migration snapshot retains the original v18 bytes",
+      "detail": "schema 18"
+    },
+    {
+      "ok": true,
+      "name": "migration journey has no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "corrupt bytes stay intact and are copied beside the live key",
+      "detail": "{\"original\":\"{broken-json\",\"corruptCopy\":\"{broken-json\"}"
+    },
+    {
+      "ok": true,
+      "name": "recovery UI offers Export a copy and guarded Start fresh",
+      "detail": "PROTECTED RECOVERY Your saved data needs attention openHybrid could not read the saved file, so it stopped before overwriting it. Export a copy first, then retry. If the file cannot be recovered, start fresh only after saving that copy. RetryExport a copyStart fresh (erases this copy)"
+    },
+    {
+      "ok": true,
+      "name": "fresh onboarding does not overwrite unreadable saved data",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "real backup export uses envelope v4 and schema v21",
+      "detail": "{\"format\":\"openhybrid-export\",\"version\":4,\"schemaVersion\":21}"
+    },
+    {
+      "ok": true,
+      "name": "backup carries the custom workout title",
+      "detail": "{\"strength:str_lower_a\":{\"title\":\"Backup Test Day\",\"updatedAt\":1797634800000}}"
+    },
+    {
+      "ok": true,
+      "name": "backup carries the FIT recording summary and full sensor stream",
+      "detail": "{\"recordings\":1,\"streams\":1,\"samples\":356}"
+    },
+    {
+      "ok": true,
+      "name": "backup affirms complete route/stream coverage",
+      "detail": "{\"complete\":true,\"count\":1,\"reason\":\"complete-stream-read\"}"
+    },
+    {
+      "ok": true,
+      "name": "backup export journey has no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "cancelling a backup preview writes nothing",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "corrupt JSON is refused with a readable message and zero state change",
+      "detail": "IMPORT FAILED: THAT IS NOT VALID JSON. / sheet=0"
+    },
+    {
+      "ok": true,
+      "name": "unknown future envelope is refused without changing state",
+      "detail": "THIS BACKUP USES A NEWER EXPORT FORMAT. UPDATE OPENHYBRID, THEN IMPORT."
+    },
+    {
+      "ok": true,
+      "name": "preview states the incoming backup scope before applying",
+      "detail": "roundtrip.json · 69 KB 8 logged days · 1 set · 1 exercise 7 runs · 2 weeks · 2026-12-15 → 2026-12-15 1 custom program · "
+    },
+    {
+      "ok": true,
+      "name": "merge imports the custom title",
+      "detail": "{\"strength:str_lower_a\":{\"title\":\"Backup Test Day\",\"updatedAt\":1797634800000}}"
+    },
+    {
+      "ok": true,
+      "name": "merge restores the FIT recording and IndexedDB sensor stream",
+      "detail": "{\"recordings\":1,\"streams\":1}"
+    },
+    {
+      "ok": true,
+      "name": "merge keeps the recipient athlete and existing programme weeks",
+      "detail": "Recipient Athlete / 1,2,3,4,5"
+    },
+    {
+      "ok": true,
+      "name": "merged title/recording/stream persist after reload",
+      "detail": "{\"title\":true,\"streams\":1,\"recordings\":1}"
+    },
+    {
+      "ok": true,
+      "name": "backup import journey has no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "quota-failed tick never persists a false completed set",
+      "detail": "{\"failed\":0,\"afterReload\":0}"
+    },
+    {
+      "ok": true,
+      "name": "quota failure shows an honest storage failure message",
+      "detail": "DEVICE STORAGE IS FULL — THIS CHANGE WAS NOT SAVED. EXPORT A BACKUP NOW."
+    },
+    {
+      "ok": true,
+      "name": "quota-failure scenario has no unexpected page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "disabling Running removes its quick start entry",
+      "detail": "Train\nMonday 30 November\n\nToday’s planned workout\n\nUpper Strength\n\nSynthetic Hybrid Build\n·\nWeek 5 of 8 · Peak\n·\n3 exercises\n·\n10 sets\n·\nSynthetic commercial gy"
+    },
+    {
+      "ok": true,
+      "name": "disabling Running hides the Endurance band",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "historical runs remain in exact History after the module is disabled",
+      "detail": "{\"rows\":20,\"runRows\":8,\"text\":\"Training history All training history 20 activities List Calendar All Strength Runs & walks Other ACTIVITY TYPE All activity types Running Strength training SOURCE All sources Logged in app Imported ⌕ NOVEMBER 2026 Run GPS activity Sat, 28 Nov 2026 12.00 km 61:30 › Push + Easy Run Incline Dumbbell Press, Lateral Raise \"}"
+    },
+    {
+      "ok": true,
+      "name": "disabled-module scenario has no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "service worker serves Home after an offline reload",
+      "detail": "{\"title\":\"Today’s planned workout Upper Strength Synthetic Hybrid Build · Week 5 of 8 · Peak · 3 exercises · 10 sets Offline · log\",\"controlled\":true}"
+    },
+    {
+      "ok": true,
+      "name": "a set logged offline survives an offline reload",
+      "detail": "{\"completed\":1,\"title\":\"In progress Upper Strength Synthetic Hybrid Build · Week 5 of 8 · Peak · 1 of 10 planned sets Offline · logging still sa\"}"
+    },
+    {
+      "ok": true,
+      "name": "offline scenario has no non-network page errors",
+      "detail": ""
+    }
+  ],
+  "observations": [
+    {
+      "name": "quota-failure tick in-memory rollback",
+      "detail": "After a failed localStorage write, the in-memory set was completed=1 before reload while stored data remained 0. The user is warned; reload restores the stored state."
+    }
+  ],
+  "failures": [],
+  "artifacts": {
+    "backupExport": {
+      "format": "openhybrid-export",
+      "version": 4,
+      "schemaVersion": 21,
+      "titles": {
+        "strength:str_lower_a": {
+          "title": "Backup Test Day",
+          "updatedAt": 1797634800000
+        }
+      },
+      "recordings": [
+        "fit_6ff27b4a8a27425c"
+      ],
+      "streams": 1,
+      "coverage": {
+        "complete": true,
+        "count": 1,
+        "reason": "complete-stream-read"
+      },
+      "streamSamples": 356,
+      "filename": "openhybrid-training-2026-12-19.json",
+      "bytes": 70321
+    }
+  },
+  "finishedAt": "2026-12-19T04:40:40.252Z",
+  "passed": 32,
+  "failed": 0
+}

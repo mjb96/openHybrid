@@ -1,0 +1,248 @@
+{
+  "startedAt": "2026-12-19T04:02:34.155Z",
+  "origin": "https://openhybrid.app",
+  "checks": [
+    {
+      "ok": true,
+      "name": "production robots.txt responds 200",
+      "detail": "200"
+    },
+    {
+      "ok": true,
+      "name": "production index responds 200",
+      "detail": "200"
+    },
+    {
+      "ok": true,
+      "name": "service worker installed and activated",
+      "detail": "activated https://openhybrid.app/sw.js"
+    },
+    {
+      "ok": true,
+      "name": "service worker registered from /sw.js",
+      "detail": "https://openhybrid.app/sw.js"
+    },
+    {
+      "ok": true,
+      "name": "current cache openhybrid-v122-hfc8945468dd6 created",
+      "detail": "openhybrid-v122-hfc8945468dd6"
+    },
+    {
+      "ok": true,
+      "name": "previous release cache deleted after complete replacement",
+      "detail": "openhybrid-v122-hfc8945468dd6"
+    },
+    {
+      "ok": true,
+      "name": "current cache holds complete required precache",
+      "detail": "449 entries"
+    },
+    {
+      "ok": true,
+      "name": "reloaded production page is controlled by the worker",
+      "detail": "https://openhybrid.app/sw.js"
+    },
+    {
+      "ok": true,
+      "name": "previous cache remains purged after reload",
+      "detail": "openhybrid-v122-hfc8945468dd6"
+    },
+    {
+      "ok": true,
+      "name": "production Settings shows version 0.21.0",
+      "detail": "openHybrid v0.21.0"
+    },
+    {
+      "ok": true,
+      "name": "production Settings shows build b3d1883c87f06",
+      "detail": "b3d1883c87f06"
+    },
+    {
+      "ok": true,
+      "name": "production Settings About shows version and licences",
+      "detail": "Licences\n      \n      \n    AGPL-3.0 · third-party notices›"
+    },
+    {
+      "ok": true,
+      "name": "production Settings About exposes source code link",
+      "detail": "https://github.com/mjb96/openHybrid"
+    },
+    {
+      "ok": true,
+      "name": "offline cold reload renders Home from service-worker cache",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "offline Settings still shows version/build",
+      "detail": "{\"title\":\"openHybrid v0.21.0\",\"buildId\":\"b3d1883c87f06\"}"
+    },
+    {
+      "ok": true,
+      "name": "offline Progress navigation renders from service-worker cache",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "service-worker/version/offline journey has no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "synthetic History shows the seeded activity",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "History workout rename persists without mutating source title",
+      "detail": "{\"titles\":{\"strength:str_lower_a\":{\"title\":\"Production Leg Day\",\"updatedAt\":1797674400000}},\"sessionTitle\":\"Lower A\",\"title\":\"Production Leg Day\"}"
+    },
+    {
+      "ok": true,
+      "name": "FIT attach adds no duplicate History row",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "attached F45 detail keeps the History workout title",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "F45 primary 2×2 metrics prioritised",
+      "detail": "DURATION,CALORIES,AVG HR,MAX HR"
+    },
+    {
+      "ok": true,
+      "name": "detail meta shows classification and device",
+      "detail": "Strength training / Forerunner 255 Music"
+    },
+    {
+      "ok": true,
+      "name": "dense HR chart has no persistent dots, one focused marker and HR metric colour",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "large HR chart substantially visible in 390 initial viewport",
+      "detail": "239/239"
+    },
+    {
+      "ok": true,
+      "name": "detail includes zones, TE scales and linked logged workout",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "production interactive HR chart scrub updates timestamp readout",
+      "detail": "0:05 elapsed · 04:30 local"
+    },
+    {
+      "ok": true,
+      "name": "production chart fullscreen opens",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "production chart data table lists recorded points",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "imported workout rename updates detail",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "detaching sensor keeps logged strength workout",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "detaching removes link/stream while keeping logged set",
+      "detail": "{\"text\":\"Production F45 Session\\nTuesday, 15 Dec\\nStrength\\nLogged activity\\n\\nBack Squat\\n\\nRepeat\\nRename\\nShare\\nEdit workout\\nSummary\\nBreakdown\\n500 kg\\nVOLUME\\n1\\nSETS\\n45 min\\nDURATION\\n120 bpm\\nAVG HR\\nWORKOUT NOTE\\nGood session\\nLIFTS\\nBack Squat\\n100 kg × 5\\nest. 1RM 117 kg\\nMUSCLE MAP\\nQuads, Glutes, Adductors\",\"streams\":0,\"recordings\":0,\"squat\":\"100\"}"
+    },
+    {
+      "ok": true,
+      "name": "standalone running FIT adds one History row",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "running FIT detail exposes adaptive chart tabs",
+      "detail": "HR,Pace,Elevation,Power,Cadence,Temp"
+    },
+    {
+      "ok": true,
+      "name": "running Pace chart switch and metric colour work",
+      "detail": "{\"title\":\"Pace over time\",\"metric\":\"pace\",\"tip\":\"\\n      30:00 elapsed · 17:45 local\\n      5:00/km\\n      \\n    \\n    \\n    \"}"
+    },
+    {
+      "ok": true,
+      "name": "restored licensed muscle heatmap renders with 19-muscle selector/filter/legend",
+      "detail": "{\"svg\":2,\"regions\":67,\"options\":19,\"filters\":3,\"swatches\":5,\"mapHeight\":318,\"detail\":\"Quads\"}"
+    },
+    {
+      "ok": true,
+      "name": "muscle heatmap region selection updates detail",
+      "detail": "{\"detail\":\"Glutes\",\"select\":\"glutes\"}"
+    },
+    {
+      "ok": true,
+      "name": "activity/heatmap production journey has no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "active workout exposes a suggested next set",
+      "detail": "\n    \n      \n        Suggested next set\n        82.5 kg × 5\n        You reached "
+    },
+    {
+      "ok": true,
+      "name": "logging a set persists completion and updates progress",
+      "detail": "{\"firstLift\":\"Barbell Bench Press\",\"completed\":1,\"total\":4,\"cardCount\":\"1/4\",\"timerActive\":true,\"toast\":\"\"}"
+    },
+    {
+      "ok": true,
+      "name": "logging a set starts the rest timer",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "name": "finishing workout persists session status",
+      "detail": "{\"status\":\"finished\",\"saved\":true}"
+    },
+    {
+      "ok": true,
+      "name": "Progress hub renders after logged workout without overflow",
+      "detail": "{\"bands\":9,\"hero\":\"\\n    \\n      \\n      \\n        \\n          Last 30 days · Momentum\\n          1–30 No\",\"records\":5,\"overflow\":0}"
+    },
+    {
+      "ok": true,
+      "name": "logging/Progress production journey has no page errors",
+      "detail": ""
+    }
+  ],
+  "failures": [],
+  "sections": {
+    "sw": {
+      "registration": true,
+      "active": "activated",
+      "scriptURL": "https://openhybrid.app/sw.js",
+      "controller": "https://openhybrid.app/sw.js",
+      "keys": [
+        "openhybrid-v122-hfc8945468dd6"
+      ],
+      "cached": 449
+    },
+    "installed": {
+      "title": "openHybrid v0.21.0",
+      "buildId": "b3d1883c87f06",
+      "about": "openHybrid v0.21.0",
+      "licences": false
+    }
+  },
+  "finishedAt": "2026-12-19T04:03:05.307Z",
+  "passed": 44,
+  "failed": 0
+}

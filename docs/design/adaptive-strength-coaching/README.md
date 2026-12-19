@@ -11,8 +11,8 @@ slices: [WLC ledger](../workout-logging-calculation/README.md),
 [TI1–TI5 review](../training-intelligence-review.md) and the shared [training
 intelligence contract](../training-intelligence-contract.md).
 
-**Follow-on review candidate (0.19.0; independent review corrections
-integrated 18 December 2026).** ASC-07a per-exercise progression/effort
+**Follow-on merged as `0.19.0` via PR #540 (`9cb72183`; included in
+`0.21.0`).** ASC-07a per-exercise progression/effort
 preferences, ASC-08a setup profiles, the targeted consistency review and the
 production wiring of the recovery caution are implemented on branch
 `opencode/personalised-training-intelligence` (based on released `0.18.1`) and
@@ -26,8 +26,7 @@ longer hold progression (stale sleep freshness matched to readiness; new
 restore and separate active/stored bounds, cleared stale setup stamps on
 exercise swap, and reverted an improper UX1 fixture RPE clearing. Exact final
 verification evidence and review findings are in PTI ledger §8 and `HANDOFF.md`.
-Merge/deployment remain pending exact-head verification and owner-authorised
-merge; physical Android remains **NOT RUN**.
+The follow-on is merged in `0.19.0`; physical Android remains **NOT RUN**.
 
 ## 1. Audit of existing intelligence
 

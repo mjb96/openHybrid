@@ -3,6 +3,123 @@
 *Snapshot: 2026-12-19, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## v0.21.0 merged + v1.0 readiness review package (docs-only draft PR) · 19 December 2026
+
+**Status: `0.21.0` merged and production-verified; v1.0 readiness review
+package complete on branch `opencode/v1-readiness-review` as a docs-only draft
+review PR (not merged).** Merged `main` baseline is
+`d58d34632973ae55108ff7f5dff2f35fbb012043` (public version `0.21.0`, internal
+build `b3d1883c87f06`, precache `openhybrid-v122-hfc8945468dd6`, schema v21,
+IndexedDB v4). No runtime, schema, migration, precache or design-system file is
+changed by the review package; restored heatmap files
+(`js/home/body-paths.js`, `js/home/body-heatmap.js`, `js/analytics/anatomy.js`,
+`NOTICE.md`) were not edited. Garmin draft PR `#534` was inspected read-only and
+not modified, rebased or merged.
+
+**Phase 1 — `0.21.0` merge/deploy verification (complete; device gates NOT RUN)**
+- Owner-approved exact head `a3f267ac99ca8ebd43b6c7c316f0885e2bfcbdf1`
+  squash-merged via [PR #543](https://github.com/mjb96/openHybrid/pull/543) as
+  `d58d34632973ae55108ff7f5dff2f35fbb012043`; merged tree
+  `adab3b65980ee602c996b73f3158052ddb675a98` equals approved tree.
+- Post-merge Security scanning run `50440036180` on `d58d3463` completed
+  `success`.
+- Production `https://openhybrid.app` serves **461/461** staged allowlist files
+  byte-for-byte (15/15 forbidden internal paths return 404), cache
+  `openhybrid-v122-hfc8945468dd6`, version `0.21.0`, build `b3d1883c87f06`;
+  production `sw.js` SHA-256
+  `273efc74ab383c0f9b45edac7eefaf624d264dbc3d6e5666012f87ccd31fe395` matches
+  `origin/main`.
+- Production Chromium verification **44/44 checks, 0 failed**: SW
+  registration/activation, seeded previous-release cache replacement, 449
+  cached entries, reload controlled, offline reload/Settings/Progress,
+  Settings/About/version/build, synthetic History rename persisted without
+  mutating source title, FIT attach with no duplicate History row, attached F45
+  detail/primary 2×2 metrics/dense HR chart 239/239 px visible/scrub/fullscreen/
+  data table, detach preserving logged set and cleaning link/stream, standalone
+  running FIT + pace chart, restored 19-muscle heatmap (2 SVGs/67 regions/
+  19 options/3 filters/5 swatches), active workout suggestion/log/rest/finish/
+  receipt, Progress after logging. Evidence:
+  `docs/design/v1-readiness/evidence/phase1-production-verification.json` + log;
+  production captures in `docs/screenshots/v1-readiness/production/`.
+- Host observation: Cloudflare edge injects its beacon script into production HTML
+  and strict CSP blocks it (one console error, filtered for app assertions).
+  Host dashboard configuration only; never relax CSP or add telemetry.
+- **No APK/AAB/tag/release/Connect IQ submission; physical Android and real
+  Garmin FIT validation remain NOT RUN.**
+
+**Phase 2 — v1.0 readiness review package (complete; docs-only draft PR)**
+- 13 deliverables under `docs/design/v1-readiness/` + indexed 200-PNG gallery
+  `docs/screenshots/v1-readiness/README.md`; start at
+  `docs/design/v1-readiness/README.md`. Reusable synthetic audit scripts are in
+  `docs/design/v1-readiness/tools/`; evidence JSON/artifacts in
+  `docs/design/v1-readiness/evidence/`.
+- Executed on merged `d58d3463` in real Chromium/Node with fictional synthetic
+  data only: journeys A–G **57/57 checks**, 22 captures, 1 finding
+  (`V1-FIRST-WEEK-ESCALATION`); visual **146 captures**, 13 modes, **0
+  horizontal overflow / 0 surface errors**; surface **57/57 checks**, 16
+  captures + 4 actual exported Share Studio PNGs (dims/bytes/SHA-256);
+  data-integrity **32/32 checks** (migration v18→v21, corrupt recovery,
+  envelope v4 backup/merge, quota failure, disabled Running history retention,
+  offline); performance medians to 10y/500 FIT/180,500 samples + backups/FIT
+  parse. Production Phase 1 run separate.
+- **Verdict: NOT READY to tag `v1.0.0` today.** All findings/P0–P2/owner
+  decisions are in `docs/design/v1-readiness/FINDINGS.md`:
+  - **P0 `V1-BACKUP-RESTORE`:** complete `10y-500fit` backup exported
+    125,258,142 bytes (119.46 MB, 500 streams/180,500 samples) then refused by
+    own restore ("OVER THE 60 MB IMPORT LIMIT") in 16 ms — own backup not
+    self-restorable.
+  - **P1 `V1-FIRST-WEEK-ESCALATION`:** beginner after one normal 4-set first-week
+    session sees "Overtraining risk — back off" and readiness 15/100; profile C
+    genuine spike escalation works and must be preserved.
+  - **P1 `V1-QUOTA-ROLLBACK`:** 500-FIT state reaches 4,769,554 localStorage
+    chars near ~5M quota; forced quota failure leaves live/DOM completed 1/4
+    while stored 0 until reload (honest toast exists; stored truth recovers).
+  - **P1 `V1-WLC-SCOPE-INCOMPLETE`:** mandatory WLC milestone partial
+    (conventions/side UI/set-options/correction/portability richness); owner
+    must deliver or explicitly waive before v1.0.
+  - **P1 `V1-DEVICE-GATES`:** physical Android and real Garmin FIT **NOT RUN**.
+  - **P1 `V1-GARMIN-PR-BLOCKED`:** draft PR #534 head `62224072` base `53f6d2c2`
+    (`0.14.0`), version `0.15.0`, **12 content conflicts**, hardware Scenarios
+    A–F NOT RUN, no Connect IQ store submission, proprietary Companion SDK
+    2.4.0/AGPL decision open, duplicate-FIT/rest-ownership policy needed with
+    `0.21.0` FIT import; not ready to merge. Read-only review in
+    `docs/design/v1-readiness/GARMIN_READINESS.md`.
+  - **P2:** target sheet 320/200% clipping (`V1-TARGET-SHEET-200`), sticky
+    header scroll bleed (`V1-ACTIVE-HEADER-SCROLL`), partial-session receipt
+    comparison (`V1-RECEIPT-COMPARISON`), Share Studio shipped default
+    (Summary+Portrait+All) vs spec Story/up-to-5 (`V1-SHARE-DEFAULT-DRIFT`),
+    CSV/context/programme portability richness (`V1-CSV-CONVENTION-LOSS`,
+    `V1-PROGRAM-JSON-SILENT`), History DOM growth (`V1-HISTORY-DOM`), host
+    beacon CSP observation.
+- **Documentation reconciled:** active statuses corrected in `ROADMAP.md`,
+  `docs/IMPROVEMENT_ROADMAP.md` (top current delivery view, §27, session log),
+  `docs/versioning.md`, `docs/design/v0.21-activity-history/README.md`,
+  `docs/design/share-studio.md`, WLC/PTI/Adaptive ledgers and current review
+  package; session log trimmed to last ten entries with 12 older entries moved
+  verbatim to `docs/ROADMAP_ARCHIVE.md`. Historical branch evidence preserved.
+- **Evidence integrity:** 200 PNGs = 8 production + 22 journeys + 146 visual +
+  16 surface + 8 share; review scripts use synthetic fixtures only and set
+  reduced motion. No owner health data, credentials, real FIT files, routes or
+  photos were used or committed. Physical Android/real-Garmin device gates
+  remain **NOT RUN**; no simulated result is labelled device acceptance.
+- **Draft review PR / CI:** branch `opencode/v1-readiness-review` from
+  `origin/main` `d58d3463`; draft PR against `main` opened for owner review.
+  Exact final review head and its `Required verification` result are recorded
+  on the PR; do not merge without owner approval of that exact head. Review PR
+  is docs-only and must not be merged automatically.
+
+**Next bounded task (recommended — owner authorization required)**
+Write and approve a bounded Milestone 1 specification covering (1) large-backup
+self-restore policy + export→restore round-trip at `10y-500fit`, (2) quota-safe
+state footprint + immediate failed-write rollback, (3) minimum-history guard/
+"building baseline" copy for first-week risk/readiness preserving profile C.
+Then implement in focused PR(s) on existing owners with failing tests first,
+updated evidence/gallery, full `npm run preflight`, exact-head CI and owner
+approval. Owner decisions also needed on WLC remaining scope, Share Studio
+default, portability sequencing, Garmin v1 scope, and scheduling the physical
+Android + real-FIT device session. See `docs/design/v1-readiness/RECOMMENDED_ROADMAP.md`.
+
+
 ## Activity History & Garmin FIT Import — owner-review refinement pass (0.21.0, schema v21, DB v4) · 19 December 2026
 
 **Status: targeted owner-review quality and data-integrity pass implemented
