@@ -387,7 +387,11 @@ html[data-theme="light"] .cockpit-body { background: var(--surface-1) !important
 .cockpit-focus__kicker, .cockpit-ex-status { text-transform: none; letter-spacing: 0; }
 .cockpit-ex-name, html[data-theme="light"] .cockpit-ex-name { font-weight: 700; color: var(--text-primary); }
 .cockpit-exercise .input-weight-node:not(:focus), .cockpit-exercise .input-reps-node:not(:focus) { box-shadow: none; border-radius: var(--radius-sm); }
-.cockpit-session-active .cockpit-active-sticky, html[data-theme="light"] .cockpit-session-active .cockpit-active-sticky { background: var(--bg); box-shadow: none; }
+.cockpit-session-active .cockpit-active-sticky, html[data-theme="light"] .cockpit-session-active .cockpit-active-sticky {
+  background-color: var(--bg) !important;
+  border-bottom: 1px solid var(--divider);
+  box-shadow: none !important;
+}
 .subview-back-btn, .week-nav-arrow:not(:disabled) {
   color: var(--accent-text) !important; background: transparent !important; border-color: var(--divider) !important;
 }

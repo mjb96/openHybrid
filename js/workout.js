@@ -1020,6 +1020,31 @@ export function scrollCockpitToActiveExercise() {
 }
 
 /**
+ * Publish the live sticky active-session height as a CSS offset so scroll
+ * margins and native focus scrolling always clear the real band (it grows when
+ * the session starts, the rail appears, or text wraps at 200%).
+ */
+let _cockpitStickyObserver = null;
+function syncCockpitStickyMetrics() {
+  if (typeof document === 'undefined') return 0;
+  const sticky = document.querySelector('#view-workout.cockpit-session-active .cockpit-active-sticky');
+  const height = sticky ? Math.max(0, Math.round(sticky.getBoundingClientRect().height)) : 0;
+  document.documentElement.style.setProperty('--cockpit-sticky-offset', `${height}px`);
+  if (typeof ResizeObserver === 'function') {
+    if (sticky && _cockpitStickyObserver?.target !== sticky) {
+      try { _cockpitStickyObserver?.disconnect?.(); } catch (_) {}
+      _cockpitStickyObserver = new ResizeObserver(() => syncCockpitStickyMetrics());
+      _cockpitStickyObserver.target = sticky;
+      _cockpitStickyObserver.observe(sticky);
+    } else if (!sticky && _cockpitStickyObserver) {
+      try { _cockpitStickyObserver.disconnect(); } catch (_) {}
+      _cockpitStickyObserver = null;
+    }
+  }
+  return height;
+}
+
+/**
  * Scroll one card to just below the sticky active-session band. The band grows
  * when the session starts (stats + rail), and a fixed scroll-margin cut the
  * exercise name off under it at 412px. Measuring the real band keeps the card
@@ -1028,6 +1053,7 @@ export function scrollCockpitToActiveExercise() {
  */
 function scrollCardUnderSticky(card) {
   if (!card) return;
+  syncCockpitStickyMetrics();
   const sticky = document.querySelector('.cockpit-active-sticky');
   const stickyHeight = sticky ? Math.max(0, sticky.getBoundingClientRect().height) : 0;
   const top = window.scrollY + card.getBoundingClientRect().top - stickyHeight - 8;
@@ -1221,6 +1247,7 @@ export function renderWorkout() {
   const activeRail = document.getElementById('cockpitExerciseRail');
   if (activeHead) activeHead.hidden = !sessionActive;
   if (activeRail) activeRail.hidden = !sessionActive;
+  syncCockpitStickyMetrics();
 
   const startBtn = document.getElementById('startWorkoutBtn');
   if (startBtn) {
@@ -2438,6 +2465,7 @@ export function restoreWorkoutFocusAfterRestDismiss() {
 let _restRevealFrame = null;
 
 function _workoutClearBounds() {
+  syncCockpitStickyMetrics();
   const sticky = document.querySelector('.cockpit-session-active .cockpit-active-sticky');
   const dock = document.getElementById('cockpitTimerBar');
   const nav = document.querySelector('.bottom-nav');
@@ -2489,6 +2517,25 @@ function _revealWorkoutTargetAfterRest() {
     if (focusRect.top < top) delta = focusRect.top - top;
     else if (focusRect.bottom > bottom) delta = focusRect.bottom - bottom;
   }
+  // Programmatic rest-dock clearance must not stop with the active card's
+  // heading half-hidden behind the sticky band. When scrolling up would leave
+  // part of the header intersecting that band, snap the whole header cleanly
+  // above it (keeping the target row below the band) so only card content
+  // shows under the opaque sticky chrome.
+  if (delta > 0) {
+    const stickyRect = document.querySelector('.cockpit-session-active .cockpit-active-sticky')?.getBoundingClientRect?.();
+    const headerRect = card.querySelector('.cockpit-header')?.getBoundingClientRect?.();
+    const cardRect = card.getBoundingClientRect?.();
+    const stickyBottom = Math.max(0, stickyRect?.bottom || 0);
+    if (stickyRect && headerRect && cardRect && stickyBottom > 0) {
+      const cardTopAfter = cardRect.top - delta;
+      const headerBottomAfter = headerRect.bottom - delta;
+      if (headerBottomAfter > stickyBottom + 1 && cardTopAfter < stickyBottom - 1) {
+        const snapDelta = headerRect.bottom - stickyBottom;
+        if (snapDelta > delta && rowRect.top - snapDelta >= stickyBottom - 1) delta = snapDelta;
+      }
+    }
+  }
   if (Math.abs(delta) >= 1 && typeof window !== 'undefined' && typeof window.scrollBy === 'function') {
     window.scrollBy(0, Math.round(delta));
   }
@@ -2511,6 +2558,7 @@ function _scheduleWorkoutRestReveal() {
 document.addEventListener('rest-dock:change', _scheduleWorkoutRestReveal);
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('resize', () => {
+    syncCockpitStickyMetrics();
     if (document.getElementById('cockpitTimerBar')?.classList?.contains?.('active')) {
       _scheduleWorkoutRestReveal();
     }

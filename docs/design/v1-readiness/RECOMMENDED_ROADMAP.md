@@ -65,6 +65,15 @@ existing owners and directly unlock the `v1.0.0` data-safety promise.
 
 ## Milestone 2 — Visual/UX polish and Share Studio truth
 
+**Status (19 December 2026):** implemented in draft PR on
+`opencode/m2-ux-fixes` (`0.21.1`, pending exact-head CI/owner merge) — target
+sheet 200% stack/scroll, opaque dynamic sticky header, partial receipt basis,
+Share Studio owner-confirmed defaults reconciled docs-only, programme JSON
+normalization/duplicate preview, bounded History pagination and host CSP
+observation. Evidence: [M2 ledger](../m2-ux-fixes/README.md) +
+[`history-scale.json`](../m2-ux-fixes/evidence/history-scale.json). Physical
+Android and genuine Garmin FIT gates remain **NOT RUN**.
+
 **Goal:** close the targeted Studio issues found at narrow/200% and make the
 receipt and Share Studio defaults/spec agree without redesign.
 

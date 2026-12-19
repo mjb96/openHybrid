@@ -1,0 +1,62 @@
+{
+  "reviewedAt": "2026-12-19T08:08:31.438Z",
+  "conditions": {
+    "machine": {
+      "platform": "darwin",
+      "release": "24.6.0",
+      "arch": "arm64",
+      "cpu": "Apple M1",
+      "logicalCpus": 8,
+      "totalMemoryBytes": 8589934592
+    },
+    "node": "v22.23.5",
+    "chromium": "159.0.8154.6",
+    "timezone": "Australia/Sydney",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "origin": "staged production allowlist served on 127.0.0.1",
+    "note": "Wall-clock timings are machine-specific; compare only on the same machine/conditions."
+  },
+  "fixture": {
+    "years": 10,
+    "fitActivities": 500,
+    "stateChars": 4766072
+  },
+  "before": {
+    "source": "docs/design/v1-readiness/evidence/performance.json (merged main 24b8f8de)",
+    "totalActivities": 2576,
+    "rowsRendered": 2576,
+    "domNodes": 38675,
+    "openMs": 448
+  },
+  "after": {
+    "rowsRendered": 60,
+    "domNodes": 2404,
+    "totalActivities": 2576,
+    "countText": "2576 activities",
+    "showMoreLabel": "Show 60 more",
+    "showMoreAria": "Show more activities, 2516 remaining",
+    "shownText": "Showing 60 of 2576 activities",
+    "scrollHeight": 6455,
+    "openMs": 158,
+    "openRenderMs": 124,
+    "showMore": {
+      "rowsRendered": 120,
+      "domNodes": 3187,
+      "shownText": "Showing 120 of 2576 activities",
+      "ms": 268
+    },
+    "oldestSearch": {
+      "rows": 1,
+      "title": "Oldest Archive Run"
+    },
+    "calendar": {
+      "visible": true,
+      "markedDays": 16
+    },
+    "domReductionPct": 93.78
+  },
+  "failures": []
+}

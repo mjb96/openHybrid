@@ -10,7 +10,7 @@ import { capturePlansLibrary, closeBrowse, initProgramLibrary, updateLibraryStat
 import { capturePlanDetail, handleDetailAction, renderProgramDetail, currentPlanId } from './programs/detail.js';
 import { openPlanStartingSheet } from './programs/create-sheet.js';
 import { copyProgramAsText, handleProgramTextAction } from './programs/copy-program.js';
-import { buildPlanFile, parsePlanFile, createImportedProgram, planFilename } from './programs/program-json.js';
+import { buildPlanFile, inspectPlanFile, createImportedProgram, findDuplicatePrograms, planImportPreviewLines, planFilename } from './programs/program-json.js';
 import { isOpenGymPlan, parseOpenGymPlan, createOpenGymProgram } from './programs/opengym-plan.js';
 import { saveTextExport, exportResultMessage } from './portability/export-service.js';
 import { openActionMenu, closeActionMenu, isActionMenuOpen } from './ui/action-menu.js';
@@ -2857,7 +2857,8 @@ async function handlePlanImportFile(file) {
     let data;
     try { data = JSON.parse(raw); }
     catch { throw new Error('That file is not valid JSON.'); }
-    const existingIds = (appState.customPrograms || []).map((item) => item.id);
+    const existingPrograms = Array.isArray(appState.customPrograms) ? appState.customPrograms : [];
+    const existingIds = existingPrograms.map((item) => item.id);
     let program;
     if (isOpenGymPlan(data)) {
       const parsed = parseOpenGymPlan(raw);
@@ -2880,12 +2881,31 @@ async function handlePlanImportFile(file) {
         existingIds,
       });
     } else {
-      const plan = parsePlanFile(raw);
-      program = createImportedProgram(plan, existingIds);
+      const inspection = inspectPlanFile(raw);
+      const duplicates = findDuplicatePrograms(inspection.plan, existingPrograms);
+      const ok = await confirmModal({
+        title: duplicates.length
+          ? 'Import another copy?'
+          : inspection.adjustmentCount
+            ? 'Import plan with adjustments?'
+            : 'Import plan?',
+        message: planImportPreviewLines(inspection.plan, inspection, duplicates).join('\n'),
+        confirmLabel: duplicates.length ? 'Import another copy' : 'Import plan',
+        cancelLabel: 'Cancel',
+      });
+      if (!ok) return;
+      program = createImportedProgram(inspection.plan, existingIds);
     }
-    if (!Array.isArray(appState.customPrograms)) appState.customPrograms = [];
-    appState.customPrograms.push(program);
-    await saveStateToLocalStorage(true);
+    // Storage first, memory second: a failed local write leaves both the saved
+    // document and the in-memory plans untouched.
+    const previousPrograms = appState.customPrograms;
+    appState.customPrograms = [...existingPrograms, program];
+    const saved = await saveStateToLocalStorage(true, { requireLocal: true });
+    if (saved === false) {
+      appState.customPrograms = previousPrograms;
+      showToast('That plan could not be saved on this device. Nothing was imported.', true);
+      return;
+    }
     showLibraryTab('my');
     showToast(`Imported ${program.name}`);
   } catch (error) {

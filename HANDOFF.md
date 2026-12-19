@@ -62,6 +62,75 @@ matrix: [docs/design/m1-data-safety/README.md](docs/design/m1-data-safety/README
   Share Studio owner decision confirmed shipped defaults Summary + Portrait +
   All; spec/docs reconciliation only (no runtime/prefs change) is M2.
 
+## M2 visual/UX, honest plan/receipt and History scale — draft PR candidate (`0.21.1`, schema v21, DB v4)
+
+**Status: implemented locally on branch `opencode/m2-ux-fixes` above merged
+`main` `24b8f8de` (`0.21.0` + readiness review PR #544); draft PR pending
+exact-head CI and owner merge approval. No merge/deploy/tag/release; physical
+Android and genuine Garmin FIT validation remain NOT RUN.** Ledger:
+[docs/design/m2-ux-fixes/README.md](docs/design/m2-ux-fixes/README.md).
+
+- **Delivered (bounded M2 slice only):**
+  1. **Target sheet 200%** (`js/program_builder.js`, `css/programs.css`) —
+     bounded flex sheet with scrollable body, fixed header/actions, 44px close,
+     auto-fit grid stacking single-column at 320/390 × 200% with unclipped
+     placeholders (`program-editor-browser-check`).
+  2. **Active sticky header scroll** (`js/workout.js`, `css/styles.css`,
+     `css/brand-consistency.css`) — opaque bordered band with
+     `isolation:isolate`/no blur, live ResizeObserver `--cockpit-sticky-offset`
+     (card/row scroll margins + dock clearance), and header-snap reveal so the
+     scrolled card heading is never partially clipped by the band.
+  3. **Partial-session receipt honesty** (`session-comparison.js`,
+     `session-recap.js`) — `setsMatch`/`partialSide`/`basis`; volume `%`
+     suppressed when set counts differ and `Partial session · 1 of 10 sets
+     logged` basis stated, exact deltas kept; matched sets keep `%`.
+  4. **Share Studio spec reconciliation** (`docs/design/share-studio.md`) —
+     owner-confirmed shipped defaults Summary + Portrait 1080×1350 + Dark + all
+     content on + All exercises retained; docs/readiness records updated with
+     **no runtime/prefs change**.
+  5. **Programme JSON preview/duplicates** (`js/programs/program-json.js`,
+     `js/app.js`, `js/ui/confirm-modal.js`) — `inspectPlanFile` adjustment
+     report (`original → used — reason` for every clamp/drop/coercion),
+     duplicate fingerprint warning with explicit **Import another copy** /
+     **Cancel**, v1 round-trip preserved, storage-first save with rollback and
+     zero writes on cancel/failure.
+  6. **History DOM scale** (`js/activities.js`, `css/styles.css`) — 60-row
+     pagination with `Show more`, visible/total count and focus handling;
+     filters/search/calendar/day sheet still over full history; measured
+     2,576 activities → 60 rows / 2,404 DOM nodes vs 38,675 (−93.78%), open
+     158 ms (124 ms render), all rows reachable; `scripts/m2-history-scale.mjs`
+     evidence in `docs/design/m2-ux-fixes/evidence/history-scale.json`.
+  7. **Host CSP observation** (`docs/design/m2-ux-fixes/HOST_CSP_OBSERVATION.md`)
+     — Cloudflare edge beacon.min.js blocked by strict CSP documented as host
+     configuration; no CSP/runtime relaxation or telemetry added.
+- **Inspected captures:** 8 screenshots + `geometry.json` under
+  `docs/screenshots/m2-ux-fixes/` (target sheet 320-dark-200 / 390-light,
+  active header 390 dark/light + 320-dark-200, partial receipt 390 dark/light +
+  320-dark-200); all zero overflow, no page errors.
+- **Local gates:** `npm run verify` PASS — typecheck, version `0.21.1` mirrors,
+  build `b1c96fab1c337` / precache `openhybrid-v122-hd42f0cba4be6`, guards,
+  **4,031/4,031 Node tests**, `SMOKE OK`. Full `npm run preflight` PASS —
+  **76/76 required browser checks in 886.3 s** (concurrency 3, 2 timeout
+  retries: `settings-scroll-browser-check` 180 s → pass retry 192.6 s and
+  `jt-shed-simplified-browser-check` 180 s → pass retry 186.2 s). Android local
+  Gradle `testDebugUnitTest lintDebug assembleDebug` BUILD SUCCESSFUL (52 tasks,
+  final tree; assets `0.21.1` / `b1c96fab1c337`). Focused checks passed
+  (`program-editor`, `plans-json`, `history`, `ux-active-workout`, `rest-timer`,
+  `share-studio`, `touch-target`, `contrast-audit`); `scripts/m2-history-scale.mjs`
+  PASS. Eight captures + `geometry.json` regenerated and inspected from the
+  final tree (`overflow: 0`, no page errors; 320/200% receipt capture scrolled
+  comparison into view). New `history-show-more` intent declared (registry now
+  412; `AGENTS.md` synced); entry-doc backtick references to the host beacon filename rewritten as
+  beacon prose so the doc-link guard passes. Draft PR number/head
+  and exact-head CI/security/Workers results are recorded on the PR.
+- **Next bounded task:** owner merges M1 (`opencode/m1-data-safety`, `0.22.0`)
+  and/or M2 (`opencode/m2-ux-fixes`, `0.21.1`) after exact-head CI and explicit
+  approval. Remaining v1.0 blockers unchanged: WLC mandatory scope (deliver or
+  owner waiver), Garmin PR #534 policy/reconcile, physical Android + real Garmin
+  FIT device gates, §18.7 schemas/routine JSON/AI examples and CSV convention
+  richness (portability milestone). Share Studio owner decision recorded; no
+  runtime default change.
+
 ## v0.21.0 merged + v1.0 readiness review package (docs-only draft PR) · 19 December 2026
 
 **Status: `0.21.0` merged and production-verified; v1.0 readiness review

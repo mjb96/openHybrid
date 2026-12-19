@@ -624,6 +624,7 @@ export const MUTATE_ACTIONS = Object.freeze([
   'gps-stop',
   'history-calendar-next',
   'history-calendar-prev',
+  'history-show-more',
   'home-week-next',
   'home-week-prev',
   'home-week-recap',
