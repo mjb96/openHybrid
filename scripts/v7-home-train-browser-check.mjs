@@ -619,17 +619,23 @@ try {
     const info = await page.evaluate(() => {
       const section = document.getElementById('homeRecovery');
       const check = document.getElementById('qaCheckin');
+      const readiness = document.querySelector('#homeReadiness .today-card__readiness');
       return {
         primary: document.getElementById('homePrimaryCta')?.textContent?.trim() || '',
         checkVisible: !!check && !check.hidden && getComputedStyle(check).display !== 'none'
           && check.getBoundingClientRect().height > 0,
-        hasReadiness: !!document.querySelector('#homeReadiness .today-card__readiness'),
+        hasReadiness: !!readiness,
+        readinessText: readiness?.innerText?.replace(/\s+/g, ' ').trim() || '',
         sectionVisible: !!section && !section.hidden && getComputedStyle(section).display !== 'none'
           && section.getBoundingClientRect().height > 0,
       };
     });
-    ok(info.primary === 'Log wellness check-in' && !info.checkVisible && !info.hasReadiness && !info.sectionVisible,
-      `a rest day without readiness data hides the empty Recovery group (${JSON.stringify(info)})`);
+    // M1.4 contract: an early/no-history profile shows the calm Building your
+    // baseline row instead of an empty/absent Recovery group.
+    ok(info.primary === 'Log wellness check-in' && !info.checkVisible && info.hasReadiness && info.sectionVisible
+      && /Building your baseline/i.test(info.readinessText)
+      && /Keep logging your workouts/i.test(info.readinessText),
+      `a rest day without readiness data shows calm building-baseline copy (${JSON.stringify(info)})`);
     await context.close();
   }
 

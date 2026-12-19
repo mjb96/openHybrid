@@ -86,8 +86,23 @@ test('Profile B: hybrid — strength and running charts are independent and corr
 // ---------------------------------------------------------------------------
 // Profile C — rapid load increase: one escalation, coach deferred, clear evidence.
 // ---------------------------------------------------------------------------
+function addEstablishedLoadHistory(state, today = new Date()) {
+  const weeks = { ...(state.weeks || {}) };
+  const start = new Date(today.getTime());
+  for (let i = 0; i < 8; i += 1) {
+    const date = new Date(start);
+    date.setDate(date.getDate() - 28 + Math.round((28 * i) / 7));
+    const iso = date.toISOString().slice(0, 10);
+    weeks[`baseline_fixture_${i}`] = {
+      dates: { mon: iso }, lifts: { mon: { Squat: [{ c: true, w: '100', r: '5' }] } },
+      gymRpe: { mon: '8' }, gymStats: { mon: { time: '45:00' } }, runs: {},
+    };
+  }
+  return { ...state, weeks };
+}
+
 test('Profile C: rapid load spike — escalation high, briefing defers, evidence + clears', () => {
-  const state = {
+  const state = addEstablishedLoadHistory({
     currentWeek: '2', settings: {},
     loadMetrics: { atl: 160, ctl: 100 }, // ACWR 1.6 → spike
     weeks: {
@@ -97,7 +112,7 @@ test('Profile C: rapid load spike — escalation high, briefing defers, evidence
         gymRpe: { mon: 9, wed: 9 },
         runs: { tue: { dist: '10', time: '45:00', rpe: 9 } } },
     },
-  };
+  });
   // Friday is a planned-but-unlogged gym day, so the coach prescribes (rather than
   // acknowledging an already-complete session) — that's the warning path we test.
   const program = {

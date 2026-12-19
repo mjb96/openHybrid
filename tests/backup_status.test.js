@@ -55,7 +55,7 @@ test('automatic backup status distinguishes browser, unconfigured, configured an
   const browser = describeAutomaticBackupStatus(null, { supported: false });
   assert.equal(browser.state, 'browser');
   assert.equal(browser.showFolder, false);
-  assert.match(browser.detail, /Manual JSON export remains available/);
+  assert.match(browser.detail, /Manual backup export remains available/);
 
   const unconfigured = describeAutomaticBackupStatus({ status: 'ready', configured: false }, { todayISO: today });
   assert.equal(unconfigured.state, 'not-configured');

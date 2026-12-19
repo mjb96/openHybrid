@@ -145,7 +145,7 @@ function renderPreview() {
       </button>
     </div>
     ${replace ? `
-      <p class="imp__hint">Progress photos already on this device stay here. This JSON does not contain photo images.</p>
+      <p class="imp__hint">Progress photos already on this device stay here. This backup does not contain photo images.</p>
       ${routeScopeHint() ? `<p class="imp__hint">${esc(routeScopeHint())}</p>` : ''}
       <label class="imp__confirm">
         <span class="imp__confirm-label">Type ${CONFIRM_WORD} to confirm</span>
@@ -194,7 +194,7 @@ export function askImportMode(options = {}) {
     // restored from the photo archive). Say so at the moment the count is shown,
     // so "1 photo" is never read as "the picture is in this file".
     _previewLines = [..._previewLines,
-      'Photo entries carry dates and notes only — image files travel in the photo archive, not in a JSON backup.'];
+      'Photo entries carry dates and notes only — image files travel in the photo archive, not in a backup file.'];
   }
   _mode = 'merge';
   root.setAttribute('data-modal-dismissible', 'true');
@@ -267,6 +267,7 @@ export function setImportBusy(label = 'Importing…') {
  *   report: any,
  *   fileName?: string,
  *   snapshotJson?: string|null,
+ *   snapshotDownload?: (() => void|Promise<void>)|null,
  *   snapshotName?: string,
  *   autoReload?: boolean,
  * }} options
@@ -299,9 +300,12 @@ export function showImportOutcome(options) {
         ${failed ? `<p class="imp__warn">${failed} record${failed === 1 ? '' : 's'} could not be read or needed repair. See the error log for details.</p>` : ''}
       </div>
       ${failed ? '<div class="imp__actions"><button type="button" class="imp__link" id="importErrorLogBtn">Download error log</button></div>' : ''}
-      <div class="imp__actions">
+      ${(() => {
+        const hasSnapshot = Boolean(options.snapshotJson) || typeof options.snapshotDownload === 'function';
+        return hasSnapshot ? `<div class="imp__actions">
         <button type="button" class="imp__link" id="importSnapshotBtn">Download the backup taken before importing</button>
-      </div>
+      </div>` : '';
+      })()}
       <p class="imp__hint" role="status" aria-live="polite" id="importReloadNote">The app reloads to show the imported data.</p>`;
   }
   const foot = footEl();
@@ -317,7 +321,11 @@ export function showImportOutcome(options) {
       mime: 'text/csv',
     });
   });
-  root.querySelector('#importSnapshotBtn')?.addEventListener('click', () => {
+  root.querySelector('#importSnapshotBtn')?.addEventListener('click', async () => {
+    if (typeof options.snapshotDownload === 'function') {
+      await options.snapshotDownload();
+      return;
+    }
     if (!options.snapshotJson) return;
     void saveTextExport({
       filename: options.snapshotName || `openhybrid-before-import-${todayKey()}.json`,

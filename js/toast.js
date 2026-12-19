@@ -14,6 +14,24 @@
 // The offset is measured, not a magic number: at 200% text the pill wraps and
 // grows, and at 320px the controls still fit, but only the measurement knows.
 let _hideTimer = null;
+let _suppressSuccess = false;
+let _suppressSuccessTimer = null;
+
+/**
+ * A failed state write owns the current turn: synchronous post-save success
+ * toasts from the caller must not overwrite the storage error.
+ */
+export function suppressSuccessToastsUntilNextTurn() {
+  _suppressSuccess = true;
+  if (typeof setTimeout !== 'function') return;
+  if (_suppressSuccessTimer) clearTimeout(_suppressSuccessTimer);
+  _suppressSuccessTimer = setTimeout(() => {
+    _suppressSuccess = false;
+    _suppressSuccessTimer = null;
+  }, 0);
+}
+
+export function successToastsSuppressed() { return _suppressSuccess; }
 
 /** The top edge of a visible rest countdown, or null when none is on screen. */
 function visibleRestTop() {
@@ -55,6 +73,7 @@ export function clearOfRestSurfaces(element, property = '--toast-bottom') {
 }
 
 export function showToast(msg, isError = false) {
+  if (!isError && _suppressSuccess) return;
   const toast = document.getElementById('sysToast');
   if (!toast) return;
   if (_hideTimer) {

@@ -16,6 +16,7 @@ import { buildSessionRecap, renderSessionRecapHTML } from './session-recap.js';
 import { shareWorkoutCard } from './share/workout-share.js';
 import { openSavedWorkoutEditor, closeSavedWorkoutEditor, saveSavedWorkoutEditor } from './workout/edit-saved.js';
 import { deleteMapFromDB, getActivityStream, deleteActivityStream } from './db.js';
+import { markArchivedWeekDirty, markRecordingsDirty } from './state/split-storage.js';
 import { renderRunMap } from './workout-map.js';
 import { confirmModal, datePromptModal } from './ui/confirm-modal.js';
 import { dayOccupancy, isValidBackdatedDate, localToday } from './workout/backdated-session.js';
@@ -854,9 +855,12 @@ async function deleteSelectedActivity() {
     });
     closeActivityMenu();
     if (!confirmed) return;
+    markRecordingsDirty();
+    markArchivedWeekDirty(activity.week);
     const removed = deleteStandaloneRecordingActivity(state, activity.week, activity.day, activity.id);
     if (!removed.ok) { showToast('Activity could not be found', true); return; }
-    await Promise.resolve(_saveState?.(true));
+    const saved = await Promise.resolve(_saveState?.(true));
+    if (saved === false) return;
     showUndo(activity.title, async () => {
       restoreStandaloneRecordingActivity(state, removed.snapshot);
       await Promise.resolve(_saveState?.(true));
@@ -890,11 +894,15 @@ async function deleteSelectedActivity() {
   const attachedWeekLink = !!(attached && week.attachedRecordingId === attached.id);
   const removeAttached = () => {
     if (!attached) return;
+    markRecordingsDirty();
+    markArchivedWeekDirty(activity.week);
     if (week.attachedRecordingId === attached.id) delete week.attachedRecordingId;
     delete state.activityRecordings[attached.id];
   };
   const restoreAttached = () => {
     if (!attachedSnapshot) return;
+    markRecordingsDirty();
+    markArchivedWeekDirty(activity.week);
     state.activityRecordings[attachedSnapshot.id] = JSON.parse(JSON.stringify(attachedSnapshot));
     if (attachedWeekLink) week.attachedRecordingId = attachedSnapshot.id;
     if (attachedTitleKey && attachedTitleEntry) state.activityTitles[attachedTitleKey] = JSON.parse(JSON.stringify(attachedTitleEntry));
@@ -903,9 +911,12 @@ async function deleteSelectedActivity() {
   if (activity.kind === 'run') {
     const snapshot = deleteRunActivity(week, activity.day, activity.sessionId);
     if (!snapshot) { showToast('Run could not be found', true); return; }
+    markArchivedWeekDirty(activity.week);
     removeAttached();
-    await Promise.resolve(_saveState?.(true));
+    const saved = await Promise.resolve(_saveState?.(true));
+    if (saved === false) return;
     showUndo(label, async () => {
+      markArchivedWeekDirty(activity.week);
       restoreRunActivity(week, activity.day, snapshot);
       restoreAttached();
       await Promise.resolve(_saveState?.(true));
@@ -919,9 +930,12 @@ async function deleteSelectedActivity() {
   } else {
     const snapshot = deleteStrengthActivity(week, activity.day, replacementPrescription(state, activity.week, activity.day));
     if (!snapshot) { showToast('Workout could not be found', true); return; }
+    markArchivedWeekDirty(activity.week);
     removeAttached();
-    await Promise.resolve(_saveState?.(true));
+    const saved = await Promise.resolve(_saveState?.(true));
+    if (saved === false) return;
     showUndo(label, async () => {
+      markArchivedWeekDirty(activity.week);
       restoreStrengthActivity(week, activity.day, snapshot);
       restoreAttached();
       await Promise.resolve(_saveState?.(true));
@@ -954,7 +968,8 @@ async function detachSelectedRecording() {
   if (!confirmed) return;
   const result = detachRecording(state, recording.id);
   if (!result.ok) { showToast('Recording could not be detached', true); return; }
-  await Promise.resolve(_saveState?.(true));
+  const saved = await Promise.resolve(_saveState?.(true));
+  if (saved === false) return;
   try { await deleteActivityStream(recording.id); } catch (_) { /* stream cleanup best-effort after state link removed */ }
   _selectedDetail = null;
   _detailToken += 1;
@@ -997,7 +1012,8 @@ async function renameActivityRow(row) {
   } else if (renameAction === 'reset') {
     resetActivityTitle(state, row.id);
   } else return;
-  await Promise.resolve(_saveState?.(true));
+  const saved = await Promise.resolve(_saveState?.(true));
+  if (saved === false) return;
   const updated = findUniqueActivity(activityRows(), row.id, row);
   if (updated) _selected = updated;
   _selectedDetail = null;
@@ -1039,7 +1055,8 @@ async function renameActiveWorkout() {
   } else if (renameAction === 'reset') {
     resetActivityTitle(state, customKey);
   } else return;
-  await Promise.resolve(_saveState?.(true));
+  const saved = await Promise.resolve(_saveState?.(true));
+  if (saved === false) return;
   const resolved = refreshActiveWorkoutTitleDom(state, weekKey, day, baseTitle);
   document.dispatchEvent(new CustomEvent('app:activity-renamed', { detail: { activityKey: customKey, title: resolved } }));
   document.dispatchEvent(new Event('app:storage-loaded'));
@@ -1065,7 +1082,8 @@ async function changeSelectedRecordingType() {
   const result = setRecordingActivityType(state, recording.id, selected, { stream });
   if (!result?.ok) { showToast('The activity type could not be changed.', true); return; }
   const outcome = /** @type {any} */ (result);
-  await Promise.resolve(_saveState?.(true));
+  const saved = await Promise.resolve(_saveState?.(true));
+  if (saved === false) return;
   const rows = activityRows();
   const next = rows.find((row) => row.id === outcome.activityId)
     || rows.find((row) => row.recordingId === recording.id)
@@ -1242,7 +1260,10 @@ export function handleActivityAction(action, element) {
         day: activity.day,
         kind: activity.kind === 'run' ? 'run' : 'strength',
         sessionId: activity.sessionId,
-        save: _saveState,
+        save: async (suppress) => {
+          markArchivedWeekDirty(activity.week);
+          return _saveState?.(suppress);
+        },
         onSaved: () => {
           _selected = activity;
           _selectedDetail = null;

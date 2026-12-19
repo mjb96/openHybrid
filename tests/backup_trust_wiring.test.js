@@ -21,7 +21,7 @@ test('Data leads with Create backup and shows truthful activity and adapter prov
   assert.match(render, /label: 'Last export activity'/);
   assert.match(render, /label: 'Save method'/);
   assert.match(render, /exportAdapterSummary\(currentExportAdapter\(\)\)/);
-  assert.match(render, /JSON does not include progress photo images/);
+  assert.match(render, /Backup archives do not include progress photo images/);
   assert.match(render, /backup\.detail/);
 });
 

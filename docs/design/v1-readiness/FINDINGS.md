@@ -7,19 +7,33 @@ quality/portability/perf gap; **P3/observation** = minor/host/positive. These
 findings are reported, **not silently fixed**, on this review-only branch.
 Each has a reproduction/evidence source and proposed acceptance criteria.*
 
-> **M2 implementation status (19 December 2026, draft PR on
-> `opencode/m2-ux-fixes`, pending owner merge):** `V1-TARGET-SHEET-200`,
+> **M1 implementation status (19 December 2026, reconciled draft PR #545 on
+> `opencode/m1-data-safety`, pending exact-head CI/owner merge):**
+> `V1-BACKUP-RESTORE`, `V1-QUOTA-ROLLBACK` and `V1-FIRST-WEEK-ESCALATION` are
+> addressed by the bounded M1 data-safety milestone (public version `0.22.0`)
+> reconciled onto merged M2 main `26e82a7b` with a focused persistence
+> failure-mode review (fail-closed split markers/counts/corrupt slices, stale-tab
+> generation guard, concurrent-boot lock, aborted transaction and root-commit
+> rollback, honest staging quota copy). Evidence and acceptance matrix:
+> [M1 ledger](../m1-data-safety/README.md) and
+> [`m1-data-safety/evidence.json`](../m1-data-safety/evidence.json). Physical
+> Android and genuine Garmin FIT gates (`V1-DEVICE-GATES`) remain **NOT RUN**.
+
+> **M2 implementation status (19 December 2026, MERGED and production-verified
+> as `0.21.1`, PR #546, main `26e82a7b`):** `V1-TARGET-SHEET-200`,
 > `V1-ACTIVE-HEADER-SCROLL`, `V1-RECEIPT-COMPARISON`,
 > `V1-SHARE-DEFAULT-DRIFT` (owner confirmed shipped defaults; spec/docs only),
-> `V1-HISTORY-DOM` (bounded 60-row pages; 10y/500-FIT DOM 38,675 → 2,404 nodes,
-> 158 ms open) and `V1-HOST-BEACON` (host observation doc) are addressed
-> locally; `V1-PROGRAM-JSON-SILENT` now previews a complete normalization report
-> and duplicate warning with explicit choice and zero writes on cancel/failure
-> (remaining §18.7 schemas/routine JSON/AI prompts stay deferred). M2 ledger and
-> captures: [m2-ux-fixes](../m2-ux-fixes/README.md) +
+> `V1-HISTORY-DOM` (bounded 60-row pages; 10y/500-FIT DOM 38,675 → 2,404 nodes;
+> integrated open 194 ms/render 111 ms) and `V1-HOST-BEACON` (host observation
+> doc) are delivered; `V1-PROGRAM-JSON-SILENT` previews a complete normalization
+> report and duplicate warning with explicit choice and zero writes on
+> cancel/failure (remaining §18.7 schemas/routine JSON/AI prompts stay deferred).
+> Production serves 460/460 staged files byte-for-byte and production Chromium
+> verification passed **38/38** checks. M2 ledger and captures:
+> [m2-ux-fixes](../m2-ux-fixes/README.md) +
 > [`docs/screenshots/m2-ux-fixes`](../../screenshots/m2-ux-fixes/README.md).
 > `V1-CSV-CONVENTION-LOSS`, WLC scope, Garmin and physical-device gates are
-> unchanged; M1 data-safety work lives on its separate branch/PR.
+> unchanged; M3 logging/portability completion is stacked on reconciled M1.
 
 ## Top ten findings (ranked)
 
@@ -45,6 +59,13 @@ configuration.
 ### `V1-BACKUP-RESTORE`
 
 - **Severity:** P0.
+- **M1 status (draft PR, pending merge):** Addressed by OHB v1 streaming archive
+  export/restore + bounded legacy v4 streaming. `m1-benchmark.mjs` proves the
+  10y/500-FIT UI export → fresh restore → reload → semantic compare → re-export
+  (500 streams/180,500 samples/1,500 laps/route/titles/settings) with a 3.09 MB
+  archive in ~1.7 s export / ~1.4 s preview / ~0.8 s restore, and a 71.5 MB
+  legacy v4 UI restore; see M1 ledger/evidence. Physical Android backup/restore
+  remains **NOT RUN**.
 - **Evidence:** [`evidence/performance.json`](evidence/performance.json)
   (`backups['10y-500fit']`); reproduction script
   [`tools/performance-audit.mjs`](tools/performance-audit.mjs).
@@ -75,6 +96,12 @@ configuration.
 ### `V1-FIRST-WEEK-ESCALATION`
 
 - **Severity:** P1 (core coaching/trust correctness; can look health-alarming).
+- **M1 status (draft PR, pending merge):** Addressed by the shared dated load
+  baseline evidence gate (`js/metrics/training-load.js`): readiness excludes
+  load until 28 observed + 8 loaded days with no ≥21-day return gap, shows
+  `Building your baseline` calm copy, risk suppresses load signals and requires
+  corroboration for ACWR escalation (spike weight 3), profile C preserved and
+  first-week captures at 320/390/412 Light/dark inspected; see M1 ledger.
 - **Evidence:** [`evidence/user-journeys.json`](evidence/user-journeys.json)
   profile F; [`journeys/f/home-first-week-390-dark.png`](../../screenshots/v1-readiness/journeys/f/home-first-week-390-dark.png);
   fixture in [`tools/review-fixtures.mjs`](tools/review-fixtures.mjs) (F).
@@ -101,6 +128,12 @@ configuration.
 ### `V1-QUOTA-ROLLBACK`
 
 - **Severity:** P1 (storage availability / transient false UI state).
+- **M1 status (draft PR, pending merge):** Addressed by split storage
+  (`HybridStateSlicesDB`, archived weeks + recordings offloaded; 10y/500-FIT
+  localStorage 4.77M → ~42.8k chars, 15y/750 stress 7.16M → ~52.0k chars with
+  full migration/retry/orphan/mirror tests) and central failed-write rollback
+  reconciling live state/DOM/timers/toasts across mutation families; see M1
+  ledger/evidence. Physical Android disk-full/SAF remains **NOT RUN**.
 - **Evidence:** [`evidence/performance.json`](evidence/performance.json)
   (`10y-500fit`: stored state 4,769,554 chars, near ~5M Chromium localStorage
   quota); [`evidence/data-integrity.json`](evidence/data-integrity.json)
@@ -345,9 +378,9 @@ configuration.
 
 | Decision | Related finding | Recommended default |
 | --- | --- | --- |
-| Backup self-restore policy | `V1-BACKUP-RESTORE` | Streamed/chunked or split complete backup with verified import at 500-FIT scale before v1.0; explicit stream-exclusion only as labelled option. |
-| First-week risk/readiness policy | `V1-FIRST-WEEK-ESCALATION` | Minimum baseline-history guard + "building baseline" copy; preserve real spike escalation. |
-| Storage ceiling/rollback approach | `V1-QUOTA-ROLLBACK` | Reduce appState footprint/offload large archives and rollback live UI on failed writes. |
+| Backup self-restore policy | `V1-BACKUP-RESTORE` | **Owner-approved M1 scope implemented in draft PR:** OHB v1 streaming archive + legacy v4 streaming verified at 500-FIT scale; pending exact-head merge. |
+| First-week risk/readiness policy | `V1-FIRST-WEEK-ESCALATION` | **Owner-approved M1 scope implemented in draft PR:** 28-day/8-loaded-day baseline gate + calm copy, ACWR corroboration, profile C preserved; pending merge. |
+| Storage ceiling/rollback approach | `V1-QUOTA-ROLLBACK` | **Owner-approved M1 scope implemented in draft PR:** archived weeks/recordings offloaded to slice DB, central live rollback; measured 4.77M → 42.8k localStorage chars; pending merge. |
 | WLC remaining scope | `V1-WLC-SCOPE-INCOMPLETE` | Explicitly approve/sequence remaining slices or record owner waiver; do not mark partial DONE. |
 | Garmin scope for v1.0 | `V1-GARMIN-PR-BLOCKED` | Keep draft; if in v1 scope schedule reconciliation + hardware/licence gates, else declare outside v1. |
 | Share Studio default | `V1-SHARE-DEFAULT-DRIFT` | **Owner decided (19 Dec 2026):** retain shipped Summary+Portrait+Dark+all content+All exercises; reconcile `docs/design/share-studio.md` only (no runtime/prefs change); historical drift evidence retained. |

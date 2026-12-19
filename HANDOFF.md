@@ -3,12 +3,95 @@
 *Snapshot: 2026-12-19, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
-## M2 visual/UX, honest plan/receipt and History scale — draft PR candidate (`0.21.1`, schema v21, DB v4)
+## M1 data safety, storage and first-week baseline — reconciled draft PR #545 (`0.22.0`, schema v21, DB v5)
 
-**Status: implemented locally on branch `opencode/m2-ux-fixes` above merged
-`main` `24b8f8de` (`0.21.0` + readiness review PR #544); draft PR pending
-exact-head CI and owner merge approval. No merge/deploy/tag/release; physical
-Android and genuine Garmin FIT validation remain NOT RUN.** Ledger:
+**Status: reconciled onto merged `main` `26e82a7b` (M2 `0.21.1`, PR #546) as
+draft PR #545 on `opencode/m1-data-safety`; local integrated gates DONE,
+exact-head CI and separate owner merge approval pending. No merge/deploy/tag/
+release; physical Android and genuine Garmin FIT validation remain NOT RUN.**
+Reconciliation merge commit `301bcb3e` resolves overlapping runtime/docs
+semantically (M2 History pagination/plan preview/partial receipts/target sheet/
+sticky header + M1 split storage/rollback/baseline). Ledger/acceptance matrix:
+[docs/design/m1-data-safety/README.md](docs/design/m1-data-safety/README.md) +
+[`evidence.json`](docs/design/m1-data-safety/evidence.json).
+
+- **Delivered (bounded M1 scope only):**
+  1. **OHB v1 streaming archive backup/restore** (`js/portability/backup-archive.js`,
+     `legacy-backup-stream.js`, `export-service.js`, `auto-backup.js`,
+     `settings.js`, `db.js` DB v4→v5 `backupStaging`, Android
+     `ExportSafe`/`FileExportBridge`/`AutoBackupSafe`/`AutoBackupBridge`/
+     `FileChooserTypes` + JVM tests). One `.ohb` file with bounded manifest-
+     checksummed state/route/stream sections (gzip/identity), streaming
+     browser/Android sinks, staged restore with preview/cancel/corrupt/rollback/
+     snapshot semantics, legacy v2–v4 JSON streaming for oversized files; Data
+     UI copy reconciled to OHB archive/`OHB or JSON`.
+  2. **Split slice storage** (`js/state/split-storage.js`, `js/state.js`) —
+     archived weeks + `activityRecordings` in separate `HybridStateSlicesDB`
+     token slices, transactional legacy migration/retry/orphan cleanup/old-client
+     merge/dirty saves, full-state Android mirror recovery; measured localStorage
+     10y/500-FIT 4,766,155→42,768 chars, 15y/750 stress 7,155,764→52,021 chars
+     (legacy 15y seed QuotaExceededError).
+  3. **Immediate failed-write rollback** (`js/state.js`, `js/app.js`,
+     `js/toast.js`, workout/History/effort/equipment/FIT mutations) — committed
+     snapshot restore, success-toast suppression, central
+     `app:state-save-failed` DOM/timer/side-effect reconciliation, draft
+     retention/retry across mutation families.
+  4. **First-week load baseline** (`js/metrics/training-load.js` +
+     readiness/risk/dashboard/coach/recovery/progression consumers) — 28
+     observed days / 8 loaded days / 21-day return gap evidence gate, calm
+     `Building your baseline` readiness copy, risk load suppression and ACWR
+     corroboration (spike weight 3; profile C preserved, D/E/G intact). 25
+     inspected captures under `docs/screenshots/m1-data-safety/first-week/`.
+  5. **Data-safety review hardening on integrated tree** — split markers/counts
+     now fail closed (missing/invalid counts or malformed token/marker never
+     treated as legacy/partial state); corrupt/missing archived slice rows fail
+     closed with root bytes preserved and recoverable; stale-tab writes in a
+     conflicting generation are refused before slices/root (clear reload toast) and
+     cleanup retains the current root token; concurrent two-tab legacy boot is
+     serialized with Web Locks and adopts the winning split generation;
+     aborted IndexedDB transactions and root-after-slice commit failures roll back
+     both live state and slice rows; restore staging quota exposes an honest
+     "Device storage is full — the backup could not be staged" message; empty saved
+     value stops in protected recovery. Failure-mode matrix in M1 ledger.
+- **Integrated local evidence (reconciled tree):** `npm run verify` PASS —
+  typecheck, version `0.22.0` mirrors, build `bcc3bb8b1fbcf` / precache
+  `openhybrid-v122-hbd64ac7430a5`, guards, **4,070/4,070 Node tests**, smoke.
+  `node scripts/m1-benchmark.mjs` PASS on integrated tree (10y/500-FIT real-UI
+  OHB round-trip export ~3.09 MB, preview/restore/reload/re-export semantic
+  streams/samples/laps/route/titles/state; 15y/750 stress; 71.52 MB legacy v4 UI
+  import; refreshed `evidence.json`). `node scripts/m2-history-scale.mjs` PASS on
+  integrated tree (2,576 → 60 rows / 2,404 DOM nodes, open 194 ms/render 111 ms,
+  Show more 165 ms; refreshed M2 evidence). Cross-version legacy→M2 UI edits
+  (rename + archived edit beyond page one)→M1 split migration passed 9/9
+  (`evidence/cross-version-migration.json`). Focused M1/M2 checks passed:
+  split storage, data safety, rollback, history large combined edit/failure/
+  rename/calendar, first-week, plans-json, program-editor, ux-active-workout.
+  Four M1 browser checks remain registered (inventory **80**). Final full local
+  `npm run preflight`, Android Gradle tests/lint/debug and reconciled exact-head
+  CI/security/Workers results are recorded on PR #545.
+- **Next bounded task:** owner reviews/authorises exact PR #545 head merge after
+  CI is green. M3 (Workout Logging and Portability completion) is stacked on the
+  reconciled M1 branch with its own draft PR; do not merge M1 or M3 without
+  separate exact-head owner approval. Remaining v1.0 blockers: WLC mandatory
+  scope (M3 completion or owner waiver), Garmin PR #534 policy/reconcile, physical
+  Android + genuine Garmin FIT device gates.
+
+## M2 visual/UX, honest plan/receipt and History scale — MERGED (`0.21.1`, schema v21, DB v4)
+
+**Status: MERGED and production-verified 19 December 2026.** Owner-approved
+exact head `4afd4da4c9151f6aad995defae78dfe00dd673f5` (PR #546; Required
+verification, CodeQL and Workers preview green) squash-merged to `main`
+`26e82a7b9f4a36c3f1f8670e6aafff70a7d6d8a4`; merged tree matches approved head
+tree. Post-merge Security scanning run `50471124308` passed. Production
+`https://openhybrid.app` serves all **460/460** staged files byte-for-byte, cache
+`openhybrid-v122-hd42f0cba4be6`, version `0.21.1`, build `b1c96fab1c337`;
+production Chromium verification passed **38/38** checks (SW replacement/449
+entries/offline, version/build, History pagination/search/filter/calendar,
+active sticky header, target sheet 320 dark 200%, programme JSON
+preview/cancel/duplicate, partial receipt basis). Evidence:
+[production-verification.json](docs/design/m2-ux-fixes/evidence/production-verification.json).
+No tag/release/APK/AAB published; physical Android and genuine Garmin FIT remain
+NOT RUN.** Ledger:
 [docs/design/m2-ux-fixes/README.md](docs/design/m2-ux-fixes/README.md).
 
 - **Delivered (bounded M2 slice only):**

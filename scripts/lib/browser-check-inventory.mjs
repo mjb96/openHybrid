@@ -139,6 +139,13 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/weight-unit-browser-check.mjs', seconds: 16.4 },
   { script: 'scripts/import-browser-check.mjs', seconds: 10.4 },
   { script: 'scripts/backup-import-browser-check.mjs', seconds: 47.3 },
+  // M1 data safety: OHB archive export/restore/cancel/corruption/snapshot,
+  // legacy v4 streaming reader, legacy split migration/mirror/compact storage.
+  { script: 'scripts/m1-data-safety-browser-check.mjs', seconds: 30.0 },
+  { script: 'scripts/m1-split-storage-browser-check.mjs', seconds: 25.0 },
+  // M1 failed-write rollback matrix and first-week baseline/readiness captures.
+  { script: 'scripts/m1-rollback-browser-check.mjs', seconds: 45.0 },
+  { script: 'scripts/m1-first-week-browser-check.mjs', seconds: 45.0 },
   // Mandatory Sex: onboarding, existing/legacy profiles, blocking Back/direct/
   // restart/offline, Profile edit-only, import compatibility, themes and reflow.
   { script: 'scripts/mandatory-sex-browser-check.mjs', seconds: 55.0 },

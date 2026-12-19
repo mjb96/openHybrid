@@ -93,9 +93,12 @@ export function buildCoachEvidence({ state, days, model, rec, today }) {
   const dist = distanceBullet(state, days, t);
   const readyHas = !!model?.ready?.hasData;
   const readyCount = model?.ready?.inputCount || 0;
-  const readyLine = readyHas
-    ? `Readiness is ${model.ready.score} — ${model.ready.status} (${model.ready.confidence} confidence, ${readyCount} signal${readyCount === 1 ? '' : 's'}).`
-    : null;
+  const baselineBuilding = model?.ready?.baselineBuilding === true;
+  const readyLine = baselineBuilding
+    ? `Readiness is building your baseline — ${model.ready.recommendation || 'keep logging your workouts so we can learn your usual training load.'}`
+    : readyHas
+      ? `Readiness is ${model.ready.score} — ${model.ready.status} (${model.ready.confidence} confidence, ${readyCount} signal${readyCount === 1 ? '' : 's'}).`
+      : null;
 
   // Order the evidence by what actually drove THIS recommendation.
   const recoveryFocused = sev === 'warning' || sev === 'caution' || badge === 'Rest Day' || badge === 'Deload';
@@ -123,7 +126,7 @@ export function buildCoachEvidence({ state, days, model, rec, today }) {
     if (connected && nights < 4) {
       bullets.push(`Sleep logged ${nights} of the last 7 nights — recovery read is partial.`);
       confidence = 'limited';
-    } else if (!readyHas) {
+    } else if (!readyHas && !baselineBuilding) {
       bullets.push('No recent readiness data — this is based on training load alone.');
       confidence = 'limited';
     }

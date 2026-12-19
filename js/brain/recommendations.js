@@ -14,6 +14,8 @@ import { trainingStatus } from './briefing.js';
 import { resolveProgramPhase } from '../programs/phase.js';
 import { runSessionsForDay } from '../state/run-sessions.js';
 import { classifyPlannedSession, evaluateSessionCompletion } from '../workout/completion-policy.js';
+import { buildLoadBaselineEvidence, BUILDING_BASELINE_MESSAGE } from '../metrics/training-load.js';
+import { todayKey } from '../dates.js';
 
 // Has the selected day's planned session already been logged? Gym counts as done
 // when every materialised set for the day is complete (and there is at least
@@ -109,17 +111,21 @@ function buildAdvice(acwr, tsb, session) {
 }
 
 // Main export — call once per home render.
-export function generateRecommendation(state, days, activeProgram, selectedDay) {
+export function generateRecommendation(state, days, activeProgram, selectedDay, options = {}) {
   const session = classifySession(activeProgram?.days?.[selectedDay]);
   const recentRpes = getRecentRpes(state, days);
 
   // Single ACWR source for the whole dashboard: the persisted EWMA load metrics
-  // (ATL/CTL). Keeps the coaching card, top-insight banner, training-status tile
-  // and deload card all reading the same number instead of diverging.
+  // (ATL/CTL). The same dated baseline evidence gate as readiness/risk decides
+  // whether load can drive advice yet; early profiles get calm baseline copy.
+  const baseline = options.baseline && typeof options.baseline.sufficient === 'boolean'
+    ? options.baseline
+    : buildLoadBaselineEvidence(state, { throughDate: options.todayISO || todayKey() });
   const atl = state.loadMetrics?.atl || 0;
   const ctl = state.loadMetrics?.ctl || 0;
-  const tsb = ctl - atl;
-  const hasLoad = ctl > 0;
+  const rawHasLoad = ctl > 0;
+  const hasLoad = rawHasLoad && baseline.sufficient === true;
+  const tsb = hasLoad ? ctl - atl : 0;
   const acwr = hasLoad ? Math.round((atl / ctl) * 100) / 100 : 0;
   const { status } = trainingStatus({ hasData: hasLoad, acwr });
 
@@ -185,8 +191,8 @@ export function generateRecommendation(state, days, activeProgram, selectedDay) 
     return {
       severity: 'neutral',
       badge: 'Getting Started',
-      headline: session.label,
-      advice: 'Log a few more sessions and your personalised coaching guidance will appear here.',
+      headline: 'Building your baseline',
+      advice: `Building your baseline — ${BUILDING_BASELINE_MESSAGE}`,
       sessionLabel: session.label,
       acwr: 0,
       status: 'Building',

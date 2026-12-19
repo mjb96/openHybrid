@@ -84,7 +84,11 @@ try {
   for (const width of [390, 320]) {
     const context = await createBrowserContext(browser, { viewport: { width, height: 844 }, colorScheme: 'dark' });
     await context.addInitScript(([key, value]) => {
-      localStorage.setItem(key, value);
+      // Seed only the first tab/load: a second tab must read the committed
+      // (and after M1, split-generation) storage rather than overwrite it with
+      // the fixture, otherwise its older generation would legitimately be
+      // refused by the stale-tab generation guard.
+      if (!localStorage.getItem(key)) localStorage.setItem(key, value);
       window.__settingsCheckSurvived = true;
     }, [STORAGE_KEY, JSON.stringify(fixture)]);
     await context.addInitScript(pinClock, CLOCK);

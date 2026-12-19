@@ -19,6 +19,7 @@
 // Pure identity and mapping live here. The Settings handler owns file reading,
 // the lazy parser and IndexedDB route writes.
 // =============================================================================
+import { markStateSlicesDirty } from '../state/split-storage.js';
 import { dateKey } from '../dates.js';
 import { extractSessionStats } from '../garmin.js';
 import { findImportedRunSession, upsertRunSession } from '../state/run-sessions.js';
@@ -725,6 +726,7 @@ export async function commitFitImportActions(state, actions, deps = {}) {
   applyStateInPlace(state, working);
   let saved = true;
   try {
+    markStateSlicesDirty({ allArchives: true, recordings: true });
     const saveResult = await saveState(true);
     saved = saveResult !== false;
   } catch {

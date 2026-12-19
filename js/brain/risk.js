@@ -15,12 +15,15 @@
 // =============================================================================
 import { runSessionsForDay } from '../state/run-sessions.js';
 import { addDaysISO, daysBetween, localDayKey, todayKey } from '../dates.js';
+import { buildLoadBaselineEvidence } from '../metrics/training-load.js';
 
 // Signal catalogue: key → { weight, severity, label }. Weight drives the level;
 // severity colours the chip. ACWR ≥1.5 is on its own sufficient (injury-risk
 // literature: Gabbett), so it carries a weight that trips 'high' alone.
 const SIGNAL_META = {
-  acwrSpike:      { weight: 4, severity: 'high',    label: 'Training load spiking' },
+  // ACPI-style spike is corroborating evidence, never a diagnosis by itself:
+  // weight 3 is watch alone (score >= 2) and high only with another signal.
+  acwrSpike:      { weight: 3, severity: 'high',    label: 'Training load spiking' },
   acwrElevated:   { weight: 1, severity: 'watch',   label: 'Training load elevated' },
   deepFatigue:    { weight: 2, severity: 'high',    label: 'Deep fatigue (low freshness)' },
   lowReadiness:   { weight: 2, severity: 'high',    label: 'Readiness suppressed' },
@@ -92,12 +95,24 @@ export function assessOvertrainingRisk(model, state, days = ['mon','tue','wed','
     ? options.ignoreSignals.map((key) => String(key)) : []);
   const add = (k) => { if (!ignored.has(k)) present.push(k); };
 
+  const providedBaseline = options?.baseline && typeof options.baseline.sufficient === 'boolean'
+    ? options.baseline : null;
+  const baseline = providedBaseline
+    || (model?.baseline && typeof model.baseline.sufficient === 'boolean' ? model.baseline : null)
+    || (model?.ready?.baseline && typeof model.ready.baseline.sufficient === 'boolean' ? model.ready.baseline : null)
+    || buildLoadBaselineEvidence(state, { throughDate: options?.todayISO, tz: options?.tz });
+  const loadEvidenceSufficient = baseline.sufficient === true;
+
   const L = model?.load;
   const acwr = L?.hasData ? L.acwr : 0;
-  if (acwr >= 1.5) add('acwrSpike');
-  else if (acwr >= 1.3) add('acwrElevated');
-
-  if (L?.hasData && L.tsb <= -25) add('deepFatigue');
+  // M1.4: load-derived signals are interpreted only once the dated baseline is
+  // sufficient. An early athlete's normal first week must never read as
+  // overtraining; the rule is an evidence gate, not a diagnostic threshold.
+  if (loadEvidenceSufficient) {
+    if (acwr >= 1.5) add('acwrSpike');
+    else if (acwr >= 1.3) add('acwrElevated');
+    if (L?.hasData && L.tsb <= -25) add('deepFatigue');
+  }
 
   const r = model?.ready;
   if (r?.hasData && r.confidence === 'high') {
@@ -113,8 +128,10 @@ export function assessOvertrainingRisk(model, state, days = ['mon','tue','wed','
   if (highRpeCount(state, days) >= 3) add('highRpeStreak');
 
   const score = present.reduce((s, k) => s + (SIGNAL_META[k]?.weight || 0), 0);
-  const hasSpike = present.includes('acwrSpike');
-  const level = (hasSpike || score >= 4) ? 'high' : score >= 2 ? 'watch' : 'none';
+  // ACWR alone is capped below the high tier (weight 3); stacking corroborating
+  // signals (e.g. profile C spike + deep fatigue) reaches high and requires the
+  // athlete's explicit acknowledgement on Home.
+  const level = score >= 4 ? 'high' : score >= 2 ? 'watch' : 'none';
 
   const signals = present
     .map(k => ({ key: k, label: SIGNAL_META[k].label, severity: SIGNAL_META[k].severity }))
@@ -137,7 +154,7 @@ export function assessOvertrainingRisk(model, state, days = ['mon','tue','wed','
     advice = `Early fatigue signs (${signals.map(s => s.label.toLowerCase()).join(', ')}). Hold planned volume this week and watch recovery — no extra sessions.`;
   }
 
-  return { level, score, signals, headline, advice, deloadPlanned };
+  return { level, score, signals, headline, advice, deloadPlanned, baseline, baselineBuilding: !loadEvidenceSufficient };
 }
 
 // Stable signature of the active high-risk signal set, so acknowledging one

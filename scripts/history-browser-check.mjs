@@ -519,7 +519,17 @@ try {
     }
     const large = await createBrowserContext(browser, { viewport: { width: 390, height: 844 } });
     await large.addInitScript((seed) => {
-      localStorage.setItem('hybrid_engine_v2_state', JSON.stringify(seed));
+      if (!localStorage.getItem('hybrid_engine_v2_state')) {
+        localStorage.setItem('hybrid_engine_v2_state', JSON.stringify(seed));
+      }
+      const origSetItem = Storage.prototype.setItem;
+      window.__histFailWrites = false;
+      Storage.prototype.setItem = function setItem(key, value) {
+        if (window.__histFailWrites && key === 'hybrid_engine_v2_state') {
+          throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        }
+        return origSetItem.call(this, key, value);
+      };
     }, largeState);
     const p = await large.newPage();
     const largeErrors = [];
@@ -599,6 +609,99 @@ try {
     check(/15[0-9] activities?/.test(await p.locator('.activity-history-hero p').innerText()),
       'activity type filter retains the full matching count while paginating');
     await p.selectOption('#historyTypeFilter', 'all');
+    await p.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 60);
+
+    // ── Combined M1/M2: historical edits beyond page one through split storage ─
+    await p.fill('#historySearchInput', 'Bulk Session 149');
+    await p.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 1);
+    await p.click('#activitiesContent .activity-history-row');
+    await p.waitForSelector('.activity-detail-shell');
+    await p.click('.recap-actions [data-action="edit-activity"]');
+    await p.waitForSelector('#editSavedSheet.active');
+    await p.fill('#editSavedNotes', 'Edited beyond the first page');
+    await p.evaluate(() => { window.__histFailWrites = true; });
+    await p.click('#editSavedSheet [data-action="save-edit-saved"]');
+    await p.waitForFunction(() => /device storage is full/i.test(document.getElementById('sysToast')?.innerText || ''), null, { timeout: 10000 });
+    await p.waitForTimeout(300);
+    const failedHistoricalEdit = await p.evaluate(async () => {
+      const stateMod = await import('/js/state.js');
+      const split = await import('/js/state/split-storage.js');
+      const root = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      const loaded = await split.readSplitSnapshotState(root);
+      const noteOf = (week) => week?.notes?.mon || Object.values(week?.notes || {})[0] || '';
+      return {
+        sheetOpen: !!document.getElementById('editSavedSheet')?.classList.contains('active'),
+        input: /** @type {HTMLTextAreaElement|null} */ (document.getElementById('editSavedNotes'))?.value || '',
+        liveNote: noteOf(stateMod.appState.weeks?.['arch:import:bulk:149']),
+        sliceNote: loaded?.ok ? noteOf(loaded.state.weeks?.['arch:import:bulk:149']) : 'read-failed',
+        splitCompact: root.storageSplitVersion === 1
+          && !Object.keys(root.weeks || {}).some((key) => key.startsWith('arch:')),
+        toast: document.getElementById('sysToast')?.innerText || '',
+      };
+    });
+    await p.evaluate(() => { window.__histFailWrites = false; });
+    check(failedHistoricalEdit.sheetOpen && failedHistoricalEdit.input === 'Edited beyond the first page',
+      'failed historical edit keeps the explicit draft sheet open for retry');
+    check(failedHistoricalEdit.liveNote !== 'Edited beyond the first page'
+      && failedHistoricalEdit.sliceNote !== 'Edited beyond the first page',
+    `failed historical edit rolls back live and archived slice work (${failedHistoricalEdit.liveNote} / ${failedHistoricalEdit.sliceNote})`);
+    check(failedHistoricalEdit.splitCompact, 'historical edit keeps archived weeks extracted from the compact root');
+    await p.click('#editSavedSheet [data-action="save-edit-saved"]');
+    await p.waitForFunction(() => !document.getElementById('editSavedSheet')?.classList.contains('active'), null, { timeout: 10000 });
+    await p.waitForTimeout(200);
+    const savedHistoricalEdit = await p.evaluate(async () => {
+      const split = await import('/js/state/split-storage.js');
+      const root = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+      const loaded = await split.readSplitSnapshotState(root);
+      const week = loaded?.ok ? loaded.state.weeks?.['arch:import:bulk:149'] : null;
+      const noteOf = (w) => w?.notes?.mon || Object.values(w?.notes || {})[0] || '';
+      return { ok: loaded?.ok, note: noteOf(week), splitCompact: root.storageSplitVersion === 1 };
+    });
+    check(savedHistoricalEdit.ok && savedHistoricalEdit.note === 'Edited beyond the first page',
+      'retrying a historical edit persists into the split archived-week slice');
+
+    // Rename an imported/archived activity beyond page one.
+    await p.click('.activity-detail-shell [data-action="rename-activity"]');
+    await p.waitForSelector('.activity-rename-dialog');
+    await p.fill('[data-rename-input]', 'Renamed archived bulk');
+    await p.click('[data-rename-save]');
+    await p.waitForSelector('.activity-rename-dialog', { state: 'detached' });
+    await p.waitForTimeout(200);
+    const renamedStored = await p.evaluate(async () => {
+      const stateMod = await import('/js/state.js');
+      const titles = Object.values(stateMod.appState.activityTitles || {}).map((entry) => entry?.title || '');
+      return { titles };
+    });
+    check(renamedStored.titles.includes('Renamed archived bulk'),
+      'renaming an archived imported activity persists its custom title');
+
+    // Reload, then search the renamed archived activity and navigate its calendar.
+    await p.reload({ waitUntil: 'load' });
+    await p.waitForFunction(() => typeof window._hybridGetProgram === 'function'
+      && !!document.querySelector('#homeTodayCard #homePrimaryCta'));
+    await p.locator('#homeQuickActions [data-action="open-activities"]').click();
+    await p.waitForSelector('#activitiesScreen .activity-history-row');
+    check(await p.locator('#activitiesContent .activity-history-row').count() === 60,
+      'reload keeps large History paginated from split archived slices');
+    await p.fill('#historySearchInput', 'Renamed archived bulk');
+    await p.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 1);
+    check(((await p.locator('.activity-history-title').textContent()) || '').includes('Renamed archived bulk'),
+      'search finds the renamed archived activity after reload');
+    await p.fill('#historySearchInput', '');
+    await p.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 60);
+    await p.click('[data-action="set-history-view"][data-view="calendar"]');
+    await p.waitForSelector('.history-calendar-grid');
+    const calHeadBefore = (await p.locator('.history-calendar-head strong').textContent())?.trim() || '';
+    await p.click('[data-action="history-calendar-prev"]');
+    await p.waitForTimeout(200);
+    const calState = await p.evaluate(() => ({
+      head: document.querySelector('.history-calendar-head strong')?.textContent?.trim() || '',
+      hasActivity: document.querySelectorAll('.history-calendar-grid .cal-has-activity').length,
+    }));
+    check(calHeadBefore.length > 0 && calState.head.length > 0 && calState.head !== calHeadBefore,
+      `calendar navigates across archived-history months (${calHeadBefore} → ${calState.head})`);
+    check(calState.hasActivity > 0, 'archived calendar month still marks historical training days');
+    await p.click('[data-action="set-history-view"][data-view="list"]');
     await p.waitForFunction(() => document.querySelectorAll('#activitiesContent .activity-history-row').length === 60);
 
     // 200% text keeps the Show more control reachable without overflow.

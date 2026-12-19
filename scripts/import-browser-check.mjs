@@ -100,12 +100,26 @@ try {
   await page.waitForSelector('#activitiesScreen .activity-history-row', { timeout: 20000 });
   ok(!(await page.locator('#settingsOverlay').evaluate((node) => node.classList.contains('active'))), 'successful CSV import leaves Settings closed over History');
 
-  await page.waitForFunction((key) => {
-    const saved = JSON.parse(localStorage.getItem(key) || '{}');
+  await page.waitForFunction(async (key) => {
+    const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+    let saved = parsed;
+    if (parsed?.storageSplitVersion === 1 && parsed?.storageSliceToken) {
+      const { readSplitSnapshotState } = await import('/js/state/split-storage.js');
+      const loaded = await readSplitSnapshotState(parsed);
+      if (loaded?.ok) saved = loaded.state;
+    }
     return Object.keys(saved.weeks || {}).filter((id) => id.startsWith('arch:import:')).length === 2;
   }, STORAGE_KEY, { timeout: 15000 });
 
-  const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '{}'), STORAGE_KEY);
+  const saved = await page.evaluate(async (key) => {
+    const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+    if (parsed?.storageSplitVersion === 1 && parsed?.storageSliceToken) {
+      const { readSplitSnapshotState } = await import('/js/state/split-storage.js');
+      const loaded = await readSplitSnapshotState(parsed);
+      if (loaded?.ok) return loaded.state;
+    }
+    return parsed;
+  }, STORAGE_KEY);
   const imported = Object.entries(saved.weeks || {}).filter(([id]) => id.startsWith('arch:import:'));
   ok(imported.length === 2, 'both imported sessions were archived');
 

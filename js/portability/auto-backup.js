@@ -7,7 +7,8 @@
 // and automatic JSON backups contain the same state + GPS route records.
 // =============================================================================
 
-import { getAllRouteRecords, getAllActivityStreams } from '../db.js';
+import { getAllRouteRecords, getAllActivityStreams, iterateActivityStreamBatches } from '../db.js';
+import { writeBackupArchive } from './backup-archive.js';
 import { todayKey } from '../dates.js';
 import { APP_VERSION } from '../constants.js';
 import { wrapExport } from '../state/route-portability.js';
@@ -146,6 +147,83 @@ export async function buildCompleteBackup(state, deps = {}) {
   };
 }
 
+function depsAppVersion(options) {
+  return typeof options?.appVersion === 'string' && options.appVersion ? options.appVersion : APP_VERSION;
+}
+
+function autoChunkedSupported(runtime) {
+  const bridge = runtime.window?.HybridAutoBackupBridge;
+  return !!(bridge
+    && typeof bridge.beginAutomaticBackup === 'function'
+    && typeof bridge.writeAutomaticBackupChunk === 'function'
+    && typeof bridge.finishAutomaticBackup === 'function');
+}
+
+function concatBytes(parts) {
+  const total = parts.reduce((sum, part) => sum + part.length, 0);
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const part of parts) { out.set(part, at); at += part.length; }
+  return out;
+}
+
+function bytesToBase64(bytes) {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function createAutoBackupSink({ dayKey, weekKey, reason }, runtime) {
+  let transferId = null;
+  let prepared = false;
+  let aborted = false;
+  const fail = (res) => {
+    const error = new Error(res?.message || 'Automatic backup failed.');
+    /** @type {any} */ (error).backupResult = res;
+    return error;
+  };
+  return {
+    async begin() {
+      if (prepared) return null;
+      const res = await nativeCall('beginAutomaticBackup', [dayKey, weekKey, reason], runtime);
+      if (res.status !== 'ready' || !res.transferId) return res;
+      transferId = String(res.transferId);
+      prepared = true;
+      return null;
+    },
+    async write(bytes) {
+      if (!prepared || aborted) throw fail({ status: 'error', message: 'Automatic backup was not started.' });
+      const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      for (let at = 0; at < data.length; at += 256 * 1024) {
+        const piece = data.subarray(at, Math.min(data.length, at + 256 * 1024));
+        const res = await nativeCall('writeAutomaticBackupChunk', [transferId, bytesToBase64(piece)], runtime);
+        if (res.status !== 'written') throw fail(res);
+      }
+    },
+    async finish() {
+      if (!prepared) return { status: 'error', message: 'Automatic backup was not started.' };
+      const id = transferId;
+      transferId = null;
+      return nativeCall('finishAutomaticBackup', [id], runtime);
+    },
+    async abort() {
+      aborted = true;
+      if (transferId) {
+        const id = transferId;
+        transferId = null;
+        try {
+          if (typeof runtime.window?.HybridAutoBackupBridge?.abortAutomaticBackup === 'function') {
+            await nativeCall('abortAutomaticBackup', [id], runtime, 5000);
+          }
+        } catch { /* best-effort */ }
+      }
+    },
+  };
+}
+
 /** @param {any} status @param {string} [dayKey] */
 export function automaticBackupDue(status, dayKey = todayKey()) {
   return !!status?.configured && status.lastBackupDay !== dayKey;
@@ -154,7 +232,7 @@ export function automaticBackupDue(status, dayKey = todayKey()) {
 /**
  * Write a full portable backup when Android has a configured folder.
  * @param {string} [reason]
- * @param {{force?:boolean,runtime?:Partial<ReturnType<typeof runtimeDefaults>>,getRoutes?:()=>Promise<any[]>,state?:any,dayKey?:string}} [options]
+ * @param {{force?:boolean,runtime?:Partial<ReturnType<typeof runtimeDefaults>>,getRoutes?:()=>Promise<any[]>,state?:any,dayKey?:string,streamBatches?:AsyncIterable<any[]>|Iterable<any[]>,compress?:boolean,signal?:AbortSignal,onProgress?:(event:any)=>void}} [options]
  */
 export async function runAutomaticBackup(reason = 'manual', options = {}) {
   if (_backupInFlight) return _backupInFlight;
@@ -178,12 +256,40 @@ export async function runAutomaticBackup(reason = 'manual', options = {}) {
     }
     const state = options.state || _getState?.();
     if (!state) return { status: 'error', available: true, configured: true, message: 'Training data is not ready.' };
+    const weekKey = weekStartOf(dayKey);
+    if (autoChunkedSupported(runtime)) {
+      const sink = createAutoBackupSink({ dayKey, weekKey, reason }, runtime);
+      const early = await sink.begin();
+      if (early) {
+        return { ...early, status: early.status === 'ready' ? 'error' : early.status, available: true, configured: true };
+      }
+      try {
+        await writeBackupArchive(state, sink, {
+          appVersion: depsAppVersion(options),
+          getRoutes: options.getRoutes,
+          streamBatches: options.streamBatches || iterateActivityStreamBatches(),
+          compress: options.compress,
+          signal: options.signal,
+          onProgress: options.onProgress,
+        });
+        const saved = await sink.finish();
+        return { available: true, configured: true, lastBackupAt: new Date().toISOString(), lastBackupDay: dayKey, ...saved };
+      } catch (error) {
+        await sink.abort();
+        return {
+          status: 'error', available: true, configured: true,
+          message: error instanceof Error ? error.message : 'Automatic backup failed.',
+        };
+      }
+    }
+    // Older Android shell / test host without the chunked archive bridge: keep
+    // the legacy v4 JSON path (bounded by the native 100 MB message guard).
     let complete;
     try { complete = await buildCompleteBackup(state, { getRoutes: options.getRoutes }); }
     catch (error) {
       return { status: 'error', available: true, configured: true, message: error instanceof Error ? error.message : 'Backup data could not be prepared.' };
     }
-    return nativeCall('writeAutomaticBackup', [complete.content, dayKey, weekStartOf(dayKey), reason], runtime);
+    return nativeCall('writeAutomaticBackup', [complete.content, dayKey, weekKey, reason], runtime);
   })();
 
   try { return await _backupInFlight; }

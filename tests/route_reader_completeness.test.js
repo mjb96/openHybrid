@@ -10,6 +10,7 @@ import 'fake-indexeddb/auto';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DB_VERSION,
   getAllRouteRecords,
   getRoutePreservationSnapshot,
   MIGRATION_META_KEY,
@@ -42,7 +43,7 @@ function delDb() {
 
 function rawOpen() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 4);
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = (event) => {
       const db = event.target.result;
       if (!db.objectStoreNames.contains(LEGACY_STORE)) db.createObjectStore(LEGACY_STORE);
@@ -52,6 +53,7 @@ function rawOpen() {
       }
       if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos');
       if (!db.objectStoreNames.contains('activityStreams')) db.createObjectStore('activityStreams', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('backupStaging')) db.createObjectStore('backupStaging', { keyPath: 'id' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);

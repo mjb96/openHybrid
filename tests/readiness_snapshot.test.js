@@ -15,8 +15,26 @@ import { computeDashboardModel } from '../js/home/dashboard-model.js';
 const TODAY = '2026-11-29';
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
+function withLoadHistory(base, { today = TODAY, loadedDays = 8, spanDays = 28 } = {}) {
+  const weeks = { ...(base.weeks || {}) };
+  const start = new Date(`${today}T12:00:00Z`);
+  for (let i = 0; i < loadedDays; i += 1) {
+    const date = new Date(start);
+    date.setUTCDate(date.getUTCDate() - spanDays + Math.round((spanDays * i) / Math.max(1, loadedDays - 1)));
+    const iso = date.toISOString().slice(0, 10);
+    weeks[`baseline_fixture_${i}`] = {
+      dates: { mon: iso },
+      lifts: { mon: { Squat: [{ c: true, w: '100', r: '5' }] } },
+      gymRpe: { mon: '8' },
+      gymStats: { mon: { time: '45:00' } },
+      runs: {},
+    };
+  }
+  return { ...base, weeks };
+}
+
 function state(overrides = {}) {
-  return {
+  const base = {
     settings: {},
     currentWeek: '1',
     wellnessLog: [{ date: TODAY, sleep: 7.5, mood: 2, soreness: 4 }],
@@ -24,15 +42,38 @@ function state(overrides = {}) {
     loadMetrics: { atl: 60, ctl: 70 },
     ...overrides,
   };
+  return overrides.noLoadHistory ? base : withLoadHistory(base, { today: overrides.todayISO || TODAY });
 }
 
-test('no signals is no data, not poor recovery', () => {
-  const snapshot = buildReadinessSnapshot({ settings: {}, loadMetrics: {} }, { todayISO: TODAY });
+test('no signals with an established baseline is no data, not poor recovery', () => {
+  const snapshot = buildReadinessSnapshot(withLoadHistory({ settings: {}, loadMetrics: {} }, { today: TODAY }), { todayISO: TODAY });
   assert.equal(snapshot.ready.score, null);
   assert.equal(snapshot.ready.hasData, false);
   assert.equal(snapshot.ready.status, 'No Data');
   assert.equal(snapshot.ready.limiting, null);
   assert.equal(snapshot.ready.tone, 'none');
+});
+
+test('an early baseline excludes load and shows calm building copy instead of a false score', () => {
+  const firstWeek = {
+    settings: {}, currentWeek: '1', loadMetrics: { atl: 37, ctl: 15.9 },
+    wellnessLog: [], healthConnect: {},
+    weeks: { '1': {
+      dates: { mon: '2026-11-23' }, gymRpe: { mon: '7' }, gymStats: { mon: { time: '38:00' } },
+      lifts: { mon: { Squat: [{ c: true, w: '60', r: '5' }] } }, runs: {},
+    } },
+  };
+  const baseline = buildReadinessSnapshot(firstWeek, { todayISO: '2026-11-25' });
+  assert.equal(baseline.ready.baselineBuilding, true);
+  assert.equal(baseline.ready.hasData, false);
+  assert.equal(baseline.ready.score, null, 'no numeric 15/100 readiness');
+  assert.equal(baseline.ready.status, 'Building your baseline');
+  assert.equal(baseline.ready.recommendation, 'Keep logging your workouts so we can learn your usual training load.');
+  assert.equal(baseline.ready.available.includes('load'), false);
+  assert.equal(baseline.ready.tone, 'none');
+  assert.equal(baseline.baseline.status, 'first-session');
+  assert.equal(baseline.hasLoad, false);
+  assert.equal(baseline.readyNoLoad.hasData, false);
 });
 
 test('stale sleep is excluded rather than silently reused', () => {
@@ -61,9 +102,9 @@ test('the limiting signal is only named when two or more signals disagree', () =
   assert.equal(twoSignals.ready.inputCount, 2);
   assert.equal(twoSignals.ready.limiting, 'Wellness check-in');
 
-  const oneSignal = buildReadinessSnapshot({
+  const oneSignal = buildReadinessSnapshot(withLoadHistory({
     settings: {}, wellnessLog: [], healthConnect: {}, loadMetrics: { atl: 60, ctl: 70 },
-  }, { todayISO: TODAY });
+  }, { today: TODAY }), { todayISO: TODAY });
   assert.equal(oneSignal.ready.inputCount, 1);
   assert.equal(oneSignal.ready.limiting, null, 'one signal is never called limiting');
 });
@@ -78,6 +119,7 @@ test('Home and the snapshot report the same score for the same state', () => {
   // computeDashboardModel reads the real clock, so build the fixture against it.
   const today = todayKey();
   const fixture = state({
+    todayISO: today,
     wellnessLog: [{ date: today, sleep: 7.5, mood: 2, soreness: 4 }],
     healthConnect: { sleep: [{ date: today, totalHours: 7 }] },
   });

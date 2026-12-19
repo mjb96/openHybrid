@@ -2,8 +2,10 @@
 // SETTINGS
 // ==========================================
 import {
-  saveStateToLocalStorage, commitImportedState, cancelPendingLocalSave,
+  saveStateToLocalStorage, commitImportedState, commitImportedStateSafe, cancelPendingLocalSave,
   setPersistenceSuspended, STORAGE_KEY, SAVED_AT_KEY, getProgramById, selectedDay,
+  materializeStoredStateRaw, clearSplitStorageForReset,
+  captureStorageCommittedSnapshot, rollbackCommittedStorage,
 } from './state.js';
 import {
   writeMirrorConfirmed, mirrorSupported, mirrorImportNotice, clearMirror,
@@ -12,9 +14,17 @@ import {
   putRouteRecords, putRoutes, replaceRouteRecords, replaceRoutes, clearRouteDatabase,
   saveMapToDB, getRoutePreservationSnapshot,
   getAllActivityStreams, putActivityStreams, replaceActivityStreams, pruneActivityStreams,
+  getAllActivityStreamKeys, iterateActivityStreamBatches, getAllRouteRecords,
+  clearBackupStagingStreams, putBackupStagingStreams, replaceActivityStreamsFromStaging, mergeActivityStreamsFromStaging,
 } from './db.js';
-import { referencedStreamsForState, referencedRecordingIds } from './state/activity-stream-portability.js';
-import { isUnsupportedExportVersion, parseImport } from './state/route-portability.js';
+import {
+  referencedStreamsForState, referencedRecordingIds,
+  sanitizeActivityStreamRecord, STREAM_LIMITS,
+} from './state/activity-stream-portability.js';
+import {
+  isUnsupportedExportVersion, parseImport, sanitizeRoutes, sanitizeRouteRecords,
+  EXPORT_FORMAT, EXPORT_VERSION, ROUTE_LIMITS,
+} from './state/route-portability.js';
 import { stateRevision, revisionChanged } from './state/import-safety.js';
 import { findPreservedRouteConflict } from './state/import-route-safety.js';
 import { CURRENT_SCHEMA_VERSION, isStateMigrationError, migrateState } from './state/migrations.js';
@@ -51,7 +61,11 @@ import { openFitImportFlow } from './activities/import-dialog.js';
 import { dayCustomActivityTitle } from './activities/titles.js';
 import { activeWorkoutWeekKey, activeWorkoutDay } from './workout/one-off-session.js';
 import { resolveExercise, EXERCISES } from './exercises/catalog.js';
-import { exportResultMessage, saveTextExport } from './portability/export-service.js';
+import { exportResultMessage, saveTextExport, exportBackupArchive } from './portability/export-service.js';
+import { ARCHIVE_MIME, backupArchiveFilename, openBackupArchive, detectBackupArchive } from './portability/backup-archive.js';
+import { readLegacyBackupEvents } from './portability/legacy-backup-stream.js';
+import { isSplitSnapshot, hasSplitStorageMarkers } from './state/split-storage.js';
+import { APP_VERSION } from './constants.js';
 import { describeAutomaticBackupStatus, exportActivityRecorded } from './portability/backup-status.js';
 import {
   automaticBackupSupported,
@@ -309,6 +323,24 @@ export function closeWorkoutSettings() {
   sheet.setAttribute('aria-hidden', 'true');
   closeManagedModal(sheet);
 }
+
+document.addEventListener('app:state-rolled-back', () => {
+  const state = _getState?.();
+  if (!state) return;
+  try { _refreshSettingsSurface(); } catch (err) { console.warn('Settings re-render after rollback failed:', err); }
+  try {
+    const s = state.settings || {};
+    _applyTheme(s.theme || 'dark');
+    applyPalette(document.documentElement, s.palette);
+    applyTextSize(document.documentElement, s.textSize);
+    applyMotionPreference(normalizeMotionPreference(s.reducedMotion));
+    setRestTiers(s.restPeriods);
+    setRestTimerEnabled(s.restTimerEnabled);
+    setRestAlertConfig({ sound: s.restAlertSound !== false, volume: s.restAlertVolume == null ? 0.4 : s.restAlertVolume });
+    setRestOverrides(s.restOverrides || {});
+    if (s.notificationsEnabled) rearmReminder(); else cancelReminders();
+  } catch (err) { console.warn('Settings side-effect reconcile failed:', err); }
+});
 
 export function initSettings(getStateFn) {
   _getState = getStateFn;
@@ -1739,27 +1771,37 @@ export function toggleHybridTraining(on) {
 // ==========================================
 export async function exportData() {
   const appState = _getState();
-  let backup;
-  try { backup = await buildCompleteBackup(appState); }
-  catch {
+  showToast('Writing complete backup…');
+  let exported;
+  try {
+    exported = await exportBackupArchive(appState, {
+      filename: backupArchiveFilename(todayKey()),
+      mime: ARCHIVE_MIME,
+    }, {
+      appVersion: APP_VERSION,
+      getRoutes: getAllRouteRecords,
+      streamBatches: iterateActivityStreamBatches(),
+      onProgress: (event) => {
+        if (event.phase === 'export' && event.sections > 1) {
+          showToast(`Writing complete backup… section ${event.sections}`);
+        }
+      },
+    });
+  } catch {
     showToast('Export stopped: GPS routes or activity sensor streams could not be read safely.', true);
     return;
   }
-  const result = await saveTextExport({
-    filename: `openhybrid-training-${todayKey()}.json`,
-    content: backup.content,
-    mime: 'application/json',
-  });
-  const n = backup.routeCount;
+  const result = exported.result;
+  const n = exported.summary?.routeCount || 0;
   // The timestamp records export ACTIVITY: a confirmed save or a browser
   // download that only started. Cancelled/failed exports leave it untouched.
   if (exportActivityRecorded(result)) {
     appState.lastBackupAt = new Date().toISOString();
-    saveStateToLocalStorage(true);
+    await saveStateToLocalStorage(true);
     // Let Home drop its backup nudge without waiting for the next visit.
     document.dispatchEvent(new CustomEvent('app:backup-exported'));
   }
-  const copy = exportResultMessage(result, n ? `Data (${n} route${n === 1 ? '' : 's'})` : 'Data');
+  const copy = exportResultMessage(result, n ? `Complete backup (${n} route${n === 1 ? '' : 's'})` : 'Complete backup');
   showToast(copy.message, copy.error);
 }
 
@@ -1798,16 +1840,16 @@ export async function selectAutomaticBackupFolder() {
   showToast('Backup folder selected. Writing the first backup…');
   const written = await runAutomaticBackup('setup', { force: true });
   showToast(written?.status === 'saved'
-    ? 'Automatic JSON backup saved ✓'
+    ? 'Automatic backup saved ✓'
     : written?.message || 'The folder was saved, but the first backup could not be written.', written?.status !== 'saved');
   void _syncAutomaticBackupUI();
 }
 
 export async function backupNow() {
-  showToast('Writing complete JSON backup…');
+  showToast('Writing complete backup archive…');
   const result = await runAutomaticBackup('manual', { force: true });
   const copy = result?.status === 'saved'
-    ? 'Automatic JSON backup saved ✓'
+    ? 'Automatic backup saved ✓'
     : result?.status === 'not-configured'
       ? 'Choose a backup folder first.'
       : result?.status === 'current'
@@ -1820,13 +1862,441 @@ export async function backupNow() {
 export async function turnOffAutomaticBackup() {
   const ok = await confirmModal({
     title: 'Turn off automatic backups?',
-    message: 'Existing JSON files remain in your chosen folder. openHybrid will stop writing new ones.',
+    message: 'Existing backup files remain in your chosen folder. openHybrid will stop writing new ones.',
     confirmLabel: 'Turn off',
   });
   if (!ok) return;
   const result = await disableAutomaticBackup();
   showToast(result?.status === 'disabled' ? 'Automatic backups turned off' : result?.message || 'Could not turn off automatic backups.', result?.status !== 'disabled');
   void _syncAutomaticBackupUI();
+}
+
+
+const IMPORT_STREAM_BATCH_MAX = 16;
+const IMPORT_STREAM_BATCH_BYTES = 2 * 1024 * 1024;
+
+function _newStreamStager() {
+  let batch = [];
+  let bytes = 0;
+  let staged = 0;
+  return {
+    async add(stream) {
+      batch.push(stream);
+      bytes += JSON.stringify(stream).length + 1;
+      staged += 1;
+      if (batch.length >= IMPORT_STREAM_BATCH_MAX || bytes >= IMPORT_STREAM_BATCH_BYTES) await this.flush();
+    },
+    async flush() {
+      if (!batch.length) return;
+      const result = await putBackupStagingStreams(batch);
+      if (!result.ok) throw Object.assign(new Error('Device storage is full — the backup could not be staged. Free some space and try again.'), { userMessage: true });
+      batch = [];
+      bytes = 0;
+    },
+    get staged() { return staged; },
+  };
+}
+
+function _streamScopeFor({ present, sanitizedCount, dropped, issues, coverage, overallComplete }) {
+  const issueCount = dropped + issues.length;
+  const coverageComplete = !!coverage && typeof coverage === 'object' && !Array.isArray(coverage)
+    && coverage.complete === true
+    && Number.isInteger(coverage.count)
+    && coverage.count === sanitizedCount;
+  const verified = present && issueCount === 0 && coverageComplete && overallComplete !== false;
+  let reason = 'complete-stream-read';
+  if (!present) reason = 'absent';
+  else if (issueCount) reason = 'stream-repairs';
+  else if (!coverageComplete) reason = 'missing-coverage';
+  else if (overallComplete === false) reason = 'partial-archive';
+  return {
+    present,
+    verified,
+    complete: verified && coverage.complete === true,
+    count: sanitizedCount,
+    reason,
+  };
+}
+
+/**
+ * Prepare an OHB archive for preview/commit. Every section is checksum-verified
+ * and decompressed with bounded limits; sanitized sensor streams are staged in
+ * IndexedDB before any live data is touched. No writes occur here beyond the
+ * dispose-only staging store (cleared on cancel/failure/success).
+ * @param {any} source
+ * @param {{ fileName?: string, fileSize?: number, signal?: AbortSignal, onProgress?: Function }} [options]
+ */
+export async function prepareArchiveImport(source, options = {}) {
+  const { fileName = '', fileSize = Number(source?.size) || 0, signal, onProgress } = options;
+  await clearBackupStagingStreams();
+  let stage;
+  let archive = null;
+  try {
+    archive = await openBackupArchive(source, { signal });
+    const manifest = archive.manifest;
+    const overallComplete = manifest.coverage?.complete === true;
+    let progressAt = 0;
+    const reportProgress = (event) => {
+      const now = Date.now();
+      if (now - progressAt < 120) return;
+      progressAt = now;
+      try { onProgress?.(event); } catch { /* ignore */ }
+    };
+    // State first (small bounded section).
+    const rawState = await archive.readState();
+    const checked = validateImport(rawState, { currentSchemaVersion: CURRENT_SCHEMA_VERSION });
+    if (!checked.ok) throw Object.assign(new Error(importReasonMessage(checked.reason, { bytes: fileSize })), { userMessage: true });
+    let migratedState;
+    try { migratedState = migrateState(checked.state); }
+    catch (error) {
+      throw Object.assign(new Error(isStateMigrationError(error)
+        ? 'Import stopped safely: this file could not be upgraded.'
+        : 'Import failed while reading the file.'), { userMessage: true });
+    }
+    // Routes (chunked, independently checksummed).
+    const routeRaw = await archive.readRoutes();
+    const routeResult = sanitizeRouteRecords(routeRaw);
+    const routeDropCount = routeResult.dropped;
+    const routeVerified = overallComplete && routeDropCount === 0
+      && routeResult.issues.length === 0
+      && manifest.counts.routes === routeResult.routeRecords.length;
+    const routeScope = routeVerified
+      ? { verified: true, source: 'records', count: routeResult.routeRecords.length, reason: 'rich-records' }
+      : { verified: false, source: 'none', count: 0, reason: routeDropCount ? 'route-repairs' : (!overallComplete ? 'partial-archive' : 'missing-coverage') };
+    // Streams: stream-sanitize + stage one bounded batch at a time.
+    stage = _newStreamStager();
+    let rawStreamCount = 0;
+    let sanitizedCount = 0;
+    let dropped = 0;
+    const issues = [];
+    const seenIds = new Set();
+    for await (const batch of archive.streamBatches({ signal })) {
+      if (!Array.isArray(batch)) throw new Error('A backup stream section is not a list.');
+      for (const raw of batch) {
+        rawStreamCount += 1;
+        const itemIssues = [];
+        const clean = sanitizeActivityStreamRecord(raw, itemIssues);
+        if (!clean || (clean.id && seenIds.has(clean.id))) {
+          dropped += 1;
+          issues.push(...(itemIssues.length ? itemIssues.slice(0, 5) : [{ kind: 'activity stream', id: String(raw?.id || '').slice(0, 120), reason: clean ? 'duplicate activity stream id' : 'invalid activity stream' }]));
+          if (issues.length > 1000) issues.length = 1000;
+          continue;
+        }
+        seenIds.add(clean.id);
+        sanitizedCount += 1;
+        await stage.add(clean);
+      }
+      reportProgress({ phase: 'read', streams: rawStreamCount });
+    }
+    await stage.flush();
+    if (rawStreamCount !== manifest.counts.activityStreams) {
+      // Manifest/count mismatch is already rejected by the archive reader; keep a guard.
+      throw new Error('The backup stream count does not match its manifest.');
+    }
+    const streamScope = _streamScopeFor({
+      present: true,
+      sanitizedCount,
+      dropped,
+      issues,
+      coverage: manifest.activityStreamsCoverage || { complete: overallComplete, count: sanitizedCount },
+      overallComplete,
+    });
+    const meta = {
+      schemaVersion: manifest.schemaVersion ?? migratedState.schemaVersion,
+      appVersion: manifest.appVersion || null,
+      exportedAt: manifest.createdAt || null,
+      formatVersion: manifest.version,
+    };
+    return {
+      state: migratedState,
+      routeRecords: routeResult.routeRecords,
+      routes: {},
+      routeScope,
+      routeCount: routeResult.routeRecords.length,
+      routeDrops: routeResult.issues,
+      routeDropCount,
+      activityStreams: [],
+      streamStaged: true,
+      legacyStreaming: false,
+      archive: true,
+      archiveSummary: {
+        format: 'OHB v1',
+        version: manifest.version,
+        complete: overallComplete,
+        photosIncluded: manifest.coverage?.photosIncluded === true,
+        sections: manifest.sections.length,
+        streamSections: manifest.counts.streamSections,
+        routeSections: manifest.counts.routeSections,
+        rawStreams: rawStreamCount,
+      },
+      activityStreamScope: streamScope,
+      activityStreamCount: sanitizedCount,
+      stagedStreamCount: stage.staged,
+      legacy: false,
+      meta,
+      shape: describeImport(migratedState, meta),
+      dropped: [
+        ...(Array.isArray(checked.dropped) ? checked.dropped : []),
+        ...routeResult.issues,
+        ...issues,
+      ],
+      fileName,
+      fileSize,
+    };
+  } catch (error) {
+    await clearBackupStagingStreams();
+    throw error;
+  }
+}
+
+/**
+ * Bounded streaming reader for oversized legacy v2–v4 JSON backups. Applies
+ * the same validation/sanitization/scope semantics as parseImport while
+ * staging sensor streams in IndexedDB instead of holding the whole JSON string.
+ * @param {any} source
+ * @param {{ fileName?: string, fileSize?: number, signal?: AbortSignal, onProgress?: Function, chunkBytes?: number, maxItemBytes?: number }} [options]
+ */
+export async function prepareLegacyStreamImport(source, options = {}) {
+  const { fileName = '', fileSize = Number(source?.size) || 0, signal, onProgress } = options;
+  await clearBackupStagingStreams();
+  let stage = null;
+  try {
+    stage = _newStreamStager();
+    const fields = new Map();
+    const presence = new Set();
+    const routeRecordsRaw = [];
+    let routeRecordCount = 0;
+    let streamRawCount = 0;
+    let sanitizedCount = 0;
+    let streamDropped = 0;
+    const streamIssues = [];
+    const seenIds = new Set();
+    let progressAt = 0;
+
+    for await (const event of readLegacyBackupEvents(source, {
+      signal, chunkBytes: options.chunkBytes, maxItemBytes: options.maxItemBytes,
+    })) {
+      if (event.type === 'field') {
+        fields.set(event.key, event.value);
+        presence.add(event.key);
+        if (event.key === 'state' && event.value && typeof event.value === 'object') {
+          // keep state object in fields; validate after envelope checks
+        }
+      } else if (event.type === 'array-count') {
+        presence.add(event.key);
+      } else if (event.type === 'routeRecord') {
+        presence.add('routeRecords');
+        routeRecordCount += 1;
+        if (routeRecordsRaw.length < ROUTE_LIMITS.maxRoutes + 1) routeRecordsRaw.push(event.value);
+      } else if (event.type === 'stream') {
+        presence.add('activityStreams');
+        streamRawCount += 1;
+        const itemIssues = [];
+        const clean = sanitizeActivityStreamRecord(event.value, itemIssues);
+        if (!clean || (clean.id && seenIds.has(clean.id))) {
+          streamDropped += 1;
+          streamIssues.push(...(itemIssues.length ? itemIssues.slice(0, 5) : [{ kind: 'activity stream', id: String(event.value?.id || '').slice(0, 120), reason: clean ? 'duplicate activity stream id' : 'invalid activity stream' }]));
+          if (streamIssues.length > 1000) streamIssues.length = 1000;
+          continue;
+        }
+        seenIds.add(clean.id);
+        sanitizedCount += 1;
+        await stage.add(clean);
+        const now = Date.now();
+        if (now - progressAt >= 120) {
+          progressAt = now;
+          try { onProgress?.({ phase: 'read', streams: streamRawCount }); } catch { /* ignore */ }
+        }
+      }
+    }
+    await stage.flush();
+
+    const format = fields.get('format');
+    if (format != null && format !== EXPORT_FORMAT) throw Object.assign(new Error('Import failed: this is not an openHybrid backup.'), { userMessage: true });
+    if (format == null) {
+      // Raw appState JSON without an envelope is supported only by the bounded
+      // in-memory importer; oversize raw states are outside supported exports.
+      throw Object.assign(new Error('That file is not an openHybrid JSON backup.'), { userMessage: true });
+    }
+    const version = fields.get('version');
+    if (!Number.isInteger(version) || version < 2 || version > EXPORT_VERSION) {
+      throw Object.assign(new Error(isUnsupportedExportVersion({ format: EXPORT_FORMAT, version })
+        ? 'This backup uses a newer export format. Update openHybrid, then import.'
+        : 'Import failed: this is not an openHybrid backup.'), { userMessage: true });
+    }
+    const rawState = fields.get('state');
+    if (!rawState || typeof rawState !== 'object' || Array.isArray(rawState)) {
+      throw Object.assign(new Error('That file is not an openHybrid backup — it has no training weeks. Your data was not replaced.'), { userMessage: true });
+    }
+    const checked = validateImport(rawState, { currentSchemaVersion: CURRENT_SCHEMA_VERSION });
+    if (!checked.ok) throw Object.assign(new Error(importReasonMessage(checked.reason, { bytes: fileSize })), { userMessage: true });
+    let migratedState;
+    try { migratedState = migrateState(checked.state); }
+    catch (error) {
+      throw Object.assign(new Error(isStateMigrationError(error)
+        ? 'Import stopped safely: this file could not be upgraded.'
+        : 'Import failed while reading the file.'), { userMessage: true });
+    }
+    // Reuse parseImport for the exact legacy route-scope semantics without
+    // feeding the (potentially huge) stream array back through memory.
+    const envelope = {
+      format: EXPORT_FORMAT,
+      version,
+      state: migratedState,
+      routeRecords: routeRecordsRaw,
+      routes: fields.get('routes') && typeof fields.get('routes') === 'object' && !Array.isArray(fields.get('routes')) ? fields.get('routes') : {},
+      routeCoverage: fields.get('routeCoverage'),
+      activityStreams: [],
+      activityStreamsCoverage: fields.get('activityStreamsCoverage'),
+    };
+    const routeParsed = parseImport(envelope);
+    if (!routeParsed) throw Object.assign(new Error('Import failed: this is not an openHybrid backup.'), { userMessage: true });
+    const streamScope = _streamScopeFor({
+      present: presence.has('activityStreams'),
+      sanitizedCount,
+      dropped: streamDropped,
+      issues: streamIssues,
+      coverage: fields.get('activityStreamsCoverage'),
+      overallComplete: true,
+    });
+    if (!presence.has('activityStreamsCoverage') && presence.has('activityStreams')) {
+      streamScope.verified = false;
+      streamScope.complete = false;
+      streamScope.reason = 'missing-coverage';
+    }
+    const meta = {
+      schemaVersion: Number.isInteger(fields.get('schemaVersion')) ? fields.get('schemaVersion') : migratedState.schemaVersion,
+      appVersion: typeof fields.get('appVersion') === 'string' && fields.get('appVersion') ? fields.get('appVersion') : null,
+      exportedAt: typeof fields.get('exportedAt') === 'string' ? fields.get('exportedAt') : null,
+      formatVersion: version,
+    };
+    return {
+      state: migratedState,
+      routeRecords: routeParsed.routeRecords,
+      routes: routeParsed.routes,
+      routeScope: routeParsed.routeScope,
+      routeCount: routeParsed.routeScope.source === 'routes'
+        ? Object.keys(routeParsed.routes).length
+        : routeParsed.routeRecords.length,
+      routeDrops: routeParsed.routeDrops || [],
+      routeDropCount: routeParsed.routeDropCount || 0,
+      activityStreams: [],
+      streamStaged: true,
+      legacyStreaming: true,
+      activityStreamScope: streamScope,
+      activityStreamCount: sanitizedCount,
+      stagedStreamCount: stage.staged,
+      legacy: false,
+      meta,
+      shape: describeImport(migratedState, meta),
+      dropped: [
+        ...(Array.isArray(checked.dropped) ? checked.dropped : []),
+        ...(routeParsed.routeDrops || []),
+        ...streamIssues,
+      ],
+      fileName,
+      fileSize,
+    };
+  } catch (error) {
+    await clearBackupStagingStreams();
+    throw error;
+  }
+}
+
+async function _importPreparedSource(prepared, options = {}) {
+  const { skipConfirm = false, fileName = prepared.fileName || '', fileSize = prepared.fileSize || 0 } = options;
+  if (_importInFlight) {
+    showToast('An import is already running.', true);
+    return false;
+  }
+  _importInFlight = true;
+  try {
+    return await _importPreparedNow(prepared, { skipConfirm, fileName, fileSize });
+  } finally {
+    _importInFlight = false;
+    if (prepared.streamStaged) {
+      try { await clearBackupStagingStreams(); } catch { /* best-effort */ }
+    }
+  }
+}
+
+export async function handleImportFile(file, options = {}) {
+  if (!file) return false;
+  if (options.forceArchive) {
+    showToast('Reading backup archive…');
+    try {
+      const prepared = await prepareArchiveImport(file, {
+        fileName: file.name || '', fileSize: Number(file.size) || 0,
+        onProgress: (event) => {
+          if (event.phase === 'read') showToast(`Reading backup archive… ${event.streams} sensor stream${event.streams === 1 ? '' : 's'}`);
+        },
+      });
+      return await _importPreparedSource(prepared, {
+        skipConfirm: options.skipConfirm === true,
+        fileName: file.name || '', fileSize: Number(file.size) || 0,
+      });
+    } catch (error) {
+      showToast(error?.message || 'That backup archive could not be read.', true);
+      return false;
+    }
+  }
+  const isArchive = await detectBackupArchive(file);
+  if (isArchive) {
+    showToast('Reading backup archive…');
+    try {
+      const prepared = await prepareArchiveImport(file, {
+        fileName: file.name || '', fileSize: Number(file.size) || 0,
+        onProgress: (event) => {
+          if (event.phase === 'read') showToast(`Reading backup archive… ${event.streams} sensor stream${event.streams === 1 ? '' : 's'}`);
+        },
+      });
+      return await _importPreparedSource(prepared, {
+        skipConfirm: options.skipConfirm === true,
+        fileName: file.name || '', fileSize: Number(file.size) || 0,
+      });
+    } catch (error) {
+      showToast(error?.message || 'That backup archive could not be read.', true);
+      return false;
+    }
+  }
+  // Legacy JSON envelope: small files keep the existing whole-string path;
+  // oversized legitimate backups are read in bounded streaming pieces.
+  if (Number(file.size) > MAX_IMPORT_BYTES) {
+    showToast('Reading large backup in bounded sections…');
+    try {
+      const prepared = await prepareLegacyStreamImport(file, {
+        fileName: file.name || '', fileSize: Number(file.size) || 0,
+        onProgress: (event) => {
+          if (event.phase === 'read') showToast(`Reading large backup… ${event.streams} sensor stream${event.streams === 1 ? '' : 's'}`);
+        },
+      });
+      return await _importPreparedSource(prepared, {
+        skipConfirm: options.skipConfirm === true,
+        fileName: file.name || '', fileSize: Number(file.size) || 0,
+      });
+    } catch (error) {
+      showToast(error?.message || 'That backup file could not be read.', true);
+      return false;
+    }
+  }
+  // The picker is deliberately widened (`.json` + `application/json` +
+  // `application/octet-stream` + `text/plain`) because some Android document
+  // providers report a JSON file as octet-stream and would otherwise grey it
+  // out. That means a non-JSON pick is possible: the parser decides, not the
+  // MIME type.
+  showToast('Reading backup…');
+  const reader = new FileReader();
+  return new Promise((resolve) => {
+    reader.onerror = () => { showToast('That file could not be read.', true); resolve(false); };
+    reader.onabort = () => { showToast('Reading the backup was stopped.', true); resolve(false); };
+    reader.onload = (e) => {
+      void _importRawText(String(e.target?.result || ''), {
+        fileName: file.name || '',
+        fileSize: Number(file.size) || 0,
+      }).then(resolve, () => resolve(false));
+    };
+    reader.readAsText(file);
+  });
 }
 
 export function triggerImport() {
@@ -2015,32 +2485,6 @@ export async function handleExternalCsvFile(file) {
   _finishImport({ history: true });
 }
 
-export function handleImportFile(file) {
-  if (!file) return;
-  // Check the size BEFORE reading the whole file into memory: a multi-GB local
-  // file would otherwise freeze or OOM the tab before validation could refuse it.
-  if (Number(file.size) > MAX_IMPORT_BYTES) {
-    showToast(importReasonMessage('too-large', { bytes: file.size }), true);
-    return;
-  }
-  // The picker is deliberately widened (`.json` + `application/json` +
-  // `application/octet-stream` + `text/plain`) because some Android document
-  // providers report a JSON file as octet-stream and would otherwise grey it
-  // out. That means a non-JSON pick is possible: the parser decides, not the
-  // MIME type.
-  showToast('Reading backup…');
-  const reader = new FileReader();
-  reader.onerror = () => showToast('That file could not be read.', true);
-  reader.onabort = () => showToast('Reading the backup was stopped.', true);
-  reader.onload = (e) => {
-    void _importRawText(String(e.target?.result || ''), {
-      fileName: file.name || '',
-      fileSize: Number(file.size) || 0,
-    });
-  };
-  reader.readAsText(file);
-}
-
 /** Read + validate + migrate a file into a detached state. Never throws. */
 async function _prepareImport(rawText, { fileName = '', fileSize = 0 } = {}) {
   if (!String(rawText || '').trim()) {
@@ -2177,7 +2621,10 @@ async function _importRawText(rawText, options = {}) {
 async function _importRawTextNow(rawText, { skipConfirm = false, fileName = '', fileSize = 0 } = {}) {
   const prepared = await _prepareImport(rawText, { fileName, fileSize });
   if (!prepared) return false;
+  return _importPreparedNow(prepared, { skipConfirm, fileName, fileSize });
+}
 
+async function _importPreparedNow(prepared, { skipConfirm = false, fileName = '', fileSize = 0 } = {}) {
   const current = _getState();
   if (!current) { showToast('Training data is not ready yet.', true); return false; }
   const revisionAtStart = stateRevision(current);
@@ -2194,6 +2641,14 @@ async function _importRawTextNow(rawText, { skipConfirm = false, fileName = '', 
     }, 0);
     if (repairCount) {
       previewLines.push(`${repairCount} record${repairCount === 1 ? '' : 's'} need repair; details will be in the import result.`);
+    }
+    if (prepared.archive) {
+      previewLines.push(prepared.archiveSummary?.complete
+        ? 'Complete backup archive — training, custom names, recordings, GPS routes and sensor streams are included. Progress photo images use the separate photo ZIP.'
+        : 'Partial backup archive — only complete sections are applied; unverified routes or sensor streams already on this device are preserved.');
+    }
+    if (prepared.legacyStreaming) {
+      previewLines.push('Large legacy backup read in bounded sections. Your current data is unchanged until you confirm.');
     }
     mode = await askImportMode({
       fileName: prepared.fileName,
@@ -2219,7 +2674,17 @@ async function _importRawTextNow(rawText, { skipConfirm = false, fileName = '', 
   // "Restore previous import backup" row restores; the downloadable JSON is
   // what the result sheet offers, so the snapshot is a real file, not a promise.
   // The recovery entry has no result sheet, so it skips that second route read.
-  const snapshotJson = skipConfirm ? null : await _snapshotCurrentState(current);
+  // Large streaming restores avoid building a huge legacy v4 snapshot string;
+  // the rolling previous compact state still backs "Restore previous import
+  // backup" and post-commit failures roll back state + routes below.
+  const skipHeavySnapshot = !!prepared.streamStaged
+    || Object.keys(current?.weeks || {}).some((key) => String(key).startsWith('arch:'))
+    || Object.keys(current?.activityRecordings || {}).length > 0;
+  const snapshotJson = (skipConfirm || skipHeavySnapshot) ? null : await _snapshotCurrentState(current);
+  const previousRouteRecords = (prepared.streamStaged && !skipConfirm)
+    ? await getAllRouteRecords().catch(() => null)
+    : null;
+  const previousStorageSnapshot = captureStorageCommittedSnapshot();
 
   // The preview may have been open while a workout/photo/GPS save changed the
   // live state, and the snapshot itself is asynchronous. Re-check the exact
@@ -2276,13 +2741,22 @@ async function _importRawTextNow(rawText, { skipConfirm = false, fileName = '', 
       if (stored) localStorage.setItem(STORAGE_KEY + '_backup', stored);
     }
     cancelPendingLocalSave();
-    importedJson = commitImportedState(nextState);
+    importedJson = await commitImportedStateSafe(nextState);
   } catch (error) {
     closeImportSheet();
+    if (prepared.streamStaged) { try { await clearBackupStagingStreams(); } catch { /* best-effort */ } }
     showToast(isStateMigrationError(error)
       ? 'Import stopped safely: this file could not be upgraded.'
       : 'Import failed while saving — your data is unchanged.', true);
     return false;
+  }
+
+  async function rollbackStreamingFailure() {
+    try { if (previousRouteRecords) await replaceRouteRecords(previousRouteRecords); } catch { /* best-effort */ }
+    try { await clearBackupStagingStreams(); } catch { /* best-effort */ }
+    try { await rollbackCommittedStorage(previousStorageSnapshot, current); } catch { /* best-effort */ }
+    closeImportSheet();
+    showToast('Restore failed before replacing saved data — your previous training data was kept.', true);
   }
 
   // ── After a successful commit nothing below may claim the data was untouched.
@@ -2332,6 +2806,11 @@ async function _importRawTextNow(rawText, { skipConfirm = false, fileName = '', 
     }
   }
 
+  if (prepared.streamStaged && (routesFailed || routeCountMismatch)) {
+    await rollbackStreamingFailure();
+    return false;
+  }
+
   // Activity sensor streams: Replace only rewrites them when the backup proves
   // a complete stream read; otherwise local streams are preserved. Merge keeps
   // existing local streams and adds new incoming streams whose recording
@@ -2342,7 +2821,9 @@ async function _importRawTextNow(rawText, { skipConfirm = false, fileName = '', 
   if (mode === 'replace') {
     if (prepared.activityStreamScope.verified) {
       try {
-        const result = await replaceActivityStreams(prepared.activityStreams);
+        const result = prepared.streamStaged
+          ? await replaceActivityStreamsFromStaging(referencedRecordingIds(nextState))
+          : await replaceActivityStreams(prepared.activityStreams);
         restoredStreamCount = result.written;
         if (!result.ok) {
           streamsFailed = true;
@@ -2359,22 +2840,33 @@ async function _importRawTextNow(rawText, { skipConfirm = false, fileName = '', 
     }
   } else {
     try {
-      const existingStreams = await getAllActivityStreams();
-      const existingIds = new Set(existingStreams.map((stream) => stream?.id).filter(Boolean));
       const keepIds = new Set(referencedRecordingIds(nextState));
-      const incoming = prepared.activityStreams.filter((stream) => keepIds.has(stream.id) && !existingIds.has(stream.id));
-      if (incoming.length) {
-        const result = await putActivityStreams(incoming);
+      if (prepared.streamStaged) {
+        const existingKeys = await getAllActivityStreamKeys();
+        const result = await mergeActivityStreamsFromStaging(keepIds, existingKeys);
         if (!result.ok) throw new Error('stream-write-failed');
         restoredStreamCount = result.written;
+      } else {
+        const existingStreams = await getAllActivityStreams();
+        const existingIds = new Set(existingStreams.map((stream) => stream?.id).filter(Boolean));
+        const incoming = prepared.activityStreams.filter((stream) => keepIds.has(stream.id) && !existingIds.has(stream.id));
+        if (incoming.length) {
+          const result = await putActivityStreams(incoming);
+          if (!result.ok) throw new Error('stream-write-failed');
+          restoredStreamCount = result.written;
+        }
+        const prune = await pruneActivityStreams(keepIds);
+        if (!prune.ok) streamsFailed = true;
       }
-      const prune = await pruneActivityStreams(keepIds);
-      if (!prune.ok) streamsFailed = true;
       streamOutcome = restoredStreamCount ? 'restored' : 'untouched';
     } catch {
       streamsFailed = true;
       streamOutcome = 'failed';
     }
+  }
+  if (prepared.streamStaged && streamsFailed) {
+    await rollbackStreamingFailure();
+    return false;
   }
 
   // Inspect the real Android mirror result. Browser/PWA builds have no bridge;
@@ -2422,6 +2914,7 @@ async function _importRawTextNow(rawText, { skipConfirm = false, fileName = '', 
     report,
     fileName: prepared.fileName,
     snapshotJson,
+    snapshotDownload: !snapshotJson && prepared.streamStaged ? () => downloadImportBackup() : null,
     snapshotName: `openhybrid-before-import-${todayKey()}.json`,
     autoReload: true,
   });
@@ -2472,7 +2965,7 @@ async function _importRawTextNow(rawText, { skipConfirm = false, fileName = '', 
       notes.push({ warning: false, text: `${restoredStreamCount} activity sensor stream${restoredStreamCount === 1 ? '' : 's'} restored` });
     }
     if (mode === 'replace') {
-      notes.push({ warning: false, text: 'Progress photos already on this device were kept; this JSON does not contain photo images.' });
+      notes.push({ warning: false, text: 'Progress photos already on this device were kept; this backup does not contain photo images.' });
     }
     if (mirrorNote) notes.push({ warning: true, text: mirrorNote });
     for (const entry of notes) {
@@ -2507,11 +3000,19 @@ export async function downloadImportBackup() {
     return;
   }
   let content = raw;
-  // The rolling copy is state-only. Wrapping it in a v4 envelope with an empty
-  // route list would look like verified zero GPS coverage and could erase routes
-  // on another device.
-  try { content = JSON.stringify(JSON.parse(raw), null, 2); }
-  catch { /* keep the stored bytes exactly as they are */ }
+  // Split snapshots reference retained archived-week/recording slices; rebuild
+  // the complete state before exporting the state-only rolling copy.
+  try {
+    const parsed = JSON.parse(raw);
+    if (isSplitSnapshot(parsed)) {
+      const full = await materializeStoredStateRaw(raw);
+      content = JSON.stringify(full, null, 2);
+    } else if (hasSplitStorageMarkers(parsed)) {
+      throw new Error('The previous split snapshot is invalid.');
+    } else {
+      content = JSON.stringify(parsed, null, 2);
+    }
+  } catch { /* keep the stored bytes exactly as they are */ }
   const result = await saveTextExport({
     filename: `openhybrid-before-import-${todayKey()}.json`,
     content,
@@ -2528,13 +3029,25 @@ export async function restoreImportBackup() {
   if (!raw) { showToast('No previous import backup was found', true); return; }
   const ok = await confirmModal({
     title: 'Restore the previous data?',
-    message: 'This replaces the current training data with the copy saved before your last import. GPS routes and progress photos already on this device are kept; this copy is training state only. Export a JSON backup first if you are unsure.',
+    message: 'This replaces the current training data with the copy saved before your last import. GPS routes and progress photos already on this device are kept; this copy is training state only. Export a backup first if you are unsure.',
     confirmLabel: 'Restore previous data',
     cancelLabel: 'Cancel',
     danger: true,
   });
   if (!ok) return;
-  await _importRawText(raw, { skipConfirm: true });
+  let rawToImport = raw;
+  try {
+    const parsed = JSON.parse(raw);
+    if (isSplitSnapshot(parsed)) rawToImport = JSON.stringify(await materializeStoredStateRaw(raw));
+    else if (hasSplitStorageMarkers(parsed)) {
+      showToast('The previous import backup could not be read safely.', true);
+      return;
+    }
+  } catch {
+    showToast('The previous import backup could not be read safely.', true);
+    return;
+  }
+  await _importRawText(rawToImport, { skipConfirm: true });
 }
 
 export async function confirmResetAllData() {
@@ -2546,7 +3059,7 @@ export async function confirmResetAllData() {
   if (!ok) return;
   const typed = await textPromptModal({
     title: 'Type DELETE to confirm',
-    message: 'JSON restores training, settings and GPS routes. Progress photos need the separate photo ZIP. Both are removed from this device by Reset, so export them first if you have not already.',
+    message: 'A backup archive restores training, settings and GPS routes. Progress photos need the separate photo ZIP. Both are removed from this device by Reset, so export them first if you have not already.',
     label: 'Confirmation word',
     placeholder: 'DELETE',
     confirmLabel: 'Delete all data',
@@ -2565,6 +3078,8 @@ export async function confirmResetAllData() {
   localStorage.removeItem(SAVED_AT_KEY);
   clearRestTimerPersistence();
   try { await clearRouteDatabase(); } catch { /* best-effort */ }
+  await clearSplitStorageForReset();
+  try { await clearBackupStagingStreams(); } catch { /* best-effort */ }
   await clearMirror();
   showToast('Data cleared — reloading…');
   setTimeout(() => location.reload(), 1200);

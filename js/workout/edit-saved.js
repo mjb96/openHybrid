@@ -11,6 +11,7 @@
 // the session identity, date, activation and route, and keeps the finished
 // summary honest about the new working-set count.
 // =============================================================================
+import { markArchivedWeekDirty } from '../state/split-storage.js';
 import {
   SET_MODE, formatDistance, formatDuration, isCompletedSet, isWarmupSet,
   parseDuration, setModeOf,
@@ -406,7 +407,20 @@ export async function saveSavedWorkoutEditor() {
     changed = true;
   }
   if (!changed) { closeSavedWorkoutEditor(); return false; }
-  try { await Promise.resolve(ctx.save?.(true)); } catch { /* save reports its own failure */ }
+  markArchivedWeekDirty(ctx.weekKey);
+  let saved = true;
+  try {
+    const result = await Promise.resolve(ctx.save?.(true));
+    saved = result !== false;
+  } catch {
+    saved = false;
+  }
+  if (!saved) {
+    // The store rolled the live state back and the central rollback listener
+    // repainted the underlying History detail. Keep this explicit draft sheet
+    // open so the athlete can free space and retry Save without retyping.
+    return false;
+  }
   const onSaved = ctx.onSaved;
   closeSavedWorkoutEditor();
   onSaved?.();

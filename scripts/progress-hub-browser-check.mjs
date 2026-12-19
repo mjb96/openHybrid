@@ -1478,13 +1478,18 @@ try {
     const empty = await page.evaluate(() => {
       const bandEl = document.querySelector('#analytics-hub [data-band="readiness"]');
       return {
+        text: bandEl?.innerText || '',
         value: bandEl?.querySelector('.pg-band__value')?.textContent?.trim() || '',
         sub: bandEl?.querySelector('.pg-band__sub')?.textContent?.trim() || '',
         checkin: !!bandEl?.querySelector('[data-action="open-wellness-checkin"]'),
         detail: bandEl?.querySelector('.pg-band__head--detail')?.getAttribute('data-context') || '',
       };
     });
-    if (empty.value !== 'No signals') failures.push(`readiness empty: headline reads "${empty.value}"`);
+    // M1.4 contract: an early/no-history profile shows calm baseline-building
+    // copy with no numeric score instead of the old "No signals" value.
+    if (!/Building your baseline/i.test(empty.text)) failures.push(`readiness empty: building baseline copy missing (${empty.text.slice(0, 120)})`);
+    if (!/Keep logging your workouts/i.test(empty.text)) failures.push('readiness empty: calm explanation missing');
+    if (empty.value || /\d+\s*\/\s*100/.test(empty.text)) failures.push(`readiness empty: showed a numeric value instead of baseline copy (${empty.value})`);
     if (!empty.checkin) failures.push('readiness empty: no check-in action');
     if (empty.detail !== 'recovery') failures.push(`readiness empty: header opens "${empty.detail}"`);
     if (!/^Today · \d{1,2} [A-Z][a-z]{2}$/.test(empty.sub)) failures.push(`readiness empty: sub is not today's date (${empty.sub})`);

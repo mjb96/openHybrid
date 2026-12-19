@@ -37,17 +37,20 @@ export function recoverySignalForState(state, options = {}) {
   if (state.settings?.recoveryAwareProgression === false) return null;
   try {
     const snapshot = buildReadinessSnapshot(state, options.todayISO ? { todayISO: options.todayISO } : {});
+    const baseline = snapshot.baseline;
     const lm = state.loadMetrics || {};
     const atl = Number(lm.atl) || 0;
     const ctl = Number(lm.ctl) || 0;
-    const hasLoad = ctl > 0;
+    const hasLoad = ctl > 0 && baseline?.sufficient === true;
     const acwr = hasLoad && ctl > 0 ? Math.round((atl / ctl) * 100) / 100 : 0;
     const risk = assessOvertrainingRisk({
       load: { atl, ctl, tsb: hasLoad ? ctl - atl : 0, acwr, hasData: hasLoad },
       ready: snapshot.ready,
+      baseline,
     }, state, DEFAULT_DAYS, {
       ignoreSignals: RECOVERY_PROGRESSION_IGNORED_SIGNALS,
       todayISO: options.todayISO,
+      baseline,
     });
     if (risk.level === 'high') return 'high';
     if (risk.level === 'watch') return 'watch';

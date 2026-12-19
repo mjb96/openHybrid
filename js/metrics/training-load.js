@@ -6,7 +6,7 @@
 // rolling ATL/CTL. Both scopes share the same day formula so they cannot drift:
 // strength RPE × minutes + the sum of every run session's RPE × minutes.
 // =============================================================================
-import { addDaysISO, localDayKey, todayKey } from '../dates.js';
+import { addDaysISO, daysBetween, localDayKey, todayKey } from '../dates.js';
 import { indexSlotsByDate } from '../analytics/weekly-aggregate.js';
 import { runLoadForDay, runSessionsForDay, parseDurationSeconds } from '../state/run-sessions.js';
 import { parseStrengthDurationMinutes } from '../strength/duration.js';
@@ -184,6 +184,71 @@ export function dailyLoadBreakdownTimeline(state, options = {}) {
     });
   }
   return rows;
+}
+
+// ---------------------------------------------------------------------------
+// LOAD BASELINE EVIDENCE — an evidence gate, not a diagnosis.
+//
+// ACWR / ATL-CTL ratios only mean something after an athlete has a dated
+// training history. These thresholds gate *interpretation*: no-history needs
+// any load evidence; a first session has at most one loaded day; 28 observed
+// days and 8 loaded days give enough signal for the load component / risk
+// signals; a 21-day break marks a returning athlete. Imported/archived history
+// counts by its real date (via dailyLoadBreakdownTimeline), never by program
+// id; unrated or duration-less sessions contribute no load evidence.
+// ---------------------------------------------------------------------------
+export const LOAD_BASELINE_RULES = Object.freeze({
+  minObservedDays: 28,
+  minLoadedDays: 8,
+  returnGapDays: 21,
+});
+
+export const BUILDING_BASELINE_MESSAGE = 'Keep logging your workouts so we can learn your usual training load.';
+
+/**
+ * Derive the dated load-baseline status for readiness/risk/coach consumers.
+ * @param {any} state
+ * @param {{ throughDate?: string|Date, todayISO?: string|Date, tz?: string, index?: any }} [options]
+ */
+export function buildLoadBaselineEvidence(state, options = {}) {
+  const today = localDayKey(options.throughDate || options.todayISO || todayKey(options.tz), options.tz);
+  const rows = today ? dailyLoadBreakdownTimeline(state, options) : [];
+  const loaded = rows.filter((row) => (Number(row.total) || 0) > 0);
+  const loadedDays = loaded.length;
+  const firstLoadedDate = loadedDays ? loaded[0].date : null;
+  const lastLoadedDate = loadedDays ? loaded[loadedDays - 1].date : null;
+  const observedDays = firstLoadedDate && today
+    ? Math.max(0, daysBetween(firstLoadedDate, today) ?? 0) + 1
+    : 0;
+  const gapDays = lastLoadedDate && today
+    ? Math.max(0, daysBetween(lastLoadedDate, today) ?? 0)
+    : null;
+
+  let status = 'no-history';
+  if (loadedDays > 0) {
+    if (loadedDays <= 1) status = 'first-session';
+    else if (gapDays != null && gapDays >= LOAD_BASELINE_RULES.returnGapDays) status = 'returning';
+    else if (observedDays < LOAD_BASELINE_RULES.minObservedDays) status = 'early-weeks';
+    else if (loadedDays < LOAD_BASELINE_RULES.minLoadedDays) status = 'sparse-history';
+    else status = 'established';
+  }
+  const sufficient = status === 'established';
+  return {
+    status,
+    sufficient,
+    baselineBuilding: !sufficient,
+    loadedDays,
+    observedDays,
+    firstLoadedDate,
+    lastLoadedDate,
+    gapDays,
+    today,
+    label: sufficient ? 'Baseline established' : 'Building your baseline',
+    message: sufficient
+      ? 'Your recent load has enough dated history to compare against your usual training.'
+      : BUILDING_BASELINE_MESSAGE,
+    rules: LOAD_BASELINE_RULES,
+  };
 }
 
 /**

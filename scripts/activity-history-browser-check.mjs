@@ -307,8 +307,14 @@ try {
   await page.locator('[data-type-save]').click();
   await page.waitForSelector('.activity-rename-dialog', { state: 'detached' });
   await page.waitForFunction(() => document.querySelector('.actd-meta-type')?.textContent?.includes('Cycling'));
-  const afterCycle = await page.evaluate(() => {
-    const s = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+  const afterCycle = await page.evaluate(async () => {
+    const parsed = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+    let s = parsed;
+    if (parsed?.storageSplitVersion === 1 && parsed?.storageSliceToken) {
+      const { readSplitSnapshotState } = await import('/js/state/split-storage.js');
+      const loaded = await readSplitSnapshotState(parsed);
+      if (loaded?.ok) s = loaded.state;
+    }
     const rec = Object.values(s.activityRecordings || {})[0] || {};
     const runs = Object.values(s.weeks || {}).reduce((total, week) => total + Object.values(week.runSessions || {}).reduce((n, list) => n + (Array.isArray(list) ? list.length : 0), 0), 0);
     return { type: rec.activityType, source: rec.activityTypeSource, runs, recordings: Object.keys(s.activityRecordings || {}).length, title: document.querySelector('.recap-title')?.textContent || '' };
@@ -320,8 +326,14 @@ try {
   await page.locator('[data-type-save]').click();
   await page.waitForSelector('.activity-rename-dialog', { state: 'detached' });
   await page.waitForFunction(() => document.querySelector('.actd-meta-type')?.textContent?.includes('Running'));
-  const afterRun = await page.evaluate(() => {
-    const s = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+  const afterRun = await page.evaluate(async () => {
+    const parsed = JSON.parse(localStorage.getItem('hybrid_engine_v2_state') || '{}');
+    let s = parsed;
+    if (parsed?.storageSplitVersion === 1 && parsed?.storageSliceToken) {
+      const { readSplitSnapshotState } = await import('/js/state/split-storage.js');
+      const loaded = await readSplitSnapshotState(parsed);
+      if (loaded?.ok) s = loaded.state;
+    }
     const runs = Object.values(s.weeks || {}).reduce((total, week) => total + Object.values(week.runSessions || {}).reduce((n, list) => n + (Array.isArray(list) ? list.length : 0), 0), 0);
     const rec = Object.values(s.activityRecordings || {})[0] || {};
     return { type: rec.activityType, source: rec.activityTypeSource, runs, title: document.querySelector('.recap-title')?.textContent || '' };

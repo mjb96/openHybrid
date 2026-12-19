@@ -94,6 +94,23 @@ export function getRestSource() {
   return { ..._restSource, sessionKey: _restSessionKey, row: _restSourceRow };
 }
 
+/**
+ * Rebind the in-memory row identity of the active rest's rating source after a
+ * committed-state rollback rebuilt appState from its stored snapshot. A row
+ * whose signature/count no longer matches stays detached so the rating control
+ * still fails closed on a real structural change; the signature validation in
+ * rest-rating-ui remains the authority.
+ */
+export function rebindRestSourceRow(state) {
+  if (!_restSource || !_restSessionKey) return false;
+  const sets = state?.weeks?.[_restSource.weekKey]?.lifts?.[_restSource.day]?.[_restSource.liftName];
+  const row = Array.isArray(sets) ? sets[_restSource.setIndex] : null;
+  if (!row) return false;
+  if (Array.isArray(sets) && sets.length !== _restSource.setCount) return false;
+  _restSourceRow = row;
+  return true;
+}
+
 /** Retire a stale rating source without moving the countdown or native alarm. */
 export function invalidateRestSource() {
   if (!_restSource) return;

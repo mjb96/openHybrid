@@ -60,7 +60,8 @@ try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
-      if (m.type() === 'error' && !/frame-ancestors.*ignored.*meta/i.test(m.text()) && !/net::ERR_/.test(m.text())) errors.push(m.text());
+      if (m.type() === 'error' && !/frame-ancestors.*ignored.*meta/i.test(m.text()) && !/net::ERR_/.test(m.text())
+        && !/Blocked call to navigator\.vibrate/i.test(m.text())) errors.push(m.text());
     });
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#homeWeekDays [data-home-date]', { state: 'attached', timeout: 30000 });
@@ -508,8 +509,9 @@ try {
         await deleteBySwipe();
         await page.waitForFunction(() => /Couldn.t remove this set/.test(document.querySelector('#sysToast')?.textContent || ''));
         const afterFailure = await c4Dock(page);
+        console.log(`${tag} failed-swipe:`, JSON.stringify({ rowHidden: afterFailure.rowHidden, value: afterFailure.value, button: afterFailure.buttonText, active: afterFailure.active }));
         if (afterFailure.rowHidden || afterFailure.value !== '2 reps left') {
-          fail(`${tag}: a failed swipe deleted the rating shortcut`);
+          fail(`${tag}: a failed swipe deleted the rating shortcut (${JSON.stringify({ hid: afterFailure.rowHidden, value: afterFailure.value, button: afterFailure.buttonText })})`);
         }
       } finally {
         await page.evaluate(() => window.__restoreC4Write());

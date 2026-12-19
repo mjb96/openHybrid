@@ -56,11 +56,14 @@ export function buildReadinessBandModel(state, options = {}) {
     dateLabel: formatDayMonthShort(snapshot.todayISO),
     score: ready.score,
     status: ready.status || '',
+    baselineBuilding: ready.baselineBuilding === true,
+    baseline: snapshot.baseline || ready.baseline || null,
+    baselineStatus: ready.baselineStatus || snapshot.baseline?.status || null,
+    recommendation: ready.recommendation || '',
     confidence: ready.confidence || 'none',
     inputCount: ready.inputCount || 0,
     limiting: ready.limiting || null,
     tone: ready.tone || 'none',
-    recommendation: ready.recommendation || '',
     // A check-in is the one input the athlete can add in 30 seconds, so the band
     // offers it precisely when it is missing.
     checkInDone: !!snapshot.signals.todayWellness,

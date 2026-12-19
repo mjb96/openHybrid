@@ -6,7 +6,7 @@
 import { rollingAverage, rollingSum, trendLine, pctChange, clamp } from './math-utils.js';
 import { weeklyLoadMetricsSeries, recomputeLoadMetrics } from '../../brain/load_models.js';
 import { weeklyLoadSeries, weekDailyLoads } from '../../metrics/metrics-load.js';
-import { dailyTrainingLoadTimeline } from '../../metrics/training-load.js';
+import { dailyTrainingLoadTimeline, buildLoadBaselineEvidence } from '../../metrics/training-load.js';
 import { weekStartOf } from '../weekly-aggregate.js';
 import { todayKey } from '../../dates.js';
 
@@ -193,6 +193,7 @@ export function computeLoadAnalytics(state, days, maxWeek) {
   // states keep the program-week reading.
   const today = todayKey();
   const timeline = dailyTrainingLoadTimeline(state, { throughDate: today });
+  const baseline = buildLoadBaselineEvidence(state, { throughDate: today });
   const hasDatedLoad = timeline.some((row) => (Number(row.load) || 0) > 0);
   // Elapsed days since the first day that carried load — the EWMA warm-up clock.
   const firstLoadDate = timeline.find((row) => (Number(row.load) || 0) > 0)?.date || null;
@@ -212,7 +213,9 @@ export function computeLoadAnalytics(state, days, maxWeek) {
     currentCTL = live.ctl || 0;
     currentTSB = currentCTL - currentATL;
     currentRatio = currentCTL > 0 ? Math.round((currentATL / currentCTL) * 100) / 100 : 0;
-    loadStatus = trainingLoadStatus(currentATL, currentCTL, daysOfHistory);
+    loadStatus = baseline.sufficient
+      ? trainingLoadStatus(currentATL, currentCTL, daysOfHistory)
+      : { status: 'Building your baseline', tone: 'neutral', zone: 'unknown' };
 
     // Compare the two most recent COMPLETED calendar weeks; the current one is
     // partial by definition.
@@ -235,7 +238,9 @@ export function computeLoadAnalytics(state, days, maxWeek) {
     currentTSB = currentCTL - currentATL;
     currentRatio = currentCTL > 0 ? Math.round((currentATL / currentCTL) * 100) / 100 : 0;
     // Legacy states have no dates: fall back to elapsed program weeks.
-    loadStatus = trainingLoadStatus(currentATL, currentCTL, Math.max(0, atlSeries.length) * 7);
+    loadStatus = baseline.sufficient
+      ? trainingLoadStatus(currentATL, currentCTL, Math.max(0, atlSeries.length) * 7)
+      : { status: 'Building your baseline', tone: 'neutral', zone: 'unknown' };
     loadProgPct = loadProgressionPct(weeklyTotal, ci);
     const currentWeekDaily = weekDailyLoads(state, days, ci + 1);
     monotony = trainingMonotony(currentWeekDaily);
@@ -266,5 +271,6 @@ export function computeLoadAnalytics(state, days, maxWeek) {
     strain,
     consistency,
     distribution,
+    baseline,
   };
 }

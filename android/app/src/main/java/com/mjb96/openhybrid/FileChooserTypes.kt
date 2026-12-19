@@ -32,6 +32,10 @@ object FileChooserTypes {
                         "text/plain",
                         "application/octet-stream",
                     )
+                    ".ohb" -> normalized += listOf(
+                        "application/vnd.openhybrid.backup",
+                        "application/octet-stream",
+                    )
                     ".fit" -> normalized += listOf(
                         "application/vnd.ant.fit",
                         "application/octet-stream",

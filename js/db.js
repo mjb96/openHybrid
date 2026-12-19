@@ -23,7 +23,7 @@ import {
 export { MIGRATION_META_KEY };
 
 const DB_NAME = 'HybridTrainingDB';
-const DB_VERSION = 4;
+export const DB_VERSION = 5;
 const STORE_NAME = 'runMaps';   // legacy v1 store — retained
 const ROUTES_STORE = 'routes';  // v2 rich-record store
 const SLOT_INDEX = 'by_slot';
@@ -33,6 +33,10 @@ export const PHOTOS_STORE = 'photos';
 // v4: FIT sensor streams/time-series live in IndexedDB, keyed by recording id.
 // Only summaries and links enter appState/localStorage.
 export const ACTIVITY_STREAMS_STORE = 'activityStreams';
+// v5: dispose-only staging for bounded streaming restores/imports. Streams are
+// validated batch-by-batch here, then promoted to activityStreams in one
+// transaction so a failed restore never leaves a half-written live store.
+export const BACKUP_STAGING_STORE = 'backupStaging';
 
 // Route mutations are serialised. A Replace is a read/delete/write decision and
 // must not interleave with a GPS save that started against the old data; the
@@ -158,6 +162,9 @@ function openDB() {
       }
       if (!db.objectStoreNames.contains(ACTIVITY_STREAMS_STORE)) {
         db.createObjectStore(ACTIVITY_STREAMS_STORE, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(BACKUP_STAGING_STORE)) {
+        db.createObjectStore(BACKUP_STAGING_STORE, { keyPath: 'id' });
       }
       if (e.oldVersion < 2) migrateV1toV2(tx);
     };
@@ -881,3 +888,222 @@ export async function pruneActivityStreams(keepIds) {
     } catch { done(false); }
   });
 }
+
+/** Keys only — bounded existence checks for merge/restore without loading streams. */
+export async function getAllActivityStreamKeys() {
+  if (typeof indexedDB === 'undefined') return [];
+  let db;
+  try { db = await openDB(); } catch { return []; }
+  return new Promise((resolve) => {
+    const done = (value) => { closeQuietly(db); resolve(value); };
+    try {
+      const tx = db.transaction(ACTIVITY_STREAMS_STORE, 'readonly');
+      const req = tx.objectStore(ACTIVITY_STREAMS_STORE).getAllKeys();
+      req.onsuccess = () => done((Array.isArray(req.result) ? req.result : []).map(String));
+      req.onerror = () => done([]);
+      tx.onabort = () => done([]);
+    } catch { done([]); }
+  });
+}
+
+/** Clear the dispose-only restore staging store. */
+export async function clearBackupStagingStreams() {
+  if (typeof indexedDB === 'undefined') return false;
+  let db;
+  try { db = await openDB(); } catch { return false; }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (ok) => { if (settled) return; settled = true; closeQuietly(db); resolve(ok); };
+    try {
+      const tx = db.transaction(BACKUP_STAGING_STORE, 'readwrite');
+      tx.objectStore(BACKUP_STAGING_STORE).clear();
+      tx.oncomplete = () => done(true);
+      tx.onerror = () => done(false);
+      tx.onabort = () => done(false);
+    } catch { done(false); }
+  });
+}
+
+/** Stage already-sanitized streams in bounded batches (no live data touched). */
+export async function putBackupStagingStreams(streams) {
+  if (!Array.isArray(streams)) return { ok: false, written: 0 };
+  if (streams.length === 0) return { ok: true, written: 0 };
+  if (typeof indexedDB === 'undefined') return { ok: false, written: 0 };
+  const recs = streams.filter(validStreamRecord);
+  if (recs.length !== streams.length) return { ok: false, written: 0 };
+  let db;
+  try { db = await openDB(); } catch { return { ok: false, written: 0 }; }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (result) => { if (settled) return; settled = true; closeQuietly(db); resolve(result); };
+    try {
+      const tx = db.transaction(BACKUP_STAGING_STORE, 'readwrite');
+      const store = tx.objectStore(BACKUP_STAGING_STORE);
+      for (const rec of recs) store.put(rec);
+      tx.oncomplete = () => done({ ok: true, written: recs.length });
+      tx.onerror = () => done({ ok: false, written: 0 });
+      tx.onabort = () => done({ ok: false, written: 0 });
+    } catch { done({ ok: false, written: 0 }); }
+  });
+}
+
+/**
+ * Promote staged streams to the live store as a Replace in ONE transaction.
+ * keepIds filters to streams referenced by the incoming state; null keeps all.
+ * A failure/abort keeps the previous live streams and staged rows intact.
+ */
+export async function replaceActivityStreamsFromStaging(keepIds = null) {
+  if (typeof indexedDB === 'undefined') return { ok: false, written: 0 };
+  const keep = keepIds == null ? null : new Set(Array.from(keepIds).map(String));
+  let db;
+  try { db = await openDB(); } catch { return { ok: false, written: 0 }; }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (result) => { if (settled) return; settled = true; closeQuietly(db); resolve(result); };
+    try {
+      const tx = db.transaction([ACTIVITY_STREAMS_STORE, BACKUP_STAGING_STORE], 'readwrite');
+      const live = tx.objectStore(ACTIVITY_STREAMS_STORE);
+      const staging = tx.objectStore(BACKUP_STAGING_STORE);
+      live.clear();
+      let written = 0;
+      const req = staging.openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return;
+        const value = cursor.value;
+        if (validStreamRecord(value) && (!keep || keep.has(value.id))) {
+          live.put(value);
+          written += 1;
+        }
+        cursor.continue();
+      };
+      req.onerror = () => { try { tx.abort(); } catch { done({ ok: false, written: 0 }); } };
+      tx.oncomplete = () => {
+        // Clear staging in a second transaction only after the live swap committed.
+        const cleanup = db.transaction(BACKUP_STAGING_STORE, 'readwrite');
+        cleanup.objectStore(BACKUP_STAGING_STORE).clear();
+        cleanup.oncomplete = () => done({ ok: true, written });
+        cleanup.onerror = () => done({ ok: true, written });
+        cleanup.onabort = () => done({ ok: true, written });
+      };
+      tx.onerror = () => done({ ok: false, written: 0 });
+      tx.onabort = () => done({ ok: false, written: 0 });
+    } catch { done({ ok: false, written: 0 }); }
+  });
+}
+
+/**
+ * Promote staged streams for Merge in one transaction: keep existing local
+ * streams, add staged referenced streams whose id is not already present,
+ * prune live streams not referenced by the merged state, then clear staging.
+ */
+export async function mergeActivityStreamsFromStaging(keepIds, existingIds = []) {
+  if (typeof indexedDB === 'undefined') return { ok: false, written: 0 };
+  const keep = new Set(Array.from(keepIds || []).map(String));
+  const existing = new Set(Array.from(existingIds || []).map(String));
+  let db;
+  try { db = await openDB(); } catch { return { ok: false, written: 0 }; }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (result) => { if (settled) return; settled = true; closeQuietly(db); resolve(result); };
+    try {
+      const tx = db.transaction([ACTIVITY_STREAMS_STORE, BACKUP_STAGING_STORE], 'readwrite');
+      const live = tx.objectStore(ACTIVITY_STREAMS_STORE);
+      const staging = tx.objectStore(BACKUP_STAGING_STORE);
+      let written = 0;
+      let fatal = false;
+      const pruneReq = live.openCursor();
+      pruneReq.onsuccess = () => {
+        const cursor = pruneReq.result;
+        if (!cursor) return;
+        if (!keep.has(String(cursor.key))) cursor.delete();
+        cursor.continue();
+      };
+      pruneReq.onerror = () => { fatal = true; try { tx.abort(); } catch { done({ ok: false, written: 0 }); } };
+      const req = staging.openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return;
+        const value = cursor.value;
+        if (validStreamRecord(value) && keep.has(value.id) && !existing.has(value.id)) {
+          live.put(value);
+          written += 1;
+        }
+        cursor.continue();
+      };
+      req.onerror = () => { fatal = true; try { tx.abort(); } catch { done({ ok: false, written: 0 }); } };
+      tx.oncomplete = () => {
+        if (fatal) { done({ ok: false, written: 0 }); return; }
+        const cleanup = db.transaction(BACKUP_STAGING_STORE, 'readwrite');
+        cleanup.objectStore(BACKUP_STAGING_STORE).clear();
+        cleanup.oncomplete = () => done({ ok: true, written });
+        cleanup.onerror = () => done({ ok: true, written });
+        cleanup.onabort = () => done({ ok: true, written });
+      };
+      tx.onerror = () => done({ ok: false, written: 0 });
+      tx.onabort = () => done({ ok: false, written: 0 });
+    } catch { done({ ok: false, written: 0 }); }
+  });
+}
+
+/**
+ * Bounded page read for streaming exports/restores. Strict: rejects on
+ * cursor/transaction failure so a backup never silently omits streams.
+ * @param {string|null} afterId
+ * @param {number} [limit]
+ * @returns {Promise<{ok:boolean, streams:any[], lastId:string|null, done:boolean}>}
+ */
+export async function getActivityStreamBatch(afterId = null, limit = 32) {
+  if (typeof indexedDB === 'undefined') return { ok: false, streams: [], lastId: null, done: true };
+  let db;
+  try { db = await openDB(); } catch { return { ok: false, streams: [], lastId: null, done: true }; }
+  const take = Math.max(1, Math.min(200, Math.round(Number(limit) || 32)));
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (value) => { if (settled) return; settled = true; closeQuietly(db); resolve(value); };
+    try {
+      const tx = db.transaction(ACTIVITY_STREAMS_STORE, 'readonly');
+      const store = tx.objectStore(ACTIVITY_STREAMS_STORE);
+      const keysReq = store.getAllKeys(afterId != null ? IDBKeyRange.lowerBound(String(afterId), true) : null, take);
+      keysReq.onsuccess = () => {
+        const keys = Array.isArray(keysReq.result) ? keysReq.result : [];
+        if (!keys.length) { done({ ok: true, streams: [], lastId: null, done: true }); return; }
+        const values = [];
+        let remaining = keys.length;
+        for (const key of keys) {
+          const getReq = store.get(key);
+          getReq.onsuccess = () => {
+            if (validStreamRecord(getReq.result)) values.push(getReq.result);
+            remaining -= 1;
+            if (remaining === 0) {
+              const lastKey = keys[keys.length - 1];
+              done({
+                ok: true,
+                streams: values,
+                lastId: typeof lastKey === 'string' ? lastKey : String(lastKey),
+                done: keys.length < take,
+              });
+            }
+          };
+          getReq.onerror = () => { try { tx.abort(); } catch { done({ ok: false, streams: [], lastId: null, done: true }); } };
+        }
+      };
+      keysReq.onerror = () => done({ ok: false, streams: [], lastId: null, done: true });
+      tx.onerror = () => done({ ok: false, streams: [], lastId: null, done: true });
+      tx.onabort = () => done({ ok: false, streams: [], lastId: null, done: true });
+    } catch { done({ ok: false, streams: [], lastId: null, done: true }); }
+  });
+}
+
+/** Async iterator of bounded activity stream batches for streaming archive export. */
+export async function* iterateActivityStreamBatches({ batchSize = 32 } = {}) {
+  let afterId = null;
+  for (;;) {
+    const result = await getActivityStreamBatch(afterId, batchSize);
+    if (!result.ok) throw new Error('Activity sensor streams could not be read for backup.');
+    if (result.streams.length) yield result.streams;
+    if (result.done || !result.lastId) break;
+    afterId = result.lastId;
+  }
+}
+

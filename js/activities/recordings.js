@@ -9,6 +9,7 @@
 // History row or modifies OpenHybrid-confirmed sets/notes/titles.
 // =============================================================================
 import { activityTypeDefinition, normalizeActivityType, activityTypeLabel } from './classification.js';
+import { markArchivedWeekDirty, markRecordingsDirty, markStateSlicesDirty } from '../state/split-storage.js';
 import { activityRecordKey, strengthActivityKey, runActivityKey, getCustomActivityTitle, copyActivityTitle } from './titles.js';
 import { runSessionsForDay, upsertRunSession, clearRunSessions } from '../state/run-sessions.js';
 import {
@@ -18,6 +19,12 @@ import {
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const isRecord = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+
+function touchActivityPersistence(recording, weekKey) {
+  markRecordingsDirty();
+  if (weekKey) markArchivedWeekDirty(weekKey);
+}
+
 
 export function ensureActivityCollections(state) {
   if (!isRecord(state.activityTitles)) state.activityTitles = {};
@@ -209,6 +216,8 @@ function clearOwnedRunSessions(week, recordingId, dayHint = null) {
  * preserves links for attached recordings.
  */
 export function reconcileRecordingType(state, recording, previousTypeRaw, options = {}) {
+  markRecordingsDirty();
+  if (recording?.attachedWeekKey) markArchivedWeekDirty(recording.attachedWeekKey);
   ensureActivityCollections(state);
   const previous = normalizeActivityType(previousTypeRaw || recording?.activityType || 'other', 'other');
   const normalized = normalizeActivityType(recording?.activityType || previous, previous);
@@ -549,6 +558,7 @@ function clearRecordingLinks(state, recordingId) {
 
 /** Create a standalone archived week/activity row for a new recording. */
 export function applyStandaloneRecording(state, recording, options = {}) {
+  markRecordingsDirty();
   ensureActivityCollections(state);
   if (!state.weeks) state.weeks = {};
   const id = recording.id;
@@ -611,6 +621,8 @@ export function applyStandaloneRecording(state, recording, options = {}) {
 
 /** Attach/update a recording on an existing workout without creating a duplicate. */
 export function applyAttachRecording(state, recording, match, options = {}) {
+  markRecordingsDirty();
+  markArchivedWeekDirty(match?.weekKey || options?.weekKey || '');
   ensureActivityCollections(state);
   const weekKey = match?.weekKey || options.weekKey;
   const day = match?.day || options.day;
@@ -695,6 +707,8 @@ export function applyAttachRecording(state, recording, match, options = {}) {
 
 /** Link a comprehensive FIT recording to a summary-only legacy imported activity. */
 export function applyLegacyEnrichment(state, recording, match, options = {}) {
+  markRecordingsDirty();
+  markArchivedWeekDirty(match?.weekKey || options?.weekKey || '');
   ensureActivityCollections(state);
   const weekKey = match?.weekKey || options.weekKey;
   const day = match?.day || options.day;
@@ -762,6 +776,8 @@ export function applyLegacyEnrichment(state, recording, match, options = {}) {
 
 /** Detach a supplementary or legacy-enriched recording without touching the workout. */
 export function detachRecording(state, recordingId) {
+  markRecordingsDirty();
+  markArchivedWeekDirty(getRecording(state, recordingId)?.attachedWeekKey || '');
   const recording = getRecording(state, recordingId);
   if (!recording) return { ok: false, reason: 'missing-recording' };
   if (recording.attachmentKind === 'standalone') return { ok: false, reason: 'standalone-activity' };
@@ -781,6 +797,8 @@ export function detachRecording(state, recordingId) {
  * preserved in both modes.
  */
 export function applyRecordingUpdate(state, recording, existing, options = {}) {
+  markRecordingsDirty();
+  markArchivedWeekDirty(existing?.attachedWeekKey || recording?.attachedWeekKey || '');
   ensureActivityCollections(state);
   if (!existing) return { ok: false, reason: 'missing-recording' };
   if (existing.id !== recording.id && options.targetRecordingId !== existing.id) {
@@ -846,6 +864,8 @@ export function applyRecordingUpdate(state, recording, existing, options = {}) {
 
 /** Update the effective user classification while preserving the recorded FIT sport. */
 export function setRecordingActivityType(state, recordingId, type, options = {}) {
+  markRecordingsDirty();
+  markArchivedWeekDirty(getRecording(state, recordingId)?.attachedWeekKey || '');
   ensureActivityCollections(state);
   const recording = getRecording(state, recordingId);
   if (!recording) return { ok: false, reason: 'missing-recording' };
@@ -1096,6 +1116,8 @@ function sanitizeHrZones(raw) {
  * sensor stream only after the Undo window closes.
  */
 export function deleteStandaloneRecordingActivity(state, weekKey, day, activityId) {
+  markRecordingsDirty();
+  markArchivedWeekDirty(weekKey);
   const week = state?.weeks?.[weekKey];
   const recordingId = week?.recordingId;
   const recording = recordingId ? getRecording(state, recordingId) : null;
@@ -1116,6 +1138,8 @@ export function deleteStandaloneRecordingActivity(state, weekKey, day, activityI
 }
 
 export function restoreStandaloneRecordingActivity(state, snapshot) {
+  markRecordingsDirty();
+  markArchivedWeekDirty(snapshot?.weekKey || snapshot?.recording?.attachedWeekKey || '');
   if (!snapshot?.weekKey || !snapshot.week || !snapshot.recording) return false;
   ensureActivityCollections(state);
   if (!state.weeks) state.weeks = {};

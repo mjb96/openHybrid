@@ -302,36 +302,52 @@ test('partial effort coverage stays neutral unless enough sets are rated; failur
   assert.equal(suggestProgression(legacySets, 5, { increment: 2.5, hardRpe: 8.5 }).action, 'load-up');
 });
 
+/** Attach a dated, established 8-day/28-day baseline so load signals are interpretable. */
+function withLoadBaseline(state, today = todayKey()) {
+  if (!state || typeof state !== 'object') return state;
+  const weeks = { ...(state.weeks || {}) };
+  const start = new Date(`${today}T12:00:00Z`);
+  for (let i = 0; i < 8; i += 1) {
+    const date = new Date(start);
+    date.setUTCDate(date.getUTCDate() - 28 + Math.round((28 * i) / 7));
+    weeks[`baseline_fixture_${i}`] = {
+      dates: { mon: date.toISOString().slice(0, 10) }, lifts: { mon: { Squat: [{ c: true, w: '100', r: '5' }] } },
+      gymRpe: { mon: '8' }, gymStats: { mon: { time: '45:00' } }, runs: {},
+    };
+  }
+  return { ...state, weeks };
+}
+
 test('recovery signal maps existing readiness/risk owners without new scores', () => {
   const today = todayKey();
   const sleepLog = [0, 1, 2].map((daysAgo) => ({
     date: addDaysISO(today, -daysAgo), totalHours: 5.2,
   }));
-  const calm = {
+  const calm = withLoadBaseline({
     currentWeek: '2', weeks: {}, loadMetrics: { atl: 10, ctl: 10 }, healthConnect: { sleep: [] }, wellnessLog: [],
-  };
+  });
   assert.equal(recoverySignalForState(calm), null);
   assert.equal(recoverySignalForState({ currentWeek: '2', weeks: {} }), null);
   assert.equal(recoverySignalForState(null), null);
 
-  const watch = {
+  const watch = withLoadBaseline({
     currentWeek: '2', weeks: {}, loadMetrics: { atl: 10, ctl: 10 },
     healthConnect: { sleep: sleepLog }, wellnessLog: [],
-  };
+  });
   assert.equal(recoverySignalForState(watch), 'watch');
 
-  const high = {
-    currentWeek: '2', weeks: {}, loadMetrics: { atl: 18, ctl: 10 },
+  const high = withLoadBaseline({
+    currentWeek: '2', weeks: {}, loadMetrics: { atl: 40, ctl: 10 },
     healthConnect: { sleep: [] }, wellnessLog: [],
-  };
+  });
   assert.equal(recoverySignalForState(high), 'high');
 
   // High/low confidence readiness is owned by risk; low confidence must not
   // escalate through this bridge.
-  const lowConfidence = {
+  const lowConfidence = withLoadBaseline({
     currentWeek: '2', weeks: {}, loadMetrics: { atl: 10, ctl: 10 },
     healthConnect: { hrv: [{ date: today, rmssd: 20 }] }, wellnessLog: [{ date: today, sleepQuality: 1 }],
-  };
+  });
   assert.equal(recoverySignalForState(lowConfidence), null);
 });
 
@@ -340,6 +356,7 @@ test('recovery bridge excludes effort/composite feedback signals, stale data and
   const baseRiskModel = (over = {}) => ({
     load: { hasData: true, acwr: 1, tsb: 0 },
     ready: { hasData: true, score: 70, confidence: 'high' },
+    baseline: { sufficient: true, status: 'established' },
     ...over,
   });
   const DAYS_ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -380,7 +397,7 @@ test('recovery bridge excludes effort/composite feedback signals, stale data and
 
   // Fresh sleep debt is direct evidence; stale entries (older than two local
   // days) are not reused as current sleep debt.
-  const freshSleep = {
+  const freshSleep = withLoadBaseline({
     currentWeek: '2', weeks: {}, loadMetrics: { atl: 10, ctl: 10 },
     healthConnect: { sleep: [
       { date: '2026-01-15', totalHours: 5.2 },
@@ -388,7 +405,7 @@ test('recovery bridge excludes effort/composite feedback signals, stale data and
       { date: '2026-01-13', totalHours: 5.6 },
     ] },
     wellnessLog: [],
-  };
+  }, '2026-01-15');
   assert.equal(recoverySignalForState(freshSleep, { todayISO: '2026-01-15' }), 'watch');
   const staleSleep = {
     ...freshSleep,
@@ -556,10 +573,10 @@ test('repeated recovery suppression stays stable, does not escalate and resumes 
 
   // The bridge itself is read-only across repeated reads, and progression
   // resumes with the ordinary performance decision once caution clears.
-  const cautionState = {
-    currentWeek: '2', weeks: {}, loadMetrics: { atl: 18, ctl: 10 },
+  const cautionState = withLoadBaseline({
+    currentWeek: '2', weeks: {}, loadMetrics: { atl: 40, ctl: 10 },
     healthConnect: { sleep: [] }, wellnessLog: [],
-  };
+  });
   const before = JSON.stringify(cautionState);
   assert.equal(recoverySignalForState(cautionState), 'high');
   assert.equal(recoverySignalForState(cautionState), 'high');

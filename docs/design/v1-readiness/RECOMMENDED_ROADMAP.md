@@ -23,6 +23,15 @@ delivery ledger remains [`docs/IMPROVEMENT_ROADMAP.md`](../../IMPROVEMENT_ROADMA
 
 ## Milestone 1 (immediate) — Data safety, storage headroom and first-week honesty
 
+**Status (19 December 2026):** reconciled draft PR #545 on
+`opencode/m1-data-safety` (`0.22.0`, stacked above merged M2 main `26e82a7b`,
+pending exact-head CI/owner merge) with OHB v1 streaming archive, split slice
+storage, failed-write rollback, first-week baseline gate and persistence
+failure-mode hardening (fail-closed markers/counts/corrupt slices, stale-tab
+generation guard, concurrent-boot lock). Evidence:
+[M1 ledger](../m1-data-safety/README.md). Physical Android and genuine Garmin
+FIT gates remain **NOT RUN**.
+
 **Goal:** remove the P0/P1 correctness blockers so a long-history user can
 trust backup/restore and a beginner is not wrongly told they are overtraining.
 
@@ -59,14 +68,17 @@ existing owners and directly unlock the `v1.0.0` data-safety promise.
 
 ## Milestone 2 — Visual/UX polish and Share Studio truth
 
-**Status (19 December 2026):** implemented in draft PR on
-`opencode/m2-ux-fixes` (`0.21.1`, pending exact-head CI/owner merge) — target
-sheet 200% stack/scroll, opaque dynamic sticky header, partial receipt basis,
-Share Studio owner-confirmed defaults reconciled docs-only, programme JSON
-normalization/duplicate preview, bounded History pagination and host CSP
-observation. Evidence: [M2 ledger](../m2-ux-fixes/README.md) +
-[`history-scale.json`](../m2-ux-fixes/evidence/history-scale.json). Physical
-Android and genuine Garmin FIT gates remain **NOT RUN**.
+**Status (19 December 2026): MERGED and production-verified** — PR #546
+exact head `4afd4da4` squash-merged as `main` `26e82a7b`, production 460/460
+assets equivalent and production Chromium 38/38 checks passed (`0.21.1`, build
+`b1c96fab1c337`). Delivered target sheet 200% stack/scroll, opaque dynamic
+sticky header, partial receipt basis, Share Studio owner-confirmed defaults
+reconciled docs-only, programme JSON normalization/duplicate preview, bounded
+History pagination and host CSP observation. Evidence:
+[M2 ledger](../m2-ux-fixes/README.md) +
+[`history-scale.json`](../m2-ux-fixes/evidence/history-scale.json) +
+[`production-verification.json`](../m2-ux-fixes/evidence/production-verification.json).
+Physical Android and genuine Garmin FIT gates remain **NOT RUN**.
 
 **Goal:** close the targeted Studio issues found at narrow/200% and make the
 receipt and Share Studio defaults/spec agree without redesign.

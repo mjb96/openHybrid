@@ -13,12 +13,17 @@ Licence, testing commands, agent responsibilities and session rules now have
 one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
 
 ## Architecture facts (verify before relying on them)
-- State: one big `appState` object → localStorage (source of truth) in the browser;
-  the Android shell also writes an app-private atomic mirror via
+- State: one canonical `appState` object; in the browser its compact snapshot
+  persists in localStorage while archived weeks (`arch:*`) and
+  `activityRecordings` live in the separate `HybridStateSlicesDB` token slice
+  store (`js/state/split-storage.js`) hydrated at boot (legacy full-state
+  localStorage migrates transactionally). The Android shell also writes an
+  app-private atomic mirror of the **full** state via
   `StateMirrorBridge`/`StateMirrorSafe` + `js/state/mirror.js`. There is **no
-  account system, backend or cloud sync**: local data, JSON/CSV export and Android
-  automatic backups are the whole persistence story. Do not reintroduce a server
-  client without a new product decision.
+  account system, backend or cloud sync**: local data, OHB v1 backup archive
+  (legacy JSON still readable), CSV export and Android automatic OHB backups
+  are the whole persistence story. Do not reintroduce a server client without
+  a new product decision.
 - History import: `js/portability/import-workout-csv.js` is a clean-room reader
   for OpenGym/Strong/Hevy one-row-per-set CSV (no OpenGym code copied). It writes
   archived `arch:import:<id>` weeks with a stable `sessionId`, leaves the active
@@ -1487,14 +1492,16 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   issue details, and their weighted count appears in the preview, result and
   downloadable error log. A future export-envelope version is refused before
   the import sheet opens, with an update message.
-  The picker is deliberately WIDE: `accept=".json,application/json,
-  application/octet-stream,text/plain"` in `js/settings/render.js`,
-  `index.html` and Android `FileChooserTypes.kt`, because OEM document providers
-  report a real backup as octet-stream or text/plain and offering only
-  `application/json` greyed it out — the file a user cannot afford to be unable
-  to open. The parser decides what a file is, never the MIME type.
-  `MAX_IMPORT_BYTES` is 60 MB (routes are the bulk) and the refusal names the real
-  size. The envelope carries `schemaVersion` beside its own `version`;
+  The picker is deliberately WIDE: `accept=".ohb,.json,
+  application/vnd.openhybrid.backup,application/json,application/octet-stream,
+  text/plain"` in `js/settings/render.js`, `index.html` and Android
+  `FileChooserTypes.kt`, because OEM document providers report a real backup as
+  octet-stream or text/plain and offering only one MIME type greyed it out — the
+  file a user cannot afford to be unable to open. The parser/detector decides
+  what a file is, never the MIME type.
+  `MAX_IMPORT_BYTES` is 60 MB for the whole-string legacy JSON path; larger
+  legacy v2–v4 JSON files use the bounded streaming scanner instead of a
+  whole-file refusal (see the M1 archive/streaming contract below). The envelope carries `schemaVersion` beside its own `version`;
   `parseImport` accepts the v2 routes map, v3/v4 route records and a legacy raw
   appState (a `currentWeek` of `0` included — presence, not truthiness). Replace
   clears the GPS route DB before restoring the file's routes; merge only adds.
@@ -1503,6 +1510,84 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   `route_portability`, and `scripts/backup-import-browser-check.mjs` (real file
   input, merge/no-op/replace/cancel/corrupt, 44px, 320px light). The device test
   file is `tests/fixtures/openhybrid-sample-backup.json`.
+- **Split-storage fail-closed and generation safety (M1 reconciliation, `0.22.0`):**
+  - A compact root with any split marker field is a split envelope; invalid
+    marker/token/count fields (counts must be non-negative integers for
+    `archivedWeeks`/`recordings`) are rejected in protected recovery rather than
+    treated as legacy state, and empty stored values are not a new account.
+  - Slice reads ignore corrupt archived rows (non-record) / recording rows; the
+    required marker count then mismatches and boot fails closed with root bytes
+    untouched. Writes reject invalid slice payloads before opening a transaction.
+  - `state.js` tracks the committed split-root signature (token + count marker).
+    Before any split save (live or archived) and after async slice flushes, a
+    changed root token/count causes a refused stale write, explicit "another tab —
+    reload" error, no slice/root mutation and reload adoption. Cleanup keeps the
+    current root token and rolling-backup token.
+  - Concurrent two-tab legacy boot serializes `_finalizeSplitStorageOnBoot`
+    through `navigator.locks` (`openhybrid-split-storage`); the second tab adopts
+    a valid newer split root instead of writing its own token/root.
+  - Rollback covers real IndexedDB transaction aborts and compact-root write
+    failures after slice writes (reverse slice transaction, committed live state,
+    committed slice rows, staging cleanup). Restore staging quota failure shows
+    "Device storage is full — the backup could not be staged"; no staged/live
+    writes survive cancellation, reload during preview, or failed commit.
+  - `downloadImportBackup`/`restoreImportBackup` refuse malformed split snapshots
+    instead of importing a partial live-only state.
+- **OHB v1 streaming archive (M1.1, `0.22.0`):** manual and automatic backups
+  write one portable `.ohb` file via `js/portability/backup-archive.js` —
+  24-byte magic, bounded JSON sections (one `state`, chunked `routes` ≤100,
+  chunked `activityStreams` ≤32 streams / ~2 MB batches), manifest with
+  per-section offset/length/encoding/CRC32/content-CRC32/count + coverage, and a
+  48-byte footer. Sections may be `gzip` when CompressionStream/
+  DecompressionStream exist else `identity`; reader enforces `ARCHIVE_LIMITS`
+  (size, section, expansion, count) before use. Export streams section by
+  section through the browser download sink or Android chunked
+  `saveFileChunked*`/automatic-backup temp-file bridge (`FileExportBridge.kt`,
+  `AutoBackupBridge.kt`); never build one giant base64/JSON string. Restore
+  validates header/footer/manifest, stages sanitized streams in
+  `HybridTrainingDB.backupStaging` (DB v5), previews and commits through the
+  existing Merge/Replace route/stream/state contracts; cancel/corrupt/abort
+  clears staging with zero live writes; rolling pre-import snapshot/download is
+  preserved. Legacy v2–v4 JSON remains supported: small files use the existing
+  importer, >60 MB files use `js/portability/legacy-backup-stream.js` to yield
+  routes/streams one element at a time and stage sanitized streams. UI Data
+  copy names OHB archives and `OHB or JSON` import, never the old JSON-only claim.
+- **Split slice storage (M1.2, `0.22.0`):** archived weeks (`arch:*`) and
+  `activityRecordings` persist in `HybridStateSlicesDB` v1 under a
+  `storageSliceToken` (`js/state/split-storage.js`) while the compact localStorage
+  snapshot keeps live numeric weeks, root settings/state and marker/counts
+  (`storageSplitVersion:1`, `storageSliceToken`, `storageSliceCounts`). Legacy
+  full localStorage migrates by writing all token slices in one verified
+  transaction before replacing the compact snapshot; crash before compact write
+  keeps legacy bytes intact and next boot cleans the orphan token/retries;
+  survives older cached clients that add root archive/recording extras (merged
+  into the token before counts update); reset/import/replace/merge mint or clear
+  tokens; dirty archive/recording keys update incrementally by generation.
+  `appState` stays the synchronous canonical view; Android's mirror still
+  receives full-state JSON so recovery re-splits complete history.
+- **Immediate failed-write rollback (M1.3, `0.22.0`):** the state owner keeps
+  the last committed compact snapshot/slice generation. A failed localStorage/
+  slice write synchronously restores the previous live `appState` object (never
+  leaving visible completion/PR/rest/History state ahead of stored truth),
+  suppresses success toasts, dispatches `app:state-save-failed` for central DOM/
+  timer/side-effect reconciliation and keeps explicit drafts (finish review,
+  edited workout, effort picker) open for retry with storage-full actionable
+  copy. Mutations serialize against committed snapshots so a late rollback
+  cannot overwrite a newer valid change.
+- **First-week load baseline evidence gate (M1.4, `0.22.0`):**
+  `buildLoadBaselineEvidence`/`LOAD_BASELINE_RULES` in
+  `js/metrics/training-load.js` own dated baseline status: `no-history`,
+  `first-session` (≤1 loaded day), `early-weeks` (<28 observed days or <8 loaded
+  days), `sparse-history`, `returning` (gap ≥21 days) and `established` (≥28
+  observed + ≥8 loaded days, no return gap). Imported/archived history counts
+  by real date; missing RPE/duration contributes no load evidence. Until
+  established, readiness excludes the load/ATL-CTL component and shows calm
+  `Building your baseline` copy (no numeric score/false warning), and risk
+  suppresses load-derived signals; ACWR spike weight is 3 so spike alone is
+  `watch` and corroborating signals (e.g. deep fatigue) escalate to `high`,
+  preserving established profile C and D/E/G behaviour. This is an evidence
+  gate, not a diagnosis; copy avoids medical overclaims.
+
 - **M2 UX/import/History contracts (`0.21.1`):**
   - **Programme target sheet** (`js/program_builder.js`, `css/programs.css`):
     the sheet is a bounded flex column (viewport minus safe-area padding) with a

@@ -1,0 +1,362 @@
+{
+  "reviewedAt": "2026-12-19T10:04:44.498Z",
+  "baseline": "merged main 24b8f8de (0.21.0 + readiness review)",
+  "conditions": {
+    "machine": {
+      "platform": "darwin",
+      "release": "24.6.0",
+      "arch": "arm64",
+      "cpu": "Apple M1",
+      "logicalCpus": 8,
+      "totalMemoryBytes": 8589934592
+    },
+    "node": "v22.23.5",
+    "chromium": "159.0.8154.6",
+    "playwrightHeadless": true,
+    "origin": "local Node HTTP server on 127.0.0.1 serving scripts/stage-web-root.mjs allowlist",
+    "externalNetwork": "blocked by browser-check route guard (createBrowserContext)",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "deviceScaleFactor": 1,
+    "timezone": "Australia/Sydney",
+    "pinnedClock": "2026-11-29T22:00:00.000Z",
+    "note": "Wall-clock timings are machine-specific; every value is measured in this run."
+  },
+  "storage": {
+    "10y-strength": {
+      "fixture": {
+        "stateChars": 2727601,
+        "weeks": 520,
+        "archivedWeeks": 516,
+        "recordings": 0,
+        "compactLocalStorageChars": 39342,
+        "compactReductionPct": 98.56,
+        "sliceArchivedWeeksJsonChars": 2688381,
+        "sliceRecordingsJsonChars": 2,
+        "sliceTotalJsonChars": 2688383
+      },
+      "browser": {
+        "id": "10y-strength",
+        "seedMs": 354,
+        "bootMs": 778,
+        "reloadMs": 584,
+        "seed": {
+          "stateChars": 2727601,
+          "legacyQuotaError": null,
+          "streamsWritten": 0,
+          "routesWritten": 0
+        },
+        "stored": {
+          "rawChars": 42683,
+          "marker": 1,
+          "token": "tok_614d8645068e49eabaa2caf24d999d86",
+          "loadedOk": true,
+          "counts": {
+            "archivedWeeks": 516,
+            "recordings": 0
+          },
+          "archivedWeeks": 516,
+          "weeksTotal": 520,
+          "recordings": 0,
+          "sliceArchivedWeeksJsonChars": 2688381,
+          "sliceRecordingsJsonChars": 2,
+          "sliceTotalJsonChars": 2688383,
+          "rootHasArchivedWeeks": false,
+          "rootHasRecordings": false,
+          "summary": {
+            "settingsName": "Synthetic Athlete",
+            "theme": "dark",
+            "currentWeek": "4",
+            "activeProgramId": "synthetic_hybrid_build",
+            "schemaVersion": 21,
+            "customPrograms": 1,
+            "bodyWeightLog": 520,
+            "weeksTotal": 520,
+            "archivedWeeks": 516,
+            "recordings": 0,
+            "archNote": "Consistent session.",
+            "archLiftWeight": "70",
+            "fitSessionTitle": null,
+            "fitRecordingId": null,
+            "recordingFirstTitle": null,
+            "recordingLastTitle": null,
+            "activityTitle": null
+          },
+          "hydrated": true
+        },
+        "reloaded": {
+          "rawChars": 42683,
+          "marker": 1,
+          "token": "tok_614d8645068e49eabaa2caf24d999d86",
+          "loadedOk": true,
+          "counts": {
+            "archivedWeeks": 516,
+            "recordings": 0
+          },
+          "archivedWeeks": 516,
+          "weeksTotal": 520,
+          "recordings": 0,
+          "sliceArchivedWeeksJsonChars": 2688381,
+          "sliceRecordingsJsonChars": 2,
+          "sliceTotalJsonChars": 2688383,
+          "rootHasArchivedWeeks": false,
+          "rootHasRecordings": false,
+          "summary": {
+            "settingsName": "Synthetic Athlete",
+            "theme": "dark",
+            "currentWeek": "4",
+            "activeProgramId": "synthetic_hybrid_build",
+            "schemaVersion": 21,
+            "customPrograms": 1,
+            "bodyWeightLog": 520,
+            "weeksTotal": 520,
+            "archivedWeeks": 516,
+            "recordings": 0,
+            "archNote": "Consistent session.",
+            "archLiftWeight": "70",
+            "fitSessionTitle": null,
+            "fitRecordingId": null,
+            "recordingFirstTitle": null,
+            "recordingLastTitle": null,
+            "activityTitle": null
+          },
+          "hydrated": true
+        },
+        "db": null,
+        "beforeStateChars": 2727601,
+        "afterLocalStorageChars": 42683,
+        "sliceArchivedWeeksJsonChars": 2688381,
+        "sliceRecordingsJsonChars": 2,
+        "sliceTotalJsonChars": 2688383
+      }
+    },
+    "10y-500fit": {
+      "fixture": {
+        "stateChars": 4766155,
+        "weeks": 1020,
+        "archivedWeeks": 1016,
+        "recordings": 500,
+        "compactLocalStorageChars": 39429,
+        "compactReductionPct": 99.17,
+        "sliceArchivedWeeksJsonChars": 3111171,
+        "sliceRecordingsJsonChars": 1615684,
+        "sliceTotalJsonChars": 4726855
+      },
+      "browser": {
+        "id": "10y-500fit",
+        "seedMs": 969,
+        "bootMs": 849,
+        "reloadMs": 480,
+        "seed": {
+          "stateChars": 4766155,
+          "legacyQuotaError": null,
+          "streamsWritten": 500,
+          "routesWritten": 1
+        },
+        "stored": {
+          "rawChars": 42768,
+          "marker": 1,
+          "token": "tok_29fd426e3b854d28946ebd5746fdc51e",
+          "loadedOk": true,
+          "counts": {
+            "archivedWeeks": 1016,
+            "recordings": 500
+          },
+          "archivedWeeks": 1016,
+          "weeksTotal": 1020,
+          "recordings": 500,
+          "sliceArchivedWeeksJsonChars": 3111171,
+          "sliceRecordingsJsonChars": 1615684,
+          "sliceTotalJsonChars": 4726855,
+          "rootHasArchivedWeeks": false,
+          "rootHasRecordings": false,
+          "summary": {
+            "settingsName": "Synthetic Athlete",
+            "theme": "dark",
+            "currentWeek": "4",
+            "activeProgramId": "synthetic_hybrid_build",
+            "schemaVersion": 21,
+            "customPrograms": 1,
+            "bodyWeightLog": 520,
+            "weeksTotal": 1020,
+            "archivedWeeks": 1016,
+            "recordings": 500,
+            "archNote": "Archived baseline note",
+            "archLiftWeight": "137.5",
+            "fitSessionTitle": "Garmin Run 1",
+            "fitRecordingId": "fit_0000000000100000",
+            "recordingFirstTitle": "Garmin Run 1",
+            "recordingLastTitle": "Evening Run — Renamed",
+            "activityTitle": "Dawn Run — Edited"
+          },
+          "hydrated": true
+        },
+        "reloaded": {
+          "rawChars": 42768,
+          "marker": 1,
+          "token": "tok_29fd426e3b854d28946ebd5746fdc51e",
+          "loadedOk": true,
+          "counts": {
+            "archivedWeeks": 1016,
+            "recordings": 500
+          },
+          "archivedWeeks": 1016,
+          "weeksTotal": 1020,
+          "recordings": 500,
+          "sliceArchivedWeeksJsonChars": 3111171,
+          "sliceRecordingsJsonChars": 1615684,
+          "sliceTotalJsonChars": 4726855,
+          "rootHasArchivedWeeks": false,
+          "rootHasRecordings": false,
+          "summary": {
+            "settingsName": "Synthetic Athlete",
+            "theme": "dark",
+            "currentWeek": "4",
+            "activeProgramId": "synthetic_hybrid_build",
+            "schemaVersion": 21,
+            "customPrograms": 1,
+            "bodyWeightLog": 520,
+            "weeksTotal": 1020,
+            "archivedWeeks": 1016,
+            "recordings": 500,
+            "archNote": "Archived baseline note",
+            "archLiftWeight": "137.5",
+            "fitSessionTitle": "Garmin Run 1",
+            "fitRecordingId": "fit_0000000000100000",
+            "recordingFirstTitle": "Garmin Run 1",
+            "recordingLastTitle": "Evening Run — Renamed",
+            "activityTitle": "Dawn Run — Edited"
+          },
+          "hydrated": true
+        },
+        "db": null,
+        "beforeStateChars": 4766155,
+        "afterLocalStorageChars": 42768,
+        "sliceArchivedWeeksJsonChars": 3111171,
+        "sliceRecordingsJsonChars": 1615684,
+        "sliceTotalJsonChars": 4726855
+      }
+    },
+    "15y-750fit": {
+      "fixture": {
+        "stateChars": 7155764,
+        "weeks": 1530,
+        "archivedWeeks": 1526,
+        "recordings": 750,
+        "compactLocalStorageChars": 48715,
+        "compactReductionPct": 99.32,
+        "sliceArchivedWeeksJsonChars": 4683501,
+        "sliceRecordingsJsonChars": 2423677,
+        "sliceTotalJsonChars": 7107178
+      },
+      "browser": {
+        "legacySeedQuotaError": "QuotaExceededError",
+        "bootMs": 741,
+        "reloadMs": 487,
+        "beforeStateChars": 7155764,
+        "afterLocalStorageChars": 52021,
+        "sliceArchivedWeeksJsonChars": 4683501,
+        "sliceRecordingsJsonChars": 2423677,
+        "sliceTotalJsonChars": 7107178,
+        "hydratedArchivedWeeks": 1526,
+        "hydratedRecordings": 750,
+        "reloadParity": true
+      }
+    }
+  },
+  "roundtrip": {
+    "dataset": {
+      "years": 10,
+      "fitActivities": 500,
+      "weeks": 1020,
+      "archivedWeeks": 1016,
+      "recordings": 500,
+      "streams": 500,
+      "samples": 180500,
+      "fixtureStateChars": 4766155,
+      "compactLocalStorageChars": 39429,
+      "sliceArchivedWeeksJsonChars": 3111171,
+      "sliceRecordingsJsonChars": 1615684
+    },
+    "timing": {
+      "sourceBootMs": 849,
+      "sourceReloadMs": 480,
+      "exportMs": 1824,
+      "previewMs": 1901,
+      "restoreMs": 837,
+      "reloadMs": 509,
+      "reexportMs": 1635
+    },
+    "sourceArchive": {
+      "bytes": 3239401,
+      "megabytes": 3.09,
+      "manifestCounts": {
+        "routes": 1,
+        "activityStreams": 500,
+        "routeSections": 1,
+        "streamSections": 32,
+        "sections": 34
+      },
+      "streamCount": 500,
+      "totalSamples": 180500,
+      "totalLaps": 1500,
+      "streamDigest": "772288179bee6e3d25771a9c722fde07eeb471ea2a6e3ef03bbaea135e916a33",
+      "routeCount": 1
+    },
+    "reexportArchive": {
+      "bytes": 3239437,
+      "megabytes": 3.09,
+      "manifestCounts": {
+        "routes": 1,
+        "activityStreams": 500,
+        "routeSections": 1,
+        "streamSections": 32,
+        "sections": 34
+      },
+      "streamCount": 500,
+      "totalSamples": 180500,
+      "totalLaps": 1500,
+      "streamDigest": "772288179bee6e3d25771a9c722fde07eeb471ea2a6e3ef03bbaea135e916a33",
+      "routeCount": 1
+    },
+    "restored": {
+      "localStorageChars": 42768,
+      "archivedWeeks": 1016,
+      "recordings": 500,
+      "sliceArchivedWeeksJsonChars": 3111171,
+      "sliceRecordingsJsonChars": 1621184,
+      "streamCount": 500,
+      "totalSamples": 180500,
+      "totalLaps": 1500,
+      "streamDigest": "772288179bee6e3d25771a9c722fde07eeb471ea2a6e3ef03bbaea135e916a33",
+      "routeCount": 1,
+      "stagingCount": 0
+    },
+    "previewText": "Import backup Cancel roundtrip-source.ohb · 3,163 KB 2576 logged days · 41520 sets · 5 exercises 500 runs · 1020 weeks · 2017-01-09 → 2026-12-21 1 custom program · 0 routines · 0 folders 520 weigh-ins · 0 measurement dates · 0 photos exported 2026-11-29 · schema v21 · app 0.22.0 Complete backup archive — training, custom names, recordings, GPS routes and sensor streams are included. Progress photo images use the separate photo ZIP. Merge Add what is missing. Nothing already on this phone is replaced. Replace everything Make this file the whole app. Your current data is backed up first. Merge b",
+    "outcomeText": "Import complete Your training was imported 2040 records added · 0 updated 0 already present · 0 records could not be read or needed repair 1 GPS route restored 500 activity sensor streams restored Progress photos already on this device were kept; this backup does not contain photo images. Download the backup taken before importing The app reloads to show the imported data. Reload now"
+  },
+  "oversizedLegacy": {
+    "fileBytes": 74995790,
+    "fileMB": 71.52,
+    "oldRefusalThresholdMB": 60,
+    "streamCount": 320,
+    "samples": 752000,
+    "timing": {
+      "previewMs": 2451,
+      "restoreMs": 862
+    },
+    "previewText": "Import backup Cancel legacy-oversized.json · 73,238 KB 16 logged days · 116 sets · 9 exercises 8 runs · 5 weeks · 2026-10-26 → 2026-11-30 1 custom program · 0 routines · 0 folders 6 weigh-ins · 2 measurement dates · 0 photos exported 2026-12-19 · schema v21 · app 0.21.0 Large legacy backup read in bounded sections. Your current data is unchanged until you confirm. Merge Add what is missing. Nothing already on this phone is replaced. Replace everything Make this file the whole app. Your current data is backed up first. Merge backup",
+    "outcomeText": "Import complete Your training was imported 21 records added · 0 updated 0 already present · 0 records could not be read or needed repair No GPS routes were in this backup. GPS routes on this device were cleared for the replacement. 320 activity sensor streams restored Progress photos already on this device were kept; this backup does not contain photo images. Download the backup taken before importing The app reloads to show the imported data. Reload now",
+    "restored": {
+      "settingsName": "Legacy Oversized Athlete",
+      "localStorageChars": 23733,
+      "streams": 320,
+      "samples": 752000,
+      "stagingCount": 0
+    }
+  },
+  "failures": [],
+  "finishedAt": "2026-12-19T10:05:10.693Z"
+}

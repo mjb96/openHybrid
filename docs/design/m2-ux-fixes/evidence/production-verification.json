@@ -1,0 +1,422 @@
+{
+  "startedAt": "2026-12-19T09:42:35.184Z",
+  "productionUrl": "https://openhybrid.app/",
+  "expectedVersion": "0.21.1",
+  "expectedBuild": "b1c96fab1c337",
+  "checks": [
+    {
+      "id": "assets/equivalent",
+      "pass": true,
+      "detail": "460 staged files; fetched 460; missing 0; mismatched 0"
+    },
+    {
+      "id": "assets/sw-cache",
+      "pass": true,
+      "detail": "openhybrid-v122-hd42f0cba4be6"
+    },
+    {
+      "id": "assets/version",
+      "pass": true,
+      "detail": "0.21.1"
+    },
+    {
+      "id": "assets/build",
+      "pass": true,
+      "detail": "b1c96fab1c337"
+    },
+    {
+      "id": "sw/cache-current-complete",
+      "pass": true,
+      "detail": {
+        "keys": [
+          "openhybrid-v122-hd42f0cba4be6"
+        ],
+        "entries": 449
+      }
+    },
+    {
+      "id": "sw/previous-cache-replaced",
+      "pass": true,
+      "detail": {
+        "keys": [
+          "openhybrid-v122-hd42f0cba4be6"
+        ],
+        "entries": 449
+      }
+    },
+    {
+      "id": "sw/controller-after-reload",
+      "pass": true,
+      "detail": true
+    },
+    {
+      "id": "version/ui",
+      "pass": true,
+      "detail": {
+        "title": "openHybrid v0.21.1",
+        "buildId": "b1c96fab1c337"
+      }
+    },
+    {
+      "id": "sw/offline-reload",
+      "pass": true,
+      "detail": {
+        "home": "Today’s planned workout\n\nUpper Strength\n",
+        "bodyLen": 5459
+      }
+    },
+    {
+      "id": "sw/page-errors",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "history/pagination",
+      "pass": true,
+      "detail": {
+        "rows": 60,
+        "hero": "155 activities",
+        "more": "Show 60 more",
+        "count": "Showing 60 of 155 activities"
+      }
+    },
+    {
+      "id": "history/dom-bounded",
+      "pass": true,
+      "detail": 2462
+    },
+    {
+      "id": "history/search-oldest",
+      "pass": true,
+      "detail": "Bulk Session 149 Imported from CSV"
+    },
+    {
+      "id": "history/calendar-full",
+      "pass": true,
+      "detail": "November 2026"
+    },
+    {
+      "id": "history/second-page",
+      "pass": true,
+      "detail": {
+        "more": "Show 35 more",
+        "count": "Showing 120 of 155 activities",
+        "focus": true
+      }
+    },
+    {
+      "id": "history/all-rows",
+      "pass": true,
+      "detail": {
+        "rows": 155,
+        "more": false,
+        "oldest": true
+      }
+    },
+    {
+      "id": "history/type-filter",
+      "pass": true,
+      "detail": "153 activities"
+    },
+    {
+      "id": "history/no-errors",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "active/opaque-bordered",
+      "pass": true,
+      "detail": {
+        "background": "rgb(21, 22, 20)",
+        "borderBottom": 1
+      }
+    },
+    {
+      "id": "active/no-blur",
+      "pass": true,
+      "detail": "none"
+    },
+    {
+      "id": "active/dynamic-offset",
+      "pass": true,
+      "detail": {
+        "offset": 166,
+        "stickyHeight": 166
+      }
+    },
+    {
+      "id": "active/no-partial-header",
+      "pass": true,
+      "detail": false
+    },
+    {
+      "id": "active/no-overflow",
+      "pass": true,
+      "detail": 0
+    },
+    {
+      "id": "active/no-errors",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "target/200-stacked",
+      "pass": true,
+      "detail": {
+        "grid": "228px",
+        "stacked": true
+      }
+    },
+    {
+      "id": "target/close-44",
+      "pass": true,
+      "detail": {
+        "top": 62,
+        "bottom": 106,
+        "width": 44,
+        "height": 44
+      }
+    },
+    {
+      "id": "target/actions-in-view",
+      "pass": true,
+      "detail": {
+        "top": 744,
+        "bottom": 855,
+        "width": 230,
+        "height": 111
+      }
+    },
+    {
+      "id": "target/title-in-view",
+      "pass": true,
+      "detail": {
+        "top": 45,
+        "bottom": 123,
+        "width": 174,
+        "height": 78
+      }
+    },
+    {
+      "id": "target/sheet-in-view",
+      "pass": true,
+      "detail": {
+        "top": 20,
+        "bottom": 880,
+        "width": 280,
+        "height": 860
+      }
+    },
+    {
+      "id": "target/no-overflow",
+      "pass": true,
+      "detail": 0
+    },
+    {
+      "id": "target/no-errors",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "plan/preview-adjustments",
+      "pass": true,
+      "detail": "Import plan with adjustments?\nAdjusted Plan · 104 weeks · 1 training day\n\n15 normalization adjustments will be applied:\n• plan.extra: \"ignored field\" → (none) —"
+    },
+    {
+      "id": "plan/cancel-zero-writes",
+      "pass": true,
+      "detail": {
+        "count": 0
+      }
+    },
+    {
+      "id": "plan/duplicate-explicit",
+      "pass": true,
+      "detail": {
+        "duplicateLabel": "Import another copy",
+        "dupCount": 1
+      }
+    },
+    {
+      "id": "plan/no-errors",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "id": "receipt/partial-basis",
+      "pass": true,
+      "detail": "Compared with Wednesday, 1 Jul · Partial session · 1 of 10 sets logged -4600 kg volume · -9 sets"
+    },
+    {
+      "id": "receipt/no-overflow",
+      "pass": true,
+      "detail": {
+        "boxRight": 370,
+        "overflow": 0
+      }
+    },
+    {
+      "id": "receipt/no-errors",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "assetEquivalence": {
+    "stagedFiles": 460,
+    "fetched": 460,
+    "missing": [],
+    "mismatched": [],
+    "swCache": "openhybrid-v122-hd42f0cba4be6",
+    "version": "0.21.1",
+    "build": "b1c96fab1c337"
+  },
+  "scenarios": {
+    "serviceWorker": {
+      "cacheState": {
+        "keys": [
+          "openhybrid-v122-hd42f0cba4be6"
+        ],
+        "count": 449,
+        "hasIndex": true,
+        "hasOldProbe": false,
+        "controller": true
+      },
+      "afterReload": {
+        "keys": [
+          "openhybrid-v122-hd42f0cba4be6"
+        ],
+        "count": 449,
+        "hasOld": false,
+        "controller": true,
+        "controlled": true
+      },
+      "errors": []
+    },
+    "versionUI": {
+      "title": "openHybrid v0.21.1",
+      "buildId": "b1c96fab1c337"
+    },
+    "offline": {
+      "offlineHome": {
+        "title": "openHybrid",
+        "version": "",
+        "text": "Today’s planned workout\n\nUpper Strength\n\nSynthetic Hybrid Build\n·\nWeek 5 of 8 · Peak\n·\n3 exercises\n·\n10 sets\n\nOffline · "
+      },
+      "offlineProgress": {
+        "hasProgress": true,
+        "bodyLen": 5459
+      },
+      "errors": []
+    },
+    "history": {
+      "first": {
+        "rows": 60,
+        "domNodes": 2462,
+        "hero": "155 activities",
+        "more": "Show 60 more",
+        "moreCount": "Showing 60 of 155 activities",
+        "moreAria": "Show more activities, 95 remaining"
+      },
+      "oldest": "Bulk Session 149 Imported from CSV",
+      "calendarHead": "November 2026",
+      "second": {
+        "more": "Show 35 more",
+        "count": "Showing 120 of 155 activities",
+        "focus": true
+      },
+      "final": {
+        "rows": 155,
+        "more": false,
+        "oldest": true
+      },
+      "filteredHero": "153 activities",
+      "errors": []
+    },
+    "activeHeader": {
+      "geom": {
+        "sticky": {
+          "top": 0,
+          "bottom": 166,
+          "height": 166
+        },
+        "card": {
+          "top": 56,
+          "bottom": 953,
+          "height": 897
+        },
+        "header": {
+          "top": 57,
+          "bottom": 166,
+          "height": 109
+        },
+        "dock": {
+          "top": 642,
+          "bottom": 777,
+          "height": 135
+        },
+        "background": "rgb(21, 22, 20)",
+        "borderBottom": 1,
+        "backdrop": "none",
+        "offset": 166,
+        "cardHeaderPartial": false,
+        "overflow": 0
+      },
+      "errors": []
+    },
+    "targetSheet": {
+      "sheet": {
+        "sheet": {
+          "top": 20,
+          "bottom": 880,
+          "width": 280,
+          "height": 860
+        },
+        "close": {
+          "top": 62,
+          "bottom": 106,
+          "width": 44,
+          "height": 44
+        },
+        "actions": {
+          "top": 744,
+          "bottom": 855,
+          "width": 230,
+          "height": 111
+        },
+        "title": {
+          "top": 45,
+          "bottom": 123,
+          "width": 174,
+          "height": 78
+        },
+        "grid": "228px",
+        "stacked": true,
+        "placeholderColor": "rgb(243, 242, 237)",
+        "overflow": 0
+      },
+      "errors": []
+    },
+    "planJson": {
+      "previewHasWeeks": true,
+      "previewHasSets": true,
+      "previewNoWrites": true,
+      "duplicateLabel": "Import another copy",
+      "duplicateTextHasWarning": true,
+      "dupCount": 1,
+      "errors": []
+    },
+    "partialReceipt": {
+      "compare": {
+        "text": "Compared with Wednesday, 1 Jul · Partial session · 1 of 10 sets logged -4600 kg volume · -9 sets",
+        "hasPercent": false,
+        "partialBasis": true,
+        "boxRight": 370,
+        "overflow": 0
+      },
+      "errors": []
+    }
+  },
+  "finishedAt": "2026-12-19T09:43:05.711Z",
+  "passed": 38,
+  "failed": 0
+}

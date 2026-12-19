@@ -6,6 +6,8 @@
 // anchor fallback is explicitly reported as "started", never falsely "saved".
 // =============================================================================
 
+import { writeBackupArchive } from './backup-archive.js';
+
 let callbackSeq = 0;
 
 function runtimeDefaults() {
@@ -80,7 +82,7 @@ function nativeSave(file, runtime) {
 }
 
 async function pickerSave(file, runtime) {
-  const picker = runtime.window?.showSaveFilePicker;
+  const picker = /** @type {any} */ (runtime.window)?.showSaveFilePicker;
   if (typeof picker !== 'function') return null;
   try {
     const handle = await Reflect.apply(picker, runtime.window, [{
@@ -296,3 +298,242 @@ function base64FromBytes(bytes) {
   // rather than throwing an undefined reference.
   throw new Error('This device cannot encode the photo archive.');
 }
+
+// =============================================================================
+// STREAMING BACKUP EXPORT (OHB archive)
+// Browser save-picker writes bounded chunks directly; the browser-download
+// fallback collects compressed Blob parts; Android uses a bounded chunked
+// native writer (base64 chunks appended to the SAF stream), with a base64
+// binary fallback for older test hosts.
+// =============================================================================
+
+function concatBytes(parts) {
+  const total = parts.reduce((sum, part) => sum + part.length, 0);
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const part of parts) { out.set(part, at); at += part.length; }
+  return out;
+}
+
+function splitBytes(bytes, size) {
+  const out = [];
+  for (let at = 0; at < bytes.length; at += size) out.push(bytes.subarray(at, Math.min(bytes.length, at + size)));
+  return out;
+}
+
+function bridgeCall(bridge, method, args, win, runtime, timeoutMs = 120000) {
+  if (!bridge || typeof bridge[method] !== 'function') {
+    return Promise.resolve({ status: 'error', message: 'This Android build cannot save the backup file.' });
+  }
+  if (!win.__fileExportCB) win.__fileExportCB = {};
+  const callbackId = `file_${++callbackSeq}_${Date.now().toString(36)}`;
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      cancelTimeout(runtime, timer);
+      try { delete win.__fileExportCB[callbackId]; } catch { /* ignore */ }
+      resolve(value && typeof value === 'object' ? value : { status: 'error', message: 'Android returned an invalid file result.' });
+    };
+    const timer = scheduleTimeout(runtime, () => finish({ status: 'error', message: 'Android file operation timed out.' }), timeoutMs);
+    win.__fileExportCB[callbackId] = (json) => {
+      try { finish(JSON.parse(json || '{}')); }
+      catch { finish({ status: 'error', message: 'Android returned an invalid file result.' }); }
+    };
+    try { Reflect.apply(bridge[method], bridge, [...args, callbackId]); }
+    catch (error) { finish({ status: 'error', message: error instanceof Error ? error.message : 'Android file operation failed.' }); }
+  });
+}
+
+/**
+ * Create a sequential streaming export sink for an OHB archive.
+ * @param {{ filename: string, mime: string }} file
+ * @param {Partial<ReturnType<typeof runtimeDefaults>>} [providedRuntime]
+ */
+export function createStreamingBackupSink(file, providedRuntime = {}) {
+  const runtime = { ...runtimeDefaults(), ...providedRuntime };
+  const win = /** @type {any} */ (runtime.window);
+  const doc = runtime.document;
+  const bridge = win?.HybridFileExportBridge;
+  const hasChunked = !!bridge
+    && typeof bridge.saveFileChunkedBegin === 'function'
+    && typeof bridge.writeFileChunk === 'function'
+    && typeof bridge.finishFileChunked === 'function';
+  const hasBinary = !!bridge && typeof bridge.saveBinaryFile === 'function';
+  const picker = win?.showSaveFilePicker;
+  const adapter = hasChunked
+    ? 'android'
+    : hasBinary
+      ? 'android'
+      : bridge
+        ? 'unavailable'
+        : typeof picker === 'function'
+          ? 'browser-picker'
+          : 'browser-download';
+
+  let prepared = false;
+  let writable = null;
+  let transferId = null;
+  /** @type {Uint8Array[]} */
+  let parts = [];
+  let aborted = false;
+
+  const fail = (result) => {
+    const error = new Error(result?.message || 'Backup export failed.');
+    /** @type {any} */ (error).exportResult = { ...result, adapter };
+    return error;
+  };
+
+  return {
+    adapter,
+    filename: file.filename,
+    mime: file.mime,
+    async begin() {
+      if (prepared) return null;
+      if (adapter === 'unavailable') {
+        return { status: 'error', adapter, message: 'Backup save needs the updated openHybrid Android app.' };
+      }
+      if (adapter === 'android') {
+        if (hasChunked) {
+          const res = await bridgeCall(bridge, 'saveFileChunkedBegin', [file.filename, file.mime], win, runtime);
+          if (res.status !== 'ready' || !res.transferId) {
+            return {
+              status: ['cancelled', 'error'].includes(res.status) ? res.status : 'error',
+              adapter: 'android',
+              filename: file.filename,
+              message: res.message || null,
+            };
+          }
+          transferId = String(res.transferId);
+        }
+        prepared = true;
+        return null;
+      }
+      if (adapter === 'browser-picker') {
+        try {
+          const handle = await Reflect.apply(picker, runtime.window, [{
+            suggestedName: file.filename,
+            types: [{ description: 'openHybrid backup', accept: { [file.mime]: [`.${file.filename.split('.').pop()}`] } }],
+          }]);
+          writable = await handle.createWritable();
+          prepared = true;
+          return null;
+        } catch (error) {
+          const cancelled = error && typeof error === 'object' && /** @type {any} */ (error).name === 'AbortError';
+          return {
+            status: cancelled ? 'cancelled' : 'error',
+            adapter: 'browser-picker',
+            filename: file.filename,
+            message: cancelled ? null : (error instanceof Error ? error.message : 'Save failed.'),
+          };
+        }
+      }
+      parts = [];
+      prepared = true;
+      return null;
+    },
+    async write(bytes) {
+      if (!prepared) throw fail({ status: 'error', message: 'Backup export was not started.' });
+      if (aborted) throw fail({ status: 'cancelled' });
+      const chunk = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      if (adapter === 'android') {
+        if (hasChunked) {
+          for (const piece of splitBytes(chunk, 256 * 1024)) {
+            const res = await bridgeCall(bridge, 'writeFileChunk', [transferId, base64FromBytes(piece)], win, runtime);
+            if (res.status !== 'written') throw fail(res);
+          }
+        } else {
+          parts.push(chunk.slice());
+        }
+        return;
+      }
+      if (adapter === 'browser-picker') {
+        try { await writable.write(chunk); }
+        catch (error) { throw fail({ status: 'error', message: error instanceof Error ? error.message : 'Could not write the backup file.' }); }
+        return;
+      }
+      if (adapter === 'browser-download') {
+        parts.push(chunk.slice());
+        return;
+      }
+      throw fail({ status: 'error', message: 'Backup saving is unavailable.' });
+    },
+    async finish() {
+      if (!prepared) return { status: 'error', adapter, filename: file.filename, message: 'Backup export was not started.' };
+      if (adapter === 'android') {
+        if (hasChunked) {
+          const id = transferId;
+          transferId = null;
+          const res = await bridgeCall(bridge, 'finishFileChunked', [id], win, runtime);
+          return { ...res, adapter: 'android', filename: res.filename || file.filename };
+        }
+        const all = concatBytes(parts);
+        parts = [];
+        const res = await bridgeCall(bridge, 'saveBinaryFile', [file.filename, base64FromBytes(all), file.mime], win, runtime);
+        return { ...res, adapter: 'android', filename: res.filename || file.filename };
+      }
+      if (adapter === 'browser-picker') {
+        try { await writable.close(); writable = null; }
+        catch (error) { return { status: 'error', adapter, filename: file.filename, message: error instanceof Error ? error.message : 'Save failed.' }; }
+        return { status: 'saved', adapter: 'browser-picker', filename: file.filename };
+      }
+      if (adapter === 'browser-download') {
+        const Url = runtime.URL;
+        const BlobCtor = runtime.Blob;
+        if (!doc || !Url?.createObjectURL || !BlobCtor) {
+          return { status: 'error', adapter: 'unavailable', message: 'File saving is unavailable.' };
+        }
+        const blob = new BlobCtor(/** @type {any} */ (parts), { type: file.mime });
+        parts = [];
+        const url = Url.createObjectURL(blob);
+        const anchor = doc.createElement('a');
+        anchor.href = url;
+        anchor.download = file.filename;
+        anchor.hidden = true;
+        doc.body?.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        scheduleTimeout(runtime, () => Url.revokeObjectURL(url), 0);
+        return { status: 'started', adapter: 'browser-download', filename: file.filename };
+      }
+      return { status: 'error', adapter: 'unavailable', message: 'File saving is unavailable.' };
+    },
+    async abort() {
+      aborted = true;
+      if (adapter === 'android' && transferId && hasChunked) {
+        const id = transferId;
+        transferId = null;
+        try { await bridgeCall(bridge, 'abortFileChunked', [id], win, runtime, 5000); } catch { /* best-effort */ }
+      } else if (adapter === 'browser-picker' && writable) {
+        const active = writable;
+        writable = null;
+        try { await active.abort(); } catch { try { await active.close(); } catch { /* ignore */ } }
+      }
+      parts = [];
+    },
+  };
+}
+
+/**
+ * Write a complete OHB archive through the platform export adapter and report
+ * the same honest `{status, adapter}` result shape as saveTextExport.
+ */
+export async function exportBackupArchive(state, file, deps = {}, providedRuntime = {}) {
+  const sink = createStreamingBackupSink(file, providedRuntime);
+  const early = await sink.begin();
+  if (early) return { result: early, summary: null };
+  try {
+    const summary = await writeBackupArchive(state, sink, deps);
+    const result = await sink.finish();
+    return { result, summary };
+  } catch (error) {
+    await sink.abort();
+    const result = /** @type {any} */ (error)?.exportResult
+      || (/** @type {any} */ (error)?.name === 'AbortError'
+        ? { status: 'cancelled', adapter: sink.adapter, filename: file.filename }
+        : { status: 'error', adapter: sink.adapter, filename: file.filename, message: error instanceof Error ? error.message : 'Backup export failed.' });
+    return { result, summary: null };
+  }
+}
+

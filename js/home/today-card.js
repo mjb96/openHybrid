@@ -140,6 +140,19 @@ function calendarCompletedToday(state, program, todayISO, activeWeekKey) {
  */
 function readinessModel(model, state) {
   const ready = model?.ready;
+  if (ready?.baselineBuilding) {
+    return {
+      baselineBuilding: true,
+      score: null,
+      status: ready.status || 'Building your baseline',
+      message: ready.recommendation || 'Keep logging your workouts so we can learn your usual training load.',
+      confidence: 'none',
+      evidence: [],
+      limiting: null,
+      tone: 'none',
+      linked: moduleEnabled(state, 'recovery'),
+    };
+  }
   if (!ready?.hasData || ready.score == null) return null;
   const evidence = Array.isArray(ready.evidence)
     ? ready.evidence
@@ -653,6 +666,24 @@ function previewListHTML(card, limit) {
 export function readinessRowHTML(card) {
   const r = card?.readiness;
   if (!r) return '';
+  if (r.baselineBuilding) {
+    const status = r.status || 'Building your baseline';
+    const message = r.message || 'Keep logging your workouts so we can learn your usual training load.';
+    const label = `Readiness — ${status}. ${message}`;
+    const inner = `<span class="v7-row__icon" aria-hidden="true">${icon('activity', { size: 20 })}</span>
+      <span class="v7-row__copy">
+        <strong class="today-card__readiness-status">${esc(status)}</strong>
+        <small class="today-card__readiness-meta">${esc(message)}</small>
+      </span>`;
+    const classes = 'today-card__readiness v7-row v7-row--button today-card__readiness--none';
+    if (!r.linked) {
+      return `<div class="${classes}" role="group" aria-label="${esc(label)}">${inner}</div>`;
+    }
+    return `<button type="button" class="${classes}" data-action="open-analytics" data-context="recovery-score" aria-label="${esc(`${label} — open readiness details`)}">
+      ${inner}
+      <span class="v7-row__arrow" aria-hidden="true">${icon('chevron-right', { size: 16 })}</span>
+    </button>`;
+  }
   const status = r.status || ({ low: 'Limited signal', moderate: 'Developing read' }[r.confidence] || '');
   const hint = r.limiting
     ? `<span class="today-card__readiness-hint">${esc(r.limiting)} is limiting</span>`
