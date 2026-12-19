@@ -3,6 +3,140 @@
 *Snapshot: 2026-12-19, Australia/Sydney. Verify Git at the start of the next
 session. A handoff records observed facts; it does not authorize scope by itself.*
 
+## Activity History & Garmin FIT Import — owner-review refinement pass (0.21.0, schema v21, DB v4) · 19 December 2026
+
+**Status: targeted owner-review quality and data-integrity pass implemented
+locally on draft [PR #543](https://github.com/mjb96/openHybrid/pull/543) branch
+`opencode/v0.21-activity-history`; not merged.** Base is merged `main`
+`ff0ae4fe38ad9102f22823125f29c5afe663c9d0` (0.20.0). Previous branch head was
+`36da8393cce5c3cd75990b9599373a7d3baa17c8`; the refinement implementation head
+`b4698c5c63e5e3dcd22871aea190daee6ba56a24` passed its exact-head Required
+verification (run `50437126906`: Classify, Web static verification, Browser
+checks 1/3–3/3, Android verification and Required verification aggregate;
+CodeQL passed; Workers preview built/succeeded; Security scanning run
+`50437126869` Analyze JavaScript passed). This docs/evidence follow-up is the
+final branch head; its exact-head CI is authoritative and merge requires owner
+approval of that exact SHA. Public version **0.21.0**, internal build identifier
+**`b3d1883c87f06`**, precache cache **`openhybrid-v122-hfc8945468dd6`**, schema
+**21**, IndexedDB **4**. Garmin draft PR #534 and unrelated worktrees were not
+modified. The restored pre-#541 Body Muscles heatmap files
+(`js/home/body-paths.js`, `js/home/body-heatmap.js`, `js/analytics/anatomy.js`,
+`NOTICE.md`) were **not modified** in this pass.
+
+**What this refinement pass delivers**
+- **Editorial activity detail redesign:** compact sticky nav header; content
+  header with title/date/classification/device and Share + overflow (`•••`);
+  Repeat workout, Rename workout, Edit, Change activity type, Save as routine,
+  Detach sensor recording and Delete live in the contextual overflow. F45/HIIT/
+  functional hierarchy: flat 2×2 primary metrics (Duration/Calories/Avg HR/Max
+  HR) → large interactive HR chart (239/239 px visible in 390×844 initial
+  viewport; was 0–27 px) → HR zones → visual aerobic/anaerobic TE 0–5 scales →
+  intervals/laps → collapsible Additional statistics → Recording information;
+  attached F45 keeps the History row's strength classification and logged
+  workout while using the conditioning sensor hierarchy. Sport-specific
+  prioritisation for running (Duration/Distance/Avg pace/Avg HR), cycling
+  (Duration/Distance/Avg speed/Avg power), strength (Recorded sets first),
+  motocross (non-human Recorded distance + motorised note; zero-only power/
+  cadence charts hidden), multisport and others. Bordered tile wall, redundant
+  “REAL RECORDED TIMESTAMPS”/“timestamp-accurate” labels and single-option
+  selectors are removed.
+- **Sensor chart refinement:** dense series (>24 points/>30 raw samples) drop
+  persistent per-point markers; clean continuous line + subtle area fill;
+  single focused active marker/cursor during inspection; genuine HR dropouts/
+  missing-record gaps and peaks preserved (min/max envelope + true endpoints);
+  metric-specific theme colours (`data-chart-metric`: HR, pace, speed,
+  elevation, power, cadence, temperature); readout stays below the graph with
+  keyboard/pointer scrub, data table and full-screen; dense styling isolated to
+  `.ichart--dense`/`.actd-ichart` so sparse Progress charts keep existing dots.
+- **Realistic synthetic interval HR fixtures:** `scripts/lib/fit-fixture.mjs`
+  adds stateful first-order interval HR response with breathing noise, sensor
+  dropouts and missing-record gaps. F45 now has 3-min warm-up + repeated 45s
+  work/45s recovery blocks with 2 HR dropouts + 1 missing-record gap (356
+  samples, 343 HR, avg 146/max 177/min 92, repeated peaks/recoveries);
+  `functionalNoDistance` has 60s work/recovery circuit rounds + dropouts (88
+  samples, 83 HR, avg 130/max 154). Artificial ascending-staircase functional
+  fixture removed; tests assert peaks/recoveries/dropouts/gap breaks/downsampling.
+- **Reimport data integrity:** new pure `js/activities/recording-reconcile.js`
+  compares summaries (channels/metrics/conflicts/richness) and merges metadata
+  + IndexedDB streams non-destructively — timestamp-union samples, saved values/
+  channels/laps/sets/events/route/developer metadata win on overlap/conflict,
+  incoming-only data enriches; explicit `replace` is destructive sensor-data
+  replacement only by user choice. `commitFitImportActions` reads prior streams
+  before mutation, preserves titles/notes/classification overrides/links/
+  attachments/logged exercise evidence, defaults duplicate conflicts and
+  alternate exports to skip, surfaces safe Update vs explicit Replace options,
+  and reports `rollbackFailed`/`rollbackErrors`/`cleanupErrors` honestly on
+  interrupt/failed restoration. Recording identity seed excludes sample/lap/set
+  counts; `findAlternateRecordingMatches` detects alternate exports (start
+  window/sport/duration/device product) as potential saved-recording matches
+  without silent duplicates or unrelated merges.
+- **Classification consistency:** shared `reconcileRecordingType` powers both the
+  editor's Change activity type action and FIT preview/update: standalone ids
+  move `run:`/`strength:`/`activity:` with custom titles; owned run-session
+  projections are created/updated/removed with no stale totals; strength
+  `gymStats` reconcile without touching logged sets/notes; attached recordings
+  preserve logged evidence and links; logged run rows only let run-like attached
+  recordings refine their type. Tests cover run→functional, functional→run,
+  run→motocross, cycling→motorised, attached strength recording, editor+preview
+  paths and browser Change activity type persistence/run restoration.
+- **Local real-FIT diagnostic:** `npm run fit:diagnose -- <file.fit> [--json]`
+  (`scripts/diagnose-fit.mjs` + `scripts/lib/fit-diagnostic.mjs`) reports
+  privacy-safe sport/sub-sport, supported/unsupported FIT messages and record
+  channels, available metrics (presence/counts), parsed vs persisted samples/
+  channels, chart coverage (points/raw/gaps/downsampling), HR zones/TE,
+  pause/interval/step/set/lap evidence, persistence/render coverage and explicit
+  `losses` between parse → persist → render. Never prints paths/file names/
+  titles/notes/serials/GPS coordinates/values; synthetic fixtures remain distinct
+  from genuine Garmin/device acceptance; no real FIT committed.
+- **Evidence:** `scripts/activity-history-redesign-capture.mjs` produced
+  like-for-like 38-capture before (detached `36da8393` + updated fixture) and
+  after sets in `docs/screenshots/v0.21-activity-history/redesign/{before,after}`
+  (same realistic fixtures; 0 overflow; F45-attached chart visibility 0/203 →
+  239/239 px, all sport details 239/239 px), plus actual 1080×1200 exported
+  share PNGs. Main gallery refreshed with `scripts/activity-history-capture.mjs`
+  (50 captures + 2 exported share PNGs + 10 untouched heatmap captures, 0
+  overflow). Representative Light/dark/320/412/200% details, standalone/
+  attached F45, functional, strength, running, cycling, motocross, charts
+  (scrub/expanded/pace), share exports and restored heatmap were opened and
+  inspected.
+
+**Local verification (on this refinement tree)**
+- `npm run verify` **PASS** — typecheck, version mirrors 0.21.0, regenerated
+  build-id `b3d1883c87f06` / precache `openhybrid-v122-hfc8945468dd6`, workflow/
+  theme guards, **4023/4023 node tests** (including new `fit_diagnostic` and
+  expanded reimport/classification/chart/detail tests) and `SMOKE OK`.
+- Full `npm run preflight` **PASS** — `verify` completed (typecheck, version 0.21.0 mirrors, build-id/precache checks, workflow/theme guards, Node suite, `SMOKE OK`) then all **76/76 required browser checks** passed in **963.0 s** (concurrency 3; 4 timeout retries `session-outline-browser-check`, `backup-import-browser-check`, `routines-browser-check` and `library-browser-check` all passed on retry).
+- Focused checks during work passed: `activity-history-browser-check`
+  (new header/menu/primary/hierarchy/dense chart/chart visibility/duplicate
+  preview/classification UI/rename/share/detach/delete+Undo/200% geometry),
+  `history-browser-check`, `edit-saved-browser-check`,
+  `progress-hub-browser-check`; doc link/facts checks.
+- Android local Gradle 9.1.0 / JDK 21 / `ANDROID_HOME`:
+  `testDebugUnitTest lintDebug assembleDebug` **BUILD SUCCESSFUL in 7 s**
+  (52 actionable tasks, 8 executed/44 up-to-date), merged debug manifest
+  `versionName="0.21.0"`. Local-only debug artifact; no distributed APK,
+  versionCode or release-ledger change.
+- Docs/ledger updated: design ledger, FIT matrix (real-Garmin diagnostic vs
+  synthetic coverage), migration/backup rollback/merge contract, contracts,
+  architecture, gallery README, roadmap session log, this handoff, generated
+  `js/build-info.js` and `sw.js`; navigation intent count now **411**
+  (`change-activity-type` declared; AGENTS updated).
+- Draft PR / exact-head CI: draft PR [#543](https://github.com/mjb96/openHybrid/pull/543) refinement implementation head `b4698c5c63e5e3dcd22871aea190daee6ba56a24` passed exact-head Required verification run `50437126906` (Classify, Web static verification, Browser checks 1/3–3/3, Android verification, Required verification aggregate) and Security scanning run `50437126869` (Analyze JavaScript); CodeQL passed and Workers preview build `fd22c0c5-4ce9-4884-adfe-2e5beba15763` succeeded. This docs/evidence follow-up is the branch head; its exact-head CI is authoritative and merge requires owner approval of that exact SHA.
+
+**Open / next**
+- Exact-head Required verification on the draft PR is authoritative; merge
+  requires owner approval of that exact head SHA. No merge, deploy, tag,
+  publish or signed release.
+- **Real Garmin/device validation remains NOT RUN:** synthetic binary fixtures
+  are not genuine Garmin hardware acceptance. The owner can run the local
+  privacy-safe diagnostic on their own real FIT file with
+  `npm run fit:diagnose -- <path-to-private.fit>` (do not commit the file);
+  physical Android/device acceptance remains a human/device gate.
+- Earlier v0.21 baseline delivery (restored heatmap, naming, FIT engine,
+  streams/schema v21/DB v4, share privacy) remains valid; full historical
+  baseline evidence is in
+  [ledger](docs/design/v0.21-activity-history/README.md) and git history.
+
 ## Progress & Analytics 2.0 — merged and production-verified (0.20.0) · 19 December 2026
 
 [PR #541](https://github.com/mjb96/openHybrid/pull/541) squash-merged

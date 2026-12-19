@@ -2,23 +2,23 @@
 // =============================================================================
 // BODY HEAT MAP — the visual half of the session muscle model
 //
-// Progress 2.0 replaces the old miniature silhouette with original, larger
-// anatomical vector artwork authored in `js/analytics/anatomy.js`. Each muscle
-// is an independently addressable vector region, mirrored cleanly across the
-// centre seam. This module keeps the long-standing session-map wrapper, heat
-// classes and accessible labels so Home, Pulse, the session recap, the Training
-// map and the share canvas all render the same illustration and grading.
+// The geometry lives in body-paths.js (static Apache-2.0 path data). This module
+// decides the heat class for every region and renders the front/back pair.
 //
 // The shade is RELATIVE: it is the muscle's share of the hardest-trained muscle
 // in that session/week/period. A caption says so; the legend therefore reads
-// Less → Most, never "heavy", which would imply absolute effort.
+// Less → Most, never "heavy", which would imply absolute effort. The group label
+// names the hardest-trained muscles (the accessible equivalent); Home's session
+// summary adds text chips beside it.
+//
+// Attribution lives in NOTICE.md (shipped with the app) and Settings → About →
+// Licences. The map deliberately carries no per-card credit line.
 //
 // No external image is loaded, so the map works offline and in the Android APK.
 // =============================================================================
+import { BODY_FRONT_PATHS, BODY_BACK_PATHS } from './body-paths.js';
+import { MUSCLE_REGIONS } from './session-muscles.js';
 import { escapeHtml } from '../util.js';
-import {
-  ANATOMY_BASE, ANATOMY_BACK_REGIONS, ANATOMY_FRONT_REGIONS, anatomyFigureHTML, mirrorPathData,
-} from '../analytics/anatomy.js';
 
 const HEAT_BUCKETS = Object.freeze([
   { min: 0.82, className: 'bm-h4', level: 4 },
@@ -54,65 +54,53 @@ export function bodyHeatLevel(intensity) {
 
 /** The static geometry, exported so the canvas renderer uses the same paths. */
 export const BODY_MAP_VIEWS = Object.freeze({
-  front: { viewBox: '0 0 200 420' },
-  back: { viewBox: '0 0 200 420' },
+  front: { viewBox: '0 0 34 95', paths: BODY_FRONT_PATHS },
+  back: { viewBox: '35 0 34 95', paths: BODY_BACK_PATHS },
 });
 
-/** @param {import('./session-muscles.js').SessionMuscles} muscles */
-function intensitiesFrom(muscles) {
-  /** @type {Record<string, number>} */
-  const out = {};
-  for (const muscle of muscles?.muscles || []) {
-    if (muscle?.id) out[muscle.id] = Math.max(out[muscle.id] || 0, Number(muscle.intensity) || 0);
-  }
-  return out;
-}
-
-/** @param {import('./session-muscles.js').SessionMuscles} muscles */
-function labelsFrom(muscles) {
+/**
+ * Region → the strongest muscle that maps to it, so a region can carry a title
+ * instead of being an anonymous shape. Muscles arrive hardest-trained first, so
+ * the first writer wins.
+ * @param {import('./session-muscles.js').SessionMuscles} muscles
+ */
+function regionTitles(muscles) {
   /** @type {Record<string, string>} */
-  const out = {};
-  for (const muscle of muscles?.muscles || []) {
-    if (muscle?.id) out[muscle.id] = muscle.label || muscle.id;
-  }
-  return out;
-}
-
-/** Build canvas-ready path layers including mirrored halves. */
-function canvasLayer(viewRegions, intensities) {
-  /** @type {Array<{ d: string, level: number }>} */
-  const base = Object.values(ANATOMY_BASE).map((d) => ({ d: String(d), level: 0 }));
-  // Mirror the single arm; head, neck and torso are symmetric full paths.
-  base.push({ d: mirrorPathData(ANATOMY_BASE.arm), level: 0 });
-  const regions = [];
-  for (const region of viewRegions) {
-    const level = bodyHeatLevel(intensities[region.muscle] || 0);
-    for (const path of region.paths) {
-      regions.push({ d: path, level });
-      regions.push({ d: mirrorPathData(path), level });
+  const titles = {};
+  for (const muscle of muscles.muscles || []) {
+    for (const region of MUSCLE_REGIONS[muscle.id] || []) {
+      if (!titles[region]) titles[region] = muscle.label;
     }
   }
-  return { base, regions };
+  return titles;
 }
 
 /**
- * Canvas layers for the shared workout image: original anatomy paths and the
- * same heat levels as the SVG, without duplicating the classifier.
+ * @param {ReadonlyArray<{ id: string, path: string }>} defs
+ * @param {Record<string, number>} regions
+ * @param {Record<string, string>} [titles]
+ * @returns {string}
+ */
+function pathMarkup(defs, regions, titles = {}) {
+  return defs.map(({ id, path }) => {
+    const title = titles[id] ? `<title>${escapeHtml(titles[id])}</title>` : '';
+    return `<path class="${bodyHeatClass(regions[id] || 0)}" d="${path}">${title}</path>`;
+  }).join('');
+}
+
+/**
+ * Canvas layers for the shared workout image: the same paths and the same heat
+ * levels as the SVG, without duplicating the classifier.
  * @param {import('./session-muscles.js').SessionMuscles|null|undefined} muscles
  * @returns {{ front: Array<{ d: string, level: number }>, back: Array<{ d: string, level: number }> }|null}
  */
 export function bodyMapLayers(muscles) {
   if (!muscles?.hasData) return null;
-  const intensities = intensitiesFrom(muscles);
-  const front = canvasLayer(ANATOMY_FRONT_REGIONS, intensities);
-  const back = canvasLayer(ANATOMY_BACK_REGIONS, intensities);
-  return {
-    // `base` is returned separately for callers that want the neutral body
-    // silhouette drawn underneath; the main `front`/`back` arrays keep every
-    // region so the old share-layer contract still works.
-    front: [...front.base, ...front.regions],
-    back: [...back.base, ...back.regions],
-  };
+  const layer = (defs) => defs.map(({ id, path }) => ({
+    d: path,
+    level: bodyHeatLevel(muscles.regions[id] || 0),
+  }));
+  return { front: layer(BODY_FRONT_PATHS), back: layer(BODY_BACK_PATHS) };
 }
 
 /**
@@ -125,8 +113,7 @@ export function muscleHeatmapHTML(muscles, options = {}) {
   const top = muscles.top.map((muscle) => muscle.label);
   const label = options.label || 'Muscles worked';
   const spoken = top.length ? `${label}: ${top.join(', ')}` : label;
-  const intensities = intensitiesFrom(muscles);
-  const labels = labelsFrom(muscles);
+  const titles = regionTitles(muscles);
   const caption = options.caption
     ? `<p class="session-map__caption">${escapeHtml(options.caption)}</p>`
     : '';
@@ -134,11 +121,15 @@ export function muscleHeatmapHTML(muscles, options = {}) {
     <div class="session-map__views">
       <div class="session-map__view">
         <span class="session-map__label" aria-hidden="true">Front</span>
-        ${anatomyFigureHTML({ view: 'front', intensities, labels, decorative: true })}
+        <svg viewBox="0 0 34 95" aria-hidden="true" focusable="false">
+          ${pathMarkup(BODY_FRONT_PATHS, muscles.regions, titles)}
+        </svg>
       </div>
       <div class="session-map__view">
         <span class="session-map__label" aria-hidden="true">Back</span>
-        ${anatomyFigureHTML({ view: 'back', intensities, labels, decorative: true })}
+        <svg viewBox="35 0 34 95" aria-hidden="true" focusable="false">
+          ${pathMarkup(BODY_BACK_PATHS, muscles.regions, titles)}
+        </svg>
       </div>
     </div>
     <div class="session-map__legend" aria-hidden="true">

@@ -9,6 +9,7 @@
 // excluded from date analytics rather than guessed into a period.
 // =============================================================================
 import { addDaysISO, formatWeekRange, localDayKey, todayKey } from '../dates.js';
+import { runTitleFor } from '../activities/titles.js';
 import { weekStartOf } from './weekly-aggregate.js';
 import { comparePeriodValues } from './period-comparison.js';
 import {
@@ -194,7 +195,7 @@ export function collectRunningHistory(state, options = {}) {
         records.push({
           activityId, sessionId: run?.sessionId || null, weekKey, day,
           activationId: run?.activationId || week.activationId || null,
-          date, title: runTitle(run), type: isWalk ? 'walk' : 'run', source,
+          date, title: runTitleFor(state, weekKey, day, run?.sessionId || null, runTitle(run), index), type: isWalk ? 'walk' : 'run', source,
           sourceLabel: SOURCE_LABELS[source] || 'Logged activity',
           confidence: sourceConfidence(source),
           distanceKm, durationSec, paceSecPerKm, paceEligible,

@@ -5,6 +5,7 @@
 // cockpit's last-selected day. Train and Home read the same model, so they
 // cannot disagree about today's session, action or state.
 import { dateKey, todayProgramDay } from '../dates.js';
+import { dayCustomActivityTitle, strengthTitleFor } from '../activities/titles.js';
 import { plural } from '../util.js';
 import { indexSlotsByDate } from '../analytics/weekly-aggregate.js';
 import { plannedDayProgress } from '../analytics/plan-progress.js';
@@ -284,7 +285,7 @@ export function buildTodayCardModel(options) {
     card.day = day;
     card.dayLabel = DAY_NAMES[day] || card.dayLabel;
     card.eyebrow = startedToday ? 'In progress' : `Unfinished ${card.dayLabel}`;
-    card.title = oneOff.week.sessionTitle || 'Strength Workout';
+    card.title = strengthTitleFor(state, oneOff.key, day, oneOff.week.sessionTitle || 'Strength Workout');
     card.meta = startedToday
       ? (completion.progressLabel || 'Workout started')
       : `Started ${shortDate(startedDate) || 'earlier'} · ${completion.progressLabel || 'workout started'}`;
@@ -332,7 +333,9 @@ export function buildTodayCardModel(options) {
     card.dayLabel = DAY_NAMES[todayCompleted.day] || card.dayLabel;
     if (strengthWork) {
       const runLogged = summary.runCount > 0;
-      card.title = strengthSessionTitle(session.title, blueprint, runLogged) || completedDayTitle(state, program, todayISO, session.title);
+      card.title = dayCustomActivityTitle(state, weekKey, todayCompleted.day)
+        || strengthSessionTitle(session.title, blueprint, runLogged)
+        || completedDayTitle(state, program, todayISO, session.title);
       card.summary = separate ? stripEndurance(summary) : summary;
     } else {
       card.title = completedDayTitle(state, program, todayISO, session.title);
@@ -365,7 +368,7 @@ export function buildTodayCardModel(options) {
     card.eyebrow = 'In progress';
     card.day = todayOpen.day;
     card.dayLabel = DAY_NAMES[todayOpen.day] || card.dayLabel;
-    card.title = session.title;
+    card.title = dayCustomActivityTitle(state, weekKey, todayOpen.day) || session.title;
     setMeta(card, [card.programName, card.weekContext, todayOpen.completion.progressLabel || session.planned.label]);
     card.guidance = 'Your work is saved. Pick up where you left off.';
     card.description = '';
@@ -383,7 +386,7 @@ export function buildTodayCardModel(options) {
     card.day = unresolved.day;
     card.dayLabel = DAY_NAMES[unresolved.day] || unresolved.day;
     card.eyebrow = `Unfinished ${card.dayLabel}`;
-    card.title = session.title;
+    card.title = dayCustomActivityTitle(state, weekKey, unresolved.day) || session.title;
     card.meta = `Started ${shortDate(unresolved.loggedDate) || 'earlier'} · ${unresolved.completion.progressLabel}`;
     card.metaParts = [card.meta];
     card.guidance = `Finish or discard ${card.dayLabel}'s workout before starting today's session.`;
@@ -396,7 +399,7 @@ export function buildTodayCardModel(options) {
   const todayCompletion = completionFor(state, program, weekKey, card.day);
   const todaySlotDate = state?.weeks?.[weekKey]?.dates?.[card.day] || null;
   const todaySlotIsToday = !todaySlotDate || todaySlotDate === todayISO;
-  card.title = todaySession.title;
+  card.title = dayCustomActivityTitle(state, weekKey, card.day) || todaySession.title;
   card.metaParts = [];
 
   // Imported/archived work on today's real date. It can never be found by
@@ -422,8 +425,8 @@ export function buildTodayCardModel(options) {
       card.icon = 'check';
       card.eyebrow = 'Finished today';
       card.title = hasStrength
-        ? (strengthSlot?.sessionTitle || strengthSessionTitle(todaySession.title, todaySession.blueprint, summary.runCount > 0) || calendarDone.summary.title || card.title)
-        : (calendarDone.summary.title || card.title);
+        ? (strengthSlot?.customTitle || dayCustomActivityTitle(state, weekKey, card.day) || strengthSlot?.sessionTitle || strengthSessionTitle(todaySession.title, todaySession.blueprint, summary.runCount > 0) || calendarDone.summary.title || card.title)
+        : (dayCustomActivityTitle(state, weekKey, card.day) || calendarDone.summary.title || card.title);
       card.summary = separate ? stripEndurance(summary) : summary;
       setMeta(card, [
         card.summary?.sets > 0 ? `${card.summary.sets} working set${card.summary.sets === 1 ? '' : 's'} logged` : '',
@@ -453,7 +456,8 @@ export function buildTodayCardModel(options) {
     card.eyebrow = 'Finished today';
     if (strengthWork) {
       const runLogged = summary.runCount > 0;
-      card.title = strengthSessionTitle(todaySession.title, todaySession.blueprint, runLogged)
+      card.title = dayCustomActivityTitle(state, weekKey, card.day)
+        || strengthSessionTitle(todaySession.title, todaySession.blueprint, runLogged)
         || completedDayTitle(state, program, todayISO, card.title);
       card.summary = separate ? stripEndurance(summary) : summary;
     } else {

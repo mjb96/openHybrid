@@ -55,6 +55,7 @@ export function buildActivityCalendar(rows, year, month, weekStartDay = 'mon') {
       rows: dayRows,
       strength: dayRows.filter((row) => row.kind === 'strength').length,
       runs: dayRows.filter((row) => row.kind === 'run').length,
+      activities: dayRows.filter((row) => row.kind === 'activity').length,
     });
   }
 

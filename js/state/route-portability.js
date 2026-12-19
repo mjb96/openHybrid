@@ -15,6 +15,7 @@
 // =============================================================================
 import { makeRouteRecord, isReservedRouteId } from './route-identity.js';
 import { sanitizeGpsQuality } from '../gps/route-quality.js';
+import { sanitizeActivityStreams } from './activity-stream-portability.js';
 
 export const EXPORT_FORMAT = 'openhybrid-export';
 export const EXPORT_VERSION = 4;
@@ -191,7 +192,7 @@ export function sanitizeRouteRecords(raw, limits = ROUTE_LIMITS) {
       addRouteIssue(issues, { kind: 'route', id: id.slice(0, 128), reason: 'Reserved GPS route id' });
       continue;
     }
-    if (!id || seen.has(id) || !week || !/^\d+$/.test(week) || !day || !/^[A-Za-z0-9]+$/.test(day) || !clean.points) {
+    if (!id || seen.has(id) || !week || week.length > 160 || !/^(?:\d+|arch:[A-Za-z0-9._:-]+|[A-Za-z][A-Za-z0-9._:-]*)$/.test(week) || !day || !/^[A-Za-z0-9]+$/.test(day) || !clean.points) {
       dropped++;
       addRouteIssue(issues, { kind: 'route', id: routeIssueId(value, index), reason: 'Invalid or duplicate GPS route record' });
       continue;
@@ -259,7 +260,7 @@ export function isUnsupportedExportVersion(parsed) {
  *
  * @param {any} state
  * @param {Record<string, [number,number][]>|any[]} [routePayload]
- * @param {{ appVersion?: string, routeRead?: { complete: boolean, count: number } }} [meta]
+ * @param {{ appVersion?: string, routeRead?: { complete: boolean, count: number }, activityStreams?: any[], streamRead?: { complete: boolean, count: number } }} [meta]
  */
 export function wrapExport(state, routePayload = {}, meta = {}) {
   const recordInput = Array.isArray(routePayload) ? routePayload : [];
@@ -268,6 +269,16 @@ export function wrapExport(state, routePayload = {}, meta = {}) {
   const routeResult = sanitizeRoutes(routeInput);
   const { routeRecords } = recordResult;
   const { routes } = routeResult;
+  const streamInput = Array.isArray(meta.activityStreams) ? meta.activityStreams : [];
+  const streamResult = sanitizeActivityStreams(streamInput);
+  const streamRead = meta.streamRead;
+  const streamComplete = !!streamRead
+    && streamRead.complete === true
+    && Number.isInteger(streamRead.count)
+    && streamRead.count === streamInput.length
+    && streamResult.streams.length === streamInput.length
+    && streamResult.dropped === 0
+    && streamResult.issues.length === 0;
   const recordCount = routeRecords.length;
   const routeCount = Object.keys(routes).length;
   const source = recordCount > 0 || routeCount === 0 ? 'records' : 'routes';
@@ -297,6 +308,12 @@ export function wrapExport(state, routePayload = {}, meta = {}) {
       count,
       reason: complete ? 'complete-route-read' : 'route-read-unverified',
     },
+    activityStreams: streamResult.streams,
+    activityStreamsCoverage: {
+      complete: streamComplete,
+      count: streamResult.streams.length,
+      reason: streamComplete ? 'complete-stream-read' : 'stream-read-unverified',
+    },
   };
 }
 
@@ -315,7 +332,7 @@ export function wrapExport(state, routePayload = {}, meta = {}) {
  * schemaVersion is not a failure: the state's own version is the authority and
  * `migrateState` upgrades from any earlier one.
  * @param {any} parsed
- * @returns {{ state: any, routeRecords: any[], routes: Record<string, [number,number][]>, routeDrops?: Array<{kind:string,id:string,reason:string,count?:number}>, routeDropCount?: number, routeScope: { verified: boolean, source: 'records'|'routes'|'none', count: number, reason: string }, legacy: boolean, meta: { schemaVersion: number|null, appVersion: string|null, exportedAt: string|null, formatVersion: number|null } } | null}
+ * @returns {{ state: any, routeRecords: any[], routes: Record<string, [number,number][]>, routeDrops?: Array<{kind:string,id:string,reason:string,count?:number}>, routeDropCount?: number, routeScope: { verified: boolean, source: 'records'|'routes'|'none', count: number, reason: string }, activityStreams: any[], activityStreamIssues: Array<{kind:string,id:string,reason:string,count?:number}>, activityStreamDropCount: number, activityStreamScope: { present: boolean, verified: boolean, complete: boolean, count: number, reason: string }, legacy: boolean, meta: { schemaVersion: number|null, appVersion: string|null, exportedAt: string|null, formatVersion: number|null } } | null}
  */
 export function parseImport(parsed) {
   if (!parsed || typeof parsed !== 'object') return null;
@@ -327,6 +344,30 @@ export function parseImport(parsed) {
     const legacyRoutes = sanitizeRoutes(parsed.routes);
     const records = sanitizeRouteRecords(parsed.routeRecords);
     const routeDropCount = legacyRoutes.dropped + records.dropped;
+    const streamFieldPresent = Object.hasOwn(parsed, 'activityStreams') && parsed.activityStreams !== undefined;
+    const streamResult = sanitizeActivityStreams(parsed.activityStreams);
+    const streamIssueCount = streamResult.dropped + streamResult.issues.length;
+    const streamCoverage = parsed.activityStreamsCoverage;
+    const streamCoverageComplete = !!streamCoverage && typeof streamCoverage === 'object'
+      && !Array.isArray(streamCoverage)
+      && streamCoverage.complete === true
+      && Number.isInteger(streamCoverage.count)
+      && streamCoverage.count === streamResult.streams.length;
+    const streamVerified = streamFieldPresent && Array.isArray(parsed.activityStreams)
+      && streamIssueCount === 0 && streamCoverageComplete;
+    const streamScope = {
+      present: streamFieldPresent,
+      verified: streamVerified,
+      complete: streamVerified && streamCoverage.complete === true,
+      count: streamResult.streams.length,
+      reason: !streamFieldPresent
+        ? 'absent'
+        : !Array.isArray(parsed.activityStreams)
+          ? 'invalid-payload'
+          : streamIssueCount
+            ? 'stream-repairs'
+            : !streamCoverageComplete ? 'missing-coverage' : 'complete-stream-read',
+    };
     // Destructive GPS scope needs ALL of: a supported version, the fields that
     // version requires, exactly one non-empty payload, a complete coverage
     // marker whose count matches, and zero repairs. Historical state-only copies
@@ -388,6 +429,10 @@ export function parseImport(parsed) {
       routeDrops: [...legacyRoutes.issues, ...records.issues],
       routeDropCount,
       routeScope,
+      activityStreams: streamResult.streams,
+      activityStreamIssues: streamResult.issues,
+      activityStreamDropCount: streamIssueCount,
+      activityStreamScope: streamScope,
       legacy: false,
       meta: {
         schemaVersion: Number.isInteger(parsed.schemaVersion) ? parsed.schemaVersion : null,
@@ -405,6 +450,10 @@ export function parseImport(parsed) {
       routeRecords: [],
       routes: {},
       routeScope: { verified: false, source: 'none', count: 0, reason: 'legacy-state' },
+      activityStreams: [],
+      activityStreamIssues: [],
+      activityStreamDropCount: 0,
+      activityStreamScope: { present: false, verified: false, complete: false, count: 0, reason: 'legacy-state' },
       legacy: true,
       meta: {
         schemaVersion: Number.isInteger(parsed.schemaVersion) ? parsed.schemaVersion : null,

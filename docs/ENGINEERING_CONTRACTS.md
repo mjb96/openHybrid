@@ -2231,6 +2231,98 @@ one owner in `AGENTS.md` and `ACCEPTANCE_CRITERIA.md`.
   its earn tier reads the same rule. The resolver lives in `js/programs/resolve.js`
   (leaf; `state.js` re-exports it).
 
+## Activity history, FIT import and streams (v0.21, schema v21 / IndexedDB v4)
+- **One activity identity per real session; naming is separate.** Custom names
+  live only in `state.activityTitles` keyed by stable activity IDs (`strength:`,
+  `run:`, `activity:` from `js/activities/titles.js`). Renaming/resetting never
+  rewrites programme day titles, `week.sessionTitle`, imported provenance,
+  logged sets, run payloads or exercise names. Unicode is NFC-normalized,
+  control/whitespace collapsed, 80 code points maximum; imports/merges sanitize
+  the map (local names win on Merge, missing imported names fill gaps). Every
+  surface that displays an activity title (Home/Today/Week, cockpit header and
+  active title, Workout settings/Finish review, History/calendar, recap,
+  Progress strength/muscle/running rows, search, share, copy/routines) resolves
+  the same custom title; reset returns the derived/imported original.
+- **FIT import is local and comprehensive.** `js/fit/fit-engine.js` validates
+  binary length/header/caps, parses native SI units, classifies recorded
+  sport/sub-sport + evidence through the canonical catalog in
+  `js/activities/classification.js`, and builds a compact summary plus a full
+  stream. Distance never classifies cycling/swimming/motorised/functional as a
+  run; unknown stays `other` with athlete override preserving recorded sport and
+  identity. `scripts/vendor-fit.mjs` reproducibly patches the vendored MIT
+  parser for FIT `set` 225/repeated arrays. Deterministic `fit_<16hex>` ids
+  derive from source identity (serial/create time/start/end/sport/session count)
+  without exposing/storing device serials; sample, lap and set counts are
+  excluded so re-encoded exports keep one id, while `findAlternateRecordingMatches`
+  detects alternate exports with distinct metadata as potential saved-recording
+  matches (default skip; no silent duplicate or unrelated merge). No sample
+  arrays, raw parser dump or developer values enter `appState`; only compact
+  summaries/warnings/provenance/links do. A local-only privacy-safe diagnostic
+  (`npm run fit:diagnose -- <file.fit> [--json]`, `scripts/lib/fit-diagnostic.mjs`)
+  reports real-file coverage (messages, metrics, samples, charts, zones/TE,
+  pauses/intervals, parse→persist→render losses) without printing paths, titles,
+  serials, coordinates or values; synthetic fixtures stay distinct from physical
+  Garmin/device acceptance.
+- **Sensor streams belong to IndexedDB (`activityStreams`, DB v4).** All stream
+  writes resolve only on transaction completion; backup stream reads reject on
+  unavailable/failed storage; clear/delete/replace/prune are explicit APIs.
+  Stream payloads are bounded whitelist-sanitized for backup/restore (samples,
+  laps, sessions, events, pauses, sets, lengths, workouts, steps, developer
+  fields, HR zones, route points, meta). Import commits run on a detached state
+  copy, reconcile prior streams through `recording-reconcile.js` (timestamp/
+  channel union preserving richer saved evidence; keyed lap/set/session/event/
+  developer merges; explicit Replace only by user choice), write streams first,
+  save state, and roll back both on failure; rollback/cleanup failures are
+  reported through `rollbackFailed`/`rollbackErrors`/`cleanupErrors`, never
+  hidden. Replaced/orphaned streams are cleaned after success. Standalone
+  deletion is Undoable in state; stream deletion only runs in the Undo finalize
+  callback.
+- **Attach/enrich/detach never double count.** Standalone FIT recordings create
+  one archived week (`arch:fit:fit_<hash>`). Attach/enrich sets a recording link
+  on the existing day/session (run attachments link the exact session) instead
+  of adding a row; logged sets/distance/time/notes are preserved; detach removes
+  only the link/summary/stream. Reimporting the same deterministic id offers
+  skip (default) or non-destructive update; conflicting summaries add an
+  explicit destructive Replace option; alternate exports default to skip.
+  Titles, notes, user type overrides, links and logged workout evidence survive
+  update/replace. The editor and preview share `reconcileRecordingType`:
+  correcting a standalone recording's type migrates IDs/custom titles, moves
+  its History family and creates/removes the owned run-session projection so run
+  totals cannot double count; attached recordings never delete logged evidence.
+- **Envelope v4 carries streams with affirmative coverage.** `wrapExport` adds
+  sanitized `activityStreams` + `activityStreamsCoverage`; `buildCompleteBackup`
+  refuses incomplete/dropped reads. Restore Replace rewrites streams only when
+  `activityStreamScope.verified` is true (otherwise local streams are preserved
+  and reported); Merge keeps local streams, adds missing referenced incoming
+  streams and prunes unreferenced ones. Archived FIT week route keys are valid
+  route-record week tokens. Schema v20→v21 is additive; DB v3→v4 preserves
+  routes/legacy maps/photos.
+- **Premium editorial detail + private shares.** Imported detail uses a compact
+  content header (title/date/classification/device, Share + contextual overflow
+  menu for Repeat/Rename/Edit/Change activity type/Save as routine/Detach/
+  Delete) and an editorial hierarchy: sport-prioritised flat 2×2 primary
+  metrics, large interactive HR chart immediately following for conditioning
+  (substantially visible in the 390px initial viewport), HR zones, visual
+  aerobic/anaerobic TE 0–5 scales, intervals/laps, collapsible additional
+  statistics and Recording information; single-option chart selectors and
+  redundant timestamp labels are hidden. Running prioritises duration/
+  distance/pace/HR and running form/route; cycling prioritises distance/speed/
+  power and NP; strength puts recorded sets before the HR chart; motocross
+  labels distance non-human and hides zero-only power/cadence charts;
+  multisport keeps leg rows; attached F45/HIIT uses conditioning sensor
+  hierarchy while preserving the logged strength row/workout. Dense chart
+  series drop persistent per-point dots for clean lines/subtle areas with one
+  focused inspection marker, metric-specific theme colours, real gap/pause
+  breaks and peak-preserving min/max+endpoint downsampling; sparse Progress
+  charts keep their existing dots/default styling. Timestamp x-values, average
+  reference line, keyboard/pointer scrubbing, readout below the plot,
+  full-screen and data table remain. Synthetic interval HR fixtures cover
+  repeated peaks/recoveries/dropouts. Share defaults exclude route shape, notes,
+  device serials, file names, start/finish locations and raw GPS; opt-in route
+  is an unlabelled normalized shape only. Raw sample/manifest details live in
+  `docs/design/v0.21-activity-history/fit-support-matrix.md` and
+  `migration-and-backup.md`.
+
 ## Operating policy
 
 The current session protocol and gates are maintained in `AGENTS.md`,

@@ -1,0 +1,471 @@
+{
+  "screenshots": [
+    {
+      "name": "history-empty-390-dark",
+      "file": "history-empty-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "history-empty-390-light",
+      "file": "history-empty-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "import-preview-390-dark",
+      "file": "import-preview-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "import-preview-390-light",
+      "file": "import-preview-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "import-preview-320-dark-200",
+      "file": "import-preview-320-dark-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "dark",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "history-list-390-dark",
+      "file": "history-list-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "history-list-390-light",
+      "file": "history-list-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "history-list-320-dark-200",
+      "file": "history-list-320-dark-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "dark",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "history-list-412-light",
+      "file": "history-list-412-light.png",
+      "width": 412,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "history-calendar-390-dark",
+      "file": "history-calendar-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "history-calendar-390-light",
+      "file": "history-calendar-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "history-calendar-320-light-200",
+      "file": "history-calendar-320-light-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "light",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-390-dark",
+      "file": "detail-f45-attached-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-390-light",
+      "file": "detail-f45-attached-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-320-dark-200",
+      "file": "detail-f45-attached-320-dark-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "dark",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-360-light",
+      "file": "detail-f45-attached-360-light.png",
+      "width": 360,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-412-dark",
+      "file": "detail-f45-attached-412-dark.png",
+      "width": 412,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-768-tablet-light",
+      "file": "detail-f45-attached-768-tablet-light.png",
+      "width": 768,
+      "height": 1024,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-1280-desktop-dark",
+      "file": "detail-f45-attached-1280-desktop-dark.png",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-attached-chart-390-light",
+      "file": "detail-f45-attached-chart-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-390-dark",
+      "file": "detail-running-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-390-light",
+      "file": "detail-running-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-320-dark-200",
+      "file": "detail-running-320-dark-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "dark",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-360-light",
+      "file": "detail-running-360-light.png",
+      "width": 360,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-412-dark",
+      "file": "detail-running-412-dark.png",
+      "width": 412,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-768-tablet-light",
+      "file": "detail-running-768-tablet-light.png",
+      "width": 768,
+      "height": 1024,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-1280-desktop-dark",
+      "file": "detail-running-1280-desktop-dark.png",
+      "width": 1280,
+      "height": 900,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-chart-390-light",
+      "file": "detail-running-chart-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-cycling-390-dark",
+      "file": "detail-cycling-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-cycling-390-light",
+      "file": "detail-cycling-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-motocross-390-dark",
+      "file": "detail-motocross-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-motocross-390-light",
+      "file": "detail-motocross-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-multisport-390-dark",
+      "file": "detail-multisport-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-multisport-390-light",
+      "file": "detail-multisport-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-strength-sets-390-dark",
+      "file": "detail-strength-sets-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-strength-sets-390-light",
+      "file": "detail-strength-sets-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-functional-390-dark",
+      "file": "detail-functional-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-functional-390-light",
+      "file": "detail-functional-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-running-pace-chart-390-dark",
+      "file": "detail-running-pace-chart-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "rename-dialog-390-dark",
+      "file": "rename-dialog-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "rename-dialog-390-light",
+      "file": "rename-dialog-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "share-sheet-390-dark",
+      "file": "share-sheet-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "share-sheet-390-light",
+      "file": "share-sheet-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "share-sheet-320-dark-200",
+      "file": "share-sheet-320-dark-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "dark",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "share-sheet-route-optin-390-light",
+      "file": "share-sheet-route-optin-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-standalone-390-dark",
+      "file": "detail-f45-standalone-390-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-standalone-390-light",
+      "file": "detail-f45-standalone-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-standalone-320-dark-200",
+      "file": "detail-f45-standalone-320-dark-200.png",
+      "width": 320,
+      "height": 844,
+      "theme": "dark",
+      "zoom": true,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-standalone-412-dark",
+      "file": "detail-f45-standalone-412-dark.png",
+      "width": 412,
+      "height": 844,
+      "theme": "dark",
+      "zoom": false,
+      "fullPage": false
+    },
+    {
+      "name": "detail-f45-standalone-chart-390-light",
+      "file": "detail-f45-standalone-chart-390-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "zoom": false,
+      "fullPage": false
+    }
+  ],
+  "overflow": [],
+  "shareExports": [
+    {
+      "name": "share-export-running-default-390-dark",
+      "file": "share-export-running-default-390-dark.png",
+      "bytes": 119140,
+      "width": 1080,
+      "height": 1200
+    },
+    {
+      "name": "share-export-running-route-optin-390-light",
+      "file": "share-export-running-route-optin-390-light.png",
+      "bytes": 131406,
+      "width": 1080,
+      "height": 1200
+    }
+  ]
+}

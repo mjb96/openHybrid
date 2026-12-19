@@ -72,6 +72,9 @@ export let appState = {
   healthConnect: { connected: false, lastSync: null, hrv: [], restingHR: [], sleep: [], steps: [], vo2max: [], stepGoal: 10000, syncFields: { steps: true, restingHR: true, hrv: true, sleep: true }, fieldStatus: {} },
   wellnessLog: [],
   fastingSession: { active: false, startTime: null, goal: 16, history: [] },
+  activityTitles: {},
+  activityRecordings: {},
+  activityTypeOverrides: {},
   programLibrary: {
     bookmarks: [],           // array of program IDs
     completions: [],         // array of { programId, completedAt, weeksCompleted }
@@ -931,6 +934,7 @@ export async function pullEngineDataFromStorage() {
     schemaVersion: 0, // 0 = legacy/unstamped; migrateState() upgrades + stamps on load
     currentWeek: '1', activeProgramId: 'hybrid_engine', weekStartedAt: null,
     weeks: {}, exerciseStats: {}, customExercises: [], customPrograms: [],
+    activityTitles: {}, activityRecordings: {}, activityTypeOverrides: {},
     // ST9: metadata for the last successful manual JSON export. Not a setting.
     lastBackupAt: null,
     // Presentation-only: when the athlete last dismissed Home's backup nudge.
@@ -984,6 +988,9 @@ settings: { name: '', sex: null, weightUnit: 'kg', distanceUnit: 'km', progressi
     computeExercisePRs(appState, appState.exerciseStats);
   } catch (e) { console.warn('Could not rebuild exercise PRs on load:', e); }
   if (!appState.weeks) appState.weeks = {};
+  if (!appState.activityTitles || typeof appState.activityTitles !== 'object' || Array.isArray(appState.activityTitles)) appState.activityTitles = {};
+  if (!appState.activityRecordings || typeof appState.activityRecordings !== 'object' || Array.isArray(appState.activityRecordings)) appState.activityRecordings = {};
+  if (!appState.activityTypeOverrides || typeof appState.activityTypeOverrides !== 'object' || Array.isArray(appState.activityTypeOverrides)) appState.activityTypeOverrides = {};
   if (!appState.customExercises) appState.customExercises = [];
   if (!appState.customPrograms) appState.customPrograms = [];
   // Routine arrays are additive and independent of the programme; this keeps

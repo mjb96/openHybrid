@@ -68,6 +68,16 @@ function liveText(point) {
  *   height?: number,
  *   padding?: { top?: number, right?: number, bottom?: number, left?: number },
  *   zeroBaseline?: boolean,
+ *   xValues?: number[],
+ *   gapBefore?: boolean[],
+ *   linear?: boolean,
+ *   allowNegative?: boolean,
+ *   referenceLines?: Array<{ value: number, label?: string, className?: string }>,
+ *   markers?: Array<{ xValue?: number, index?: number, kind?: string }>,
+ *   dotRadius?: number,
+ *   pointMarkers?: 'all' | 'none',
+ *   denseSeries?: boolean,
+ *   metric?: string,
  *   values: number[],
  *   previousValues?: number[],
  *   points: Array<{
@@ -121,9 +131,13 @@ export function interactiveChartHTML(config) {
     height,
     padding: config.padding,
     zeroBaseline: config.zeroBaseline,
+    xValues: config.xValues,
+    gapBefore: config.gapBefore,
+    linear: config.linear,
+    allowNegative: config.allowNegative,
   });
   const gradientId = config.gradientId || `${id}Grad`;
-  const xIndexes = xLabelIndexes(points.length, points.length <= 7 ? 7 : 4, points.length > 20 ? 4 : 1);
+  const xIndexes = Array.isArray(config.xLabelIndexes) ? config.xLabelIndexes.filter((i) => Number.isInteger(i) && i >= 0 && i < points.length) : xLabelIndexes(points.length, points.length <= 7 ? 7 : 4, points.length > 20 ? 4 : 1);
   const requestedInitial = Number.isInteger(config.initialIndex) ? Number(config.initialIndex) : points.length - 1;
   const initialIndex = clamp(requestedInitial, 0, Math.max(0, points.length - 1));
   const initialPoint = points[initialIndex] || { label: '', valueText: '' };
@@ -146,12 +160,37 @@ export function interactiveChartHTML(config) {
     ? `<path d="${geometry.areaPath}" class="ichart__area ${config.areaClass || ''}"${config.areaStyle ? ` style="${esc(config.areaStyle)}"` : ` fill="url(#${gradientId})"`}></path>` : '';
   const lineMarkup = geometry.linePath
     ? `<path d="${geometry.linePath}" class="ichart__line ${config.lineClass || ''}"></path>` : '';
+  const referenceMarkup = Array.isArray(config.referenceLines)
+    ? config.referenceLines.filter((line) => Number.isFinite(Number(line?.value))).map((line) => {
+      const y = geometry.yFor(Number(line.value));
+      const refLabel = line.label ? `<text x="${geometry.plotRight - 2}" y="${Math.max(geometry.plotTop + 9, y - 4).toFixed(1)}" text-anchor="end" class="ichart__ref-label">${esc(line.label)}</text>` : '';
+      return `<line x1="${geometry.plotLeft}" y1="${y.toFixed(1)}" x2="${geometry.plotRight}" y2="${y.toFixed(1)}" class="ichart__ref ${esc(line.className || '')}" aria-hidden="true"></line>${refLabel}`;
+    }).join('')
+    : '';
+  const eventMarkers = Array.isArray(config.markers)
+    ? config.markers.filter((marker) => marker && (Number.isFinite(Number(marker.xValue)) || marker.index != null)).map((marker) => {
+      const x = marker.index != null && geometry.points[marker.index]
+        ? geometry.points[marker.index].x
+        : geometry.xFor(Number(marker.xValue));
+      if (!Number.isFinite(x)) return '';
+      return `<line x1="${x.toFixed(1)}" y1="${geometry.plotTop}" x2="${x.toFixed(1)}" y2="${geometry.plotBottom}" class="ichart__event-marker ichart__event-marker--${esc(marker.kind || 'lap')}" aria-hidden="true"></line>`;
+    }).join('')
+    : '';
+  // Dense time-series charts (activity detail) suppress persistent per-point
+  // dots and rely on the clean line, subtle area fill and the focused active
+  // marker during inspection. Existing Progress charts keep their dots because
+  // they are sparse period series and rely on the default `all` behaviour.
+  const showPointMarkers = config.pointMarkers !== 'none';
+  const denseSeries = config.denseSeries === true;
   const dotsMarkup = geometry.points.map((point, index) => {
     const pr = points[index]?.pr;
+    const isMissing = point.missing || points[index]?.value == null;
+    if (isMissing) return '';
     const marker = pr && config.markerShape === 'diamond'
       ? `<path d="M ${point.x.toFixed(1)} ${(point.y - 7).toFixed(1)} l 4 4 l -4 4 l -4 -4 Z" class="ichart__marker ${config.markerClass || ''}" aria-hidden="true"></path>`
       : pr ? `<circle cx="${point.x.toFixed(1)}" cy="${(point.y - 6).toFixed(1)}" r="3.2" class="ichart__marker ${config.markerClass || ''}" aria-hidden="true"></circle>` : '';
-    return `<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="3.2" class="ichart__dot ${config.dotClass || ''}" data-index="${index}"${config.pointAttr ? ` ${config.pointAttr}` : ''}></circle>${marker}`;
+    if (!showPointMarkers) return marker;
+    return `<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="${config.dotRadius || 3.2}" class="ichart__dot ${config.dotClass || ''}" data-index="${index}"${config.pointAttr ? ` ${config.pointAttr}` : ''}></circle>${marker}`;
   }).join('');
 
   const cursorMarkup = `<line class="ichart__cursor" x1="${initialCoord.x.toFixed(1)}" y1="${geometry.plotTop}" x2="${initialCoord.x.toFixed(1)}" y2="${geometry.plotBottom}" aria-hidden="true"></line>
@@ -197,7 +236,9 @@ export function interactiveChartHTML(config) {
         ${subtitle}
       </div>`;
   const svgClass = config.svgClass === undefined ? 'ichart__svg' : config.svgClass;
-  return `<div class="ichart ${config.chartClass || ''}" data-ichart="${id}">
+  const chartClasses = ['ichart', config.chartClass || '', denseSeries ? 'ichart--dense' : ''].filter(Boolean).join(' ');
+  const metricAttr = config.metric ? ` data-chart-metric="${esc(config.metric)}"` : '';
+  return `<div class="${chartClasses}" data-ichart="${id}"${metricAttr}>
     <div class="ichart__head${config.hideTitle ? ' ichart__head--bare' : ''}">
       ${copyHTML}
       ${expandable ? `<button type="button" class="ichart__expand" data-ichart-expand aria-expanded="false" aria-label="Expand chart" title="Expand chart">
@@ -216,8 +257,10 @@ export function interactiveChartHTML(config) {
         </defs>
         ${yTicks}
         ${previousMarkup}
+        ${referenceMarkup}
         ${areaMarkup}
         ${lineMarkup}
+        ${eventMarkers}
         ${dotsMarkup}
         ${cursorMarkup}
         ${xLabels}
@@ -427,7 +470,18 @@ function bindChart(wrapper, cfg) {
   }, true);
 
   select(state.index, { announce: false });
-  BOUND.set(wrapper, { select, collapse, state });
+  const selectByX = (xValue) => {
+    if (!cfg.geometry.points.length) return;
+    let nearest = 0;
+    let best = Infinity;
+    const targetX = cfg.geometry.useXValues ? cfg.geometry.xFor(Number(xValue)) : Number(xValue);
+    cfg.geometry.points.forEach((point, index) => {
+      const distance = Math.abs(point.x - targetX);
+      if (distance < best) { best = distance; nearest = index; }
+    });
+    select(nearest);
+  };
+  BOUND.set(wrapper, { select, selectByX, collapse, state });
 }
 
 /**
@@ -452,6 +506,18 @@ export function initInteractiveCharts(root) {
     } catch { /* static markup and data table remain usable */ }
     REGISTRY.delete(id);
   }
+}
+
+/** Select the nearest point to an elapsed/time x value in a bound chart. */
+export function selectInteractiveChartX(root, xValue) {
+  if (typeof document === 'undefined') return false;
+  const scope = root && root.querySelectorAll ? root : document;
+  const nodes = scope.matches?.('[data-ichart]') ? [scope] : [...scope.querySelectorAll('[data-ichart]')];
+  for (const node of nodes) {
+    const bound = BOUND.get(node);
+    if (bound?.selectByX) { bound.selectByX(xValue); return true; }
+  }
+  return false;
 }
 
 /** Test/debug helper: number of charts built but not yet initialised. */

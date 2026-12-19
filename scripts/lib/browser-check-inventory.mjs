@@ -160,6 +160,8 @@ export const BROWSER_CHECK_INVENTORY = Object.freeze([
   { script: 'scripts/jt-shed-simplified-browser-check.mjs', seconds: 20.3 },
   { script: 'scripts/workout-history-browser-check.mjs', seconds: 36.1 },
   { script: 'scripts/history-browser-check.mjs', seconds: 45.4 },
+  { script: 'scripts/activity-history-browser-check.mjs', seconds: 60 },
+
   // Share Studio: recap entry, six templates in the real 1080×1920/1080 canvas,
   // PNG + multi-page ZIP downloads, presets across reopen, Escape/Back focus
   // return and the 320/200%-text layout. Export encodes dominate the cost.

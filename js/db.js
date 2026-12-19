@@ -23,13 +23,16 @@ import {
 export { MIGRATION_META_KEY };
 
 const DB_NAME = 'HybridTrainingDB';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORE_NAME = 'runMaps';   // legacy v1 store — retained
 const ROUTES_STORE = 'routes';  // v2 rich-record store
 const SLOT_INDEX = 'by_slot';
 // v3: progress-photo blobs. Blobs never enter appState/localStorage; state holds
 // metadata only (AGENTS.md), and deleting a record deletes its blob.
 export const PHOTOS_STORE = 'photos';
+// v4: FIT sensor streams/time-series live in IndexedDB, keyed by recording id.
+// Only summaries and links enter appState/localStorage.
+export const ACTIVITY_STREAMS_STORE = 'activityStreams';
 
 // Route mutations are serialised. A Replace is a read/delete/write decision and
 // must not interleave with a GPS save that started against the old data; the
@@ -152,6 +155,9 @@ function openDB() {
       }
       if (!db.objectStoreNames.contains(PHOTOS_STORE)) {
         db.createObjectStore(PHOTOS_STORE);
+      }
+      if (!db.objectStoreNames.contains(ACTIVITY_STREAMS_STORE)) {
+        db.createObjectStore(ACTIVITY_STREAMS_STORE, { keyPath: 'id' });
       }
       if (e.oldVersion < 2) migrateV1toV2(tx);
     };
@@ -687,5 +693,191 @@ export async function getAllPhotoBlobs() {
       req.onerror = () => { closeQuietly(db); resolve(out); };
       tx.onabort = () => { closeQuietly(db); resolve(out); };
     } catch { closeQuietly(db); resolve(out); }
+  });
+}
+
+
+// ---------------------------------------------------------------------------
+// ACTIVITY SENSOR STREAMS (v4)
+//
+// Large timestamped samples, laps, events and recorded-set evidence belong in
+// IndexedDB, not localStorage/appState. The stream record is one JSON-safe
+// object keyed by the deterministic recording id:
+//   { id, version, recordingId, samples, laps, events, lengths, sets,
+//     workouts, workoutSteps, developerFields, pauses, meta }
+// All writes resolve only after the transaction completes; failures return
+// false / reject so callers never report a successful import or backup when a
+// sensor stream could not be stored.
+// ---------------------------------------------------------------------------
+
+/** @param {any} stream */
+function validStreamRecord(stream) {
+  return !!(stream && typeof stream === 'object' && typeof stream.id === 'string' && stream.id
+    && stream.id.length <= 220 && stream.id !== '__proto__');
+}
+
+/** Upsert one activity sensor stream. @param {any} stream @returns {Promise<boolean>} */
+export async function saveActivityStream(stream) {
+  if (typeof indexedDB === 'undefined' || !validStreamRecord(stream)) return false;
+  let db;
+  try { db = await openDB(); } catch { return false; }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (ok) => { if (settled) return; settled = true; closeQuietly(db); resolve(ok); };
+    try {
+      const tx = db.transaction(ACTIVITY_STREAMS_STORE, 'readwrite');
+      tx.objectStore(ACTIVITY_STREAMS_STORE).put(stream);
+      tx.oncomplete = () => done(true);
+      tx.onerror = () => done(false);
+      tx.onabort = () => done(false);
+    } catch { done(false); }
+  });
+}
+
+/** @param {string} id @returns {Promise<any|null>} */
+export async function getActivityStream(id) {
+  if (typeof indexedDB === 'undefined' || typeof id !== 'string' || !id) return null;
+  let db;
+  try { db = await openDB(); } catch { return null; }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (val) => { if (settled) return; settled = true; closeQuietly(db); resolve(val || null); };
+    try {
+      const tx = db.transaction(ACTIVITY_STREAMS_STORE, 'readonly');
+      const req = tx.objectStore(ACTIVITY_STREAMS_STORE).get(id);
+      req.onsuccess = () => done(req.result);
+      req.onerror = () => done(null);
+      tx.onabort = () => done(null);
+    } catch { done(null); }
+  });
+}
+
+/** @param {string} id @returns {Promise<boolean>} */
+export async function deleteActivityStream(id) {
+  if (typeof indexedDB === 'undefined' || typeof id !== 'string' || !id) return false;
+  let db;
+  try { db = await openDB(); } catch { return false; }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (ok) => { if (settled) return; settled = true; closeQuietly(db); resolve(ok); };
+    try {
+      const tx = db.transaction(ACTIVITY_STREAMS_STORE, 'readwrite');
+      tx.objectStore(ACTIVITY_STREAMS_STORE).delete(id);
+      tx.oncomplete = () => done(true);
+      tx.onerror = () => done(false);
+      tx.onabort = () => done(false);
+    } catch { done(false); }
+  });
+}
+
+/** Upsert several activity streams in one transaction. @param {any[]} streams @returns {Promise<{ok:boolean,written:number}>} */
+export async function putActivityStreams(streams) {
+  if (!Array.isArray(streams)) return { ok: false, written: 0 };
+  if (streams.length === 0) return { ok: true, written: 0 };
+  if (typeof indexedDB === 'undefined') return { ok: false, written: 0 };
+  const recs = streams.filter(validStreamRecord);
+  if (recs.length !== streams.length) return { ok: false, written: 0 };
+  let db;
+  try { db = await openDB(); } catch { return { ok: false, written: 0 }; }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (result) => { if (settled) return; settled = true; closeQuietly(db); resolve(result); };
+    try {
+      const tx = db.transaction(ACTIVITY_STREAMS_STORE, 'readwrite');
+      const store = tx.objectStore(ACTIVITY_STREAMS_STORE);
+      for (const rec of recs) store.put(rec);
+      tx.oncomplete = () => done({ ok: true, written: recs.length });
+      tx.onerror = () => done({ ok: false, written: 0 });
+      tx.onabort = () => done({ ok: false, written: 0 });
+    } catch { done({ ok: false, written: 0 }); }
+  });
+}
+
+/**
+ * Strict full read for backup/export. Rejects on unavailable/failed IndexedDB
+ * so a backup cannot silently omit sensor streams.
+ * @returns {Promise<any[]>}
+ */
+export async function getAllActivityStreams() {
+  if (typeof indexedDB === 'undefined') throw new Error('Activity sensor streams could not be read because IndexedDB is unavailable.');
+  let db;
+  try { db = await openDB(); } catch { throw new Error('Activity sensor streams could not be opened for backup.'); }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      closeQuietly(db);
+      reject(err instanceof Error ? err : new Error('Activity sensor streams could not be read for backup.'));
+    };
+    try {
+      const tx = db.transaction(ACTIVITY_STREAMS_STORE, 'readonly');
+      const req = tx.objectStore(ACTIVITY_STREAMS_STORE).openCursor();
+      const out = [];
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return;
+        if (validStreamRecord(cursor.value)) out.push(cursor.value);
+        cursor.continue();
+      };
+      req.onerror = () => fail(new Error('Activity sensor streams could not be read for backup.'));
+      tx.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        closeQuietly(db);
+        resolve(out);
+      };
+      tx.onerror = () => fail(new Error('Activity sensor stream read failed.'));
+      tx.onabort = () => fail(new Error('Activity sensor stream read was aborted.'));
+    } catch (error) { fail(error); }
+  });
+}
+
+/** Replace ALL activity streams in one transaction (JSON Replace restore). @param {any[]} streams */
+export async function replaceActivityStreams(streams) {
+  if (typeof indexedDB === 'undefined' || !Array.isArray(streams)) return { ok: false, written: 0 };
+  const recs = streams.filter(validStreamRecord);
+  if (recs.length !== streams.length) return { ok: false, written: 0 };
+  let db;
+  try { db = await openDB(); } catch { return { ok: false, written: 0 }; }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (result) => { if (settled) return; settled = true; closeQuietly(db); resolve(result); };
+    try {
+      const tx = db.transaction(ACTIVITY_STREAMS_STORE, 'readwrite');
+      const store = tx.objectStore(ACTIVITY_STREAMS_STORE);
+      store.clear();
+      for (const rec of recs) store.put(rec);
+      tx.oncomplete = () => done({ ok: true, written: recs.length });
+      tx.onerror = () => done({ ok: false, written: 0 });
+      tx.onabort = () => done({ ok: false, written: 0 });
+    } catch { done({ ok: false, written: 0 }); }
+  });
+}
+
+/** Delete streams not referenced by the supplied recording ids (cleanup only). @param {Iterable<string>} keepIds */
+export async function pruneActivityStreams(keepIds) {
+  if (typeof indexedDB === 'undefined') return { ok: false, removed: 0 };
+  const keep = new Set(Array.from(keepIds || []).filter((id) => typeof id === 'string'));
+  let db;
+  try { db = await openDB(); } catch { return { ok: false, removed: 0 }; }
+  return new Promise((resolve) => {
+    let settled = false; let removed = 0;
+    const done = (ok) => { if (settled) return; settled = true; closeQuietly(db); resolve({ ok, removed }); };
+    try {
+      const tx = db.transaction(ACTIVITY_STREAMS_STORE, 'readwrite');
+      const store = tx.objectStore(ACTIVITY_STREAMS_STORE);
+      const req = store.openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return;
+        if (!keep.has(String(cursor.key))) { cursor.delete(); removed += 1; }
+        cursor.continue();
+      };
+      req.onerror = () => done(false);
+      tx.oncomplete = () => done(true);
+      tx.onerror = () => done(false);
+      tx.onabort = () => done(false);
+    } catch { done(false); }
   });
 }

@@ -51,6 +51,7 @@ import { exercisePerformanceHistory } from './workout/exercise-history.js';
 import { buildSessionComparison } from './workout/session-comparison.js';
 import { resolvedLoadMode } from './workout/load-mode.js';
 import { hasStrengthActivity } from './activities/model.js';
+import { strengthActivityKey, runActivityKey, getCustomActivityTitle, resolveActivityTitle } from './activities/titles.js';
 import { uniformSetupIdForSets } from './workout/setup-id.js';
 import { resolveExerciseSetupContext, setupIncrementKg } from './workout/exercise-setups.js';
 import { resolveExerciseProgressionStrategy } from './workout/exercise-progression.js';
@@ -435,9 +436,23 @@ export function buildSessionRecap(state, week, day, sessionId = null, activityKi
   if (hasStrengthWork) types.push('gym');
   if (runOut) types.push(runOut.type);
   const blueprint = program?.days?.[day];
-  const title = hasStrengthWork
-    ? wd.sessionTitle || strengthSessionTitle(blueprint?.title, blueprint, runOut?.type === 'run') || 'Strength workout'
-    : (!hasStrengthActivity(wd, day) && runOut?.sessionCount === 1 && wd.sessionTitle) || runOut?.name || (runOut?.type === 'walk' ? 'Walk' : 'Run');
+  const strengthBase = wd.sessionTitle || strengthSessionTitle(blueprint?.title, blueprint, runOut?.type === 'run') || 'Strength workout';
+  const strengthKey = strengthActivityKey(week, day, wd.sessionId || null);
+  let title;
+  if (hasStrengthWork) {
+    title = resolveActivityTitle(state, strengthKey, strengthBase);
+  } else {
+    const runBase = (!hasStrengthActivity(wd, day) && runOut?.sessionCount === 1 && wd.sessionTitle) || runOut?.name || (runOut?.type === 'walk' ? 'Walk' : 'Run');
+    const runList = runSessionsForDay(wd, day);
+    let runKey = null;
+    if (sessionId) {
+      const idx = runList.findIndex((entry) => entry?.sessionId === sessionId);
+      runKey = runActivityKey(week, day, sessionId, idx >= 0 ? idx : 0);
+    } else if (runList.length === 1) {
+      runKey = runActivityKey(week, day, runList[0]?.sessionId || null, 0);
+    }
+    title = runKey ? resolveActivityTitle(state, runKey, runBase) : runBase;
+  }
 
   // The workout note is stored once, in week.notes[day], and written by both the
   // cockpit and the finish sheet. It is a STRENGTH note: a run-only detail leaves

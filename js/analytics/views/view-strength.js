@@ -588,7 +588,7 @@ export function strengthSessionChipModels(appState, days, opts = {}) {
       calendarWeekday: weekdayKeyOf(source.date) || d,
       sourceDay,
       weekKey: String(source.weekKey ?? source.weekNum ?? appState.currentWeek ?? '1'),
-      title: source.sessionTitle || sourceProgram?.days?.[sourceDay]?.title || 'Workout',
+      title: source.customTitle || source.sessionTitle || sourceProgram?.days?.[sourceDay]?.title || 'Workout',
       totalVolume,
       unit,
     });

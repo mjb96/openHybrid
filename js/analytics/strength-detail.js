@@ -79,7 +79,7 @@ export function collectStrengthHistory(state, options = {}) {
       if (throughDate && date > throughDate) { future++; continue; }
       records.push({
         activityId: activityId(slot), date, weekKey: slot.weekKey, day: slot.day,
-        title: slot.sessionTitle || state?.weeks?.[slot.weekKey]?.sessionTitle || 'Strength Workout',
+        title: slot.customTitle || slot.sessionTitle || state?.weeks?.[slot.weekKey]?.sessionTitle || 'Strength Workout',
         volumeKg, workingSets, reps, muscleSetCredits,
         durationSeconds: parseStrengthDurationSeconds(slot.gymStats?.time),
       });

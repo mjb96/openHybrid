@@ -4,6 +4,7 @@
 // strip. The UI renders it; this module decides done / today / missed / rest.
 // =============================================================================
 import { addDaysISO, indexSlotsByDate, localDayKey, weekStartOf } from '../analytics/weekly-aggregate.js';
+import { dayCustomActivityTitle } from '../activities/titles.js';
 import { scheduledDayForDate } from '../schedule/week.js';
 import { plannedDayProgress } from '../analytics/plan-progress.js';
 
@@ -100,7 +101,7 @@ export function buildHomeWeekStrip({ state, program = null, days = DAY_ORDER, to
     nextPlanned = {
       date: cell.date,
       day: cell.programDay,
-      title: program?.days?.[cell.programDay]?.title || '',
+      title: dayCustomActivityTitle(state, String(state?.currentWeek || '1'), cell.day) || program?.days?.[cell.programDay]?.title || '',
     };
     break;
   }

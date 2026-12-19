@@ -291,8 +291,11 @@ test('the v19 migration preserves legacy fields and PR identity, then JSON repla
   };
   const original = structuredClone(state);
   migrateState(state);
-  assert.equal(state.schemaVersion, 20);
-  assert.deepEqual(state, { ...original, schemaVersion: CURRENT_SCHEMA_VERSION });
+  assert.equal(state.schemaVersion, CURRENT_SCHEMA_VERSION);
+  assert.deepEqual(state, {
+    ...original, schemaVersion: CURRENT_SCHEMA_VERSION,
+    activityTitles: {}, activityRecordings: {}, activityTypeOverrides: {},
+  });
   migrateState(state);
   assert.deepEqual(state.weeks, original.weeks);
 
@@ -329,7 +332,7 @@ test('import reports malformed calculation fields and preserves the real set and
     sides: { left: { c: true, w: '20', r: '10' } },
   });
   assert.equal(damaged.calc.implementsMovedPerRep, 'two', 'repair did not mutate imported state');
-  assert.equal(validateImport({ ...state, schemaVersion: 21 }, { currentSchemaVersion: CURRENT_SCHEMA_VERSION }).ok, false);
+  assert.equal(validateImport({ ...state, schemaVersion: CURRENT_SCHEMA_VERSION + 1 }, { currentSchemaVersion: CURRENT_SCHEMA_VERSION }).ok, false);
 });
 
 

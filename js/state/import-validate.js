@@ -32,6 +32,9 @@ import { isSetupId } from '../workout/setup-id.js';
 
 import { isCanonicalShareStudioPrefs, normalizeShareStudioPrefs } from '../share/studio-prefs.js';
 import { normalizeProgressRangeSelection } from '../ui/customize.js';
+import { sanitizeActivityTitles } from '../activities/titles.js';
+import { sanitizeActivityRecordings } from '../activities/recordings.js';
+import { normalizeActivityType } from '../activities/classification.js';
 
 // A whole-file guard: a backup is read into memory as one string, so the limit
 // is a memory contract, not a product tier. 60 MB covers a heavy athlete's
@@ -80,6 +83,33 @@ export function sanitizeImportedStateDetailed(state) {
   const dropped = [];
   if (!state || typeof state !== 'object') return { state, dropped };
   const out = { ...state };
+  // v0.21 additive activity history metadata. Custom titles and recording
+  // summaries are bounded/sanitized maps; streams remain IndexedDB-owned.
+  out.activityTitles = sanitizeActivityTitles(out.activityTitles, { dropped });
+  out.activityRecordings = sanitizeActivityRecordings(out.activityRecordings, { dropped });
+  if (out.activityTypeOverrides != null) {
+    const overrides = Object.create(null);
+    const source = isRecord(out.activityTypeOverrides) ? out.activityTypeOverrides : {};
+    let count = 0;
+    for (const [key, value] of Object.entries(source)) {
+      if (count >= 2000) break;
+      if (!key || key.length > 220 || key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+      if (typeof value !== 'string') {
+        dropped.push({ kind: 'activity type override', id: key, reason: 'invalid activity type override' });
+        continue;
+      }
+      const normalized = normalizeActivityType(value, '');
+      if (!normalized || normalized === 'other' && value !== 'other') {
+        dropped.push({ kind: 'activity type override', id: key, reason: 'unsupported activity type override' });
+        continue;
+      }
+      overrides[key] = normalized;
+      count += 1;
+    }
+    out.activityTypeOverrides = overrides;
+  } else {
+    out.activityTypeOverrides = Object.create(null);
+  }
   if (out.settings && typeof out.settings === 'object' && !Array.isArray(out.settings)) {
     const s = { ...out.settings };
     if (Object.hasOwn(s, 'shareStudio')) {
@@ -607,6 +637,21 @@ function repairSetConventions(set, id, dropped) {
  */
 function repairWeek(key, week, dropped) {
   const next = { ...week };
+  for (const key of ['recordingId', 'attachedRecordingId']) {
+    if (week[key] != null) {
+      if (typeof week[key] !== 'string' || !/^fit_[0-9a-f]{8,32}$/.test(week[key])) {
+        delete next[key];
+        dropped.push({ kind: 'week', id: `${key}.${key}`, reason: `invalid ${key}` });
+      }
+    }
+  }
+  if (typeof week.activityType === 'string') {
+    const normalized = normalizeActivityType(week.activityType, 'other');
+    if (normalized !== week.activityType) next.activityType = normalized;
+  }
+  if (week.activityClass != null && !['strength', 'run', 'activity'].includes(week.activityClass)) {
+    delete next.activityClass;
+  }
 
   if (week.lifts != null && !isRecord(week.lifts)) {
     dropped.push({ kind: 'week', id: `${key}.lifts`, reason: 'lifts is not a day map' });
